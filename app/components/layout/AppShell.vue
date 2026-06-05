@@ -5,6 +5,7 @@ import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import AuthDialog from '../auth/AuthDialog.vue'
 import type { NavigationGroup } from '../../types/layout'
+import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
@@ -40,9 +41,10 @@ const navItemModuleMap: Record<string, string> = {
   market: 'market'
 }
 
-const visibleNavigationGroups = computed<NavigationGroup[] | undefined>(() => {
-  const groups = props.navigationGroups
-  if (!groups) return groups
+const visibleNavigationGroups = computed<NavigationGroup[]>(() => {
+  // 默认 / 公开 layout 不传 navigationGroups，此时以前台默认导航为基准做过滤；
+  // 否则（如 admin layout 传入管理导航）按传入集过滤。这样模块开关对两种 layout 都生效。
+  const groups = props.navigationGroups ?? defaultGroups
   return groups
     .map((group) => ({
       ...group,
