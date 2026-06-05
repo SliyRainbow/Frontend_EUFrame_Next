@@ -167,17 +167,122 @@ export default {
       }
     },
     system: {
-      title: '系统配置',
-      subtitle: '按 key 维护全局配置项（JSON 值）',
-      keyLabel: '配置键',
-      keyPlaceholder: '例如 site_basic',
-      nameLabel: '配置名称',
-      descriptionLabel: '备注',
-      valueLabel: '配置值（JSON）',
-      valuePlaceholder: '{ "siteName": "EUFrame" }',
-      load: '加载',
-      notFound: '未找到该配置项，可填入新值后保存',
-      jsonInvalid: '配置值不是合法 JSON'
+      title: '系统设置',
+      subtitle: '集中管理站点信息、功能模块、用户与内容策略等全局配置',
+      reset: '重置',
+      sensitivePlaceholder: '出于安全已隐藏；留空表示不修改',
+      sections: {
+        site_basic: { title: '站点基础', desc: '站点名称、Logo、备案与版权等基础信息' },
+        feature_modules: { title: '功能模块', desc: '开关各内容模块，关闭后将从前台导航隐藏' },
+        user_policy: { title: '用户与注册', desc: '注册开关、验证方式与默认账号策略' },
+        content_policy: { title: '内容与审核', desc: '发布审核、评论、弹幕与上传限制' },
+        community_policy: { title: '社区论坛', desc: '发帖、审核与浏览权限' },
+        mall_policy: { title: '社区商城', desc: '货币、积分兑换与交易策略' },
+        storage_config: { title: '上传与存储', desc: '存储方式、CDN 与对象存储凭证' },
+        mail_config: { title: '邮件服务', desc: 'SMTP 发信配置（用于验证码 / 通知）' },
+        announcement: { title: '公告与维护', desc: '全站公告与维护模式' }
+      },
+      fields: {
+        site_basic: {
+          siteName: '站点名称',
+          siteUrl: '站点地址',
+          logoUrl: 'Logo 链接',
+          faviconUrl: 'Favicon 链接',
+          slogan: '站点标语',
+          description: '站点描述',
+          keywords: 'SEO 关键词',
+          icpBeian: 'ICP 备案号',
+          policeBeian: '公安备案号',
+          copyright: '版权信息',
+          contactEmail: '联系邮箱'
+        },
+        feature_modules: {
+          video: '视频',
+          music: '音乐',
+          gallery: '图集',
+          literature: '文学',
+          games: '游戏',
+          community: '社区论坛',
+          market: '社区商城',
+          search: '搜索'
+        },
+        user_policy: {
+          allowRegistration: '开放注册',
+          requireEmailVerification: '注册需邮箱验证',
+          allowGuestBrowse: '允许游客浏览',
+          allowChangeUsername: '允许修改用户名',
+          defaultRole: '默认角色',
+          usernameMinLength: '用户名最小长度',
+          passwordMinLength: '密码最小长度',
+          defaultAvatarUrl: '默认头像链接'
+        },
+        content_policy: {
+          requireReviewBeforePublish: '发布前需审核',
+          allowComments: '开放评论',
+          commentRequireReview: '评论需审核',
+          allowDanmaku: '开启弹幕',
+          sensitiveWords: '敏感词',
+          maxUploadSizeMb: '单文件上限(MB)',
+          allowedFileTypes: '允许的文件类型'
+        },
+        community_policy: {
+          allowNewThreads: '允许发帖',
+          threadRequireReview: '发帖需审核',
+          allowGuestView: '游客可浏览',
+          dailyPostLimit: '每日发帖上限',
+          minLevelToPost: '发帖最低等级'
+        },
+        mall_policy: {
+          mallEnabled: '启用商城',
+          currencySymbol: '货币符号',
+          pointsPerCurrency: '积分兑换比例',
+          allowPointsPayment: '允许积分支付',
+          minWithdrawAmount: '最低提现额',
+          shippingFee: '默认运费'
+        },
+        storage_config: {
+          storageType: '存储方式',
+          cdnDomain: 'CDN 域名',
+          maxImageSizeMb: '图片上限(MB)',
+          allowedImageTypes: '允许的图片类型',
+          bucket: 'Bucket',
+          endpoint: 'Endpoint',
+          region: '区域 (Region)',
+          accessKeyId: 'AccessKey ID',
+          accessKeySecret: 'AccessKey Secret'
+        },
+        mail_config: {
+          smtpHost: 'SMTP 主机',
+          smtpPort: 'SMTP 端口',
+          smtpUsername: 'SMTP 账号',
+          smtpPassword: 'SMTP 密码',
+          fromAddress: '发件地址',
+          fromName: '发件人名称',
+          useSsl: '启用 SSL'
+        },
+        announcement: {
+          maintenanceMode: '维护模式',
+          maintenanceNotice: '维护公告',
+          announcementEnabled: '启用全站公告',
+          announcementText: '公告内容',
+          announcementLevel: '公告级别'
+        }
+      },
+      help: {
+        site_basic: { keywords: '多个关键词用英文逗号分隔' },
+        content_policy: {
+          sensitiveWords: '命中词将被拦截 / 替换；多个用英文逗号分隔',
+          allowedFileTypes: '文件扩展名，用英文逗号分隔'
+        },
+        community_policy: { dailyPostLimit: '0 表示不限制' },
+        mall_policy: { pointsPerCurrency: '多少积分兑换 1 单位货币' },
+        announcement: { maintenanceMode: '开启后仅管理员可访问（需后端配合拦截）' }
+      },
+      opt: {
+        role: { USER: '普通用户', EDITOR: '编辑' },
+        storage: { local: '本地', '123pan': '123 云盘', oss: '阿里云 OSS', s3: 'AWS S3' },
+        level: { info: '信息', warning: '警告', critical: '严重' }
+      }
     }
   }
 }

@@ -154,17 +154,122 @@ export default {
       }
     },
     system: {
-      title: 'System config',
-      subtitle: 'Maintain global key/value config (JSON value)',
-      keyLabel: 'Key',
-      keyPlaceholder: 'e.g. site_basic',
-      nameLabel: 'Name',
-      descriptionLabel: 'Description',
-      valueLabel: 'Value (JSON)',
-      valuePlaceholder: '{ "siteName": "EUFrame" }',
-      load: 'Load',
-      notFound: 'No config for this key. Fill in values and save to create.',
-      jsonInvalid: 'Value is not valid JSON'
+      title: 'System settings',
+      subtitle: 'Manage site info, feature modules, user and content policies in one place',
+      reset: 'Reset',
+      sensitivePlaceholder: 'Hidden for security; leave blank to keep unchanged',
+      sections: {
+        site_basic: { title: 'Site basics', desc: 'Site name, logo, ICP filing and copyright' },
+        feature_modules: { title: 'Feature modules', desc: 'Toggle content modules; disabled ones are hidden from the public nav' },
+        user_policy: { title: 'Users & signup', desc: 'Registration switch, verification and default account policy' },
+        content_policy: { title: 'Content & review', desc: 'Publish review, comments, danmaku and upload limits' },
+        community_policy: { title: 'Community forum', desc: 'Posting, review and browsing permissions' },
+        mall_policy: { title: 'Community mall', desc: 'Currency, points exchange and trade policy' },
+        storage_config: { title: 'Upload & storage', desc: 'Storage backend, CDN and object-storage credentials' },
+        mail_config: { title: 'Mail service', desc: 'SMTP config (for verification codes / notifications)' },
+        announcement: { title: 'Announcement & maintenance', desc: 'Site-wide announcement and maintenance mode' }
+      },
+      fields: {
+        site_basic: {
+          siteName: 'Site name',
+          siteUrl: 'Site URL',
+          logoUrl: 'Logo URL',
+          faviconUrl: 'Favicon URL',
+          slogan: 'Slogan',
+          description: 'Description',
+          keywords: 'SEO keywords',
+          icpBeian: 'ICP filing no.',
+          policeBeian: 'Police filing no.',
+          copyright: 'Copyright',
+          contactEmail: 'Contact email'
+        },
+        feature_modules: {
+          video: 'Video',
+          music: 'Music',
+          gallery: 'Gallery',
+          literature: 'Literature',
+          games: 'Games',
+          community: 'Community forum',
+          market: 'Community mall',
+          search: 'Search'
+        },
+        user_policy: {
+          allowRegistration: 'Allow registration',
+          requireEmailVerification: 'Require email verification',
+          allowGuestBrowse: 'Allow guest browsing',
+          allowChangeUsername: 'Allow username change',
+          defaultRole: 'Default role',
+          usernameMinLength: 'Username min length',
+          passwordMinLength: 'Password min length',
+          defaultAvatarUrl: 'Default avatar URL'
+        },
+        content_policy: {
+          requireReviewBeforePublish: 'Review before publish',
+          allowComments: 'Allow comments',
+          commentRequireReview: 'Comments need review',
+          allowDanmaku: 'Enable danmaku',
+          sensitiveWords: 'Sensitive words',
+          maxUploadSizeMb: 'Max upload size (MB)',
+          allowedFileTypes: 'Allowed file types'
+        },
+        community_policy: {
+          allowNewThreads: 'Allow new threads',
+          threadRequireReview: 'Threads need review',
+          allowGuestView: 'Guests can view',
+          dailyPostLimit: 'Daily post limit',
+          minLevelToPost: 'Min level to post'
+        },
+        mall_policy: {
+          mallEnabled: 'Enable mall',
+          currencySymbol: 'Currency symbol',
+          pointsPerCurrency: 'Points per unit',
+          allowPointsPayment: 'Allow points payment',
+          minWithdrawAmount: 'Min withdraw amount',
+          shippingFee: 'Default shipping fee'
+        },
+        storage_config: {
+          storageType: 'Storage backend',
+          cdnDomain: 'CDN domain',
+          maxImageSizeMb: 'Max image size (MB)',
+          allowedImageTypes: 'Allowed image types',
+          bucket: 'Bucket',
+          endpoint: 'Endpoint',
+          region: 'Region',
+          accessKeyId: 'AccessKey ID',
+          accessKeySecret: 'AccessKey Secret'
+        },
+        mail_config: {
+          smtpHost: 'SMTP host',
+          smtpPort: 'SMTP port',
+          smtpUsername: 'SMTP username',
+          smtpPassword: 'SMTP password',
+          fromAddress: 'From address',
+          fromName: 'From name',
+          useSsl: 'Use SSL'
+        },
+        announcement: {
+          maintenanceMode: 'Maintenance mode',
+          maintenanceNotice: 'Maintenance notice',
+          announcementEnabled: 'Enable announcement',
+          announcementText: 'Announcement text',
+          announcementLevel: 'Announcement level'
+        }
+      },
+      help: {
+        site_basic: { keywords: 'Separate multiple keywords with commas' },
+        content_policy: {
+          sensitiveWords: 'Matched words are blocked / replaced; comma-separated',
+          allowedFileTypes: 'File extensions, comma-separated'
+        },
+        community_policy: { dailyPostLimit: '0 means unlimited' },
+        mall_policy: { pointsPerCurrency: 'How many points equal 1 unit of currency' },
+        announcement: { maintenanceMode: 'When on, only admins can access (needs backend enforcement)' }
+      },
+      opt: {
+        role: { USER: 'User', EDITOR: 'Editor' },
+        storage: { local: 'Local', '123pan': '123 Pan', oss: 'Aliyun OSS', s3: 'AWS S3' },
+        level: { info: 'Info', warning: 'Warning', critical: 'Critical' }
+      }
     }
   }
 }

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 /**
- * 系统配置：按 key 加载 / 保存。
+ * 系统设置（结构化）。
  *
- * 字段说明：
- *   - configKey 一旦确定不应改动（后端按 key upsert，改 key 等于新建一条）。本页面用一个
- *     可编辑输入框，目的是「输入 key 后点加载查回当前值」；新值可以直接覆盖保存。
- *   - configValue 是 Map<string, unknown>。表单层用 textarea + JSON 解析处理：
- *     用户写 JSON 文本，离开输入框 / 提交时解析；解析失败给 inline 错误，不发请求。
+ * 设计取舍：
+ *   - schema 驱动：分组与字段定义在 config/system-settings-schema.ts，本页据此自动渲染
+ *     左侧分组导航 + 右侧表单；新增设置项只改 schema + 补一条 i18n，无需改本页。
+ *   - 一次 loadAll() 拉全部配置；每个分组维护独立草稿（draft），保存按 key 提交整组 JSON。
+ *     草稿初值 = 已存值 ∪ schema 默认值，保证未配置项也有合理初值且可见。
+ *   - 数值字段以 number 存储，布尔以 boolean 存储；与后端 JsonMapConverter 往返一致。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
@@ -30,92 +32,98 @@ useSeo({
   robots: 'noindex,nofollow'
 })
 
-const form = reactive({
-  configKey: '',
-  configName: '',
-  description: '',
-  valueJson: '{\n}'
-})
+const sections = systemSettingsSchema
+const activeKey = ref<string>(sections[0]?.key ?? '')
+const activeSection = computed<SettingsSection | undefined>(
+  () => sections.find((s) => s.key === activeKey.value)
+)
 
-const jsonError = ref<string | null>(null)
-const saving = ref(false)
-const loaded = ref(false)
+type FieldValue = string | number | boolean
+/** configKey -> { fieldKey -> value }；每组一份可编辑草稿。 */
+const drafts = reactive<Record<string, Record<string, FieldValue>>>({})
+const savingKey = ref<string | null>(null)
+
+function fieldDefault(field: SettingsField): FieldValue {
+  return field.default
+}
+
+/** 用「已存值 ∪ schema 默认值」初始化某组草稿。 */
+function buildDraft(section: SettingsSection): Record<string, FieldValue> {
+  const stored = sys.getSection(section.key)
+  const draft: Record<string, FieldValue> = {}
+  for (const field of section.fields) {
+    const raw = stored[field.key]
+    if (raw === undefined || raw === null) {
+      draft[field.key] = fieldDefault(field)
+      continue
+    }
+    if (field.type === 'number') {
+      const n = Number(raw)
+      draft[field.key] = Number.isFinite(n) ? n : fieldDefault(field)
+    } else if (field.type === 'boolean') {
+      draft[field.key] = typeof raw === 'boolean' ? raw : String(raw) === 'true'
+    } else {
+      draft[field.key] = String(raw)
+    }
+  }
+  return draft
+}
+
+function buildAllDrafts() {
+  for (const section of sections) {
+    drafts[section.key] = buildDraft(section)
+  }
+}
 
 function handleError(err: unknown) {
   if (err instanceof ApiError) err.silent = true
   feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
 }
 
-function applyData() {
-  const data = sys.data.value
-  if (!data) {
-    form.configName = ''
-    form.description = ''
-    form.valueJson = '{\n}'
-    return
-  }
-  form.configName = data.configName ?? ''
-  form.description = data.description ?? ''
-  form.valueJson = data.configValue ? JSON.stringify(data.configValue, null, 2) : '{\n}'
-}
-
-watch(() => sys.data.value, applyData)
-
-async function load() {
-  const key = form.configKey.trim()
-  if (!key) return
-  jsonError.value = null
+async function reload() {
   try {
-    await sys.load(key)
-    loaded.value = true
+    await sys.loadAll()
   } catch (err) {
     handleError(err)
+  } finally {
+    // 即使加载失败也用 schema 默认值建草稿，保证表单可用。
+    buildAllDrafts()
   }
 }
 
-function tryParseJson(text: string): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
-  const trimmed = text.trim()
-  if (!trimmed) return { ok: true, value: {} }
-  try {
-    const parsed = JSON.parse(trimmed)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return { ok: true, value: parsed as Record<string, unknown> }
-    }
-    return { ok: false, error: t('admin.system.jsonInvalid') }
-  } catch {
-    return { ok: false, error: t('admin.system.jsonInvalid') }
-  }
+function resetSection(section: SettingsSection) {
+  drafts[section.key] = buildDraft(section)
 }
 
-const notFound = computed(() => loaded.value && sys.data.value == null)
-
-async function save() {
-  const key = form.configKey.trim()
-  if (!key) return
-  const parsed = tryParseJson(form.valueJson)
-  if (!parsed.ok) {
-    jsonError.value = parsed.error
-    return
-  }
-  jsonError.value = null
-  saving.value = true
+async function saveSection(section: SettingsSection) {
+  const draft = drafts[section.key]
+  if (!draft) return
+  savingKey.value = section.key
   try {
     await sys.save({
-      configKey: key,
-      configName: form.configName.trim() || null,
-      description: form.description.trim() || null,
-      configValue: parsed.value
+      configKey: section.key,
+      configName: t(`admin.system.sections.${section.key}.title`),
+      description: t(`admin.system.sections.${section.key}.desc`),
+      configValue: { ...draft }
     })
     feedback.success(t('admin.common.saveSuccess'))
   } catch (err) {
     handleError(err)
   } finally {
-    saving.value = false
+    savingKey.value = null
   }
 }
 
+function fieldLabel(section: SettingsSection, field: SettingsField): string {
+  return t(`admin.system.fields.${section.key}.${field.key}`)
+}
+function fieldHelp(section: SettingsSection, field: SettingsField): string {
+  return t(`admin.system.help.${section.key}.${field.key}`)
+}
+
 onMounted(() => {
-  applyData()
+  buildAllDrafts()
+  void reload()
 })
 </script>
 
@@ -125,80 +133,151 @@ onMounted(() => {
       icon="i-lucide-settings"
       :title="t('admin.system.title')"
       :description="t('admin.system.subtitle')"
-    />
-
-    <form
-      class="space-y-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-      @submit.prevent="save"
     >
-      <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div class="space-y-1">
-          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('admin.system.keyLabel') }}</label>
-          <input
-            v-model="form.configKey"
-            type="text"
-            :placeholder="t('admin.system.keyPlaceholder')"
-            class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 font-mono text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-            @keydown.enter.prevent="load"
-          >
-        </div>
+      <template #actions>
         <button
           type="button"
-          class="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          :disabled="sys.pending.value || !form.configKey.trim()"
-          @click="load"
+          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          :disabled="sys.pending.value"
+          @click="reload"
         >
-          <UIcon name="i-lucide-download" class="mr-1 size-3.5" />
-          {{ t('admin.system.load') }}
+          <UIcon name="i-lucide-refresh-cw" :class="['size-3.5', sys.pending.value ? 'animate-spin' : '']" />
+          {{ t('admin.common.refresh') }}
         </button>
-      </div>
+      </template>
+    </PageHeader>
 
-      <p v-if="notFound" class="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
-        {{ t('admin.system.notFound') }}
-      </p>
-
-      <div class="space-y-1">
-        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('admin.system.nameLabel') }}</label>
-        <input
-          v-model="form.configName"
-          type="text"
-          class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-        >
-      </div>
-
-      <div class="space-y-1">
-        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('admin.system.descriptionLabel') }}</label>
-        <input
-          v-model="form.description"
-          type="text"
-          class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-        >
-      </div>
-
-      <div class="space-y-1">
-        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('admin.system.valueLabel') }}</label>
-        <textarea
-          v-model="form.valueJson"
-          rows="14"
-          spellcheck="false"
-          :placeholder="t('admin.system.valuePlaceholder')"
-          :class="[
-            'w-full rounded-md border bg-white px-3 py-2 font-mono text-xs leading-relaxed text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-slate-950 dark:text-slate-200',
-            jsonError ? 'border-rose-400 dark:border-rose-700' : 'border-slate-200 dark:border-slate-700'
-          ]"
-        />
-        <p v-if="jsonError" class="text-xs text-rose-600 dark:text-rose-300">{{ jsonError }}</p>
-      </div>
-
-      <div class="flex justify-end">
+    <div class="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <!-- 分组导航 -->
+      <nav
+        data-testid="settings-section-nav"
+        class="flex gap-1 overflow-x-auto rounded-xl border border-slate-100 bg-white p-2 shadow-sm lg:flex-col lg:overflow-visible dark:border-slate-800 dark:bg-slate-900"
+      >
         <button
-          type="submit"
-          class="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
-          :disabled="saving || !form.configKey.trim()"
+          v-for="section in sections"
+          :key="section.key"
+          type="button"
+          :data-active="String(activeKey === section.key)"
+          :class="[
+            'inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition',
+            activeKey === section.key
+              ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+              : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+          ]"
+          @click="activeKey = section.key"
         >
-          {{ t('admin.common.save') }}
+          <UIcon :name="section.icon" class="size-4" />
+          <span class="whitespace-nowrap">{{ t(`admin.system.sections.${section.key}.title`) }}</span>
         </button>
+      </nav>
+
+      <!-- 表单 -->
+      <div
+        v-if="activeSection"
+        :key="activeSection.key"
+        data-testid="settings-section-panel"
+        class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <header class="mb-4 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h2 class="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
+            <UIcon :name="activeSection.icon" class="size-5 text-blue-600 dark:text-blue-400" />
+            {{ t(`admin.system.sections.${activeSection.key}.title`) }}
+          </h2>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {{ t(`admin.system.sections.${activeSection.key}.desc`) }}
+          </p>
+        </header>
+
+        <form class="space-y-4" @submit.prevent="saveSection(activeSection)">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div
+              v-for="field in activeSection.fields"
+              :key="field.key"
+              :class="['space-y-1.5', field.type === 'textarea' ? 'sm:col-span-2' : '']"
+            >
+              <!-- boolean: 开关行 -->
+              <label
+                v-if="field.type === 'boolean'"
+                class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-700"
+              >
+                <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  {{ fieldLabel(activeSection, field) }}
+                  <span v-if="field.hasHelp" class="mt-0.5 block text-xs font-normal text-slate-400">{{ fieldHelp(activeSection, field) }}</span>
+                </span>
+                <input
+                  v-model="(drafts[activeSection.key] as Record<string, boolean>)[field.key]"
+                  :data-testid="`field-${field.key}`"
+                  type="checkbox"
+                  class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                >
+              </label>
+
+              <!-- 其它字段 -->
+              <template v-else>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {{ fieldLabel(activeSection, field) }}
+                </label>
+
+                <select
+                  v-if="field.type === 'select'"
+                  v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                  :data-testid="`field-${field.key}`"
+                  class="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+                  <option v-for="opt in field.options" :key="opt.value" :value="opt.value">{{ t(opt.labelKey) }}</option>
+                </select>
+
+                <textarea
+                  v-else-if="field.type === 'textarea'"
+                  v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                  :data-testid="`field-${field.key}`"
+                  rows="3"
+                  class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                />
+
+                <input
+                  v-else-if="field.type === 'number'"
+                  v-model.number="(drafts[activeSection.key] as Record<string, number>)[field.key]"
+                  :data-testid="`field-${field.key}`"
+                  type="number"
+                  class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+
+                <input
+                  v-else
+                  v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                  :data-testid="`field-${field.key}`"
+                  :type="field.type === 'password' ? 'password' : 'text'"
+                  :placeholder="field.sensitive ? t('admin.system.sensitivePlaceholder') : ''"
+                  class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+
+                <p v-if="field.hasHelp" class="text-xs text-slate-400">{{ fieldHelp(activeSection, field) }}</p>
+              </template>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              class="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              :disabled="savingKey === activeSection.key"
+              @click="resetSection(activeSection)"
+            >
+              {{ t('admin.system.reset') }}
+            </button>
+            <button
+              type="submit"
+              data-testid="settings-save"
+              class="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
+              :disabled="savingKey === activeSection.key"
+            >
+              <UIcon v-if="savingKey === activeSection.key" name="i-lucide-loader-2" class="mr-1 size-3.5 animate-spin" />
+              {{ t('admin.common.save') }}
+            </button>
+          </div>
+        </form>
       </div>
-    </form>
+    </div>
   </section>
 </template>
