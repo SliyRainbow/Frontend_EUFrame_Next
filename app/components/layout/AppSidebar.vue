@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useColorMode, useI18n } from '#imports'
+import { computed, reactive, watch } from 'vue'
+import { useColorMode, useI18n, useRoute } from '#imports'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
-import type { LocaleCode, NavigationGroup, ThemeMode } from '../../types/layout'
+import type { LocaleCode, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 
 /**
@@ -26,9 +26,45 @@ const emit = defineEmits<{
 
 const { t, locale, setLocale } = useI18n()
 const colorMode = useColorMode()
+const route = useRoute()
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 const brandLabelKey = computed(() => props.brandLabelKey ?? 'app.name')
+
+/**
+ * 可展开二级菜单。
+ *
+ * `openKeys` 记录当前展开的一级项；进入某个父项的子路由时自动展开（见下方 watch），
+ * 用户也可手动点父项标题切换。折叠态侧栏不展开子菜单（只剩图标），父项退化为直达链接。
+ */
+const openKeys = reactive(new Set<string>())
+
+function hasChildren(item: NavigationItem): boolean {
+  return !!item.children && item.children.length > 0
+}
+
+/** 当前路由是否落在该父项（含其任一子项）之下。 */
+function isParentActive(item: NavigationItem): boolean {
+  return route.path === item.to || route.path.startsWith(`${item.to}/`)
+}
+
+function toggleItem(item: NavigationItem) {
+  if (openKeys.has(item.key)) openKeys.delete(item.key)
+  else openKeys.add(item.key)
+}
+
+// 路由变化时自动展开命中的父项（首次立即执行），保证刷新 / 直达子路由也处于展开态。
+watch(
+  () => route.path,
+  () => {
+    for (const group of resolvedGroups.value) {
+      for (const item of group.items) {
+        if (hasChildren(item) && isParentActive(item)) openKeys.add(item.key)
+      }
+    }
+  },
+  { immediate: true }
+)
 
 const theme = computed<ThemeMode>(() => {
   const preference = colorMode.preference
@@ -88,21 +124,61 @@ function changeTheme(value: ThemeMode) {
         <div v-if="!collapsed" class="px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
           {{ t(group.labelKey) }}
         </div>
-        <NuxtLink
-          v-for="item in group.items"
-          :key="item.key"
-          :to="item.to"
-          :data-nav-key="item.key"
-          :aria-label="t(item.labelKey)"
-          :class="[
-            'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
-            collapsed ? 'justify-center px-0' : 'gap-3 px-3'
-          ]"
-          active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
-        >
-          <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
-          <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
-        </NuxtLink>
+        <template v-for="item in group.items" :key="item.key">
+          <!-- 有二级菜单且侧栏展开：父项为可折叠头 + 缩进的子项列表 -->
+          <div v-if="hasChildren(item) && !collapsed" class="mb-1.5">
+            <button
+              type="button"
+              :data-nav-key="item.key"
+              :aria-expanded="String(openKeys.has(item.key))"
+              :class="[
+                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                isParentActive(item) ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'
+              ]"
+              @click="toggleItem(item)"
+            >
+              <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+              <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+              <UIcon
+                name="i-lucide-chevron-down"
+                :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
+              />
+            </button>
+            <div
+              v-show="openKeys.has(item.key)"
+              :data-nav-submenu="item.key"
+              class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
+            >
+              <NuxtLink
+                v-for="child in item.children"
+                :key="child.key"
+                :to="child.to"
+                :data-nav-key="child.key"
+                :aria-label="t(child.labelKey)"
+                class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                active-class="bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+              >
+                <span class="truncate">{{ t(child.labelKey) }}</span>
+              </NuxtLink>
+            </div>
+          </div>
+
+          <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
+          <NuxtLink
+            v-else
+            :to="item.to"
+            :data-nav-key="item.key"
+            :aria-label="t(item.labelKey)"
+            :class="[
+              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            ]"
+            active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
+          >
+            <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+            <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
+          </NuxtLink>
+        </template>
       </section>
     </nav>
 
