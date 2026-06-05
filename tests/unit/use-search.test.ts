@@ -1,0 +1,217 @@
+import { nextTick } from 'vue'
+import {
+  SEARCH_TAB_TYPE_MAP,
+  useSearchResults,
+  useSearchSuggestions
+} from '../../app/composables/content/useSearch'
+import type {
+  SearchOverview,
+  SearchPage,
+  SearchResource,
+  SearchUser
+} from '../../app/services/search/search'
+
+function makeOverview(): SearchOverview {
+  return {
+    videos: [],
+    musics: [],
+    galleries: [],
+    users: [],
+    videoCount: 0,
+    musicCount: 0,
+    galleryCount: 0,
+    userCount: 0
+  }
+}
+
+function makeResourcePage(items: SearchResource[]): SearchPage<SearchResource> {
+  return {
+    content: items,
+    totalElements: items.length,
+    totalPages: 1,
+    number: 0,
+    size: items.length,
+    first: true,
+    last: true
+  }
+}
+
+function makeUserPage(items: SearchUser[]): SearchPage<SearchUser> {
+  return {
+    content: items,
+    totalElements: items.length,
+    totalPages: 1,
+    number: 0,
+    size: items.length,
+    first: true,
+    last: true
+  }
+}
+
+describe('useSearchSuggestions', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('debounces consecutive run calls and only fires the last one', async () => {
+    const fetchSuggestionsImpl = vi.fn(async () => ['rain', 'rainbow'])
+    const { suggestions, run } = useSearchSuggestions({ debounceMs: 200, fetchSuggestionsImpl })
+
+    run('r')
+    run('ra')
+    run('rai')
+    expect(fetchSuggestionsImpl).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(199)
+    expect(fetchSuggestionsImpl).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2)
+    await vi.runAllTicks()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(fetchSuggestionsImpl).toHaveBeenCalledTimes(1)
+    expect(fetchSuggestionsImpl).toHaveBeenCalledWith('rai', expect.anything())
+    expect(suggestions.value).toEqual(['rain', 'rainbow'])
+  })
+
+  it('clears suggestions when keyword goes empty without firing the backend', () => {
+    const fetchSuggestionsImpl = vi.fn(async () => [])
+    const { suggestions, run } = useSearchSuggestions({ debounceMs: 200, fetchSuggestionsImpl })
+
+    run('rai')
+    run('   ')
+
+    expect(fetchSuggestionsImpl).not.toHaveBeenCalled()
+    expect(suggestions.value).toEqual([])
+  })
+
+  it('discards in-flight responses when a newer request arrives', async () => {
+    let resolveFirst: ((value: string[]) => void) | null = null
+    const fetchSuggestionsImpl = vi.fn((keyword: string) => {
+      if (keyword === 'old') {
+        return new Promise<string[]>((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return Promise.resolve(['new-1'])
+    })
+
+    const { suggestions, run } = useSearchSuggestions({ debounceMs: 100, fetchSuggestionsImpl })
+
+    run('old')
+    await vi.advanceTimersByTimeAsync(101)
+
+    run('new')
+    await vi.advanceTimersByTimeAsync(101)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(suggestions.value).toEqual(['new-1'])
+
+    resolveFirst?.(['old-late-1'])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(suggestions.value).toEqual(['new-1'])
+  })
+})
+
+describe('useSearchResults', () => {
+  it('loads overview and stores result on the overview ref', async () => {
+    const overview = makeOverview()
+    overview.videos = [{
+      id: 1,
+      authorId: 1,
+      title: 'sample',
+      summary: null,
+      coverUrl: null,
+      type: 'VIDEO',
+      rating: null,
+      topicId: null,
+      tags: [],
+      extraAttrs: null,
+      price: null,
+      status: 1,
+      viewCount: 1,
+      likeCount: 1,
+      createdAt: null,
+      updatedAt: null
+    }]
+    overview.videoCount = 12
+
+    const fetchOverviewImpl = vi.fn(async () => overview)
+    const fetchResultImpl = vi.fn()
+    const search = useSearchResults({ fetchOverviewImpl, fetchResultImpl })
+
+    await search.loadOverview('rain')
+
+    expect(search.overview.value.videos).toHaveLength(1)
+    expect(search.overview.value.videoCount).toBe(12)
+    expect(search.pending.value).toBe(false)
+  })
+
+  it('separates resource and user pages depending on type', async () => {
+    const fetchResultImpl = vi.fn(async (req: { type: string }) => {
+      if (req.type === 'USER') return makeUserPage([{ id: 1, nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
+      return makeResourcePage([{
+        id: 1,
+        authorId: 1,
+        title: 'sample',
+        summary: null,
+        coverUrl: null,
+        type: req.type,
+        rating: null,
+        topicId: null,
+        tags: [],
+        extraAttrs: null,
+        price: null,
+        status: 1,
+        viewCount: 1,
+        likeCount: 1,
+        createdAt: null,
+        updatedAt: null
+      }]) as never
+    })
+
+    const search = useSearchResults({
+      fetchOverviewImpl: vi.fn(async () => makeOverview()),
+      fetchResultImpl: fetchResultImpl as never
+    })
+
+    await search.loadByType({ keyword: 'rain', type: 'VIDEO', page: 1, size: 20 })
+    expect(search.resourcePage.value?.content).toHaveLength(1)
+    expect(search.userPage.value).toBeNull()
+
+    await search.loadByType({ keyword: 'rain', type: 'USER', page: 1, size: 20 })
+    expect(search.userPage.value?.content).toHaveLength(1)
+    expect(search.resourcePage.value).toBeNull()
+  })
+
+  it('SEARCH_TAB_TYPE_MAP exposes uppercase backend types', () => {
+    expect(SEARCH_TAB_TYPE_MAP.video).toBe('VIDEO')
+    expect(SEARCH_TAB_TYPE_MAP.music).toBe('MUSIC')
+    expect(SEARCH_TAB_TYPE_MAP.gallery).toBe('GALLERY')
+    expect(SEARCH_TAB_TYPE_MAP.user).toBe('USER')
+  })
+
+  it('reset clears all pages and the overview', async () => {
+    const overview = makeOverview()
+    overview.videoCount = 9
+    const search = useSearchResults({
+      fetchOverviewImpl: vi.fn(async () => overview),
+      fetchResultImpl: vi.fn(async () => makeResourcePage([])) as never
+    })
+
+    await search.loadOverview('rain')
+    expect(search.overview.value.videoCount).toBe(9)
+
+    search.reset()
+    await nextTick()
+
+    expect(search.overview.value.videoCount).toBe(0)
+    expect(search.resourcePage.value).toBeNull()
+    expect(search.userPage.value).toBeNull()
+  })
+})

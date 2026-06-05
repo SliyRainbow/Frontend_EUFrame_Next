@@ -1,0 +1,108 @@
+import {
+  fetchSignInCalendar,
+  performSignIn,
+  type SignInCalendarVO,
+  type SignInResultVO
+} from '../../app/services/user/growth'
+import type { Fetcher } from '../../app/services/http'
+
+function calendar(): SignInCalendarVO {
+  return {
+    year: 2026,
+    month: 5,
+    daysInMonth: 31,
+    firstDayOfWeekMonday: 5,
+    firstDayOfWeekSunday: 6,
+    todayDay: 15,
+    signedDays: [1, 2, 5, 12],
+    signedToday: false,
+    continueDays: 4,
+    nextCycleDay: 5,
+    nextRewardPoints: 30,
+    nextRewardExp: 30,
+    cycleRewards: []
+  }
+}
+
+function result(): SignInResultVO {
+  return {
+    signInDate: '2026-05-15',
+    cycleDay: 5,
+    rewardPoints: 30,
+    rewardExp: 30,
+    continueDays: 5
+  }
+}
+
+describe('growth service', () => {
+  describe('fetchSignInCalendar', () => {
+    it('attaches Authorization header and forwards year/month', async () => {
+      const calls: Array<{ url: string; options: unknown }> = []
+      const fetcher = vi.fn(async (url: string, options: unknown) => {
+        calls.push({ url, options })
+        return { code: 200, data: calendar() }
+      }) as unknown as Fetcher
+
+      const data = await fetchSignInCalendar(
+        { year: 2026, month: 5 },
+        { fetcher, apiBase: 'http://localhost:8080', token: 'tok' }
+      )
+
+      expect(data.signedDays).toEqual([1, 2, 5, 12])
+      expect(calls[0]).toEqual({
+        url: '/api/growth/signin/calendar',
+        options: {
+          baseURL: 'http://localhost:8080',
+          headers: { Authorization: 'Bearer tok' },
+          query: { year: 2026, month: 5 },
+          credentials: 'include'
+        }
+      })
+    })
+
+    it('drops empty year/month and works without apiBase', async () => {
+      const calls: Array<{ url: string; options: unknown }> = []
+      const fetcher = vi.fn(async (url: string, options: unknown) => {
+        calls.push({ url, options })
+        return { code: 200, data: calendar() }
+      }) as unknown as Fetcher
+
+      await fetchSignInCalendar({}, { fetcher, token: 'tok' })
+
+      expect(calls[0]).toEqual({
+        url: '/api/growth/signin/calendar',
+        options: { headers: { Authorization: 'Bearer tok' }, query: {}, credentials: 'include' }
+      })
+    })
+
+    it('throws when backend Result code is not 200', async () => {
+      const fetcher = vi.fn(async () => ({ code: 401, message: 'unauthenticated', data: null })) as unknown as Fetcher
+      await expect(
+        fetchSignInCalendar({}, { fetcher, token: 'tok' })
+      ).rejects.toThrow('unauthenticated')
+    })
+  })
+
+  describe('performSignIn', () => {
+    it('issues a POST with Authorization header and returns the result', async () => {
+      const calls: Array<{ url: string; options: unknown }> = []
+      const fetcher = vi.fn(async (url: string, options: unknown) => {
+        calls.push({ url, options })
+        return { code: 200, data: result() }
+      }) as unknown as Fetcher
+
+      const data = await performSignIn({ fetcher, token: 'tok' })
+
+      expect(data.continueDays).toBe(5)
+      expect(calls[0]).toEqual({
+        url: '/api/growth/signin',
+        options: { method: 'POST', headers: { Authorization: 'Bearer tok' }, credentials: 'include' }
+      })
+    })
+
+    it('propagates business error message', async () => {
+      const fetcher = vi.fn(async () => ({ code: 400, message: '今日已签到', data: null })) as unknown as Fetcher
+      await expect(performSignIn({ fetcher, token: 'tok' })).rejects.toThrow('今日已签到')
+    })
+  })
+})

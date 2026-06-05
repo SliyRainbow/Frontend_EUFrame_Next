@@ -1,0 +1,222 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
+  devtools: { enabled: true },
+  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
+  css: ['~/assets/css/main.css'],
+  app: {
+    // 页面过渡的运行时配置在 app.vue 里写在 <NuxtPage :transition> 上——
+    // 因为我们需要 onBeforeEnter 钩子（用于在新页面挂载完成、仍处 opacity:0
+    // 时统一应用 scrollTop，避免在旧页面 leave-active 期间改 scrollTop 造成残影）。
+    // app.pageTransition 只接受可序列化配置，函数钩子会被丢，所以挪到 <NuxtPage>。
+    head: {
+      // 全局默认 SEO 头。具体页面用 useSeo({ title }) 覆盖；title 走 titleTemplate 拼接成
+      // "页面标题 - EUFrame NEXT - 下一代小马同人收录与整理平台"。
+      // SSR 阶段直接渲入 HTML，对 OG / Twitter / 搜索引擎都即时可见。
+      //
+      // 三段式格式：页面名 - 网站名 - 副标题
+      //   - 页面名靠前：浏览器标签页和搜索结果第一眼能看到具体内容
+      //   - 网站名在中：品牌强化
+      //   - 副标题在尾：作为 SEO 关键词进搜索摘要（"小马同人"是核心检索词）
+      // 这跟腾讯视频"首页 - 腾讯视频 - 中国领先的在线流媒体平台"是同款思路。
+      //
+      // 关键约束：页面级 useSeo **不要**注入 titleTemplate，否则 SPA 切换时会出现
+      // 跨路由泄漏 bug（旧页面的 titleTemplate 还没销毁就作用在新页面上，导致新页面
+      // <title> 丢后缀，刷新才恢复）。这条规则在 useSeo composable 里强制——它没暴露
+      // titleTemplate 选项。
+      //
+      // 各页面覆盖建议的描述长度：70-90 个汉字（约 150-160 字符），第一句独立可读，
+      // 因为 Google 摘要会在 ~155 字符处截断。
+      titleTemplate: '%s - EUFrame NEXT - 下一代小马同人收录与整理平台',
+      // 全局默认 title——给"未传 title"的页面（如未来某个忘了 useSeo 的页面）做兜底。
+      // 首页明确用 useSeo 传"首页"作为 title，不走这个兜底。
+      title: '探索',
+      htmlAttrs: { lang: 'zh-CN' },
+      meta: [
+        { charset: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'description', content: 'EUFrame NEXT 是新一代小马同人收录与整理平台，汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。在这里，友谊的魔法以代码、画笔与音符延续。' },
+        { name: 'theme-color', content: '#2563eb' },
+        // OpenGraph：分享到社交平台时的卡片预览
+        { property: 'og:site_name', content: 'EUFrame NEXT' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
+        { property: 'og:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
+        { property: 'og:image', content: '/og-default.png' },
+        // Twitter card：Twitter / X 抓 og 也读 twitter:* 的话用 summary_large_image 卡型更显眼
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
+        { name: 'twitter:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
+        { name: 'twitter:image', content: '/og-default.png' }
+      ]
+    }
+  },
+  /**
+   * 关键设计：apiBase 默认是空串。
+   *
+   * 浏览器视角下，所有 /api/** 请求都打到当前源（localhost:3000 / euframe.com），
+   * 由 nitro 反向代理到真实后端（见下方 routeRules）。这样：
+   *   - 前后端同源，HttpOnly cookie 自然跨页面刷新保留
+   *   - 不再触发跨站请求 → CORS 简化、SameSite=Lax 不会误伤
+   *   - 生产部署时把 NUXT_API_PROXY_TARGET 改成内网后端地址即可
+   *
+   * SSR 阶段同样跑代理：plugins/auth-session.ts 里的 $fetch('/api/users/me')
+   * 经由 nitro 转发，不需要再手写 baseURL。
+   *
+   * wsBase：WebSocket（STOMP-over-SockJS）专用绝对地址。
+   * Nitro 的 routeRules.proxy 只是普通 HTTP 反向代理，**不处理 Upgrade 头**——
+   * 浏览器发 ws:// 经过 nitro 时 Upgrade 字段被剥掉，后端收到普通 GET 然后报
+   * "Handshake failed due to invalid Upgrade header: null"。所以 WS 必须直连后端。
+   * WS 鉴权走短期 ticket（authToken Authorization 头），不依赖 cookie，跨域无碍。
+   */
+  runtimeConfig: {
+    apiProxyTarget: process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080',
+    public: {
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
+      wsBase: process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
+    }
+  },
+  /**
+   * Nitro proxy 设计：
+   *
+   * 不能粗暴 `/api/**` 全代理——@nuxt/ui 自己也用 /api/_nuxt_icon 拉图标，会被误送到后端。
+   * 所以这里**正面白名单**，只把后端真有的路径前缀代理出去。
+   *
+   * 后端顶层路径（来源：grep RequestMapping）：
+   *   /api/auth /api/users /api/messages /api/growth /api/search
+   *   /api/content/* /api/admin/* /api/themes /api/file /api/uploads
+   *
+   * /api/ws 故意不在这里——WebSocket 由前端代码直连 wsBase，不经 nitro。
+   *
+   * 加新接口时：如果新前缀不在下面这堆里，记得补一条 routeRule。
+   */
+  routeRules: (() => {
+    const target = process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080'
+    const wsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
+
+    // 安全响应头：仅作用于非 /api 路由（HTML 页面、静态资源），
+    // 因为 Nitro routeRules 是最长前缀匹配，/api/** 走代理规则不会落到这里。
+    //
+    // CSP 关键妥协：
+    //   - script-src 必须含 'unsafe-inline'，否则 Nuxt SSR 的 hydration payload 内联 <script> 会被拦截白屏。
+    //     彻底收紧需引入 @nuxtjs/security 走 nonce 方案，列入后续优化。
+    //   - worker-src 'self' blob:：artplayer 弹幕插件用 Web Worker 渲染，Worker 从 blob: URL
+    //     创建。不显式设 worker-src 会回退到 script-src，blob: 被拦掉导致弹幕加载失败。
+    //   - connect-src 含 wsBase：WebSocket 直连后端不经 Nitro 代理，CSP 必须显式放行其 ws:// / wss:// origin。
+    //   - frame-ancestors 'none' + X-Frame-Options: DENY 双保险防点击劫持。
+    const wsOrigin = wsBase.replace(/^http/, 'ws')
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' blob:",
+      "worker-src 'self' blob:",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      `connect-src 'self' ${wsBase} ${wsOrigin}`,
+      "media-src 'self' blob: https:",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join('; ')
+
+    const securityHeaders: Record<string, string> = {
+      'X-Frame-Options': 'DENY',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+      'Content-Security-Policy': csp
+    }
+
+    const apiPrefixes = [
+      '/api/auth',
+      '/api/users',
+      '/api/messages',
+      '/api/growth',
+      '/api/search',
+      '/api/content',
+      '/api/admin',
+      '/api/themes',
+      '/api/file',
+      '/api/uploads'
+    ]
+    const rules: Record<string, { proxy?: string; headers?: Record<string, string> }> = {
+      '/**': { headers: securityHeaders }
+    }
+    for (const prefix of apiPrefixes) {
+      rules[`${prefix}/**`] = { proxy: `${target}${prefix}/**` }
+    }
+    return rules
+  })(),
+  /**
+   * tests/ 走 vitest，自带的 #imports 别名（vitest.config.ts 里指向 tests/mocks/nuxt-imports.ts）
+   * 与 Nuxt 生成的真实 #imports 模块定义不同——前者多导出了 resetNuxtImportMocks / setMockRoute
+   * 等测试桩件函数。如果让 nuxi typecheck 也扫 tests/，就会拿 Nuxt 的 #imports 去校验测试代码，
+   * 报一堆 "no exported member 'resetNuxtImportMocks'" 这种噪声。
+   *
+   * 通过这个 hook 把 tests/ 加进 tsconfig.exclude，让 typecheck 跳过整个测试目录。
+   * 测试本身仍然由 vitest（vitest.config.ts 里有自己的 alias 指向桩件）正常类型检查 + 运行。
+   */
+  hooks: {
+    'prepare:types' ({ tsConfig }) {
+      const exclude = tsConfig.exclude ?? (tsConfig.exclude = [])
+      if (!exclude.includes('../tests')) exclude.push('../tests')
+      if (!exclude.includes('../tests/**/*')) exclude.push('../tests/**/*')
+    }
+  },
+  ui: {
+    fonts: false
+  },
+  /**
+   * Vite dev server 的 allowedHosts：开发期通过 nginx 反代用域名访问（nextdev.eqmemory.cn）
+   * 时，Host 头不是 localhost，Vite 5 默认会以"DNS rebinding 防护"为由拒绝并提示
+   * "Blocked request. This host ... is not allowed"。
+   *
+   * 这里显式加白本地开发域名。生产环境跑的是 build 产物（Nitro 服务端），
+   * 不会经过 Vite dev server，所以这条配置只在 nuxt dev 时生效，对 build 没副作用。
+   *
+   * 如果以后再加 dev 域名（比如 staging.eqmemory.cn 也连本地服务调试），追加进数组即可。
+   */
+  vite: {
+    server: {
+      allowedHosts: ['nextdev.eqmemory.cn', 'localhost', '127.0.0.1']
+    }
+  },
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    classSuffix: '',
+    /**
+     * 持久化方式：cookie（默认 localStorage）。
+     *
+     * 改成 cookie 的原因：localStorage 只有浏览器才能读，SSR 渲染时永远拿不到，
+     * 导致服务端用配置里的 preference='system' 渲染初始 HTML；浏览器水合时
+     * 偶发性时序问题（注入的 inline script 与 Vue hydration 抢跑）会让
+     * useColorMode() 的初始 reactive state 仍然是 'system'，紧接着把
+     * 这个 'system' 写回 localStorage，覆盖掉用户之前手动选的 'dark'——
+     * 表现就是"多次刷新页面后，黑夜模式被重置成跟随系统"。
+     *
+     * cookie 在 SSR 阶段就能通过请求头读到，服务端用真实偏好渲染初始 HTML，
+     * 客户端读到的也是同一个值，不再有"system 覆盖 dark"的时序窗口。
+     *
+     * storageKey 显式命名为项目专属，避免跟其它使用同款模块的子站冲突。
+     */
+    storage: 'cookie',
+    storageKey: 'euframe_color_mode'
+  },
+  i18n: {
+    restructureDir: '.',
+    strategy: 'no_prefix',
+    defaultLocale: 'zh-CN',
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'euframe_locale',
+      redirectOn: 'root'
+    },
+    locales: [
+      { code: 'zh-CN', language: 'zh-CN', name: '简体中文' },
+      { code: 'en-US', language: 'en-US', name: 'English' }
+    ],
+    vueI18n: 'i18n.config.ts'
+  }
+})

@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n, useRouter } from '#imports'
+import type { LocaleCode, ThemeMode } from '../../types/layout'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
+import { useFeedback } from '../../composables/ui/useFeedback'
+import { safeUrl } from '../../composables/ui/useSafeUrl'
+
+const props = defineProps<{
+  collapsed: boolean
+  locale: LocaleCode
+  theme: ThemeMode
+}>()
+
+const emit = defineEmits<{
+  changeLocale: [locale: LocaleCode]
+  changeTheme: [theme: ThemeMode]
+}>()
+
+const { t } = useI18n()
+const router = useRouter()
+const open = ref(false)
+const { currentUser, isAuthenticated, logout } = useAuthSession()
+const { profile } = useCurrentUserProfile()
+const { openAuthDialog } = useAuthDialog()
+const feedback = useFeedback()
+
+/**
+ * 头像 URL：优先用 useCurrentUserProfile 的完整资料里的 avatar
+ * （账号页改头像后能立即同步到侧栏），fallback 到 useAuthSession 的轻量字段。
+ */
+const avatarUrl = computed(() => safeUrl(profile.value?.avatar ?? currentUser.value?.avatarUrl ?? ''))
+
+function goAccount() {
+  open.value = false
+  // 用户中心默认页指向"我的资产"（钱包），跟桌面端 AccountShell 的默认重定向对齐。
+  // 资料设置等其它栏目通过左侧菜单切换。
+  void router.push('/account/wallet')
+}
+
+const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
+  { value: 'light', icon: 'i-lucide-sun', labelKey: 'userMenu.light' },
+  { value: 'dark', icon: 'i-lucide-moon', labelKey: 'userMenu.dark' },
+  { value: 'system', icon: 'i-lucide-monitor', labelKey: 'userMenu.system' }
+]
+
+function showAuth(mode: 'login' | 'register') {
+  open.value = false
+  openAuthDialog(mode)
+}
+
+async function signOut() {
+  open.value = false
+  await logout()
+  feedback.success(t('feedback.actions.loggedOut'))
+}
+</script>
+
+<template>
+  <div class="relative border-t border-slate-200 p-3 dark:border-slate-800">
+    <div
+      v-if="open"
+      data-testid="user-menu-panel"
+      class="absolute bottom-16 left-3 z-50 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900"
+    >
+      <!-- 未登录：登录/注册入口 -->
+      <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
+        <button
+          data-testid="user-menu-login"
+          type="button"
+          class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-800"
+          @click="showAuth('login')"
+        >
+          <UIcon name="i-lucide-log-in" class="size-4" />
+          {{ t('userMenu.signInRegister') }}
+        </button>
+      </div>
+
+      <!-- 已登录：个人中心入口 -->
+      <button
+        v-if="isAuthenticated"
+        data-testid="user-menu-account"
+        type="button"
+        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-800 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+        @click="goAccount"
+      >
+        <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
+        {{ t('userMenu.profile') }}
+      </button>
+
+      <!-- 语言切换：分段控件（无 label，自解释） -->
+      <div class="border-t border-slate-100 pt-2 dark:border-slate-800">
+        <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+          <button
+            v-for="opt in [{ value: 'zh-CN' as LocaleCode, label: '中文' }, { value: 'en-US' as LocaleCode, label: 'EN' }]"
+            :key="opt.value"
+            :data-testid="`locale-${opt.value}`"
+            type="button"
+            :class="[
+              'h-7 rounded-md text-xs font-semibold transition',
+              locale === opt.value
+                ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-300'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            ]"
+            @click="emit('changeLocale', opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 主题切换：图标分段控件（无 label） -->
+      <div class="mt-1.5">
+        <div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+          <button
+            v-for="opt in themeOptions"
+            :key="opt.value"
+            :data-testid="`theme-${opt.value}`"
+            type="button"
+            :title="t(opt.labelKey)"
+            :class="[
+              'flex h-7 items-center justify-center rounded-md transition',
+              theme === opt.value
+                ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-300'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            ]"
+            @click="emit('changeTheme', opt.value)"
+          >
+            <UIcon :name="opt.icon" class="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <!-- 已登录：登出 -->
+      <div v-if="isAuthenticated" class="mt-2 border-t border-slate-100 pt-1 dark:border-slate-800">
+        <button
+          data-testid="user-menu-logout"
+          type="button"
+          class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+          @click="signOut"
+        >
+          <UIcon name="i-lucide-log-out" class="size-4" />
+          {{ t('userMenu.logout') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- 触发按钮：头像 + 用户名 -->
+    <button
+      data-testid="user-menu-trigger"
+      type="button"
+      :class="[
+        'flex h-12 w-full items-center rounded-xl bg-slate-50 text-left text-[0.9375rem] text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+        collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+      ]"
+      :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
+      @click="open = !open"
+    >
+      <span
+        data-testid="user-menu-avatar"
+        class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-300"
+      >
+        <!-- 优先头像图片；缺失时显示占位 i-lucide-user 图标 -->
+        <img
+          v-if="isAuthenticated && avatarUrl"
+          :src="avatarUrl"
+          :alt="currentUser?.nickname"
+          class="size-full object-cover"
+        >
+        <UIcon
+          v-else
+          :name="isAuthenticated ? 'i-lucide-user' : 'i-lucide-log-in'"
+          class="size-4"
+        />
+      </span>
+      <span v-if="!collapsed" class="min-w-0 flex-1">
+        <span class="block truncate font-semibold text-slate-800 dark:text-slate-100">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
+        <span class="block truncate text-xs text-slate-400">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
+      </span>
+      <UIcon v-if="!collapsed" name="i-lucide-chevron-down" class="size-4 text-slate-400" />
+    </button>
+  </div>
+</template>

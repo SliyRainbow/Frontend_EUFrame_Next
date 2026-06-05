@@ -1,0 +1,117 @@
+import { mount } from '@vue/test-utils'
+import VideoCard from '../../../app/components/content/cards/VideoCard.vue'
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to" :data-href="to"><slot /></a>' }
+  }
+}
+
+const sample = {
+  id: 'video-1',
+  title: '视频标题示例 一段较长的标题用于检测两行截断处理',
+  uploader: 'UP_主01',
+  avatarHue: 200,
+  plays: '12.3万',
+  danmaku: '469',
+  duration: '08:42',
+  relativeTime: '23 小时前',
+  followed: true,
+  thumbHue: 200,
+  coverUrl: null
+}
+
+describe('VideoCard', () => {
+  it('renders 16:9 thumbnail with duration badge in bottom-right and plays/danmaku overlay in bottom-left', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    const thumb = wrapper.get('[data-testid="video-card-thumb"]')
+    expect(thumb.classes()).toContain('aspect-video')
+    expect(wrapper.get('[data-testid="video-card-duration"]').text()).toBe('08:42')
+    const overlay = wrapper.get('[data-testid="video-card-overlay"]').text()
+    expect(overlay).toContain('12.3万')
+    expect(overlay).toContain('469')
+  })
+
+  it('renders title with line-clamp-2 and font-semibold', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    const title = wrapper.get('[data-testid="video-card-title"]')
+    expect(title.text()).toContain('视频标题示例')
+    expect(title.classes()).toContain('line-clamp-2')
+    expect(title.classes()).toContain('font-semibold')
+  })
+
+  it('reserves two title lines so meta rows align across cards', () => {
+    const wrapper = mount(VideoCard, { props: { data: { ...sample, title: '短标题' } }, global })
+    const title = wrapper.get('[data-testid="video-card-title"]')
+
+    expect(title.classes()).toContain('h-10')
+  })
+
+  it('renders uploader and relativeTime in meta row', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    const meta = wrapper.get('[data-testid="video-card-meta"]').text()
+    expect(meta).toContain('UP_主01')
+    expect(meta).toContain('23 小时前')
+  })
+
+  it('shows followed badge when data.followed is true', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    expect(wrapper.find('[data-testid="video-card-followed"]').exists()).toBe(true)
+  })
+
+  it('hides followed badge when data.followed is false', () => {
+    const wrapper = mount(VideoCard, { props: { data: { ...sample, followed: false } }, global })
+    expect(wrapper.find('[data-testid="video-card-followed"]').exists()).toBe(false)
+  })
+
+  it('renders real cover image when coverUrl is available', () => {
+    const wrapper = mount(VideoCard, { props: { data: { ...sample, coverUrl: '/covers/video-1.jpg' } }, global })
+    const cover = wrapper.get('[data-testid="video-card-cover"]')
+
+    expect(cover.attributes('src')).toBe('/covers/video-1.jpg')
+    expect(cover.classes()).toEqual(expect.arrayContaining(['h-full', 'w-full', 'object-cover']))
+  })
+
+  it('renders a quiet placeholder instead of a saturated gradient when coverUrl is missing', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    const style = wrapper.get('[data-testid="video-card-thumb"]').attributes('style') ?? ''
+
+    expect(wrapper.find('[data-testid="video-card-cover"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-card-empty-cover"]').exists()).toBe(true)
+    expect(style).not.toContain('hsl(')
+  })
+
+  it('wraps the card in a NuxtLink that targets /video/:id detail route', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+    const card = wrapper.get('[data-testid="video-card"]')
+
+    expect(card.element.tagName.toLowerCase()).toBe('a')
+    expect(card.attributes('href')).toBe('/video/video-1')
+  })
+
+  it('encodes ids that contain unsafe characters when building the detail href', () => {
+    const wrapper = mount(VideoCard, { props: { data: { ...sample, id: 'video 1/2' } }, global })
+    expect(wrapper.get('[data-testid="video-card"]').attributes('href')).toBe('/video/video%201%2F2')
+  })
+
+  it('renders a real avatar image when avatarUrl is provided', () => {
+    const wrapper = mount(VideoCard, {
+      props: { data: { ...sample, avatarUrl: 'https://cdn.local/u7.png' } },
+      global
+    })
+    const avatar = wrapper.get('[data-testid="video-card-avatar"]')
+
+    expect(avatar.attributes('src')).toBe('https://cdn.local/u7.png')
+    expect(avatar.classes()).toEqual(expect.arrayContaining(['rounded-full', 'object-cover']))
+    expect(wrapper.find('[data-testid="video-card-avatar-fallback"]').exists()).toBe(false)
+  })
+
+  it('renders the i-lucide-user fallback icon when avatarUrl is missing', () => {
+    const wrapper = mount(VideoCard, { props: { data: sample }, global })
+
+    expect(wrapper.find('[data-testid="video-card-avatar"]').exists()).toBe(false)
+    const fallback = wrapper.get('[data-testid="video-card-avatar-fallback"]')
+    expect(fallback.html()).toContain('i-lucide-user')
+  })
+})

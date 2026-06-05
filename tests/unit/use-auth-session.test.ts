@@ -1,0 +1,237 @@
+/**
+ * useAuthSession 单测：覆盖 cookie-based 鉴权下的会话管理。
+ *
+ * 关键变化（vs 旧 localStorage 版本）：
+ * - 鉴权 token 由 HttpOnly cookie 持有，前端读不到。useAuthSession 不再有 token 持久化。
+ * - currentUser 在登录响应里写入；刷新页面后由 SSR plugin 透传 cookie 调 /api/users/me 重填。
+ * - logout 调后端 /api/auth/logout 让后端清 cookie；前端只清内存 user。
+ * - isAuthenticated = currentUser !== null（不再依赖 token，token 只对 WS 有意义）。
+ *
+ * 模块级单例：每个用例 vi.resetModules() + 清 useState 拿到 fresh state。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  AuthSessionDTO,
+  AuthUserDTO,
+  LoginRequestDTO,
+  RegisterRequestDTO
+} from '../../app/services/auth/auth-service'
+import { resetNuxtImportMocks } from '#imports'
+
+function makeUser(overrides: Partial<AuthUserDTO> = {}): AuthUserDTO {
+  return {
+    id: '42',
+    nickname: 'demo',
+    email: 'demo@example.com',
+    avatarGradient: 'from-blue-200 to-amber-100',
+    avatarUrl: '',
+    username: 'demo',
+    role: 'USER',
+    ...overrides
+  }
+}
+
+function makeSession(overrides: Partial<AuthSessionDTO> = {}): AuthSessionDTO {
+  return {
+    token: 'tok-abc',
+    user: makeUser(),
+    ...overrides
+  }
+}
+
+type StubControl = {
+  loginWithPassword: ReturnType<typeof vi.fn>
+  registerAccount: ReturnType<typeof vi.fn>
+  requestPasswordReset: ReturnType<typeof vi.fn>
+  fetchCurrentSession: ReturnType<typeof vi.fn>
+  logoutSession: ReturnType<typeof vi.fn>
+}
+const stubKey = Symbol.for('useAuthSessionTestStubs')
+function getStubs(): StubControl {
+  return (globalThis as Record<symbol, unknown>)[stubKey] as StubControl
+}
+
+vi.mock('../../app/services/auth/auth-service', () => ({
+  loginWithPassword: (payload: LoginRequestDTO) => getStubs().loginWithPassword(payload),
+  registerAccount: (payload: RegisterRequestDTO) => getStubs().registerAccount(payload),
+  requestPasswordReset: (payload: unknown) => getStubs().requestPasswordReset(payload),
+  fetchCurrentSession: () => getStubs().fetchCurrentSession(),
+  logoutSession: () => getStubs().logoutSession()
+}))
+
+beforeEach(() => {
+  ;(globalThis as Record<symbol, unknown>)[stubKey] = {
+    loginWithPassword: vi.fn(),
+    registerAccount: vi.fn(),
+    requestPasswordReset: vi.fn(),
+    fetchCurrentSession: vi.fn(),
+    logoutSession: vi.fn().mockResolvedValue(undefined)
+  } satisfies StubControl
+  window.localStorage.clear()
+  resetNuxtImportMocks()
+  vi.resetModules()
+})
+
+afterEach(() => {
+  window.localStorage.clear()
+})
+
+describe('useAuthSession', () => {
+  it('starts unauthenticated when no SSR-provided session', async () => {
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    expect(session.currentUser.value).toBeNull()
+    expect(session.authToken.value).toBeNull()
+    expect(session.isAuthenticated.value).toBe(false)
+  })
+
+  it('isAuthenticated derives only from currentUser (token is not required for REST)', async () => {
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    expect(session.isAuthenticated.value).toBe(false)
+
+    session.currentUser.value = makeUser()
+    expect(session.isAuthenticated.value).toBe(true)
+
+    // token 单独存在但 user 为 null 时不算登录
+    session.currentUser.value = null
+    session.authToken.value = 'orphan-token'
+    expect(session.isAuthenticated.value).toBe(false)
+  })
+
+  it('login fills user + in-memory token (token kept in memory only, NOT persisted)', async () => {
+    getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ token: 'login-token', user: makeUser({ nickname: 'zoe' }) }))
+
+    const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    const user = await session.login({ account: 'zoe', password: 'pw' })
+
+    expect(user.nickname).toBe('zoe')
+    expect(session.currentUser.value?.nickname).toBe('zoe')
+    expect(session.authToken.value).toBe('login-token')
+    expect(session.isAuthenticated.value).toBe(true)
+    // 关键：不再写 localStorage（token 由 HttpOnly cookie 管理）
+    expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('does not modify state when login throws', async () => {
+    getStubs().loginWithPassword.mockRejectedValueOnce(new Error('bad credentials'))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+
+    await expect(session.login({ account: 'x', password: 'y' })).rejects.toThrow('bad credentials')
+    expect(session.currentUser.value).toBeNull()
+    expect(session.authToken.value).toBeNull()
+    expect(session.isAuthenticated.value).toBe(false)
+  })
+
+  it('register mirrors login behavior (user + memory token, no persist)', async () => {
+    getStubs().registerAccount.mockResolvedValueOnce(makeSession({ token: 'reg-token', user: makeUser({ id: '99' }) }))
+
+    const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    await session.register({ nickname: 'new', email: 'n@e.com', password: 'pw' })
+
+    expect(session.authToken.value).toBe('reg-token')
+    expect(session.currentUser.value?.id).toBe('99')
+    expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('fetchSession populates currentUser from /api/users/me', async () => {
+    getStubs().fetchCurrentSession.mockResolvedValueOnce(makeUser({ id: '7', nickname: 'restored' }))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    const user = await session.fetchSession()
+
+    expect(user?.id).toBe('7')
+    expect(session.isAuthenticated.value).toBe(true)
+    expect(session.currentUser.value?.nickname).toBe('restored')
+  })
+
+  it('fetchSession returns null on session expiry without throwing', async () => {
+    getStubs().fetchCurrentSession.mockRejectedValueOnce(new Error('boom'))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()  // 假装本来登录
+    const result = await session.fetchSession()
+
+    expect(result).toBeNull()
+    expect(session.currentUser.value).toBeNull()
+  })
+
+  it('logout calls backend, clears state, and cleans legacy localStorage', async () => {
+    const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+    session.authToken.value = 'in-memory'
+    // 模拟旧版本残留的 localStorage 数据
+    window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ token: 'old' }))
+
+    await session.logout()
+
+    expect(getStubs().logoutSession).toHaveBeenCalledTimes(1)
+    expect(session.currentUser.value).toBeNull()
+    expect(session.authToken.value).toBeNull()
+    expect(session.isAuthenticated.value).toBe(false)
+    expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('logout proceeds even if backend logout endpoint fails', async () => {
+    getStubs().logoutSession.mockRejectedValueOnce(new Error('network down'))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+
+    await expect(session.logout()).resolves.toBeUndefined()
+    expect(session.currentUser.value).toBeNull()
+  })
+
+  it('hydrate API is a no-op (kept for backward compatibility)', async () => {
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    expect(() => session.hydrate()).not.toThrow()
+    expect(session.isAuthenticated.value).toBe(false)
+  })
+
+  it('resetPassword is a passthrough that does not mutate session state', async () => {
+    getStubs().requestPasswordReset.mockResolvedValueOnce(undefined)
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+
+    await session.resetPassword({ email: 'lost@example.com' })
+
+    expect(getStubs().requestPasswordReset).toHaveBeenCalledWith({ email: 'lost@example.com' })
+    expect(session.currentUser.value).toBeNull()
+  })
+
+  it('logout fires registered hooks (used by other singletons to reset state)', async () => {
+    const { useAuthSession, registerLogoutHook } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    const hook = vi.fn()
+    const unregister = registerLogoutHook(hook)
+
+    await session.logout()
+    expect(hook).toHaveBeenCalledTimes(1)
+
+    unregister()
+    await session.logout()
+    expect(hook).toHaveBeenCalledTimes(1)
+  })
+
+  it('isolates logout hook errors from the main logout flow', async () => {
+    const { useAuthSession, registerLogoutHook } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    const goodHook = vi.fn()
+    registerLogoutHook(() => { throw new Error('boom') })
+    registerLogoutHook(goodHook)
+
+    await expect(session.logout()).resolves.toBeUndefined()
+    expect(goodHook).toHaveBeenCalledTimes(1)
+    expect(session.isAuthenticated.value).toBe(false)
+  })
+})

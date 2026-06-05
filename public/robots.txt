@@ -1,0 +1,7 @@
+User-Agent: *
+Allow: /
+
+# 私人页禁止抓取（页面级 meta robots noindex 是双保险，这里再加 robots.txt 拒绝爬虫请求）
+Disallow: /account
+Disallow: /messages
+Disallow: /search

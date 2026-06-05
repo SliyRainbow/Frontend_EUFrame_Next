@@ -1,0 +1,521 @@
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
+import { useMessageCenter } from '../../app/composables/messaging/useMessageCenter'
+import type {
+  MessageSocketClient,
+  MessageSocketSendPayload,
+  MessageSocketSubscriptionHandle
+} from '../../app/services/message/message-socket'
+import type {
+  ChatMessageDTO,
+  ConversationDTO,
+  MessageFetcher
+} from '../../app/services/message/message-service'
+
+interface FakeSocket extends MessageSocketClient {
+  emitMessage(msg: ChatMessageDTO): void
+  emitRead(messageId: number): void
+  emitReadBulk(messageIds: number[]): void
+  /** 模拟一次 STOMP 重连：重新触发 onReady handlers */
+  fireReady(): void
+  sent: MessageSocketSendPayload[]
+  acks: number[]
+}
+
+function createFakeSocket(): FakeSocket {
+  let messageHandler: ((msg: ChatMessageDTO) => void) | null = null
+  let readHandler: ((id: number) => void) | null = null
+  let readBulkHandler: ((ids: number[]) => void) | null = null
+  const readyHandlers = new Set<() => void>()
+  const sent: MessageSocketSendPayload[] = []
+  const acks: number[] = []
+  let connected = false
+
+  const handle = (kind: 'msg' | 'read' | 'read-bulk'): MessageSocketSubscriptionHandle => ({
+    unsubscribe: () => {
+      if (kind === 'msg') messageHandler = null
+      else if (kind === 'read') readHandler = null
+      else readBulkHandler = null
+    }
+  })
+
+  return {
+    async connect() { connected = true },
+    async disconnect() {
+      connected = false
+      messageHandler = null
+      readHandler = null
+      readBulkHandler = null
+      readyHandlers.clear()
+    },
+    isConnected() { return connected },
+    onReady(handler) {
+      readyHandlers.add(handler)
+      // 真实实现里"已连接时立即触发一次"，这里照抄
+      if (connected) {
+        try { handler() } catch (_e) { /* ignore */ }
+      }
+      return () => { readyHandlers.delete(handler) }
+    },
+    subscribeMessages(h) { messageHandler = h; return handle('msg') },
+    subscribeRead(h) { readHandler = h; return handle('read') },
+    subscribeReadBulk(h) { readBulkHandler = h; return handle('read-bulk') },
+    sendMessage(payload) { sent.push(payload) },
+    ack(id) { acks.push(id) },
+    emitMessage(msg) { messageHandler?.(msg) },
+    emitRead(id) { readHandler?.(id) },
+    emitReadBulk(ids) { readBulkHandler?.(ids) },
+    fireReady() {
+      for (const h of Array.from(readyHandlers)) {
+        try { h() } catch (_e) { /* ignore */ }
+      }
+    },
+    sent,
+    acks
+  }
+}
+
+function setSession(token: string | null, userId = '10') {
+  const session = useAuthSession() as unknown as {
+    authToken: { value: string | null }
+    currentUser: { value: unknown }
+  }
+  session.authToken.value = token
+  session.currentUser.value = token
+    ? { id: userId, nickname: 'me', email: '', avatarGradient: 'g', avatarUrl: '', username: 'me', role: 'USER' }
+    : null
+}
+
+function makeConversation(overrides: Partial<ConversationDTO> = {}): ConversationDTO {
+  return {
+    otherUserId: 7,
+    otherUserName: 'alice',
+    otherUserAvatar: '',
+    lastMessage: '前面留言',
+    time: '2026-05-16T09:00:00',
+    unreadCount: 0,
+    ...overrides
+  }
+}
+
+function makeMessage(overrides: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
+  return {
+    id: 100,
+    senderId: 7,
+    receiverId: 10,
+    content: '在吗？',
+    type: 1,
+    status: 1,
+    createdAt: '2026-05-16T10:00:00',
+    ...overrides
+  }
+}
+
+function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
+  return vi.fn(async (url: string) => {
+    if (url in routes) return routes[url] as never
+    // Allow path prefix match for dynamic conversation routes
+    for (const key of Object.keys(routes)) {
+      if (url.startsWith(key)) return routes[key] as never
+    }
+    return { code: 200, data: undefined } as never
+  }) as unknown as MessageFetcher
+}
+
+describe('useMessageCenter', () => {
+  beforeEach(() => {
+    setSession(null)
+    // 清空模块级状态：直接 clear 一次
+    const center = useMessageCenter({ clientOverride: createFakeSocket() })
+    center.clearMessageCenter()
+  })
+
+  afterEach(() => {
+    setSession(null)
+  })
+
+  it('does not connect or fetch while signed out', async () => {
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({})
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    expect(socket.isConnected()).toBe(false)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('connects, loads conversations and unread total once signed in', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ unreadCount: 2 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 2 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+
+    await center.ensureReady()
+
+    expect(socket.isConnected()).toBe(true)
+    expect(center.conversations.value).toHaveLength(1)
+    expect(center.unreadTotal.value).toBe(2)
+    expect(center.hasUnread.value).toBe(true)
+  })
+
+  it('bumps unread count and total when an inbound message arrives outside the active window', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, unreadCount: 0 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+
+    await center.ensureReady()
+
+    socket.emitMessage(makeMessage({ id: 200, senderId: 7, receiverId: 10, content: '新消息' }))
+
+    const conv = center.conversations.value.find((c) => c.otherUserId === 7)
+    expect(conv?.unreadCount).toBe(1)
+    expect(conv?.lastMessage).toBe('新消息')
+    expect(center.unreadTotal.value).toBe(1)
+  })
+
+  it('does NOT bump unread when the active window is open on that conversation, and auto-acks', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    socket.emitMessage(makeMessage({ id: 300, senderId: 7, receiverId: 10, content: '看到了吗' }))
+
+    expect(center.activeMessages.value).toHaveLength(1)
+    expect(center.activeMessages.value[0]?.id).toBe(300)
+    expect(center.unreadTotal.value).toBe(0)
+    expect(socket.acks).toEqual([300])
+  })
+
+  it('marks conversation read on open: clears its unreadCount and reduces unreadTotal', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, unreadCount: 3 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 3 } },
+      '/api/messages/history': { code: 200, data: { list: [makeMessage({ id: 1 })], page: 0, size: 30, total: 1, hasMore: false } },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 3 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    expect(center.unreadTotal.value).toBe(3)
+    await center.openConversation(7)
+
+    const conv = center.conversations.value.find((c) => c.otherUserId === 7)
+    expect(conv?.unreadCount).toBe(0)
+    expect(center.unreadTotal.value).toBe(0)
+    expect(center.activeMessages.value).toHaveLength(1)
+  })
+
+  it('short-circuits openConversation when clicking the same conversation again, leaving messages intact', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    let historyCalls = 0
+    const fetcher: typeof fetcherForRoutes extends (...args: infer A) => infer R ? R : never = (async (url: string) => {
+      if (url === '/api/messages/conversations') {
+        return { code: 200, data: [makeConversation({ otherUserId: 7 })], message: '' }
+      }
+      if (url === '/api/messages/unread-total') {
+        return { code: 200, data: { total: 0 }, message: '' }
+      }
+      if (url === '/api/messages/history') {
+        historyCalls += 1
+        return {
+          code: 200,
+          data: {
+            list: [
+              makeMessage({ id: 1, content: 'a' }),
+              makeMessage({ id: 2, content: 'b' })
+            ],
+            page: 0, size: 30, total: 2, hasMore: false
+          },
+          message: ''
+        }
+      }
+      if (url === '/api/messages/conversations/7/read') {
+        return { code: 200, data: { updated: 0 }, message: '' }
+      }
+      return { code: 404, data: null, message: 'not stubbed: ' + url }
+    }) as never
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    expect(historyCalls).toBe(1)
+    const before = center.activeMessages.value
+    expect(before).toHaveLength(2)
+
+    // 再次点击同一会话：openConversation 应当短路，不清空 activeMessages、不再发 history 请求
+    await center.openConversation(7)
+
+    expect(historyCalls).toBe(1)
+    // 引用相等：根本没触发 ref 写入，避免 TransitionGroup 全员 leave 造成 UI 乱飘
+    expect(center.activeMessages.value).toBe(before)
+  })
+
+  it('upgrades message status to READ when /user/queue/read pushes the matching id', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': {
+        code: 200,
+        data: { list: [makeMessage({ id: 555, senderId: 10, receiverId: 7, status: 1 })], page: 0, size: 30, total: 1, hasMore: false }
+      },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    expect(center.activeMessages.value[0]?.status).toBe(1)
+    socket.emitRead(555)
+    expect(center.activeMessages.value[0]?.status).toBe(2)
+  })
+
+  it('upgrades all my-side messages to READ when /user/queue/read-bulk pushes their ids (bug #1 regression)', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': {
+        code: 200,
+        data: {
+          list: [
+            makeMessage({ id: 101, senderId: 10, receiverId: 7, status: 1 }),
+            makeMessage({ id: 102, senderId: 10, receiverId: 7, status: 1 }),
+            makeMessage({ id: 103, senderId: 10, receiverId: 7, status: 1 })
+          ],
+          page: 0, size: 30, total: 3, hasMore: false
+        }
+      },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    expect(center.activeMessages.value.every((m) => m.status === 1)).toBe(true)
+
+    // 模拟对方在他那一端打开窗口 → 后端 markConversationAsRead → 推送 read-bulk
+    socket.emitReadBulk([101, 102, 103])
+
+    expect(center.activeMessages.value.map((m) => m.status)).toEqual([2, 2, 2])
+  })
+
+  it('sendMessage shows an optimistic pending bubble immediately and replaces it with the server echo (bug #2 regression)', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    center.sendMessage('你好')
+
+    // 1) 立刻看到一条 pending 占位
+    expect(center.activeMessages.value).toHaveLength(1)
+    const placeholder = center.activeMessages.value[0]
+    expect(placeholder?.pending).toBe(true)
+    expect(placeholder?.content).toBe('你好')
+    expect(placeholder?.id).toBeLessThan(0)
+    const clientId = placeholder?.clientId
+    expect(typeof clientId).toBe('string')
+    // 2) socket 已发出，clientId 透传
+    expect(socket.sent).toEqual([{ receiverId: 7, content: '你好', clientId }])
+
+    // 3) 服务端 echo 回来：clientId 命中，pending 替换成真实记录
+    socket.emitMessage({
+      id: 9001,
+      senderId: 10,
+      receiverId: 7,
+      content: '你好',
+      type: 1,
+      status: 1,
+      createdAt: '2026-05-16T10:00:00',
+      clientId
+    })
+
+    expect(center.activeMessages.value).toHaveLength(1)
+    expect(center.activeMessages.value[0]?.id).toBe(9001)
+    expect(center.activeMessages.value[0]?.pending).toBeFalsy()
+  })
+
+  it('sendMessage delegates to socket with the active receiver id and a clientId', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+    await center.openConversation(7)
+
+    center.sendMessage('  你好  ')
+
+    expect(socket.sent).toHaveLength(1)
+    expect(socket.sent[0]).toMatchObject({ receiverId: 7, content: '你好' })
+    expect(typeof socket.sent[0]?.clientId).toBe('string')
+  })
+
+  it('re-attaches subscriptions on STOMP reconnect via onReady', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    // 第一次：订阅有效
+    socket.emitMessage(makeMessage({ id: 1, senderId: 7, receiverId: 10, content: 'first' }))
+    expect(center.conversations.value[0]?.lastMessage).toBe('first')
+
+    // 模拟一次重连：fireReady 会让 useMessageCenter 重新挂订阅。
+    // 这里 fake socket 的 subscribe 实现里上一次的 handler 会被覆盖，正符合"重新订阅"语义
+    socket.fireReady()
+
+    // 重连后再来一条消息，仍然能被路由到本端 state
+    socket.emitMessage(makeMessage({ id: 2, senderId: 7, receiverId: 10, content: 'after-reconnect' }))
+    expect(center.conversations.value[0]?.lastMessage).toBe('after-reconnect')
+  })
+
+  it('sendMessage throws when there is no active conversation', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const center = useMessageCenter({ clientOverride: socket })
+    expect(() => center.sendMessage('hi')).toThrow('未选中会话')
+  })
+
+  it('clearMessageCenter resets state and disconnects socket', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation()] },
+      '/api/messages/unread-total': { code: 200, data: { total: 5 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    center.clearMessageCenter()
+    // disconnect 是异步的，但 connected ref 在调用瞬间就被翻成 false
+    expect(center.connected.value).toBe(false)
+    expect(center.unreadTotal.value).toBe(0)
+    expect(center.conversations.value).toHaveLength(0)
+  })
+
+  it('seedConversation inserts a placeholder when the user is not in the list yet', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    expect(center.conversations.value).toHaveLength(0)
+
+    center.seedConversation(42, 'Alice')
+
+    expect(center.conversations.value).toHaveLength(1)
+    expect(center.conversations.value[0]).toMatchObject({
+      otherUserId: 42,
+      otherUserName: 'Alice',
+      unreadCount: 0,
+      lastMessage: ''
+    })
+  })
+
+  it('seedConversation does not duplicate an existing conversation', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, otherUserName: 'Bob', unreadCount: 3 })] },
+      '/api/messages/unread-total': { code: 200, data: { total: 3 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    center.seedConversation(7, 'NewName')
+
+    expect(center.conversations.value).toHaveLength(1)
+    // 已存在的真实会话：已有名字（不是"用户 N"占位）就不应被覆盖；unreadCount 等其他字段保持原状
+    expect(center.conversations.value[0]?.otherUserName).toBe('Bob')
+    expect(center.conversations.value[0]?.unreadCount).toBe(3)
+  })
+
+  it('seedConversation upgrades a placeholder name when the new one is more useful', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    center.seedConversation(99) // 第一次只有 id，名字默认"用户 99"
+    expect(center.conversations.value[0]?.otherUserName).toBe('用户 99')
+
+    center.seedConversation(99, 'Real Name') // 后续带过来真实名字应该接管
+    expect(center.conversations.value[0]?.otherUserName).toBe('Real Name')
+  })
+
+  it('preserves the active deep-link placeholder when a concurrent loadConversations resolves (regression: ?with= deep-link bug)', async () => {
+    // 复现真实事故：用户从作者卡片点"私信" → URL=/messages?with=1&name=User_Exist
+    // 此时 messages.vue 的 watch(isAuthenticated, immediate:true) 已经触发了一条 loadConversations，
+    // consumeWithQuery 在它之后 seedConversation(1, 'User_Exist') 并 openConversation(1)。
+    // 紧接着第一条 loadConversations 的响应回来，会把整个 conversations 数组替换成后端列表（不含占位项）。
+    // 修复点：loadConversations 必须把当前 active 的占位会话保留下来。
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
+      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/messages/conversations/1/read': { code: 200, data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    // 模拟深链入口：seed 占位 → 立刻 open
+    center.seedConversation(1, 'User_Exist')
+    await center.openConversation(1)
+    expect(center.activeOtherUserId.value).toBe(1)
+    expect(center.conversations.value.find((c) => c.otherUserId === 1)?.otherUserName).toBe('User_Exist')
+
+    // 后端那条并发的 loadConversations 现在回来了——返回的是空列表（这俩用户从没聊过）
+    await center.loadConversations()
+
+    // 占位项必须保留，否则 activeConversation computed 找不到匹配，整个 chat 面板会被 v-if 隐藏
+    const surviving = center.conversations.value.find((c) => c.otherUserId === 1)
+    expect(surviving).toBeDefined()
+    expect(surviving?.otherUserName).toBe('User_Exist')
+    expect(center.activeOtherUserId.value).toBe(1)
+  })
+})

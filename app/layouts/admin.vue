@@ -1,0 +1,21 @@
+<script setup lang="ts">
+/**
+ * 管理后台 layout。
+ *
+ * Nuxt 4 推荐做法：通过 `definePageMeta({ layout: 'admin' })` 在管理端页面套用本 layout，
+ * 公开端页面继续用默认 layout。AppShell 是同一份组件，只是注入差异化的 navigation
+ * 与品牌名——这样侧栏折叠 / 抽屉等交互不必重写。
+ *
+ * 路由守卫：通过 `definePageMeta({ middleware: ['admin'] })` 在每个 admin 页面声明，
+ * 而不是在 layout 里全局注入；这是 Nuxt 官方推荐的"页面级元数据"模式，
+ * 让守卫和页面声明在同一个文件、不需要再翻 layout 才能搞清访问条件。
+ */
+import AppShell from '../components/layout/AppShell.vue'
+import { adminNavigationGroups } from '../config/admin-navigation'
+</script>
+
+<template>
+  <AppShell :navigation-groups="adminNavigationGroups" brand-label-key="admin.brand">
+    <slot />
+  </AppShell>
+</template>

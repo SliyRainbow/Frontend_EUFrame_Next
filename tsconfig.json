@@ -1,0 +1,23 @@
+{
+  // https://nuxt.com/docs/guide/concepts/typescript
+  // Nuxt 4 在生成的 .nuxt/tsconfig.{app,server,shared,node}.json 里已经默认开启了
+  // strict / strictNullChecks / noImplicitAny。这里**不要**覆盖 strict=false，
+  // 否则 IDE 显示通过但 build 时 Nuxt 仍按 strict 校验，行为割裂。
+  //
+  // 如果想增加额外严格度（noUnusedLocals 等），加在下面 compilerOptions 里——
+  // 同时开启意味着所有 .vue / .ts 必须改完才能通过 tsc，需要专门一轮迁移。
+  "files": [],
+  "compilerOptions": {
+    "strict": true,
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "references": [
+    { "path": "./.nuxt/tsconfig.app.json" },
+    { "path": "./.nuxt/tsconfig.server.json" },
+    { "path": "./.nuxt/tsconfig.shared.json" },
+    { "path": "./.nuxt/tsconfig.node.json" }
+  ]
+}
+

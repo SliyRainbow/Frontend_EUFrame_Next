@@ -1,0 +1,382 @@
+<script setup lang="ts">
+import { computed, onMounted, watch } from 'vue'
+import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
+import PageHeader from '../components/content/common/PageHeader.vue'
+import CardList from '../components/content/common/CardList.vue'
+import EmptyState from '../components/content/common/EmptyState.vue'
+import VideoCard from '../components/content/cards/VideoCard.vue'
+import VisualCard from '../components/content/cards/VisualCard.vue'
+import MusicTrackCard from '../components/content/cards/MusicTrackCard.vue'
+import UserResultCard from '../components/content/cards/UserResultCard.vue'
+import {
+  SEARCH_TAB_TYPE_MAP,
+  useSearchResults,
+  type SearchTabKey
+} from '../composables/content/useSearch'
+import {
+  mapSearchResourceToFeedDTO,
+  type SearchResource,
+  type SearchUser
+} from '../services/search/search'
+import {
+  mapResourceToReadingCard,
+  mapResourceToVideoCard,
+  mapResourceToVisualCard
+} from '../services/content/resource-feed-mappers'
+import { useSeo } from '../composables/ui/useSeo'
+import type { MusicTrackData, VisualCardData } from '../mocks/sample-content'
+import type { VideoCardData } from '../types/content'
+
+interface SearchTabDef {
+  key: SearchTabKey
+  labelKey: string
+  icon: string
+}
+
+const TABS: SearchTabDef[] = [
+  { key: 'all', labelKey: 'search.tabs.all', icon: 'i-lucide-layers' },
+  { key: 'video', labelKey: 'search.tabs.video', icon: 'i-lucide-video' },
+  { key: 'music', labelKey: 'search.tabs.music', icon: 'i-lucide-music' },
+  { key: 'gallery', labelKey: 'search.tabs.gallery', icon: 'i-lucide-image' },
+  { key: 'user', labelKey: 'search.tabs.user', icon: 'i-lucide-users' }
+]
+
+const PAGE_SIZE = 20
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const config = useRuntimeConfig()
+
+const apiBase = computed(() => config.public.apiBase as string | undefined)
+const search = useSearchResults({ apiBase: apiBase.value })
+
+const keyword = computed(() => {
+  const raw = (route.query as Record<string, string | string[] | undefined>).q
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return (value ?? '').trim()
+})
+
+// 搜索结果页：title 跟着 ?q 实时变；robots:noindex 防止用户搜索词被索引成无意义的长尾内容
+useSeo({
+  title: () => keyword.value
+    ? t('seo.search.titleWithQuery', { q: keyword.value })
+    : t('seo.search.title'),
+  robots: 'noindex,follow'
+})
+
+const activeTab = computed<SearchTabKey>(() => {
+  const raw = (route.query as Record<string, string | string[] | undefined>).tab
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (value && TABS.some((tab) => tab.key === value)) {
+    return value as SearchTabKey
+  }
+  return 'all'
+})
+
+const currentPage = computed(() => {
+  const raw = (route.query as Record<string, string | string[] | undefined>).page
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const parsed = Number.parseInt(value ?? '1', 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+})
+
+const overview = computed(() => search.overview.value)
+const resourcePage = computed(() => search.resourcePage.value)
+const userPage = computed(() => search.userPage.value)
+const pending = computed(() => search.pending.value)
+
+const videoOverviewCards = computed<VideoCardData[]>(() => overview.value.videos.map((r) => mapResourceToVideoCard(mapSearchResourceToFeedDTO(r))))
+const musicOverviewCards = computed<MusicTrackData[]>(() => overview.value.musics.map((r, index) => mapResourceToMusicTrack(r, index)))
+const galleryOverviewCards = computed<VisualCardData[]>(() => overview.value.galleries.map((r) => mapResourceToVisualCard(mapSearchResourceToFeedDTO(r))))
+const userOverviewCards = computed<SearchUser[]>(() => overview.value.users)
+
+// 视频/图库 tab 的列表数据：拆成两个职责单一的 computed，各自类型干净。
+// 早先版本写成单个 verticalCards 返回 VideoCardData[] | VisualCardData[] 联合类型，
+// 模板里再用 as 强转——既给 TS 制造了无法静态验证的分支，运行时模板里 as 还写反过
+// （video 分支强转成 VisualCardData），是个潜在炸弹。拆开后两边都不需要 as。
+const verticalVideoCards = computed<VideoCardData[]>(() => {
+  const page = resourcePage.value
+  if (!page || activeTab.value !== 'video') return []
+  return page.content.map((r) => mapResourceToVideoCard(mapSearchResourceToFeedDTO(r)))
+})
+
+const verticalGalleryCards = computed<VisualCardData[]>(() => {
+  const page = resourcePage.value
+  if (!page || activeTab.value !== 'gallery') return []
+  return page.content.map((r) => mapResourceToVisualCard(mapSearchResourceToFeedDTO(r)))
+})
+
+const verticalMusic = computed<MusicTrackData[]>(() => {
+  const page = resourcePage.value
+  if (!page || activeTab.value !== 'music') return []
+  return page.content.map((r, index) => mapResourceToMusicTrack(r, (currentPage.value - 1) * PAGE_SIZE + index))
+})
+
+const userCards = computed<SearchUser[]>(() => userPage.value?.content ?? [])
+
+const totalElements = computed(() => {
+  if (activeTab.value === 'user') return userPage.value?.totalElements ?? 0
+  return resourcePage.value?.totalElements ?? 0
+})
+const totalPages = computed(() => {
+  if (activeTab.value === 'user') return userPage.value?.totalPages ?? 0
+  return resourcePage.value?.totalPages ?? 0
+})
+
+const hasOverviewResult = computed(() =>
+  overview.value.videos.length > 0 ||
+  overview.value.musics.length > 0 ||
+  overview.value.galleries.length > 0 ||
+  overview.value.users.length > 0
+)
+
+const hasVerticalResult = computed(() => {
+  if (activeTab.value === 'user') return userCards.value.length > 0
+  return (resourcePage.value?.content.length ?? 0) > 0
+})
+
+function mapResourceToMusicTrack(resource: SearchResource, index: number): MusicTrackData {
+  const extra = resource.extraAttrs ?? {}
+  const artist = typeof extra.artist === 'string' ? extra.artist : '未知艺术家'
+  const album = typeof extra.album === 'string' ? extra.album : '未知专辑'
+  const duration = typeof extra.duration === 'string' ? extra.duration : '00:00'
+  const coverHueSeed = (resource.id || 0) * 31
+  return {
+    id: String(resource.id),
+    rank: index + 1,
+    title: resource.title || `音乐 ${resource.id}`,
+    artist,
+    album,
+    duration,
+    coverHue: ((coverHueSeed % 360) + 360) % 360
+  }
+}
+
+function viewAllText(count: number): string {
+  return t('search.viewAll', { count })
+}
+
+function gotoTab(key: SearchTabKey) {
+  if (key === activeTab.value) return
+  void router.push({ path: '/search', query: { q: keyword.value, tab: key === 'all' ? undefined : key } })
+}
+
+function gotoPage(page: number) {
+  if (page < 1 || page > totalPages.value || page === currentPage.value) return
+  void router.push({ path: '/search', query: { q: keyword.value, tab: activeTab.value, page: String(page) } })
+}
+
+async function reload() {
+  if (!keyword.value) {
+    search.reset()
+    return
+  }
+  if (activeTab.value === 'all') {
+    await search.loadOverview(keyword.value)
+  } else {
+    await search.loadByType({
+      keyword: keyword.value,
+      type: SEARCH_TAB_TYPE_MAP[activeTab.value],
+      page: currentPage.value,
+      size: PAGE_SIZE
+    })
+  }
+}
+
+watch(
+  () => [keyword.value, activeTab.value, currentPage.value] as const,
+  () => {
+    void reload()
+  }
+)
+
+onMounted(() => {
+  void reload()
+})
+</script>
+
+<template>
+  <div data-testid="search-page">
+    <PageHeader
+      icon="i-lucide-search"
+      :title="t('search.title')"
+      :description="keyword ? t('search.description', { keyword }) : t('search.descriptionEmpty')"
+    />
+
+    <nav data-testid="search-tabs" class="mt-2 flex flex-wrap items-center gap-2">
+      <button
+        v-for="tab in TABS"
+        :key="tab.key"
+        type="button"
+        :data-testid="`search-tab-${tab.key}`"
+        :data-active="String(tab.key === activeTab)"
+        :class="[
+          'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
+          tab.key === activeTab
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300'
+        ]"
+        @click="gotoTab(tab.key)"
+      >
+        <UIcon :name="tab.icon" class="size-3.5" />
+        {{ t(tab.labelKey) }}
+      </button>
+    </nav>
+
+    <section v-if="!keyword" class="mt-6">
+      <EmptyState :message="t('search.emptyKeyword')" />
+    </section>
+
+    <template v-else>
+      <!-- 综合 Tab -->
+      <section v-if="activeTab === 'all'" class="mt-6 space-y-8">
+        <EmptyState v-if="!search.pending.value && !hasOverviewResult" :message="t('search.empty')" />
+        <template v-else>
+          <article v-if="overview.videos.length > 0" data-testid="search-overview-video" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.video') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-video-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('video')"
+              >
+                {{ viewAllText(overview.videoCount) }}
+              </button>
+            </header>
+            <CardList :items="videoOverviewCards" variant="grid">
+              <template #default="{ item }">
+                <VideoCard :data="(item as VideoCardData)" />
+              </template>
+            </CardList>
+          </article>
+
+          <article v-if="overview.musics.length > 0" data-testid="search-overview-music" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.music') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-music-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('music')"
+              >
+                {{ viewAllText(overview.musicCount) }}
+              </button>
+            </header>
+            <div class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+              <MusicTrackCard v-for="track in musicOverviewCards" :key="track.id" :data="track" />
+            </div>
+          </article>
+
+          <article v-if="overview.galleries.length > 0" data-testid="search-overview-gallery" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.gallery') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-gallery-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('gallery')"
+              >
+                {{ viewAllText(overview.galleryCount) }}
+              </button>
+            </header>
+            <CardList :items="galleryOverviewCards" variant="grid">
+              <template #default="{ item }">
+                <VisualCard :data="(item as VisualCardData)" />
+              </template>
+            </CardList>
+          </article>
+
+          <article v-if="overview.users.length > 0" data-testid="search-overview-user" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.user') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-user-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('user')"
+              >
+                {{ viewAllText(overview.userCount) }}
+              </button>
+            </header>
+            <CardList :items="userOverviewCards" variant="grid">
+              <template #default="{ item }">
+                <UserResultCard :data="(item as SearchUser)" />
+              </template>
+            </CardList>
+          </article>
+        </template>
+      </section>
+
+      <!-- 视频垂直 -->
+      <section v-else-if="activeTab === 'video'" class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <CardList v-else :items="verticalVideoCards" variant="grid">
+          <template #default="{ item }">
+            <VideoCard :data="item" />
+          </template>
+        </CardList>
+      </section>
+
+      <!-- 音乐垂直 -->
+      <section v-else-if="activeTab === 'music'" class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <div v-else class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+          <MusicTrackCard v-for="track in verticalMusic" :key="track.id" :data="track" />
+        </div>
+      </section>
+
+      <!-- 图库垂直 -->
+      <section v-else-if="activeTab === 'gallery'" class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <CardList v-else :items="verticalGalleryCards" variant="grid">
+          <template #default="{ item }">
+            <VisualCard :data="item" />
+          </template>
+        </CardList>
+      </section>
+
+      <!-- 用户垂直 -->
+      <section v-else class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <CardList v-else :items="userCards" variant="grid">
+          <template #default="{ item }">
+            <UserResultCard :data="(item as SearchUser)" />
+          </template>
+        </CardList>
+      </section>
+
+      <!-- 分页 -->
+      <nav
+        v-if="activeTab !== 'all' && totalPages > 1"
+        data-testid="search-pagination"
+        class="mt-6 flex items-center justify-center gap-3 text-sm"
+      >
+        <button
+          type="button"
+          data-testid="search-pagination-prev"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 font-semibold text-slate-600 hover:border-blue-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+          :disabled="currentPage <= 1"
+          @click="gotoPage(currentPage - 1)"
+        >
+          <UIcon name="i-lucide-chevron-left" class="size-4" />
+          {{ t('search.pagePrev') }}
+        </button>
+        <span data-testid="search-pagination-info" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {{ t('search.pageInfo', { page: currentPage, total: totalPages, count: totalElements }) }}
+        </span>
+        <button
+          type="button"
+          data-testid="search-pagination-next"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 font-semibold text-slate-600 hover:border-blue-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+          :disabled="currentPage >= totalPages"
+          @click="gotoPage(currentPage + 1)"
+        >
+          {{ t('search.pageNext') }}
+          <UIcon name="i-lucide-chevron-right" class="size-4" />
+        </button>
+      </nav>
+    </template>
+  </div>
+</template>

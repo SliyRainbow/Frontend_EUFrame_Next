@@ -1,0 +1,451 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
+import AuthorProfileCard from '../../../app/components/content/detail/AuthorProfileCard.vue'
+import RecommendationList from '../../../app/components/content/detail/RecommendationList.vue'
+import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
+import VideoEpisodeList from '../../../app/components/content/detail/VideoEpisodeList.vue'
+import ResourceActionRail from '../../../app/components/content/common/ResourceActionRail.vue'
+import AuthorCompactBar from '../../../app/components/content/detail/AuthorCompactBar.vue'
+import VideoEpisodeScroller from '../../../app/components/content/detail/VideoEpisodeScroller.vue'
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' }
+  }
+}
+
+const player = {
+  provider: 'artplayer' as const,
+  sourceUrl: '/demo.mp4',
+  posterUrl: '/poster.svg',
+  duration: '05:24',
+  danmakuCount: 1
+}
+
+const author = {
+  id: 'exist',
+  nickname: 'Exist',
+  level: 1,
+  bio: '该用户还没有填写简介~',
+  coverUrl: '/cover.svg',
+  avatarUrl: '/avatar.svg',
+  followed: false,
+  stats: [{ label: '粉丝', value: '2.8k' }]
+}
+
+const actions = [
+  { key: 'like', label: '点赞', icon: 'i-lucide-thumbs-up', count: '22' },
+  { key: 'favorite', label: '收藏', icon: 'i-lucide-star', count: '5' },
+  { key: 'comment', label: '评论', icon: 'i-lucide-message-square', count: '1' },
+  { key: 'download', label: '下载', icon: 'i-lucide-download' },
+  { key: 'share', label: '分享', icon: 'i-lucide-share-2' }
+]
+
+const episodes = [
+  { id: 'ep-1', title: '头的画法', duration: '12:45', active: true },
+  { id: 'ep-2', title: '身体画法', duration: '12:45', active: false }
+]
+
+describe('video detail visual density', () => {
+  it('gives the player and interaction bar stronger content-page weight', () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
+
+    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toEqual(
+      expect.arrayContaining(['rounded-xl', 'shadow-lg'])
+    )
+    // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
+    // host 元素就位 + skeleton 占位，避免与产品形态脱节。
+    expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')
+    expect(wrapper.get('[data-testid="danmaku-input-bar"]').classes()).toEqual(
+      expect.arrayContaining(['px-5', 'py-4', 'text-sm'])
+    )
+    expect(wrapper.get('[data-testid="danmaku-send-button"]').classes()).toEqual(
+      expect.arrayContaining(['px-4', 'py-1.5'])
+    )
+  })
+
+  it('exposes a host element for Artplayer and accepts a danmaku list as an optional prop', () => {
+    const wrapper = mount(VideoPlayerPanel, {
+      global,
+      props: {
+        player,
+        danmaku: [
+          { text: '前排打卡', time: 1, color: '#ffffff', mode: 0 as const }
+        ]
+      }
+    })
+
+    expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toEqual(
+      expect.arrayContaining(['absolute', 'inset-0', 'h-full', 'w-full'])
+    )
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
+    // 通过 isolation:isolate 把 artplayer 内部合成层封装住，避免溢出到外层 stacking context 压住 sidebar 弹层
+    expect(wrapper.get('[data-testid="artplayer-container"]').classes()).toContain('isolate')
+  })
+
+  it('shows the live watching count from the watching prop instead of danmaku count', () => {
+    const wrapper = mount(VideoPlayerPanel, {
+      global,
+      props: { player, watching: 7 }
+    })
+
+    const countNode = wrapper.get('[data-testid="watching-count"]')
+    expect(countNode.text()).toContain('7 人在看')
+    // 弹幕数量另起一个独立的副标，避免再被误读为在看人数
+    expect(wrapper.get('[data-testid="danmaku-count"]').text()).toContain('1')
+  })
+
+  it('exposes injectRemoteDanmaku and getCurrentTime so the page can drive STOMP-pushed danmaku', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, watching: 0 } })
+    await flushPromises()
+
+    const exposed = wrapper.vm as unknown as {
+      injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
+      getCurrentTime?: () => number
+    }
+    expect(typeof exposed.injectRemoteDanmaku).toBe('function')
+    expect(typeof exposed.getCurrentTime).toBe('function')
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as { emit?: ReturnType<typeof vi.fn> } | undefined
+    expect(plugin?.emit).toBeTruthy()
+
+    exposed.injectRemoteDanmaku!({ text: '远端推送', color: '#00ff00', mode: 1 as const, time: 8.2 })
+
+    expect(plugin!.emit).toHaveBeenCalledWith(expect.objectContaining({ text: '远端推送', color: '#00ff00', mode: 1, time: 8.2 }))
+  })
+
+  it('emits danmaku-send only when the user typed something and the button is clicked', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
+    const input = wrapper.get<HTMLInputElement>('[data-testid="danmaku-input"]')
+    const button = wrapper.get('[data-testid="danmaku-send-button"]')
+
+    await button.trigger('click')
+    expect(wrapper.emitted('danmaku-send')).toBeUndefined()
+
+    await input.setValue('  hello world  ')
+    await button.trigger('click')
+
+    expect(wrapper.emitted('danmaku-send')).toBeTruthy()
+    // 默认样式（未触摸样式面板）：白色 + 滚动模式
+    expect(wrapper.emitted('danmaku-send')![0]).toEqual([{ text: 'hello world', color: '#FFFFFF', mode: 0 }])
+    expect(input.element.value).toBe('')
+  })
+
+  it('configures the danmuku plugin so its built-in emitter is hidden by default (revealed in fullscreen via CSS override)', async () => {
+    mount(VideoPlayerPanel, { global, props: { player } })
+    await flushPromises()
+
+    const opts = (globalThis as Record<string, unknown>).__lastDanmukuOptions as Record<string, unknown> | undefined
+    expect(opts).toBeTruthy()
+    // emitter:false 让插件给 <div class="art-video-player"> 写上 data-danmuku-emitter="false"，
+    // 配合插件自带 CSS：[data-danmuku-emitter='false'] .apd-emitter { display:none !important }。
+    // 我们在 VideoPlayerPanel.vue 内再追加 .art-fullscreen / .art-fullscreen-web 下的覆盖规则，
+    // 实现“仅全屏可见”的 B 站式体验，所以这里只断言 emitter 起步为 false。
+    expect(opts!.emitter).toBe(false)
+    // beforeEmit 必须为函数，保证全屏内置发射器提交时仍会触发 danmaku-send。
+    expect(typeof opts!.beforeEmit).toBe('function')
+  })
+
+  it('locally injects a danmaku into the player via the plugin emit when the user sends from the external bar', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: true } })
+    await flushPromises()
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as { emit?: ReturnType<typeof vi.fn> } | undefined
+    expect(plugin?.emit).toBeTruthy()
+
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-input"]').setValue('打卡')
+    await wrapper.get('[data-testid="danmaku-send-button"]').trigger('click')
+
+    expect(plugin!.emit).toHaveBeenCalledTimes(1)
+    // 默认样式：白色 + 滚动模式（mode 0）
+    expect(plugin!.emit).toHaveBeenCalledWith(expect.objectContaining({ text: '打卡', mode: 0, color: '#FFFFFF' }))
+    expect(wrapper.emitted('danmaku-send')).toBeTruthy()
+    expect(wrapper.emitted('danmaku-send')![0]).toEqual([{ text: '打卡', color: '#FFFFFF', mode: 0 }])
+  })
+
+  it('lets the user pick mode + color from the style popover and emits them with danmaku-send', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: true } })
+    await flushPromises()
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as { emit?: ReturnType<typeof vi.fn> } | undefined
+    expect(plugin?.emit).toBeTruthy()
+
+    // 打开样式面板
+    await wrapper.get('[data-testid="danmaku-style-toggle"]').trigger('click')
+    expect(wrapper.find('[data-testid="danmaku-style-panel"]').exists()).toBe(true)
+
+    // 切到顶部模式 + 红色
+    await wrapper.get('[data-testid="danmaku-mode-1"]').trigger('click')
+    await wrapper.get('[data-testid="danmaku-color-#fe0302"]').trigger('click')
+
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-input"]').setValue('顶部红弹幕')
+    await wrapper.get('[data-testid="danmaku-send-button"]').trigger('click')
+
+    // 本地注入与 emit 给父组件的 payload 都带选中的样式
+    expect(plugin!.emit).toHaveBeenCalledWith(expect.objectContaining({
+      text: '顶部红弹幕',
+      mode: 1,
+      color: '#FE0302'
+    }))
+    expect(wrapper.emitted('danmaku-send')![0]).toEqual([{ text: '顶部红弹幕', color: '#FE0302', mode: 1 }])
+  })
+
+  it('replaces the input bar with a login/register prompt for guests and emits request-auth instead of danmaku-send', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: false } })
+    await flushPromises()
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as { emit?: ReturnType<typeof vi.fn> } | undefined
+    expect(plugin?.emit).toBeTruthy()
+
+    // 游客状态下底部不再渲染原始输入框，改为渲染登录/注册引导块
+    expect(wrapper.find('[data-testid="danmaku-input"]').exists()).toBe(false)
+    const guestPrompt = wrapper.get('[data-testid="danmaku-input-guest"]')
+    expect(guestPrompt.text()).toContain('请先')
+    expect(guestPrompt.text()).toContain('登录')
+    expect(guestPrompt.text()).toContain('注册')
+
+    // 点击"登录"链接 → 触发 request-auth('login')
+    await wrapper.get('[data-testid="danmaku-input-login-link"]').trigger('click')
+    expect(wrapper.emitted('request-auth')).toBeTruthy()
+    expect(wrapper.emitted('request-auth')![0]).toEqual(['login'])
+
+    // 点击"注册"链接 → 触发 request-auth('register')
+    await wrapper.get('[data-testid="danmaku-input-register-link"]').trigger('click')
+    expect(wrapper.emitted('request-auth')![1]).toEqual(['register'])
+
+    // 灰色"发送"按钮也只是触发 request-auth，绝不会触发 danmaku-send 或本地注入
+    await wrapper.get('[data-testid="danmaku-send-button"]').trigger('click')
+    expect(wrapper.emitted('request-auth')![2]).toEqual(['login'])
+    expect(plugin!.emit).not.toHaveBeenCalled()
+    expect(wrapper.emitted('danmaku-send')).toBeFalsy()
+  })
+
+  it('re-emits danmaku-send when the user submits via the artplayer-plugin-danmuku built-in emitter (fullscreen)', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: true } })
+    await flushPromises()
+
+    const opts = (globalThis as Record<string, unknown>).__lastDanmukuOptions as Record<string, unknown> | undefined
+    const beforeEmit = opts?.beforeEmit as ((danmu: { text?: string; color?: string; mode?: number }) => boolean | Promise<boolean>) | undefined
+    expect(typeof beforeEmit).toBe('function')
+
+    // 全屏发射器顶部的颜色 / 位置选择条会把 color/mode 也写进 danmu 对象，
+    // 我们的 beforeEmit 应当读取并透传给父组件，与外部输入栏完全一致。
+    const ok = await beforeEmit!({ text: '  全屏来的弹幕  ', color: '#FFD302', mode: 2 })
+    // canSendDanmaku=true 时返回 true，让插件把弹幕注入到画面
+    expect(ok).toBe(true)
+    expect(wrapper.emitted('danmaku-send')).toBeTruthy()
+    expect(wrapper.emitted('danmaku-send')![0]).toEqual([{ text: '全屏来的弹幕', color: '#FFD302', mode: 2 }])
+
+    // 缺省颜色/模式时回退到白色 + 滚动
+    const ok1 = await beforeEmit!({ text: '默认样式' })
+    expect(ok1).toBe(true)
+    expect(wrapper.emitted('danmaku-send')![1]).toEqual([{ text: '默认样式', color: '#FFFFFF', mode: 0 }])
+
+    // 空文本不应触发 danmaku-send，但 hook 仍要让插件继续走（即返回 true）以免阻塞插件
+    const ok2 = await beforeEmit!({ text: '   ' })
+    expect(ok2).toBe(true)
+    expect(wrapper.emitted('danmaku-send')!.length).toBe(2)
+  })
+
+  it('beforeEmit returns false for guests so the fullscreen built-in emitter cannot bypass the login gate', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: false } })
+    await flushPromises()
+
+    const opts = (globalThis as Record<string, unknown>).__lastDanmukuOptions as Record<string, unknown> | undefined
+    const beforeEmit = opts?.beforeEmit as ((danmu: { text?: string }) => boolean | Promise<boolean>) | undefined
+    expect(typeof beforeEmit).toBe('function')
+
+    const ok = await beforeEmit!({ text: '游客全屏发的' })
+    // 返回 false 阻止插件把弹幕注入到画面
+    expect(ok).toBe(false)
+    // 不应再触发 danmaku-send（旧契约），改为触发 request-auth 让父组件唤起登录对话框
+    expect(wrapper.emitted('danmaku-send')).toBeFalsy()
+    expect(wrapper.emitted('request-auth')).toBeTruthy()
+    expect(wrapper.emitted('request-auth')![0]).toEqual(['login'])
+  })
+
+  it('pins mobile video actions above the app footer and recenters them on desktop', () => {
+    const wrapper = mount(ResourceActionRail, { global, props: { actions } })
+
+    expect(wrapper.get('[data-testid="resource-action-rail"]').classes()).toEqual(
+      expect.arrayContaining(['fixed', 'inset-x-4', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:translate-x-3'])
+    )
+    expect(wrapper.get('[data-action-key="like"]').text()).toContain('22')
+    expect(wrapper.get('[data-action-key="download"]').classes()).toEqual(
+      expect.arrayContaining(['rounded-full', 'bg-blue-600', 'px-5', 'text-white'])
+    )
+    expect(wrapper.get('[data-action-key="download"]').text()).toContain('下载')
+  })
+
+  it('uses a compact author row for mobile video detail flow', () => {
+    const wrapper = mount(AuthorCompactBar, { global, props: { author } })
+
+    expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toEqual(
+      expect.arrayContaining(['lg:hidden', 'rounded-xl', 'p-4'])
+    )
+    expect(wrapper.find('[data-testid="author-cover-image"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="author-compact-avatar"]').classes()).toContain('size-12')
+    expect(wrapper.get('[data-testid="author-compact-follow"]').classes()).toEqual(expect.arrayContaining(['h-9', 'px-4']))
+    expect(wrapper.text()).toContain('Exist')
+    expect(wrapper.text()).toContain('关注')
+  })
+
+  it('emits direct-message on the compact author row when the message icon is tapped', async () => {
+    const wrapper = mount(AuthorCompactBar, { global, props: { author } })
+    const trigger = wrapper.get('[data-testid="author-compact-message"]')
+    expect(trigger.attributes('aria-label')).toBe('私信')
+    await trigger.trigger('click')
+    expect(wrapper.emitted('direct-message')).toHaveLength(1)
+  })
+
+  it('emits direct-message on the desktop author profile card when the message button is clicked', async () => {
+    const wrapper = mount(AuthorProfileCard, { global, props: { author } })
+    const trigger = wrapper.get('[data-testid="author-profile-message"]')
+    expect(trigger.text()).toContain('私信')
+    await trigger.trigger('click')
+    expect(wrapper.emitted('direct-message')).toHaveLength(1)
+  })
+
+  it('swaps follow/message for compose/user-center on the desktop author profile when viewer is the author', async () => {
+    const wrapper = mount(AuthorProfileCard, { global, props: { author, isSelf: true } })
+    expect(wrapper.find('[data-testid="author-profile-follow"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="author-profile-message"]').exists()).toBe(false)
+    const compose = wrapper.get('[data-testid="author-profile-compose"]')
+    const userCenter = wrapper.get('[data-testid="author-profile-user-center"]')
+    expect(compose.text()).toContain('发布文章')
+    expect(userCenter.text()).toContain('用户中心')
+    await compose.trigger('click')
+    await userCenter.trigger('click')
+    expect(wrapper.emitted('compose-article')).toHaveLength(1)
+    expect(wrapper.emitted('view-user-center')).toHaveLength(1)
+    expect(wrapper.emitted('follow-toggle')).toBeUndefined()
+    expect(wrapper.emitted('direct-message')).toBeUndefined()
+  })
+
+  it('swaps follow/message for compose/user-center on the compact bar when viewer is the author', async () => {
+    const wrapper = mount(AuthorCompactBar, { global, props: { author, isSelf: true } })
+    expect(wrapper.find('[data-testid="author-compact-follow"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="author-compact-message"]').exists()).toBe(false)
+    const compose = wrapper.get('[data-testid="author-compact-compose"]')
+    const userCenter = wrapper.get('[data-testid="author-compact-user-center"]')
+    expect(compose.text()).toContain('发布文章')
+    expect(userCenter.attributes('aria-label')).toBe('用户中心')
+    await compose.trigger('click')
+    await userCenter.trigger('click')
+    expect(wrapper.emitted('compose-article')).toHaveLength(1)
+    expect(wrapper.emitted('view-user-center')).toHaveLength(1)
+    expect(wrapper.emitted('follow-toggle')).toBeUndefined()
+    expect(wrapper.emitted('direct-message')).toBeUndefined()
+  })
+
+  it('uses a horizontal episode scroller for mobile video detail flow', () => {
+    const wrapper = mount(VideoEpisodeScroller, { global, props: { episodes } })
+
+    expect(wrapper.get('[data-testid="video-episode-scroller"]').classes()).toEqual(
+      expect.arrayContaining(['overflow-hidden', 'rounded-xl', 'p-4', 'lg:hidden'])
+    )
+    expect(wrapper.get('[data-testid="video-episode-scroller-track"]').classes()).toContain('overflow-x-auto')
+    expect(wrapper.get('[data-testid="video-episode-scroller-item"]').classes()).toEqual(
+      expect.arrayContaining(['min-w-[10rem]', 'shrink-0'])
+    )
+    expect(wrapper.text()).toContain('视频选集')
+    expect(wrapper.text()).toContain('头的画法')
+  })
+
+  it('uses larger card affordances in the sidebar and comments', () => {
+    const authorCard = mount(AuthorProfileCard, { global, props: { author } })
+    const episodes = mount(VideoEpisodeList, {
+      global,
+      props: {
+        episodes: [{ id: 'ep-1', title: '头的画法', duration: '12:45', active: true }]
+      }
+    })
+    const recommendations = mount(RecommendationList, {
+      global,
+      props: {
+        items: [{ id: 'rec-1', title: '推荐视频', uploader: '用户', views: '135 浏览', duration: '03:30', coverUrl: '/cover.svg' }]
+      }
+    })
+    const comments = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{ id: 'comment-1', author: '用户', avatarUrl: '/avatar.svg', content: '内容', postedAt: '今天', likes: 0 }]
+      }
+    })
+
+    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-lg')
+    expect(authorCard.get('[data-testid="author-cover-image"]').classes()).toContain('h-full')
+    expect(authorCard.get('[data-testid="author-avatar-image"]').classes()).toContain('size-24')
+    expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(episodes.get('[data-testid="video-episode-item"]').classes()).toEqual(expect.arrayContaining(['py-2.5', 'text-sm']))
+    expect(recommendations.get('[data-testid="recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(recommendations.get('[data-testid="recommendation-cover-image"]').classes()).toContain('object-cover')
+    expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-6']))
+    expect(comments.get('[data-testid="comment-avatar-image"]').classes()).toContain('size-11')
+  })
+})
+
+describe('video detail media fallbacks', () => {
+  it('shows subtle placeholders when main poster and author images are missing', () => {
+    const player = mount(VideoPlayerPanel, {
+      global,
+      props: {
+        player: {
+          provider: 'artplayer',
+          sourceUrl: '/demo.mp4',
+          posterUrl: '',
+          duration: '05:24',
+          danmakuCount: 1
+        }
+      }
+    })
+    const author = mount(AuthorProfileCard, {
+      global,
+      props: {
+        author: {
+          id: 'exist',
+          nickname: 'Exist',
+          level: 1,
+          bio: '该用户还没有填写简介~',
+          coverUrl: '',
+          avatarUrl: '',
+          followed: false,
+          stats: [{ label: '粉丝', value: '2.8k' }]
+        }
+      }
+    })
+
+    expect(player.find('[data-testid="video-player-poster"]').exists()).toBe(false)
+    // 播放器接管 poster 缺失场景：artplayer rewrite 之后不再渲染独立的 poster fallback，
+    // 而是显示 video-player-skeleton（动效灰底），效果上等同——这里只断言原 poster 不在场即可。
+    expect(player.find('[data-testid="video-player-skeleton"]').exists()).toBe(true)
+    expect(author.find('[data-testid="author-cover-image"]').exists()).toBe(false)
+    expect(author.get('[data-testid="author-cover-fallback"]').classes()).toContain('bg-slate-100')
+    expect(author.find('[data-testid="author-avatar-image"]').exists()).toBe(false)
+    // 头像 fallback 在 cover 渐变带之上，沿用 ring + bg-white 的"圆头像"语义，不再是灰底；
+    // 断言改成校验它存在且带了 ring，避免与封面 fallback 的灰底混淆。
+    expect(author.get('[data-testid="author-avatar-fallback"]').classes()).toEqual(
+      expect.arrayContaining(['rounded-full', 'bg-white'])
+    )
+  })
+
+  it('shows subtle placeholders when recommendation and comment images are missing', () => {
+    const recommendations = mount(RecommendationList, {
+      global,
+      props: {
+        items: [{ id: 'rec-1', title: '推荐视频', uploader: '用户', views: '135 浏览', duration: '03:30', coverUrl: '' }]
+      }
+    })
+    const comments = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{ id: 'comment-1', userId: '', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', likes: 0 }]
+      }
+    })
+
+    expect(recommendations.find('[data-testid="recommendation-cover-image"]').exists()).toBe(false)
+    expect(recommendations.get('[data-testid="recommendation-cover-fallback"]').classes()).toContain('bg-slate-100')
+    expect(comments.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
+    expect(comments.get('[data-testid="comment-avatar-fallback"]').classes()).toContain('bg-slate-100')
+  })
+})

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-label="video poster">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c7d2fe"/><stop offset="1" stop-color="#fbcfe8"/></linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#86efac"/><stop offset="1" stop-color="#5eead4"/></linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <circle cx="1060" cy="130" r="82" fill="#fde68a"/>
+  <path d="M0 500c175-76 314-69 472-22s272 44 410 1 261-55 398 12v229H0z" fill="url(#ground)"/>
+  <path d="M430 407c58-82 185-86 259-14 47 46 43 119-13 151-82 46-226 22-270-47-18-28-12-60 24-90z" fill="#f8fafc"/>
+  <path d="M592 312c38-67 98-85 154-45 53 39 57 115 12 160-46 46-133 39-174-16-21-29-17-62 8-99z" fill="#e0f2fe"/>
+  <path d="M721 251c54 0 100 25 132 72-82-2-148 31-194 92-16-68 5-128 62-164z" fill="#fb7185"/>
+  <path d="M607 506c-10 46-32 91-72 136M706 498c4 49-8 96-37 142" stroke="#475569" stroke-width="20" stroke-linecap="round"/>
+  <path d="M786 348c28-16 70-19 103-5" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
+  <path d="M290 146h518" stroke="#fff" stroke-width="20" stroke-linecap="round" opacity=".85"/>
+  <path d="M290 195h342" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".65"/>
+</svg>
