@@ -75,6 +75,9 @@ function buildAllDrafts() {
   }
 }
 
+// 同步初始化草稿，保证 SSR 首次渲染时各组 draft 已存在（onMounted 仅客户端执行）。
+buildAllDrafts()
+
 function handleError(err: unknown) {
   if (err instanceof ApiError) err.silent = true
   feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
@@ -122,7 +125,6 @@ function fieldHelp(section: SettingsSection, field: SettingsField): string {
 }
 
 onMounted(() => {
-  buildAllDrafts()
   void reload()
 })
 </script>
