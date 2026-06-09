@@ -104,4 +104,50 @@ describe('TopbarSearch', () => {
     await nextTick()
     expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
   })
+
+  describe('admin (settings) mode', () => {
+    it('uses the settings placeholder and lists all 9 sections on focus', async () => {
+      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const input = wrapper.get('[data-testid="topbar-search"]')
+
+      expect(input.attributes('placeholder')).toBe('搜索设置项...')
+
+      await input.trigger('focus')
+      await nextTick()
+
+      const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      expect(panel.findAll('li')).toHaveLength(9)
+      expect(panel.text()).toContain('站点基础')
+      expect(panel.text()).toContain('邮件服务')
+      // 不应打后端联想接口
+      expect(fetchSuggestionsMock).not.toHaveBeenCalled()
+    })
+
+    it('filters sections by keyword and navigates to the route on pick', async () => {
+      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const router = useRouter()
+      const input = wrapper.get('[data-testid="topbar-search"]')
+
+      await input.setValue('邮件')
+      await nextTick()
+
+      const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      expect(panel.findAll('li')).toHaveLength(1)
+
+      await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
+
+      expect(router.push).toHaveBeenCalledWith('/admin/system/mail_config')
+    })
+
+    it('navigates to the first match when Enter is pressed', async () => {
+      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const router = useRouter()
+      const input = wrapper.get('[data-testid="topbar-search"]')
+
+      await input.setValue('邮件')
+      await input.trigger('keydown', { key: 'Enter' })
+
+      expect(router.push).toHaveBeenCalledWith('/admin/system/mail_config')
+    })
+  })
 })

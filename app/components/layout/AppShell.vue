@@ -19,6 +19,8 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 const props = defineProps<{
   navigationGroups?: NavigationGroup[]
   brandLabelKey?: string
+  /** 管理端外壳：顶栏切到「设置项搜索」并隐藏签到 / 上传等前台动作。 */
+  admin?: boolean
 }>()
 
 const { isCollapsed, toggleSidebar } = useSidebarState()
@@ -109,7 +111,7 @@ function closeMobileSidebar() {
       />
     </div>
     <div data-testid="app-frame" class="grid h-screen min-w-0 grid-rows-[4rem_minmax(0,1fr)_2.75rem]">
-      <AppTopbar @toggle-mobile-sidebar="toggleMobileSidebar" />
+      <AppTopbar :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
       <main data-testid="app-content" class="min-w-0 overflow-auto p-4 sm:p-5">
         <slot />
       </main>

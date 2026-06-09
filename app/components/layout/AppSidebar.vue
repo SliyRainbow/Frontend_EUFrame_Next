@@ -130,7 +130,7 @@ function changeTheme(value: ThemeMode) {
             <button
               type="button"
               :data-nav-key="item.key"
-              :aria-expanded="String(openKeys.has(item.key))"
+              :aria-expanded="openKeys.has(item.key)"
               :class="[
                 'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
                 isParentActive(item) ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'

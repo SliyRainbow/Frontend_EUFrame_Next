@@ -66,6 +66,16 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="upload-button"]').text()).toContain('上传')
   })
 
+  it('admin mode hides check-in and upload, and uses the settings search placeholder', () => {
+    const wrapper = mount(AppTopbar, { props: { admin: true }, global })
+
+    expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
+    // 通知保留
+    expect(wrapper.get('[data-testid="notification-button"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索设置项...')
+  })
+
   it('provides compact mobile controls and emits mobile sidebar toggle', async () => {
     const wrapper = mount(AppTopbar, { global })
 
