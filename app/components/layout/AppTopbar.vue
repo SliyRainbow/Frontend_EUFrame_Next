@@ -11,6 +11,11 @@ const router = useRouter()
 const { isAuthenticated } = useAuthSession()
 const { unreadTotal, hasUnread, ensureReady, clearMessageCenter, refreshUnreadTotal } = useMessageCenter()
 
+const props = defineProps<{
+  /** 管理端顶栏：搜索切到设置项，并隐藏签到 / 上传。 */
+  admin?: boolean
+}>()
+
 const emit = defineEmits<{
   toggleMobileSidebar: []
 }>()
@@ -73,7 +78,7 @@ onBeforeUnmount(() => {
     >
       <UIcon name="i-lucide-menu" class="size-5" />
     </button>
-    <TopbarSearch ref="searchRef" />
+    <TopbarSearch ref="searchRef" :admin="props.admin" />
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
       <button
@@ -85,7 +90,7 @@ onBeforeUnmount(() => {
       >
         <UIcon name="i-lucide-search" class="size-5" />
       </button>
-      <CheckInPopover />
+      <CheckInPopover v-if="!props.admin" />
       <button
         data-testid="notification-button"
         type="button"
@@ -102,7 +107,7 @@ onBeforeUnmount(() => {
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
       </button>
-      <button data-testid="upload-button" type="button" class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-[0.9375rem] font-semibold text-white hover:bg-blue-500 sm:px-5">
+      <button v-if="!props.admin" data-testid="upload-button" type="button" class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-[0.9375rem] font-semibold text-white hover:bg-blue-500 sm:px-5">
         <UIcon name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
       </button>

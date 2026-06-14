@@ -22,6 +22,8 @@ export default {
   },
   topbar: {
     searchPlaceholder: '搜索资源、用户或内容...',
+    adminSearchPlaceholder: '搜索设置项...',
+    adminSearchEmpty: '无匹配的设置项',
     checkIn: '签到',
     upload: '上传',
     notifications: '通知'

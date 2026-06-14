@@ -19,6 +19,24 @@ export interface AdminSysConfig {
   description?: string | null
 }
 
+/**
+ * 批量拉取所有配置项，供设置页一次加载（按 key 装配各分组表单）。
+ * 后端契约：GET /api/admin/system/configs -> Result<SysConfig[]>
+ */
+export async function fetchAllAdminSystemConfigs(
+  options: AdminServiceOptions = {}
+): Promise<AdminSysConfig[]> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const list = await unwrap(
+    fetcher<AdminSysConfig[] | null>(
+      '/api/admin/system/configs',
+      buildOptions({ apiBase: options.apiBase })
+    ),
+    '系统配置加载失败'
+  )
+  return list ?? []
+}
+
 export async function fetchAdminSystemConfig(
   key: string,
   options: AdminServiceOptions = {}

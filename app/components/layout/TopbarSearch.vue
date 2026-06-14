@@ -2,9 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions } from '../../composables/content/useSearch'
+import { systemSettingsSchema } from '../../config/system-settings-schema'
 
 const props = defineProps<{
   apiBase?: string
+  /** 管理端模式：搜索的是管理端设置项，命中后跳到对应 /admin/system/<section>。 */
+  admin?: boolean
 }>()
 
 const { t } = useI18n()
@@ -19,24 +22,50 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const mobileInputRef = ref<HTMLInputElement | null>(null)
 const mobileExpanded = ref(false)
 
+const placeholder = computed(() =>
+  props.admin ? t('topbar.adminSearchPlaceholder') : t('topbar.searchPlaceholder')
+)
+
+/** 统一的下拉条目：内容模式只有 label（回车搜全站）；管理模式带 to（点击/回车跳路由）。 */
+interface SearchEntry {
+  id: string
+  label: string
+  to?: string
+}
+
 const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchSuggestions({
   apiBase: apiBase.value
 })
 
-const items = computed<string[]>(() => {
+/** 管理端设置项：分组 key + 本地化标题，作为可搜索/跳转的目标。 */
+const adminEntries = computed<SearchEntry[]>(() => {
+  if (!props.admin) return []
+  const all = systemSettingsSchema.map((section) => ({
+    id: section.key,
+    label: t(`admin.system.sections.${section.key}.title`),
+    to: `/admin/system/${section.key}`
+  }))
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return all
+  return all.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
+})
+
+const contentEntries = computed<SearchEntry[]>(() => {
   const list = suggestions.value
   const trimmed = keyword.value.trim()
-  if (trimmed && !list.includes(trimmed)) {
-    return [trimmed, ...list]
-  }
-  return list
+  const base = trimmed && !list.includes(trimmed) ? [trimmed, ...list] : list
+  return base.map((label) => ({ id: label, label }))
 })
+
+const items = computed<SearchEntry[]>(() => (props.admin ? adminEntries.value : contentEntries.value))
 
 const showPanel = computed(() => isOpen.value && items.value.length > 0)
 const showMobileSuggestions = computed(() => mobileExpanded.value && items.value.length > 0)
 
 watch(keyword, (value) => {
   activeIndex.value = -1
+  // 管理端纯本地过滤设置项，不打后端联想接口。
+  if (props.admin) return
   if (!value.trim()) {
     resetSuggestions()
     return
@@ -45,7 +74,8 @@ watch(keyword, (value) => {
 })
 
 function openPanel() {
-  if (keyword.value.trim() || suggestions.value.length > 0) {
+  // 管理端聚焦即展示全部设置项；内容端需有关键词或已有联想结果才展开。
+  if (props.admin || keyword.value.trim() || suggestions.value.length > 0) {
     isOpen.value = true
   }
 }
@@ -65,14 +95,24 @@ function closeMobile() {
   mobileExpanded.value = false
 }
 
-function submit(target?: string) {
-  const value = (target ?? keyword.value).trim()
-  if (!value) return
-  void router.push({ path: '/search', query: { q: value } })
+function closeAll() {
   closePanel()
   closeMobile()
   inputRef.value?.blur()
   mobileInputRef.value?.blur()
+}
+
+function go(entry: SearchEntry) {
+  void router.push(entry.to as string)
+  keyword.value = ''
+  closeAll()
+}
+
+function submitContent(target?: string) {
+  const value = (target ?? keyword.value).trim()
+  if (!value) return
+  void router.push({ path: '/search', query: { q: value } })
+  closeAll()
 }
 
 function moveActive(delta: number) {
@@ -88,6 +128,17 @@ function moveActive(delta: number) {
   }
 }
 
+function onEnter() {
+  const picked = items.value[activeIndex.value]
+  if (props.admin) {
+    // 管理端：选中项优先，否则取首个匹配；无匹配则不动作。
+    const target = picked ?? items.value[0]
+    if (target?.to) go(target)
+    return
+  }
+  submitContent(picked?.label)
+}
+
 function onKeydown(event: KeyboardEvent) {
   switch (event.key) {
     case 'ArrowDown':
@@ -98,11 +149,9 @@ function onKeydown(event: KeyboardEvent) {
       event.preventDefault()
       moveActive(-1)
       break
-    case 'Enter': {
-      const picked = items.value[activeIndex.value]
-      submit(picked)
+    case 'Enter':
+      onEnter()
       break
-    }
     case 'Escape':
       closePanel()
       closeMobile()
@@ -110,9 +159,13 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function onPick(item: string) {
-  keyword.value = item
-  submit(item)
+function onPick(entry: SearchEntry) {
+  if (props.admin && entry.to) {
+    go(entry)
+    return
+  }
+  keyword.value = entry.label
+  submitContent(entry.label)
 }
 
 function onBlur() {
@@ -146,7 +199,7 @@ defineExpose({ open: openMobile, close: closeMobile })
       data-testid="topbar-search"
       type="search"
       autocomplete="off"
-      :placeholder="t('topbar.searchPlaceholder')"
+      :placeholder="placeholder"
       class="h-10 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
       @focus="openPanel"
       @input="openPanel"
@@ -160,7 +213,7 @@ defineExpose({ open: openMobile, close: closeMobile })
     >
       <li
         v-for="(item, index) in items"
-        :key="item"
+        :key="item.id"
         :data-testid="`topbar-search-suggestion-${index}`"
         :class="[
           'flex h-10 cursor-pointer items-center gap-2 px-3 text-[0.9375rem]',
@@ -171,8 +224,8 @@ defineExpose({ open: openMobile, close: closeMobile })
         @mouseenter="activeIndex = index"
         @mousedown.prevent="onPick(item)"
       >
-        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" />
-        <span class="truncate">{{ item }}</span>
+        <UIcon :name="admin ? 'i-lucide-settings' : 'i-lucide-search'" class="size-4 shrink-0 text-slate-400" />
+        <span class="truncate">{{ item.label }}</span>
       </li>
     </ul>
   </div>
@@ -204,7 +257,7 @@ defineExpose({ open: openMobile, close: closeMobile })
               data-testid="topbar-search-mobile"
               type="search"
               autocomplete="off"
-              :placeholder="t('topbar.searchPlaceholder')"
+              :placeholder="placeholder"
               class="h-10 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
               @keydown="onKeydown"
             >
@@ -218,13 +271,13 @@ defineExpose({ open: openMobile, close: closeMobile })
         >
           <li
             v-for="(item, index) in items"
-            :key="item"
+            :key="item.id"
             :data-testid="`topbar-search-mobile-suggestion-${index}`"
             class="flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
             @mousedown.prevent="onPick(item)"
           >
-            <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" />
-            <span class="truncate">{{ item }}</span>
+            <UIcon :name="admin ? 'i-lucide-settings' : 'i-lucide-search'" class="size-4 shrink-0 text-slate-400" />
+            <span class="truncate">{{ item.label }}</span>
           </li>
         </ul>
       </div>

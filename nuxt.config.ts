@@ -135,6 +135,7 @@ export default defineNuxtConfig({
       '/api/growth',
       '/api/search',
       '/api/content',
+      '/api/system',
       '/api/admin',
       '/api/themes',
       '/api/file',

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import AuthDialog from '../auth/AuthDialog.vue'
 import type { NavigationGroup } from '../../types/layout'
+import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
 /**
  * 全站统一的布局外壳：左侧栏 + 顶栏 + 主体 slot + 页脚。
@@ -14,13 +16,51 @@ import { useSidebarState } from '../../composables/ui/useSidebarState'
  * 默认 layout 不传，admin layout 传入管理员导航 + 自己的品牌名。
  * 这样不同 layout 共用同一份外壳，不必重写折叠 / 抽屉等交互。
  */
-defineProps<{
+const props = defineProps<{
   navigationGroups?: NavigationGroup[]
   brandLabelKey?: string
+  /** 管理端外壳：顶栏切到「设置项搜索」并隐藏签到 / 上传等前台动作。 */
+  admin?: boolean
 }>()
 
 const { isCollapsed, toggleSidebar } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+
+/**
+ * 功能模块开关 → 导航显隐。
+ *
+ * 公开侧栏的内容项 key 对应一个站点设置模块开关；管理后台的 key 不在此映射中，
+ * 会原样保留（不受影响）。模块被关闭时该项隐藏，整组项全空时整组隐藏。
+ */
+const siteSettings = useSiteSettings()
+const navItemModuleMap: Record<string, string> = {
+  video: 'video',
+  music: 'music',
+  gallery: 'gallery',
+  literature: 'literature',
+  games: 'games',
+  discussions: 'community',
+  market: 'market'
+}
+
+const visibleNavigationGroups = computed<NavigationGroup[]>(() => {
+  // 默认 / 公开 layout 不传 navigationGroups，此时以前台默认导航为基准做过滤；
+  // 否则（如 admin layout 传入管理导航）按传入集过滤。这样模块开关对两种 layout 都生效。
+  const groups = props.navigationGroups ?? defaultGroups
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        const moduleKey = navItemModuleMap[item.key]
+        return !moduleKey || siteSettings.isModuleEnabled(moduleKey)
+      })
+    }))
+    .filter((group) => group.items.length > 0)
+})
+
+onMounted(() => {
+  void siteSettings.ensureLoaded()
+})
 
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
@@ -44,7 +84,7 @@ function closeMobileSidebar() {
     <div data-testid="desktop-sidebar-region" class="relative z-50 hidden lg:block">
       <AppSidebar
         :collapsed="isCollapsed"
-        :groups="navigationGroups"
+        :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         @toggle-collapse="toggleSidebar"
       />
@@ -65,13 +105,13 @@ function closeMobileSidebar() {
     >
       <AppSidebar
         :collapsed="false"
-        :groups="navigationGroups"
+        :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         @toggle-collapse="closeMobileSidebar"
       />
     </div>
     <div data-testid="app-frame" class="grid h-screen min-w-0 grid-rows-[4rem_minmax(0,1fr)_2.75rem]">
-      <AppTopbar @toggle-mobile-sidebar="toggleMobileSidebar" />
+      <AppTopbar :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
       <main data-testid="app-content" class="min-w-0 overflow-auto p-4 sm:p-5">
         <slot />
       </main>

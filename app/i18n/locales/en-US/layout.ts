@@ -21,6 +21,8 @@ export default {
   },
   topbar: {
     searchPlaceholder: 'Search resources, users, or content...',
+    adminSearchPlaceholder: 'Search settings...',
+    adminSearchEmpty: 'No matching settings',
     checkIn: 'Check in',
     upload: 'Upload',
     notifications: 'Notifications'

@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, useColorMode, useI18n } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
+import { adminNavigationGroups } from '../../../app/config/admin-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
@@ -155,6 +156,55 @@ describe('AppSidebar', () => {
     await wrapper.get('[data-testid="theme-light"]').trigger('click')
 
     expect(colorMode.preference).toBe('light')
+  })
+
+  it('renders "system config" as a collapsed submenu and toggles its children', async () => {
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups },
+      global
+    })
+
+    const parent = wrapper.get('[data-nav-key="admin-system-config"]')
+    // 父项是可切换的折叠头（button），而非直达链接。
+    expect(parent.element.tagName).toBe('BUTTON')
+    expect(parent.attributes('aria-expanded')).toBe('false')
+
+    const submenu = wrapper.get('[data-nav-submenu="admin-system-config"]')
+    // v-show 折叠：内联 display:none。
+    expect(submenu.attributes('style')).toContain('display: none')
+    // 子项数量 = 设置分组数（schema 派生）。
+    expect(submenu.findAll('[data-nav-key^="admin-system-"]').length).toBe(9)
+    expect(wrapper.text()).toContain('站点基础')
+
+    await parent.trigger('click')
+    expect(parent.attributes('aria-expanded')).toBe('true')
+    expect(submenu.attributes('style') ?? '').not.toContain('display: none')
+    expect(wrapper.get('[data-nav-key="admin-system-site_basic"]').attributes('href')).toBe('/admin/system/site_basic')
+  })
+
+  it('auto-expands the submenu when the route is on a settings sub-page', () => {
+    setMockRoute({ path: '/admin/system/mail_config' })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups },
+      global
+    })
+
+    expect(wrapper.get('[data-nav-key="admin-system-config"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-nav-submenu="admin-system-config"]').attributes('style') ?? '').not.toContain('display: none')
+  })
+
+  it('degrades the submenu parent to a direct icon link when the sidebar is collapsed', () => {
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: true, groups: adminNavigationGroups },
+      global
+    })
+
+    const parent = wrapper.get('[data-nav-key="admin-system-config"]')
+    expect(parent.element.tagName).toBe('A')
+    expect(parent.attributes('href')).toBe('/admin/system')
+    // 折叠态不展开子项。
+    expect(wrapper.find('[data-nav-submenu="admin-system-config"]').exists()).toBe(false)
+    expect(wrapper.find('[data-nav-key="admin-system-site_basic"]').exists()).toBe(false)
   })
 })
 

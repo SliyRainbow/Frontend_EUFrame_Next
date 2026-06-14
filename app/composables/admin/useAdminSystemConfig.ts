@@ -1,13 +1,15 @@
 /**
- * 系统配置 composable：按 key 单条加载 / 保存。
+ * 系统配置 composable（结构化设置页用）。
  *
- * configValue 是 JSON map，UI 层负责把它渲染成具体表单字段。
- * 这里只管状态机：加载 → 编辑（draft）→ 保存 → 重新加载校对。
+ * 一次性 loadAll() 拉全部配置，按 configKey 存入 map；UI 层（schema 驱动）据此
+ * 装配各分组表单。保存仍按 key 走 POST，整组 JSON upsert。
+ *
+ * configValue 是 JSON map，具体字段由前端 schema 描述并渲染。
  */
 import { ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
-  fetchAdminSystemConfig,
+  fetchAllAdminSystemConfigs,
   saveAdminSystemConfig,
   type AdminSysConfig
 } from '../../services/admin/system'
@@ -16,15 +18,21 @@ export function useAdminSystemConfig() {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
-  const data = ref<AdminSysConfig | null>(null)
+  /** configKey -> 该配置的 value map（缺失即未配置过） */
+  const configs = ref<Record<string, Record<string, unknown>>>({})
   const pending = ref(false)
   const error = ref<unknown>(null)
 
-  async function load(key: string) {
+  async function loadAll() {
     pending.value = true
     error.value = null
     try {
-      data.value = await fetchAdminSystemConfig(key, { apiBase })
+      const list = await fetchAllAdminSystemConfigs({ apiBase })
+      const next: Record<string, Record<string, unknown>> = {}
+      for (const item of list) {
+        next[item.configKey] = item.configValue ?? {}
+      }
+      configs.value = next
     } catch (err) {
       error.value = err
       throw err
@@ -33,16 +41,26 @@ export function useAdminSystemConfig() {
     }
   }
 
+  /** 取某分组当前已存的值（不存在则空对象）。 */
+  function getSection(key: string): Record<string, unknown> {
+    return configs.value[key] ?? {}
+  }
+
   async function save(next: AdminSysConfig) {
     await saveAdminSystemConfig(next, { apiBase })
-    await load(next.configKey)
+    // 本地同步，避免整页重拉。
+    configs.value = {
+      ...configs.value,
+      [next.configKey]: next.configValue ?? {}
+    }
   }
 
   return {
-    data,
+    configs,
     pending,
     error,
-    load,
+    loadAll,
+    getSection,
     save
   }
 }

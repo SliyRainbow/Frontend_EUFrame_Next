@@ -15,7 +15,7 @@ import { adminNavigationGroups } from '../config/admin-navigation'
 </script>
 
 <template>
-  <AppShell :navigation-groups="adminNavigationGroups" brand-label-key="admin.brand">
+  <AppShell :navigation-groups="adminNavigationGroups" brand-label-key="admin.brand" admin>
     <slot />
   </AppShell>
 </template>
