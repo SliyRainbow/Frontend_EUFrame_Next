@@ -4,7 +4,7 @@
 
 ## 1. 预览环境联调方案
 
-预览环境统一使用 `https://next.eqmemory.cn`
+预览环境统一使用 `https://next.eqmemory.cn`。不要在前端代码中硬编码云服务器 IP 或 `:8080`，这些属于部署细节，不是稳定的 API 契约。
 
 ### 1.1 请求链路
 
@@ -89,7 +89,7 @@ Swagger Basic Auth 是文档入口账号，与 EUFrame 网站账号无关。账�
 
 ```bash
 curl -i http://localhost:3000/api/system/settings
-curl -i "http://localhost:3000/api/content/feed?type=VIDEO&page=0&size=3"
+curl -i "http://localhost:3000/api/content/feed?type=video&sort=latest&size=3"
 curl -i -X OPTIONS -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" http://localhost:3000/api/auth/login
 curl -i -H "Origin: http://localhost:3000" "https://next.eqmemory.cn/api/ws/info?t=1"
 ```
@@ -199,7 +199,7 @@ Bearer 调用不要求 `X-EUFrame-CSRF`。不要把长期 JWT 放入 URL、日�
 
 | 方法 | 路径 | 权限 | 请求参数/请求体 | `data` |
 | --- | --- | --- | --- | --- |
-| GET | `/api/content/feed` | 公开 | 类型、排序、游标/分页参数 | `ContentFeedView.Page` |
+| GET | `/api/content/feed` | 公开 | `type`、`sort`、`cursor`、`size` | `ContentFeedView.Page` |
 | GET | `/api/content/articles/{articleId}` | 公开 | 文章 ID | `ContentArticleDetailView` |
 | GET | `/api/content/articles/{articleId}/edit` | 用户 | 文章 ID | 可编辑详情；后端校验作者权限 |
 | POST | `/api/content/articles` | 用户 | 创建文章 JSON；支持幂等键 | `{ articleId, version, replayed }` |
@@ -215,6 +215,58 @@ Bearer 调用不要求 `X-EUFrame-CSRF`。不要把长期 JWT 放入 URL、日�
 | GET | `/api/search/result` | 公开 | `keyword`、内容类型、分页条件 | 搜索结果 |
 
 内容所属媒体优先使用上传会话接口。`POST /api/file/upload` 是通用文件上传，不应替代内容媒体上传流程。文章更新返回 409 时表示版本冲突，前端必须重新拉取数据并提示用户，不能静默覆盖。
+
+### 6.1 文章信息流
+
+分区列表、首页信息流和推荐内容统一请求：
+
+```http
+GET /api/content/feed?type=video&sort=latest&size=20
+```
+
+- `type` 可省略；支持 `video`、`music`、`literature`、`gallery`、`game`，大小写不敏感。
+- `sort` 支持 `latest` 和 `popular`，默认 `latest`。
+- `size` 建议范围为 1-50，默认 20。
+- `cursor` 仅在加载下一页时传入，值必须原样使用上一次响应的 `nextCursor`，不得自行构造。
+
+```ts
+interface ContentFeedPage {
+  items: Array<{
+    id: string
+    authorId: string
+    type: 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
+    title: string
+    summary: string
+    cover: { id: string, url: string, width: number | null, height: number | null } | null
+    author: { id: string, displayName: string, avatarUrl: string } | null
+    stats: { views: number, likes: number, comments: number, favorites: number }
+    publishedAt: string
+    tags: string[]
+    preview: Record<string, unknown>
+  }>
+  nextCursor: string | null
+  hasMore: boolean
+  size: number
+}
+```
+
+前端页面应使用现有 `useContentFeed()`，不要重新实现分页、竞态取消和缓存逻辑。
+
+### 6.2 单篇文章详情
+
+```http
+GET /api/content/articles/{articleId}
+```
+
+公开详情包含通用字段 `title`、`summary`、`bodyHtml`、`cover`、`author`、`stats`、`tags`，以及随文章类型变化的 `content`：
+
+- `VIDEO`：`episodes`、视频源、海报和字幕；
+- `MUSIC`：专辑信息、`tracks`、音频源、封面和歌词；
+- `LITERATURE`：字数和预计阅读时长；
+- `GALLERY`：布局方式和图片列表；
+- `GAME`：开发者、引擎、发布日期和安装包。
+
+普通详情页使用现有 `fetchContentArticle()` 或对应详情 composable。`GET /api/content/articles/{articleId}/edit` 只供已登录作者进入编辑器使用，不能作为公开详情接口。
 
 ## 7. 点赞、评论、收藏与消息
 
