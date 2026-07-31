@@ -94,7 +94,7 @@ async function requestMore() {
     <div
       v-if="showSkeleton"
       :data-testid="`home-card-waterfall-skeleton-${channel}`"
-      class="columns-2 gap-2 sm:columns-2 sm:gap-3 xl:columns-4"
+      class="columns-2 gap-4 sm:columns-2 sm:gap-4 xl:columns-4"
     >
       <HomeFeedCardSkeleton v-for="index in 12" :key="index" :index="index" />
     </div>
@@ -111,7 +111,7 @@ async function requestMore() {
       <MasonryGrid
         ref="masonryRef"
         :items="masonryItems"
-        :gap="8"
+        :gap="16"
         :column-breakpoints="[
           { minWidth: 1280, columns: 4 },
           { minWidth: 0, columns: 2 }
