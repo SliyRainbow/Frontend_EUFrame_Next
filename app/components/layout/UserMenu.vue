@@ -92,15 +92,16 @@ async function signOut() {
 
 <template>
   <div ref="rootRef" class="relative border-t border-slate-200 p-3 dark:border-slate-800">
-    <div
-      v-if="open"
-      :id="panelId"
-      data-testid="user-menu-panel"
-      :class="[
-        'absolute bottom-16 z-[70] w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900',
-        collapsed ? 'left-full ml-2' : 'left-3'
-      ]"
-    >
+    <Transition name="user-panel">
+      <div
+        v-if="open"
+        :id="panelId"
+        data-testid="user-menu-panel"
+        :class="[
+          'absolute bottom-16 z-[70] w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900',
+          collapsed ? 'left-full ml-2' : 'left-3'
+        ]"
+      >
       <!-- 未登录：登录/注册入口 -->
       <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
         <button
@@ -181,7 +182,8 @@ async function signOut() {
           {{ t('userMenu.logout') }}
         </button>
       </div>
-    </div>
+      </div>
+    </Transition>
 
     <!-- 触发按钮：头像 + 用户名 -->
     <button
@@ -189,7 +191,7 @@ async function signOut() {
       data-testid="user-menu-trigger"
       type="button"
       :class="[
-        'flex h-12 w-full items-center rounded-xl bg-slate-50 text-left text-[0.9375rem] text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+        'flex h-12 w-full items-center rounded-xl bg-transparent text-left text-[0.9375rem] text-slate-700 transition-colors duration-300 ease-out hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700',
         collapsed ? 'justify-center px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
@@ -239,9 +241,23 @@ async function signOut() {
   transform: translateX(-0.25rem);
 }
 
+/* 弹窗：从下方向上划入（translateY 正值 → 0）+ 淡入，关闭时反向 */
+.user-panel-enter-active,
+.user-panel-leave-active {
+  transition: opacity 200ms ease, transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.user-panel-enter-from,
+.user-panel-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .user-detail-enter-active,
-  .user-detail-leave-active {
+  .user-detail-leave-active,
+  .user-panel-enter-active,
+  .user-panel-leave-active {
     transition: none;
   }
 }
