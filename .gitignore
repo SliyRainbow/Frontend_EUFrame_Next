@@ -33,6 +33,7 @@ yarn-error.log*
 
 # 测试覆盖率
 coverage/
+test-results/
 
 # 其他可选
 .cache/
