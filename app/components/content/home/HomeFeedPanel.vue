@@ -20,6 +20,8 @@ const props = defineProps<{
   channel: HomeFeedChannel
   feed: ContentFeedHandle
   active: boolean
+  /** 换一换请求进行中：整块信息流短暂降透明度，作为获取阶段的视觉反馈 */
+  shuffling?: boolean
 }>()
 
 const { t } = useI18n()
@@ -89,7 +91,8 @@ async function requestMore() {
   <section
     :data-testid="`home-feed-panel-${channel}`"
     :data-channel="channel"
-    class="relative mt-6"
+    class="relative mt-6 transition-opacity duration-300"
+    :class="shuffling ? 'opacity-50' : 'opacity-100'"
   >
     <div
       v-if="showSkeleton"

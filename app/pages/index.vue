@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n, useRuntimeConfig, useState } from '#imports'
 import { useSeo } from '../composables/ui/useSeo'
 import { useContentFeed, type ContentFeedHandle } from '../composables/content/useContentFeed'
@@ -27,6 +27,20 @@ const tabs: Array<{ id: ChannelKey; testId: string; icon: string; labelKey: stri
 // 频道选择也进入 Nuxt state：返回首页时恢复用户上次浏览的 tab；following 在接口
 // 上线前仍只作为 disabled 占位，不会成为有效 activeTab。
 const activeTab = useState<FeedChannel>('home-active-feed-tab', () => 'popular')
+
+const TRANSITION_MS = 300
+const panelPhase = reactive<Record<FeedChannel, 'shown' | 'fading' | 'hidden'>>({
+  popular: activeTab.value === 'popular' ? 'shown' : 'hidden',
+  latest: activeTab.value === 'latest' ? 'shown' : 'hidden'
+})
+// 新面板进入时挂 fade-in 动画，播完移除以便下次切换复用
+const entering = reactive<Record<FeedChannel, boolean>>({ popular: false, latest: false })
+let panelHideTimer: ReturnType<typeof setTimeout> | null = null
+
+function currentVisibleChannel(): FeedChannel {
+  return panelPhase.popular !== 'hidden' ? 'popular' : 'latest'
+}
+
 const popularFeed = useContentFeed({
   sort: 'popular',
   size: 20,
@@ -59,11 +73,33 @@ const randomSequence: Record<FeedChannel, number> = { popular: 0, latest: 0 }
 const activeShuffling = computed(() => shuffling[activeTab.value])
 
 async function selectTab(id: ChannelKey, disabled?: boolean) {
-  if (disabled || id === 'following') return
-  // 先切可见面板，再触发按需加载；已访问频道 ensureLoaded 会直接命中 snapshot。
+  if (disabled || id === 'following' || id === activeTab.value) return
+  const from = currentVisibleChannel()
+  if (from === id) {
+    if (panelHideTimer) {
+      clearTimeout(panelHideTimer)
+      panelHideTimer = null
+    }
+    panelPhase[id] = 'shown'
+    activeTab.value = id
+    await feeds[id].ensureLoaded()
+    await revalidations[id].revalidate()
+    return
+  }
+  // 数据层立即切换：activeTab 驱动加载/高亮/active 状态，与动画并行
   activeTab.value = id
-  await feeds[id].ensureLoaded()
-  await revalidations[id].revalidate()
+  void feeds[id].ensureLoaded()
+  void revalidations[id].revalidate()
+  panelPhase[from] = 'fading'
+  if (panelHideTimer) clearTimeout(panelHideTimer)
+  panelHideTimer = setTimeout(() => {
+    panelHideTimer = null
+    panelPhase[from] = 'hidden'
+    panelPhase[id] = 'shown'
+    entering[id] = false
+    void nextTick().then(() => { entering[id] = true })
+    setTimeout(() => { entering[id] = false }, TRANSITION_MS + 50)
+  }, TRANSITION_MS)
 }
 
 async function shuffleActiveFeed() {
@@ -182,20 +218,49 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <!-- 两个 panel 常驻，切回已访问频道不重建卡片；仅 active panel 挂哨兵。 -->
-        <HomeFeedPanel
-          v-show="activeTab === 'popular'"
-          channel="popular"
-          :feed="popularFeed"
-          :active="activeTab === 'popular'"
-        />
-        <HomeFeedPanel
-          v-show="activeTab === 'latest'"
-          channel="latest"
-          :feed="latestFeed"
-          :active="activeTab === 'latest'"
-        />
+        <div
+          v-show="panelPhase.popular !== 'hidden'"
+          data-testid="home-feed-stage-popular"
+          class="transition-opacity duration-300"
+          :class="[
+            panelPhase.popular === 'fading' ? 'opacity-0' : '',
+            entering.popular ? 'is-panel-entering' : ''
+          ]"
+        >
+          <HomeFeedPanel
+            channel="popular"
+            :feed="popularFeed"
+            :active="activeTab === 'popular'"
+            :shuffling="activeShuffling"
+          />
+        </div>
+        <div
+          v-show="panelPhase.latest !== 'hidden'"
+          data-testid="home-feed-stage-latest"
+          class="transition-opacity duration-300"
+          :class="[
+            panelPhase.latest === 'fading' ? 'opacity-0' : '',
+            entering.latest ? 'is-panel-entering' : ''
+          ]"
+        >
+          <HomeFeedPanel
+            channel="latest"
+            :feed="latestFeed"
+            :active="activeTab === 'latest'"
+            :shuffling="activeShuffling"
+          />
+        </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.is-panel-entering {
+  animation: euframe-panel-fade-in 300ms ease-out both;
+}
+@keyframes euframe-panel-fade-in {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+</style>
