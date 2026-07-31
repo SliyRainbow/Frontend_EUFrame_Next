@@ -9,12 +9,6 @@ EUFrame_Next 是一个基于 Nuxt 技术架构打造的企业级前端开发框�
 
 预览环境统一使用 `https://next.eqmemory.cn`
 
-可在env文件下配置：
-NUXT_API_PROXY_TARGET=https://next.eqmemory.cn
-NUXT_PUBLIC_API_BASE=
-NUXT_PUBLIC_WS_BASE=https://next.eqmemory.cn
-NUXT_PUBLIC_SITE_URL=http://localhost:3000
-
 ### 1.1 请求链路
 
 REST 请求保持浏览器同源：
@@ -49,7 +43,7 @@ EUFRAME_ALLOWED_ORIGINS=https://next.eqmemory.cn,http://localhost:3000,http://12
 
 若部署平台已经显式设置 `EUFRAME_ALLOWED_ORIGINS`，必须修改现有值；环境变量优先级高于 JAR 内默认值。修改后需要重启 Spring Boot。Nginx 必须分别代理 `/api/` 和支持 Upgrade 的 `/api/ws/`。
 
-### 1.3 前端伙伴本机配置
+### 1.3 前端本地调试配置
 
 首次拉取代码后执行：
 
