@@ -4,6 +4,8 @@ import { computed } from 'vue'
 const props = withDefaults(defineProps<{
   items: T[]
   variant?: 'list' | 'grid'
+  /** grid 排版的列/行间距类，默认 gap-3（12px）；页面可按需传更大的值 */
+  gridGapClass?: string
   /**
    * 启用 TransitionGroup 让新增卡片淡入上抬、位移卡片走 FLIP 动画。
    * 只在 grid 排版下安全——columns 多列布局不支持 absolute 定位的 move 动画。
@@ -11,12 +13,13 @@ const props = withDefaults(defineProps<{
   animated?: boolean
 }>(), {
   variant: 'list',
+  gridGapClass: 'gap-3',
   animated: false
 })
 
 const containerClass = computed(() =>
   props.variant === 'grid'
-    ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+    ? `grid grid-cols-1 ${props.gridGapClass} sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`
     : 'space-y-3'
 )
 </script>

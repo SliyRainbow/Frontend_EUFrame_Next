@@ -141,7 +141,7 @@ function changeTheme(value: ThemeMode) {
               :data-nav-key="item.key"
               :aria-expanded="openKeys.has(item.key)"
               :class="[
-                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
                 isParentActive(item) ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'
               ]"
               @click="toggleItem(item)"
@@ -153,23 +153,25 @@ function changeTheme(value: ThemeMode) {
                 :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
               />
             </button>
-            <div
-              v-show="openKeys.has(item.key)"
-              :data-nav-submenu="item.key"
-              class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
-            >
-              <NuxtLink
-                v-for="child in item.children"
-                :key="child.key"
-                :to="child.to"
-                :data-nav-key="child.key"
-                :aria-label="t(child.labelKey)"
-                class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                active-class="bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+            <Transition name="sidebar-submenu">
+              <div
+                v-show="openKeys.has(item.key)"
+                :data-nav-submenu="item.key"
+                class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
               >
-                <span class="truncate">{{ t(child.labelKey) }}</span>
-              </NuxtLink>
-            </div>
+                <NuxtLink
+                  v-for="child in item.children"
+                  :key="child.key"
+                  :to="child.to"
+                  :data-nav-key="child.key"
+                  :aria-label="t(child.labelKey)"
+                  class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  active-class="bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                >
+                  <span class="truncate">{{ t(child.labelKey) }}</span>
+                </NuxtLink>
+              </div>
+            </Transition>
           </div>
 
           <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
@@ -179,7 +181,7 @@ function changeTheme(value: ThemeMode) {
             :data-nav-key="item.key"
             :aria-label="t(item.labelKey)"
             :class="[
-              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
               collapsed ? 'justify-center px-0' : 'gap-3 px-3'
             ]"
             active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
@@ -215,9 +217,31 @@ function changeTheme(value: ThemeMode) {
   transform: translateX(-0.25rem);
 }
 
+/* 二级菜单展开/收起：opacity 淡入淡出 + max-height 高度展开。
+   max-height 上限取 480px（可容纳 10+ 个子项），超出会被裁切，因此留足余量。 */
+.sidebar-submenu-enter-active,
+.sidebar-submenu-leave-active {
+  overflow: hidden;
+  transition: opacity 200ms ease, transform 200ms ease, max-height 260ms ease;
+}
+
+.sidebar-submenu-enter-from,
+.sidebar-submenu-leave-to {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  max-height: 0;
+}
+
+.sidebar-submenu-enter-to,
+.sidebar-submenu-leave-from {
+  max-height: 480px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar-detail-enter-active,
-  .sidebar-detail-leave-active {
+  .sidebar-detail-leave-active,
+  .sidebar-submenu-enter-active,
+  .sidebar-submenu-leave-active {
     transition: none;
   }
 }

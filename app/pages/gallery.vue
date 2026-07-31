@@ -150,12 +150,12 @@ const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
         </button>
       </div>
 
-      <!-- 主瀑布流：DA 默认密度，桌面 5 列。卡间距压到 8px，更贴近"画廊"感
-           （首页 VisualCard 是 12px，"内容流"感）。 -->
+      <!-- 主瀑布流：DA 默认密度，桌面 5 列。卡间距 16px，与首页信息流 gap-4 保持
+           同一视觉体系（此前 8px 偏挤，画廊感不足）。 -->
       <section data-testid="gallery-discover" class="mt-4">
         <MasonryGrid
           :items="listItems"
-          :gap="8"
+          :gap="16"
           :column-breakpoints="[
             { minWidth: 1536, columns: 5 },
             { minWidth: 1280, columns: 4 },

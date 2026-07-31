@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
          避免 Hero 凭空冒出来造成版面抖动 -->
     <template v-if="showSkeleton">
       <VideoHeroSkeleton />
-      <section data-testid="video-list-skeleton" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <section data-testid="video-list-skeleton" class="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <VideoCardSkeleton v-for="i in 12" :key="i" />
       </section>
     </template>
@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
     <EmptyState v-else-if="showEmpty" />
 
     <section v-if="showContent" class="mt-4">
-      <CardList :items="listItems" variant="grid" animated>
+      <CardList :items="listItems" variant="grid" animated grid-gap-class="gap-5">
         <template #default="{ item }">
           <VideoCardSkeleton v-if="isSkeletonItem(item)" />
           <VideoCard v-else :data="item" />
