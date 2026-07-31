@@ -33,7 +33,6 @@ function makeUser(overrides: Partial<AuthUserDTO> = {}): AuthUserDTO {
 
 function makeSession(overrides: Partial<AuthSessionDTO> = {}): AuthSessionDTO {
   return {
-    token: 'tok-abc',
     user: makeUser(),
     ...overrides
   }
@@ -45,6 +44,7 @@ type StubControl = {
   requestPasswordReset: ReturnType<typeof vi.fn>
   fetchCurrentSession: ReturnType<typeof vi.fn>
   logoutSession: ReturnType<typeof vi.fn>
+  fetchWebSocketTicket: ReturnType<typeof vi.fn>
 }
 const stubKey = Symbol.for('useAuthSessionTestStubs')
 function getStubs(): StubControl {
@@ -56,7 +56,8 @@ vi.mock('../../app/services/auth/auth-service', () => ({
   registerAccount: (payload: RegisterRequestDTO) => getStubs().registerAccount(payload),
   requestPasswordReset: (payload: unknown) => getStubs().requestPasswordReset(payload),
   fetchCurrentSession: () => getStubs().fetchCurrentSession(),
-  logoutSession: () => getStubs().logoutSession()
+  logoutSession: () => getStubs().logoutSession(),
+  fetchWebSocketTicket: () => getStubs().fetchWebSocketTicket()
 }))
 
 beforeEach(() => {
@@ -65,7 +66,8 @@ beforeEach(() => {
     registerAccount: vi.fn(),
     requestPasswordReset: vi.fn(),
     fetchCurrentSession: vi.fn(),
-    logoutSession: vi.fn().mockResolvedValue(undefined)
+    logoutSession: vi.fn().mockResolvedValue(undefined),
+    fetchWebSocketTicket: vi.fn()
   } satisfies StubControl
   window.localStorage.clear()
   resetNuxtImportMocks()
@@ -99,16 +101,17 @@ describe('useAuthSession', () => {
     expect(session.isAuthenticated.value).toBe(false)
   })
 
-  it('login fills user + in-memory token (token kept in memory only, NOT persisted)', async () => {
-    getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ token: 'login-token', user: makeUser({ nickname: 'zoe' }) }))
+  it('login fills user and clears any stale WS ticket', async () => {
+    getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ user: makeUser({ nickname: 'zoe' }) }))
 
     const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
+    session.authToken.value = 'old-ws-ticket'
     const user = await session.login({ account: 'zoe', password: 'pw' })
 
     expect(user.nickname).toBe('zoe')
     expect(session.currentUser.value?.nickname).toBe('zoe')
-    expect(session.authToken.value).toBe('login-token')
+    expect(session.authToken.value).toBeNull()
     expect(session.isAuthenticated.value).toBe(true)
     // 关键：不再写 localStorage（token 由 HttpOnly cookie 管理）
     expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
@@ -126,16 +129,37 @@ describe('useAuthSession', () => {
     expect(session.isAuthenticated.value).toBe(false)
   })
 
-  it('register mirrors login behavior (user + memory token, no persist)', async () => {
-    getStubs().registerAccount.mockResolvedValueOnce(makeSession({ token: 'reg-token', user: makeUser({ id: '99' }) }))
+  it('register mirrors login behavior and leaves authToken reserved for WS tickets', async () => {
+    getStubs().registerAccount.mockResolvedValueOnce(makeSession({ user: makeUser({ id: '99' }) }))
 
     const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
     await session.register({ nickname: 'new', email: 'n@e.com', password: 'pw' })
 
-    expect(session.authToken.value).toBe('reg-token')
+    expect(session.authToken.value).toBeNull()
     expect(session.currentUser.value?.id).toBe('99')
     expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('ensureWebSocketTicket fetches and stores only the short-lived ticket', async () => {
+    getStubs().fetchWebSocketTicket.mockResolvedValueOnce('ws-ticket')
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+
+    await expect(session.ensureWebSocketTicket()).resolves.toBe('ws-ticket')
+    expect(session.authToken.value).toBe('ws-ticket')
+  })
+
+  it('ensureWebSocketTicket clears a stale ticket when refresh fails', async () => {
+    getStubs().fetchWebSocketTicket.mockResolvedValueOnce(null)
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+    session.authToken.value = 'stale-ticket'
+
+    await expect(session.ensureWebSocketTicket()).resolves.toBeNull()
+    expect(session.authToken.value).toBeNull()
   })
 
   it('fetchSession populates currentUser from /api/users/me', async () => {

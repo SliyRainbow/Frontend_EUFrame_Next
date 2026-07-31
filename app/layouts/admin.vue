@@ -10,12 +10,17 @@
  * 而不是在 layout 里全局注入；这是 Nuxt 官方推荐的"页面级元数据"模式，
  * 让守卫和页面声明在同一个文件、不需要再翻 layout 才能搞清访问条件。
  */
+import { computed } from 'vue'
 import AppShell from '../components/layout/AppShell.vue'
-import { adminNavigationGroups } from '../config/admin-navigation'
+import { navigationGroupsForAdmin } from '../config/admin-navigation'
+import { useAuthSession } from '../composables/auth/useAuthSession'
+
+const { isSuperAdmin } = useAuthSession()
+const visibleNavigationGroups = computed(() => navigationGroupsForAdmin(isSuperAdmin.value))
 </script>
 
 <template>
-  <AppShell :navigation-groups="adminNavigationGroups" brand-label-key="admin.brand" admin>
+  <AppShell :navigation-groups="visibleNavigationGroups" brand-label-key="admin.brand" admin>
     <slot />
   </AppShell>
 </template>

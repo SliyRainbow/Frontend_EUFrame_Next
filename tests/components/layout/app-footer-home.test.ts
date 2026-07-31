@@ -30,7 +30,7 @@ describe('AppFooter', () => {
 describe('IndexPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    // 首页 mount 时会调用 useResourceFeed -> $fetch，给一个永挂的 Promise，
+    // 首页 mount 时会调用 useContentFeed -> $fetch，给一个永挂的 Promise，
     // 让 showSkeleton 一直 true，方便断言骨架瀑布流。
     ;(globalThis as Record<string, unknown>).$fetch = vi.fn(() => new Promise(() => {}))
   })
@@ -44,7 +44,7 @@ describe('IndexPage', () => {
 
     expect(wrapper.get('[data-testid="home-root"]').classes()).not.toContain('space-y-5')
     expect(wrapper.get('[data-testid="home-hero-frame"]').classes()).toEqual(
-      expect.arrayContaining(['-mx-4', '-mt-4', 'sm:-mx-5', 'sm:-mt-5'])
+      expect.arrayContaining(['-m-4', 'sm:-m-5'])
     )
     expect(wrapper.get('[data-testid="home-hero"]').text()).toContain('EUFRAME NEXT')
     expect(wrapper.get('[data-testid="home-hero"]').classes()).not.toContain('shadow-sm')
@@ -68,13 +68,13 @@ describe('IndexPage', () => {
     expect(wrapper.get('[data-testid="home-following-button"]').text()).toContain('我的关注')
     expect(wrapper.get('[data-testid="home-following-button"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="home-refresh-button"]').text()).toContain('换一换')
-    expect(wrapper.get('[data-testid="home-feed-section"]').classes()).toContain('mt-6')
-    // 没有真实数据时显示骨架瀑布流，而不是固定的 7 张静态卡 + 2 张插卡
-    expect(wrapper.get('[data-testid="home-card-waterfall-skeleton"]').classes()).toEqual(
+    expect(wrapper.get('[data-testid="home-feed-panel-popular"]').classes()).toContain('mt-6')
+    // 没有真实数据时显示当前频道的骨架瀑布流，而不是固定的 7 张静态卡 + 2 张插卡
+    expect(wrapper.get('[data-testid="home-card-waterfall-skeleton-popular"]').classes()).toEqual(
       expect.arrayContaining(['columns-2', 'sm:columns-2', 'xl:columns-4'])
     )
     expect(wrapper.findAll('[data-testid="home-feed-card-skeleton"]').length).toBeGreaterThan(0)
-    expect(wrapper.find('[data-testid="home-card-waterfall"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="home-card-waterfall-popular"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="home-insert-card"]').exists()).toBe(false)
   })
 })

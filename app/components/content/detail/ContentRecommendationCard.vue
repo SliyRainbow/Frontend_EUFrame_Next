@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { safeImageUrl, safeInternalRoute } from '../../../composables/ui/useSafeUrl'
+import { resolveArticleDetailRoute } from '../../../features/content/presentation/article-detail-route'
+import type { ContentRecommendationItem } from '../../../types/content'
+
+const props = withDefaults(defineProps<{
+  item: ContentRecommendationItem
+  layout?: 'stack' | 'horizontal'
+}>(), { layout: 'stack' })
+
+const imageFailed = ref(false)
+const href = computed(() => {
+  const route = resolveArticleDetailRoute(props.item.type, props.item.id)
+  return route ? safeInternalRoute(route) : null
+})
+const imageUrl = computed(() => imageFailed.value ? '' : safeImageUrl(props.item.coverUrl))
+watch(() => props.item.coverUrl, () => { imageFailed.value = false })
+const meta = computed(() => props.item.type === 'VIDEO'
+  ? [props.item.subtitle, props.item.views].filter(Boolean).join(' · ')
+  : props.item.subtitle)
+</script>
+
+<template>
+  <component
+    :is="href ? 'NuxtLink' : 'article'"
+    :to="href ?? undefined"
+    data-testid="content-recommendation-card"
+    :data-content-type="item.type"
+    class="flex gap-3"
+    :class="layout === 'horizontal' ? 'w-[17rem] shrink-0 sm:w-[20rem]' : ''"
+  >
+    <div
+      data-testid="recommendation-cover"
+      class="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
+    >
+      <img v-if="imageUrl" data-testid="recommendation-cover-image" class="h-full w-full object-cover" :src="imageUrl" :alt="item.title" loading="lazy" @error="imageFailed = true">
+      <div v-else data-testid="recommendation-cover-fallback" class="grid h-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+        <UIcon :name="item.type === 'MUSIC' ? 'i-lucide-music' : 'i-lucide-image-off'" class="size-5" />
+      </div>
+      <span v-if="item.duration" class="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 text-xs text-white">{{ item.duration }}</span>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
+      <p class="mt-1 truncate text-xs text-slate-400">{{ meta }}</p>
+    </div>
+  </component>
+</template>

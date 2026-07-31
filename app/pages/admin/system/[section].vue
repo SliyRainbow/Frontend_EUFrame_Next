@@ -15,42 +15,43 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import { fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
 import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
+import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 
 definePageMeta({
   layout: 'admin',
-  middleware: ['admin']
+  middleware: ['super-admin']
 })
 
 const { t } = useI18n()
 const route = useRoute()
 const sys = useAdminSystemConfig()
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
 
 const sections = systemSettingsSchema
-const fallbackKey = sections[0]?.key ?? ''
-
-const activeKey = computed<string>(() => {
+const activeEntry = computed<AdminSettingsEntry | undefined>(() => {
   const param = route.params.section
-  return typeof param === 'string' ? param : fallbackKey
+  return resolveAdminSettingsEntry(typeof param === 'string' ? param : '')
 })
-const activeSection = computed<SettingsSection | undefined>(
-  () => sections.find((s) => s.key === activeKey.value)
-)
+const activeSection = computed<SettingsSection | undefined>(() => {
+  const entry = activeEntry.value
+  const section = entry ? sections.find((item) => item.key === entry.configKey) : undefined
+  return section && entry ? { ...section, fields: fieldsForAdminSettingsEntry(entry) } : undefined
+})
 
-// 非法 section（不在 schema 中）回退到首个分组。
-if (!sections.some((s) => s.key === activeKey.value)) {
-  await navigateTo(`/admin/system/${fallbackKey}`, { replace: true })
+if (!activeEntry.value) {
+  await navigateTo('/admin/system', { replace: true })
 }
 
 useSeo({
   title: () => {
-    const section = activeSection.value
-    const sectionTitle = section ? t(`admin.system.sections.${section.key}.title`) : ''
+    const sectionTitle = activeEntry.value ? t(activeEntry.value.labelKey) : ''
     return sectionTitle ? `${sectionTitle} · ${t('admin.system.title')}` : t('admin.system.title')
   },
   robots: 'noindex,nofollow'
@@ -123,10 +124,15 @@ async function saveSection(section: SettingsSection) {
   try {
     await sys.save({
       configKey: section.key,
-      configName: t(`admin.system.sections.${section.key}.title`),
-      description: t(`admin.system.sections.${section.key}.desc`),
+      configName: t(activeEntry.value?.labelKey ?? `admin.system.sections.${section.key}.title`),
+      description: t(activeEntry.value?.descriptionKey ?? `admin.system.sections.${section.key}.desc`),
       configValue: { ...draft }
     })
+    if (section.key === 'content_policy') {
+      await siteSettings.refresh()
+      // 只在保存与公开设置刷新均成功后通知其它标签页，避免传播尚未可读的状态。
+      if (siteSettings.loaded.value && !siteSettings.error.value) broadcastSiteSettingsChanged()
+    }
     feedback.success(t('admin.common.saveSuccess'))
   } catch (err) {
     handleError(err)
@@ -141,6 +147,8 @@ function fieldLabel(section: SettingsSection, field: SettingsField): string {
 function fieldHelp(section: SettingsSection, field: SettingsField): string {
   return t(`admin.system.help.${section.key}.${field.key}`)
 }
+const sectionStatus = computed(() => activeSection.value?.status ?? 'active')
+const sectionReadOnly = computed(() => ['planned', 'presentation'].includes(sectionStatus.value))
 
 onMounted(() => {
   void reload()
@@ -177,14 +185,15 @@ onMounted(() => {
       <header class="mb-4 border-b border-slate-100 pb-3 dark:border-slate-800">
         <h2 class="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
           <UIcon :name="activeSection.icon" class="size-5 text-blue-600 dark:text-blue-400" />
-          {{ t(`admin.system.sections.${activeSection.key}.title`) }}
+          {{ activeEntry ? t(activeEntry.labelKey) : '' }}
+          <span data-testid="settings-status" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800">{{ t(`admin.system.status.${sectionStatus}`) }}</span>
         </h2>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {{ t(`admin.system.sections.${activeSection.key}.desc`) }}
-        </p>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ activeEntry ? t(activeEntry.descriptionKey) : '' }}</p>
+        <p class="mt-1 text-xs text-amber-600 dark:text-amber-300">{{ t(`admin.system.statusHelp.${sectionStatus}`) }}</p>
       </header>
 
-      <form class="space-y-4" @submit.prevent="saveSection(activeSection)">
+      <form class="space-y-4" @submit.prevent="!sectionReadOnly && saveSection(activeSection)">
+        <fieldset :disabled="sectionReadOnly" class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
           <div
             v-for="field in activeSection.fields"
@@ -253,6 +262,7 @@ onMounted(() => {
           </div>
         </div>
 
+        </fieldset>
         <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
           <button
             type="button"
@@ -266,7 +276,7 @@ onMounted(() => {
             type="submit"
             data-testid="settings-save"
             class="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
-            :disabled="savingKey === activeSection.key"
+            :disabled="sectionReadOnly || savingKey === activeSection.key"
           >
             <UIcon v-if="savingKey === activeSection.key" name="i-lucide-loader-2" class="mr-1 size-3.5 animate-spin" />
             {{ t('admin.common.save') }}

@@ -96,7 +96,7 @@ describe('growth service', () => {
       expect(data.continueDays).toBe(5)
       expect(calls[0]).toEqual({
         url: '/api/growth/signin',
-        options: { method: 'POST', headers: { Authorization: 'Bearer tok' }, credentials: 'include' }
+        options: { method: 'POST', headers: { Authorization: 'Bearer tok', 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
       })
     })
 

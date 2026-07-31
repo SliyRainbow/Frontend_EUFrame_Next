@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
+import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import AuthDialog from '../auth/AuthDialog.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
@@ -77,11 +78,11 @@ function closeMobileSidebar() {
     :data-sidebar-collapsed="String(isCollapsed)"
     :class="[
       'relative h-screen overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100',
-      'lg:grid lg:transition-[grid-template-columns] lg:duration-200',
+      'lg:grid',
       isCollapsed ? 'lg:grid-cols-[5.25rem_minmax(0,1fr)]' : 'lg:grid-cols-[16.5rem_minmax(0,1fr)]'
     ]"
   >
-    <div data-testid="desktop-sidebar-region" class="relative z-50 hidden lg:block">
+    <div data-testid="desktop-sidebar-region" class="relative z-50 hidden h-full min-h-0 lg:block">
       <AppSidebar
         :collapsed="isCollapsed"
         :groups="visibleNavigationGroups"
@@ -99,7 +100,7 @@ function closeMobileSidebar() {
       data-testid="mobile-sidebar-drawer"
       :data-open="String(isMobileSidebarOpen)"
       :class="[
-        'fixed inset-y-0 left-0 z-50 w-64 transition-transform duration-200 lg:hidden',
+        'fixed inset-y-0 left-0 z-50 h-full min-h-0 w-64 transition-transform duration-200 lg:hidden',
         isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       ]"
     >
@@ -110,9 +111,10 @@ function closeMobileSidebar() {
         @toggle-collapse="closeMobileSidebar"
       />
     </div>
-    <div data-testid="app-frame" class="grid h-screen min-w-0 grid-rows-[4rem_minmax(0,1fr)_2.75rem]">
+    <div data-testid="app-frame" class="flex h-screen min-w-0 flex-col">
+      <GlobalAnnouncement />
       <AppTopbar :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
-      <main data-testid="app-content" class="min-w-0 overflow-auto p-4 sm:p-5">
+      <main data-testid="app-content" class="min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
         <slot />
       </main>
       <AppFooter />

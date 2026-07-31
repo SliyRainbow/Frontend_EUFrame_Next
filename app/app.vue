@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { takePendingScroll } from './utils/page-scroll-buffer'
 import { scrollMainToWithCalibration } from './utils/scroll-calibration'
-import { useRoute } from '#imports'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch } from 'vue'
+import { useHead, useRoute } from '#imports'
+import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 
 /**
- * 全局页面过渡：与 nuxt.config.ts app.pageTransition 配置形式相同（name/mode），
- * 但额外挂上 onBeforeEnter 钩子——这是 mode:'out-in' 下唯一对用户视觉不可见的
- * scrollTop 修改时机：旧页面已 unmount，新页面已挂载但仍处于 enter-from（opacity:0）。
+ * 全局路由替换采用“即时离场 + 轻量进入”的 SPA 动画。
+ *
+ * NuxtLink 始终执行客户端路由。旧实现同时淡出旧页、模糊并淡入新页，配合 out-in
+ * 会制造明显空白帧，看起来像整页刷新。现在旧页不做离场动画，新页仅从 96% 透明度
+ * 和 3px 位移恢复，既提供切换反馈，也不会让应用外壳或内容区域消失。
  *
  * 滚动目标由 router.options.ts 的 scrollBehavior 写进 page-scroll-buffer，
  * 这里取出并应用到 [data-testid="app-content"] 主滚动容器。
@@ -17,6 +21,64 @@ import { useRoute } from '#imports'
 
 const SCROLL_CONTAINER = '[data-testid="app-content"]'
 const route = useRoute()
+const siteSettings = useSiteSettings()
+
+// 保留 SSR 首屏的站点设置，同时让根组件 setup 始终保持同步。
+// app.vue 顶层 await 会把整个客户端 hydration 挂在异步 setup 上；在挂载完成前，
+// SSR 输出的 NuxtLink 只是普通 <a>，用户点击侧栏就会触发浏览器整页导航。
+onServerPrefetch(() => siteSettings.ensureLoaded())
+const favicon = computed(() => siteSettings.site.value.faviconUrl?.trim() || '/favicon.ico')
+useHead({
+  titleTemplate: computed(() => `%s - ${siteSettings.site.value.siteName || 'EUFrame'}`),
+  meta: [
+    { name: 'description', content: computed(() => siteSettings.site.value.description || '') },
+    { name: 'keywords', content: computed(() => siteSettings.site.value.keywords || '') }
+  ],
+  link: [{ rel: 'icon', href: favicon }]
+})
+
+const SETTINGS_REFRESH_THROTTLE_MS = 1000
+let lastSettingsRefreshAt = 0
+let settingsRefreshTimer: ReturnType<typeof setTimeout> | null = null
+let stopSettingsChanges: (() => void) | null = null
+
+function scheduleSettingsRefresh() {
+  const now = Date.now()
+  const remaining = SETTINGS_REFRESH_THROTTLE_MS - (now - lastSettingsRefreshAt)
+  if (remaining <= 0) {
+    lastSettingsRefreshAt = now
+    void siteSettings.refresh()
+    return
+  }
+  if (settingsRefreshTimer) return
+  settingsRefreshTimer = setTimeout(() => {
+    settingsRefreshTimer = null
+    lastSettingsRefreshAt = Date.now()
+    void siteSettings.refresh()
+  }, remaining)
+}
+
+function handleVisibilityRecovery() {
+  if (document.visibilityState === 'visible') scheduleSettingsRefresh()
+}
+
+onMounted(() => {
+  // Expose a deterministic readiness signal for browser-level regression tests.
+  // Before Vue hydrates, SSR NuxtLink output is intentionally a normal anchor for
+  // progressive enhancement; tests must not mistake that pre-hydration behavior for
+  // a client-router regression.
+  document.documentElement.dataset.euframeHydrated = 'true'
+  stopSettingsChanges = onSiteSettingsChanged(scheduleSettingsRefresh)
+  window.addEventListener('focus', scheduleSettingsRefresh)
+  document.addEventListener('visibilitychange', handleVisibilityRecovery)
+})
+
+onBeforeUnmount(() => {
+  stopSettingsChanges?.()
+  window.removeEventListener('focus', scheduleSettingsRefresh)
+  document.removeEventListener('visibilitychange', handleVisibilityRecovery)
+  if (settingsRefreshTimer) clearTimeout(settingsRefreshTimer)
+})
 
 function getMain(): HTMLElement | null {
   if (typeof document === 'undefined') return null
@@ -56,6 +118,7 @@ const pageTransition = {
 </script>
 
 <template>
+  <NuxtLoadingIndicator color="#2563eb" :height="2" :duration="1600" :throttle="80" />
   <NuxtRouteAnnouncer />
   <NuxtLayout>
     <NuxtPage :transition="pageTransition" />

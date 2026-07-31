@@ -1,13 +1,6 @@
 <script setup lang="ts">
 /**
  * 账户中心 hero 卡下方的统计行：3 列 × 2 行。
- * 仅展示，不持任何业务状态。数值从 profile 取，缺失兜底 0。
- *
- * 字段都来自后端 UserProfileResponse 平铺：
- * - 5 项内容（video / music / gallery / article / post）已由 ContentStatProviderImpl 真实统计
- * - followerCount 由 UserService 直接从 user_follow 表 count 得到
- * 商品 / 话题暂未实现（后端固定返 0），所以这一版 stats 卡先不展示它们，
- * 等电商 / 话题模块上线后再加进来。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'

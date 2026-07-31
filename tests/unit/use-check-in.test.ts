@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useCheckIn } from '../../app/composables/user/useCheckIn'
 import type { GrowthFetcher, SignInCalendarVO, SignInResultVO } from '../../app/services/user/growth'
@@ -33,14 +34,14 @@ function makeSignInResult(): SignInResultVO {
   }
 }
 
-function setSession(token: string | null) {
+function setSession(token: string | null, userId = '1') {
   const session = useAuthSession() as unknown as {
     authToken: { value: string | null }
     currentUser: { value: unknown }
   }
   session.authToken.value = token
   session.currentUser.value = token
-    ? { id: '1', nickname: 'demo', email: '', avatarGradient: 'g', avatarUrl: '', username: 'demo', role: 'USER' }
+    ? { id: userId, nickname: 'demo', email: '', avatarGradient: 'g', avatarUrl: '', username: 'demo', role: 'USER' }
     : null
 }
 
@@ -51,6 +52,7 @@ function fetcherFor(payload: unknown): GrowthFetcher {
 
 describe('useCheckIn', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     setSession(null)
   })
 
@@ -73,6 +75,38 @@ describe('useCheckIn', () => {
     await loadCalendar()
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(state.value?.continueDays).toBe(4)
+  })
+
+  it('deduplicates calendar readiness across multiple consumers', async () => {
+    const fetcher = fetcherFor({ code: 200, data: calendar({ continueDays: 2 }) })
+    setSession('tok')
+    const first = useCheckIn({ fetcher })
+    const second = useCheckIn()
+
+    await Promise.all([first.ensureReady(), second.ensureReady()])
+
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(first.calendar.value).toBe(second.calendar.value)
+    expect(first.initializedUserId.value).toBe('1')
+  })
+
+  it('resets old calendar when the account changes', async () => {
+    let payload = calendar({ continueDays: 3 })
+    const fetcher: GrowthFetcher = vi.fn(async () => ({ code: 200, data: payload }) as never) as unknown as GrowthFetcher
+    setSession('tok-a')
+    const checkIn = useCheckIn({ fetcher })
+    await checkIn.ensureReady()
+    expect(checkIn.calendar.value?.continueDays).toBe(3)
+
+    setSession(null)
+    checkIn.clearCalendar()
+    payload = calendar({ continueDays: 8 })
+    setSession('tok-b', '2')
+    await checkIn.ensureReady()
+
+    expect(checkIn.initializedUserId.value).toBe('2')
+    expect(checkIn.calendar.value?.continueDays).toBe(8)
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
   it('optimistically marks today as signed after signIn', async () => {

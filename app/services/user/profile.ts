@@ -49,27 +49,18 @@ export interface UserProfileVO {
   followerCount?: number
   followingCount?: number
 
-  // 内容统计：后端 ContentStatProviderImpl 算好后通过 stats Map 返回；
-  // 这里把常用字段平铺出来便于直接绑模板。注意：
-  // - resourceCount = videoCount + musicCount + galleryCount + gameCount + articleCount（不含 post）
-  // - postCount 单独算（动态）
-  // - productCount / topicCount 当前后端**未实现**，留字段是为了未来扩展，调用方应把缺失视为 0
+  // 内容统计：唯一的强类型字段契约，不再同时透传动态 stats Map。
+  // contentCount = video + music + gallery + game + literature，不包含论坛帖子。
   likeCount?: number
-  resourceCount?: number
+  contentCount?: number
   videoCount?: number
   musicCount?: number
   galleryCount?: number
   gameCount?: number
-  articleCount?: number
+  literatureCount?: number
   postCount?: number
   commentCount?: number
   favoriteCount?: number
-  /** 商品数：后端 P2 接入电商后才会有真实值，目前固定 0 */
-  productCount?: number
-  /** 话题数：后端 placeholder，未实现，目前固定 0 */
-  topicCount?: number
-  /** 聚合统计 map（后端 stats Map 原样透传），跟平铺字段冗余但保留以便临时读到平铺没收录的 key */
-  stats?: Record<string, number | boolean>
 }
 
 export interface UserUpdatePayload {

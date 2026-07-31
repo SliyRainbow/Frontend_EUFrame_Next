@@ -1,6 +1,13 @@
 import { mount } from '@vue/test-utils'
 import MusicTrackCard from '../../../app/components/content/cards/MusicTrackCard.vue'
 
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+  }
+}
+
 const sample = {
   id: 'music-track-1',
   rank: 1,
@@ -13,25 +20,30 @@ const sample = {
 
 describe('MusicTrackCard', () => {
   it('renders rank, title, artist - album, and duration', () => {
-    const wrapper = mount(MusicTrackCard, { props: { data: sample } })
+    const wrapper = mount(MusicTrackCard, { props: { data: sample }, global })
     expect(wrapper.get('[data-testid="music-track-rank"]').text()).toBe('01')
     expect(wrapper.get('[data-testid="music-track-title"]').text()).toBe('夏日的风')
     const meta = wrapper.get('[data-testid="music-track-meta"]').text()
     expect(meta).toContain('林夕')
     expect(meta).toContain('同名专辑')
     expect(wrapper.get('[data-testid="music-track-duration"]').text()).toBe('03:42')
+    expect(wrapper.get('[data-testid="music-track-card"]').attributes('href')).toBe('/music/music-track-1')
   })
 
-  it('renders a square cover with gradient based on coverHue', () => {
-    const wrapper = mount(MusicTrackCard, { props: { data: sample } })
+  it('renders a quiet placeholder when cover is missing', () => {
+    const wrapper = mount(MusicTrackCard, { props: { data: sample }, global })
     const cover = wrapper.get('[data-testid="music-track-cover"]')
-    expect(cover.classes()).toEqual(expect.arrayContaining(['size-10', 'rounded']))
+    expect(cover.classes()).toEqual(expect.arrayContaining(['size-14', 'rounded-lg']))
+    expect(cover.classes()).toEqual(expect.arrayContaining(['border', 'bg-slate-50']))
+    const card = wrapper.get('[data-testid="music-track-card"]')
+    expect(card.classes()).toContain('hover:bg-blue-50')
+    expect(card.classes()).toContain('focus-visible:ring-2')
     const style = cover.attributes('style') ?? ''
-    expect(style).toContain('hsl(180')
+    expect(style).not.toContain('hsl(')
   })
 
   it('pads single digit ranks to two digits', () => {
-    const wrapper = mount(MusicTrackCard, { props: { data: { ...sample, rank: 9 } } })
+    const wrapper = mount(MusicTrackCard, { props: { data: { ...sample, rank: 9 } }, global })
     expect(wrapper.get('[data-testid="music-track-rank"]').text()).toBe('09')
   })
 })

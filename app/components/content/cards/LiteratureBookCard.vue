@@ -8,8 +8,9 @@
  * 色卡——分区页和首页文学卡之间风格一致。
  */
 import { computed, ref, watch } from 'vue'
-import { safeUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { LiteratureBookData } from '../../../types/content'
+import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 const props = defineProps<{ data: LiteratureBookData }>()
 
@@ -17,24 +18,12 @@ const coverFailed = ref(false)
 const avatarFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
 watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
-const hasAvatar = computed(() => Boolean(props.data.avatarUrl && !avatarFailed.value))
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
+const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
+const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 // 与 [ReadingCard](./ReadingCard.vue) 同款灰调 fallback 调色板，保持系列内一致。
-const FALLBACK_PALETTES: Array<{ from: string; to: string }> = [
-  { from: '#e2e8f0', to: '#cbd5e1' },
-  { from: '#e7e5e4', to: '#d6d3d1' },
-  { from: '#dde7f0', to: '#bfd3e6' },
-  { from: '#e8e1ec', to: '#cdbcd6' },
-  { from: '#ecd9d4', to: '#d8b8b0' },
-  { from: '#ddead4', to: '#bbd6ad' }
-]
-const fallbackBg = computed(() => {
-  const idx = props.data.title.charCodeAt(0) % FALLBACK_PALETTES.length
-  const p = FALLBACK_PALETTES[idx]!
-  return `linear-gradient(135deg, ${p.from} 0%, ${p.to} 100%)`
-})
-
 const visibleTags = computed(() => props.data.tags.slice(0, 3))
 </script>
 
@@ -47,17 +36,17 @@ const visibleTags = computed(() => props.data.tags.slice(0, 3))
          的"识别为书"装饰，让两个卡片明显是同一系列的两种排版 -->
     <div
       data-testid="literature-book-card-cover"
-      class="relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-slate-900/10 sm:w-24 dark:ring-white/10"
-      :style="hasCover ? undefined : { background: fallbackBg }"
+      class="relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 sm:w-24 dark:bg-slate-800 dark:ring-white/10"
     >
       <img
         v-if="hasCover"
         class="absolute inset-0 h-full w-full object-cover"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"
       >
+      <ContentCoverPlaceholder v-else kind="literature" :title="data.title" />
       <div class="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-black/25 mix-blend-multiply dark:bg-black/40" />
       <div class="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/30" />
     </div>
@@ -82,7 +71,7 @@ const visibleTags = computed(() => props.data.tags.slice(0, 3))
             v-if="hasAvatar"
             data-testid="literature-book-card-avatar"
             class="size-4 shrink-0 rounded-full object-cover"
-            :src="safeUrl(data.avatarUrl)"
+            :src="avatarUrl"
             :alt="data.author"
             loading="lazy"
             @error="avatarFailed = true"
@@ -129,4 +118,3 @@ const visibleTags = computed(() => props.data.tags.slice(0, 3))
     </div>
   </article>
 </template>
-

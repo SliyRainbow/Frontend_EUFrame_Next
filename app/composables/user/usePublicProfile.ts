@@ -12,20 +12,30 @@
  *
  * 鉴权：cookie。后端能从 cookie 读到当前用户填充 followed 字段；匿名访问也能拿基础资料。
  */
-import type { Ref } from 'vue'
-import { useAsyncData, useRuntimeConfig } from '#imports'
+import { computed, type Ref } from 'vue'
+import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
+import type { Fetcher } from '../../services/http'
 import { fetchUserProfile, type UserProfileVO } from '../../services/user/profile'
 
 export function usePublicProfile(userId: Ref<number | string | undefined | null>) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
+  // SSR 期使用 request-scoped fetch，把浏览器入站 cookie 自动转发给 /api/users/{id}，
+  // 这样 followed 等与当前登录用户有关的公开字段不会在首屏丢失。
+  const requestFetch = useRequestFetch() as Fetcher
+  const asyncKey = computed(() => `public-profile:${String(userId.value ?? '')}`)
 
   const { data: profile, pending, error, refresh } = useAsyncData<UserProfileVO | null>(
-    'public-profile',
+    asyncKey,
     async () => {
       const id = userId.value
       if (id === null || id === undefined || id === '') return null
-      return await fetchUserProfile(id, { apiBase })
+      const result = await fetchUserProfile(id, { apiBase, fetcher: requestFetch })
+      return {
+        ...result,
+        followerCount: Math.max(0, Number(result.followerCount) || 0),
+        followingCount: Math.max(0, Number(result.followingCount) || 0)
+      }
     },
     { watch: [userId] }
   )

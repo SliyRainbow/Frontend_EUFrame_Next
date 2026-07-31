@@ -11,7 +11,7 @@ import {
   reviewAdminContent,
   type AdminContentListQuery,
   type AdminContentStatus,
-  type AdminResource,
+  type AdminContentItem,
   type AdminReviewPayload
 } from '../../services/admin/content'
 import type { SpringPage } from '../../services/http'
@@ -22,7 +22,7 @@ export function useAdminContent() {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
-  const page = ref<SpringPage<AdminResource> | null>(null)
+  const page = ref<SpringPage<AdminContentItem> | null>(null)
   const pending = ref(false)
   const error = ref<unknown>(null)
 

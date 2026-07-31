@@ -18,7 +18,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from './LevelBadge.vue'
-import { safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
 
 interface ProfileLike {
   id: number | string
@@ -53,6 +53,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const joinedDate = computed(() => props.profile.createdAt?.slice(0, 10) ?? '')
+const avatarUrl = computed(() => safeImageUrl(props.profile.avatar))
 
 function onAvatarClick() {
   if (props.avatarDisabled) return
@@ -102,8 +103,8 @@ function onAvatarClick() {
           @click="onAvatarClick"
         >
           <img
-            v-if="profile.avatar"
-            :src="safeUrl(profile.avatar)"
+            v-if="avatarUrl"
+            :src="avatarUrl"
             :alt="profile.nickname"
             class="h-full w-full object-cover"
           >

@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { reactive, ref, unref } from 'vue'
 import { vi } from 'vitest'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
@@ -78,7 +78,8 @@ export function useColorMode() {
 export function useRuntimeConfig() {
   return {
     public: {
-      apiBase: 'http://localhost:8080'
+      apiBase: 'http://localhost:8080',
+      siteUrl: 'https://euframe.example'
     }
   }
 }
@@ -99,21 +100,26 @@ export function useRouter() {
  * 测试里默认空对象——没有跨用例缓存命中；用例需要时可通过 nuxtAppPayload.data[key] = xxx 注入。
  */
 export const nuxtAppPayload = {
-  data: {} as Record<string, unknown>
+  data: {} as Record<string, unknown>,
+  state: {} as Record<string, unknown>,
+  serverRendered: true
 }
 export const nuxtAppStatic = {
   data: {} as Record<string, unknown>
 }
 
-export function useNuxtApp() {
-  return {
-    $i18n: useI18n(),
-    payload: nuxtAppPayload,
-    static: nuxtAppStatic,
-    runWithContext<T>(fn: () => T): T {
-      return fn()
-    }
+const nuxtApp = {
+  $i18n: useI18n(),
+  payload: nuxtAppPayload,
+  static: nuxtAppStatic,
+  isHydrating: false,
+  runWithContext<T>(fn: () => T): T {
+    return fn()
   }
+}
+
+export function useNuxtApp() {
+  return nuxtApp
 }
 
 /**
@@ -126,8 +132,18 @@ const stateStore = new Map<string, ReturnType<typeof ref>>()
 export function useState<T>(key: string, init?: () => T) {
   const existing = stateStore.get(key)
   if (existing) return existing as ReturnType<typeof ref<T>>
-  const created = ref<T>(init ? init() : (undefined as unknown as T))
+  const payloadKey = `$s${key}`
+  const initial = payloadKey in nuxtAppPayload.state
+    ? nuxtAppPayload.state[payloadKey] as T
+    : init ? init() : (undefined as unknown as T)
+  const created = ref<T>(initial)
   stateStore.set(key, created)
+  Object.defineProperty(nuxtAppPayload.state, payloadKey, {
+    configurable: true,
+    enumerable: true,
+    get: () => created.value,
+    set: value => { created.value = value as T }
+  })
   return created
 }
 
@@ -136,65 +152,116 @@ export function useRequestHeaders<K extends string>(_keys?: K[]): Record<K, stri
   return {} as Record<K, string>
 }
 
+export function useRequestFetch() {
+  return (globalThis as { $fetch?: typeof globalThis.$fetch }).$fetch
+}
+
+export function createError(input: { statusCode: number; statusMessage?: string; message?: string }) {
+  return Object.assign(new Error(input.message ?? input.statusMessage ?? `Error ${input.statusCode}`), input)
+}
+
 /**
  * Nuxt useAsyncData 桩件：跨用例共享同 key 的 data ref，模拟 Nuxt 4 的 SWR 行为。
  *
  * 简化点：
  *   - 不模拟真实的 Suspense/SSR 同构；测试里同步就触发一次 fetcher
- *   - getCachedData 命中时跳过 fetcher，与生产语义一致
- *   - refresh() 会重新跑 fetcher 并替换 data；用于覆盖"主动刷新 / 切 tab"路径
- *   - 不串台：useCacheStore 由 resetNuxtImportMocks 清空
+ *   - getCachedData 会收到真实的 initial / refresh:manual cause
+ *   - fetcher 或缓存命中后同步写入 payload.data，与 Nuxt 4 运行时一致
+ *   - 不串台：asyncDataStore 由 resetNuxtImportMocks 清空
  */
 const asyncDataStore = new Map<string, ReturnType<typeof ref>>()
 
+type AsyncDataRefreshCause = 'initial' | 'refresh:hook' | 'refresh:manual' | 'watch'
+
 export interface AsyncDataOptions<T> {
   default?: () => T
-  getCachedData?: (key: string, nuxtApp: ReturnType<typeof useNuxtApp>) => T | undefined
+  getCachedData?: (
+    key: string,
+    nuxtApp: ReturnType<typeof useNuxtApp>,
+    context: { cause: AsyncDataRefreshCause }
+  ) => T | undefined
   watch?: unknown[]
+  lazy?: boolean
+  immediate?: boolean
+  dedupe?: 'cancel' | 'defer'
+}
+
+export interface AsyncDataExecuteOptions {
+  cause?: AsyncDataRefreshCause
+  dedupe?: 'cancel' | 'defer'
+  signal?: AbortSignal
 }
 
 export function useAsyncData<T>(
-  key: string,
-  fetcher: () => Promise<T>,
+  key: string | { value: string },
+  fetcher: (nuxtApp: ReturnType<typeof useNuxtApp>, context: { signal: AbortSignal }) => Promise<T>,
   options: AsyncDataOptions<T> = {}
 ) {
-  let dataRef = asyncDataStore.get(key) as ReturnType<typeof ref<T>> | undefined
+  const resolvedKey = unref(key)
+  let dataRef = asyncDataStore.get(resolvedKey) as ReturnType<typeof ref<T>> | undefined
   if (!dataRef) {
     const initial = options.default ? options.default() : (undefined as unknown as T)
     dataRef = ref<T>(initial) as ReturnType<typeof ref<T>>
-    asyncDataStore.set(key, dataRef)
+    asyncDataStore.set(resolvedKey, dataRef)
   }
 
   const pending = ref(false)
-  const error = ref<unknown>(null)
+  const error = ref<unknown>(undefined)
+  let activePromise: Promise<void> | undefined
+  let activeController: AbortController | undefined
 
-  async function run() {
-    const cached = options.getCachedData?.(key, useNuxtApp())
+  async function run(cause: AsyncDataRefreshCause, executeOptions: AsyncDataExecuteOptions = {}) {
+    if (activePromise && (executeOptions.dedupe ?? options.dedupe) === 'defer') return activePromise
+    if (activeController) activeController.abort()
+    activeController = new AbortController()
+    const signal = executeOptions.signal
+      ? AbortSignal.any([activeController.signal, executeOptions.signal])
+      : activeController.signal
+    const cached = options.getCachedData?.(resolvedKey, useNuxtApp(), { cause })
     if (cached !== undefined) {
       ;(dataRef as ReturnType<typeof ref<T>>).value = cached
+      nuxtAppPayload.data[resolvedKey] = cached
       return
     }
     pending.value = true
-    error.value = null
-    try {
-      const result = await fetcher()
-      ;(dataRef as ReturnType<typeof ref<T>>).value = result
-    } catch (err) {
-      error.value = err
-    } finally {
-      pending.value = false
-    }
+    error.value = undefined
+    const promise = (async () => {
+      try {
+        const result = await fetcher(useNuxtApp(), { signal })
+        if (signal.aborted) return
+        ;(dataRef as ReturnType<typeof ref<T>>).value = result
+        nuxtAppPayload.data[resolvedKey] = result
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === 'AbortError')) error.value = err
+      } finally {
+        if (activePromise === promise) {
+          pending.value = false
+          activePromise = undefined
+          activeController = undefined
+        }
+      }
+    })()
+    activePromise = promise
+    return promise
   }
 
-  // 初次同步触发；调用方 await 时拿到的是已 settle 的 ref。
-  void run()
+  if (options.immediate !== false) void run('initial', { dedupe: options.dedupe })
 
   return {
     data: dataRef,
     pending,
     error,
-    refresh: run,
-    execute: run
+    refresh: (executeOptions: AsyncDataExecuteOptions = {}) => run(executeOptions.cause ?? 'refresh:manual', executeOptions),
+    execute: (executeOptions: AsyncDataExecuteOptions = {}) => run(executeOptions.cause ?? 'refresh:manual', executeOptions),
+    clear: () => {
+      activeController?.abort()
+      activeController = undefined
+      activePromise = undefined
+      ;(dataRef as ReturnType<typeof ref<T>>).value = options.default ? options.default() : (undefined as unknown as T)
+      pending.value = false
+      error.value = undefined
+      delete nuxtAppPayload.data[resolvedKey]
+    }
   }
 }
 
@@ -203,6 +270,10 @@ export function useAsyncData<T>(
  * 留个 noop 即可，避免 setup 阶段调用时报 undefined。
  */
 export function useHead(_input?: unknown): void {
+  // intentionally no-op
+}
+
+export function useSeoMeta(_input?: unknown): void {
   // intentionally no-op
 }
 
@@ -279,7 +350,11 @@ export function resetNuxtImportMocks() {
   asyncDataStore.clear()
   nuxtAppPayload.data = {}
   nuxtAppStatic.data = {}
-  // 不清 stateStore：useState 在生产中跨路由切换共享，测试也保持一致；
-  // 用例间需要重置具体值时由测试自己做（比如 setSession(null)）。
-  // 清 stateStore 会让 ref 引用断掉，导致 setSession 设的是旧 ref / setup 拿到新 ref。
+  const feedState = stateStore.get('content-feed-registry')
+  if (feedState) feedState.value = { entries: {} }
+  for (const key of Reflect.ownKeys(nuxtApp)) {
+    if (typeof key === 'symbol') delete (nuxtApp as unknown as Record<PropertyKey, unknown>)[key]
+  }
+  // 不清 stateStore：多数全局 composable 测试依赖 ref 引用持续有效；Feed 测试通过
+  // __resetContentFeedStore 清自己的 registry。payload.state 保持 getter 与这些 ref 同步。
 }

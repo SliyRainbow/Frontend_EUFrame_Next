@@ -4,37 +4,34 @@
  * 后端契约：
  *   GET /api/search/suggest?keyword=                          -> Result<List<String>>
  *   GET /api/search/overview?keyword=                         -> Result<SearchResponse>
- *   GET /api/search/result?keyword=&type=&page=1&size=20      -> Result<Page<Resource | User>>
+ *   GET /api/search/result?keyword=&type=&page=1&size=20      -> Result<Page<ContentSearchView.Item | User>>
  *
  * 设计说明：
  * - 仅做"传输 + 解包 + 类型映射"，不做 UI 业务（业务在 composable / 页面里）。
- * - 与 [services/content/resource-feed.ts](../content/resource-feed.ts) 保持同款 fetcher 注入风格，便于单测桩件。
- * - 后端 overview 返回的是 Resource 实体（无 author 字段），通过 `mapSearchResourceToFeedDTO`
- *   适配回 [ResourceListDTO](../content/resource-feed.ts) 让现有卡片 mapper 可以复用。
+ * - 与 [features/content/model/content-feed.ts](../content/content-feed.ts) 保持同款 fetcher 注入风格，便于单测桩件。
+ * - 后端 overview 返回正式内容搜索视图，通过 `mapSearchContentToFeedItem`
+ *   适配回 [ContentFeedItem](../content/content-feed.ts) 让现有卡片 mapper 可以复用。
  */
-import type { ApiResult } from '../content/resource-feed'
-import type { ResourceListDTO } from '../content/resource-feed'
+import type { ApiResult, ContentFeedItem } from '../../features/content/model/content-feed'
 
 export type SearchResultType = 'VIDEO' | 'MUSIC' | 'GALLERY' | 'USER'
 
-/** 与后端 com.eypasoft.euframe.content.entity.Resource 字段对齐 */
-export interface SearchResource {
+/** 与后端 ContentSearchView.Item 字段对齐。 */
+export interface SearchContentItem {
   id: number
-  authorId: number | null
+  authorId: number
+  authorNickname: string | null
+  authorAvatar: string | null
   title: string
   summary: string | null
   coverUrl: string | null
-  type: string
-  rating: string | null
-  topicId: number | null
-  tags: string[] | null
-  extraAttrs: Record<string, unknown> | null
-  price: number | string | null
-  status: number | null
-  viewCount: number | null
-  likeCount: number | null
-  createdAt: string | null
-  updatedAt: string | null
+  type: 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
+  rating: 'GENERAL' | 'TEEN' | 'MATURE' | 'ADULT'
+  tags: string[]
+  viewCount: number
+  likeCount: number
+  createdAt: string
+  updatedAt: string
 }
 
 /**
@@ -52,9 +49,9 @@ export interface SearchUser {
 
 /** 与后端 com.eypasoft.euframe.search.dto.SearchResponse 对齐 */
 export interface SearchOverview {
-  videos: SearchResource[]
-  musics: SearchResource[]
-  galleries: SearchResource[]
+  videos: SearchContentItem[]
+  musics: SearchContentItem[]
+  galleries: SearchContentItem[]
   users: SearchUser[]
   videoCount: number
   musicCount: number
@@ -166,7 +163,7 @@ export async function fetchSearchOverview(keyword: string, options: SearchServic
   }
 }
 
-export async function fetchSearchResult<T = SearchResource | SearchUser>(
+export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
   request: SearchResultRequest,
   options: SearchServiceOptions = {}
 ): Promise<SearchPage<T>> {
@@ -197,24 +194,24 @@ export async function fetchSearchResult<T = SearchResource | SearchUser>(
 }
 
 /**
- * 把 SearchResource 适配成 ResourceListDTO，复用 resource-feed-mappers 里的卡片转换函数。
- * SearchResource 没有 author 字段，作者信息留 null（mapper 会回退到"未知用户"）。
+ * 把正式搜索视图适配成现有卡片模型。作者详情由后续批量作者目录查询补齐。
  */
-export function mapSearchResourceToFeedDTO(resource: SearchResource): ResourceListDTO {
+export function mapSearchContentToFeedItem(content: SearchContentItem): ContentFeedItem {
   return {
-    id: resource.id,
-    authorId: resource.authorId,
-    title: resource.title,
-    coverUrl: resource.coverUrl,
-    summary: resource.summary,
-    type: resource.type,
-    viewCount: resource.viewCount,
-    likeCount: resource.likeCount,
-    price: resource.price,
-    createdAt: resource.createdAt,
-    authorNickname: null,
-    authorAvatar: null,
-    extraAttrs: resource.extraAttrs,
-    tags: resource.tags
+    id: content.id,
+    authorId: content.authorId,
+    title: content.title,
+    coverUrl: content.coverUrl,
+    summary: content.summary,
+    type: content.type,
+    viewCount: content.viewCount,
+    likeCount: content.likeCount,
+    commentCount: 0,
+    favoriteCount: 0,
+    createdAt: content.createdAt,
+    authorNickname: content.authorNickname ?? null,
+    authorAvatar: content.authorAvatar ?? null,
+    tags: content.tags,
+    preview: null
   }
 }

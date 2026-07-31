@@ -2,16 +2,16 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
-import type { SearchOverview, SearchPage as SearchPageDTO, SearchResource, SearchResultRequest, SearchUser } from '../../app/services/search/search'
+import type { SearchOverview, SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser } from '../../app/services/search/search'
 
 const overviewState = vi.hoisted(() => ({
   resolved: null as SearchOverview | null,
-  resourcePage: null as SearchPageDTO<SearchResource> | null,
+  contentPage: null as SearchPageDTO<SearchContentItem> | null,
   userPage: null as SearchPageDTO<SearchUser> | null,
   pending: { value: false },
   error: { value: null as unknown },
   overview: { value: null as SearchOverview | null },
-  resourcePageRef: { value: null as SearchPageDTO<SearchResource> | null },
+  contentPageRef: { value: null as SearchPageDTO<SearchContentItem> | null },
   userPageRef: { value: null as SearchPageDTO<SearchUser> | null },
   loadOverview: vi.fn(async (_kw: string) => {}),
   loadByType: vi.fn(async (_req: SearchResultRequest) => {}),
@@ -24,7 +24,7 @@ vi.mock('../../app/composables/content/useSearch', async () => {
     ...actual,
     useSearchResults: () => ({
       overview: overviewState.overview,
-      resourcePage: overviewState.resourcePageRef,
+      contentPage: overviewState.contentPageRef,
       userPage: overviewState.userPageRef,
       pending: overviewState.pending,
       error: overviewState.error,
@@ -55,7 +55,7 @@ function emptyOverview(): SearchOverview {
   }
 }
 
-function videoResource(id: number): SearchResource {
+function videoContent(id: number): SearchContentItem {
   return {
     id,
     authorId: id,
@@ -63,16 +63,12 @@ function videoResource(id: number): SearchResource {
     summary: null,
     coverUrl: `/covers/v${id}.jpg`,
     type: 'VIDEO',
-    rating: null,
-    topicId: null,
+    rating: 'GENERAL',
     tags: [],
-    extraAttrs: { duration: '03:45' },
-    price: null,
-    status: 1,
     viewCount: 100,
     likeCount: 10,
     createdAt: '2026-05-01T12:00:00',
-    updatedAt: null
+    updatedAt: '2026-05-02T12:00:00'
   }
 }
 
@@ -84,7 +80,7 @@ describe('SearchPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     overviewState.overview.value = emptyOverview()
-    overviewState.resourcePageRef.value = null
+    overviewState.contentPageRef.value = null
     overviewState.userPageRef.value = null
     overviewState.pending.value = false
     overviewState.error.value = null
@@ -104,7 +100,7 @@ describe('SearchPage', () => {
   it('loads overview on mount when keyword present and renders four sections', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
     const overview = emptyOverview()
-    overview.videos = [videoResource(1), videoResource(2)]
+    overview.videos = [videoContent(1), videoContent(2)]
     overview.videoCount = 30
     overview.users = [userItem(7)]
     overview.userCount = 5
@@ -124,7 +120,7 @@ describe('SearchPage', () => {
   it('navigates to vertical tab when "view all" is clicked', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
     const overview = emptyOverview()
-    overview.videos = [videoResource(1)]
+    overview.videos = [videoContent(1)]
     overview.videoCount = 9
     overviewState.overview.value = overview
 
@@ -138,10 +134,10 @@ describe('SearchPage', () => {
     expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain', tab: 'video' } })
   })
 
-  it('loads vertical resource page when route specifies tab=video', async () => {
+  it('loads vertical content page when route specifies tab=video', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'video', page: '2' } })
-    overviewState.resourcePageRef.value = {
-      content: [videoResource(1), videoResource(2)],
+    overviewState.contentPageRef.value = {
+      content: [videoContent(1), videoContent(2)],
       totalElements: 50,
       totalPages: 3,
       number: 1,
@@ -199,7 +195,7 @@ describe('SearchPage', () => {
 
   it('marks the active tab according to the route query', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'gallery' } })
-    overviewState.resourcePageRef.value = {
+    overviewState.contentPageRef.value = {
       content: [],
       totalElements: 0,
       totalPages: 0,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
-import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
+import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
+import { useSiteSettings } from '../composables/system/useSiteSettings'
 import PageHeader from '../components/content/common/PageHeader.vue'
 import CardList from '../components/content/common/CardList.vue'
 import EmptyState from '../components/content/common/EmptyState.vue'
@@ -14,18 +15,18 @@ import {
   type SearchTabKey
 } from '../composables/content/useSearch'
 import {
-  mapSearchResourceToFeedDTO,
-  type SearchResource,
+  mapSearchContentToFeedItem,
   type SearchUser
 } from '../services/search/search'
 import {
-  mapResourceToReadingCard,
-  mapResourceToVideoCard,
-  mapResourceToVisualCard
-} from '../services/content/resource-feed-mappers'
+  mapContentToMusicTrack,
+  mapContentToVideoCard,
+  mapContentToVisualCard
+} from '../features/content/presentation/content-feed-mappers'
 import { useSeo } from '../composables/ui/useSeo'
-import type { MusicTrackData, VisualCardData } from '../mocks/sample-content'
+import type { VisualCardData } from '../types/content-cards'
 import type { VideoCardData } from '../types/content'
+import type { MusicTrackData } from '../types/music'
 
 interface SearchTabDef {
   key: SearchTabKey
@@ -47,6 +48,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const config = useRuntimeConfig()
+const siteSettings = useSiteSettings()
+if (siteSettings.loaded.value && !siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
+onMounted(async () => {
+  await siteSettings.ensureLoaded()
+  if (!siteSettings.isModuleEnabled('search')) await navigateTo('/', { replace: true })
+})
 
 const apiBase = computed(() => config.public.apiBase as string | undefined)
 const search = useSearchResults({ apiBase: apiBase.value })
@@ -82,13 +89,11 @@ const currentPage = computed(() => {
 })
 
 const overview = computed(() => search.overview.value)
-const resourcePage = computed(() => search.resourcePage.value)
+const contentPage = computed(() => search.contentPage.value)
 const userPage = computed(() => search.userPage.value)
-const pending = computed(() => search.pending.value)
-
-const videoOverviewCards = computed<VideoCardData[]>(() => overview.value.videos.map((r) => mapResourceToVideoCard(mapSearchResourceToFeedDTO(r))))
-const musicOverviewCards = computed<MusicTrackData[]>(() => overview.value.musics.map((r, index) => mapResourceToMusicTrack(r, index)))
-const galleryOverviewCards = computed<VisualCardData[]>(() => overview.value.galleries.map((r) => mapResourceToVisualCard(mapSearchResourceToFeedDTO(r))))
+const videoOverviewCards = computed<VideoCardData[]>(() => overview.value.videos.map((r) => mapContentToVideoCard(mapSearchContentToFeedItem(r))))
+const musicOverviewCards = computed<MusicTrackData[]>(() => overview.value.musics.map((r, index) => mapContentToMusicTrack(mapSearchContentToFeedItem(r), index + 1)))
+const galleryOverviewCards = computed<VisualCardData[]>(() => overview.value.galleries.map((r) => mapContentToVisualCard(mapSearchContentToFeedItem(r))))
 const userOverviewCards = computed<SearchUser[]>(() => overview.value.users)
 
 // 视频/图库 tab 的列表数据：拆成两个职责单一的 computed，各自类型干净。
@@ -96,32 +101,32 @@ const userOverviewCards = computed<SearchUser[]>(() => overview.value.users)
 // 模板里再用 as 强转——既给 TS 制造了无法静态验证的分支，运行时模板里 as 还写反过
 // （video 分支强转成 VisualCardData），是个潜在炸弹。拆开后两边都不需要 as。
 const verticalVideoCards = computed<VideoCardData[]>(() => {
-  const page = resourcePage.value
+  const page = contentPage.value
   if (!page || activeTab.value !== 'video') return []
-  return page.content.map((r) => mapResourceToVideoCard(mapSearchResourceToFeedDTO(r)))
+  return page.content.map((r) => mapContentToVideoCard(mapSearchContentToFeedItem(r)))
 })
 
 const verticalGalleryCards = computed<VisualCardData[]>(() => {
-  const page = resourcePage.value
+  const page = contentPage.value
   if (!page || activeTab.value !== 'gallery') return []
-  return page.content.map((r) => mapResourceToVisualCard(mapSearchResourceToFeedDTO(r)))
+  return page.content.map((r) => mapContentToVisualCard(mapSearchContentToFeedItem(r)))
 })
 
 const verticalMusic = computed<MusicTrackData[]>(() => {
-  const page = resourcePage.value
+  const page = contentPage.value
   if (!page || activeTab.value !== 'music') return []
-  return page.content.map((r, index) => mapResourceToMusicTrack(r, (currentPage.value - 1) * PAGE_SIZE + index))
+  return page.content.map((r, index) => mapContentToMusicTrack(mapSearchContentToFeedItem(r), (currentPage.value - 1) * PAGE_SIZE + index + 1))
 })
 
 const userCards = computed<SearchUser[]>(() => userPage.value?.content ?? [])
 
 const totalElements = computed(() => {
   if (activeTab.value === 'user') return userPage.value?.totalElements ?? 0
-  return resourcePage.value?.totalElements ?? 0
+  return contentPage.value?.totalElements ?? 0
 })
 const totalPages = computed(() => {
   if (activeTab.value === 'user') return userPage.value?.totalPages ?? 0
-  return resourcePage.value?.totalPages ?? 0
+  return contentPage.value?.totalPages ?? 0
 })
 
 const hasOverviewResult = computed(() =>
@@ -133,25 +138,8 @@ const hasOverviewResult = computed(() =>
 
 const hasVerticalResult = computed(() => {
   if (activeTab.value === 'user') return userCards.value.length > 0
-  return (resourcePage.value?.content.length ?? 0) > 0
+  return (contentPage.value?.content.length ?? 0) > 0
 })
-
-function mapResourceToMusicTrack(resource: SearchResource, index: number): MusicTrackData {
-  const extra = resource.extraAttrs ?? {}
-  const artist = typeof extra.artist === 'string' ? extra.artist : '未知艺术家'
-  const album = typeof extra.album === 'string' ? extra.album : '未知专辑'
-  const duration = typeof extra.duration === 'string' ? extra.duration : '00:00'
-  const coverHueSeed = (resource.id || 0) * 31
-  return {
-    id: String(resource.id),
-    rank: index + 1,
-    title: resource.title || `音乐 ${resource.id}`,
-    artist,
-    album,
-    duration,
-    coverHue: ((coverHueSeed % 360) + 360) % 360
-  }
-}
 
 function viewAllText(count: number): string {
   return t('search.viewAll', { count })

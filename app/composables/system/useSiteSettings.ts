@@ -11,8 +11,9 @@
  */
 import { computed } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
-import type { PublicSiteSettings } from '../../config/system-settings-schema'
+import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../services/system/site-settings'
+import { toErrorMessage } from '../../utils/error-message'
 
 export function defaultPublicSettings(): PublicSiteSettings {
   return {
@@ -45,9 +46,10 @@ export function defaultPublicSettings(): PublicSiteSettings {
       allowGuestBrowse: true
     },
     content: {
-      allowComments: true,
+      allowComments: false,
       allowDanmaku: true
     },
+    oauth: { qqEnabled: false },
     announcement: {
       maintenanceMode: false,
       maintenanceNotice: '',
@@ -58,6 +60,114 @@ export function defaultPublicSettings(): PublicSiteSettings {
   }
 }
 
+function recordSection(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+/**
+ * Normalize every public-settings section independently. This protects both SSR-hydrated
+ * state and fresh API payloads from older backends that omit newly-added sections, or
+ * return null/empty values. OAuth is intentionally fail-closed: only literal true enables QQ.
+ */
+export function normalizePublicSettings(value: unknown): PublicSiteSettings {
+  const defaults = defaultPublicSettings()
+  const source = recordSection(value)
+  const oauth = recordSection(source.oauth)
+  const content = recordSection(source.content)
+
+  return {
+    site: { ...defaults.site, ...recordSection(source.site) },
+    modules: { ...defaults.modules, ...recordSection(source.modules) },
+    registration: { ...defaults.registration, ...recordSection(source.registration) },
+    content: {
+      allowComments: content.allowComments === undefined
+        ? defaults.content.allowComments
+        : content.allowComments === true,
+      allowDanmaku: content.allowDanmaku === undefined
+        ? defaults.content.allowDanmaku
+        : content.allowDanmaku === true
+    },
+    oauth: { qqEnabled: oauth.qqEnabled === true },
+    announcement: { ...defaults.announcement, ...recordSection(source.announcement) }
+  } as PublicSiteSettings
+}
+
+const activeRequests = new WeakMap<object, Promise<void>>()
+
+const SETTINGS_CHANNEL = 'euframe-site-settings'
+const SETTINGS_STORAGE_KEY = 'euframe:site-settings-changed'
+const seenChangeIds = new Set<string>()
+let sharedChannel: BroadcastChannel | null = null
+
+type SiteSettingsChangeMessage = {
+  type: 'site-settings-changed'
+  id: string
+  changedAt: number
+}
+
+function isSiteSettingsChangeMessage(value: unknown): value is SiteSettingsChangeMessage {
+  if (!value || typeof value !== 'object') return false
+  const message = value as Partial<SiteSettingsChangeMessage>
+  return message.type === 'site-settings-changed'
+    && typeof message.id === 'string'
+    && typeof message.changedAt === 'number'
+}
+
+function rememberChange(id: string): boolean {
+  if (seenChangeIds.has(id)) return false
+  seenChangeIds.add(id)
+  if (seenChangeIds.size > 100) {
+    const oldest = seenChangeIds.values().next().value
+    if (oldest) seenChangeIds.delete(oldest)
+  }
+  return true
+}
+
+function browserChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null
+  sharedChannel ??= new BroadcastChannel(SETTINGS_CHANNEL)
+  return sharedChannel
+}
+
+/** 通知当前页面及其它标签页公开设置已变化；SSR 和禁用存储的浏览器中安全降级。 */
+export function broadcastSiteSettingsChanged() {
+  if (typeof window === 'undefined') return
+  const message: SiteSettingsChangeMessage = {
+    type: 'site-settings-changed',
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    changedAt: Date.now()
+  }
+  browserChannel()?.postMessage(message)
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(message))
+  } catch (_err) {
+    // 隐私模式或存储被禁用时，BroadcastChannel / 当前页事件仍可工作。
+  }
+}
+
+/** 订阅设置变更。BroadcastChannel 与 storage 双通道收到同一消息时按 id 去重。 */
+export function onSiteSettingsChanged(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined
+  const accept = (value: unknown) => {
+    if (!isSiteSettingsChangeMessage(value) || !rememberChange(value.id)) return
+    listener()
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== SETTINGS_STORAGE_KEY || !event.newValue) return
+    try { accept(JSON.parse(event.newValue)) } catch (_err) { /* 忽略其它脚本写入的无效值。 */ }
+  }
+  const onChannel = (event: MessageEvent) => accept(event.data)
+  const channel = browserChannel()
+  window.addEventListener('storage', onStorage)
+  channel?.addEventListener('message', onChannel)
+  return () => {
+    window.removeEventListener('storage', onStorage)
+    channel?.removeEventListener('message', onChannel)
+  }
+}
+
 export function useSiteSettings() {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
@@ -65,23 +175,52 @@ export function useSiteSettings() {
   const settings = useState<PublicSiteSettings>('site-settings', defaultPublicSettings)
   const loaded = useState<boolean>('site-settings-loaded', () => false)
   const pending = useState<boolean>('site-settings-pending', () => false)
+  const error = useState<string | null>('site-settings-error', () => null)
+  const invalidated = useState<boolean>('site-settings-invalidated', () => false)
 
+  // useState may already contain an SSR payload or state created by an older application
+  // version. Normalize synchronously before any component reads nested sections.
+  settings.value = normalizePublicSettings(settings.value)
+
+  // 多个组件可能同时 ensureLoaded/refresh。共享同一 promise，避免 pending 时调用者提前返回，
+  // 让 SSR 顶层 await 真正等待正在进行的请求。
   async function load() {
-    pending.value = true
-    try {
-      settings.value = await fetchPublicSiteSettings({ apiBase })
-      loaded.value = true
-    } catch {
-      // 容错：保留默认值，标记已尝试，避免反复请求拖慢首屏。
-      loaded.value = true
-    } finally {
-      pending.value = false
-    }
+    const stateKey = settings as unknown as object
+    const existing = activeRequests.get(stateKey)
+    if (existing) return existing
+    const request = (async () => {
+      pending.value = true
+      error.value = null
+      try {
+        settings.value = normalizePublicSettings(await fetchPublicSiteSettings({ apiBase }))
+        loaded.value = true
+        invalidated.value = false
+      } catch (err) {
+        // 失败保留上一次成功值/默认值，但不标记 loaded，确保 ensureLoaded 后续可重试。
+        error.value = toErrorMessage(err, '站点设置加载失败')
+        loaded.value = false
+      } finally {
+        pending.value = false
+        activeRequests.delete(stateKey)
+      }
+    })()
+    activeRequests.set(stateKey, request)
+    return request
   }
 
-  /** 仅在尚未加载时拉取一次（多处调用安全）。 */
+  async function refresh() {
+    invalidated.value = true
+    await load()
+  }
+
+  function invalidate() {
+    invalidated.value = true
+    loaded.value = false
+  }
+
+  /** 尚未成功加载或已失效时拉取；失败不会永久冻结。 */
   async function ensureLoaded() {
-    if (loaded.value || pending.value) return
+    if (loaded.value && !invalidated.value) return
     await load()
   }
 
@@ -99,10 +238,14 @@ export function useSiteSettings() {
     settings,
     loaded,
     pending,
+    error,
+    invalidated,
     site,
     modules,
     announcement,
     load,
+    refresh,
+    invalidate,
     ensureLoaded,
     isModuleEnabled
   }

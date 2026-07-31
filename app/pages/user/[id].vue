@@ -6,16 +6,12 @@
  * - 自己看：单按钮"用户中心"（与 account 的"个人主页"按钮形状/位置对齐）
  * - 别人看：关注 + 私信
  *
- * 资源 / 收藏 / 评论的真实 API 暂未对接（业务侧待办），
- * tab 内容区先用占位，等接口就绪后只需在 tab 内填具体加载逻辑。
+ * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
 import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ProfileHero from '../../components/shared/ProfileHero.vue'
-import VideoCard from '../../components/content/cards/VideoCard.vue'
-import VisualCard from '../../components/content/cards/VisualCard.vue'
-import ReadingCard from '../../components/content/cards/ReadingCard.vue'
-import SocialCard from '../../components/content/cards/SocialCard.vue'
+import UserContentCard from '../../components/content/cards/UserContentCard.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
@@ -27,9 +23,9 @@ import { useFollow } from '../../composables/user/useFollow'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeUrl } from '../../composables/ui/useSafeUrl'
-import { mapResourceToVideoCard, mapResourceToVisualCard, mapResourceToReadingCard } from '../../services/content/resource-feed-mappers'
-import type { UserResourceVO } from '../../services/content/user-content'
+import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
+import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
+import type { UserContentItem } from '../../features/content/api/user-content'
 
 definePageMeta({
   layout: 'default'
@@ -48,8 +44,6 @@ const { toggle: toggleFollow, pending: followBusy } = useFollow()
 
 const isSelf = computed(() => Boolean(currentUser.value && profile.value && String(currentUser.value.id) === String(profile.value.id)))
 
-// 用户主页 SEO：title=昵称；description 优先用 bio，没 bio 时走 fallback；
-// 头像作为 og:image，让 IM 卡片直观；og:type='profile' 是 OG 协议规定的"人物"类型。
 useSeo({
   title: () => profile.value?.nickname ?? '',
   description: () => {
@@ -82,13 +76,13 @@ const content = useUserContent()
 /**
  * Tab 后挂的数字 badge：来自 profile 上的字段。
  * 收藏/评论用 commentCount/favoriteCount；粉丝用 followerCount。
- * 作品 = 资源总数 - 帖子数（与作品 tab 的过滤口径对齐）。
+ * 作品计数来自 Content 模块，不包含未来 Forum 模块中的帖子。
  */
 function tabCount(key: UserContentTabKey): number {
   const p = profile.value
   if (!p) return 0
   switch (key) {
-    case 'works':     return Math.max(0, (p.resourceCount ?? 0) - (p.postCount ?? 0))
+    case 'works':     return Math.max(0, p.contentCount ?? 0)
     case 'posts':     return p.postCount ?? 0
     case 'favorites': return p.favoriteCount ?? 0
     case 'comments':  return p.commentCount ?? 0
@@ -139,6 +133,7 @@ const activeSlot = computed(() => {
     case 'favorites': return content.favorites
     case 'comments':  return content.comments
     case 'followers': return content.followers
+    default: return content.works
   }
 })
 
@@ -152,18 +147,13 @@ const hasMoreActive = computed(() => {
     case 'favorites': return content.hasMoreFavorites()
     case 'comments':  return content.hasMoreComments()
     case 'followers': return content.hasMoreFollowers()
+    default: return false
   }
 })
 
-/** 渲染资源时按 type 选不同的卡片：视频→VideoCard / 图集→VisualCard / 文学→ReadingCard / 其它→ VideoCard 兜底 */
-function pickCardKind(resource: UserResourceVO): 'video' | 'visual' | 'reading' | 'social' {
-  switch (resource.type) {
-    case 'VIDEO': return 'video'
-    case 'GALLERY': return 'visual'
-    case 'LITERATURE': return 'reading'
-    case 'POST': return 'social'
-    default: return 'video'  // music/game 暂时复用 video 卡（有缩略和标题）
-  }
+function commentRoute(articleType: string, articleId: string | number, commentId: string | number) {
+  const path = resolveArticleDetailRoute(articleType, articleId)
+  return path ? { path, query: { comment: String(commentId) }, hash: `#comment-${commentId}` } : null
 }
 
 async function onFollowToggle() {
@@ -173,14 +163,12 @@ async function onFollowToggle() {
     return
   }
   const before = profile.value.followed ?? false
-  // 乐观更新
   setFollowed(!before)
   try {
     const result = await toggleFollow(profile.value.id)
     setFollowed(result.followed)
     feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
   } catch {
-    // 回滚（错误 toast 由全局 hook 兜底）
     setFollowed(before)
   }
 }
@@ -209,23 +197,15 @@ function onMessage() {
 
 <template>
   <div data-testid="user-home" class="mx-auto w-full max-w-6xl">
-    <!-- 加载态 -->
     <div v-if="pending && !profile" class="py-16 text-center text-sm text-slate-400">
       {{ t('common.loading') }}
     </div>
 
-    <!-- 错误态 -->
     <div v-else-if="error && !profile" class="rounded-lg border border-red-100 bg-red-50 p-8 text-center text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
       {{ t('userHome.loadFailed') }}
     </div>
 
     <template v-else-if="profile">
-      <!--
-        头部：复用公共 ProfileHero（banner + 头像 + 名片骨架）。
-        操作按钮统一放在名片右侧 (aside-actions)，形状/位置与 account 的"个人主页"按钮一致：
-        - 自己看：单按钮"用户中心" → /account
-        - 别人看：关注 + 私信
-      -->
       <ProfileHero :profile="profile">
         <template #aside-actions>
           <div class="flex flex-wrap items-center gap-2">
@@ -265,7 +245,6 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <!-- 内容 tab：每个 tab 后挂一个数字 badge -->
       <section data-testid="user-home-content" class="mt-5 rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
@@ -295,8 +274,7 @@ function onMessage() {
           </button>
         </nav>
 
-        <div class="p-4">
-          <!-- 骨架态：首次加载用各 tab 对应形态 -->
+        <div :key="activeTab" class="user-tab-panel p-4">
           <template v-if="showTabSkeleton">
             <div v-if="activeTab === 'comments'" class="space-y-3">
               <CommentItemSkeleton v-for="i in 4" :key="i" />
@@ -309,29 +287,23 @@ function onMessage() {
             </div>
           </template>
 
-          <!-- 空态 -->
           <EmptyState v-else-if="showTabEmpty" />
 
-          <!-- 数据态：作品/帖子/收藏共用资源类卡片切换；评论 / 粉丝独立形态 -->
           <template v-else>
-            <!-- 作品 / 收藏 -->
             <div
               v-if="activeTab === 'works' || activeTab === 'favorites'"
               class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
             >
-              <template v-for="r in (activeSlot.items.value as UserResourceVO[])" :key="r.id">
-                <VideoCard v-if="pickCardKind(r) === 'video'" :data="mapResourceToVideoCard(r)" />
-                <VisualCard v-else-if="pickCardKind(r) === 'visual'" :data="mapResourceToVisualCard(r)" />
-                <ReadingCard v-else-if="pickCardKind(r) === 'reading'" :data="mapResourceToReadingCard(r)" />
-                <VideoCard v-else :data="mapResourceToVideoCard(r)" />
-              </template>
+              <UserContentCard
+                v-for="r in (activeSlot.items.value as UserContentItem[])"
+                :key="r.id"
+                :content="r"
+              />
             </div>
 
-            <!-- 帖子（POST 都用 SocialCard）。后端目前对 POST 不返完整 SocialCardData 字段，
-                 暂用资源 mapper 拼一个简版——等帖子业务完善后再单独 mapper -->
             <div v-else-if="activeTab === 'posts'" class="space-y-3">
               <article
-                v-for="r in (activeSlot.items.value as UserResourceVO[])"
+                v-for="r in (activeSlot.items.value as UserContentItem[])"
                 :key="r.id"
                 class="rounded-lg border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
               >
@@ -341,31 +313,33 @@ function onMessage() {
               </article>
             </div>
 
-            <!-- 评论：每条带关联资源缩略 + 跳到对应资源详情 -->
             <ul v-else-if="activeTab === 'comments'" class="space-y-3">
               <li
-                v-for="c in (activeSlot.items.value as import('../../services/content/user-content').UserCommentVO[])"
+                v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
                 :key="c.id"
                 class="rounded-lg border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
               >
-                <NuxtLink :to="`/${c.resourceType.toLowerCase()}/${c.resourceId}`" class="flex gap-3">
+                <component
+                  :is="commentRoute(c.articleType, c.articleId, c.id) ? 'NuxtLink' : 'div'"
+                  :to="commentRoute(c.articleType, c.articleId, c.id) ?? undefined"
+                  class="flex gap-3"
+                >
                   <div class="min-w-0 flex-1 space-y-1.5">
                     <p class="line-clamp-3 text-sm text-slate-700 dark:text-slate-200">{{ c.content }}</p>
                     <p class="text-xs text-slate-400">
-                      {{ t('userHome.commentOn') }}「{{ c.resourceTitle }}」 · {{ c.createTime?.slice(0, 10) }}
+                      {{ t('userHome.commentOn') }}「{{ c.articleTitle }}」 · {{ c.createTime?.slice(0, 10) }}
                     </p>
                   </div>
                   <img
-                    v-if="c.resourceCover"
-                    :src="safeUrl(c.resourceCover)"
-                    :alt="c.resourceTitle"
+                    v-if="c.articleCover"
+                    :src="safeUrl(c.articleCover)"
+                    :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"
                   >
-                </NuxtLink>
+                </component>
               </li>
             </ul>
 
-            <!-- 粉丝列表：紧凑卡片，点头像跳到对方主页 -->
             <ul v-else-if="activeTab === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <li
                 v-for="u in (activeSlot.items.value as import('../../services/user/profile').UserProfileVO[])"
@@ -376,8 +350,8 @@ function onMessage() {
                   class="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
                 >
                   <img
-                    v-if="u.avatar"
-                    :src="safeUrl(u.avatar)"
+                    v-if="safeImageUrl(u.avatar)"
+                    :src="safeImageUrl(u.avatar)"
                     :alt="u.nickname"
                     class="size-12 shrink-0 rounded-full object-cover"
                   >
@@ -392,7 +366,6 @@ function onMessage() {
               </li>
             </ul>
 
-            <!-- 加载更多 -->
             <div v-if="hasMoreActive" class="mt-4 flex justify-center">
               <button
                 type="button"
@@ -410,3 +383,6 @@ function onMessage() {
     </template>
   </div>
 </template>
+<style scoped>
+.user-tab-panel{animation:user-tab-in .18s ease-out both}@keyframes user-tab-in{from{opacity:0;transform:translateY(.35rem)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.user-tab-panel{animation:none}}
+</style>

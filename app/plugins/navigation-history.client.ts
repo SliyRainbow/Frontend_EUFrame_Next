@@ -14,7 +14,7 @@ import { useNavigationHistory } from '../composables/ui/useNavigationHistory'
 const SCROLL_CONTAINER = '[data-testid="app-content"]'
 
 export default defineNuxtPlugin((nuxtApp) => {
-  const router = nuxtApp.$router as ReturnType<typeof import('vue-router').useRouter>
+  const router = nuxtApp.$router
   if (!router) return
 
   const history = useNavigationHistory()

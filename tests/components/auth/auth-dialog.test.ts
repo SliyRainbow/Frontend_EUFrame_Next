@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, useI18n } from '#imports'
+import { resetNuxtImportMocks, useI18n, useState } from '#imports'
 import AuthDialog from '../../../app/components/auth/AuthDialog.vue'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
@@ -61,11 +61,47 @@ describe('AuthDialog', () => {
     expect(wrapper.get('[data-testid="auth-mode-content"]').classes()).toContain('auth-mode-content')
     expect(wrapper.get('[data-testid="auth-login-account-shell"]').classes()).toEqual(expect.arrayContaining(['h-12', 'rounded-[12px]', 'bg-slate-50']))
     expect(wrapper.get('[data-testid="auth-login-submit"]').classes()).toEqual(expect.arrayContaining(['h-12', 'rounded-[14px]']))
-    expect(wrapper.get('[data-testid="auth-social-qq"]').classes()).toContain('size-10')
+    expect(wrapper.get('[data-testid="auth-social-qq"]').classes()).toContain('h-11')
     expect(wrapper.find('[data-testid="auth-social-qq"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="auth-social-wechat"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="auth-social-weibo"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="auth-social-github"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="auth-social-qq"] svg path').attributes('d')).toContain('M21.395 15.035')
+
+    for (const [brand, label] of [['wechat', '微信'], ['weibo', '微博'], ['github', 'GitHub']] as const) {
+      const button = wrapper.get(`[data-testid="auth-social-${brand}"]`)
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.text()).toBe(label)
+      expect(button.attributes('aria-label')).toBe(`${label}（暂不可用）`)
+    }
+    expect(wrapper.text()).not.toContain('即将上线')
+  })
+
+  it.each([
+    ['missing oauth', {}],
+    ['empty oauth', { oauth: {} }],
+    ['null oauth', { oauth: null }]
+  ])('normalizes hydrated settings with %s and keeps QQ disabled', async (_label, hydrated) => {
+    useState<unknown>('site-settings').value = hydrated
+    const dialog = useAuthDialog()
+    const wrapper = mount(AuthDialog, { global })
+
+    dialog.openAuthDialog('login')
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="auth-social-qq"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="auth-dialog-panel"]').exists()).toBe(true)
+  })
+
+  it('enables QQ only for a literal true normalized setting', async () => {
+    useState<unknown>('site-settings').value = { oauth: { qqEnabled: true } }
+    const dialog = useAuthDialog()
+    const wrapper = mount(AuthDialog, { global })
+
+    dialog.openAuthDialog('login')
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="auth-social-qq"]').attributes('disabled')).toBeUndefined()
   })
 
   it('renders auth copy from i18n messages in English', async () => {
@@ -83,9 +119,13 @@ describe('AuthDialog', () => {
     expect(wrapper.get('[data-testid="auth-login-submit"]').text()).toContain('Sign in')
     expect(wrapper.get('[data-testid="auth-dialog-terms"]').text()).toContain('User Agreement')
     expect(wrapper.get('[data-testid="auth-dialog-terms"]').text()).toContain('Privacy Policy')
+    expect(wrapper.get('[data-testid="auth-social-wechat"]').attributes('aria-label')).toBe('WeChat (unavailable)')
+    expect(wrapper.get('[data-testid="auth-social-weibo"]').attributes('aria-label')).toBe('Weibo (unavailable)')
+    expect(wrapper.get('[data-testid="auth-social-github"]').attributes('aria-label')).toBe('GitHub (unavailable)')
+    expect(wrapper.text()).not.toContain('Coming soon')
   })
 
-  it('logs in through the backend auth endpoint and exposes the signed-in user + token', async () => {
+  it('logs in through the browser auth endpoint without exposing a long-lived token', async () => {
     const dialog = useAuthDialog()
     const session = useAuthSession()
     const wrapper = mount(AuthDialog, { global })
@@ -95,7 +135,7 @@ describe('AuthDialog', () => {
       if (url === '/api/auth/login') {
         return {
           code: 200,
-          data: { token: 'jwt-token-abc', id: 7, username: 'demo', nickname: 'User_Lava', avatar: '' }
+          data: { id: 7, username: 'demo', nickname: 'User_Lava', avatar: '' }
         }
       }
       throw new Error(`Unexpected fetch url: ${url}`)
@@ -116,7 +156,7 @@ describe('AuthDialog', () => {
     }))
     expect(session.isAuthenticated.value).toBe(true)
     expect(session.currentUser.value?.nickname).toBe('User_Lava')
-    expect(session.authToken.value).toBe('jwt-token-abc')
+    expect(session.authToken.value).toBeNull()
     expect(dialog.isAuthDialogOpen.value).toBe(false)
   })
 })

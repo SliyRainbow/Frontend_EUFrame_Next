@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions } from '../../composables/content/useSearch'
-import { systemSettingsSchema } from '../../config/system-settings-schema'
+import { adminNavigationGroups } from '../../config/admin-navigation'
+import { adminSettingsCatalog } from '../../config/admin-settings-catalog'
 
 const props = defineProps<{
   apiBase?: string
@@ -37,17 +38,26 @@ const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchS
   apiBase: apiBase.value
 })
 
-/** 管理端设置项：分组 key + 本地化标题，作为可搜索/跳转的目标。 */
+/** 管理端全局入口：导航提供核心页面，设置目录始终由 catalog 完整提供。 */
 const adminEntries = computed<SearchEntry[]>(() => {
   if (!props.admin) return []
-  const all = systemSettingsSchema.map((section) => ({
-    id: section.key,
-    label: t(`admin.system.sections.${section.key}.title`),
-    to: `/admin/system/${section.key}`
+
+  const settingsRoutes = new Set(adminSettingsCatalog.map((entry) => entry.route))
+  const corePages = adminNavigationGroups.flatMap((group) => group.items)
+    .filter((item) => !settingsRoutes.has(item.to))
+    .map((item) => ({ id: item.key, label: t(item.labelKey), to: item.to }))
+  const settings = adminSettingsCatalog.map((entry) => ({
+    id: `admin-setting-${entry.id}`,
+    label: t(entry.labelKey),
+    to: entry.route
   }))
+
+  const deduped = Array.from(
+    new Map([...corePages, ...settings].map((entry) => [entry.to, entry])).values()
+  )
   const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return all
-  return all.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
+  if (!kw) return deduped
+  return deduped.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
 })
 
 const contentEntries = computed<SearchEntry[]>(() => {

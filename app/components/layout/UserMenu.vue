@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import type { LocaleCode, ThemeMode } from '../../types/layout'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 
 const props = defineProps<{
   collapsed: boolean
@@ -22,6 +22,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const router = useRouter()
 const open = ref(false)
+const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelId = `user-menu-panel-${useId()}`
 const { currentUser, isAuthenticated, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
 const { openAuthDialog } = useAuthDialog()
@@ -31,7 +34,36 @@ const feedback = useFeedback()
  * 头像 URL：优先用 useCurrentUserProfile 的完整资料里的 avatar
  * （账号页改头像后能立即同步到侧栏），fallback 到 useAuthSession 的轻量字段。
  */
-const avatarUrl = computed(() => safeUrl(profile.value?.avatar ?? currentUser.value?.avatarUrl ?? ''))
+const avatarUrl = computed(() => safeImageUrl(profile.value?.avatar ?? currentUser.value?.avatarUrl ?? ''))
+
+function closeMenu({ restoreFocus = false } = {}) {
+  if (!open.value) return
+  open.value = false
+  if (restoreFocus) triggerRef.value?.focus()
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (open.value && !rootRef.value?.contains(event.target as Node)) closeMenu()
+}
+
+function handleDocumentKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !open.value) return
+  event.preventDefault()
+  closeMenu({ restoreFocus: true })
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+  document.addEventListener('keydown', handleDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  document.removeEventListener('keydown', handleDocumentKeydown)
+})
+
+// A desktop collapse transition changes the flyout's positioning context; close it deterministically.
+watch(() => props.collapsed, () => closeMenu())
 
 function goAccount() {
   open.value = false
@@ -59,11 +91,15 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="relative border-t border-slate-200 p-3 dark:border-slate-800">
+  <div ref="rootRef" class="relative border-t border-slate-200 p-3 dark:border-slate-800">
     <div
       v-if="open"
+      :id="panelId"
       data-testid="user-menu-panel"
-      class="absolute bottom-16 left-3 z-50 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900"
+      :class="[
+        'absolute bottom-16 z-[70] w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900',
+        collapsed ? 'left-full ml-2' : 'left-3'
+      ]"
     >
       <!-- 未登录：登录/注册入口 -->
       <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
@@ -149,6 +185,7 @@ async function signOut() {
 
     <!-- 触发按钮：头像 + 用户名 -->
     <button
+      ref="triggerRef"
       data-testid="user-menu-trigger"
       type="button"
       :class="[
@@ -156,6 +193,8 @@ async function signOut() {
         collapsed ? 'justify-center px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
+      :aria-expanded="open"
+      :aria-controls="panelId"
       @click="open = !open"
     >
       <span
@@ -175,11 +214,35 @@ async function signOut() {
           class="size-4"
         />
       </span>
-      <span v-if="!collapsed" class="min-w-0 flex-1">
-        <span class="block truncate font-semibold text-slate-800 dark:text-slate-100">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
-        <span class="block truncate text-xs text-slate-400">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
-      </span>
-      <UIcon v-if="!collapsed" name="i-lucide-chevron-down" class="size-4 text-slate-400" />
+      <Transition name="user-detail">
+        <span v-if="!collapsed" class="min-w-0 flex-1">
+          <span class="block truncate font-semibold text-slate-800 dark:text-slate-100">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
+          <span class="block truncate text-xs text-slate-400">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
+        </span>
+      </Transition>
+      <Transition name="user-detail">
+        <UIcon v-if="!collapsed" name="i-lucide-chevron-down" class="size-4 text-slate-400" />
+      </Transition>
     </button>
   </div>
 </template>
+
+<style scoped>
+.user-detail-enter-active,
+.user-detail-leave-active {
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.user-detail-enter-from,
+.user-detail-leave-to {
+  opacity: 0;
+  transform: translateX(-0.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-detail-enter-active,
+  .user-detail-leave-active {
+    transition: none;
+  }
+}
+</style>

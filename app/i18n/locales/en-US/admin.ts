@@ -3,19 +3,20 @@
  */
 export default {
   admin: {
-    brand: 'EUFrame · Admin',
+    brand: 'Admin Center',
     nav: {
       groups: {
         overview: 'Overview',
-        moderation: 'Moderation',
-        system: 'System'
+        operations: 'Operations',
+        rulesIncentives: 'Rules & Incentives',
+        siteConfiguration: 'Site Configuration',
+        platform: 'Platform'
       },
       items: {
         dashboard: 'Dashboard',
         users: 'Users',
         content: 'Content review',
-        growth: 'Growth',
-        system: 'System config'
+        growth: 'Growth'
       }
     },
     common: {
@@ -157,7 +158,22 @@ export default {
       title: 'System settings',
       subtitle: 'Manage site info, feature modules, user and content policies in one place',
       reset: 'Reset',
+      entries: {
+        'user-policy': { title: 'User policy', desc: 'Registration, verification and default account rules' },
+        'content-policy': { title: 'Content policy', desc: 'Publishing review, comments, danmaku and upload limits' },
+        'community-policy': { title: 'Community policy', desc: 'Posting, review and browsing permissions' },
+        'mall-policy': { title: 'Mall policy', desc: 'Currency, points exchange and transaction rules' },
+        'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
+        'feature-modules': { title: 'Feature modules', desc: 'Control public content module entry points' },
+        storage: { title: 'Storage', desc: 'Uploads, CDN and object storage configuration' },
+        mail: { title: 'Mail', desc: 'SMTP service for verification and notifications' },
+        'third-party-login': { title: 'Third-party login', desc: 'Configure QQ OAuth login and account binding' },
+        announcement: { title: 'Announcement', desc: 'Configure the site-wide user announcement' },
+        maintenance: { title: 'Maintenance', desc: 'Configure maintenance mode and notice' }
+      },
       sensitivePlaceholder: 'Hidden for security; leave blank to keep unchanged',
+      status: { active: 'Active', presentation: 'Display only', planned: 'Planned', restartRequired: 'Restart required' },
+      statusHelp: { active: 'Changes take effect at runtime.', presentation: 'Displayed for reference and cannot be saved.', planned: 'This setting is planned and is read-only.', restartRequired: 'Save is supported, but a service restart is required.' },
       sections: {
         site_basic: { title: 'Site basics', desc: 'Site name, logo, ICP filing and copyright' },
         feature_modules: { title: 'Feature modules', desc: 'Toggle content modules; disabled ones are hidden from the public nav' },
@@ -247,6 +263,7 @@ export default {
           fromName: 'From name',
           useSsl: 'Use SSL'
         },
+        oauth_config: { qqEnabled: 'Enable QQ login', qqAppId: 'QQ App ID', qqAppKey: 'QQ App Key', qqRedirectUri: 'QQ callback URL' },
         announcement: {
           maintenanceMode: 'Maintenance mode',
           maintenanceNotice: 'Maintenance notice',

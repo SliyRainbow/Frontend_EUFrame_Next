@@ -19,11 +19,9 @@ describe('CommunityPage', () => {
     expect(wrapper.get('[data-testid="channel-tab-follow"]').text()).toContain('我的关注')
   })
 
-  it('renders list with at least 6 social cards', () => {
+  it('does not ship fabricated forum posts before the forum backend is implemented', () => {
     const wrapper = mount(CommunityPage, { global })
-    expect(wrapper.get('[data-testid="card-list"]').classes()).toEqual(
-      expect.arrayContaining(['space-y-3'])
-    )
-    expect(wrapper.findAll('[data-testid="social-card-title"]').length).toBeGreaterThanOrEqual(6)
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('建设中')
+    expect(wrapper.find('[data-testid="social-card-title"]').exists()).toBe(false)
   })
 })

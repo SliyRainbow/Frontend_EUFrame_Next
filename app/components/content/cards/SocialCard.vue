@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { SocialCardData } from '../../../mocks/sample-content'
+import type { SocialCardData } from '../../../types/content-cards'
 
 const props = defineProps<{ data: SocialCardData }>()
 

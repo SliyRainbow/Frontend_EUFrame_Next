@@ -7,7 +7,7 @@ import {
 import type {
   SearchOverview,
   SearchPage,
-  SearchResource,
+  SearchContentItem,
   SearchUser
 } from '../../app/services/search/search'
 
@@ -24,7 +24,7 @@ function makeOverview(): SearchOverview {
   }
 }
 
-function makeResourcePage(items: SearchResource[]): SearchPage<SearchResource> {
+function makeContentPage(items: SearchContentItem[]): SearchPage<SearchContentItem> {
   return {
     content: items,
     totalElements: items.length,
@@ -128,16 +128,12 @@ describe('useSearchResults', () => {
       summary: null,
       coverUrl: null,
       type: 'VIDEO',
-      rating: null,
-      topicId: null,
+      rating: 'GENERAL',
       tags: [],
-      extraAttrs: null,
-      price: null,
-      status: 1,
       viewCount: 1,
       likeCount: 1,
-      createdAt: null,
-      updatedAt: null
+      createdAt: '2026-05-01T12:00:00',
+      updatedAt: '2026-05-02T12:00:00'
     }]
     overview.videoCount = 12
 
@@ -152,26 +148,22 @@ describe('useSearchResults', () => {
     expect(search.pending.value).toBe(false)
   })
 
-  it('separates resource and user pages depending on type', async () => {
+  it('separates content and user pages depending on type', async () => {
     const fetchResultImpl = vi.fn(async (req: { type: string }) => {
       if (req.type === 'USER') return makeUserPage([{ id: 1, nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
-      return makeResourcePage([{
+      return makeContentPage([{
         id: 1,
         authorId: 1,
         title: 'sample',
         summary: null,
         coverUrl: null,
         type: req.type,
-        rating: null,
-        topicId: null,
+        rating: 'GENERAL',
         tags: [],
-        extraAttrs: null,
-        price: null,
-        status: 1,
         viewCount: 1,
         likeCount: 1,
-        createdAt: null,
-        updatedAt: null
+        createdAt: '2026-05-01T12:00:00',
+        updatedAt: '2026-05-02T12:00:00'
       }]) as never
     })
 
@@ -181,12 +173,12 @@ describe('useSearchResults', () => {
     })
 
     await search.loadByType({ keyword: 'rain', type: 'VIDEO', page: 1, size: 20 })
-    expect(search.resourcePage.value?.content).toHaveLength(1)
+    expect(search.contentPage.value?.content).toHaveLength(1)
     expect(search.userPage.value).toBeNull()
 
     await search.loadByType({ keyword: 'rain', type: 'USER', page: 1, size: 20 })
     expect(search.userPage.value?.content).toHaveLength(1)
-    expect(search.resourcePage.value).toBeNull()
+    expect(search.contentPage.value).toBeNull()
   })
 
   it('SEARCH_TAB_TYPE_MAP exposes uppercase backend types', () => {
@@ -201,7 +193,7 @@ describe('useSearchResults', () => {
     overview.videoCount = 9
     const search = useSearchResults({
       fetchOverviewImpl: vi.fn(async () => overview),
-      fetchResultImpl: vi.fn(async () => makeResourcePage([])) as never
+      fetchResultImpl: vi.fn(async () => makeContentPage([])) as never
     })
 
     await search.loadOverview('rain')
@@ -211,7 +203,7 @@ describe('useSearchResults', () => {
     await nextTick()
 
     expect(search.overview.value.videoCount).toBe(0)
-    expect(search.resourcePage.value).toBeNull()
+    expect(search.contentPage.value).toBeNull()
     expect(search.userPage.value).toBeNull()
   })
 })

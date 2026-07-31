@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import VisualCard from '../../../app/components/content/cards/VisualCard.vue'
-import type { VisualCardData } from '../../../app/mocks/sample-content'
+import type { VisualCardData } from '../../../app/types/content-cards'
 
 const sample: VisualCardData = {
   id: 'v1', title: '示例标题', author: 'User_1', ago: '3 天前',

@@ -7,6 +7,7 @@ node_modules/
 dist/
 .output/
 .nuxt/
+.euframe-cache/
 
 # 环境变量
 .env

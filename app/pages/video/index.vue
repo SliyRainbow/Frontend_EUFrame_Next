@@ -1,22 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
 import CardList from '../../components/content/common/CardList.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCard from '../../components/content/cards/VideoCard.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import VideoHeroSkeleton from '../../components/content/skeletons/VideoHeroSkeleton.vue'
 import InfiniteScrollSentinel from '../../components/content/common/InfiniteScrollSentinel.vue'
-import { useResourceFeed } from '../../composables/content/useResourceFeed'
+import { useContentFeed } from '../../composables/content/useContentFeed'
+import { useFeedRevalidation } from '../../composables/content/useFeedRevalidation'
 import { useSeo } from '../../composables/ui/useSeo'
-import { mapResourceToVideoCard } from '../../services/content/resource-feed-mappers'
+import { mapContentToVideoCard } from '../../features/content/presentation/content-feed-mappers'
 import type { VideoCardData } from '../../types/content'
 
-// loadMore 期间在 CardList 尾部追加几张骨架卡：与真实卡共用同一套 TransitionGroup
-// 槽位，骨架 leave-active 走 position:absolute 抽离 flow，新卡在原位淡入——
-// 视觉上是"骨架→真卡 原位替换"，而不是之前"底下一行骨架塌掉 + 上面冒出新卡"
-// 那种空间断裂的"啪一下出现"。
 type FeedSkeletonItem = { id: string; __skeleton: true }
 type ListItem = VideoCardData | FeedSkeletonItem
 function isSkeletonItem(item: ListItem): item is FeedSkeletonItem {
@@ -25,7 +21,7 @@ function isSkeletonItem(item: ListItem): item is FeedSkeletonItem {
 
 const { t } = useI18n()
 const config = useRuntimeConfig()
-const feed = useResourceFeed({
+const feed = useContentFeed({
   type: 'video',
   sort: 'latest',
   size: 20,
@@ -33,6 +29,7 @@ const feed = useResourceFeed({
   // 跨路由共享：从详情页返回时直接命中缓存的 items / cursor，不再触发骨架。
   cacheKey: 'video-feed:latest'
 })
+useFeedRevalidation(feed)
 
 useSeo({
   title: () => t('seo.video.index.title'),
@@ -40,10 +37,8 @@ useSeo({
 })
 const activeHeroIndex = ref(0)
 let heroTimer: ReturnType<typeof setInterval> | null = null
-const items = computed(() => feed.items.value.map(mapResourceToVideoCard))
+const items = computed(() => feed.items.value.map(mapContentToVideoCard))
 
-// CardList 喂的"真卡 + loadMore 骨架"混合序列。骨架 id 用 `__skel_${i}`
-// 唯一前缀避免与真卡 id 冲突（重复 key 会让 TransitionGroup 行为错乱）。
 const listItems = computed<ListItem[]>(() => {
   const real: ListItem[] = items.value
   if (!feed.loadingMore.value) return real
@@ -102,11 +97,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader
-      icon="i-lucide-video"
-      :title="t('pages.video.title')"
-      :description="t('pages.video.description')"
-    />
+    <h1 class="sr-only">{{ t('pages.video.title') }}</h1>
 
     <section v-if="showContent" data-testid="video-hero" class="mt-3 grid gap-3 lg:grid-cols-[1.15fr_1.85fr]">
       <div

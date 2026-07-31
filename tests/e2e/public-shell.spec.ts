@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function waitForAppHydration(page: Page) {
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+}
+
+test('public shell renders with baseline security headers', async ({ page }) => {
+  const response = await page.goto('/')
+  expect(response?.ok()).toBeTruthy()
+  await expect(page.getByTestId('app-shell')).toBeVisible()
+  await expect(page.getByTestId('app-topbar')).toBeVisible()
+  await expect(page.getByTestId('home-root')).toBeVisible()
+
+  const headers = response?.headers() ?? {}
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  const csp = headers['content-security-policy'] ?? ''
+  expect(csp).toContain("frame-ancestors 'none'")
+  expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/)
+  const nonce = csp.match(/script-src[^;]*'nonce-([^']+)'/)?.[1]
+  expect(nonce).toBeTruthy()
+  const inlineScriptNonces = await page.locator('script:not([src])').evaluateAll(
+    scripts => scripts.map(script => (script as HTMLScriptElement).nonce)
+  )
+  expect(inlineScriptNonces.length).toBeGreaterThan(0)
+  expect(inlineScriptNonces.every(value => value === nonce)).toBe(true)
+})
+
+test('sidebar navigation remains client-side SPA navigation', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top !== window) return
+    const key = 'euframe-e2e-document-loads'
+    sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) || '0') + 1))
+  })
+  await page.goto('/')
+  await waitForAppHydration(page)
+  const initialDocumentLoads = await page.evaluate(() => sessionStorage.getItem('euframe-e2e-document-loads'))
+
+  const desktopSidebar = page.getByTestId('desktop-sidebar-region')
+  if (await desktopSidebar.isVisible()) {
+    await desktopSidebar.locator('[data-nav-key="video"]').evaluate(element => (element as HTMLElement).click())
+  } else {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').evaluate(element => (element as HTMLElement).click())
+  }
+
+  await expect(page).toHaveURL(/\/video$/)
+  await expect(page.getByTestId('app-shell')).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('euframe-e2e-document-loads'))).toBe(initialDocumentLoads)
+})
+
+test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top !== window) return
+    const key = 'euframe-e2e-slow-navigation-loads'
+    sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) || '0') + 1))
+  })
+  await page.goto('/')
+  await waitForAppHydration(page)
+  const initialDocumentLoads = await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))
+
+  await page.route('**/api/content/feed**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('type') === 'video') {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+    }
+    await route.continue()
+  })
+
+  const desktopSidebar = page.getByTestId('desktop-sidebar-region')
+  if (await desktopSidebar.isVisible()) {
+    await desktopSidebar.locator('[data-nav-key="video"]').click()
+  } else {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').evaluate(element => (element as HTMLElement).click())
+  }
+
+  await expect(page).toHaveURL(/\/video$/, { timeout: 750 })
+  await expect(page.getByTestId('video-list-skeleton')).toBeVisible({ timeout: 750 })
+  expect(await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))).toBe(initialDocumentLoads)
+})
+
+test('messages page keeps guest-only actions behind authentication', async ({ page }) => {
+  await page.goto('/messages')
+  await expect(page.getByTestId('messages-page')).toBeVisible()
+  await expect(page.getByTestId('messages-guest')).toBeVisible()
+  await expect(page.getByTestId('messages-guest-login')).toBeVisible()
+})

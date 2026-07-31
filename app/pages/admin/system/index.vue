@@ -1,21 +1,37 @@
 <script setup lang="ts">
-/**
- * 系统设置入口：本身不渲染内容，重定向到首个分组。
- *
- * 设置分组已提升为侧栏「系统配置」的二级菜单（/admin/system/<sectionKey>），
- * 裸访问 /admin/system 时落到 schema 的第一个分组，保持旧链接 / 侧栏父项可达。
- */
-import { definePageMeta, navigateTo } from '#imports'
-import { systemSettingsSchema } from '../../../config/system-settings-schema'
+import { definePageMeta, useI18n } from '#imports'
+import PageHeader from '../../../components/content/common/PageHeader.vue'
+import { adminSettingsCatalog } from '../../../config/admin-settings-catalog'
+import { useSeo } from '../../../composables/ui/useSeo'
 
 definePageMeta({
   layout: 'admin',
-  middleware: ['admin']
+  middleware: ['super-admin']
 })
 
-await navigateTo(`/admin/system/${systemSettingsSchema[0]?.key ?? 'site_basic'}`, { replace: true })
+const { t } = useI18n()
+useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
 </script>
 
 <template>
-  <div data-testid="admin-system-redirect" />
+  <section data-testid="admin-system-overview" class="space-y-5">
+    <PageHeader
+      icon="i-lucide-settings"
+      :title="t('admin.system.title')"
+      :description="t('admin.system.subtitle')"
+    />
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <NuxtLink
+        v-for="entry in adminSettingsCatalog"
+        :key="entry.id"
+        :to="entry.route"
+        class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800"
+      >
+        <UIcon :name="entry.icon" class="size-5 text-blue-600 dark:text-blue-400" />
+        <h2 class="mt-3 font-bold text-slate-900 dark:text-slate-100">{{ t(entry.labelKey) }}</h2>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t(entry.descriptionKey) }}</p>
+      </NuxtLink>
+    </div>
+  </section>
 </template>

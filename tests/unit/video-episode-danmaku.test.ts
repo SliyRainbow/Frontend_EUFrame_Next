@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fetchVideoEpisodeDanmaku } from '../../app/features/content/api/video-episode-danmaku'
+import { fetchVideoEpisodeWatching } from '../../app/features/content/api/video-episode-stats'
+import { mapContentArticleToVideoDetail } from '../../app/features/content/presentation/content-video-detail'
+import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
+
+describe('正式内容 episode danmaku', () => {
+  it('loads history by episode id rather than article id', async () => {
+    const fetcher = vi.fn(async () => ({
+      code: 200,
+      data: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }]
+    }))
+
+    const result = await fetchVideoEpisodeDanmaku('11', { fetcher })
+
+    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/danmaku', expect.any(Object))
+    expect(result[0]).toEqual({ text: 'hi', time: 1.25, color: '#FF0000', mode: 0 })
+  })
+
+  it('maps multiple episodes and selects the first episode as player source', () => {
+    const article: ContentArticleDetail = {
+      id: '1', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'video', title: 'Video',
+      summary: 'Summary', bodyHtml: '<p>Body</p>', rating: 'GENERAL', publishedAt: '2026-07-19T00:00:00Z',
+      updatedAt: '2026-07-19T00:00:00Z', version: 3, tags: ['tag'], cover: null, author: null,
+      stats: { views: 1, likes: 2, comments: 3, favorites: 4 },
+      content: { kind: 'VIDEO', episodes: [
+        { id: '11', title: 'One', position: 0, preview: false, source: { id: '101', url: 'https://cdn.example/1.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 1000, width: null, height: null }, poster: null, subtitles: [] },
+        { id: '12', title: 'Two', position: 1, preview: false, source: { id: '102', url: 'https://cdn.example/2.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 2000, width: null, height: null }, poster: null, subtitles: [] }
+      ] }
+    }
+
+    const detail = mapContentArticleToVideoDetail(article)
+
+    expect(detail.player.sourceUrl).toBe('https://cdn.example/1.mp4')
+    expect(detail.episodes.map(item => item.id)).toEqual(['11', '12'])
+  })
+
+  it('loads and normalizes the current viewer snapshot by episode id', async () => {
+    const fetcher = vi.fn(async () => ({ code: 200, data: { watching: 3.9 } }))
+
+    const result = await fetchVideoEpisodeWatching('11', { fetcher })
+
+    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/watching', expect.any(Object))
+    expect(result).toEqual({ watching: 3 })
+  })
+})

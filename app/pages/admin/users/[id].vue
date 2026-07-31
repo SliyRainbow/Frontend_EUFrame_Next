@@ -128,13 +128,19 @@ async function submitProfile() {
 
 async function submitWallet() {
   if (!Number.isFinite(userId.value)) return
-  const payload: AdminWalletUpdatePayload = {}
+  const reason = walletForm.reason.trim()
+  if (!reason) {
+    feedback.warning(t('admin.users.form.reasonPlaceholder'))
+    return
+  }
+  const payload: AdminWalletUpdatePayload = {
+    reason,
+    idempotencyKey: crypto.randomUUID()
+  }
   const balance = walletForm.balance.trim()
   if (balance) payload.balance = balance
   const points = walletForm.points.trim()
   if (points) payload.points = Number(points)
-  const reason = walletForm.reason.trim()
-  if (reason) payload.reason = reason
   if (payload.balance === undefined && payload.points === undefined) {
     feedback.warning(t('admin.common.operationFailed'))
     return
@@ -163,7 +169,12 @@ async function submitGrowth() {
   const payload: AdminGrowthAdjustPayload = {
     amount,
     type: growthForm.type,
-    reason: growthForm.reason.trim() || undefined
+    reason: growthForm.reason.trim(),
+    idempotencyKey: crypto.randomUUID()
+  }
+  if (!payload.reason) {
+    feedback.warning(t('admin.users.form.reasonPlaceholder'))
+    return
   }
   growthSaving.value = true
   try {

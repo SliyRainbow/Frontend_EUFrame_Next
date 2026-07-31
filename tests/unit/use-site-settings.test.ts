@@ -1,0 +1,152 @@
+import { resetNuxtImportMocks, useState } from '#imports'
+import { defaultPublicSettings, normalizePublicSettings, onSiteSettingsChanged, useSiteSettings } from '../../app/composables/system/useSiteSettings'
+
+const fetchPublicSiteSettingsMock = vi.hoisted(() => vi.fn())
+
+vi.mock('../../app/services/system/site-settings', () => ({
+  fetchPublicSiteSettings: fetchPublicSiteSettingsMock
+}))
+
+describe('public site settings normalization', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    fetchPublicSiteSettingsMock.mockReset()
+    useState('site-settings', defaultPublicSettings).value = defaultPublicSettings()
+    useState('site-settings-loaded', () => false).value = false
+    useState('site-settings-pending', () => false).value = false
+    useState<string | null>('site-settings-error', () => null).value = null
+    useState('site-settings-invalidated', () => false).value = false
+  })
+
+  it('keeps comment creation closed by default', () => {
+    expect(defaultPublicSettings().content.allowComments).toBe(false)
+    expect(normalizePublicSettings({}).content.allowComments).toBe(false)
+  })
+
+  it('deeply fills defaults per section without losing supplied values', () => {
+    const normalized = normalizePublicSettings({
+      site: { siteName: 'Custom' },
+      modules: { music: false },
+      registration: null,
+      content: { allowComments: false },
+      announcement: { announcementText: 'Hello' }
+    })
+
+    expect(normalized.site).toMatchObject({ siteName: 'Custom', logoUrl: '', contactEmail: '' })
+    expect(normalized.modules).toMatchObject({ video: true, music: false, search: true })
+    expect(normalized.registration).toEqual(defaultPublicSettings().registration)
+    expect(normalized.content).toEqual({ allowComments: false, allowDanmaku: true })
+    expect(normalized.announcement).toMatchObject({
+      maintenanceMode: false,
+      announcementText: 'Hello',
+      announcementLevel: 'info'
+    })
+  })
+
+  it.each([
+    ['string values', { content: { allowComments: 'true', allowDanmaku: 'false' } }],
+    ['numeric values', { content: { allowComments: 1, allowDanmaku: 0 } }],
+    ['null values', { content: { allowComments: null, allowDanmaku: null } }]
+  ])('fails content creation flags closed for %s', (_label, payload) => {
+    expect(normalizePublicSettings(payload).content).toEqual({ allowComments: false, allowDanmaku: false })
+  })
+
+  it.each([
+    ['missing', {}],
+    ['empty', { oauth: {} }],
+    ['null', { oauth: null }],
+    ['non-object', { oauth: '' }],
+    ['truthy non-boolean', { oauth: { qqEnabled: 'true' } }]
+  ])('fails QQ closed for %s oauth payload', (_label, payload) => {
+    expect(normalizePublicSettings(payload).oauth.qqEnabled).toBe(false)
+  })
+
+  it('normalizes already-hydrated useState before exposing nested sections', () => {
+    useState<unknown>('site-settings').value = {
+      site: { siteName: 'Hydrated' },
+      oauth: null
+    }
+
+    const settings = useSiteSettings()
+
+    expect(settings.settings.value.site.siteName).toBe('Hydrated')
+    expect(settings.settings.value.modules.video).toBe(true)
+    expect(settings.settings.value.registration.allowRegistration).toBe(true)
+    expect(settings.settings.value.oauth.qqEnabled).toBe(false)
+  })
+
+  it.each([
+    ['missing', {}],
+    ['empty', { oauth: {} }],
+    ['null', { oauth: null }]
+  ])('normalizes fetched payload with %s oauth', async (_label, payload) => {
+    fetchPublicSiteSettingsMock.mockResolvedValue(payload)
+    const settings = useSiteSettings()
+
+    await settings.load()
+
+    expect(settings.settings.value.oauth.qqEnabled).toBe(false)
+    expect(settings.settings.value.site.siteName).toBe('EUFrame')
+    expect(settings.settings.value.modules.video).toBe(true)
+    expect(settings.loaded.value).toBe(true)
+    expect(settings.pending.value).toBe(false)
+  })
+
+  it('preserves a literal true QQ flag from the fetched payload', async () => {
+    fetchPublicSiteSettingsMock.mockResolvedValue({ oauth: { qqEnabled: true } })
+    const settings = useSiteSettings()
+
+    await settings.load()
+
+    expect(settings.settings.value.oauth.qqEnabled).toBe(true)
+  })
+
+  it('does not freeze ensureLoaded after a failed request and retries successfully', async () => {
+    const failure = new Error('offline')
+    fetchPublicSiteSettingsMock.mockRejectedValueOnce(failure).mockResolvedValueOnce({ content: { allowComments: false } })
+    const settings = useSiteSettings()
+
+    await settings.ensureLoaded()
+    expect(settings.loaded.value).toBe(false)
+    expect(settings.error.value).toBe('offline')
+    expect(settings.error.value).not.toBeInstanceOf(Error)
+
+    await settings.ensureLoaded()
+    expect(fetchPublicSiteSettingsMock).toHaveBeenCalledTimes(2)
+    expect(settings.loaded.value).toBe(true)
+    expect(settings.error.value).toBeNull()
+    expect(settings.settings.value.content.allowComments).toBe(false)
+  })
+
+  it('invalidates and refreshes the shared settings state', async () => {
+    fetchPublicSiteSettingsMock.mockResolvedValueOnce({ content: { allowComments: true } })
+      .mockResolvedValueOnce({ content: { allowComments: false } })
+    const settings = useSiteSettings()
+
+    await settings.ensureLoaded()
+    settings.invalidate()
+    expect(settings.loaded.value).toBe(false)
+    expect(settings.invalidated.value).toBe(true)
+
+    await settings.refresh()
+    expect(settings.settings.value.content.allowComments).toBe(false)
+    expect(settings.invalidated.value).toBe(false)
+  })
+
+  it('deduplicates cross-tab storage notifications by change id', () => {
+    const listener = vi.fn()
+    const stop = onSiteSettingsChanged(listener)
+    const message = JSON.stringify({ type: 'site-settings-changed', id: 'same-change', changedAt: Date.now() })
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'euframe:site-settings-changed', newValue: message }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'euframe:site-settings-changed', newValue: message }))
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('returns an SSR-safe no-op subscription without a window', () => {
+    vi.stubGlobal('window', undefined)
+    expect(() => onSiteSettingsChanged(vi.fn())()).not.toThrow()
+  })
+})

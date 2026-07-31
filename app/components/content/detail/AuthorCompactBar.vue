@@ -2,15 +2,18 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeUrl } from '../../../composables/ui/useSafeUrl'
-import type { VideoAuthorDTO } from '../../../services/content/video-detail'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
-  author: VideoAuthorDTO
+  author: ArticleAuthorView
+  i18nPrefix?: string
   /** 关注请求进行中：避免重复触发 */
   followBusy?: boolean
   /** 当前登录用户即作者本人：图标按钮换"用户中心"，主按钮换"发布文章" */
   isSelf?: boolean
+  /** 详情加载中：仅显示结构占位，不暴露真实操作按钮 */
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,13 +26,27 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const followLabel = computed(() => props.author.followed ? t('video.detail.author.followed') : t('video.detail.author.follow'))
+const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
+const followLabel = computed(() => props.author.followed ? t(`${prefix.value}.author.followed`) : t(`${prefix.value}.author.follow`))
+const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 </script>
 
 <template>
   <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+    <template v-if="loading">
+      <div data-testid="author-compact-skeleton" class="contents" aria-hidden="true">
+        <div class="size-12 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="h-4 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        </div>
+        <div class="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+        <div class="h-9 w-16 shrink-0 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+      </div>
+    </template>
+    <template v-else>
     <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left" :aria-label="author.nickname" @click="emit('view-author')">
-      <img v-if="author.avatarUrl" data-testid="author-compact-avatar" class="size-12 shrink-0 rounded-full object-cover" :src="safeUrl(author.avatarUrl)" :alt="author.nickname">
+      <img v-if="avatarUrl" data-testid="author-compact-avatar" class="size-12 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="author.nickname">
       <div v-else data-testid="author-compact-avatar" class="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <UIcon name="i-lucide-user" class="size-5" />
       </div>
@@ -46,7 +63,7 @@ const followLabel = computed(() => props.author.followed ? t('video.detail.autho
       data-testid="author-compact-user-center"
       type="button"
       class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-100 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-300"
-      :aria-label="t('video.detail.author.userCenter')"
+      :aria-label="t(`${prefix}.author.userCenter`)"
       @click="emit('view-user-center')"
     >
       <UIcon name="i-lucide-user-cog" class="size-4" />
@@ -56,7 +73,7 @@ const followLabel = computed(() => props.author.followed ? t('video.detail.autho
       data-testid="author-compact-message"
       type="button"
       class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-100 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-300"
-      :aria-label="t('video.detail.author.directMessage')"
+      :aria-label="t(`${prefix}.author.directMessage`)"
       @click="emit('direct-message')"
     >
       <UIcon name="i-lucide-mail" class="size-4" />
@@ -65,10 +82,11 @@ const followLabel = computed(() => props.author.followed ? t('video.detail.autho
       v-if="isSelf"
       data-testid="author-compact-compose"
       type="button"
-      class="h-9 shrink-0 rounded-lg bg-blue-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-400"
-      @click="emit('compose-article')"
+      disabled
+      aria-disabled="true"
+      class="h-9 shrink-0 cursor-not-allowed rounded-lg bg-slate-100 px-4 text-sm font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
     >
-      {{ t('video.detail.author.composeArticle') }}
+      {{ t(`${prefix}.author.composeArticle`) }}
     </button>
     <button
       v-else
@@ -84,5 +102,6 @@ const followLabel = computed(() => props.author.followed ? t('video.detail.autho
     >
       {{ followLabel }}
     </button>
+    </template>
   </section>
 </template>

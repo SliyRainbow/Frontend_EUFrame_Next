@@ -2,52 +2,41 @@
  * 管理后台内容审核服务。
  *
  * 后端契约（euframe-admin AdminContentController）：
- *   GET  /api/admin/content/list?status&page&size -> Result<SpringPage<Resource>>
- *   GET  /api/admin/content/pending?page&size     -> Result<SpringPage<Resource>>
+ *   GET  /api/admin/content/list?status&page&size -> Result<SpringPage<ContentAdministrationView.Item>>
+ *   GET  /api/admin/content/pending?page&size     -> Result<SpringPage<ContentAdministrationView.Item>>
  *   POST /api/admin/content/{id}/review           -> Result<string>  body: { action, reason }
  *
- * 状态常量沿用 AdminContentService 公开值：
- *   0 = PENDING（待审）
- *   1 = PUBLISHED（已发布）
- *   2 = REJECTED（驳回）
+ * 状态值与后端 content.article.status 一致。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../http'
-import type { AdminServiceOptions } from './dashboard'
+import { buildOptions, getDefaultFetcher, unwrap, type SpringPage } from '../http'
+import type { AdminServiceOptions } from './types'
 
 /**
  * 审核态枚举。直接用数字字面量，避免 0/1/2 散落在 UI 里。
  */
 export const ADMIN_CONTENT_STATUS = {
-  PENDING: 0,
-  PUBLISHED: 1,
-  REJECTED: 2
+  PENDING: 'IN_REVIEW',
+  PUBLISHED: 'PUBLISHED',
+  REJECTED: 'REJECTED'
 } as const
 export type AdminContentStatus =
   (typeof ADMIN_CONTENT_STATUS)[keyof typeof ADMIN_CONTENT_STATUS]
 
 /**
- * 资源行视图。直接对应 content.entity.Resource —— 后端目前未单独建管理端 DTO，
- * 这里把可能为 null 的字段标成 nullable，避免前端到处补 ?? ''。
+ * 正式内容后台行视图，对应 ContentAdministrationView.Item。
  */
-export interface AdminResource {
+export interface AdminContentItem {
   id: number
-  authorId: number | null
-  title: string | null
-  content: string | null
+  authorId: number
+  title: string
   summary: string | null
-  coverUrl: string | null
-  type: string | null
-  rating: string | null
-  topicId: number | null
-  tags: string[] | null
-  extraAttrs: Record<string, unknown> | null
-  /** BigDecimal -> string */
-  price: string | null
+  type: 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
   status: AdminContentStatus
-  viewCount: number | null
-  likeCount: number | null
+  viewCount: number
+  likeCount: number
   createdAt: string
   updatedAt: string
+  rejectionReason: string | null
 }
 
 export interface AdminContentListQuery {
@@ -67,10 +56,10 @@ export interface AdminReviewPayload {
 export async function fetchAdminContentList(
   query: AdminContentListQuery = {},
   options: AdminServiceOptions = {}
-): Promise<SpringPage<AdminResource>> {
+): Promise<SpringPage<AdminContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<AdminResource>>(
+    fetcher<SpringPage<AdminContentItem>>(
       '/api/admin/content/list',
       buildOptions({
         apiBase: options.apiBase,
@@ -88,10 +77,10 @@ export async function fetchAdminContentList(
 export async function fetchAdminPendingContent(
   query: Omit<AdminContentListQuery, 'status'> = {},
   options: AdminServiceOptions = {}
-): Promise<SpringPage<AdminResource>> {
+): Promise<SpringPage<AdminContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<AdminResource>>(
+    fetcher<SpringPage<AdminContentItem>>(
       '/api/admin/content/pending',
       buildOptions({
         apiBase: options.apiBase,

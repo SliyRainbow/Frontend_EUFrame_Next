@@ -1,7 +1,7 @@
 /**
  * services/http.ts 单测：unwrap 解包 + ApiError + 全局错误钩子注册器。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, registerHttpErrorHook, unwrap, type ApiResult } from '../../app/services/http'
 
 describe('unwrap', () => {

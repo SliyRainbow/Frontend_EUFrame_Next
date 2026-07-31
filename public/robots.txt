@@ -1,7 +1,11 @@
 User-Agent: *
 Allow: /
 
-# 私人页禁止抓取（页面级 meta robots noindex 是双保险，这里再加 robots.txt 拒绝爬虫请求）
+# 私人区域不允许抓取；公开搜索页保留可抓取，由页面 meta robots=noindex,follow
+# 控制是否进入索引，避免 robots 拦截后爬虫反而看不到 noindex。
 Disallow: /account
 Disallow: /messages
-Disallow: /search
+Disallow: /admin
+Disallow: /auth
+
+Sitemap: https://eqmemory.cn/sitemap.xml

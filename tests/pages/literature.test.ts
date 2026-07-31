@@ -1,27 +1,64 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import LiteraturePage from '../../app/pages/literature.vue'
+import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
 
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
+const feedState = vi.hoisted(() => ({
+  items: { value: [] as ContentFeedItem[] }, pending: { value: false }, error: { value: null as unknown },
+  nextCursor: { value: null as string | null }, hasMore: { value: false }, loaded: { value: true },
+  loadingMore: { value: false }, loadInitial: vi.fn(), loadMore: vi.fn()
+}))
+vi.mock('../../app/composables/content/useContentFeed', () => ({ useContentFeed: () => feedState }))
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    InfiniteScrollSentinel: { template: '<div data-testid="infinite-scroll-sentinel" />' }
+  }
+}
+
+function content(id: number): ContentFeedItem {
+  return {
+    id, authorId: id, title: `后端文学 ${id}`, coverUrl: `/book-${id}.jpg`, summary: `简介 ${id}`,
+    type: 'LITERATURE', viewCount: id * 10, likeCount: id, commentCount: 0, favoriteCount: 0,
+    createdAt: '2026-05-10T08:30:00', authorNickname: `作者 ${id}`, authorAvatar: null,
+    tags: ['短篇'], preview: { kind: 'LITERATURE', wordCount: 12000, readingMinutes: 40 }
+  }
+}
 
 describe('LiteraturePage', () => {
-  beforeEach(() => resetNuxtImportMocks())
-
-  it('renders localized header', () => {
-    const wrapper = mount(LiteraturePage, { global })
-    expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('文学')
-    expect(wrapper.get('[data-testid="page-header-description"]').text()).toContain('短篇')
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    feedState.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
+    feedState.loaded.value = true
+    feedState.loadingMore.value = false
   })
 
-  it('renders a compact bookshelf grid with around 6 books per desktop row', () => {
+  it('renders a rotating featured work with a six-item reader chart', () => {
     const wrapper = mount(LiteraturePage, { global })
-    const grid = wrapper.get('[data-testid="literature-book-grid"]')
-    expect(grid.classes()).toEqual(expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3', 'md:grid-cols-4', 'lg:grid-cols-6']))
-    expect(wrapper.findAll('[data-testid="reading-card-title"]').length).toBeGreaterThanOrEqual(6)
+    expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="literature-editorial"]').text()).toContain('热门阅读')
+    expect(wrapper.findAll('[data-testid="literature-feature-carousel"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')).toHaveLength(6)
+    expect(wrapper.find('[data-testid="literature-reading-track"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
-  it('does not render the generic channel tabs in the bookshelf page', () => {
+  it('renders the latest feed in the responsive literature grid', () => {
     const wrapper = mount(LiteraturePage, { global })
-    expect(wrapper.html().toLowerCase()).not.toContain('channeltabs')
+    expect(wrapper.get('[data-testid="literature-book-grid"]').classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3'])
+    )
+    expect(wrapper.findAll('[data-testid="literature-book-card-title"]')).toHaveLength(8)
+    wrapper.unmount()
+  })
+
+  it('renders empty state for an empty backend feed', () => {
+    feedState.items.value = []
+    const wrapper = mount(LiteraturePage, { global })
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="literature-book-grid"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -3,11 +3,11 @@
  *
  * 后端契约：
  *   POST /api/auth/login    body: { account, password }                   -> Result<LoginResponse>
- *   POST /api/auth/register body: { username, email, password }           -> Result<User>
- *   LoginResponse: { token, id, username, nickname, avatar }
+ *   POST /api/auth/register body: { username, email, password }           -> Result<LoginResponse>
+ *   LoginResponse: { id, username, nickname, avatar }
  *
- * 注册接口直接返回 User（不返回 token），所以注册成功后我们再调一次登录拿 token，
- * 让 UX 与之前的 mock 一致：注册即登录。
+ * 长期 JWT 只由后端写入 HttpOnly cookie，不进入浏览器可见 JSON。
+ * 注册接口返回安全的用户摘要；注册成功后再调用登录，以维持“注册即登录”的 UX。
  *
  * 数据传输与错误处理统一走 [services/http](../http.ts)：fetcher 注入、buildOptions、unwrap。
  * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
@@ -53,12 +53,10 @@ export interface PasswordResetRequestDTO {
 }
 
 export interface AuthSessionDTO {
-  token: string
   user: AuthUserDTO
 }
 
 interface LoginResponseDTO {
-  token: string | null
   id: number | null
   username: string | null
   nickname: string | null
@@ -83,12 +81,8 @@ export interface AuthServiceOptions {
 const DEFAULT_AVATAR_GRADIENT = 'from-blue-200 to-amber-100'
 
 function mapLoginResponse(res: LoginResponseDTO, fallbackEmail = ''): AuthSessionDTO {
-  if (!res.token) {
-    throw new Error('登录失败：服务端未返回 token')
-  }
   const nickname = (res.nickname && res.nickname.trim()) || (res.username && res.username.trim()) || '用户'
   return {
-    token: res.token,
     user: {
       id: res.id != null ? String(res.id) : '',
       username: res.username ?? '',
@@ -121,10 +115,10 @@ export async function registerAccount(payload: RegisterRequestDTO, options: Auth
     password: payload.password
   }
   await unwrap(
-    fetcher<BackendUserDTO>('/api/auth/register', buildOptions({ apiBase: options.apiBase, method: 'POST', body: registerBody })),
+    fetcher<LoginResponseDTO>('/api/auth/register', buildOptions({ apiBase: options.apiBase, method: 'POST', body: registerBody })),
     '注册失败'
   )
-  // 注册成功后立刻用账号 + 密码登录，拿到真实 token
+  // 注册成功后立刻登录；长期凭据由后端写入 HttpOnly cookie。
   return loginWithPassword({ account: payload.email || payload.nickname, password: payload.password }, options)
 }
 

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [
@@ -22,8 +22,41 @@ export default defineConfig({
     }
   },
   test: {
+    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
     environment: 'happy-dom',
+    environmentOptions: {
+      happyDOM: {
+        settings: {
+          navigation: {
+            disableMainFrameNavigation: true,
+            disableChildFrameNavigation: true,
+            disableChildPageNavigation: true,
+            disableFallbackToSetURL: true
+          }
+        }
+      }
+    },
     globals: true,
-    setupFiles: ['./tests/setup.ts']
+    setupFiles: ['./tests/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary', 'html', 'lcov'],
+      reportsDirectory: './coverage',
+      include: ['app/**/*.{ts,vue}'],
+      exclude: [
+        'app/**/*.d.ts',
+        'app/app.vue',
+        'app/error.vue',
+        'app/layouts/**',
+        'app/pages/**'
+      ],
+      thresholds: {
+        // Full-source baseline (not only files touched by tests). Raise monotonically as legacy views gain tests.
+        statements: 60,
+        branches: 55,
+        functions: 60,
+        lines: 65
+      }
+    }
   }
 })

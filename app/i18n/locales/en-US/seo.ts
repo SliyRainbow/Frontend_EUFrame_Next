@@ -28,6 +28,14 @@ export default {
       title: 'Music',
       description: 'Friendship is the universe’s most harmonious song. Original MLP fan music — electronic remixes of the show, symphonic epics for beloved characters, soul-touching originals. Put on your headphones and feel the harmony.'
     },
+    musicPopular: {
+      title: 'Popular Music',
+      description: 'Browse the MLP fan music and popular releases getting the most community attention.'
+    },
+    musicLatest: {
+      title: 'Latest Music',
+      description: 'Discover newly published MLP fan music, fresh tracks, and recent releases.'
+    },
     games: {
       title: 'Games',
       description: 'Step hoof-first into Equestria. Fan-made MLP games from Brony developers worldwide give imagination a new interactive form, letting you live the adventures you’ve always dreamed of.'

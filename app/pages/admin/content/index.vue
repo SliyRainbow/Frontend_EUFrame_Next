@@ -17,7 +17,7 @@ import { useAdminContent } from '../../../composables/admin/useAdminContent'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
-import { ADMIN_CONTENT_STATUS, type AdminContentStatus, type AdminResource } from '../../../services/admin/content'
+import { ADMIN_CONTENT_STATUS, type AdminContentStatus, type AdminContentItem } from '../../../services/admin/content'
 
 definePageMeta({
   layout: 'admin',
@@ -84,7 +84,7 @@ function formatDate(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-function rowKey(row: AdminResource): number {
+function rowKey(row: AdminContentItem): number {
   return row.id
 }
 
@@ -125,7 +125,7 @@ async function onPageChange(p: number) {
   }
 }
 
-async function approve(row: AdminResource) {
+async function approve(row: AdminContentItem) {
   if (!confirm(t('admin.content.review.confirmApprove'))) return
   reviewBusyId.value = row.id
   try {
@@ -138,7 +138,7 @@ async function approve(row: AdminResource) {
   }
 }
 
-function openReject(row: AdminResource) {
+function openReject(row: AdminContentItem) {
   rejectingId.value = row.id
   rejectReason.value = ''
 }
@@ -219,40 +219,40 @@ onMounted(() => {
     >
       <template #cell-title="{ row }">
         <span class="line-clamp-2 font-semibold text-slate-800 dark:text-slate-100">
-          {{ (row as AdminResource).title || '—' }}
+          {{ (row as AdminContentItem).title || '—' }}
         </span>
       </template>
       <template #cell-type="{ row }">
-        <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ (row as AdminResource).type || '—' }}</span>
+        <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ (row as AdminContentItem).type || '—' }}</span>
       </template>
       <template #cell-author="{ row }">
-        <span class="font-mono text-xs text-slate-500 dark:text-slate-400">#{{ (row as AdminResource).authorId ?? '—' }}</span>
+        <span class="font-mono text-xs text-slate-500 dark:text-slate-400">#{{ (row as AdminContentItem).authorId ?? '—' }}</span>
       </template>
       <template #cell-status="{ row }">
-        <span :class="['inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold', statusBadgeClass((row as AdminResource).status)]">
-          {{ t(`admin.content.filters.${statusKey((row as AdminResource).status)}`) }}
+        <span :class="['inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold', statusBadgeClass((row as AdminContentItem).status)]">
+          {{ t(`admin.content.filters.${statusKey((row as AdminContentItem).status)}`) }}
         </span>
       </template>
       <template #cell-createdAt="{ row }">
-        {{ formatDate((row as AdminResource).createdAt) }}
+        {{ formatDate((row as AdminContentItem).createdAt) }}
       </template>
       <template #cell-actions="{ row }">
         <div class="inline-flex items-center justify-end gap-1.5">
           <button
-            v-if="(row as AdminResource).status !== ADMIN_CONTENT_STATUS.PUBLISHED"
+            v-if="(row as AdminContentItem).status !== ADMIN_CONTENT_STATUS.PUBLISHED"
             type="button"
             class="inline-flex h-7 items-center rounded-md bg-emerald-600 px-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-            :disabled="reviewBusyId === (row as AdminResource).id"
-            @click="approve(row as AdminResource)"
+            :disabled="reviewBusyId === (row as AdminContentItem).id"
+            @click="approve(row as AdminContentItem)"
           >
             {{ t('admin.content.review.approve') }}
           </button>
           <button
-            v-if="(row as AdminResource).status !== ADMIN_CONTENT_STATUS.REJECTED"
+            v-if="(row as AdminContentItem).status !== ADMIN_CONTENT_STATUS.REJECTED"
             type="button"
             class="inline-flex h-7 items-center rounded-md border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/30"
-            :disabled="reviewBusyId === (row as AdminResource).id"
-            @click="openReject(row as AdminResource)"
+            :disabled="reviewBusyId === (row as AdminContentItem).id"
+            @click="openReject(row as AdminContentItem)"
           >
             {{ t('admin.content.review.reject') }}
           </button>

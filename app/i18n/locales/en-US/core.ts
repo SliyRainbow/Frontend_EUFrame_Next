@@ -99,8 +99,11 @@ export default {
       qq: 'QQ',
       wechat: 'WeChat',
       weibo: 'Weibo',
-      github: 'GitHub'
+      github: 'GitHub',
+      unavailable: '{brand} (unavailable)'
     },
+    registrationClosed: 'Registration is currently closed',
+    qqBind: { title: 'Bind QQ to an existing account', subtitle: 'QQ login does not create accounts. Verify an existing account to continue.', account: 'Username or email', password: 'Password', submit: 'Bind and sign in', submitting: 'Binding...', expired: 'The binding ticket is invalid or expired. Restart QQ login.' },
     terms: {
       prefix: 'By signing in, you agree to the',
       userAgreement: 'User Agreement',

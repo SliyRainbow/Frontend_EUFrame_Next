@@ -1,16 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
 import AuthorProfileCard from '../../../app/components/content/detail/AuthorProfileCard.vue'
-import RecommendationList from '../../../app/components/content/detail/RecommendationList.vue'
+import ContentRecommendationList from '../../../app/components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
 import VideoEpisodeList from '../../../app/components/content/detail/VideoEpisodeList.vue'
-import ResourceActionRail from '../../../app/components/content/common/ResourceActionRail.vue'
+import ArticleActionRail from '../../../app/components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../../app/components/content/detail/AuthorCompactBar.vue'
 import VideoEpisodeScroller from '../../../app/components/content/detail/VideoEpisodeScroller.vue'
 
 const global = {
   stubs: {
-    UIcon: { props: ['name'], template: '<span :name="name" />' }
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
   }
 }
 
@@ -81,6 +82,27 @@ describe('video detail visual density', () => {
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
     // 通过 isolation:isolate 把 artplayer 内部合成层封装住，避免溢出到外层 stacking context 压住 sidebar 弹层
     expect(wrapper.get('[data-testid="artplayer-container"]').classes()).toContain('isolate')
+  })
+
+  it('reloads the danmuku plugin when historical danmaku arrives after player initialization', async () => {
+    const wrapper = mount(VideoPlayerPanel, {
+      global,
+      props: { player, danmaku: [] }
+    })
+    await flushPromises()
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as {
+      load?: ReturnType<typeof vi.fn>
+    } | undefined
+    expect(plugin?.load).toBeTruthy()
+
+    const historical = [
+      { text: 'history danmaku', time: 12.5, color: '#00FF00', mode: 1 as const }
+    ]
+    await wrapper.setProps({ danmaku: historical })
+    await flushPromises()
+
+    expect(plugin!.load).toHaveBeenCalledWith(historical)
   })
 
   it('shows the live watching count from the watching prop instead of danmaku count', () => {
@@ -265,9 +287,9 @@ describe('video detail visual density', () => {
   })
 
   it('pins mobile video actions above the app footer and recenters them on desktop', () => {
-    const wrapper = mount(ResourceActionRail, { global, props: { actions } })
+    const wrapper = mount(ArticleActionRail, { global, props: { actions } })
 
-    expect(wrapper.get('[data-testid="resource-action-rail"]').classes()).toEqual(
+    expect(wrapper.get('[data-testid="article-action-rail"]').classes()).toEqual(
       expect.arrayContaining(['fixed', 'inset-x-4', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:translate-x-3'])
     )
     expect(wrapper.get('[data-action-key="like"]').text()).toContain('22')
@@ -275,6 +297,29 @@ describe('video detail visual density', () => {
       expect.arrayContaining(['rounded-full', 'bg-blue-600', 'px-5', 'text-white'])
     )
     expect(wrapper.get('[data-action-key="download"]').text()).toContain('下载')
+  })
+
+  it('does not emit disabled or busy actions and exposes toggle aria state', async () => {
+    const wrapper = mount(ArticleActionRail, {
+      global,
+      props: {
+        actions: [
+          { key: 'like', label: '点赞', icon: 'i-lucide-thumbs-up', count: '2', toggle: true },
+          { key: 'share', label: '分享', icon: 'i-lucide-share-2' }
+        ],
+        activeKeys: ['like'],
+        busyKeys: ['like'],
+        disabledKeys: ['share']
+      }
+    })
+    const like = wrapper.get('[data-action-key="like"]')
+    const share = wrapper.get('[data-action-key="share"]')
+    expect(like.attributes()).toMatchObject({ 'aria-pressed': 'true', 'aria-busy': 'true', 'aria-disabled': 'true', disabled: '' })
+    expect(share.attributes('aria-pressed')).toBeUndefined()
+    expect(share.attributes('aria-disabled')).toBe('true')
+    await like.trigger('click')
+    await share.trigger('click')
+    expect(wrapper.emitted('action')).toBeUndefined()
   })
 
   it('uses a compact author row for mobile video detail flow', () => {
@@ -306,33 +351,35 @@ describe('video detail visual density', () => {
     expect(wrapper.emitted('direct-message')).toHaveLength(1)
   })
 
-  it('swaps follow/message for compose/user-center on the desktop author profile when viewer is the author', async () => {
+  it('shows a disabled compose placeholder and user-center action on the desktop author profile', async () => {
     const wrapper = mount(AuthorProfileCard, { global, props: { author, isSelf: true } })
     expect(wrapper.find('[data-testid="author-profile-follow"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="author-profile-message"]').exists()).toBe(false)
     const compose = wrapper.get('[data-testid="author-profile-compose"]')
     const userCenter = wrapper.get('[data-testid="author-profile-user-center"]')
     expect(compose.text()).toContain('发布文章')
+    expect(compose.attributes('disabled')).toBeDefined()
+    expect(compose.attributes('aria-disabled')).toBe('true')
     expect(userCenter.text()).toContain('用户中心')
-    await compose.trigger('click')
     await userCenter.trigger('click')
-    expect(wrapper.emitted('compose-article')).toHaveLength(1)
+    expect(wrapper.emitted('compose-article')).toBeUndefined()
     expect(wrapper.emitted('view-user-center')).toHaveLength(1)
     expect(wrapper.emitted('follow-toggle')).toBeUndefined()
     expect(wrapper.emitted('direct-message')).toBeUndefined()
   })
 
-  it('swaps follow/message for compose/user-center on the compact bar when viewer is the author', async () => {
+  it('shows a disabled compose placeholder and user-center action on the compact bar', async () => {
     const wrapper = mount(AuthorCompactBar, { global, props: { author, isSelf: true } })
     expect(wrapper.find('[data-testid="author-compact-follow"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="author-compact-message"]').exists()).toBe(false)
     const compose = wrapper.get('[data-testid="author-compact-compose"]')
     const userCenter = wrapper.get('[data-testid="author-compact-user-center"]')
     expect(compose.text()).toContain('发布文章')
+    expect(compose.attributes('disabled')).toBeDefined()
+    expect(compose.attributes('aria-disabled')).toBe('true')
     expect(userCenter.attributes('aria-label')).toBe('用户中心')
-    await compose.trigger('click')
     await userCenter.trigger('click')
-    expect(wrapper.emitted('compose-article')).toHaveLength(1)
+    expect(wrapper.emitted('compose-article')).toBeUndefined()
     expect(wrapper.emitted('view-user-center')).toHaveLength(1)
     expect(wrapper.emitted('follow-toggle')).toBeUndefined()
     expect(wrapper.emitted('direct-message')).toBeUndefined()
@@ -360,10 +407,10 @@ describe('video detail visual density', () => {
         episodes: [{ id: 'ep-1', title: '头的画法', duration: '12:45', active: true }]
       }
     })
-    const recommendations = mount(RecommendationList, {
+    const recommendations = mount(ContentRecommendationList, {
       global,
       props: {
-        items: [{ id: 'rec-1', title: '推荐视频', uploader: '用户', views: '135 浏览', duration: '03:30', coverUrl: '/cover.svg' }]
+        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', subtitle: '用户', views: '135', duration: '03:30', coverUrl: '/cover.svg' }]
       }
     })
     const comments = mount(CommentPanel, {
@@ -378,10 +425,52 @@ describe('video detail visual density', () => {
     expect(authorCard.get('[data-testid="author-avatar-image"]').classes()).toContain('size-24')
     expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
     expect(episodes.get('[data-testid="video-episode-item"]').classes()).toEqual(expect.arrayContaining(['py-2.5', 'text-sm']))
-    expect(recommendations.get('[data-testid="recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(recommendations.get('[data-testid="content-recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
     expect(recommendations.get('[data-testid="recommendation-cover-image"]').classes()).toContain('object-cover')
     expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-6']))
     expect(comments.get('[data-testid="comment-avatar-image"]').classes()).toContain('size-11')
+  })
+})
+
+describe('comment creation policy', () => {
+  it('shows an explicit closed status and keeps creation controls unavailable', async () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', likes: 0 }],
+        allowCreation: false
+      }
+    })
+
+    expect(wrapper.get('[data-testid="comment-closed-status"]').attributes('role')).toBe('status')
+    expect(wrapper.get('[data-testid="comment-input"]').attributes('readonly')).toBeDefined()
+    expect(wrapper.get('[data-testid="comment-submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="comment-reply-button"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="comment-input"]').trigger('click')
+    expect(wrapper.emitted('comment-submit')).toBeUndefined()
+  })
+})
+
+describe('video detail avatar normalization', () => {
+  it('upgrades trusted QQ comment avatars and rejects generic HTTP avatars', () => {
+    const trusted = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{ id: 'comment-1', author: '用户', avatarUrl: 'http://q4.qlogo.cn/g?b=qq&nk=1&s=100', content: '内容', postedAt: '今天', likes: 0 }]
+      }
+    })
+    expect(trusted.get('[data-testid="comment-avatar-image"]').attributes('src'))
+      .toBe('https://q4.qlogo.cn/g?b=qq&nk=1&s=100')
+
+    const rejected = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{ id: 'comment-2', author: '用户', avatarUrl: 'http://images.example.com/a.png', content: '内容', postedAt: '今天', likes: 0 }]
+      }
+    })
+    expect(rejected.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
+    expect(rejected.get('[data-testid="comment-avatar-fallback"]').exists()).toBe(true)
   })
 })
 
@@ -429,11 +518,54 @@ describe('video detail media fallbacks', () => {
     )
   })
 
-  it('shows subtle placeholders when recommendation and comment images are missing', () => {
-    const recommendations = mount(RecommendationList, {
+  it('builds encoded internal routes from the trusted recommendation type and id', () => {
+    const recommendations = mount(ContentRecommendationList, {
+      global: {
+        stubs: {
+          ...global.stubs,
+          NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+        }
+      },
+      props: {
+        items: [
+          { id: 'video / item', type: 'VIDEO', title: '推荐视频', coverUrl: '', subtitle: '用户', duration: '', views: '12' },
+          { id: 'music / item', type: 'MUSIC', title: '推荐音乐', coverUrl: '', subtitle: '音乐人', duration: '', views: '9' }
+        ]
+      }
+    })
+
+    expect(recommendations.findAll('a').map(link => link.attributes('href'))).toEqual([
+      '/video/video%20%2F%20item',
+      '/music/music%20%2F%20item'
+    ])
+    const covers = recommendations.findAll('[data-testid="recommendation-cover"]')
+    expect(covers).toHaveLength(2)
+    expect(covers.every(cover => cover.classes().includes('aspect-video'))).toBe(true)
+    expect(covers.every(cover => !cover.classes().includes('aspect-square'))).toBe(true)
+    expect(recommendations.findAll('[data-testid="content-recommendation-card"]')
+      .every(card => card.classes().includes('flex'))).toBe(true)
+    expect(recommendations.findAll('h3').every(title => title.classes().includes('line-clamp-2'))).toBe(true)
+  })
+
+  it('keeps horizontal recommendations in the same left-image layout', () => {
+    const recommendations = mount(ContentRecommendationList, {
       global,
       props: {
-        items: [{ id: 'rec-1', title: '推荐视频', uploader: '用户', views: '135 浏览', duration: '03:30', coverUrl: '' }]
+        layout: 'horizontal',
+        items: [{ id: 'music-1', type: 'MUSIC', title: '推荐音乐', coverUrl: '/music.jpg', subtitle: '音乐人', duration: '03:30', views: '9' }]
+      }
+    })
+    const card = recommendations.get('[data-testid="content-recommendation-card"]')
+    expect(card.classes()).toEqual(expect.arrayContaining(['flex', 'w-[17rem]', 'shrink-0', 'sm:w-[20rem]']))
+    expect(recommendations.get('[data-testid="recommendation-cover"]').classes()).toEqual(expect.arrayContaining(['aspect-video', 'w-24', 'sm:w-28']))
+    expect(recommendations.get('h3').classes()).toContain('line-clamp-2')
+  })
+
+  it('shows subtle placeholders when recommendation and comment images are missing', () => {
+    const recommendations = mount(ContentRecommendationList, {
+      global,
+      props: {
+        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', subtitle: '用户', views: '135', duration: '03:30', coverUrl: '' }]
       }
     })
     const comments = mount(CommentPanel, {
@@ -447,5 +579,81 @@ describe('video detail media fallbacks', () => {
     expect(recommendations.get('[data-testid="recommendation-cover-fallback"]').classes()).toContain('bg-slate-100')
     expect(comments.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
     expect(comments.get('[data-testid="comment-avatar-fallback"]').classes()).toContain('bg-slate-100')
+  })
+})
+describe('comment deep links', () => {
+  it('scrolls to and highlights a targeted reply', async () => {
+    const scrollIntoView = vi.fn()
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView
+    })
+
+    try {
+      const wrapper = mount(CommentPanel, {
+        attachTo: document.body,
+        global,
+        props: {
+          comments: [{
+            id: 'comment-1',
+            userId: 'user-1',
+            author: '用户',
+            avatarUrl: '',
+            content: '根评论',
+            postedAt: '今天',
+            likes: 0,
+            children: [{
+              id: 'comment-2',
+              userId: 'user-2',
+              author: '回复者',
+              avatarUrl: '',
+              content: '目标回复',
+              postedAt: '今天',
+              likes: 0
+            }]
+          }],
+          targetCommentId: 'comment-2'
+        }
+      })
+      await flushPromises()
+
+      const target = wrapper.get('[data-comment-id="comment-2"]')
+      expect(target.attributes('id')).toBe('comment-comment-2')
+      expect(target.classes()).toContain('comment-target-highlight')
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+      wrapper.unmount()
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original)
+      else delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('requests subsequent pages while the targeted comment is not loaded', async () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [{
+          id: 'comment-1',
+          userId: 'user-1',
+          author: '用户',
+          avatarUrl: '',
+          content: '当前页评论',
+          postedAt: '今天',
+          likes: 0
+        }],
+        targetCommentId: 'comment-99',
+        hasMore: true
+      }
+    })
+    await flushPromises()
+
+    const requestCount = wrapper.emitted('load-more')?.length ?? 0
+    expect(requestCount).toBeGreaterThan(0)
+
+    await wrapper.setProps({ loadingMore: true })
+    await wrapper.setProps({ loadingMore: false })
+    await flushPromises()
+    expect(wrapper.emitted('load-more')?.length).toBe(requestCount)
   })
 })

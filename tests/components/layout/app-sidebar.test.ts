@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n } from '#imports'
+import { resetNuxtImportMocks, useColorMode, useI18n, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
 import { adminNavigationGroups } from '../../../app/config/admin-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
@@ -34,7 +34,9 @@ describe('AppSidebar', () => {
       global
     })
 
-    expect(wrapper.text()).toContain('EUFrameNext')
+    expect(wrapper.text()).toContain('EUFrame')
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('overflow-hidden')
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).not.toContain('lg:overflow-visible')
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4']))
     expect(wrapper.get('[data-testid="sidebar-logo"]').classes()).toContain('size-9')
     expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'text-lg']))
@@ -54,6 +56,19 @@ describe('AppSidebar', () => {
     }
   })
 
+  it('renders branding from normalized public settings', () => {
+    useState<unknown>('site-settings').value = {
+      site: { siteName: 'Configured Brand', logoUrl: '/configured-logo.png' }
+    }
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false },
+      global
+    })
+
+    expect(wrapper.get('[data-testid="sidebar-brand-name"]').text()).toBe('Configured Brand')
+    expect(wrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('/configured-logo.png')
+  })
+
   it('hides labels and keeps accessible names when collapsed', () => {
     const wrapper = mount(AppSidebar, {
       props: {
@@ -63,6 +78,7 @@ describe('AppSidebar', () => {
     })
 
     expect(wrapper.get('[data-testid="app-sidebar"]').attributes('data-collapsed')).toBe('true')
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-50', 'overflow-hidden', 'lg:overflow-visible']))
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-1', 'px-2']))
     expect(wrapper.get('[data-testid="sidebar-logo"]').classes()).toContain('size-8')
     expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['ml-0', 'size-7']))
@@ -158,54 +174,20 @@ describe('AppSidebar', () => {
     expect(colorMode.preference).toBe('light')
   })
 
-  it('renders "system config" as a collapsed submenu and toggles its children', async () => {
+  it('renders the approved admin groups as direct links', () => {
     const wrapper = mount(AppSidebar, {
       props: { collapsed: false, groups: adminNavigationGroups },
       global
     })
 
-    const parent = wrapper.get('[data-nav-key="admin-system-config"]')
-    // 父项是可切换的折叠头（button），而非直达链接。
-    expect(parent.element.tagName).toBe('BUTTON')
-    expect(parent.attributes('aria-expanded')).toBe('false')
-
-    const submenu = wrapper.get('[data-nav-submenu="admin-system-config"]')
-    // v-show 折叠：内联 display:none。
-    expect(submenu.attributes('style')).toContain('display: none')
-    // 子项数量 = 设置分组数（schema 派生）。
-    expect(submenu.findAll('[data-nav-key^="admin-system-"]').length).toBe(9)
-    expect(wrapper.text()).toContain('站点基础')
-
-    await parent.trigger('click')
-    expect(parent.attributes('aria-expanded')).toBe('true')
-    expect(submenu.attributes('style') ?? '').not.toContain('display: none')
-    expect(wrapper.get('[data-nav-key="admin-system-site_basic"]').attributes('href')).toBe('/admin/system/site_basic')
+    expect(wrapper.get('[data-nav-key="admin-setting-site-basics"]').element.tagName).toBe('A')
+    expect(wrapper.get('[data-nav-key="admin-setting-site-basics"]').attributes('href')).toBe('/admin/system/site-basics')
+    expect(wrapper.get('[data-nav-key="admin-setting-announcement"]').attributes('href')).toBe('/admin/system/announcement')
+    expect(wrapper.get('[data-nav-key="admin-setting-third-party-login"]').attributes('href')).toBe('/admin/system/third-party-login')
+    expect(wrapper.get('[data-nav-key="admin-setting-maintenance"]').attributes('href')).toBe('/admin/system/maintenance')
+    expect(wrapper.find('[data-nav-submenu]').exists()).toBe(false)
   })
 
-  it('auto-expands the submenu when the route is on a settings sub-page', () => {
-    setMockRoute({ path: '/admin/system/mail_config' })
-    const wrapper = mount(AppSidebar, {
-      props: { collapsed: false, groups: adminNavigationGroups },
-      global
-    })
-
-    expect(wrapper.get('[data-nav-key="admin-system-config"]').attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('[data-nav-submenu="admin-system-config"]').attributes('style') ?? '').not.toContain('display: none')
-  })
-
-  it('degrades the submenu parent to a direct icon link when the sidebar is collapsed', () => {
-    const wrapper = mount(AppSidebar, {
-      props: { collapsed: true, groups: adminNavigationGroups },
-      global
-    })
-
-    const parent = wrapper.get('[data-nav-key="admin-system-config"]')
-    expect(parent.element.tagName).toBe('A')
-    expect(parent.attributes('href')).toBe('/admin/system')
-    // 折叠态不展开子项。
-    expect(wrapper.find('[data-nav-submenu="admin-system-config"]').exists()).toBe(false)
-    expect(wrapper.find('[data-nav-key="admin-system-site_basic"]').exists()).toBe(false)
-  })
 })
 
 describe('UserMenu', () => {
@@ -213,6 +195,95 @@ describe('UserMenu', () => {
     resetNuxtImportMocks()
     useAuthDialog().closeAuthDialog()
     useAuthSession().logout()
+  })
+
+  it('positions the panel for expanded and collapsed layouts', async () => {
+    const wrapper = mount(UserMenu, {
+      props: {
+        collapsed: false,
+        locale: 'zh-CN',
+        theme: 'light'
+      },
+      global
+    })
+
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['bottom-16', 'left-3', 'z-[70]', 'w-60']))
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).not.toContain('left-full')
+
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await wrapper.setProps({ collapsed: true })
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-full', 'ml-2', 'z-[70]', 'w-60']))
+  })
+
+  it('exposes panel state and closes on Escape while restoring trigger focus', async () => {
+    const wrapper = mount(UserMenu, {
+      attachTo: document.body,
+      props: {
+        collapsed: false,
+        locale: 'zh-CN',
+        theme: 'light'
+      },
+      global
+    })
+    const trigger = wrapper.get('[data-testid="user-menu-trigger"]')
+
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await trigger.trigger('click')
+
+    const panel = wrapper.get('[data-testid="user-menu-panel"]')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(trigger.attributes('aria-controls')).toBe(panel.attributes('id'))
+
+    panel.element.querySelector('button')?.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="user-menu-panel"]').exists()).toBe(false)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
+    wrapper.unmount()
+  })
+
+  it('keeps inside interactions open and closes on outside pointerdown', async () => {
+    const wrapper = mount(UserMenu, {
+      attachTo: document.body,
+      props: {
+        collapsed: false,
+        locale: 'zh-CN',
+        theme: 'light'
+      },
+      global
+    })
+
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    wrapper.get('[data-testid="user-menu-panel"]').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="user-menu-panel"]').exists()).toBe(true)
+
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="user-menu-panel"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('closes safely when collapsed changes', async () => {
+    const wrapper = mount(UserMenu, {
+      props: {
+        collapsed: false,
+        locale: 'zh-CN',
+        theme: 'light'
+      },
+      global
+    })
+
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await wrapper.setProps({ collapsed: true })
+
+    expect(wrapper.find('[data-testid="user-menu-panel"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-menu-trigger"]').attributes('aria-expanded')).toBe('false')
   })
 
   it('opens account menu and emits locale and theme changes', async () => {

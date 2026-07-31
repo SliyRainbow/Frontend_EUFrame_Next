@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
 import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../services/admin/dashboard'
+import { toErrorMessage } from '../../utils/error-message'
 
 export function useAdminDashboard() {
   const config = useRuntimeConfig()
@@ -12,7 +13,7 @@ export function useAdminDashboard() {
 
   const stats = useState<AdminDashboardStats | null>('admin-dashboard-stats', () => null)
   const pending = useState<boolean>('admin-dashboard-pending', () => false)
-  const error = useState<unknown>('admin-dashboard-error', () => null)
+  const error = useState<string | null>('admin-dashboard-error', () => null)
 
   async function load() {
     pending.value = true
@@ -20,7 +21,7 @@ export function useAdminDashboard() {
     try {
       stats.value = await fetchAdminDashboardStats({ apiBase })
     } catch (err) {
-      error.value = err
+      error.value = toErrorMessage(err, '仪表盘加载失败')
       throw err
     } finally {
       pending.value = false

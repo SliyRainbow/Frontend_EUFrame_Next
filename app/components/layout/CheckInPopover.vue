@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
@@ -10,20 +10,8 @@ import SignInCalendar from '../shared/SignInCalendar.vue'
 const { t, tm } = useI18n()
 const { isAuthenticated } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
-const { calendar, pending, signIn, loadCalendar, clearCalendar } = useCheckIn()
+const { calendar, pending, signIn, ensureReady } = useCheckIn()
 const feedback = useFeedback()
-
-watch(
-  isAuthenticated,
-  (authed) => {
-    if (authed) {
-      void loadCalendar()
-    } else {
-      clearCalendar()
-    }
-  },
-  { immediate: true }
-)
 
 const open = ref(false)
 let closeTimer: ReturnType<typeof setTimeout> | undefined
@@ -76,6 +64,8 @@ const buttonLabel = computed(() => {
         exp: data.nextRewardExp
       })
     }
+    default:
+      return t('checkIn.signInButton')
   }
 })
 
@@ -86,6 +76,7 @@ const buttonDisabled = computed(() => {
 function openCalendar() {
   if (closeTimer) clearTimeout(closeTimer)
   open.value = true
+  if (isAuthenticated.value) void ensureReady()
 }
 
 function scheduleCloseCalendar() {

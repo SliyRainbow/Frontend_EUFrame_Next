@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../components/content/common/PageHeader.vue'
 import MasonryGrid from '../components/content/common/MasonryGrid.vue'
 import GalleryCard from '../components/content/cards/GalleryCard.vue'
 import GalleryCardSkeleton from '../components/content/skeletons/GalleryCardSkeleton.vue'
 import EmptyState from '../components/content/common/EmptyState.vue'
 import InfiniteScrollSentinel from '../components/content/common/InfiniteScrollSentinel.vue'
-import { useResourceFeed } from '../composables/content/useResourceFeed'
+import { useContentFeed } from '../composables/content/useContentFeed'
+import { useFeedRevalidation } from '../composables/content/useFeedRevalidation'
 import { useSeo } from '../composables/ui/useSeo'
-import { mapResourceToGalleryCard } from '../services/content/resource-feed-mappers'
+import { mapContentToGalleryCard } from '../features/content/presentation/content-feed-mappers'
 import type { GalleryCardData } from '../types/content'
 
 // DeviantArt 风格：
@@ -17,7 +17,7 @@ import type { GalleryCardData } from '../types/content'
 //   - 主体直接进瀑布流，没有"hero / 今日排行 / 编辑荐读"段
 //   - 卡片是 chromeless tile（GalleryCard.vue 里实现），靠 hover 浮层揭示元数据
 //
-// genre 池的来源：后端 ResourceFeedRequest 不支持 tag filter，
+// genre 池的来源：后端 ContentFeedRequest 不支持 tag filter，
 // 所以 genre 条从已加载 items 的 tags 聚合 top-N 频次而来；
 // 选中某 genre 时只在已加载集合上过滤——后端无该接口，不假装做服务端筛选。
 type FeedSkeletonItem = { id: string; __skeleton: true; ratio: '16:9' | '1:1' | '4:5' }
@@ -29,20 +29,21 @@ function isSkeletonItem(item: ListItem): item is FeedSkeletonItem {
 const { t } = useI18n()
 const config = useRuntimeConfig()
 
-const feed = useResourceFeed({
+const feed = useContentFeed({
   type: 'gallery',
   sort: 'latest',
   size: 20,
   apiBase: config.public.apiBase,
   cacheKey: 'gallery-feed:latest'
 })
+useFeedRevalidation(feed)
 
 useSeo({
   title: () => t('seo.gallery.title'),
   description: () => t('seo.gallery.description')
 })
 
-const items = computed(() => feed.items.value.map(mapResourceToGalleryCard))
+const items = computed(() => feed.items.value.map(mapContentToGalleryCard))
 
 // genre 胶囊条数据：从所有已加载 items 的 tags 聚合频次，取 top 8。
 // 不足 3 种类型时整段隐藏（1-2 个胶囊不像"分类条"，反而像孤立标签）。
@@ -94,12 +95,6 @@ const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
 
 <template>
   <div>
-    <PageHeader
-      icon="i-lucide-image"
-      :title="t('pages.gallery.title')"
-      :description="t('pages.gallery.description')"
-    />
-
     <template v-if="showSkeleton">
       <div class="ef-shimmer mt-3 h-8 w-full rounded-full" />
       <section

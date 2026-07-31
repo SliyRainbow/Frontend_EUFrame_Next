@@ -54,7 +54,7 @@ describe('navigationGroups', () => {
   })
 })
 
-describe('layout locale resources', () => {
+describe('layout locale contents', () => {
   it('contains required layout messages in zh-CN and en-US', () => {
     const keys = [
       'app.name',

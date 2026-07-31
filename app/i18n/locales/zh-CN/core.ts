@@ -100,8 +100,11 @@ export default {
       qq: 'QQ',
       wechat: '微信',
       weibo: '微博',
-      github: 'GitHub'
+      github: 'GitHub',
+      unavailable: '{brand}（暂不可用）'
     },
+    registrationClosed: '当前已关闭新用户注册',
+    qqBind: { title: '绑定 QQ 到已有账号', subtitle: 'QQ 登录不会自动创建账号，请验证已有账号后继续。', account: '用户名或邮箱', password: '密码', submit: '绑定并登录', submitting: '绑定中...', expired: '绑定凭证无效或已过期，请重新发起 QQ 登录。' },
     terms: {
       prefix: '登录即表示您已阅读并同意',
       userAgreement: '用户协议',

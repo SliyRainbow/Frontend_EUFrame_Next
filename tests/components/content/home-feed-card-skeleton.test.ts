@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils'
 import HomeFeedCardSkeleton from '../../../app/components/content/skeletons/HomeFeedCardSkeleton.vue'
+import LiteratureBookCardSkeleton from '../../../app/components/content/skeletons/LiteratureBookCardSkeleton.vue'
+import GalleryCardSkeleton from '../../../app/components/content/skeletons/GalleryCardSkeleton.vue'
 
 const global = {
   stubs: {
@@ -8,16 +10,18 @@ const global = {
 }
 
 describe('HomeFeedCardSkeleton', () => {
-  it('rotates between video / reading / visual variants by index % 3', () => {
+  it('uses the curated video / literature / gallery variant pattern', () => {
     const wrapperA = mount(HomeFeedCardSkeleton, { props: { index: 0 }, global })
     expect(wrapperA.find('[data-testid="video-card-skeleton"]').exists()).toBe(true)
 
     const wrapperB = mount(HomeFeedCardSkeleton, { props: { index: 1 }, global })
-    expect(wrapperB.find('[data-testid="reading-card-skeleton"]').exists()).toBe(true)
+    expect(wrapperB.findComponent(LiteratureBookCardSkeleton).exists()).toBe(true)
 
     const wrapperC = mount(HomeFeedCardSkeleton, { props: { index: 2 }, global })
-    expect(wrapperC.find('[data-testid="video-card-skeleton"]').exists()).toBe(false)
-    expect(wrapperC.find('[data-testid="reading-card-skeleton"]').exists()).toBe(false)
+    expect(wrapperC.findComponent(GalleryCardSkeleton).exists()).toBe(true)
+
+    const wrapperD = mount(HomeFeedCardSkeleton, { props: { index: 3 }, global })
+    expect(wrapperD.findComponent(GalleryCardSkeleton).exists()).toBe(true)
   })
 
   it('wraps each variant in a break-inside-avoid container so columns waterfall lays out', () => {

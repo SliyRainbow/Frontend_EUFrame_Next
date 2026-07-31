@@ -5,8 +5,8 @@ import InfiniteScrollSentinel from '../../app/components/content/common/Infinite
 
 const loadMore = vi.fn()
 
-vi.mock('../../app/composables/content/useResourceFeed', () => ({
-  useResourceFeed: () => ({
+vi.mock('../../app/composables/content/useContentFeed', () => ({
+  useContentFeed: () => ({
     items: ref([
       {
         id: 1,
@@ -17,12 +17,13 @@ vi.mock('../../app/composables/content/useResourceFeed', () => ({
         type: 'VIDEO',
         viewCount: 12,
         likeCount: 3,
-        price: null,
+        commentCount: 0,
+        favoriteCount: 0,
         createdAt: '2026-05-02T12:00:00',
         authorNickname: '作者',
         authorAvatar: null,
-        extraAttrs: {},
-        tags: []
+        tags: [],
+        preview: { kind: 'VIDEO', durationMs: null }
       }
     ]),
     pending: ref(false),
@@ -55,7 +56,7 @@ describe('VideoPage infinite scroll sentinel', () => {
 
     const sentinel = wrapper.get('[data-testid="video-feed-sentinel"]')
     expect(sentinel.exists()).toBe(true)
-    expect(wrapper.find('[data-testid="resource-feed-load-more"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-feed-load-more"]').exists()).toBe(false)
 
     const sentinelComponent = wrapper.findComponent(InfiniteScrollSentinel)
     sentinelComponent.vm.$emit('load-more')

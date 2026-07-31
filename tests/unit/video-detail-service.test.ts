@@ -1,4 +1,4 @@
-import { fetchVideoDetailPrototype } from '../../app/services/content/video-detail'
+import { fetchVideoDetailPrototype } from '../../app/features/content/model/video-detail'
 
 describe('video detail service prototype', () => {
   it('returns a video detail DTO shaped for the future detail API', async () => {

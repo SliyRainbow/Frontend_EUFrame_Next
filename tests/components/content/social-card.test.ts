@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import SocialCard from '../../../app/components/content/cards/SocialCard.vue'
-import type { SocialCardData } from '../../../app/mocks/sample-content'
+import type { SocialCardData } from '../../../app/types/content-cards'
 
 const stubs = { UIcon: { props: ['name'], template: '<span :name="name" />' } }
 const baseSample: SocialCardData = {

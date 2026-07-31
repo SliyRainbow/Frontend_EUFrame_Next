@@ -3,7 +3,6 @@
  * 仪表盘单个统计卡。
  *
  * Slot：默认 slot 用于自定义底部状态（如趋势 / 链接），常规场景只需传 props 即可。
- * 视觉风格沿用账号中心数据卡片的"白底 + 细边 + 大字号"模式，避免一套站点多个 KPI 卡风格。
  */
 defineProps<{
   label: string
@@ -16,7 +15,7 @@ defineProps<{
   tone?: 'blue' | 'amber' | 'emerald' | 'rose' | 'slate'
 }>()
 
-const toneToBg: Record<NonNullable<unknown>, string> = {
+const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> = {
   blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300',
   amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300',
   emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300',

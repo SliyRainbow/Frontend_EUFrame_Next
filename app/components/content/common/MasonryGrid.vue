@@ -25,6 +25,7 @@
  *   保证图片加载前后 cell 高度不变——这是 always-rebuild 模式下"老卡视觉不抖"的前提。
  */
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 
 interface CellLayout {
   top: number
@@ -47,9 +48,16 @@ const props = withDefaults(defineProps<{
   gap: 8
 })
 
+const emit = defineEmits<{
+  /** 当前实例第一次完成有效布局：有宽度、cell 已测量、容器高度已写入且 cell 已 primed。 */
+  (e: 'layout-ready'): void
+}>()
+
 const containerRef = ref<HTMLElement | null>(null)
+const cellRefs = new Map<string, HTMLElement>()
 const layout = reactive<Record<string, CellLayout>>({})
 const containerHeight = ref(0)
+const initialLayoutReady = ref(false)
 /**
  * 整体进入"无过渡"模式：容器宽度变化时翻 true，让老卡 jump 到新位置不带动画
  * （斜向滑动看起来像 bug）。jump 完成后下一帧翻回 false。
@@ -58,8 +66,10 @@ const suppressTransition = ref(false)
 
 let containerObserver: ResizeObserver | null = null
 let rafId: number | null = null
+let lastObservedWidth = 0
 let lastWidth = 0
 let lastCols = 0
+let layoutRun = 0
 
 function key(id: string | number): string { return String(id) }
 
@@ -70,8 +80,20 @@ function pickColumns(width: number): number {
   return 2
 }
 
-function getCellEl(container: HTMLElement, id: string): HTMLElement | null {
-  return container.querySelector(`[data-masonry-cell="${CSS.escape(id)}"]`)
+function setCellRef(id: string | number, el: Element | ComponentPublicInstance | null) {
+  const k = key(id)
+  if (el instanceof HTMLElement) cellRefs.set(k, el)
+  else cellRefs.delete(k)
+}
+
+function handleContainerResize() {
+  const width = containerRef.value?.clientWidth ?? 0
+  if (width === lastObservedWidth) return
+  lastObservedWidth = width
+  // ResizeObserver 可能在旧 pass 的 nextTick / rAF 阶段回调。宽度一旦确实变化，
+  // 立即让旧 pass 失效，再把新宽度合并到唯一一个待执行的布局帧。
+  layoutRun++
+  scheduleRelayout()
 }
 
 function relayout() {
@@ -79,6 +101,8 @@ function relayout() {
   if (!container) return
   const width = container.clientWidth
   if (width <= 0) return
+  lastObservedWidth = width
+  const run = ++layoutRun
   const cols = pickColumns(width)
   const colWidth = (width - props.gap * (cols - 1)) / cols
   const isResize = width !== lastWidth || cols !== lastCols
@@ -98,6 +122,8 @@ function relayout() {
     const existing = layout[k]
     if (existing) {
       existing.width = colWidth
+      // 上一轮可能在 priming 前被 items 更新打断；新 pass 需要接手把它 prime。
+      if (!existing.primed) newKeys.add(k)
     } else {
       layout[k] = { top: 0, left: 0, width: colWidth, primed: false }
       newKeys.add(k)
@@ -105,17 +131,21 @@ function relayout() {
     seenKeys.add(k)
   }
   for (const k of Object.keys(layout)) {
-    if (!seenKeys.has(k)) delete layout[k]
+    if (!seenKeys.has(k)) {
+      delete layout[k]
+      cellRefs.delete(k)
+    }
   }
 
   // Phase 2：等 Vue 把 width 刷到 DOM，再按真实 offsetHeight 全量重算所有 cell。
   // 老卡如果高度没变（aspect-ratio 占位生效），重算结果跟上次一致 → DOM 不抖。
   nextTick(() => {
-    const containerNow = containerRef.value
-    if (!containerNow) return
+    if (run !== layoutRun) return
+    if (!containerRef.value) return
 
     const heights = new Array(cols).fill(0)
     const placed = new Set<string>()
+    let allCellsMeasured = seenKeys.size > 0
     for (const item of props.items) {
       const k = key(item.id)
       // 防御重复 id：v-for 用 :key=item.id 时 DOM 上只渲染一份，但循环遍历会把
@@ -126,31 +156,57 @@ function relayout() {
         continue
       }
       const entry = layout[k]
-      if (!entry) continue
-      const el = getCellEl(containerNow, k)
-      if (!el) continue
+      const el = cellRefs.get(k)
+      if (!entry || !el) {
+        allCellsMeasured = false
+        continue
+      }
+      const cellHeight = el.offsetHeight || el.getBoundingClientRect().height
+      if (cellHeight <= 0) {
+        allCellsMeasured = false
+        continue
+      }
       let shortest = 0
       for (let i = 1; i < cols; i++) {
         if (heights[i] < heights[shortest]) shortest = i
       }
-      const cellHeight = el.offsetHeight || el.getBoundingClientRect().height
       entry.top = heights[shortest]
       entry.left = shortest * (colWidth + props.gap)
       heights[shortest] = entry.top + cellHeight + props.gap
       placed.add(k)
     }
 
-    containerHeight.value = Math.max(0, ...heights) - props.gap
+    // 即使尚有 cell 没测到，也先把本轮可计算的容器高度写回；ready 只会在全部
+    // 唯一 cell 都测量成功且高度非零时发出。首帧极端时序下下一帧会自动重试。
+    containerHeight.value = placed.size > 0 ? Math.max(0, ...heights) - props.gap : 0
 
     // 等浏览器把"新 cell 在终点位置上首帧"画完，下一个 rAF 再翻 primed=true
     // 装上 transition——否则首次设 top/left 会被当成"从 0,0 滑到 (top,left)"。
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
+      if (run !== layoutRun) return
       for (const k of newKeys) {
         const cell = layout[k]
         if (cell && !cell.primed) cell.primed = true
       }
-      if (isResize) {
-        requestAnimationFrame(() => { suppressTransition.value = false })
+      // 如果上一轮 resize pass 在 priming 前被 items 更新打断，suppressTransition
+      // 仍可能为 true；当前有效 pass 一并负责释放，避免永久停在无过渡模式。
+      if (isResize || suppressTransition.value) {
+        requestAnimationFrame(() => {
+          if (run === layoutRun) suppressTransition.value = false
+        })
+      }
+
+      // ready 必须晚于 primed 的 DOM flush；父级收到事件后可直接揭开瀑布流，
+      // 不会看见 width:0 / opacity:0 的中间帧。每个组件实例只发一次，后续 resize、
+      // loadMore 仍照常 relayout，但不会反复触发首屏骨架状态机。
+      await nextTick()
+      if (run !== layoutRun || initialLayoutReady.value) return
+      const allCellsPrimed = [...seenKeys].every(k => layout[k]?.primed)
+      if (allCellsMeasured && placed.size === seenKeys.size && containerHeight.value > 0 && allCellsPrimed) {
+        initialLayoutReady.value = true
+        emit('layout-ready')
+      } else if (!allCellsMeasured) {
+        scheduleRelayout()
       }
     })
   })
@@ -171,19 +227,23 @@ onMounted(async () => {
   if (typeof ResizeObserver !== 'undefined') {
     // 只观察容器宽度变化（侧栏开合 / 窗口 resize / 断点切换）。
     // 不观察 cell——卡片本身用 aspect-ratio 占位锁住高度，避免图片加载导致抖动。
-    containerObserver = new ResizeObserver(scheduleRelayout)
+    containerObserver = new ResizeObserver(handleContainerResize)
     containerObserver.observe(container)
   }
   relayout()
 })
 
 watch(() => props.items, async () => {
+  // 立即让正在 nextTick / rAF 阶段的旧 pass 失效；等新 DOM 刷完再重排。
+  layoutRun++
   await nextTick()
   scheduleRelayout()
 }, { deep: false })
 
 onBeforeUnmount(() => {
+  layoutRun++
   containerObserver?.disconnect()
+  cellRefs.clear()
   if (rafId !== null) cancelAnimationFrame(rafId)
 })
 
@@ -194,6 +254,7 @@ defineExpose({ relayout })
   <div
     ref="containerRef"
     data-testid="masonry-grid"
+    :data-layout-ready="String(initialLayoutReady)"
     class="relative w-full"
     :class="suppressTransition ? 'is-suppress-transition' : ''"
     :style="{ height: containerHeight + 'px' }"
@@ -202,6 +263,7 @@ defineExpose({ relayout })
       <div
         v-for="(item, idx) in items"
         :key="item.id"
+        :ref="el => setCellRef(item.id, el)"
         :data-masonry-cell="String(item.id)"
         class="masonry-cell absolute"
         :class="layout[String(item.id)]?.primed ? 'is-primed' : ''"

@@ -1,201 +1,32 @@
 <script setup lang="ts">
-/**
- * 账号安全：
- * - 顶部 hero：安全分数 + 风险等级 + 完善建议（前端基于已绑定项动态计算）
- * - 账号设置：密码 / 邮箱 / 手机（密码可改；邮箱、手机暂占位禁用）
- * - 社交账号绑定：QQ（占位禁用，等三方 OAuth 接入）
- *
- * 修改密码以模态卡片形式展开，避免整页常驻表单。
- */
-import { computed, reactive, ref } from 'vue'
-import { definePageMeta, useColorMode, useI18n } from '#imports'
-import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
-import { useFeedback } from '../../composables/ui/useFeedback'
-import { useSeo } from '../../composables/ui/useSeo'
+import { definePageMeta } from '#imports'
+import { useAccountSecurityPage } from '../../composables/account/useAccountSecurityPage'
 
 definePageMeta({})
 
-const { t } = useI18n()
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-const { profile, update } = useCurrentUserProfile()
-const feedback = useFeedback()
-
-useSeo({
-  title: () => t('seo.account.security'),
-  robots: 'noindex,follow'
-})
-
-interface PasswordForm {
-  oldPassword: string
-  newPassword: string
-  confirmPassword: string
-}
-
-const showPwdForm = ref(false)
-const form = reactive<PasswordForm>({ oldPassword: '', newPassword: '', confirmPassword: '' })
-const submitting = ref(false)
-const errorMsg = ref<string | null>(null)
-const successMsg = ref<string | null>(null)
-
-const passwordError = computed(() => {
-  if (form.newPassword && form.newPassword.length < 6) return t('account.security.errors.tooShort')
-  if (form.confirmPassword && form.confirmPassword !== form.newPassword) return t('account.security.errors.mismatch')
-  return ''
-})
-
-const canSubmit = computed(() =>
-  !submitting.value
-  && form.oldPassword.length > 0
-  && form.newPassword.length >= 6
-  && form.confirmPassword === form.newPassword
-)
-
-interface SecurityScore {
-  score: number
-  level: 'low' | 'medium' | 'high'
-  missing: Array<'phone' | 'email' | 'qq' | 'password'>
-}
-
-const security = computed<SecurityScore>(() => {
-  const p = profile.value
-  // 评分项：密码 +30（注册即有）/ 邮箱 +25 / 手机 +25 / QQ +20
-  let score = 30
-  const missing: SecurityScore['missing'] = []
-  if (p?.email) score += 25; else missing.push('email')
-  if (p?.phone) score += 25; else missing.push('phone')
-  if (p?.qqBound) score += 20; else missing.push('qq')
-
-  let level: SecurityScore['level'] = 'high'
-  if (score >= 80) level = 'low'
-  else if (score >= 60) level = 'medium'
-  return { score, level, missing }
-})
-
-const heroBgClass = computed(() => ({
-  low:    'from-amber-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900',
-  medium: 'from-orange-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900',
-  high:   'from-red-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900'
-}[security.value.level]))
-
-// 装饰背景：圆点点阵（极淡）+ 两个径向光晕（带颜色调性）。
-// 用 CSS background-image 一次画完，比绝对定位的 div 干净，也好维护。
-const heroDecorImage = computed(() => {
-  const dotColor = 'rgba(15,23,42,0.04)'  // light: 深色微透明的小点
-  const dotColorDark = 'rgba(255,255,255,0.05)'
-  const glowA = ({
-    low:    'rgba(251,191,36,0.18)',
-    medium: 'rgba(251,146,60,0.20)',
-    high:   'rgba(248,113,113,0.22)'
-  } as const)[security.value.level]
-  const glowB = ({
-    low:    'rgba(244,114,182,0.10)',
-    medium: 'rgba(244,114,182,0.12)',
-    high:   'rgba(244,63,94,0.15)'
-  } as const)[security.value.level]
-  const dot = isDark.value ? dotColorDark : dotColor
-  return [
-    `radial-gradient(circle, ${dot} 1px, transparent 1.5px)`,
-    `radial-gradient(circle at 18% 28%, ${glowA}, transparent 55%)`,
-    `radial-gradient(circle at 82% 72%, ${glowB}, transparent 55%)`
-  ].join(', ')
-})
-
-interface ShieldPalette {
-  leftTop: string
-  leftBottom: string
-  rightTop: string
-  rightBottom: string
-  divider: string
-}
-
-const shieldColors = computed<ShieldPalette>(() => ({
-  low: {
-    leftTop: '#fbbf24', leftBottom: '#f59e0b',
-    rightTop: '#f97316', rightBottom: '#ea580c',
-    divider: '#ffffff'
-  },
-  medium: {
-    leftTop: '#fb923c', leftBottom: '#f97316',
-    rightTop: '#f97316', rightBottom: '#c2410c',
-    divider: '#ffffff'
-  },
-  high: {
-    leftTop: '#f87171', leftBottom: '#ef4444',
-    rightTop: '#ef4444', rightBottom: '#b91c1c',
-    divider: '#ffffff'
-  }
-}[security.value.level]))
-
-const riskTagClass = computed(() => ({
-  low:    'bg-rose-500 text-white',
-  medium: 'bg-orange-500 text-white',
-  high:   'bg-red-600 text-white'
-}[security.value.level]))
-
-const riskLabel = computed(() => t(`account.security.hero.risk${security.value.level.charAt(0).toUpperCase()}${security.value.level.slice(1)}`))
-
-const firstMissingActionKey = computed(() => {
-  const m = security.value.missing[0]
-  if (!m) return null
-  return ({
-    phone:    'account.security.hero.bindPhone',
-    email:    'account.security.hero.bindEmail',
-    qq:       'account.security.hero.bindQq',
-    password: 'account.security.hero.setPassword'
-  } as const)[m]
-})
-
-function maskedEmail(email: string | undefined | null) {
-  if (!email) return ''
-  const [name, domain] = email.split('@')
-  if (!domain || !name) return email
-  const head = name.slice(0, Math.min(3, name.length))
-  return `${head}${'*'.repeat(Math.max(1, name.length - head.length))}@${domain}`
-}
-
-function maskedPhone(phone: string | undefined | null) {
-  if (!phone) return ''
-  if (phone.length < 7) return phone
-  return `${phone.slice(0, 3)}****${phone.slice(-4)}`
-}
-
-function openPwdForm() {
-  errorMsg.value = null
-  successMsg.value = null
-  form.oldPassword = ''
-  form.newPassword = ''
-  form.confirmPassword = ''
-  showPwdForm.value = true
-}
-
-function cancelPwdForm() {
-  showPwdForm.value = false
-}
-
-async function onSubmit() {
-  if (!canSubmit.value) return
-  submitting.value = true
-  errorMsg.value = null
-  successMsg.value = null
-  try {
-    await update({ oldPassword: form.oldPassword, newPassword: form.newPassword })
-    successMsg.value = t('account.security.passwordSuccess')
-    feedback.success(t('feedback.actions.passwordChanged'))
-    form.oldPassword = ''
-    form.newPassword = ''
-    form.confirmPassword = ''
-    showPwdForm.value = false
-  } catch (err) {
-    // 弹窗内仍保留行内错误（输错原密码时关闭弹窗反而困惑），但抑制全局 toast 防止重复。
-    if (err && typeof err === 'object' && 'silent' in err) {
-      ;(err as { silent: boolean }).silent = true
-    }
-    errorMsg.value = err instanceof Error ? err.message : t('account.security.errors.changeFailed')
-  } finally {
-    submitting.value = false
-  }
-}
+const {
+  t,
+  profile,
+  showPwdForm,
+  form,
+  submitting,
+  errorMsg,
+  successMsg,
+  passwordError,
+  canSubmit,
+  security,
+  heroBgClass,
+  heroDecorImage,
+  shieldColors,
+  riskTagClass,
+  riskLabel,
+  firstMissingActionKey,
+  maskedEmail,
+  maskedPhone,
+  openPwdForm,
+  cancelPwdForm,
+  onSubmit
+} = useAccountSecurityPage()
 </script>
 
 <template>
@@ -542,4 +373,3 @@ async function onSubmit() {
   transform: translateY(8px) scale(0.98);
 }
 </style>
-

@@ -16,19 +16,20 @@
  */
 export default {
   admin: {
-    brand: 'EUFrame · 管理后台',
+    brand: '管理中心',
     nav: {
       groups: {
         overview: '总览',
-        moderation: '审核',
-        system: '系统'
+        operations: '运营',
+        rulesIncentives: '规则与激励',
+        siteConfiguration: '站点配置',
+        platform: '平台'
       },
       items: {
         dashboard: '仪表盘',
         users: '用户管理',
         content: '内容审核',
-        growth: '成长体系',
-        system: '系统配置'
+        growth: '成长体系'
       }
     },
     common: {
@@ -170,7 +171,22 @@ export default {
       title: '系统设置',
       subtitle: '集中管理站点信息、功能模块、用户与内容策略等全局配置',
       reset: '重置',
+      entries: {
+        'user-policy': { title: '用户策略', desc: '注册、验证与默认账号规则' },
+        'content-policy': { title: '内容策略', desc: '发布审核、评论、弹幕与上传限制' },
+        'community-policy': { title: '社区策略', desc: '社区发帖、审核与浏览权限' },
+        'mall-policy': { title: '商城策略', desc: '货币、积分兑换与交易规则' },
+        'site-basics': { title: '站点基础', desc: '站点名称、品牌、备案与版权信息' },
+        'feature-modules': { title: '功能模块', desc: '控制公开站点的内容模块入口' },
+        storage: { title: '存储', desc: '上传、CDN 与对象存储配置' },
+        mail: { title: '邮件', desc: '验证码与通知的 SMTP 服务配置' },
+        'third-party-login': { title: '第三方登录', desc: '配置 QQ OAuth 登录与已有账号绑定' },
+        announcement: { title: '公告', desc: '配置面向全站用户的公告内容' },
+        maintenance: { title: '维护', desc: '配置维护模式与维护提示' }
+      },
       sensitivePlaceholder: '出于安全已隐藏；留空表示不修改',
+      status: { active: '已生效', presentation: '仅展示', planned: '规划中', restartRequired: '需重启' },
+      statusHelp: { active: '保存后运行时生效。', presentation: '此项仅供展示，无法保存。', planned: '该功能尚未实现，当前只读。', restartRequired: '支持保存，但需要重启服务后生效。' },
       sections: {
         site_basic: { title: '站点基础', desc: '站点名称、Logo、备案与版权等基础信息' },
         feature_modules: { title: '功能模块', desc: '开关各内容模块，关闭后将从前台导航隐藏' },
@@ -260,6 +276,7 @@ export default {
           fromName: '发件人名称',
           useSsl: '启用 SSL'
         },
+        oauth_config: { qqEnabled: '启用 QQ 登录', qqAppId: 'QQ App ID', qqAppKey: 'QQ App Key', qqRedirectUri: 'QQ 回调地址' },
         announcement: {
           maintenanceMode: '维护模式',
           maintenanceNotice: '维护公告',

@@ -7,10 +7,6 @@
  * [AccountMenu](./AccountMenu.vue) 组合而成；
  * profile 加载副作用下沉到 [useCurrentUserProfile](../../composables/user/useCurrentUserProfile.ts)
  * 的 autoLoad 选项里，本组件不再写 onMounted/watch。
- *
- * 仍保留在这里的两件事：
- * - 移动端 hub 切换：路径正好是 /account 时显示左栏，进入子路由时切换到右栏 + 返回栏
- * - 路由 → 高亮菜单项 / 子页过渡方向 的小计算
  */
 import { computed } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'

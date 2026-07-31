@@ -6,15 +6,15 @@ import GameCard from './GameCard.vue'
 import LiteratureBookCard from './LiteratureBookCard.vue'
 import MusicMiniCard from './MusicMiniCard.vue'
 import {
-  mapResourceToGalleryCard,
-  mapResourceToGameCard,
-  mapResourceToLiteratureBook,
-  mapResourceToMusicTrack,
-  mapResourceToVideoCard
-} from '../../../services/content/resource-feed-mappers'
-import type { ResourceListDTO } from '../../../services/content/resource-feed'
+  mapContentToGalleryCard,
+  mapContentToGameCard,
+  mapContentToLiteratureBook,
+  mapContentToMusicTrack,
+  mapContentToVideoCard
+} from '../../../features/content/presentation/content-feed-mappers'
+import type { ContentFeedItem } from '../../../features/content/model/content-feed'
 
-const props = defineProps<{ item: ResourceListDTO }>()
+const props = defineProps<{ item: ContentFeedItem }>()
 
 // 首页是异构信息流，直接复用各分区已有的卡片，不再维护 ReadingCard / VisualCard
 // 这种"通用版"——之前两套并行造成"分区改了首页没跟"的不一致问题。
@@ -35,12 +35,12 @@ const variant = computed<Variant>(() => {
   return 'gallery'
 })
 
-const videoData = computed(() => mapResourceToVideoCard(props.item))
-const galleryData = computed(() => mapResourceToGalleryCard(props.item))
-const gameData = computed(() => mapResourceToGameCard(props.item))
-const literatureData = computed(() => mapResourceToLiteratureBook(props.item))
+const videoData = computed(() => mapContentToVideoCard(props.item))
+const galleryData = computed(() => mapContentToGalleryCard(props.item))
+const gameData = computed(() => mapContentToGameCard(props.item))
+const literatureData = computed(() => mapContentToLiteratureBook(props.item))
 // 首页不分榜，rank 传 0 占位（卡内不显示 rank）
-const musicData = computed(() => mapResourceToMusicTrack(props.item, 0))
+const musicData = computed(() => mapContentToMusicTrack(props.item, 0))
 </script>
 
 <template>

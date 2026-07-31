@@ -2,15 +2,6 @@
  * 全局反馈出口：把 toast 调用收敛在一个 composable 里，
  * 业务方只调 success / error / warning / info 四种语义化方法。
  *
- * 设计原则：
- * - **薄包装**：底层用 @nuxt/ui 的 useToast()，仅做"语义 → color/icon"映射 +
- *   i18n fallback，不再做组件、不引第三方库；模块体积零增量。
- * - **业务零绑定**：方法只接受 { title?, description? }，不暴露 useToast 的全部
- *   原始参数（duration / actions / id 等）。如果将来真的需要进度条 / undo 这种
- *   复杂能力，再开新方法，避免一开始就把 API 撑大。
- * - **后端 message 优先**：error(message) 直接显示后端透传的 ApiError.message；
- *   缺失 message 时才走 i18n fallback "操作失败，请稍后重试"。
- *
  * 用法：
  *   const feedback = useFeedback()
  *   feedback.success('已收藏')

@@ -14,8 +14,8 @@
  *   - balance 是 BigDecimal，Jackson 序列化成 string，避免 JS Number 精度坑。
  *   - 列表 / 详情接口绝不返回 password；前端类型也不要写 password 字段。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../http'
-import type { AdminServiceOptions } from './dashboard'
+import { buildOptions, getDefaultFetcher, unwrap, type SpringPage } from '../http'
+import type { AdminServiceOptions } from './types'
 
 export interface AdminUserView {
   id: number
@@ -56,7 +56,9 @@ export interface AdminWalletUpdatePayload {
   balance?: string
   /** 0 ~ 1_000_000_000 */
   points?: number
-  reason?: string
+  reason: string
+  /** Retries of the same business operation must reuse this UUID. */
+  idempotencyKey: string
 }
 
 export async function fetchAdminUsers(

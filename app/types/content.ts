@@ -1,3 +1,15 @@
+export type RecommendableContentType = 'VIDEO' | 'MUSIC'
+
+export interface ContentRecommendationItem {
+  id: string
+  type: RecommendableContentType
+  title: string
+  coverUrl: string
+  subtitle: string
+  duration: string
+  views: string
+}
+
 export interface VideoCardData {
   id: string
   title: string
@@ -48,6 +60,8 @@ export interface GalleryCardData {
   author: string
   avatarUrl?: string | null
   coverUrl?: string | null
+  coverWidth?: number | null
+  coverHeight?: number | null
   ratio: '16:9' | '1:1' | '4:5'
   thumbHue: number
   likes: string

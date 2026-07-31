@@ -4,6 +4,7 @@ import { useColorMode, useI18n, useRoute } from '#imports'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { LocaleCode, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
 /**
  * 侧栏。
@@ -27,10 +28,11 @@ const emit = defineEmits<{
 const { t, locale, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
+const { site } = useSiteSettings()
+const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
+const brandLogo = computed(() => site.value.logoUrl?.trim() || '/favicon.ico')
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
-const brandLabelKey = computed(() => props.brandLabelKey ?? 'app.name')
-
 /**
  * 可展开二级菜单。
  *
@@ -84,7 +86,10 @@ function changeTheme(value: ThemeMode) {
   <aside
     data-testid="app-sidebar"
     :data-collapsed="String(collapsed)"
-    class="flex min-h-screen flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+    :class="[
+      'relative z-50 flex h-full min-h-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
+      collapsed ? 'overflow-hidden lg:overflow-visible' : 'overflow-hidden'
+    ]"
   >
     <div
       data-testid="sidebar-brand"
@@ -96,15 +101,17 @@ function changeTheme(value: ThemeMode) {
       <div
         data-testid="sidebar-logo"
         :class="[
-          'grid place-items-center bg-blue-600 font-black text-white',
-          collapsed ? 'size-8 rounded-lg text-sm' : 'size-9 rounded-xl text-base'
+          'grid shrink-0 place-items-center overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700',
+          collapsed ? 'size-8 rounded-lg' : 'size-9 rounded-xl'
         ]"
       >
-        E
+        <img :src="brandLogo" :alt="brandName" class="size-full object-cover" @error="($event.currentTarget as HTMLImageElement).src = '/favicon.ico'">
       </div>
-      <div v-if="!collapsed" data-testid="sidebar-brand-name" class="min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
-        {{ t(brandLabelKey) }}
-      </div>
+      <Transition name="sidebar-detail">
+        <div v-if="!collapsed" data-testid="sidebar-brand-name" class="min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
+          {{ brandName }}
+        </div>
+      </Transition>
       <button
         data-testid="sidebar-toggle"
         type="button"
@@ -119,11 +126,13 @@ function changeTheme(value: ThemeMode) {
       </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3 py-4">
+    <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-4">
       <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
-        <div v-if="!collapsed" class="px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
-          {{ t(group.labelKey) }}
-        </div>
+        <Transition name="sidebar-detail">
+          <div v-if="!collapsed" class="px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
+            {{ t(group.labelKey) }}
+          </div>
+        </Transition>
         <template v-for="item in group.items" :key="item.key">
           <!-- 有二级菜单且侧栏展开：父项为可折叠头 + 缩进的子项列表 -->
           <div v-if="hasChildren(item) && !collapsed" class="mb-1.5">
@@ -176,7 +185,9 @@ function changeTheme(value: ThemeMode) {
             active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
           >
             <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
-            <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
+            <Transition name="sidebar-detail">
+              <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
+            </Transition>
           </NuxtLink>
         </template>
       </section>
@@ -191,3 +202,23 @@ function changeTheme(value: ThemeMode) {
     />
   </aside>
 </template>
+
+<style scoped>
+.sidebar-detail-enter-active,
+.sidebar-detail-leave-active {
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.sidebar-detail-enter-from,
+.sidebar-detail-leave-to {
+  opacity: 0;
+  transform: translateX(-0.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-detail-enter-active,
+  .sidebar-detail-leave-active {
+    transition: none;
+  }
+}
+</style>

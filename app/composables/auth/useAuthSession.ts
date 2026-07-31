@@ -55,6 +55,7 @@ export function useAuthSession() {
     const role = currentUser.value?.role ?? ''
     return role === 'ADMIN' || role === 'SUPER_ADMIN'
   })
+  const isSuperAdmin = computed(() => currentUser.value?.role === 'SUPER_ADMIN')
 
   async function fetchSession(): Promise<AuthUserDTO | null> {
     try {
@@ -84,7 +85,8 @@ export function useAuthSession() {
   async function login(payload: LoginRequestDTO) {
     const session = await loginWithPassword(payload, { apiBase })
     currentUser.value = session.user
-    authToken.value = session.token
+    // authToken 仅承载短期 WS ticket；浏览器登录响应不再含长期 JWT。
+    authToken.value = null
     // 登录响应缺少 role 等扩展字段，再调一次 /me 把权威 profile 拉回来。
     // 失败/空响应只是不刷新，不会抹掉刚登录成功的 user。
     void refreshUserFromServer()
@@ -94,7 +96,8 @@ export function useAuthSession() {
   async function register(payload: RegisterRequestDTO) {
     const session = await registerAccount(payload, { apiBase })
     currentUser.value = session.user
-    authToken.value = session.token
+    // authToken 仅承载短期 WS ticket；浏览器登录响应不再含长期 JWT。
+    authToken.value = null
     void refreshUserFromServer()
     return session.user
   }
@@ -118,13 +121,13 @@ export function useAuthSession() {
   /**
    * WS 连接前调一次：从后端拿 5 分钟有效的 ticket，写进 authToken。
    * - 已经有未过期的 token？为简单起见仍然 refresh 一次（开销小）。
-   * - 拿不到 ticket（未登录 / 网络异常）→ authToken 保持原值，调用方判定"未登录"。
+   * - 拿不到 ticket（未登录 / 网络异常）→ 清空旧 ticket，避免重用过期票据。
    * 返回值同时是 ticket，方便调用方一次性拿到。
    */
   async function ensureWebSocketTicket(): Promise<string | null> {
     if (!isAuthenticated.value) return null
     const ticket = await fetchWebSocketTicket({ apiBase })
-    if (ticket) authToken.value = ticket
+    authToken.value = ticket
     return ticket
   }
 
@@ -137,6 +140,7 @@ export function useAuthSession() {
     authToken,
     isAuthenticated,
     isAdmin,
+    isSuperAdmin,
     fetchSession,
     ensureWebSocketTicket,
     login,

@@ -17,36 +17,29 @@ body {
   min-height: 100vh;
 }
 
-/* 路由级页面切换：模糊聚焦 + 微上抬。
-   设计参考：Nuxt 官方文档 transitions 示例 + guaqi.com 同族过渡。
-   - 离场快（180ms）、入场慢（320ms）：mode:'out-in' 串行不重叠，主观节奏更利落。
-   - 入场带 blur(8px) + translateY(6px)：从模糊里"对焦"上来，配合 6px 上抬给一点物理感。
-   - easing 用 iOS 经典曲线 cubic-bezier(0.32, 0.72, 0, 1)：先冲后缓，比 ease 精致。
-   - 滚动错位的根因已在 app.vue 的 onBeforeEnter 里把 scrollTop 在 opacity:0 帧对齐解决，
-     所以 transform 不再有副作用。
-   - will-change 提示浏览器把 opacity/filter/transform 扔到合成层，避免 blur 主线程 paint 抖动。 */
 .page-enter-active {
-  transition:
-    opacity 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    filter 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: opacity, filter, transform;
-}
-.page-leave-active {
-  transition:
-    opacity 180ms ease-out,
-    filter 180ms ease-out;
-  will-change: opacity, filter;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
 }
 
 .page-enter-from {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translateY(6px);
+  opacity: 0.96;
+  transform: translateY(3px);
 }
-.page-leave-to {
-  opacity: 0;
-  filter: blur(4px);
+
+.page-enter-to {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.page-leave-active {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active {
+    transition: none;
+  }
 }
 
 /* 用户中心移动端子页 ↔ hub 切换：水平侧滑 */
@@ -73,9 +66,6 @@ body {
   transform: translateX(24px);
 }
 
-/* 骨架屏 shimmer 流光：从 -200% 滑到 200%，比纯 animate-pulse 整体闪烁更精致。
-   背景色用 slate-100 → slate-50 → slate-100，亮度差刚好让流光带可见但不刺眼。
-   .ef-shimmer-dark 给暗色模式覆盖一层 slate-800/700。 */
 @keyframes ef-shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }

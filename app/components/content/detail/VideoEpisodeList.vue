@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from '#imports'
-import type { VideoEpisodeDTO } from '../../../services/content/video-detail'
+import type { VideoEpisodeDTO } from '../../../features/content/model/video-detail'
 
 defineProps<{
   episodes: VideoEpisodeDTO[]

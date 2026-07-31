@@ -1,28 +1,51 @@
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
-import { createEmptyVideoDetail, createVideoDetailPrototype } from '../../app/services/content/video-detail'
+import { createEmptyVideoDetail, createVideoDetailPrototype } from '../../app/features/content/model/video-detail'
+import { ApiError } from '../../app/services/http'
+
+const authState = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null) }
+const openAuthDialog = vi.fn()
+const feedback = { success: vi.fn(), error: vi.fn() }
+const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }), refresh: vi.fn(async () => {}) }
+const interactionMocks = {
+  fetchCommentsPage: vi.fn(), fetchActionStatus: vi.fn(async () => ({ liked: false, collected: false })), postComment: vi.fn(),
+  toggleAuthorFollow: vi.fn(), toggleCommentLike: vi.fn(), toggleCollect: vi.fn(), toggleLike: vi.fn()
+}
+
+vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
+vi.mock('../../app/features/identity/api/follow-user', () => ({
+  toggleUserFollow: interactionMocks.toggleAuthorFollow
+}))
+vi.mock('../../app/features/content/api/article-actions', () => ({
+  fetchArticleComments: interactionMocks.fetchCommentsPage,
+  fetchArticleActionStatus: interactionMocks.fetchActionStatus,
+  postArticleComment: interactionMocks.postComment,
+  setCommentLike: interactionMocks.toggleCommentLike,
+  setArticleCollected: interactionMocks.toggleCollect,
+  setArticleLike: interactionMocks.toggleLike
+}))
 
 const detailState = {
   detail: ref(createVideoDetailPrototype('prototype')),
   pending: ref(false),
   error: ref<unknown>(null),
   loaded: ref(false),
-  load: vi.fn(async () => {})
+  danmakuPending: ref(false),
+  commentsPending: ref(false),
+  recommendationsPending: ref(false),
+  load: vi.fn(async () => {}),
+  loadDeferred: vi.fn(async () => {})
 }
 
-vi.mock('../../app/composables/content/useVideoDetail', () => ({
-  useVideoDetail: () => detailState
-}))
+const useVideoDetailMock = vi.fn(() => detailState)
 
-// 页面在 onMounted 里会拉一次 /stats 的 REST 快照，用 vi.mock 避免触发真实 $fetch。
-vi.mock('../../app/services/content/video-detail', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../app/services/content/video-detail')>()
-  return {
-    ...original,
-    fetchVideoStats: vi.fn(async () => ({ watching: 0 }))
-  }
-})
+vi.mock('../../app/composables/content/useVideoDetail', () => ({
+  useVideoDetail: useVideoDetailMock
+}))
 
 // 页面在 onMounted 里会建立 STOMP-over-SockJS 通道，单元测试里不需要真连接，stub 掉即可。
 const socketState = {
@@ -40,7 +63,7 @@ vi.mock('../../app/composables/content/useVideoSocket', () => ({
 // 页面级测试只验证布局 / 条件渲染，不关心 artplayer 内部。
 // 把 VideoPlayerPanel 整体 stub 掉以避免 happy-dom 跑不动 artplayer-plugin-danmuku 的 Worker。
 const VideoPlayerPanelStub = {
-  props: ['player', 'danmaku', 'watching'],
+  props: ['player', 'danmaku', 'watching', 'canSendDanmaku', 'registrationAllowed'],
   template: `
     <section data-testid="video-player-panel">
       <div data-testid="artplayer-container" class="aspect-video">
@@ -67,14 +90,40 @@ describe('VideoDetailPage', () => {
     detailState.pending.value = false
     detailState.error.value = null
     detailState.loaded.value = false
+    detailState.danmakuPending.value = false
+    detailState.commentsPending.value = false
+    detailState.recommendationsPending.value = false
     detailState.load.mockReset()
+    detailState.loadDeferred.mockReset()
+    detailState.loadDeferred.mockResolvedValue(undefined)
     detailState.load.mockResolvedValue(undefined)
+    useVideoDetailMock.mockClear()
     socketState.watching.value = 0
     socketState.connected.value = false
     socketState.error.value = null
     socketState.connect.mockClear()
     socketState.disconnect.mockClear()
     socketState.sendDanmaku.mockClear()
+    authState.authToken.value = null
+    authState.isAuthenticated.value = false
+    authState.currentUser.value = null
+    authState.ensureWebSocketTicket.mockClear()
+    openAuthDialog.mockClear()
+    feedback.success.mockClear()
+    feedback.error.mockClear()
+    siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }
+    siteSettings.refresh.mockClear()
+    interactionMocks.postComment.mockReset()
+    interactionMocks.fetchActionStatus.mockClear()
+  })
+
+  it('uses the canonical recommendation fetcher instead of overriding it with an empty result', async () => {
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    expect(useVideoDetailMock).toHaveBeenCalled()
+    expect(useVideoDetailMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('recommendationsFetcher')
   })
 
   it('renders a video detail prototype with player, actions, author, episodes, recommendations and comments', async () => {
@@ -92,10 +141,10 @@ describe('VideoDetailPage', () => {
     )
     expect(wrapper.get('[data-testid="video-detail-main"]').classes()).toContain('space-y-5')
     expect(wrapper.get('[data-testid="video-detail-sidebar"]').classes()).toContain('lg:pt-10')
-    expect(wrapper.get('[data-testid="resource-action-rail"]').classes()).toEqual(
+    expect(wrapper.get('[data-testid="article-action-rail"]').classes()).toEqual(
       expect.arrayContaining(['fixed', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:top-28', 'lg:translate-x-3'])
     )
-    expect(wrapper.get('[data-testid="resource-action-rail"] button').classes()).toContain('lg:size-14')
+    expect(wrapper.get('[data-testid="article-action-rail"] button').classes()).toContain('lg:size-14')
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="artplayer-container"]').classes()).toContain('aspect-video')
     expect(wrapper.get('[data-testid="video-player-poster"]').attributes('src')).toContain('/prototype/video-detail/')
@@ -111,8 +160,9 @@ describe('VideoDetailPage', () => {
     expect(wrapper.get('[data-testid="author-cover-image"]').attributes('src')).toContain('/prototype/video-detail/')
     expect(wrapper.get('[data-testid="author-avatar-image"]').attributes('src')).toContain('/prototype/video-detail/')
     expect(wrapper.get('[data-testid="video-episode-list"]').text()).toContain('头的画法')
-    expect(wrapper.get('[data-testid="recommendation-list"]').text()).toContain('猜你喜欢')
-    expect(wrapper.findAll('[data-testid="recommendation-cover-image"]')).toHaveLength(5)
+    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="content-recommendation-list"]').text()).toContain('更多内容')
+    expect(wrapper.findAll('[data-testid="recommendation-cover-image"]')).toHaveLength(10)
     expect(wrapper.get('[data-testid="comment-panel"]').text()).toContain('评论')
   })
 
@@ -128,12 +178,13 @@ describe('VideoDetailPage', () => {
     expect(wrapper.get('[data-testid="video-detail-title"]').text()).toContain('后端真实视频')
   })
 
-  it('triggers useVideoDetail.load() on mount so the backend resource is fetched', async () => {
+  it('loads only deferred video data on mount because useAsyncData owns the base request', async () => {
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     mount(VideoDetailPage, { global })
     await Promise.resolve()
 
-    expect(detailState.load).toHaveBeenCalled()
+    expect(detailState.load).not.toHaveBeenCalled()
+    expect(detailState.loadDeferred).toHaveBeenCalled()
   })
 
   it('does not leak prototype data while the detail is empty (loading state)', async () => {
@@ -146,13 +197,13 @@ describe('VideoDetailPage', () => {
 
     expect(wrapper.find('[data-testid="video-detail-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="author-compact-bar"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="desktop-author-profile"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="author-compact-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="author-profile-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-episode-scroller"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="recommendation-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="recommendation-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
-    // 评论区头部仍然显示，但没有任何评论项目
+    expect(wrapper.find('[data-testid="comment-skeleton"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="comment-avatar-image"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="comment-avatar-fallback"]').exists()).toBe(false)
   })
@@ -172,8 +223,50 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="video-detail-title"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-episode-scroller"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="recommendation-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-recommendation-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
+  })
+
+  it('blocks comment submission when the public comment policy is closed', async () => {
+    const value = createVideoDetailPrototype('prototype')
+    value.comments = []
+    detailState.detail.value = value
+    detailState.loaded.value = true
+    authState.isAuthenticated.value = true
+    authState.authToken.value = 'jwt'
+    siteSettings.settings.value = { content: { allowComments: false, allowDanmaku: true }, registration: { allowRegistration: true } }
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    expect(wrapper.get('[data-testid="comment-input"]').attributes('disabled')).toBeDefined()
+    wrapper.getComponent({ name: 'CommentPanel' }).vm.$emit('comment-submit', { content: 'blocked' })
+    await Promise.resolve()
+
+    expect(interactionMocks.postComment).not.toHaveBeenCalled()
+  })
+
+  it('reports a server-side comment closure and refreshes public settings', async () => {
+    const value = createVideoDetailPrototype('prototype')
+    value.comments = []
+    detailState.detail.value = value
+    detailState.loaded.value = true
+    authState.isAuthenticated.value = true
+    authState.authToken.value = 'jwt'
+    interactionMocks.postComment.mockRejectedValueOnce(new ApiError(500, '评论功能当前已关闭'))
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    await wrapper.get('[data-testid="comment-input"]').setValue('test')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ message: '评论功能当前已关闭' }))
+    expect(siteSettings.refresh).toHaveBeenCalled()
   })
 
   it('shows an error block with retry button when load() rejects', async () => {

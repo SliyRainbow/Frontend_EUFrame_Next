@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from '#imports'
+import { computed, ref } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
 import AuthLoginForm from './AuthLoginForm.vue'
 import AuthRegisterForm from './AuthRegisterForm.vue'
 import AuthResetPasswordForm from './AuthResetPasswordForm.vue'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import SocialBrandIcon from './SocialBrandIcon.vue'
 
 const { isAuthDialogOpen, authDialogMode, closeAuthDialog, switchAuthDialogMode } = useAuthDialog()
 const { t } = useI18n()
+const siteSettings = useSiteSettings()
+const config = useRuntimeConfig()
+const qqLoading = ref(false)
+const qqEnabled = computed(() => siteSettings.settings.value?.oauth?.qqEnabled === true)
+function startQqLogin() {
+  if (!qqEnabled.value || qqLoading.value || typeof window === 'undefined') return
+  qqLoading.value = true
+  const base = String(config.public.apiBase ?? '').replace(/\/$/, '')
+  window.location.assign(`${base}/api/auth/qq/start?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+}
 
 const modeKey = computed(() => {
   if (authDialogMode.value === 'register') {
@@ -44,41 +56,36 @@ const subtitle = computed(() => t(`auth.modes.${modeKey.value}.subtitle`))
           <AuthResetPasswordForm v-else />
         </div>
 
-        <div class="mt-5 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+        <div v-if="authDialogMode === 'login'" class="mt-5 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
           <span class="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
           <span>{{ t('auth.login.socialDivider') }}</span>
           <span class="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
         </div>
 
-        <div class="mt-5 flex justify-center gap-4 sm:gap-6">
-          <button data-testid="auth-social-qq" type="button" class="grid size-10 place-items-center rounded-full bg-slate-50 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600 hover:shadow-md hover:shadow-blue-600/10 active:translate-y-0 dark:bg-slate-800 dark:ring-slate-700 dark:hover:bg-slate-800">
-            {{ t('auth.socials.qq') }}
+        <div v-if="authDialogMode === 'login'" class="mt-5 grid grid-cols-2 gap-2">
+          <button data-testid="auth-social-qq" type="button" :disabled="!qqEnabled || qqLoading" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm font-semibold text-[#12B7F5] transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:disabled:bg-slate-800" @click="startQqLogin">
+            <SocialBrandIcon brand="qq" /><span>{{ qqLoading ? t('common.loading') : t('auth.socials.qq') }}</span>
           </button>
-          <button data-testid="auth-social-wechat" type="button" class="grid size-10 place-items-center rounded-full bg-slate-50 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600 hover:shadow-md hover:shadow-blue-600/10 active:translate-y-0 dark:bg-slate-800 dark:ring-slate-700 dark:hover:bg-slate-800">
-            <UIcon name="i-lucide-message-circle" class="size-4" />
-          </button>
-          <button data-testid="auth-social-weibo" type="button" class="grid size-10 place-items-center rounded-full bg-slate-50 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600 hover:shadow-md hover:shadow-blue-600/10 active:translate-y-0 dark:bg-slate-800 dark:ring-slate-700 dark:hover:bg-slate-800">
-            <UIcon name="i-lucide-radio" class="size-4" />
-          </button>
-          <button data-testid="auth-social-github" type="button" class="grid size-10 place-items-center rounded-full bg-slate-50 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600 hover:shadow-md hover:shadow-blue-600/10 active:translate-y-0 dark:bg-slate-800 dark:ring-slate-700 dark:hover:bg-slate-800">
-            <UIcon name="i-lucide-github" class="size-4" />
+          <button v-for="brand in (['wechat', 'weibo', 'github'] as const)" :key="brand" :data-testid="`auth-social-${brand}`" type="button" disabled :aria-label="t('auth.socials.unavailable', { brand: t(`auth.socials.${brand}`) })" class="flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">
+            <SocialBrandIcon :brand="brand" /><span>{{ t(`auth.socials.${brand}`) }}</span>
           </button>
         </div>
 
         <p data-testid="auth-dialog-terms" class="mt-5 text-center text-[0.6875rem] leading-5 text-slate-400 dark:text-slate-500">
           {{ t('auth.terms.prefix') }}
-          <a href="#" class="font-semibold text-blue-600 hover:text-blue-500">{{ t('auth.terms.userAgreement') }}</a>
+          <span class="font-semibold text-slate-500 dark:text-slate-400">{{ t('auth.terms.userAgreement') }}</span>
           {{ t('auth.terms.connector') }}
-          <a href="#" class="font-semibold text-blue-600 hover:text-blue-500">{{ t('auth.terms.privacyPolicy') }}</a>
+          <span class="font-semibold text-slate-500 dark:text-slate-400">{{ t('auth.terms.privacyPolicy') }}</span>
         </p>
 
         <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
           <div v-if="authDialogMode === 'login'" class="flex flex-wrap items-center justify-center gap-2">
             <span>{{ t('auth.login.noAccount') }}</span>
-            <button data-testid="auth-switch-register" type="button" class="font-bold text-blue-600 hover:text-blue-500" @click="switchAuthDialogMode('register')">{{ t('auth.login.registerLink') }}</button>
+            <button v-if="siteSettings.settings.value.registration.allowRegistration" data-testid="auth-switch-register" type="button" class="font-bold text-blue-600 hover:text-blue-500" @click="switchAuthDialogMode('register')">{{ t('auth.login.registerLink') }}</button>
+            <span v-else class="text-slate-400">{{ t('auth.registrationClosed') }}</span>
           </div>
           <button v-else data-testid="auth-switch-login" type="button" class="font-semibold text-blue-600 hover:text-blue-500" @click="switchAuthDialogMode('login')">{{ t('auth.switches.login') }}</button>
-          <button v-if="authDialogMode === 'forgot-password'" data-testid="auth-switch-register" type="button" class="font-semibold text-blue-600 hover:text-blue-500" @click="switchAuthDialogMode('register')">{{ t('auth.switches.register') }}</button>
+          <button v-if="authDialogMode === 'forgot-password' && siteSettings.settings.value.registration.allowRegistration" data-testid="auth-switch-register" type="button" class="font-semibold text-blue-600 hover:text-blue-500" @click="switchAuthDialogMode('register')">{{ t('auth.switches.register') }}</button>
           <button v-if="authDialogMode !== 'forgot-password'" data-testid="auth-switch-reset" type="button" class="font-semibold text-slate-400 hover:text-blue-500 dark:text-slate-500 dark:hover:text-blue-300" @click="switchAuthDialogMode('forgot-password')">{{ t('auth.login.forgotPassword') }}</button>
         </div>
       </section>

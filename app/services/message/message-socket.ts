@@ -8,9 +8,9 @@
  *       /app/private-message  发送私信，body = { receiverId, content, clientId? }
  *       /app/ack              已读回执，body = messageId 字符串
  *   - 服务端 → 客户端：
- *       /user/queue/messages    推新消息（双向都收，带 clientId 给原发送方做乐观 UI 匹配）
- *       /user/queue/read        推单条已读回执（ack 触发），body = messageId 数字
- *       /user/queue/read-bulk   推批量已读回执（对方调 markConversationAsRead），body = number[]
+ *       /user/exchange/amq.direct/messages    推新消息（双向都收，带 clientId 给原发送方做乐观 UI 匹配）
+ *       /user/exchange/amq.direct/read        推单条已读回执（ack 触发），body = messageId 数字
+ *       /user/exchange/amq.direct/read-bulk   推批量已读回执（对方调 markConversationAsRead），body = number[]
  *
  * 重连策略：
  *   - 底层 @stomp/stompjs 自带重连，但 subscribe 不会自动恢复——必须在每次 onConnect
@@ -23,6 +23,7 @@
  *   - 把它们放在一个 client 里会让任意一方的重连影响另一方
  */
 import type { ChatMessageDTO } from './message-service'
+import type { RawStompClientLike } from '../stomp-types'
 
 export interface MessageSocketSendPayload {
   receiverId: number
@@ -55,11 +56,11 @@ export interface MessageSocketClient {
   isConnected(): boolean
   /** 每次底层 STOMP CONNECT（首次或重连）都会触发；返回取消注册函数 */
   onReady(handler: () => void): () => void
-  /** 订阅 /user/queue/messages —— 收到新消息时触发 */
+  /** 订阅 /user/exchange/amq.direct/messages —— 收到新消息时触发 */
   subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle
-  /** 订阅 /user/queue/read —— 收到对方已读回执（body 为消息 id）时触发 */
+  /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
   subscribeRead(handler: (messageId: number) => void): MessageSocketSubscriptionHandle
-  /** 订阅 /user/queue/read-bulk —— 收到对方批量已读（body 为消息 id 数组）时触发 */
+  /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方批量已读（body 为消息 id 数组）时触发 */
   subscribeReadBulk(handler: (messageIds: number[]) => void): MessageSocketSubscriptionHandle
   sendMessage(payload: MessageSocketSendPayload): void
   ack(messageId: number): void
@@ -67,7 +68,13 @@ export interface MessageSocketClient {
 
 /** 抽象接口：让单元测试可以塞一个 Mock STOMP Client */
 export type { RawStompClientLike } from '../stomp-types'
-import type { RawStompClientLike } from '../stomp-types'
+
+const EPHEMERAL_USER_QUEUE_HEADERS: Record<string, string> = {
+  durable: 'false',
+  'auto-delete': 'true',
+  exclusive: 'true',
+  'x-expires': '600000'
+}
 
 export type MessageSocketClientFactory = (options: MessageSocketOptions) => Promise<RawStompClientLike>
 
@@ -228,11 +235,11 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅消息')
     }
-    const sub = raw.subscribe('/user/queue/messages', (frame) => {
+    const sub = raw.subscribe('/user/exchange/amq.direct/messages', (frame) => {
       const payload = parseJsonBody<ChatMessageDTO>(frame.body, 'message')
       if (!payload) return
       handler(payload)
-    })
+    }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
@@ -240,13 +247,13 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅已读回执')
     }
-    const sub = raw.subscribe('/user/queue/read', (frame) => {
+    const sub = raw.subscribe('/user/exchange/amq.direct/read', (frame) => {
       // body 既可能是 JSON 数字，也可能是裸字符串数字（取决于 SimpMessagingTemplate 的序列化器）
       const trimmed = frame.body.trim()
       const num = Number(trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed)
       if (!Number.isFinite(num)) return
       handler(num)
-    })
+    }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
@@ -254,7 +261,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅批量已读回执')
     }
-    const sub = raw.subscribe('/user/queue/read-bulk', (frame) => {
+    const sub = raw.subscribe('/user/exchange/amq.direct/read-bulk', (frame) => {
       const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
       if (!Array.isArray(payload)) return
       const ids: number[] = []
@@ -263,7 +270,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         if (Number.isFinite(n)) ids.push(n)
       }
       if (ids.length > 0) handler(ids)
-    })
+    }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
@@ -272,6 +279,9 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       throw new Error('MessageSocket 未连接，私信发送失败')
     }
     if (!payload.content || !payload.content.trim()) return
+    if (payload.content.length > 2000) {
+      throw new Error('消息内容不能超过 2000 个字符')
+    }
     const body: { receiverId: number; content: string; clientId?: string } = {
       receiverId: payload.receiverId,
       content: payload.content

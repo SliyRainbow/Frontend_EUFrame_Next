@@ -11,15 +11,18 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeUrl } from '../../../composables/ui/useSafeUrl'
-import type { VideoAuthorDTO } from '../../../services/content/video-detail'
+import { safeImageUrl, safeUrl } from '../../../composables/ui/useSafeUrl'
+import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
-  author: VideoAuthorDTO
+  author: ArticleAuthorView
+  i18nPrefix?: string
   /** 关注请求进行中：避免重复触发 */
   followBusy?: boolean
   /** 当前登录用户即作者本人：把"关注/私信"换成"发布文章/用户中心"，避免给自己发私信 */
   isSelf?: boolean
+  /** 详情加载中：保留卡片尺寸但隐藏真实作者与操作 */
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,21 +35,34 @@ const emit = defineEmits<{
 }>()
 
 const { t, te } = useI18n()
-const followLabel = computed(() => props.author.followed ? t('video.detail.author.followed') : t('video.detail.author.follow'))
+const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
+const followLabel = computed(() => props.author.followed ? t(`${prefix.value}.author.followed`) : t(`${prefix.value}.author.follow`))
+const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 
 /**
  * 优先用 `video.detail.author.stats.{key}` 的本地化文案；
  * 后端塞了未知 key 时回退到 stat.label（保留中文兜底，避免空白）。
  */
-function statLabel(stat: VideoAuthorDTO['stats'][number]): string {
+function statLabel(stat: ArticleAuthorView['stats'][number]): string {
   if (!stat.key) return stat.label
-  const i18nKey = `video.detail.author.stats.${stat.key}`
+  const i18nKey = `${prefix.value}.author.stats.${stat.key}`
   return te(i18nKey) ? t(i18nKey) : stat.label
 }
 </script>
 
 <template>
   <section data-testid="author-profile-card" class="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div v-if="loading" data-testid="author-profile-skeleton" aria-hidden="true">
+      <div class="h-40 animate-pulse bg-slate-200 dark:bg-slate-800" />
+      <div class="px-4 pb-4 text-center">
+        <div class="mx-auto -mt-12 size-24 animate-pulse rounded-full bg-slate-200 ring-4 ring-white shadow-md dark:bg-slate-800 dark:ring-slate-900" />
+        <div class="mx-auto mt-3 h-5 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        <div class="mx-auto mt-2 h-3 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        <div class="mt-4 grid grid-cols-3 gap-2"><div v-for="n in 3" :key="n" class="space-y-1.5"><div class="mx-auto h-5 w-10 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="mx-auto h-3 w-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div></div>
+        <div class="mt-4 grid grid-cols-2 gap-2"><div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" /><div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" /></div>
+      </div>
+    </div>
+    <template v-else>
     <!--
       banner：侧栏宽度 ~20rem，如果跟用户主页一样用 16:4 aspect-ratio 会塌成 ~70px 的细条；
       这里给固定 h-40 (160px)，约占卡片 35–40%，视觉密度更接近 /user/[id] 主页那种横幅，
@@ -60,7 +76,7 @@ function statLabel(stat: VideoAuthorDTO['stats'][number]): string {
     </div>
     <div class="px-4 pb-4 text-center">
       <button type="button" class="block w-full text-center" :aria-label="author.nickname" @click="emit('view-author')">
-        <img v-if="author.avatarUrl" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white shadow-md transition hover:ring-blue-200 dark:ring-slate-900 dark:hover:ring-blue-900" :src="safeUrl(author.avatarUrl)" :alt="author.nickname">
+        <img v-if="avatarUrl" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white shadow-md transition hover:ring-blue-200 dark:ring-slate-900 dark:hover:ring-blue-900" :src="avatarUrl" :alt="author.nickname">
         <div v-else data-testid="author-avatar-fallback" class="relative z-10 mx-auto -mt-12 grid size-24 place-items-center rounded-full bg-white text-slate-400 ring-4 ring-white shadow-md transition hover:ring-blue-200 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-900 dark:hover:ring-blue-900">
           <UIcon name="i-lucide-user" class="size-10" />
         </div>
@@ -86,11 +102,12 @@ function statLabel(stat: VideoAuthorDTO['stats'][number]): string {
           v-if="isSelf"
           data-testid="author-profile-compose"
           type="button"
-          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-900 bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-          @click="emit('compose-article')"
+          disabled
+          aria-disabled="true"
+          class="inline-flex h-9 cursor-not-allowed items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-4 text-sm font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
         >
           <UIcon name="i-lucide-pen-square" class="size-3.5" />
-          {{ t('video.detail.author.composeArticle') }}
+          {{ t(`${prefix}.author.composeArticle`) }}
         </button>
         <button
           v-else
@@ -115,7 +132,7 @@ function statLabel(stat: VideoAuthorDTO['stats'][number]): string {
           @click="emit('view-user-center')"
         >
           <UIcon name="i-lucide-settings" class="size-3.5" />
-          {{ t('video.detail.author.userCenter') }}
+          {{ t(`${prefix}.author.userCenter`) }}
         </button>
         <button
           v-else
@@ -125,9 +142,10 @@ function statLabel(stat: VideoAuthorDTO['stats'][number]): string {
           @click="emit('direct-message')"
         >
           <UIcon name="i-lucide-mail" class="size-3.5" />
-          {{ t('video.detail.author.directMessage') }}
+          {{ t(`${prefix}.author.directMessage`) }}
         </button>
       </div>
     </div>
+    </template>
   </section>
 </template>

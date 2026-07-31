@@ -1,43 +1,41 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { MusicTrackData } from '../../../mocks/sample-content'
+import type { MusicTrackData } from '../../../types/music'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 
-const props = defineProps<{ data: MusicTrackData }>()
+const props = withDefaults(defineProps<{ data: MusicTrackData; showRank?: boolean }>(), { showRank: true })
 
 const rankText = computed(() => String(props.data.rank).padStart(2, '0'))
-const coverStyle = computed(() => {
-  const h = props.data.coverHue
-  return `background-image: linear-gradient(135deg, hsl(${h} 65% 55%), hsl(${(h + 50) % 360} 70% 45%));`
-})
-
-// 真实封面优先；图片加载失败时静默回落到 hue 渐变方块，列表行不出现裂缝。
 const coverFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 </script>
 
 <template>
-  <article
+  <NuxtLink
     data-testid="music-track-card"
-    class="group flex h-12 items-center gap-3 rounded-md px-2 hover:bg-blue-50 dark:hover:bg-slate-800"
+    :to="`/music/${encodeURIComponent(data.id)}`"
+    class="group flex min-h-[4.5rem] items-center gap-3 rounded-xl px-3 py-2 outline-none transition hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-slate-800"
   >
     <span
+      v-if="showRank"
       data-testid="music-track-rank"
-      class="w-6 text-center text-xs font-medium tabular-nums text-slate-400 group-hover:text-blue-600 dark:text-slate-500"
+      class="w-7 text-center text-xs font-semibold tabular-nums text-slate-400 group-hover:text-blue-600 dark:text-slate-500"
     >{{ rankText }}</span>
     <span
       data-testid="music-track-cover"
-      class="relative size-10 shrink-0 overflow-hidden rounded ring-1 ring-slate-100 dark:ring-slate-800"
-      :style="hasCover ? undefined : coverStyle"
+      class="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-slate-300 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-600"
     >
       <img
         v-if="hasCover"
         class="absolute inset-0 h-full w-full object-cover"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"
       >
+      <UIcon v-else name="i-lucide-music-2" class="size-5" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col">
       <h4
@@ -49,9 +47,11 @@ const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.valu
         class="truncate text-xs text-slate-500 dark:text-slate-400"
       >{{ data.artist }} · {{ data.album }}</div>
     </div>
-    <span
-      data-testid="music-track-duration"
-      class="text-xs tabular-nums text-slate-400 dark:text-slate-500"
-    >{{ data.duration }}</span>
-  </article>
+    <div class="hidden items-center gap-3 text-xs text-slate-400 sm:flex">
+      <span>{{ data.date }}</span>
+      <span><UIcon name="i-lucide-eye" class="inline size-3" /> {{ data.views }}</span>
+      <span><UIcon name="i-lucide-heart" class="inline size-3" /> {{ data.likes }}</span>
+    </div>
+    <span data-testid="music-track-duration" class="text-xs tabular-nums text-slate-400 dark:text-slate-500">{{ data.duration }}</span>
+  </NuxtLink>
 </template>

@@ -1,242 +1,27 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../components/content/common/PageHeader.vue'
-import { useAuthDialog } from '../composables/auth/useAuthDialog'
-import { useAuthSession } from '../composables/auth/useAuthSession'
-import { useMessageCenter } from '../composables/messaging/useMessageCenter'
-import { useSeo } from '../composables/ui/useSeo'
-import { safeUrl } from '../composables/ui/useSafeUrl'
+import { useMessagesPage } from '../composables/messaging/useMessagesPage'
+import { safeImageUrl } from '../composables/ui/useSafeUrl'
 
-type CenterTab = 'chats' | 'system' | 'interactions'
-
-const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
-const { isAuthenticated, currentUser } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
-const center = useMessageCenter()
-
-useSeo({
-  title: () => t('seo.messages.title'),
-  robots: 'noindex,follow'
-})
-
-// 跨页面进入 /messages 时清掉模块级残留的活跃会话（用户从其他页面回到这里时
-// 默认应停在会话列表，让用户根据回复优先级手动选）。
-//
-// 这一步必须在 setup 同步阶段执行，绝不能放在 onMounted 里。原因：onMounted
-// 在浏览器里和 watch(isAuthenticated, immediate) handler 之间的 microtask 时序
-// 不可控——如果 onMounted 落在 consumeWithQuery 末尾的 router.replace 之后
-// （把 ?with= 清掉了），它读到的 query.with 是 undefined，但 activeOtherUserId
-// 已经被 openConversation 写成 deep-link 的目标 id，于是把刚打开的会话误关掉。
-// 体感正是用户截图里看到的「会话列表里有 User_Exist 但没高亮、聊天面板是
-// 空 placeholder」。setup 同步阶段读 query 一定先于任何 await/onMounted/watch
-// handler 让出，是干净的。
-{
-  const raw = (route.query as Record<string, string | string[] | undefined>).with
-  const value = Array.isArray(raw) ? raw[0] : raw
-  if (!value && center.activeOtherUserId.value !== null) {
-    center.closeConversation()
-  }
-}
-
-const activeTab = ref<CenterTab>('chats')
-const draft = ref('')
-const messageScroll = ref<HTMLDivElement | null>(null)
-const showChatOnMobile = ref(false)
-// Telegram 风格的发送动效：按下发送键时把按钮设为 burst，CSS 关键帧播完自动复位。
-const sendBurst = ref(false)
-
-const myId = computed(() => Number(currentUser.value?.id ?? 0))
-
-const activeConversation = computed(() => {
-  const id = center.activeOtherUserId.value
-  if (id === null) return null
-  return center.conversations.value.find((c) => c.otherUserId === id) ?? null
-})
-
-const activeMessages = computed(() => center.activeMessages.value)
-
-const tabs: { key: CenterTab; labelKey: string; icon: string }[] = [
-  { key: 'chats', labelKey: 'messages.tabs.chats', icon: 'i-lucide-message-circle' },
-  { key: 'system', labelKey: 'messages.tabs.system', icon: 'i-lucide-megaphone' },
-  { key: 'interactions', labelKey: 'messages.tabs.interactions', icon: 'i-lucide-heart' }
-]
-
-function formatTime(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const ts = Date.parse(iso)
-  if (!Number.isFinite(ts)) return ''
-  const date = new Date(ts)
-  const now = new Date()
-  const sameDay = date.toDateString() === now.toDateString()
-  if (sameDay) {
-    const hh = String(date.getHours()).padStart(2, '0')
-    const mm = String(date.getMinutes()).padStart(2, '0')
-    return `${hh}:${mm}`
-  }
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${m}-${d}`
-}
-
-async function selectConversation(otherUserId: number) {
-  // showChatOnMobile 必须先于 await：openConversation 内部要 await fetchHistory，
-  // 期间 ref 不会更新；如果放在 await 之后，mobile 端在整个 history 加载期间停在
-  // 会话列表，体感"deep-link 把会话创建了但没自动进入私信"。再点一次时
-  // openConversation 同 id 短路，showChatOnMobile 立即生效——这就是为什么手动点一下
-  // 反而能进去。把它提前到 await 之前就让 deep-link 入口和手动点击体验一致。
-  showChatOnMobile.value = true
-  await center.openConversation(otherUserId)
-  pinScrollToBottom()
-}
-
-/**
- * 处理 `?with=<otherUserId>&name=<displayName>` 这种深链入口（来自作者卡片"私信"按钮等）。
- * - 把临时占位会话塞进列表（如果还没有），保证 UI 立刻有得选
- * - 自动 openConversation，触发 history 加载 + ack
- * - 处理完把 query 清掉，避免刷新页面再次重复触发
- */
-async function consumeWithQuery() {
-  const raw = (route.query as Record<string, string | string[] | undefined>).with
-  const value = Array.isArray(raw) ? raw[0] : raw
-  if (!value) return
-  const otherUserId = Number(value)
-  if (!Number.isFinite(otherUserId) || otherUserId <= 0) return
-  if (otherUserId === myId.value) return // 不允许给自己发消息
-
-  const nameRaw = (route.query as Record<string, string | string[] | undefined>).name
-  const displayName = Array.isArray(nameRaw) ? nameRaw[0] : nameRaw
-
-  center.seedConversation(otherUserId, displayName)
-  activeTab.value = 'chats'
-  await selectConversation(otherUserId)
-
-  // 清掉 query，否则用户在消息中心里切换会话再刷新会被强行拉回这条
-  void router.replace({ path: '/messages' })
-}
-
-function backToList() {
-  showChatOnMobile.value = false
-  center.closeConversation()
-}
-
-function scrollToBottom() {
-  const el = messageScroll.value
-  if (!el) return
-  el.scrollTop = el.scrollHeight
-}
-
-/**
- * 进入会话时把滚动条钉到底部。
- *
- * 单次 nextTick + scrollTop 不够稳：
- *   - history 是 await 之后塞进 activeMessages 的，DOM 还没补上
- *   - TransitionGroup 的 enter 动画第一帧高度是 scale(0.96)，scrollHeight 偏小
- *   - 头像/图标字体是异步解析的，resolve 后气泡高度才稳定
- * 因此跨多帧反复对齐：每帧把 scrollTop 拉到底，直到容器高度连续两帧不再变化或重试 8 次，
- * 整体最多约 130ms，用户感知不到，但能 100% 覆盖上面三种情况。
- */
-function pinScrollToBottom() {
-  const el = messageScroll.value
-  if (!el) return
-  let attempts = 0
-  let lastHeight = -1
-  const tick = () => {
-    const node = messageScroll.value
-    if (!node) return
-    node.scrollTop = node.scrollHeight
-    if (node.scrollHeight === lastHeight) {
-      // 高度稳了再多锁一帧，防止 TransitionGroup 末帧还在收尾
-      if (attempts >= 1) return
-    }
-    lastHeight = node.scrollHeight
-    attempts += 1
-    if (attempts < 8) requestAnimationFrame(tick)
-  }
-  requestAnimationFrame(tick)
-}
-
-function triggerSendBurst() {
-  // 用 ref 当一次性触发器：true → 下一帧加 class → 200ms 后还原。
-  // 不用单纯 CSS :active 是因为按钮按下立刻 disable（draft 清空），:active 来不及播。
-  sendBurst.value = false
-  void nextTick(() => {
-    sendBurst.value = true
-    if (burstTimer != null) window.clearTimeout(burstTimer)
-    burstTimer = window.setTimeout(() => {
-      sendBurst.value = false
-      burstTimer = null
-    }, 260)
-  })
-}
-
-let burstTimer: number | null = null
-onBeforeUnmount(() => {
-  if (burstTimer != null) {
-    window.clearTimeout(burstTimer)
-    burstTimer = null
-  }
-})
-
-function onSubmit(e: Event) {
-  e.preventDefault()
-  const text = draft.value.trim()
-  if (!text) return
-  try {
-    center.sendMessage(text)
-    draft.value = ''
-    triggerSendBurst()
-  } catch (err) {
-    // 未连接时给个 console 提示，UI 通过 connected 状态指示即可
-    if (typeof console !== 'undefined') console.warn('[Messages] sendMessage failed', err)
-  }
-}
-
-watch(activeMessages, async () => {
-  await nextTick()
-  scrollToBottom()
-})
-
-watch(
+const {
+  t,
+  center,
   isAuthenticated,
-  async (authed) => {
-    if (authed) {
-      await center.ensureReady()
-      await consumeWithQuery()
-    }
-  },
-  { immediate: true }
-)
-
-// 已登录用户在消息中心已打开时再次点击"私信"按钮：query 会变，但 isAuthenticated 不变；
-// 单独 watch route.query.with 兜住这种"页面内 deep-link"的情况。
-watch(
-  () => (route.query as Record<string, string | string[] | undefined>).with,
-  async (next) => {
-    if (next && isAuthenticated.value) {
-      await consumeWithQuery()
-    }
-  }
-)
-
-onMounted(() => {
-  // 注意：不在这里再调一次 loadConversations / refreshUnreadTotal。
-  // 上面的 watch(isAuthenticated, { immediate: true }) 已经通过 ensureReady() 跑过这两个请求，
-  // 这里再发一次会和它并发：
-  //   - 用户从作者卡片"私信"按钮跳进来（URL 带 ?with=N&name=...）时，consumeWithQuery
-  //     先 seedConversation 塞一个临时占位项，然后再 await ensureReady 里的 loadConversations。
-  //   - 如果 onMounted 里这条 loadConversations 比 seedConversation 晚一拍才返回，
-  //     它会把整个 conversations 数组替换成后端列表（不含占位项），
-  //     于是 activeConversation 计算属性找不到匹配，整个 chat 面板被 v-if="activeConversation" 整体隐藏。
-  // 因此让 ensureReady 成为唯一的初次加载入口，避免并发覆盖。
-  //
-  // 「跨页面回到 /messages 默认停在会话列表」的逻辑已挪到 setup 同步阶段
-  // （见文件顶部 const center = useMessageCenter() 之后那段）。放在 onMounted 会和
-  // consumeWithQuery 末尾的 router.replace 时序冲突——onMounted 落在 replace 之后时
-  // 读到的 query.with 是 undefined，把刚 deep-link 打开的会话误关掉。
-})
+  openAuthDialog,
+  activeTab,
+  draft,
+  messageScroll,
+  showChatOnMobile,
+  sendBurst,
+  myId,
+  activeConversation,
+  activeMessages,
+  tabs,
+  formatTime,
+  selectConversation,
+  backToList,
+  onSubmit
+} = useMessagesPage()
 </script>
 
 <template>
@@ -314,8 +99,8 @@ onMounted(() => {
               @click="selectConversation(conv.otherUserId)"
             >
               <img
-                v-if="conv.otherUserAvatar"
-                :src="safeUrl(conv.otherUserAvatar)"
+                v-if="safeImageUrl(conv.otherUserAvatar)"
+                :src="safeImageUrl(conv.otherUserAvatar)"
                 :alt="conv.otherUserName"
                 class="size-10 shrink-0 rounded-full object-cover"
               >
@@ -376,8 +161,8 @@ onMounted(() => {
             <UIcon name="i-lucide-arrow-left" class="size-5" />
           </button>
           <img
-            v-if="activeConversation.otherUserAvatar"
-            :src="safeUrl(activeConversation.otherUserAvatar)"
+            v-if="safeImageUrl(activeConversation.otherUserAvatar)"
+            :src="safeImageUrl(activeConversation.otherUserAvatar)"
             :alt="activeConversation.otherUserName"
             class="size-9 shrink-0 rounded-full object-cover"
           >
@@ -482,6 +267,7 @@ onMounted(() => {
             v-model="draft"
             data-testid="messages-chat-input"
             type="text"
+            maxlength="2000"
             :placeholder="t('messages.inputPlaceholder')"
             class="h-10 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
             :disabled="!center.connected.value"

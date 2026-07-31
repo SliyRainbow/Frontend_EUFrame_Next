@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import VideoPage from '../../app/pages/video/index.vue'
-import type { ResourceListDTO } from '../../app/services/content/resource-feed'
+import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
 
 const feedState = vi.hoisted(() => ({
-  items: { value: [] as ResourceListDTO[] },
+  items: { value: [] as ContentFeedItem[] },
   pending: { value: false },
   error: { value: null as unknown },
   nextCursor: { value: null as string | null },
@@ -15,8 +15,8 @@ const feedState = vi.hoisted(() => ({
   loadMore: vi.fn()
 }))
 
-vi.mock('../../app/composables/content/useResourceFeed', () => ({
-  useResourceFeed: () => feedState
+vi.mock('../../app/composables/content/useContentFeed', () => ({
+  useContentFeed: () => feedState
 }))
 
 const global = {
@@ -26,7 +26,7 @@ const global = {
   }
 }
 
-function resource(id: number, title = `后端视频 ${id}`): ResourceListDTO {
+function content(id: number, title = `后端视频 ${id}`): ContentFeedItem {
   return {
     id,
     authorId: id,
@@ -36,19 +36,20 @@ function resource(id: number, title = `后端视频 ${id}`): ResourceListDTO {
     type: 'VIDEO',
     viewCount: id * 10,
     likeCount: id,
-    price: null,
+    commentCount: 0,
+    favoriteCount: 0,
     createdAt: `2026-05-${String(id).padStart(2, '0')}T12:00:00`,
     authorNickname: `作者 ${id}`,
     authorAvatar: null,
-    extraAttrs: { duration: '01:23' },
-    tags: []
+    tags: [],
+    preview: { kind: 'VIDEO', durationMs: 83000 }
   }
 }
 
 describe('VideoPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    feedState.items.value = Array.from({ length: 8 }, (_, index) => resource(index + 1))
+    feedState.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
     feedState.pending.value = false
     feedState.error.value = null
     feedState.nextCursor.value = null
@@ -61,8 +62,9 @@ describe('VideoPage', () => {
 
   it('renders header with localized title and description', () => {
     const wrapper = mount(VideoPage, { global })
-    expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('视频')
-    expect(wrapper.get('[data-testid="page-header-description"]').text()).toContain('影像')
+    expect(wrapper.get('h1').text()).toBe('视频')
+    expect(wrapper.get('h1').classes()).toContain('sr-only')
+    expect(wrapper.find('[data-testid="page-header"]').exists()).toBe(false)
   })
 
   it('does not render generic channel tabs on static media subpage', () => {

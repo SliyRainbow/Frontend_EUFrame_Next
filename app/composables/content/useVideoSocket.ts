@@ -7,7 +7,8 @@ import {
   type VideoSocketSendPayload,
   type VideoSocketStats,
   type VideoSocketSubscriptionHandle
-} from '../../services/content/video-socket'
+} from '../../features/content/realtime/video-socket'
+import { fetchVideoEpisodeWatching } from '../../features/content/api/video-episode-stats'
 
 export interface UseVideoSocketOptions extends VideoSocketOptions {
   /** 弹幕推送回调；推流过来的弹幕会立即调用，UI 层用它驱动 artplayer plugin emit */
@@ -18,18 +19,15 @@ export interface UseVideoSocketOptions extends VideoSocketOptions {
   clientOverride?: VideoSocketClient
   /** 初始在看人数（来自 REST /stats），WebSocket 连上后会被覆盖 */
   initialWatching?: number
+  /** Test seam for the initial REST snapshot loaded after the broker confirms the subscription. */
+  statsFetcher?: typeof fetchVideoEpisodeWatching
 }
 
 /**
  * 视频实时通道组合式：包装订阅生命周期、状态 ref 与发送 API。
- *
- * 设计要点：
- *   - resourceId 为 Ref 时，切换视频会自动取消旧订阅并重新订阅新 resourceId；
- *   - SSR 安全：服务端调用 connect 直接 reject，组件层捕获后保留静态 UI；
- *   - 组件卸载时自动 disconnect，避免连接泄漏。
  */
-export function useVideoSocket(resourceId: Ref<string> | string, options: UseVideoSocketOptions = {}) {
-  const idRef: Ref<string> = typeof resourceId === 'string' ? ref(resourceId) : resourceId
+export function useVideoSocket(articleId: Ref<string> | string, options: UseVideoSocketOptions = {}) {
+  const idRef: Ref<string> = typeof articleId === 'string' ? ref(articleId) : articleId
 
   const client = shallowRef<VideoSocketClient | null>(options.clientOverride ?? null)
   const connected = ref(false)
@@ -39,12 +37,15 @@ export function useVideoSocket(resourceId: Ref<string> | string, options: UseVid
   let danmakuSub: VideoSocketSubscriptionHandle | null = null
   let statsSub: VideoSocketSubscriptionHandle | null = null
   let disposed = false
+  let statsRevision = 0
 
   function ensureClient(): VideoSocketClient {
     if (!client.value) {
       client.value = createVideoSocketClient({
+        wsBase: options.wsBase,
         apiBase: options.apiBase,
         authToken: options.authToken,
+        getAuthToken: options.getAuthToken,
         deviceId: options.deviceId,
         reconnectDelay: options.reconnectDelay,
         clientFactory: options.clientFactory
@@ -72,16 +73,34 @@ export function useVideoSocket(resourceId: Ref<string> | string, options: UseVid
     const c = client.value
     if (!c) return
     teardownSubscriptions()
+    watching.value = 0
+    statsRevision++
     try {
       danmakuSub = c.subscribeDanmaku(currentId, (msg) => {
         options.onDanmaku?.(msg)
       })
       statsSub = c.subscribeStats(currentId, (msg) => {
+        statsRevision++
         watching.value = msg.watching
         options.onStats?.(msg)
+      }, () => {
+        void syncInitialWatching(currentId)
       })
     } catch (err) {
       error.value = err
+    }
+  }
+
+  async function syncInitialWatching(currentId: string) {
+    const revision = statsRevision
+    try {
+      const fetchStats = options.statsFetcher ?? fetchVideoEpisodeWatching
+      const snapshot = await fetchStats(currentId, { baseURL: options.apiBase })
+      if (disposed || idRef.value !== currentId || statsRevision !== revision) return
+      watching.value = snapshot.watching
+      options.onStats?.(snapshot)
+    } catch (_err) {
+      // The live subscription remains authoritative when the optional snapshot fails.
     }
   }
 
@@ -123,7 +142,7 @@ export function useVideoSocket(resourceId: Ref<string> | string, options: UseVid
     c.sendDanmaku(currentId, payload)
   }
 
-  // resourceId 切换时自动重订阅
+  // articleId 切换时自动重订阅
   watch(idRef, (next, prev) => {
     if (next === prev) return
     if (!client.value || !connected.value) return
@@ -131,10 +150,6 @@ export function useVideoSocket(resourceId: Ref<string> | string, options: UseVid
     else teardownSubscriptions()
   })
 
-  // beforeunload 兜底：用户关 tab / 跳外站时 onBeforeUnmount 不触发。
-  // STOMP deactivate 是异步的，浏览器 unload 阶段网络栈被打断会导致 DISCONNECT 帧发不出，
-  // 但即便如此，broker 会因心跳超时最终触发 disconnect。我们这里同步 raw.deactivate()
-  // 也至少争取 best-effort。
   function flushOnUnload() {
     if (typeof window === 'undefined') return
     // 不 await——unload 阶段没机会等

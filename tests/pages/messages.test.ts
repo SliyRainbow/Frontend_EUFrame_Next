@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import MessagesPage from '../../app/pages/messages.vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
@@ -78,6 +79,7 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
 
 describe('MessagesPage deep link with ?with=', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     resetNuxtImportMocks()
     setSession(null)
     // 模块级状态清干净

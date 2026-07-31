@@ -106,7 +106,7 @@ describe('TopbarSearch', () => {
   })
 
   describe('admin (settings) mode', () => {
-    it('uses the settings placeholder and lists all 9 sections on focus', async () => {
+    it('uses the admin placeholder and lists core pages plus all settings on focus', async () => {
       const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
       const input = wrapper.get('[data-testid="topbar-search"]')
 
@@ -116,9 +116,17 @@ describe('TopbarSearch', () => {
       await nextTick()
 
       const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
-      expect(panel.findAll('li')).toHaveLength(9)
+      expect(panel.findAll('li')).toHaveLength(15)
+      expect(panel.text()).toContain('仪表盘')
+      expect(panel.text()).toContain('用户管理')
+      expect(panel.text()).toContain('内容审核')
+      expect(panel.text()).toContain('成长体系')
       expect(panel.text()).toContain('站点基础')
-      expect(panel.text()).toContain('邮件服务')
+      expect(panel.text()).toContain('邮件')
+      expect(panel.text()).toContain('第三方登录')
+      expect(panel.text()).toContain('维护')
+      const routes = panel.findAll('li').map((item) => item.text())
+      expect(new Set(routes).size).toBe(routes.length)
       // 不应打后端联想接口
       expect(fetchSuggestionsMock).not.toHaveBeenCalled()
     })
@@ -136,7 +144,20 @@ describe('TopbarSearch', () => {
 
       await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
 
-      expect(router.push).toHaveBeenCalledWith('/admin/system/mail_config')
+      expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
+    })
+
+    it('finds QQ configuration from the complete settings catalog', async () => {
+      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const router = useRouter()
+      const input = wrapper.get('[data-testid="topbar-search"]')
+
+      await input.setValue('第三方登录')
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('li')).toHaveLength(1)
+      await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
+      expect(router.push).toHaveBeenCalledWith('/admin/system/third-party-login')
     })
 
     it('navigates to the first match when Enter is pressed', async () => {
@@ -147,7 +168,7 @@ describe('TopbarSearch', () => {
       await input.setValue('邮件')
       await input.trigger('keydown', { key: 'Enter' })
 
-      expect(router.push).toHaveBeenCalledWith('/admin/system/mail_config')
+      expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
     })
   })
 })

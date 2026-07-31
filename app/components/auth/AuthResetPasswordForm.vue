@@ -45,7 +45,7 @@ async function submitReset() {
       <span class="grid place-items-center">
         <UIcon name="i-lucide-mail" class="size-5" />
       </span>
-      <input data-testid="auth-reset-email" v-model="email" type="email" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
+      <input v-model="email" data-testid="auth-reset-email" type="email" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
     <p v-if="delivered" class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.delivered') }}</p>

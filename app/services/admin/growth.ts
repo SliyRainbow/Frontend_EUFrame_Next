@@ -14,8 +14,8 @@
  *
  * 字段口径直接对齐后端 entity，避免再起一层 mapper。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import type { AdminServiceOptions } from './dashboard'
+import { buildOptions, getDefaultFetcher, unwrap } from '../http'
+import type { AdminServiceOptions } from './types'
 
 export interface AdminLevelRule {
   id?: number
@@ -54,7 +54,9 @@ export interface AdminGrowthAdjustPayload {
   /** -1_000_000_000 ~ 1_000_000_000 */
   amount: number
   type: AdminGrowthAdjustType
-  reason?: string
+  reason: string
+  /** Retries of the same business operation must reuse this UUID. */
+  idempotencyKey: string
 }
 
 // ============ 等级规则 ============

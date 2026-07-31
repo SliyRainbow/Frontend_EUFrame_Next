@@ -1,30 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { ReadingCardData } from '../../../mocks/sample-content'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import type { ReadingCardData } from '../../../types/content-cards'
+import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 const props = defineProps<{ data: ReadingCardData }>()
 
 const coverFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
 
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 
 // 没封面时的 fallback 色卡——统一灰调 + 微点缀色，跟视频/图集卡的白底克制风格对齐，
 // 不再用前一版 violet/rose/amber 那种高饱和"banner 色"，避免在瀑布流里抢戏。
-const FALLBACK_PALETTES: Array<{ from: string; to: string }> = [
-  { from: '#e2e8f0', to: '#cbd5e1' }, // slate
-  { from: '#e7e5e4', to: '#d6d3d1' }, // stone
-  { from: '#dde7f0', to: '#bfd3e6' }, // dusty blue
-  { from: '#e8e1ec', to: '#cdbcd6' }, // dusty purple
-  { from: '#ecd9d4', to: '#d8b8b0' }, // dusty rose
-  { from: '#ddead4', to: '#bbd6ad' }  // dusty sage
-]
-
-const fallbackBg = computed(() => {
-  const idx = props.data.title.charCodeAt(0) % FALLBACK_PALETTES.length
-  const p = FALLBACK_PALETTES[idx]!
-  return `linear-gradient(135deg, ${p.from} 0%, ${p.to} 100%)`
-})
 </script>
 
 <template>
@@ -40,17 +29,17 @@ const fallbackBg = computed(() => {
     <div
       data-testid="reading-card-cover"
       class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 dark:bg-slate-800 dark:ring-white/10"
-      :style="hasCover ? undefined : { background: fallbackBg }"
     >
       <img
         v-if="hasCover"
         data-testid="reading-card-cover-image"
         class="absolute inset-0 h-full w-full object-cover"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"
       >
+      <ContentCoverPlaceholder v-else kind="literature" :title="data.title" />
       <!-- 书脊：窄 3px，半透明黑叠在封面左侧，让真实封面颜色仍然透出来一点 -->
       <div
         data-testid="reading-card-spine"

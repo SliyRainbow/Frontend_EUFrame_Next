@@ -19,6 +19,7 @@
  * 鉴权方式：HttpOnly cookie。`load()` 不再要 token——service 层自动走 cookie。
  */
 import { useRuntimeConfig, useState } from '#imports'
+import { toErrorMessage } from '../../utils/error-message'
 import { onMounted, watch } from 'vue'
 import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../services/user/profile'
 import { registerLogoutHook, useAuthSession } from '../auth/useAuthSession'
@@ -42,9 +43,8 @@ const SAFE_CACHE_FIELDS = [
   'gender', 'race', 'privacy', 'location', 'ipLocation',
   'qqBound', 'wxBound', 'birthday',
   'followed', 'followerCount', 'followingCount',
-  'stats',
-  'resourceCount', 'postCount', 'productCount',
-  'topicCount', 'commentCount', 'favoriteCount', 'likeCount'
+  'contentCount', 'videoCount', 'musicCount', 'galleryCount', 'gameCount',
+  'literatureCount', 'postCount', 'commentCount', 'favoriteCount', 'likeCount'
 ] as const satisfies ReadonlyArray<keyof UserProfileVO>
 
 type SafeCacheKey = (typeof SAFE_CACHE_FIELDS)[number]
@@ -118,7 +118,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
   // useState：per-request 隔离 + SSR payload 自动 hydrate 到客户端。
   const profile = useState<UserProfileVO | null>('current-user-profile', () => null)
   const pending = useState<boolean>('current-user-profile-pending', () => false)
-  const error = useState<unknown>('current-user-profile-error', () => null)
+  const error = useState<string | null>('current-user-profile-error', () => null)
 
   // 客户端首次拿不到 profile（SSR 没注水或 SPA 切换）时，从 sessionStorage 兜底，
   // 至少不让 UI 闪空。然后后台再 revalidate。
@@ -149,7 +149,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
       writeCache(fresh)
       return fresh
     } catch (err) {
-      error.value = err
+      error.value = toErrorMessage(err, '用户资料加载失败')
       throw err
     } finally {
       pending.value = false
@@ -176,7 +176,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
       writeCache(updated)
       return updated
     } catch (err) {
-      error.value = err
+      error.value = toErrorMessage(err, '用户资料更新失败')
       throw err
     } finally {
       pending.value = false

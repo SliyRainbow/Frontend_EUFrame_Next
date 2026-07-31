@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { vi } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
@@ -41,6 +42,7 @@ function stubFetcher(payload: unknown) {
 
 describe('AppTopbar', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     resetNuxtImportMocks()
     // 直接清空 useAuthSession 的内存状态，绕开 logout()（避免 logoutSession 调用桩 $fetch）
     const session = useAuthSession() as unknown as {
@@ -115,6 +117,7 @@ describe('AppTopbar', () => {
 
 describe('CheckInPopover', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     resetNuxtImportMocks()
     useAuthDialog().closeAuthDialog()
     // 直接清空内存状态，绕开 logout()（避免 logoutSession 调用桩 $fetch）
@@ -163,8 +166,8 @@ describe('CheckInPopover', () => {
     }
 
     const wrapper = mount(CheckInPopover, { global })
-    await flushPromises()
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="checkin-month"]').text()).toBe('五月累计签到')
     expect(wrapper.get('[data-testid="checkin-progress"]').text()).toBe('4 / 31')
@@ -203,8 +206,8 @@ describe('CheckInPopover', () => {
     }
 
     const wrapper = mount(CheckInPopover, { global })
-    await flushPromises()
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="checkin-progress"]').text()).toBe('5 / 31')
     expect(wrapper.get('[data-testid="checkin-streak"]').text()).toBe('已连续签到 5 天')

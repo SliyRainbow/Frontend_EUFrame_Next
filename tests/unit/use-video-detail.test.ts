@@ -1,6 +1,6 @@
 import { nextTick, ref } from 'vue'
 import { useVideoDetail } from '../../app/composables/content/useVideoDetail'
-import { createEmptyVideoDetail, createVideoDetailPrototype } from '../../app/services/content/video-detail'
+import { createEmptyVideoDetail, createVideoDetailPrototype, type VideoDetailDTO } from '../../app/features/content/model/video-detail'
 
 describe('useVideoDetail', () => {
   it('initialises with an empty detail (no prototype leakage) so loading state has no fake content', () => {
@@ -25,6 +25,7 @@ describe('useVideoDetail', () => {
 
     expect(composable.detail.value.title).toContain('入门级教学')
     expect(composable.detail.value.episodes.length).toBeGreaterThan(0)
+    expect(composable.loaded.value).toBe(true)
   })
 
   it('replaces the empty fallback with the fetched detail on load()', async () => {
@@ -66,8 +67,8 @@ describe('useVideoDetail', () => {
     fetched42.title = '资源 42'
     const fetched43 = createVideoDetailPrototype('43')
     fetched43.title = '另一个后端视频'
-    const fetcher = vi.fn(async (resourceId: string) => {
-      if (resourceId === '43') return fetched43
+    const fetcher = vi.fn(async (articleId: string) => {
+      if (articleId === '43') return fetched43
       return fetched42
     })
 
@@ -97,6 +98,32 @@ describe('useVideoDetail', () => {
       apiBase: undefined,
       authToken: 'token-1'
     })
+  })
+
+  it('keeps base and deferred requests separate for an injected SSR detail', async () => {
+    const initial = createVideoDetailPrototype('42')
+    initial.comments = []
+    initial.danmaku = []
+    initial.recommendations = []
+    const baseFetcher = vi.fn(async () => initial)
+    const danmakuFetcher = vi.fn(async () => [{ text: 'hi', time: 1, color: '#fff', mode: 0 as const }])
+    const commentsFetcher = vi.fn(async () => [] as VideoDetailDTO['comments'])
+    const recommendationsFetcher = vi.fn(async () => [] as VideoDetailDTO['recommendations'])
+    const composable = useVideoDetail('42', {
+      initialDetail: initial,
+      fetcher: baseFetcher,
+      danmakuFetcher,
+      commentsFetcher,
+      recommendationsFetcher
+    })
+
+    await composable.loadDeferred()
+
+    expect(baseFetcher).not.toHaveBeenCalled()
+    expect(danmakuFetcher).toHaveBeenCalledWith('42', expect.any(Object))
+    expect(commentsFetcher).toHaveBeenCalledWith('42', expect.any(Object))
+    expect(recommendationsFetcher).toHaveBeenCalledWith('42', expect.any(Object))
+    expect(composable.detail.value.danmaku).toHaveLength(1)
   })
 
   it('does not allow concurrent loads to stack on each other', async () => {

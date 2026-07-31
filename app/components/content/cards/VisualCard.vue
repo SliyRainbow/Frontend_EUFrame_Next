@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { VisualCardData } from '../../../mocks/sample-content'
+import type { VisualCardData } from '../../../types/content-cards'
 
 const props = defineProps<{ data: VisualCardData }>()
 
@@ -9,6 +9,7 @@ const ratioClass = computed(() => {
     case '16:9': return 'aspect-video'
     case '1:1':  return 'aspect-square'
     case '4:5':  return 'aspect-[4/5]'
+    default: return 'aspect-video'
   }
 })
 

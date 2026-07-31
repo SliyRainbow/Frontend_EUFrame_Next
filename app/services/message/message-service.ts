@@ -55,8 +55,6 @@ export interface HistoryPage {
 export interface MessageServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
-  /** Cookie 鉴权下无需传——保留兼容非浏览器调用方（如 WS 子协议） */
-  token?: string
 }
 
 export async function fetchConversations(options: MessageServiceOptions): Promise<ConversationDTO[]> {
@@ -64,7 +62,7 @@ export async function fetchConversations(options: MessageServiceOptions): Promis
   return unwrap(
     fetcher<ConversationDTO[]>(
       '/api/messages/conversations',
-      buildOptions({ apiBase: options.apiBase, token: options.token })
+      buildOptions({ apiBase: options.apiBase })
     ),
     '会话列表加载失败'
   )
@@ -75,7 +73,7 @@ export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<
   const data = await unwrap(
     fetcher<{ total: number }>(
       '/api/messages/unread-total',
-      buildOptions({ apiBase: options.apiBase, token: options.token })
+      buildOptions({ apiBase: options.apiBase })
     ),
     '未读消息数加载失败'
   )
@@ -98,7 +96,6 @@ export async function fetchHistory(
       '/api/messages/history',
       buildOptions({
         apiBase: options.apiBase,
-        token: options.token,
         query: {
           withUserId: request.withUserId,
           page: request.page,
@@ -118,7 +115,7 @@ export async function markConversationAsRead(
   const data = await unwrap(
     fetcher<{ updated: number }>(
       `/api/messages/conversations/${otherUserId}/read`,
-      buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST' })
+      buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
     '标记已读失败'
   )

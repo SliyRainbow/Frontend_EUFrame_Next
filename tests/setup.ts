@@ -1,14 +1,39 @@
-import { vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 
 /**
  * 全局 $fetch 桩：默认抛出"未配置"错误，逼测试显式 stub。
  * 在单测里通过 (globalThis as any).$fetch = vi.fn(...) 重新赋值即可；
  * 这里只是确保 import 期就能解析到 $fetch 而不会因为 undefined 中断。
  */
-;(globalThis as Record<string, unknown>).$fetch = vi.fn(async () => {
-  throw new Error('globalThis.$fetch is not stubbed in this test')
-})
-
 // 第三方播放器 mock（artplayer + danmuku 插件）
 import './mocks/artplayer'
 import './mocks/artplayer-danmuku'
+
+const defaultFetchMock = vi.fn(async () => {
+  throw new Error('globalThis.$fetch is not stubbed in this test')
+})
+;(globalThis as Record<string, unknown>).$fetch = defaultFetchMock
+
+// Component tests exercise placeholder and NuxtLink anchors. Prevent happy-dom from starting
+// a real document navigation after the assertion has completed and its frame is being torn down.
+document.addEventListener('click', (event) => {
+  const target = event.target
+  if (target instanceof Element && target.closest('a[href]')) event.preventDefault()
+}, true)
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
+// Settle queued Vue/promises before happy-dom tears down its frame, then restore globals
+// that individual tests commonly replace. This prevents requests/timers leaking post-suite.
+afterEach(async () => {
+  await flushPromises()
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  defaultFetchMock.mockClear()
+  ;(globalThis as Record<string, unknown>).$fetch = defaultFetchMock
+})

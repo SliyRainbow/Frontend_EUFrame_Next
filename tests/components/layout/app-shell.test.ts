@@ -31,19 +31,28 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(true)
   })
 
-  it('changes shell columns when sidebar emits toggle', async () => {
+  it('snaps shell columns without a desktop grid-width transition and handles rapid toggles', async () => {
     const wrapper = mount(AppShell, {
       global
     })
+    const shell = wrapper.get('[data-testid="app-shell"]')
 
-    expect(wrapper.get('[data-testid="app-shell"]').attributes('data-sidebar-collapsed')).toBe('false')
-    expect(wrapper.get('[data-testid="app-shell"]').classes()).toContain('lg:grid-cols-[16.5rem_minmax(0,1fr)]')
-    expect(wrapper.get('[data-testid="app-frame"]').classes()).toContain('grid-rows-[4rem_minmax(0,1fr)_2.75rem]')
+    expect(shell.attributes('data-sidebar-collapsed')).toBe('false')
+    expect(shell.classes()).toContain('lg:grid-cols-[16.5rem_minmax(0,1fr)]')
+    expect(shell.classes()).not.toContain('lg:transition-[grid-template-columns]')
+    expect(shell.classes()).not.toContain('lg:duration-200')
+    expect(wrapper.get('[data-testid="app-frame"]').classes()).toEqual(
+      expect.arrayContaining(['flex', 'h-screen', 'min-w-0', 'flex-col'])
+    )
 
-    await wrapper.get('[data-testid="sidebar-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
+    expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
+    expect(shell.classes()).toContain('lg:grid-cols-[5.25rem_minmax(0,1fr)]')
 
-    expect(wrapper.get('[data-testid="app-shell"]').attributes('data-sidebar-collapsed')).toBe('true')
-    expect(wrapper.get('[data-testid="app-shell"]').classes()).toContain('lg:grid-cols-[5.25rem_minmax(0,1fr)]')
+    await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
+    expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
+    expect(shell.classes()).toContain('lg:grid-cols-[5.25rem_minmax(0,1fr)]')
   })
 
   it('locks shell to viewport height so long content scrolls inside main without pushing the sidebar user menu off-screen', () => {
@@ -77,7 +86,9 @@ describe('AppShell', () => {
     const wrapper = mount(AppShell, { global })
 
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('false')
-    expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').classes()).toContain('-translate-x-full')
+    expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').classes()).toEqual(
+      expect.arrayContaining(['transition-transform', 'duration-200', '-translate-x-full'])
+    )
     expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')

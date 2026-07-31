@@ -18,11 +18,9 @@ describe('MarketPage', () => {
     expect(wrapper.get('[data-testid="channel-tab-sale"]').text()).toContain('促销')
   })
 
-  it('renders product grid with at least 8 product cards', () => {
+  it('does not ship fabricated products before commerce is implemented', () => {
     const wrapper = mount(MarketPage, { global })
-    expect(wrapper.get('[data-testid="card-list"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
-    )
-    expect(wrapper.findAll('[data-testid="product-card-name"]').length).toBeGreaterThanOrEqual(8)
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('建设中')
+    expect(wrapper.find('[data-testid="product-card-name"]').exists()).toBe(false)
   })
 })

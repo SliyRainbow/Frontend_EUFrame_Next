@@ -13,12 +13,13 @@ const { site } = useSiteSettings()
 const copyright = computed(() => site.value.copyright?.trim() || t('footer.copyright'))
 const icpBeian = computed(() => site.value.icpBeian?.trim() || '')
 const policeBeian = computed(() => site.value.policeBeian?.trim() || '')
+const contactEmail = computed(() => site.value.contactEmail?.trim() || '')
 </script>
 
 <template>
   <footer
     data-testid="app-footer"
-    class="flex h-10 items-center justify-between border-t border-slate-200 bg-white px-4 text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500"
+    class="flex h-10 items-center justify-between bg-slate-50 px-4 text-xs text-slate-400 dark:bg-slate-950 dark:text-slate-500"
   >
     <div class="flex items-center gap-3 truncate">
       <span data-testid="footer-copyright">{{ copyright }}</span>
@@ -33,9 +34,10 @@ const policeBeian = computed(() => site.value.policeBeian?.trim() || '')
       <span v-if="policeBeian" data-testid="footer-police">{{ policeBeian }}</span>
     </div>
     <nav class="flex items-center gap-3" aria-label="Footer links">
-      <a href="#">{{ t('footer.terms') }}</a>
-      <a href="#">{{ t('footer.privacy') }}</a>
-      <a href="#">{{ t('footer.contact') }}</a>
+      <span class="cursor-default">{{ t('footer.terms') }}</span>
+      <span class="cursor-default">{{ t('footer.privacy') }}</span>
+      <a v-if="contactEmail" :href="`mailto:${contactEmail}`">{{ t('footer.contact') }}</a>
+      <span v-else class="cursor-default">{{ t('footer.contact') }}</span>
     </nav>
   </footer>
 </template>

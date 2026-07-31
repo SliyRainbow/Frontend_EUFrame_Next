@@ -48,14 +48,14 @@ async function submitLogin() {
       <span class="grid place-items-center">
         <UIcon name="i-lucide-mail" class="size-5" />
       </span>
-      <input data-testid="auth-login-account" v-model="account" type="text" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.login.accountPlaceholder')">
+      <input v-model="account" data-testid="auth-login-account" type="text" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.login.accountPlaceholder')">
       <span />
     </label>
     <label class="grid h-12 grid-cols-[3rem_minmax(0,1fr)_2.5rem] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
       <span class="grid place-items-center">
         <UIcon name="i-lucide-lock-keyhole" class="size-5" />
       </span>
-      <input data-testid="auth-login-password" v-model="password" :type="passwordVisible ? 'text' : 'password'" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.login.passwordPlaceholder')">
+      <input v-model="password" data-testid="auth-login-password" :type="passwordVisible ? 'text' : 'password'" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.login.passwordPlaceholder')">
       <button type="button" class="grid size-9 place-items-center rounded-[10px] text-slate-400 transition hover:bg-white hover:text-blue-600 dark:hover:bg-slate-900" @click="passwordVisible = !passwordVisible">
         <UIcon :name="passwordVisible ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-5" />
       </button>

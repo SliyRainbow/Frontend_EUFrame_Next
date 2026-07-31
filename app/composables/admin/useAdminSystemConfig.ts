@@ -47,11 +47,16 @@ export function useAdminSystemConfig() {
   }
 
   async function save(next: AdminSysConfig) {
-    await saveAdminSystemConfig(next, { apiBase })
-    // 本地同步，避免整页重拉。
+    const stored = getSection(next.configKey)
+    const merged = {
+      ...stored,
+      ...(next.configValue ?? {})
+    }
+    await saveAdminSystemConfig({ ...next, configValue: merged }, { apiBase })
+    // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。
     configs.value = {
       ...configs.value,
-      [next.configKey]: next.configValue ?? {}
+      [next.configKey]: merged
     }
   }
 

@@ -6,7 +6,7 @@ import {
   type SearchFetcher,
   type SearchOverview,
   type SearchPage,
-  type SearchResource,
+  type SearchContentItem,
   type SearchResultRequest,
   type SearchResultType,
   type SearchUser
@@ -34,7 +34,7 @@ export interface UseSearchSuggestionsOptions {
 }
 
 /**
- * 顶栏搜索框联想词状态：内置防抖 + 请求竞态守卫。
+ * 顶栏搜索框联想词状态。
  * - 每次新请求会让上一次的回调被忽略，避免乱序写入。
  * - `keyword` 为空或长度不足时立即清空建议且不发请求。
  */
@@ -118,7 +118,7 @@ export interface UseSearchResultsOptions {
  */
 export function useSearchResults(options: UseSearchResultsOptions = {}) {
   const overview = ref<SearchOverview>({ ...EMPTY_OVERVIEW })
-  const resourcePage = ref<SearchPage<SearchResource> | null>(null)
+  const contentPage = ref<SearchPage<SearchContentItem> | null>(null)
   const userPage = ref<SearchPage<SearchUser> | null>(null)
   const pending = ref(false)
   const error = shallowRef<unknown>(null)
@@ -155,17 +155,17 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
         const data = await resultImpl<SearchUser>(request, { apiBase: options.apiBase, fetcher: options.fetcher })
         if (seq !== resultSeq) return
         userPage.value = data
-        resourcePage.value = null
+        contentPage.value = null
       } else {
-        const data = await resultImpl<SearchResource>(request, { apiBase: options.apiBase, fetcher: options.fetcher })
+        const data = await resultImpl<SearchContentItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher })
         if (seq !== resultSeq) return
-        resourcePage.value = data
+        contentPage.value = data
         userPage.value = null
       }
     } catch (err) {
       if (seq !== resultSeq) return
       error.value = err
-      resourcePage.value = null
+      contentPage.value = null
       userPage.value = null
     } finally {
       if (seq === resultSeq) pending.value = false
@@ -176,7 +176,7 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
     overviewSeq += 1
     resultSeq += 1
     overview.value = { ...EMPTY_OVERVIEW }
-    resourcePage.value = null
+    contentPage.value = null
     userPage.value = null
     pending.value = false
     error.value = null
@@ -184,7 +184,7 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
 
   return {
     overview,
-    resourcePage,
+    contentPage,
     userPage,
     pending,
     error,

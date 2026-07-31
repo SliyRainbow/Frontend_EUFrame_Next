@@ -9,8 +9,8 @@
  * 转换，前端拿到即是 Map<string, unknown>。常见 key（仅供参考，不做枚举强约束）：
  *   "site_basic", "oss_config", "mail_config" 等。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import type { AdminServiceOptions } from './dashboard'
+import { buildOptions, getDefaultFetcher, unwrap } from '../http'
+import type { AdminServiceOptions } from './types'
 
 export interface AdminSysConfig {
   configKey: string

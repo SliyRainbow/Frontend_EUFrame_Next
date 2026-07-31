@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import { useI18n } from '#imports'
+import MusicCollectionPage from '../../../components/content/music/MusicCollectionPage.vue'
+import { useSeo } from '../../../composables/ui/useSeo'
+
+const { t } = useI18n()
+useSeo({ title: () => t('seo.musicLatest.title'), description: () => t('seo.musicLatest.description') })
+</script>
+
+<template>
+  <MusicCollectionPage sort="latest" />
+</template>

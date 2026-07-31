@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import ChartCard from '../../../app/components/content/cards/ChartCard.vue'
-import type { MusicChartData } from '../../../app/mocks/sample-content'
+import type { MusicChartData } from '../../../app/types/content-cards'
 
 const sample: MusicChartData = {
   id: 'chart-hot',

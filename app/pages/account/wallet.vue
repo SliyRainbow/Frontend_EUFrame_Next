@@ -10,13 +10,12 @@
  * - 翻页时只拉当前 tab 那一组的下一页
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { definePageMeta, useI18n } from '#imports'
+import { definePageMeta, useI18n, useRuntimeConfig  } from '#imports'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useSeo } from '../../composables/ui/useSeo'
 import { fetchWalletHistory, type WalletTransactionType, type WalletTransactionVO } from '../../services/user/wallet'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useRuntimeConfig } from '#imports'
 import type { SpringPage } from '../../services/http'
 
 definePageMeta({

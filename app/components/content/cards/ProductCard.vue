@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { ProductCardData } from '../../../mocks/sample-content'
+import type { ProductCardData } from '../../../types/content-cards'
 
 const props = defineProps<{ data: ProductCardData }>()
 const { t } = useI18n()

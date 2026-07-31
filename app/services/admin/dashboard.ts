@@ -8,17 +8,13 @@
  * 鉴权：HttpOnly cookie + 后端 @PreAuthorize ADMIN/SUPER_ADMIN。
  * 失败一律抛 ApiError，由调用方 / 全局错误钩子兜底。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import { buildOptions, getDefaultFetcher, unwrap } from '../http'
+import type { AdminServiceOptions } from './types'
 
 export interface AdminDashboardStats {
   totalUsers: number
   totalContents: number
   pendingReviews: number
-}
-
-export interface AdminServiceOptions {
-  apiBase?: string
-  fetcher?: Fetcher
 }
 
 export async function fetchAdminDashboardStats(

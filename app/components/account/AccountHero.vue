@@ -1,15 +1,6 @@
 <script setup lang="ts">
 /**
- * 账户中心顶部 hero——给"自己"看的那种。
- *
- * 视觉骨架来自 [ProfileHero](../shared/ProfileHero.vue)；这里只往三个 slot 里塞
- * account 专属交互：
- *   - banner-actions ：banner 右上"⋯"菜单（更换封面） + 上传中提示
- *   - avatar-overlay ：头像 hover 蒙层（相机/loading 图标）
- *   - aside-actions  ：名片右侧"个人主页"按钮
- *
- * 上传逻辑（pickedFile / cropOpen / cropMode / useFileUpload）全部留在本组件——
- * 是 account 页面的私事，公开主页 ProfileHero 不需要也不该有。
+ * 账户中心顶部 hero
  */
 import { computed, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'

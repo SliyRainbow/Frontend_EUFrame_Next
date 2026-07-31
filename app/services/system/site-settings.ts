@@ -8,7 +8,7 @@
  * 用途：前台据此渲染导航显隐、页脚版权/备案、维护与公告提示。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import type { PublicSiteSettings } from '../../config/system-settings-schema'
+import type { PublicSiteSettings } from '../../types/system'
 
 export interface SiteSettingsServiceOptions {
   apiBase?: string

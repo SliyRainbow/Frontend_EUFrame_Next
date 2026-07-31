@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./.euframe-cache/nuxt/typecheck/tsconfig.app.json" },
+    { "path": "./.euframe-cache/nuxt/typecheck/tsconfig.server.json" },
+    { "path": "./.euframe-cache/nuxt/typecheck/tsconfig.shared.json" },
+    { "path": "./.euframe-cache/nuxt/typecheck/tsconfig.node.json" }
+  ]
+}

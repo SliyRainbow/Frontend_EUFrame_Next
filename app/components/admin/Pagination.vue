@@ -2,12 +2,6 @@
 /**
  * 简洁分页器。
  *
- * 后端 SpringPage.number 是 0-indexed，但本组件 v-model 走 1-indexed
- * （UI 友好 + 与 admin services 的 `page` 入参一致）。父组件如果直接
- * 拿 SpringPage 数据，记得 +1 再传进来。
- *
- * 仅暴露最小必要按钮：上一页 / 下一页 + 页码标签；admin 列表不需要
- * "跳转到指定页"那套复杂控件。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'

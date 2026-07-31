@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { safeUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { VideoCardData } from '../../../types/content'
 
 const props = defineProps<{ data: VideoCardData }>()
@@ -8,7 +8,8 @@ const coverFailed = ref(false)
 const avatarFailed = ref(false)
 
 const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
-const hasAvatar = computed(() => Boolean(props.data.avatarUrl && !avatarFailed.value))
+const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
+const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const detailHref = computed(() => `/video/${encodeURIComponent(props.data.id)}`)
 
@@ -76,7 +77,7 @@ watch(() => props.data.avatarUrl, () => {
         v-if="hasAvatar"
         data-testid="video-card-avatar"
         class="size-5 shrink-0 rounded-full object-cover"
-        :src="safeUrl(data.avatarUrl)"
+        :src="avatarUrl"
         :alt="data.uploader"
         loading="lazy"
         @error="avatarFailed = true"

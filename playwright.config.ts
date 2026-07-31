@@ -1,0 +1,43 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const port = Number(process.env.EUFRAME_E2E_PORT || 3100)
+const baseURL = process.env.EUFRAME_E2E_BASE_URL || `http://127.0.0.1:${port}`
+const browserChannel = process.env.EUFRAME_E2E_BROWSER_CHANNEL
+const browserExecutablePath = process.env.EUFRAME_E2E_EXECUTABLE_PATH
+const browserUse = browserChannel ? { channel: browserChannel } : {}
+const browserLaunchOptions = browserExecutablePath ? { launchOptions: { executablePath: browserExecutablePath } } : {}
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  outputDir: './test-results',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 2 : undefined,
+  reporter: process.env.CI
+    ? [['line'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
+    : 'list',
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: process.env.CI ? 'retain-on-failure' : 'off'
+  },
+  projects: [
+    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], ...browserUse, ...browserLaunchOptions } },
+    { name: 'chromium-mobile', use: { ...devices['Pixel 7'], ...browserUse, ...browserLaunchOptions } }
+  ],
+  webServer: process.env.EUFRAME_E2E_BASE_URL
+    ? undefined
+    : {
+        command: `npm run build && npm run preview -- --port ${port}`,
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+        env: {
+          NUXT_PUBLIC_SITE_URL: baseURL,
+          NUXT_PUBLIC_API_BASE: '',
+          NUXT_API_PROXY_TARGET: process.env.NUXT_API_PROXY_TARGET || 'http://127.0.0.1:8080'
+        }
+      }
+})

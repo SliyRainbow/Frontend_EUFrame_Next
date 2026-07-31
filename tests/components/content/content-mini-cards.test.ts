@@ -1,0 +1,49 @@
+import { mount } from '@vue/test-utils'
+import GameFeatureShowcase from '../../../app/components/content/cards/GameFeatureShowcase.vue'
+import LiteratureFeatureCarousel from '../../../app/components/content/cards/LiteratureFeatureCarousel.vue'
+import type { GameCardData, LiteratureBookData } from '../../../app/types/content'
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' }
+  }
+}
+
+const game: GameCardData = {
+  id: 'game-1', title: 'Game', summary: '', author: 'Developer', coverUrl: 'javascript:alert(1)',
+  ratio: '16:9', thumbHue: 0, engine: 'Unity', tags: ['Adventure'], views: '1', likes: '2', ago: 'Today'
+}
+const gameTwo: GameCardData = { ...game, id: 'game-2', title: 'Game Two', author: 'Studio Two' }
+
+const literature: LiteratureBookData = {
+  id: 'book-1', title: 'Book', summary: '', author: 'Writer', avatarUrl: null,
+  words: '12,000 words', views: '1', likes: '2', tags: ['Short story'],
+  coverUrl: 'javascript:alert(1)', readingMinutes: 40
+}
+const literatureTwo: LiteratureBookData = { ...literature, id: 'book-2', title: 'Book Two', author: 'Writer Two' }
+
+describe('content discovery cards', () => {
+  it('cycles the literature feature while rejecting unsafe covers', async () => {
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
+
+    expect(wrapper.get('[data-testid="literature-carousel-frame"]').classes()).toContain('aspect-[3/4]')
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
+    expect(wrapper.find('[data-testid="literature-carousel-cover"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="literature-carousel-next"]').trigger('click')
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    wrapper.unmount()
+  })
+
+  it('switches the active game without enlarging a regular game card', async () => {
+    const wrapper = mount(GameFeatureShowcase, { props: { items: [game, gameTwo] }, global })
+
+    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="game-showcase-cover"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="game-showcase-next"]').trigger('click')
+    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game Two')
+    wrapper.unmount()
+  })
+})

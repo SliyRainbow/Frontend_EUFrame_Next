@@ -6,6 +6,7 @@ import type { ChatMessageDTO } from '../../app/services/message/message-service'
 
 interface FakeSubscription {
   destination: string
+  headers?: Record<string, string>
   callback: (frame: { body: string }) => void
   unsubscribe(): void
 }
@@ -32,9 +33,10 @@ function createFakeStompClient(): {
       connected = false
       this.connected = false
     },
-    subscribe(destination, callback) {
+    subscribe(destination, callback, headers) {
       const handle: FakeSubscription = {
         destination,
+        headers,
         callback,
         unsubscribe() {
           const idx = subscriptions.indexOf(handle)
@@ -78,7 +80,7 @@ describe('createMessageSocketClient', () => {
     expect(client.isConnected()).toBe(true)
   })
 
-  it('subscribes /user/queue/messages and parses inbound frames as ChatMessageDTO', async () => {
+  it('subscribes /user/exchange/amq.direct/messages and parses inbound frames as ChatMessageDTO', async () => {
     const fake = createFakeStompClient()
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
@@ -87,7 +89,13 @@ describe('createMessageSocketClient', () => {
     client.subscribeMessages((msg) => received.push(msg))
 
     expect(fake.subscriptions).toHaveLength(1)
-    expect(fake.subscriptions[0]!.destination).toBe('/user/queue/messages')
+    expect(fake.subscriptions[0]!.destination).toBe('/user/exchange/amq.direct/messages')
+    expect(fake.subscriptions[0]!.headers).toEqual({
+      durable: 'false',
+      'auto-delete': 'true',
+      exclusive: 'true',
+      'x-expires': '600000'
+    })
 
     fake.subscriptions[0]!.callback({
       body: JSON.stringify(makeMessage({ id: 99, content: '在吗' }))
@@ -97,7 +105,7 @@ describe('createMessageSocketClient', () => {
     expect(received[0]).toMatchObject({ id: 99, content: '在吗' })
   })
 
-  it('subscribes /user/queue/read and parses both raw-number and JSON-number bodies', async () => {
+  it('subscribes /user/exchange/amq.direct/read and parses both raw-number and JSON-number bodies', async () => {
     const fake = createFakeStompClient()
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
@@ -112,7 +120,7 @@ describe('createMessageSocketClient', () => {
     expect(ids).toEqual([42, 77])
   })
 
-  it('subscribes /user/queue/read-bulk and parses JSON arrays of message ids', async () => {
+  it('subscribes /user/exchange/amq.direct/read-bulk and parses JSON arrays of message ids', async () => {
     const fake = createFakeStompClient()
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
@@ -120,7 +128,7 @@ describe('createMessageSocketClient', () => {
     const batches: number[][] = []
     client.subscribeReadBulk((ids) => batches.push(ids))
 
-    expect(fake.subscriptions[0]!.destination).toBe('/user/queue/read-bulk')
+    expect(fake.subscriptions[0]!.destination).toBe('/user/exchange/amq.direct/read-bulk')
 
     fake.subscriptions[0]!.callback({ body: JSON.stringify([1, 2, 3]) })
     // 非数组 / 空数组 / 非数字应被丢弃

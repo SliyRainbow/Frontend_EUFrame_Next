@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useMessageCenter } from '../../app/composables/messaging/useMessageCenter'
 import type {
@@ -123,6 +124,7 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
 
 describe('useMessageCenter', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     setSession(null)
     // 清空模块级状态：直接 clear 一次
     const center = useMessageCenter({ clientOverride: createFakeSocket() })
@@ -157,6 +159,52 @@ describe('useMessageCenter', () => {
     expect(center.conversations.value).toHaveLength(1)
     expect(center.unreadTotal.value).toBe(2)
     expect(center.hasUnread.value).toBe(true)
+  })
+
+  it('deduplicates readiness REST and socket startup across multiple consumers', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/messages/conversations': { code: 200, data: [makeConversation()] },
+      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+    })
+    const first = useMessageCenter({ clientOverride: socket, fetcher })
+    const second = useMessageCenter()
+
+    await Promise.all([first.ensureReady(), second.ensureReady()])
+
+    const urls = (fetcher as unknown as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0])
+    expect(urls.filter(url => url === '/api/messages/conversations')).toHaveLength(1)
+    expect(urls.filter(url => url === '/api/messages/unread-total')).toHaveLength(1)
+    expect(first.conversations.value).toBe(second.conversations.value)
+    expect(first.initializedUserId.value).toBe('10')
+  })
+
+  it('resets old account state and ignores stale readiness responses after account switching', async () => {
+    setSession('tok-a', '10')
+    const socket = createFakeSocket()
+    let resolveOld!: (value: unknown) => void
+    const oldConversations = new Promise(resolve => { resolveOld = resolve })
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/api/messages/conversations' && (useAuthSession().currentUser.value?.id === '10')) {
+        return oldConversations as never
+      }
+      if (url === '/api/messages/conversations') {
+        return { code: 200, data: [makeConversation({ otherUserId: 22, otherUserName: 'new-account' })] } as never
+      }
+      return { code: 200, data: { total: 0 } } as never
+    }) as unknown as MessageFetcher
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    const oldReady = center.ensureReady()
+
+    setSession('tok-b', '20')
+    center.clearMessageCenter()
+    await center.ensureReady()
+    resolveOld({ code: 200, data: [makeConversation({ otherUserId: 11, otherUserName: 'old-account' })] })
+    await oldReady
+
+    expect(center.initializedUserId.value).toBe('20')
+    expect(center.conversations.value.map(c => c.otherUserName)).toEqual(['new-account'])
   })
 
   it('bumps unread count and total when an inbound message arrives outside the active window', async () => {
@@ -266,7 +314,7 @@ describe('useMessageCenter', () => {
     expect(center.activeMessages.value).toBe(before)
   })
 
-  it('upgrades message status to READ when /user/queue/read pushes the matching id', async () => {
+  it('upgrades message status to READ when /user/exchange/amq.direct/read pushes the matching id', async () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
@@ -287,7 +335,7 @@ describe('useMessageCenter', () => {
     expect(center.activeMessages.value[0]?.status).toBe(2)
   })
 
-  it('upgrades all my-side messages to READ when /user/queue/read-bulk pushes their ids (bug #1 regression)', async () => {
+  it('upgrades all my-side messages to READ when /user/exchange/amq.direct/read-bulk pushes their ids (bug #1 regression)', async () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({

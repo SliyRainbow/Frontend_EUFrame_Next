@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ProductCard from '../../../app/components/content/cards/ProductCard.vue'
-import type { ProductCardData } from '../../../app/mocks/sample-content'
+import type { ProductCardData } from '../../../app/types/content-cards'
 
 const baseSample: ProductCardData = {
   id: 'p1', name: '示例商品', price: '¥ 99', sold: 120, ratio: '1:1', thumbHue: 80

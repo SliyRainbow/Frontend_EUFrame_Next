@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ReadingCard from '../../../app/components/content/cards/ReadingCard.vue'
-import type { ReadingCardData } from '../../../app/mocks/sample-content'
+import type { ReadingCardData } from '../../../app/types/content-cards'
 
 const sample: ReadingCardData = {
   id: 'r1', title: '示例书名', summary: '示例简介内容', author: '作者一', words: '12.3万字',
@@ -18,6 +18,7 @@ describe('ReadingCard', () => {
     expect(card.classes()).not.toContain('h-32')
     const cover = wrapper.get('[data-testid="reading-card-cover"]')
     expect(cover.classes()).toEqual(expect.arrayContaining(['aspect-[3/4]', 'w-full']))
+    expect(cover.get('[data-testid="content-cover-placeholder"]').attributes('style') ?? '').not.toContain('gradient')
     expect(cover.find('[data-testid="reading-card-spine"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="reading-card-title"]').classes()).toContain('text-sm')
   })

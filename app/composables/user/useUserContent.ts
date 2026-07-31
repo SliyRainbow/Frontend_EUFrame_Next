@@ -8,9 +8,9 @@
  *   监听 userId 自动重置，让 composable 保持纯逻辑、不绑路由。
  * - 分页用 1-indexed page（跟后端 SpringPage 配合）。
  *
- * 与 [useResourceFeed](../content/useResourceFeed.ts) 的分工：
- * - useResourceFeed = 频道页的 cursor 流（/api/content/resources?cursor=）
- * - useUserContent  = 用户主页的物理分页（/api/content/resources/user/{id}?page=）
+ * 与 [useContentFeed](../content/useContentFeed.ts) 的分工：
+ * - useContentFeed = 频道页的正式 cursor Feed
+ * - useUserContent  = 用户主页的作者文章/收藏物理分页
  *   两边走的后端端点不同（cursor vs offset），分开实现避免交叉污染。
  */
 import { ref, type Ref } from 'vue'
@@ -18,10 +18,10 @@ import { useRuntimeConfig } from '#imports'
 import {
   fetchUserComments,
   fetchUserFavorites,
-  fetchUserResources,
+  fetchUserArticles,
   type UserCommentVO,
-  type UserResourceVO
-} from '../../services/content/user-content'
+  type UserContentItem
+} from '../../features/content/api/user-content'
 import { fetchFollowers } from '../../services/user/follow'
 import type { UserProfileVO } from '../../services/user/profile'
 import type { SpringPage } from '../../services/http'
@@ -55,9 +55,9 @@ export function useUserContent() {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
-  const works     = createSlot<UserResourceVO>()
-  const posts     = createSlot<UserResourceVO>()
-  const favorites = createSlot<UserResourceVO>()
+  const works     = createSlot<UserContentItem>()
+  const posts     = createSlot<UserContentItem>()
+  const favorites = createSlot<UserContentItem>()
   const comments  = createSlot<UserCommentVO>()
   const followers = createSlot<UserProfileVO>()
 
@@ -93,19 +93,12 @@ export function useUserContent() {
   return {
     works, posts, favorites, comments, followers,
 
-    /** 作品 tab 首次加载：type 不传，前端过滤掉 POST（避免与帖子 tab 重复） */
+    /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
       if (works.loaded.value) return
       await loadSlot(
         works,
-        async (page, size) => {
-          const res = await fetchUserResources(userId, { page, size }, { apiBase })
-          // 作品 = 资源总集（不含 POST）。后端没有 ?excludeType 参数，所以前端过滤；
-          // 代价是分页计数会偏差——这里取 totalPages 仍按后端原值，加载更多时若整页都是
-          // POST 会出现"页面变空"的边角情况，等后端加 excludeType 再校准。
-          const filtered = res.content.filter((r) => r.type !== 'POST')
-          return { ...res, content: filtered }
-        },
+        (page, size) => fetchUserArticles(userId, { page, size }, { apiBase }),
         1
       )
     },
@@ -113,11 +106,7 @@ export function useUserContent() {
       if (!hasMore(works)) return
       await loadSlot(
         works,
-        async (page, size) => {
-          const res = await fetchUserResources(userId, { page, size }, { apiBase })
-          const filtered = res.content.filter((r) => r.type !== 'POST')
-          return { ...res, content: filtered }
-        },
+        (page, size) => fetchUserArticles(userId, { page, size }, { apiBase }),
         works.page.value + 1
       )
     },
@@ -125,11 +114,11 @@ export function useUserContent() {
     /** 帖子 tab：type=POST */
     async loadPosts(userId: number | string) {
       if (posts.loaded.value) return
-      await loadSlot(posts, (page, size) => fetchUserResources(userId, { page, size, type: 'POST' }, { apiBase }), 1)
+      await loadSlot(posts, (page, size) => fetchUserArticles(userId, { page, size, type: 'POST' }, { apiBase }), 1)
     },
     async loadMorePosts(userId: number | string) {
       if (!hasMore(posts)) return
-      await loadSlot(posts, (page, size) => fetchUserResources(userId, { page, size, type: 'POST' }, { apiBase }), posts.page.value + 1)
+      await loadSlot(posts, (page, size) => fetchUserArticles(userId, { page, size, type: 'POST' }, { apiBase }), posts.page.value + 1)
     },
 
     async loadFavorites(userId: number | string) {

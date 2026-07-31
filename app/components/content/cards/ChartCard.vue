@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { MusicChartData } from '../../../mocks/sample-content'
+import type { MusicChartData } from '../../../types/content-cards'
 
 const props = defineProps<{ data: MusicChartData }>()
 

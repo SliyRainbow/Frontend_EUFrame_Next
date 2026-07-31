@@ -1,13 +1,5 @@
 /**
  * 文件上传：函数级实例。每个上传交互（头像、横幅、未来的资源封面…）各持一份。
- *
- * 设计取舍：
- * - 不做全局队列、不暴露 abort —— 头像/横幅这种小文件用不到。
- *   未来若有大文件上传需求，再单独写一个 useUploadQueue。
- * - 只暴露 uploading / error / lastUrl 三种最小态，避免让调用方处理过多细节。
- *
- * 安全（P1-F2）：上传前默认走 validateImageFile 做 MIME 白名单 + size 上限校验。
- * 调用方可通过 options 自定义类型 / 大小，特殊场景（如 PDF）覆盖默认值。
  */
 import { ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'

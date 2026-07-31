@@ -3,16 +3,15 @@
  * 之间的单槽通道。
  *
  * 为什么不能直接在 scrollBehavior 里改 main.scrollTop：
- *   AppShell 用单一 <main> 作为滚动容器，跨页面共享。pageTransition 是 mode:'out-in' +
- *   纯 opacity 淡入淡出，旧页面在 leave-active(180ms) 期间仍渲染在同一个滚动容器里。
- *   这个窗口内任何 scrollTop 改动都会被用户当成"旧页面突然跳位"看见——也就是
- *   "看到列表顶 / 简介区 / 首页顶在淡出"那种残影。
+ *   AppShell 用单一 <main> 作为跨页面共享的滚动容器。scrollBehavior 执行时新页面尚未完成
+ *   挂载，立即修改会让旧页面先跳到目标位置。页面视觉动画已经关闭，但仍使用 out-in 的
+ *   生命周期顺序，确保旧页面卸载、新页面挂载后再应用滚动位置。
  *
  *   page:finish 不是正确的时机：Nuxt 的 Suspense 在 out-in 下并不会等旧组件卸载才 resolve，
  *   page:finish 实际可能在旧组件还在 leave-active 时就触发了。
  *
- *   onBeforeEnter 是 Vue Transition 给的精确时机：旧组件已彻底 unmount，新组件挂载完成、
- *   但仍处于 enter-from（opacity:0）状态——滚动容器对用户不可见，scrollTop 怎么改都没痕迹。
+ *   onBeforeEnter 是 Vue Transition 给的精确时机：旧组件已彻底 unmount，新组件挂载完成，
+ *   且页面尚未交给用户继续交互。
  *
  * 流程：
  *   1) scrollBehavior 收到目标位置时，写到 buffer 并 return false（跳过 vue-router 默认滚动）

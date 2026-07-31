@@ -31,6 +31,8 @@ export interface SettingsSelectOption {
   labelKey: string
 }
 
+export type SettingsStatus = 'active' | 'presentation' | 'planned' | 'restartRequired'
+
 export interface SettingsField {
   key: string
   type: SettingsFieldType
@@ -41,10 +43,12 @@ export interface SettingsField {
   sensitive?: boolean
   /** 是否有帮助文案（admin.system.help.<section>.<field>） */
   hasHelp?: boolean
+  status?: SettingsStatus
 }
 
 export interface SettingsSection {
   key: string
+  status?: SettingsStatus
   icon: string
   fields: SettingsField[]
 }
@@ -118,6 +122,7 @@ export const systemSettingsSchema: SettingsSection[] = [
   },
   {
     key: 'community_policy',
+    status: 'planned',
     icon: 'i-lucide-message-square',
     fields: [
       { key: 'allowNewThreads', type: 'boolean', default: true },
@@ -129,6 +134,7 @@ export const systemSettingsSchema: SettingsSection[] = [
   },
   {
     key: 'mall_policy',
+    status: 'planned',
     icon: 'i-lucide-shopping-bag',
     fields: [
       { key: 'mallEnabled', type: 'boolean', default: true },
@@ -178,6 +184,16 @@ export const systemSettingsSchema: SettingsSection[] = [
     ]
   },
   {
+    key: 'oauth_config',
+    icon: 'i-lucide-log-in',
+    fields: [
+      { key: 'qqEnabled', type: 'boolean', default: false },
+      { key: 'qqAppId', type: 'text', default: '' },
+      { key: 'qqAppKey', type: 'password', default: '', sensitive: true },
+      { key: 'qqRedirectUri', type: 'url', default: '' }
+    ]
+  },
+  {
     key: 'announcement',
     icon: 'i-lucide-megaphone',
     fields: [
@@ -199,45 +215,3 @@ export const systemSettingsSchema: SettingsSection[] = [
   }
 ]
 
-/** 公开站点设置（GET /api/system/settings）的结构，供前台消费。 */
-export interface PublicSiteSettings {
-  site: {
-    siteName: string
-    siteUrl: string
-    logoUrl: string
-    faviconUrl: string
-    slogan: string
-    description: string
-    keywords: string
-    icpBeian: string
-    policeBeian: string
-    copyright: string
-    contactEmail: string
-  }
-  modules: {
-    video: boolean
-    music: boolean
-    gallery: boolean
-    literature: boolean
-    games: boolean
-    community: boolean
-    market: boolean
-    search: boolean
-  }
-  registration: {
-    allowRegistration: boolean
-    requireEmailVerification: boolean
-    allowGuestBrowse: boolean
-  }
-  content: {
-    allowComments: boolean
-    allowDanmaku: boolean
-  }
-  announcement: {
-    maintenanceMode: boolean
-    maintenanceNotice: string
-    announcementEnabled: boolean
-    announcementText: string
-    announcementLevel: string
-  }
-}

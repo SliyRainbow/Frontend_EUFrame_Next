@@ -5,7 +5,7 @@
  * 同时正常 URL（http/https/相对路径/data:image）仍然能正确通过。
  */
 import { describe, expect, it } from 'vitest'
-import { bgImage, safeUrl } from '../../app/composables/ui/useSafeUrl'
+import { bgImage, safeImageUrl, safeInternalRoute, safeUrl } from '../../app/composables/ui/useSafeUrl'
 
 describe('safeUrl', () => {
   it.each([
@@ -44,6 +44,75 @@ describe('safeUrl', () => {
 
   it('preserves whitespace-trimmed url', () => {
     expect(safeUrl('  https://example.com/x  ')).toBe('https://example.com/x')
+  })
+})
+
+describe('safeInternalRoute', () => {
+  it.each([
+    ['/video/123'],
+    ['/music/a%20b?from=recommendation#player'],
+    ['/search?q=music']
+  ])('allows an internal route with one leading slash: %s', (input) => {
+    expect(safeInternalRoute(input, '/video/fallback')).toBe(input)
+  })
+
+  it.each([
+    ['//evil.example/path'],
+    ['/%2f%2fevil.example/path'],
+    ['/%252f%252fevil.example/path'],
+    ['/\\evil.example/path'],
+    ['/%5cevil.example/path'],
+    ['/%255cevil.example/path'],
+    ['/javascript:alert(1)'],
+    ['/%6aavascript:alert(1)'],
+    ['/data:text/html,<script>alert(1)</script>'],
+    ['/vbscript:msgbox(1)'],
+    ['/safe\npath'],
+    ['/safe%0d%0apath'],
+    ['https://example.com/video/1'],
+    ['video/1'],
+    ['/%E0%A4%A']
+  ])('rejects unsafe or non-internal route: %s', (input) => {
+    expect(safeInternalRoute(input, '/video/fallback')).toBe('/video/fallback')
+  })
+})
+
+describe('safeImageUrl', () => {
+  it.each([
+    'thirdqq.qlogo.cn',
+    'q.qlogo.cn',
+    'q1.qlogo.cn',
+    'q2.qlogo.cn',
+    'q3.qlogo.cn',
+    'q4.qlogo.cn',
+    'qzapp.qlogo.cn'
+  ])('upgrades exact trusted Tencent host: %s', (host) => {
+    expect(safeImageUrl(`http://${host}/g?b=qq&nk=1&s=100#avatar`))
+      .toBe(`https://${host}/g?b=qq&nk=1&s=100#avatar`)
+  })
+
+  it('matches trusted host names case-insensitively and upgrades protocol-relative URLs', () => {
+    expect(safeImageUrl('HTTP://Q1.QLOGO.CN/path?a=1#x')).toBe('https://q1.qlogo.cn/path?a=1#x')
+    expect(safeImageUrl('//qzapp.qlogo.cn/app/1/2?size=100')).toBe('https://qzapp.qlogo.cn/app/1/2?size=100')
+  })
+
+  it.each([
+    'http://evil.example/avatar.png',
+    'http://q1.qlogo.cn.evil.example/avatar.png',
+    'http://q1.qlogo.cn@evil.example/avatar.png',
+    'http://evil.example@q1.qlogo.cn/avatar.png'
+  ])('rejects untrusted HTTP and hostname tricks: %s', (input) => {
+    expect(safeImageUrl(input)).toBe('')
+    expect(safeImageUrl(input, '/avatar-fallback.svg')).toBe('/avatar-fallback.svg')
+  })
+
+  it.each([
+    ['https://cdn.example.com/avatar.jpg'],
+    ['/uploads/avatar.jpg'],
+    ['data:image/png;base64,iVBOR'],
+    ['blob:https://example.com/1234']
+  ])('preserves currently allowed image URL: %s', (input) => {
+    expect(safeImageUrl(input)).toBe(input)
   })
 })
 

@@ -1,0 +1,56 @@
+import type { MessageFetcher } from '../services/message/message-service'
+import type {
+  MessageSocketClient,
+  MessageSocketClientFactory,
+  MessageSocketSubscriptionHandle
+} from '../services/message/message-socket'
+
+/**
+ * 严格的客户端运行时容器。
+ *
+ * STOMP client、subscription、Promise 和请求 epoch 都不会进入 Pinia state，
+ * 因而不会被 Nuxt 序列化或参与 hydration。
+ */
+export interface MessageCenterClientRuntime {
+  client: MessageSocketClient | null
+  messagesSub: MessageSocketSubscriptionHandle | null
+  readSub: MessageSocketSubscriptionHandle | null
+  readBulkSub: MessageSocketSubscriptionHandle | null
+  unsubscribeReady: (() => void) | null
+  connectingPromise: Promise<void> | null
+  readyPromise: Promise<void> | null
+  readyUserId: string | null
+  conversationLoadToken: number
+  accountEpoch: number
+  tempIdCounter: number
+  fetcher?: MessageFetcher
+  apiBase?: string
+  wsBase?: string
+  clientOverride?: MessageSocketClient
+  clientFactory?: MessageSocketClientFactory
+  testOverridesEnabled: boolean
+}
+
+const runtime: MessageCenterClientRuntime = {
+  client: null,
+  messagesSub: null,
+  readSub: null,
+  readBulkSub: null,
+  unsubscribeReady: null,
+  connectingPromise: null,
+  readyPromise: null,
+  readyUserId: null,
+  conversationLoadToken: 0,
+  accountEpoch: 0,
+  tempIdCounter: -1,
+  fetcher: undefined,
+  apiBase: undefined,
+  wsBase: undefined,
+  clientOverride: undefined,
+  clientFactory: undefined,
+  testOverridesEnabled: false
+}
+
+export function useMessageCenterClientRuntime(): MessageCenterClientRuntime {
+  return runtime
+}

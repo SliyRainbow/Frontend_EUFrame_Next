@@ -1,13 +1,26 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { relative, resolve } from 'node:path'
+
+const isProduction = process.env.NODE_ENV === 'production'
+const configuredBuildDir = process.env.EUFRAME_NUXT_BUILD_DIR || '.nuxt'
+const testsFromBuildDir = relative(resolve(configuredBuildDir), resolve('tests')).replaceAll('\\', '/')
+const configuredSiteUrl = process.env.NUXT_PUBLIC_SITE_URL
+  || (isProduction ? 'https://eqmemory.cn' : 'http://localhost:3000')
+const configuredWsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
+const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
+  buildDir: configuredBuildDir,
+  ignore: ['.euframe-cache/**'],
   devtools: { enabled: true },
-  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
+  sourcemap: { client: false, server: false },
+  modules: ['@nuxt/ui', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
   css: ['~/assets/css/main.css'],
   app: {
-    // 页面过渡的运行时配置在 app.vue 里写在 <NuxtPage :transition> 上——
-    // 因为我们需要 onBeforeEnter 钩子（用于在新页面挂载完成、仍处 opacity:0
-    // 时统一应用 scrollTop，避免在旧页面 leave-active 期间改 scrollTop 造成残影）。
+    // 路由替换的运行时配置在 app.vue 里写在 <NuxtPage :transition> 上。
+    // 该配置仅保留 onBeforeEnter 滚动恢复钩子并禁用 CSS 动画，避免页面切换产生
+    // 类似整页刷新的空白帧。
     // app.pageTransition 只接受可序列化配置，函数钩子会被丢，所以挪到 <NuxtPage>。
     head: {
       // 全局默认 SEO 头。具体页面用 useSeo({ title }) 覆盖；title 走 titleTemplate 拼接成
@@ -32,6 +45,9 @@ export default defineNuxtConfig({
       // 首页明确用 useSeo 传"首页"作为 title，不走这个兜底。
       title: '探索',
       htmlAttrs: { lang: 'zh-CN' },
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }
+      ],
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -42,12 +58,12 @@ export default defineNuxtConfig({
         { property: 'og:type', content: 'website' },
         { property: 'og:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
         { property: 'og:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
-        { property: 'og:image', content: '/og-default.png' },
+        { property: 'og:image', content: `${configuredSiteUrl}/og-default.png` },
         // Twitter card：Twitter / X 抓 og 也读 twitter:* 的话用 summary_large_image 卡型更显眼
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
         { name: 'twitter:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
-        { name: 'twitter:image', content: '/og-default.png' }
+        { name: 'twitter:image', content: `${configuredSiteUrl}/og-default.png` }
       ]
     }
   },
@@ -73,7 +89,10 @@ export default defineNuxtConfig({
     apiProxyTarget: process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080',
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
-      wsBase: process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
+      wsBase: configuredWsBase,
+      // SEO / sitemap 的唯一可信 origin。生产环境必须显式注入，绝不从请求 Host 推断，
+      // 避免 Host header poisoning 污染 canonical、OG URL 与 sitemap。
+      siteUrl: configuredSiteUrl
     }
   },
   /**
@@ -90,44 +109,56 @@ export default defineNuxtConfig({
    *
    * 加新接口时：如果新前缀不在下面这堆里，记得补一条 routeRule。
    */
+  security: {
+    nonce: true,
+    headers: {
+      crossOriginEmbedderPolicy: false,
+      contentSecurityPolicy: {
+        'default-src': ["'self'"],
+        'script-src': ["'self'", "'strict-dynamic'", "'nonce-{{nonce}}'"],
+        'script-src-attr': ["'none'"],
+        'worker-src': ["'self'", 'blob:'],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        'font-src': ["'self'", 'data:'],
+        'connect-src': ["'self'", configuredWsBase, configuredWsOrigin],
+        'media-src': ["'self'", 'blob:', 'https:'],
+        'object-src': ["'none'"],
+        'frame-ancestors': ["'none'"],
+        'base-uri': ["'self'"],
+        'form-action': ["'self'"],
+        ...(isProduction ? { 'upgrade-insecure-requests': true } : {})
+      },
+      xFrameOptions: 'DENY',
+      xContentTypeOptions: 'nosniff',
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      permissionsPolicy: {
+        camera: [], microphone: [], geolocation: [], payment: [],
+        fullscreen: ['self']
+      },
+      strictTransportSecurity: isProduction
+        ? { maxAge: 31_536_000, includeSubdomains: true, preload: true }
+        : false
+    },
+    requestSizeLimiter: false,
+    rateLimiter: false,
+    xssValidator: false,
+    corsHandler: false,
+    allowedMethodsRestricter: false,
+    removeLoggers: false
+  },
   routeRules: (() => {
     const target = process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080'
-    const wsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
 
     // 安全响应头：仅作用于非 /api 路由（HTML 页面、静态资源），
     // 因为 Nitro routeRules 是最长前缀匹配，/api/** 走代理规则不会落到这里。
     //
-    // CSP 关键妥协：
-    //   - script-src 必须含 'unsafe-inline'，否则 Nuxt SSR 的 hydration payload 内联 <script> 会被拦截白屏。
-    //     彻底收紧需引入 @nuxtjs/security 走 nonce 方案，列入后续优化。
+    // CSP 关键约束：
+    //   - script-src 使用 nuxt-security 的逐请求 nonce，SSR hydration 内联脚本不依赖 unsafe-inline。
     //   - worker-src 'self' blob:：artplayer 弹幕插件用 Web Worker 渲染，Worker 从 blob: URL
     //     创建。不显式设 worker-src 会回退到 script-src，blob: 被拦掉导致弹幕加载失败。
     //   - connect-src 含 wsBase：WebSocket 直连后端不经 Nitro 代理，CSP 必须显式放行其 ws:// / wss:// origin。
     //   - frame-ancestors 'none' + X-Frame-Options: DENY 双保险防点击劫持。
-    const wsOrigin = wsBase.replace(/^http/, 'ws')
-    const csp = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' blob:",
-      "worker-src 'self' blob:",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      `connect-src 'self' ${wsBase} ${wsOrigin}`,
-      "media-src 'self' blob: https:",
-      "object-src 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'"
-    ].join('; ')
-
-    const securityHeaders: Record<string, string> = {
-      'X-Frame-Options': 'DENY',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
-      'Content-Security-Policy': csp
-    }
-
     const apiPrefixes = [
       '/api/auth',
       '/api/users',
@@ -135,15 +166,15 @@ export default defineNuxtConfig({
       '/api/growth',
       '/api/search',
       '/api/content',
+      '/api/interaction',
+      '/api/collections',
       '/api/system',
       '/api/admin',
       '/api/themes',
       '/api/file',
       '/api/uploads'
     ]
-    const rules: Record<string, { proxy?: string; headers?: Record<string, string> }> = {
-      '/**': { headers: securityHeaders }
-    }
+    const rules: Record<string, { proxy?: string }> = {}
     for (const prefix of apiPrefixes) {
       rules[`${prefix}/**`] = { proxy: `${target}${prefix}/**` }
     }
@@ -161,8 +192,8 @@ export default defineNuxtConfig({
   hooks: {
     'prepare:types' ({ tsConfig }) {
       const exclude = tsConfig.exclude ?? (tsConfig.exclude = [])
-      if (!exclude.includes('../tests')) exclude.push('../tests')
-      if (!exclude.includes('../tests/**/*')) exclude.push('../tests/**/*')
+      if (!exclude.includes(testsFromBuildDir)) exclude.push(testsFromBuildDir)
+      if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
     }
   },
   ui: {
@@ -203,7 +234,7 @@ export default defineNuxtConfig({
      * storageKey 显式命名为项目专属，避免跟其它使用同款模块的子站冲突。
      */
     storage: 'cookie',
-    storageKey: 'euframe_color_mode'
+    storageKey: 'euframe_color_mode_v2'
   },
   i18n: {
     restructureDir: '.',

@@ -2,27 +2,25 @@ import {
   fetchSearchOverview,
   fetchSearchResult,
   fetchSuggestions,
-  mapSearchResourceToFeedDTO,
+  mapSearchContentToFeedItem,
   type SearchOverview,
   type SearchPage,
-  type SearchResource,
+  type SearchContentItem,
   type SearchUser
 } from '../../app/services/search/search'
 
-function resource(id: number, type = 'VIDEO'): SearchResource {
+function content(id: number, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
   return {
     id,
     authorId: 7,
+    authorNickname: `作者 ${id}`,
+    authorAvatar: `/avatars/${id}.png`,
     title: `示例 ${type} ${id}`,
     summary: '简介',
     coverUrl: `/covers/${type.toLowerCase()}-${id}.jpg`,
     type,
-    rating: null,
-    topicId: null,
+    rating: 'GENERAL',
     tags: ['标签'],
-    extraAttrs: { duration: '01:23' },
-    price: null,
-    status: 1,
     viewCount: 100 + id,
     likeCount: id,
     createdAt: '2026-05-01T12:00:00',
@@ -84,7 +82,7 @@ describe('search service', () => {
       const fetcher = vi.fn(async () => ({
         code: 200,
         data: {
-          videos: [resource(1)],
+          videos: [content(1)],
           musics: null,
           galleries: undefined,
           users: [user(2)],
@@ -113,17 +111,17 @@ describe('search service', () => {
       const fetcher = vi.fn(async () => ({
         code: 200,
         data: {
-          content: [resource(1)],
+          content: [content(1)],
           totalElements: 30,
           totalPages: 2,
           number: 1,
           size: 20,
           first: false,
           last: true
-        } as SearchPage<SearchResource>
+        } as SearchPage<SearchContentItem>
       }))
 
-      const page = await fetchSearchResult<SearchResource>(
+      const page = await fetchSearchResult<SearchContentItem>(
         { keyword: 'star', type: 'VIDEO', page: 2, size: 20 },
         { fetcher }
       )
@@ -144,14 +142,16 @@ describe('search service', () => {
     })
   })
 
-  describe('mapSearchResourceToFeedDTO', () => {
-    it('zeroes out author fields so existing card mappers fall back to placeholder', () => {
-      const dto = mapSearchResourceToFeedDTO(resource(99))
+  describe('mapSearchContentToFeedItem', () => {
+    it('preserves the author directory projection for content cards', () => {
+      const dto = mapSearchContentToFeedItem(content(99))
       expect(dto.id).toBe(99)
       expect(dto.title).toContain('示例')
-      expect(dto.authorNickname).toBeNull()
-      expect(dto.authorAvatar).toBeNull()
-      expect(dto.extraAttrs).toEqual({ duration: '01:23' })
+      expect(dto.authorNickname).toBe('作者 99')
+      expect(dto.authorAvatar).toBe('/avatars/99.png')
+      expect(dto.preview).toBeNull()
+      expect(dto.commentCount).toBe(0)
+      expect(dto.favoriteCount).toBe(0)
       expect(dto.tags).toEqual(['标签'])
     })
   })

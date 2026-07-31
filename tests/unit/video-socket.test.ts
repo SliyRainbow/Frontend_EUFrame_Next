@@ -1,9 +1,10 @@
 import {
+  __testing,
   createVideoSocketClient,
   normalizeBackendDanmaku,
   type RawStompClientLike,
   type VideoSocketDanmaku
-} from '../../app/services/content/video-socket'
+} from '../../app/features/content/realtime/video-socket'
 
 interface FakeSubscription {
   destination: string
@@ -53,13 +54,13 @@ function createFakeStompClient(): { client: RawStompClientLike; subscriptions: F
 describe('normalizeBackendDanmaku', () => {
   it('preserves valid fields and applies safe defaults', () => {
     expect(
-      normalizeBackendDanmaku({ text: 'hi', time: 1.5, color: 'ff0000', mode: 0, userId: 7, resourceId: 42 })
-    ).toMatchObject({ text: 'hi', time: 1.5, color: '#ff0000', mode: 0, userId: 7, resourceId: 42 })
+      normalizeBackendDanmaku({ text: 'hi', time: 1.5, color: 'ff0000', mode: 0, userId: 7, articleId: 42 })
+    ).toMatchObject({ text: 'hi', time: 1.5, color: '#ff0000', mode: 0, userId: 7, articleId: 42 })
   })
 
   it('falls back when fields are missing or malformed', () => {
     expect(
-      normalizeBackendDanmaku({ text: null as unknown as string, time: NaN as unknown as number, color: null, mode: 9, userId: null, resourceId: null })
+      normalizeBackendDanmaku({ text: null as unknown as string, time: NaN as unknown as number, color: null, mode: 9, userId: null, articleId: null })
     ).toMatchObject({ text: '', time: 0, color: '#FFFFFF', mode: 0 })
   })
 
@@ -71,6 +72,14 @@ describe('normalizeBackendDanmaku', () => {
 })
 
 describe('createVideoSocketClient', () => {
+  it('reads the latest WS ticket lazily when the connection is created', () => {
+    let ticket: string | null = null
+    const options = { authToken: 'stale', getAuthToken: () => ticket }
+    expect(__testing.resolveAuthToken(options)).toBeUndefined()
+    ticket = 'fresh-ticket'
+    expect(__testing.resolveAuthToken(options)).toBe('fresh-ticket')
+  })
+
   it('connects via the injected factory and reports connection state', async () => {
     const fake = createFakeStompClient()
     const factory = vi.fn(async () => fake.client)
@@ -83,7 +92,7 @@ describe('createVideoSocketClient', () => {
     expect(client.isConnected()).toBe(true)
   })
 
-  it('subscribes to /topic/video.{id} and parses inbound frames into VideoSocketDanmaku', async () => {
+  it('subscribes to the episode topic and parses inbound frames into VideoSocketDanmaku', async () => {
     const fake = createFakeStompClient()
     const client = createVideoSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
@@ -92,10 +101,10 @@ describe('createVideoSocketClient', () => {
     client.subscribeDanmaku('42', (msg) => received.push(msg))
 
     expect(fake.subscriptions).toHaveLength(1)
-    expect(fake.subscriptions[0]!.destination).toBe('/topic/video.42')
+    expect(fake.subscriptions[0]!.destination).toBe('/topic/video-episode.42')
 
     fake.subscriptions[0]!.callback({
-      body: JSON.stringify({ text: '前排打卡', time: 1.5, color: 'ff66cc', mode: 0, userId: 7, resourceId: 42 })
+      body: JSON.stringify({ text: '前排打卡', time: 1.5, color: 'ff66cc', mode: 0, userId: 7, articleId: 42 })
     })
 
     expect(received).toHaveLength(1)
@@ -118,7 +127,7 @@ describe('createVideoSocketClient', () => {
     expect(counts).toEqual([5, 0, 0])
   })
 
-  it('publishes /app/video.send.{id} with a normalised DanmakuDTO body', async () => {
+  it('publishes to the episode destination with an episode-scoped body', async () => {
     const fake = createFakeStompClient()
     const client = createVideoSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
@@ -126,15 +135,33 @@ describe('createVideoSocketClient', () => {
     client.sendDanmaku('42', { text: '冲鸭', time: 12.34, color: '#ff66cc', mode: 1 })
 
     expect(fake.published).toHaveLength(1)
-    expect(fake.published[0]!.destination).toBe('/app/video.send.42')
+    expect(fake.published[0]!.destination).toBe('/app/video-episode.send.42')
     const body = JSON.parse(fake.published[0]!.body)
     expect(body).toMatchObject({
       text: '冲鸭',
       time: 12.34,
       color: '#ff66cc',
       mode: 1,
-      resourceId: 42
+      articleId: null,
+      episodeId: '42'
     })
+  })
+
+  it('uses episode-scoped topics and send destinations for 正式内容', async () => {
+    const fake = createFakeStompClient()
+    const client = createVideoSocketClient({ channel: 'episode', clientFactory: async () => fake.client })
+    await client.connect()
+
+    client.subscribeDanmaku('11', () => undefined)
+    client.subscribeStats('11', () => undefined)
+    client.sendDanmaku('11', { text: 'episode', time: 2 })
+
+    expect(fake.subscriptions.map(item => item.destination)).toEqual([
+      '/topic/video-episode.11',
+      '/topic/video-episode.stats.11'
+    ])
+    expect(fake.published[0]!.destination).toBe('/app/video-episode.send.11')
+    expect(JSON.parse(fake.published[0]!.body)).toMatchObject({ episodeId: '11', articleId: null })
   })
 
   it('throws when sending before connect()', async () => {

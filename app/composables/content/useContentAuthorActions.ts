@@ -1,0 +1,115 @@
+import { computed, ref, watch, type Ref } from 'vue'
+import { useI18n, useRouter } from '#imports'
+import { toggleUserFollow } from '../../features/identity/api/follow-user'
+import type { ArticleAuthorView } from '../../features/content/api/article-detail'
+import { fetchUserProfile } from '../../services/user/profile'
+import { useAuthDialog } from '../auth/useAuthDialog'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useFeedback } from '../ui/useFeedback'
+
+interface DetailWithAuthor {
+  author: ArticleAuthorView
+}
+
+/** Shared author-card data and actions for every content detail page. */
+export function useContentAuthorActions<T extends DetailWithAuthor>(
+  detail: Ref<T>,
+  apiBase: Readonly<Ref<string | undefined>>,
+  i18nPrefix = 'video.detail'
+) {
+  const { t } = useI18n()
+  const router = useRouter()
+  const { isAuthenticated, currentUser } = useAuthSession()
+  const { openAuthDialog } = useAuthDialog()
+  const feedback = useFeedback()
+  const followBusy = ref(false)
+
+  async function handleFollowToggle() {
+    if (!isAuthenticated.value) return openAuthDialog('login')
+    const authorId = detail.value.author.id
+    if (!authorId || followBusy.value) return
+    followBusy.value = true
+    const previous = detail.value.author.followed
+    detail.value.author.followed = !previous
+    try {
+      const result = await toggleUserFollow(authorId, { apiBase: apiBase.value })
+      detail.value.author.followed = result.followed
+      feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
+    } catch (error) {
+      detail.value.author.followed = previous
+      if (typeof console !== 'undefined') console.warn('[ContentAuthor] follow action failed', error)
+    } finally {
+      followBusy.value = false
+    }
+  }
+
+  function handleDirectMessage() {
+    if (!isAuthenticated.value) return openAuthDialog('login')
+    const author = detail.value.author
+    if (!author.id) return
+    void router.push({ path: '/messages', query: { with: author.id, name: author.nickname || '' } })
+  }
+
+  const isAuthorSelf = computed(() => {
+    const authorId = detail.value.author.id
+    return Boolean(currentUser.value && authorId && String(currentUser.value.id) === authorId)
+  })
+
+  let profileRequest = 0
+  watch(
+    () => detail.value.author.id,
+    async (authorId) => {
+      if (!authorId) return
+      const request = ++profileRequest
+      try {
+        const profile = await fetchUserProfile(authorId, { apiBase: apiBase.value })
+        if (request !== profileRequest || detail.value.author.id !== authorId) return
+        detail.value.author = {
+          ...detail.value.author,
+          nickname: profile.nickname || detail.value.author.nickname,
+          avatarUrl: profile.avatar || detail.value.author.avatarUrl,
+          coverUrl: profile.banner || '',
+          bio: profile.bio || '',
+          level: profile.level ?? 1,
+          followed: Boolean(profile.followed),
+          stats: [
+            { key: 'contents', label: t(`${i18nPrefix}.author.stats.contents`), value: String(profile.contentCount ?? 0) },
+            { key: 'following', label: t(`${i18nPrefix}.author.stats.following`), value: String(profile.followingCount ?? 0) },
+            { key: 'followers', label: t(`${i18nPrefix}.author.stats.followers`), value: String(profile.followerCount ?? 0) }
+          ]
+        }
+      } catch (error) {
+        if (typeof console !== 'undefined') console.warn('[ContentAuthor] profile load failed', error)
+      }
+    },
+    { immediate: true }
+  )
+
+  function handleComposeArticle() {
+    // Reserved until the formal publishing workflow is enabled.
+  }
+
+  function handleViewUserCenter() {
+    void router.push('/account/profile')
+  }
+
+  function handleViewAuthor() {
+    const authorId = detail.value.author.id
+    if (authorId) void router.push(`/user/${authorId}`)
+  }
+
+  function handleViewUser(userId: string | number) {
+    if (userId) void router.push(`/user/${userId}`)
+  }
+
+  return {
+    followBusy,
+    isAuthorSelf,
+    handleFollowToggle,
+    handleDirectMessage,
+    handleComposeArticle,
+    handleViewUserCenter,
+    handleViewAuthor,
+    handleViewUser
+  }
+}

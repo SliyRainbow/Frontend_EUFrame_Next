@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMessageCenter } from '../../composables/messaging/useMessageCenter'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
 const { t } = useI18n()
 const router = useRouter()
 const { isAuthenticated } = useAuthSession()
-const { unreadTotal, hasUnread, ensureReady, clearMessageCenter, refreshUnreadTotal } = useMessageCenter()
+const { unreadTotal, hasUnread, refreshUnreadTotal } = useMessageCenter()
+const siteSettings = useSiteSettings()
 
 const props = defineProps<{
   /** 管理端顶栏：搜索切到设置项，并隐藏签到 / 上传。 */
@@ -36,7 +38,7 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 function startPolling() {
   if (pollTimer || typeof window === 'undefined') return
   pollTimer = setInterval(() => {
-    void refreshUnreadTotal()
+    if (isAuthenticated.value) void refreshUnreadTotal()
   }, 60_000)
 }
 function stopPolling() {
@@ -45,23 +47,9 @@ function stopPolling() {
   pollTimer = null
 }
 
-watch(
-  isAuthenticated,
-  (authed) => {
-    if (authed) {
-      void ensureReady()
-      startPolling()
-    } else {
-      stopPolling()
-      clearMessageCenter()
-    }
-  },
-  { immediate: true }
-)
-
-onBeforeUnmount(() => {
-  stopPolling()
-})
+// 登录/登出启停统一由 user-business-lifecycle.client.ts 管理；顶栏只保留 REST 兜底轮询。
+onMounted(startPolling)
+onBeforeUnmount(stopPolling)
 </script>
 
 <template>
@@ -78,10 +66,11 @@ onBeforeUnmount(() => {
     >
       <UIcon name="i-lucide-menu" class="size-5" />
     </button>
-    <TopbarSearch ref="searchRef" :admin="props.admin" />
+    <TopbarSearch v-if="props.admin || siteSettings.isModuleEnabled('search')" ref="searchRef" :admin="props.admin" />
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
       <button
+        v-if="props.admin || siteSettings.isModuleEnabled('search')"
         data-testid="topbar-mobile-search"
         type="button"
         class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 sm:hidden"
