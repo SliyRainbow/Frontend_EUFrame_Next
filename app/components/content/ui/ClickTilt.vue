@@ -2,7 +2,7 @@
   <div
     ref="el"
     class="click-tilt"
-    :class="{ 'is-springing': springing }"
+    :class="{ 'is-springing': springing, 'is-stretch': stretch }"
     :style="tx"
     @mousedown="onDown"
     @mouseup="onUp"
@@ -14,6 +14,13 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+
+withDefaults(defineProps<{
+  /** 全宽模式：display:block + width:100%，用于侧栏导航项这类需要撑满父级的场景 */
+  stretch?: boolean
+}>(), {
+  stretch: false
+})
 
 const el = ref<HTMLElement>()
 const rx = ref(0)
@@ -74,5 +81,11 @@ function onUp() {
 
 .click-tilt.is-springing {
   transition: transform 0.5s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* 全宽模式：block 布局下子项（flex 链接/按钮）自然撑满宽度 */
+.click-tilt.is-stretch {
+  display: block;
+  width: 100%;
 }
 </style>
