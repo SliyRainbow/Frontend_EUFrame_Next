@@ -1,23 +1,100 @@
-# EUFrame 后端 API 联调文档
+# EUFrame 后端 API 文档
 
 本文档对应当前发布分支中的 Spring Boot 后端契约，供前端开发、联调和验收使用。接口由后端服务提供，不属于 Nuxt 服务。
 
-## 1. 联调环境
+## 1. 预览环境联调方案
 
-预览服务器 IP：
+预览环境统一使用 `https://next.eqmemory.cn`
+
+### 1.1 请求链路
+
+REST 请求保持浏览器同源：
 
 ```text
-115.231.176.218
+浏览器 http://localhost:3000/api/**
+  -> 本机 Nuxt/Nitro
+  -> https://next.eqmemory.cn/api/**
+  -> Nginx/FRP
+  -> Spring Boot
 ```
 
-不要在组件中硬编码 `:8080`。8080 通常只是 Spring Boot 进程监听端口，公网应通过反向代理域名和 HTTPS 访问。前端统一通过 Nuxt 运行时配置 `NUXT_PUBLIC_API_BASE` 设置 API 基地址。
+WebSocket/SockJS 不经过 Nitro，直接连接预览域名：
 
-当前预览环境没有开放 `/v3/api-docs`，本文档依据当前后端源码整理。本地开发环境可按配置访问：
+```text
+浏览器 http://localhost:3000
+  -> https://next.eqmemory.cn/api/ws
+  -> Nginx WebSocket 代理
+  -> Spring Boot STOMP broker relay
+```
 
-- Swagger UI：`/swagger-ui/index.html`
-- OpenAPI JSON：`/v3/api-docs`
+这样 REST 请求可以继续使用 HttpOnly Cookie，浏览器侧代码始终请求相对路径 `/api/**`；WebSocket 则避开 Nitro 普通 HTTP 代理不处理 Upgrade 的限制。
 
-生产环境不建议公开 Swagger；如需开放，应增加管理员鉴权或网络访问限制。
+### 1.2 服务器前置条件
+
+预览后端必须以 `preview` Profile 启动，并允许开发者本机 Origin：
+
+```properties
+SPRING_PROFILES_ACTIVE=preview
+EUFRAME_ALLOWED_ORIGINS=https://next.eqmemory.cn,http://localhost:3000,http://127.0.0.1:3000
+```
+
+若部署平台已经显式设置 `EUFRAME_ALLOWED_ORIGINS`，必须修改现有值；环境变量优先级高于 JAR 内默认值。修改后需要重启 Spring Boot。Nginx 必须分别代理 `/api/` 和支持 Upgrade 的 `/api/ws/`。
+
+### 1.3 前端伙伴本机配置
+
+首次拉取代码后执行：
+
+```bash
+npm ci
+```
+
+在前端项目根目录创建不提交到 Git 的 `.env`：
+
+```properties
+NUXT_API_PROXY_TARGET=https://next.eqmemory.cn
+NUXT_PUBLIC_API_BASE=
+NUXT_PUBLIC_WS_BASE=https://next.eqmemory.cn
+NUXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+变量说明：
+
+- `NUXT_API_PROXY_TARGET`：仅供 Nuxt 服务端读取的 REST 上游地址，不要追加 `/api`。
+- `NUXT_PUBLIC_API_BASE`：必须留空，让浏览器请求当前站点的相对路径 `/api/**`。
+- `NUXT_PUBLIC_WS_BASE`：浏览器直连的 WebSocket/SockJS 上游地址，HTTPS 页面必须使用 `https://`，客户端会协商 `wss://`。
+- `NUXT_PUBLIC_SITE_URL`：本机 canonical origin；使用 `127.0.0.1` 打开页面时应相应改为 `http://127.0.0.1:3000`。
+
+启动开发服务器：
+
+```bash
+npm run dev
+```
+
+默认访问 `http://localhost:3000`。不要把真实密钥、网站账号、Swagger 密码或 JWT 写入 `.env`、源码和 Git。
+
+### 1.4 Springdoc
+
+预览环境通过 Nginx Basic Auth 保护 Springdoc：
+
+- Swagger UI：`https://next.eqmemory.cn/swagger-ui/index.html`
+- OpenAPI JSON：`https://next.eqmemory.cn/v3/api-docs`
+
+Swagger Basic Auth 是文档入口账号，与 EUFrame 网站账号无关。账号和密码应通过私下渠道交付，不得写入仓库。Swagger UI 适合查询当前请求/响应模型和临时调试；本文档负责说明业务语义、鉴权约束和前端约定，两者应配合使用。
+
+正式 `prod` Profile 默认关闭 Springdoc；不要为了联调修改正式环境策略。
+
+### 1.5 联调前冒烟检查
+
+启动 Nuxt 后依次检查：
+
+```bash
+curl -i http://localhost:3000/api/system/settings
+curl -i "http://localhost:3000/api/content/feed?type=VIDEO&page=0&size=3"
+curl -i -X OPTIONS -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" http://localhost:3000/api/auth/login
+curl -i -H "Origin: http://localhost:3000" "https://next.eqmemory.cn/api/ws/info?t=1"
+```
+
+预期结果：公开 GET、登录预检和 SockJS info 均返回 HTTP 200；预检或 SockJS 返回 403 通常表示服务器未放行本机 Origin。`GET /api/users/me` 在未登录时返回 401 或 403，前端会话初始化应将二者视为“当前没有登录态”，但其他业务接口的 403 仍表示权限不足。
 
 ## 2. 通用响应结构
 
@@ -222,5 +299,16 @@ Authorization: Bearer <ticket>
 2. API DTO 与页面展示状态分离，不直接修改被多个组件或 Store 共享的响应对象。
 3. 所有分页接口统一通过分页适配器转换，明确请求页码和响应页码的基数差异。
 4. 更新文章时携带当前版本号，并显式处理 HTTP 409。
-5. API 地址、站点地址和 WebSocket 地址全部放入 Nuxt 运行时配置，不写死预览服务器 IP。
-6. 页面不得通过隐藏按钮代替后端鉴权；401、403、409、422、429 应有统一交互。
+5. REST 继续请求相对路径 `/api/**`；新增后端顶级路径时同步补充 `nuxt.config.ts` 中的 Nitro `routeRules` 白名单。
+6. API 地址、站点地址和 WebSocket 地址全部放入 Nuxt 运行时配置，不写死预览服务器 IP。
+7. WebSocket 使用 `runtimeConfig.public.wsBase` 直连，不复用 REST `apiBase`，也不把长期 JWT 放入 URL。
+8. 页面不得通过隐藏按钮代替后端鉴权；401、403、409、422、429 应有统一交互。
+
+交接前至少完成以下验收：
+
+1. 未登录访问首页、视频、音乐、图库以及一个内容详情页，数据和媒体正常加载，控制台没有 CORS、CSP 或 404 错误。
+2. 使用专用测试账号登录，刷新页面后 `GET /api/users/me` 仍能恢复登录态。
+3. 完成一次需要 Cookie 与 `X-EUFrame-CSRF: 1` 的写请求，确认不是 401/403。
+4. 调用 `POST /api/auth/ws-ticket`，建立 STOMP/SockJS 连接并收到视频观看人数或其他订阅消息。
+5. 退出登录后确认 Cookie 被清理，受保护接口恢复为未登录状态。
+6. 在 Swagger UI 核对本次使用接口的请求模型和响应模型，不以猜测字段代替契约。
