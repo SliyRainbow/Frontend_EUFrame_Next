@@ -5,7 +5,7 @@ const isProduction = process.env.NODE_ENV === 'production'
 const configuredBuildDir = process.env.EUFRAME_NUXT_BUILD_DIR || '.nuxt'
 const testsFromBuildDir = relative(resolve(configuredBuildDir), resolve('tests')).replaceAll('\\', '/')
 const configuredSiteUrl = process.env.NUXT_PUBLIC_SITE_URL
-  || (isProduction ? 'https://eqmemory.cn' : 'http://localhost:3000')
+  || (isProduction ? 'https://eqmemory.cn' : `http://localhost:${process.env.NUXT_PORT || '3000'}`)
 const configuredWsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
 const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
 
