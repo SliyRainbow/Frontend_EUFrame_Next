@@ -196,7 +196,7 @@ const {
           v-if="activeConversation"
           ref="messageScroll"
           data-testid="messages-chat-scroll"
-          class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-slate-950/40"
+          class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4 dark:bg-slate-900"
         >
           <p v-if="center.activePending.value && activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.loading') }}
