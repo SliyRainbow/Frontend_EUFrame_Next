@@ -71,6 +71,7 @@ async function revealInitialItems() {
     autoAlpha: 1,
     x: 0,
     duration: 0.42,
+    delay: 0.4,
     stagger: 0.035,
     ease: 'power3.out',
     onComplete: () => {
