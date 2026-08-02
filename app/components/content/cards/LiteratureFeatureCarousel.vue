@@ -87,13 +87,13 @@ onBeforeUnmount(stopRotation)
         >
         <ContentCoverPlaceholder v-else kind="literature" :title="activeBook.title" />
         <div class="pointer-events-none absolute inset-y-0 left-0 w-1 bg-black/25 mix-blend-multiply dark:bg-black/40" />
-        <span class="absolute left-2 top-2 rounded bg-white/90 px-2 py-1 text-[11px] font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80 dark:text-white">
+        <span class="absolute left-2 top-2 rounded bg-white/90 px-2 py-1 text-[11px] font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80">
           {{ String(activeIndex + 1).padStart(2, '0') }}
         </span>
       </div>
 
       <div class="flex min-w-0 flex-col justify-center py-1 sm:p-8 xl:p-10">
-        <h3 data-testid="literature-carousel-title" aria-live="polite" class="line-clamp-3 text-xl font-bold leading-snug text-slate-950 dark:text-white sm:text-2xl">{{ activeBook.title }}</h3>
+        <h3 data-testid="literature-carousel-title" aria-live="polite" class="line-clamp-3 text-xl font-bold leading-snug text-slate-950 sm:text-2xl">{{ activeBook.title }}</h3>
         <p class="mt-3 line-clamp-4 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ activeBook.summary }}</p>
         <div v-if="visibleTags.length" class="mt-4 flex flex-wrap gap-1.5">
           <span v-for="tag in visibleTags" :key="tag" class="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ tag }}</span>

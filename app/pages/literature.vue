@@ -55,7 +55,7 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
     <div v-else class="space-y-10">
       <section data-testid="literature-editorial">
         <header class="mb-4">
-          <h2 class="text-xl font-bold text-slate-950 dark:text-white">{{ t('pages.literature.shelves.popular.title') }}</h2>
+          <h2 class="text-xl font-bold text-slate-950">{{ t('pages.literature.shelves.popular.title') }}</h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t('pages.literature.shelves.popular.subtitle') }}</p>
         </header>
         <div v-if="popularInitialLoading" data-testid="literature-popular-skeleton" class="grid gap-6 border-y border-slate-200 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800">
@@ -69,7 +69,7 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
 
       <section data-testid="literature-latest">
         <header class="mb-4">
-          <h2 class="text-xl font-bold text-slate-950 dark:text-white">
+          <h2 class="text-xl font-bold text-slate-950">
             {{ t('pages.literature.sections.latest') }}
           </h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
