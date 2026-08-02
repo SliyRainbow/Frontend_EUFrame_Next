@@ -68,18 +68,18 @@ onBeforeUnmount(stopRotation)
   <section
     v-if="activeBook"
     data-testid="literature-feature-carousel"
-    class="grid overflow-hidden border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
+    class="grid overflow-hidden rounded-xl border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
     @mouseenter="pauseRotation"
     @mouseleave="resumeRotation"
     @focusin="pauseRotation"
     @focusout="resumeRotation"
   >
     <article class="grid min-h-72 grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-5 p-5 sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)] sm:items-stretch sm:gap-0 sm:p-0">
-      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 sm:aspect-auto sm:h-full sm:min-h-[26rem] sm:rounded-none sm:shadow-none sm:ring-0 dark:bg-slate-800 dark:ring-white/10">
+      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-slate-100 sm:aspect-auto sm:h-full sm:min-h-[26rem] sm:rounded-xl dark:bg-slate-800">
         <img
           v-if="activeHasCover"
           data-testid="literature-carousel-cover"
-          class="absolute inset-0 h-full w-full object-cover"
+          class="absolute inset-0 h-full w-full rounded-xl object-cover"
           :src="activeCoverUrl"
           :alt="activeBook.title"
           loading="eager"

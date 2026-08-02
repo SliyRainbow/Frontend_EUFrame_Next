@@ -59,7 +59,7 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t('pages.literature.shelves.popular.subtitle') }}</p>
         </header>
         <div v-if="popularInitialLoading" data-testid="literature-popular-skeleton" class="grid gap-6 border-y border-slate-200 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800">
-          <div class="grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[10rem_1fr]"><div class="ef-shimmer aspect-[3/4] rounded-md" /><div class="space-y-3 py-2"><div class="ef-shimmer h-6 rounded" /><div class="ef-shimmer h-20 rounded" /><div class="ef-shimmer h-4 w-2/3 rounded" /></div></div>
+          <div class="grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[10rem_1fr]"><div class="ef-shimmer aspect-[3/4] rounded-xl" /><div class="space-y-3 py-2"><div class="ef-shimmer h-6 rounded" /><div class="ef-shimmer h-20 rounded" /><div class="ef-shimmer h-4 w-2/3 rounded" /></div></div>
           <div class="space-y-3"><div v-for="index in 6" :key="index" class="ef-shimmer h-10 rounded" /></div>
         </div>
         <div v-else-if="popularInitialError" role="alert" class="border-y border-red-200 py-10 text-center text-sm text-red-700 dark:border-red-900/70 dark:text-red-300"><p>{{ t('pages.literature.shelves.popular.error') }}</p><button type="button" class="mt-3 font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400" @click="popular.loadInitial">{{ t('pages.literature.sections.retry') }}</button></div>

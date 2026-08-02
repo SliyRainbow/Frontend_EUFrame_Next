@@ -15,7 +15,7 @@ function thumbStyle(hue: number) {
 </script>
 
 <template>
-  <article class="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <article class="md3-card space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <header class="flex items-center gap-3">
       <div class="size-8 rounded-full" :style="avatarStyle" />
       <p class="text-xs">

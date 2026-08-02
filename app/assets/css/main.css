@@ -294,7 +294,7 @@ body {
   color: var(--md-sys-color-on-surface) !important;
 }
 [data-testid="user-menu-panel"] {
-  border-radius: var(--md-sys-shape-large) !important;
+  border-radius: var(--md3-card-radius) !important;
   background-color: var(--md-sys-color-surface-container-high) !important;
   color: var(--md-sys-color-on-surface) !important;
 }
@@ -395,6 +395,31 @@ body {
   padding: 12px !important;
   border-radius: var(--feed-card-radius) !important;
   background: var(--md-sys-color-surface-container-low) !important;
+}
+.md3-card,
+[data-testid$="-card"],
+[data-testid$="-card-skeleton"],
+[data-testid="game-feature-showcase"],
+[data-testid="user-home-content"] {
+  --md3-card-radius: var(--md-sys-shape-large);
+  --md3-card-inset: 0px;
+  border-radius: var(--md3-card-radius) !important;
+}
+[data-testid="reading-card"],
+[data-testid="literature-book-card"],
+[data-testid="user-result-card"],
+[data-testid="user-content-card"] {
+  --md3-card-inset: 12px;
+}
+[data-testid="reading-card"] { --md3-card-inset: 8px; }
+[data-testid="home-feed-card"] > * { --md3-card-inset: 12px; }
+[data-testid$="-card"] [data-testid*="cover"],
+[data-testid$="-card"] [data-testid*="thumb"],
+[data-testid$="-card"] [data-testid*="media"] {
+  border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
+}
+.md3-card-media {
+  border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
 }
 [data-testid="home-feed-card"] [data-testid="game-card"] {
   --game-card-radius: var(--feed-card-radius);

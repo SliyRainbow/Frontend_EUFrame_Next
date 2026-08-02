@@ -103,14 +103,14 @@ onBeforeUnmount(() => {
       <div
         v-if="activeHero"
         data-testid="video-hero-carousel"
-        class="group relative aspect-video min-h-56 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-800 lg:aspect-auto lg:h-full"
+        class="group relative aspect-video min-h-56 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
         @mouseenter="stopHeroAutoplay"
         @mouseleave="startHeroAutoplay"
       >
         <img
           v-if="activeHero.coverUrl"
           data-testid="video-hero-cover"
-          class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
           :src="activeHero.coverUrl"
           :alt="activeHero.title"
         >
