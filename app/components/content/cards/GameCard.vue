@@ -18,7 +18,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
 <template>
   <article
     data-testid="game-card"
-    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lg dark:bg-slate-900 dark:ring-slate-800"
+    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 transition-shadow hover:shadow-lg dark:bg-slate-900 dark:ring-slate-800"
   >
     <div
       class="game-card-media relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"

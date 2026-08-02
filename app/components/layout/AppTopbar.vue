@@ -96,8 +96,8 @@ onBeforeUnmount(stopPolling)
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
       </md-icon-button>
-      <md-filled-button v-if="!props.admin" data-testid="upload-button" type="button" class="h-10 px-4 text-[0.9375rem] sm:px-5">
-        <UIcon name="i-lucide-upload" class="size-5" />
+      <md-filled-button v-if="!props.admin" data-testid="upload-button" type="button" class="h-10 shrink-0 px-4 text-[0.9375rem] sm:px-5">
+        <UIcon slot="icon" name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
       </md-filled-button>
     </div>

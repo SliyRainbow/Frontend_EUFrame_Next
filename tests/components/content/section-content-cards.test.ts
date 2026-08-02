@@ -45,6 +45,7 @@ describe('section content cards', () => {
     }
     expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-950')
     expect(game.get('[data-testid="game-card"] div').classes()).toContain('aspect-video')
+    expect(game.get('[data-testid="game-card"]').classes()).not.toContain('hover:-translate-y-0.5')
   })
 
   it('rejects unsafe cover URLs and falls back to the neutral placeholder', () => {

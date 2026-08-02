@@ -64,7 +64,8 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="checkin-trigger"]').text()).toContain('签到')
     expect(wrapper.get('[data-testid="notification-button"]').classes()).toContain('size-10')
     expect(wrapper.get('[data-testid="notification-button"]').attributes('aria-label')).toBe('通知')
-    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'shrink-0', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="upload-button"]').get('[name="i-lucide-upload"]').attributes('slot')).toBe('icon')
     expect(wrapper.get('[data-testid="upload-button"]').text()).toContain('上传')
   })
 
