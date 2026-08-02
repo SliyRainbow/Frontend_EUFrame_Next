@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -9,19 +10,24 @@ const props = withDefaults(defineProps<{
   error?: boolean
   headerOnly?: boolean
   ariaLabel?: string
+  animated?: boolean
 }>(), {
   subtitle: '',
   loading: false,
   empty: false,
   error: false,
   headerOnly: false,
-  ariaLabel: ''
+  ariaLabel: '',
+  animated: false
 })
 
 const scroller = ref<HTMLElement | null>(null)
 const canPrevious = ref(false)
 const canNext = ref(false)
+const shelfEntering = ref(false)
 let resizeObserver: ResizeObserver | null = null
+let revealTargets: HTMLElement[] = []
+let hasRevealed = false
 
 function updateBoundaries() {
   const element = scroller.value
@@ -38,15 +44,65 @@ function move(direction: -1 | 1) {
   element.scrollBy({ left: direction * Math.max(element.clientWidth * 0.8, 240), behavior: reduced ? 'auto' : 'smooth' })
 }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+async function revealInitialItems() {
+  if (!props.animated || hasRevealed) return
+  await nextTick()
+
+  const element = scroller.value
+  if (!element) return
+
+  const cards = Array.from(element.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
+  if (!cards.length) return
+
+  hasRevealed = true
+  revealTargets = cards
+  shelfEntering.value = true
+
+  if (prefersReducedMotion()) {
+    shelfEntering.value = false
+    return
+  }
+
+  gsap.fromTo(cards, { autoAlpha: 0, x: 24 }, {
+    autoAlpha: 1,
+    x: 0,
+    duration: 0.42,
+    stagger: 0.035,
+    ease: 'power3.out',
+    onComplete: () => {
+      shelfEntering.value = false
+      requestAnimationFrame(() => {
+        gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
+      })
+    }
+  })
+}
+
 onMounted(() => {
   updateBoundaries()
+  void revealInitialItems()
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(updateBoundaries)
     if (scroller.value) resizeObserver.observe(scroller.value)
   }
 })
-onBeforeUnmount(() => resizeObserver?.disconnect())
-watch(() => [props.loading, props.empty, props.error], () => void nextTick(updateBoundaries))
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  if (revealTargets.length) {
+    gsap.killTweensOf(revealTargets)
+    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  }
+})
+watch(() => [props.loading, props.empty, props.error], () => {
+  void nextTick(() => {
+    updateBoundaries()
+    void revealInitialItems()
+  })
+})
 </script>
 
 <template>
@@ -85,7 +141,7 @@ watch(() => [props.loading, props.empty, props.error], () => void nextTick(updat
       <slot v-else-if="empty" name="empty">
         <div class="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-400 dark:border-slate-800" data-testid="shelf-empty" />
       </slot>
-      <div v-else ref="scroller" class="shelf-scroll flex gap-4 overflow-x-auto overscroll-x-contain pb-3" data-testid="shelf-scroller" tabindex="0" @scroll.passive="updateBoundaries">
+      <div v-else ref="scroller" class="shelf-scroll flex gap-4 overflow-x-auto overscroll-x-contain pb-3" :class="shelfEntering ? 'shelf-items-entering' : ''" data-testid="shelf-scroller" tabindex="0" @scroll.passive="updateBoundaries">
         <slot />
         <slot name="end" />
       </div>
@@ -94,5 +150,5 @@ watch(() => [props.loading, props.empty, props.error], () => void nextTick(updat
 </template>
 
 <style scoped>
-.shelf-scroll{scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none}.shelf-scroll::-webkit-scrollbar{display:none}.shelf-scroll>:deep(*){scroll-snap-align:start}.shelf-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s,opacity .2s}.shelf-arrow:hover:not(:disabled){background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.shelf-arrow:disabled{cursor:not-allowed;opacity:.35}@media(prefers-reduced-motion:reduce){.shelf-arrow{transition:none}.shelf-scroll{scroll-behavior:auto}}
+.shelf-scroll{scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none}.shelf-scroll::-webkit-scrollbar{display:none}.shelf-scroll>:deep(*){scroll-snap-align:start}.shelf-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s,opacity .2s}.shelf-arrow:hover:not(:disabled){background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.shelf-arrow:disabled{cursor:not-allowed;opacity:.35}.shelf-items-entering>:deep(*){opacity:0}@media(prefers-reduced-motion:reduce){.shelf-arrow{transition:none}.shelf-scroll{scroll-behavior:auto}}
 </style>
