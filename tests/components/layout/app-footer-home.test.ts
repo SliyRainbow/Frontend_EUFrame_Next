@@ -59,7 +59,11 @@ describe('IndexPage', () => {
     expect(wrapper.get('[data-testid="home-content-surface"]').classes()).toEqual(
       expect.arrayContaining(['bg-slate-50', 'dark:bg-slate-950'])
     )
+    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('rounded-t-3xl')
+    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('sm:rounded-t-[2rem]')
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('rounded-b-lg')
+    expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toContain('bg-transparent')
+    expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('bg-slate-50/95')
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toContain('mt-2')
     expect(wrapper.get('[data-testid="home-hot-button"]').classes()).toContain('bg-blue-50')
     expect(wrapper.get('[data-testid="home-hot-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-full', 'text-[0.9375rem]']))

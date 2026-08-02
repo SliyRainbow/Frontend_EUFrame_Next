@@ -176,13 +176,16 @@ onBeforeUnmount(() => {
 
       <div
         data-testid="home-content-surface"
-        class="relative z-10 -mt-6 rounded-t-3xl bg-slate-50 px-4 dark:bg-slate-950 sm:-mt-8 sm:rounded-t-[2rem] sm:px-5"
+        class="relative z-10 -mt-6 bg-slate-50 px-4 dark:bg-slate-950 sm:-mt-8 sm:px-5"
       >
         <div ref="channelPanelSentinel" data-testid="home-channel-sentinel" aria-hidden="true" class="h-px w-full" />
         <div
           data-testid="home-channel-panel"
-          class="sticky -top-4 z-30 -mx-4 mt-2 flex h-12 items-center justify-between gap-2 bg-slate-50/95 px-4 backdrop-blur dark:bg-slate-950/95 sm:-top-5 sm:-mx-5 sm:h-14 sm:px-5"
+          class="sticky -top-4 z-30 -mx-4 mt-2 flex h-12 items-center justify-between gap-2 px-4 transition-colors duration-200 sm:-top-5 sm:-mx-5 sm:h-14 sm:px-5"
           :data-stuck="String(channelPanelStuck)"
+          :class="channelPanelStuck
+            ? 'bg-[#FEF7FF] backdrop-blur dark:bg-slate-900'
+            : 'bg-transparent'"
         >
           <div data-testid="home-channel-tabs" class="inline-flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-2">
             <button
@@ -190,7 +193,7 @@ onBeforeUnmount(() => {
               :key="tab.id"
               :data-testid="tab.testId"
               type="button"
-              class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold transition hover:bg-white/70 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-500 dark:text-slate-300 dark:hover:bg-slate-900 sm:px-4"
+              class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold transition hover:bg-white/70 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300 sm:px-4"
               :class="tab.id === activeTab ? 'bg-blue-50 font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-300' : 'text-slate-500'"
               :disabled="tab.disabled"
               @click="selectTab(tab.id, tab.disabled)"
@@ -203,7 +206,7 @@ onBeforeUnmount(() => {
           <button
             data-testid="home-refresh-button"
             type="button"
-            class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-slate-500 transition hover:bg-white/70 hover:text-blue-500 dark:text-slate-300 dark:hover:bg-slate-900"
+            class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-slate-500 transition hover:bg-white/70 hover:text-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300"
             :aria-busy="activeShuffling"
             @click="shuffleActiveFeed"
           >

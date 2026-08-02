@@ -375,14 +375,11 @@ body {
 [data-testid="home-hero"] {
   background: var(--md-sys-color-primary-container) !important;
   color: var(--md-sys-color-on-primary-container) !important;
-  border-radius: 0 0 48px 48px;
 }
 [data-testid="home-hero-image"] { opacity: .18; mix-blend-mode: luminosity; }
 [data-testid="home-content-surface"] {
   background: var(--md-sys-color-surface) !important;
-  border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0 !important;
 }
-[data-testid="home-channel-panel"] { background: var(--md-sys-color-surface) !important; }
 [data-testid="home-channel-tabs"] button[aria-pressed="true"],
 [data-testid="home-channel-tabs"] .bg-blue-50 {
   background: var(--md-sys-color-secondary-container) !important;
@@ -494,7 +491,6 @@ md-icon-button {
 @media (max-width: 599px) {
   [data-testid="app-topbar"] { height: 64px !important; }
   [data-testid="app-footer"] { display: none !important; }
-  [data-testid="home-hero"] { border-radius: 0 0 32px 32px; }
 }
 
 #__nuxt {
