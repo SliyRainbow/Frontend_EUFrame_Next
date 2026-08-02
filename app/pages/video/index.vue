@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 import { useI18n, useRuntimeConfig } from '#imports'
 import CardList from '../../components/content/common/CardList.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
@@ -37,6 +38,10 @@ useSeo({
 })
 const activeHeroIndex = ref(0)
 let heroTimer: ReturnType<typeof setInterval> | null = null
+const heroSideGridRef = ref<HTMLElement | null>(null)
+const heroSideGridEntering = ref(false)
+let heroSideGridTargets: HTMLElement[] = []
+let heroSideGridRevealed = false
 const items = computed(() => feed.items.value.map(mapContentToVideoCard))
 
 const listItems = computed<ListItem[]>(() => {
@@ -77,6 +82,44 @@ function startHeroAutoplay() {
   }, 5000)
 }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+async function revealHeroSideGrid() {
+  if (heroSideGridRevealed || !heroItems.value.length) return
+  await nextTick()
+
+  const grid = heroSideGridRef.value
+  if (!grid) return
+
+  const cards = Array.from(grid.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
+  if (!cards.length) return
+
+  heroSideGridRevealed = true
+  heroSideGridTargets = cards
+  heroSideGridEntering.value = true
+
+  if (prefersReducedMotion()) {
+    heroSideGridEntering.value = false
+    return
+  }
+
+  gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
+    autoAlpha: 1,
+    y: 0,
+    duration: 0.42,
+    stagger: 0.035,
+    ease: 'power3.out',
+    onComplete: () => {
+      heroSideGridEntering.value = false
+      requestAnimationFrame(() => {
+        gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
+      })
+    }
+  })
+}
+
 watch(() => heroSlides.value.length, (length) => {
   if (activeHeroIndex.value >= length) {
     activeHeroIndex.value = 0
@@ -84,14 +127,23 @@ watch(() => heroSlides.value.length, (length) => {
   startHeroAutoplay()
 })
 
+watch(() => heroItems.value.length, () => {
+  void revealHeroSideGrid()
+}, { flush: 'post' })
+
 // useAsyncData 在 setup 阶段会自动初始化 feed（首次走 fetch、命中缓存则即时返回），
 // 这里只负责轮播 timer 的启动 / 停止。
 onMounted(() => {
   startHeroAutoplay()
+  void revealHeroSideGrid()
 })
 
 onBeforeUnmount(() => {
   stopHeroAutoplay()
+  if (heroSideGridTargets.length) {
+    gsap.killTweensOf(heroSideGridTargets)
+    gsap.set(heroSideGridTargets, { clearProps: 'opacity,transform,visibility' })
+  }
 })
 </script>
 
@@ -142,7 +194,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div data-testid="video-hero-side-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div
+        ref="heroSideGridRef"
+        data-testid="video-hero-side-grid"
+        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        :class="heroSideGridEntering ? 'video-hero-side-grid-entering' : ''"
+      >
         <VideoCard v-for="item in heroItems" :key="item.id" :data="item" />
       </div>
     </section>
@@ -196,5 +253,9 @@ onBeforeUnmount(() => {
 
 .video-hero-overlay [data-testid^="video-hero-indicator-"][data-active="true"] {
   background-color: #fff !important;
+}
+
+.video-hero-side-grid-entering > * {
+  opacity: 0;
 }
 </style>
