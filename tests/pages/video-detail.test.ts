@@ -137,7 +137,7 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="video-detail-back"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="video-detail-title"]').text()).toContain('入门级教学')
     expect(wrapper.get('[data-testid="video-detail-title"]').classes()).toEqual(
-      expect.arrayContaining(['text-[1.75rem]', 'font-extrabold'])
+      expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'dark:text-slate-100'])
     )
     expect(wrapper.get('[data-testid="video-detail-main"]').classes()).toContain('space-y-5')
     expect(wrapper.get('[data-testid="video-detail-sidebar"]').classes()).toContain('lg:pt-10')

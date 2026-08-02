@@ -93,7 +93,7 @@ const {
       </div>
 
       <header v-if="hasTitle" class="space-y-2.5">
-        <h1 data-testid="video-detail-title" class="text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-50">
+        <h1 data-testid="video-detail-title" class="text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">
           {{ detail.title }}
         </h1>
         <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">

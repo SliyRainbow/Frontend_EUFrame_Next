@@ -193,7 +193,7 @@ watch(isAuthenticated, () => { if (loaded.value) void refreshActions() })
 
       <div v-if="error" data-testid="music-detail-error" role="alert" class="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200"><p class="font-semibold">{{ errorMessage }}</p><button type="button" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500" @click="retryDetail">{{ t('music.detail.retry') }}</button></div>
       <header v-else-if="hasTitle" class="space-y-3">
-        <h1 data-testid="music-detail-title" class="line-clamp-2 text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-50">{{ detail.title }}</h1>
+        <h1 data-testid="music-detail-title" class="line-clamp-2 text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ detail.title }}</h1>
         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span class="rounded bg-blue-50 px-2.5 py-1 text-[0.6875rem] font-bold text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">MUSIC</span>
           <span v-if="detail.publishedAt">{{ detail.publishedAt }}</span>

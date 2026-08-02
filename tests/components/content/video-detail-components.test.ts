@@ -299,6 +299,24 @@ describe('video detail visual density', () => {
     expect(wrapper.get('[data-action-key="download"]').text()).toContain('下载')
   })
 
+  it('uses outline action icons by default and filled icons when active', async () => {
+    const wrapper = mount(ArticleActionRail, {
+      global,
+      props: { actions, activeKeys: [] }
+    })
+
+    expect(wrapper.get('[data-action-key="like"] [name]').attributes('name')).toBe('i-mdi-thumb-up-outline')
+    expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star-outline')
+    expect(wrapper.get('[data-action-key="comment"] [name]').attributes('name')).toBe('i-mdi-message-text-outline')
+    expect(wrapper.get('[data-action-key="share"] [name]').attributes('name')).toBe('i-mdi-share-variant-outline')
+    expect(wrapper.get('[data-action-key="download"] [name]').attributes('name')).toBe('i-mdi-download-outline')
+
+    await wrapper.setProps({ activeKeys: ['like', 'favorite'] })
+
+    expect(wrapper.get('[data-action-key="like"] [name]').attributes('name')).toBe('i-mdi-thumb-up')
+    expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star')
+  })
+
   it('does not emit disabled or busy actions and exposes toggle aria state', async () => {
     const wrapper = mount(ArticleActionRail, {
       global,

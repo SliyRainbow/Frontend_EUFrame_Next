@@ -133,7 +133,7 @@ describe('MusicDetailPage', () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     const title = wrapper.get('[data-testid="music-detail-title"]')
-    expect(title.classes()).toEqual(expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'leading-tight']))
+    expect(title.classes()).toEqual(expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'leading-tight', 'dark:text-slate-100']))
     expect(title.classes()).toContain('line-clamp-2')
     expect(wrapper.find('[data-testid="music-detail-credits"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('MUSIC')

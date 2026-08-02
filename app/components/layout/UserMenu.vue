@@ -120,7 +120,7 @@ async function signOut() {
         v-if="isAuthenticated"
         data-testid="user-menu-account"
         type="button"
-        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-800 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
         @click="goAccount"
       >
         <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
