@@ -35,7 +35,7 @@ const meta = computed(() => props.item.type === 'VIDEO'
       class="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
     >
       <img v-if="imageUrl" data-testid="recommendation-cover-image" class="h-full w-full object-cover" :src="imageUrl" :alt="item.title" loading="lazy" @error="imageFailed = true">
-      <div v-else data-testid="recommendation-cover-fallback" class="grid h-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+      <div v-else data-testid="recommendation-cover-fallback" class="grid h-full place-items-center text-slate-400 dark:text-slate-500">
         <UIcon :name="item.type === 'MUSIC' ? 'i-lucide-music' : 'i-lucide-image-off'" class="size-5" />
       </div>
       <span v-if="item.duration" class="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 text-xs text-white">{{ item.duration }}</span>

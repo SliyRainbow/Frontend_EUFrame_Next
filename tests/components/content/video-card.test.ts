@@ -81,6 +81,9 @@ describe('VideoCard', () => {
 
     expect(wrapper.find('[data-testid="video-card-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-card-empty-cover"]').exists()).toBe(true)
+    const emptyCover = wrapper.get('[data-testid="video-card-empty-cover"]')
+    expect(emptyCover.classes()).not.toContain('bg-slate-100')
+    expect(emptyCover.find('[name="i-lucide-film"]').exists()).toBe(true)
     expect(style).not.toContain('hsl(')
   })
 

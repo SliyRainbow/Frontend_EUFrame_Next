@@ -600,7 +600,9 @@ describe('video detail media fallbacks', () => {
     })
 
     expect(recommendations.find('[data-testid="recommendation-cover-image"]').exists()).toBe(false)
-    expect(recommendations.get('[data-testid="recommendation-cover-fallback"]').classes()).toContain('bg-slate-100')
+    const recommendationFallback = recommendations.get('[data-testid="recommendation-cover-fallback"]')
+    expect(recommendationFallback.classes()).not.toContain('bg-slate-100')
+    expect(recommendationFallback.find('[name="i-lucide-image-off"]').exists()).toBe(true)
     expect(comments.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
     expect(comments.get('[data-testid="comment-avatar-fallback"]').classes()).toContain('bg-slate-100')
   })

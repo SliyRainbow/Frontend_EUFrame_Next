@@ -44,7 +44,7 @@ watch(() => props.data.avatarUrl, () => {
       <div
         v-else
         data-testid="video-card-empty-cover"
-        class="absolute inset-0 grid place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+        class="absolute inset-0 grid place-items-center text-slate-400 dark:text-slate-500"
       >
         <UIcon name="i-lucide-film" class="size-8" />
       </div>

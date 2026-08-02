@@ -18,12 +18,10 @@ const icon = computed(() => ({
 <template>
   <div
     data-testid="content-cover-placeholder"
-    class="absolute inset-0 grid place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+    class="absolute inset-0 grid place-items-center text-slate-400 dark:text-slate-500"
     role="img"
     :aria-label="title"
   >
-    <span class="grid size-12 place-items-center rounded-md border border-slate-200 bg-white/70 dark:border-slate-700 dark:bg-slate-900/60">
-      <UIcon :name="icon" class="size-6" />
-    </span>
+    <UIcon :name="icon" class="size-8" />
   </div>
 </template>

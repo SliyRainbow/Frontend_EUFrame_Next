@@ -25,7 +25,7 @@ const hasCover = computed(() => Boolean(cover.value && !coverFailed.value))
       loading="lazy"
       @error="coverFailed = true"
     >
-    <div v-else class="absolute inset-0 grid place-items-center bg-slate-900 text-slate-600">
+    <div v-else class="absolute inset-0 grid place-items-center text-slate-600">
       <UIcon name="i-lucide-music-2" class="size-16" />
     </div>
     <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/10" />
