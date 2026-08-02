@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import type { LocaleCode, ThemeMode } from '../../types/layout'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -27,7 +27,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelId = `user-menu-panel-${useId()}`
 const { currentUser, isAuthenticated, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 
 /**
@@ -80,7 +80,7 @@ const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
 
 function showAuth(mode: 'login' | 'register') {
   open.value = false
-  openAuthDialog(mode)
+  void goToAuthPage(mode)
 }
 
 async function signOut() {

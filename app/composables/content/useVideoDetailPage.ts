@@ -7,7 +7,7 @@ import { useVideoSocket } from './useVideoSocket'
 import { useContentAuthorActions } from './useContentAuthorActions'
 import { useVideoDetailPresentation } from './useVideoDetailPresentation'
 import { useAuthSession } from '../auth/useAuthSession'
-import { useAuthDialog } from '../auth/useAuthDialog'
+import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useFeedback } from '../ui/useFeedback'
 import { getOrCreateDeviceId } from '../auth/useDeviceId'
 import { useSiteSettings } from '../system/useSiteSettings'
@@ -41,7 +41,7 @@ export function useVideoDetailPage() {
 
   const session = useAuthSession()
   const { authToken, isAuthenticated } = session
-  const { openAuthDialog } = useAuthDialog()
+  const { goToAuthPage } = useAuthNavigation()
   const feedback = useFeedback()
   const siteSettings = useSiteSettings()
   const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -182,7 +182,7 @@ export function useVideoDetailPage() {
     const text = payload.text.trim()
     if (!text) return
     if (!isAuthenticated.value) {
-      openAuthDialog('login')
+      void goToAuthPage('login')
       return
     }
     const time = playerPanelRef.value?.getCurrentTime?.() ?? 0
@@ -197,7 +197,7 @@ export function useVideoDetailPage() {
   }
 
   function handleRequestAuth(mode: 'login' | 'register') {
-    openAuthDialog(mode === 'register' ? 'register' : 'login')
+    void goToAuthPage(mode === 'register' ? 'register' : 'login')
   }
 
   async function handleEpisodeSwitch(episode: VideoEpisodeDTO) {
@@ -270,7 +270,7 @@ export function useVideoDetailPage() {
     isAuthenticated,
     allowCreation: () => siteSettings.settings.value.content.allowComments,
     count: commentCount,
-    onLoginRequired: () => openAuthDialog('login'),
+    onLoginRequired: () => { void goToAuthPage('login') },
     onCountChange: delta => bumpActionCount('comment', delta),
     onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
     onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),

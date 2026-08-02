@@ -28,7 +28,7 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="app-topbar"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="app-content"]').text()).toContain('Page content')
     expect(wrapper.find('[data-testid="app-footer"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(false)
   })
 
   it('snaps shell columns without a desktop grid-width transition and handles rapid toggles', async () => {

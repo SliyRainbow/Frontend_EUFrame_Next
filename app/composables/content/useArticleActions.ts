@@ -1,6 +1,6 @@
 import { computed, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useI18n } from '#imports'
-import { useAuthDialog } from '../auth/useAuthDialog'
+import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useFeedback } from '../ui/useFeedback'
 import {
   fetchArticleActionStatus,
@@ -34,7 +34,7 @@ export interface UseArticleActionsOptions {
 
 export function useArticleActions(options: UseArticleActionsOptions) {
   const { t } = useI18n()
-  const { openAuthDialog } = useAuthDialog()
+  const { goToAuthPage } = useAuthNavigation()
   const feedback = useFeedback()
   const status = ref<ArticleActionStatus>({ ...toValue(options.initialStatus ?? { liked: false, collected: false }) })
   const busyKeys = ref<string[]>([])
@@ -92,7 +92,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   }
 
   async function toggle(key: 'like' | 'favorite') {
-    if (!toValue(options.isAuthenticated)) return openAuthDialog('login')
+    if (!toValue(options.isAuthenticated)) return goToAuthPage('login')
     const id = toValue(options.articleId)
     if (!id || busyKeys.value.includes(key)) return
     const field = key === 'like' ? 'liked' : 'collected'

@@ -4,7 +4,6 @@ import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
-import AuthDialog from '../auth/AuthDialog.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
@@ -119,6 +118,5 @@ function closeMobileSidebar() {
       </main>
       <AppFooter />
     </div>
-    <AuthDialog />
   </div>
 </template>

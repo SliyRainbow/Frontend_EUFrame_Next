@@ -6,7 +6,7 @@ import { useAudioPlayer } from '../../composables/content/useAudioPlayer'
 import { useArticleActions } from '../../composables/content/useArticleActions'
 import { useArticleComments } from '../../composables/content/useArticleComments'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
@@ -33,7 +33,7 @@ import ContentDetailLayout from '../../components/content/detail/ContentDetailLa
 
 const { t } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 const { isAuthenticated } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -159,7 +159,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: commentCount,
-  onLoginRequired: () => openAuthDialog('login'),
+  onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => bumpActionCount('comment', delta),
   onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
   onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),

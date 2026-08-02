@@ -16,7 +16,7 @@ import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
 import UserCardSkeleton from '../../components/content/skeletons/UserCardSkeleton.vue'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
@@ -35,7 +35,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { currentUser, isAuthenticated } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
@@ -159,7 +159,7 @@ function commentRoute(articleType: string, articleId: string | number, commentId
 async function onFollowToggle() {
   if (!profile.value) return
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   const before = profile.value.followed ?? false
@@ -185,7 +185,7 @@ function goAccount() {
 function onMessage() {
   if (!profile.value) return
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   void router.push({

@@ -7,7 +7,7 @@ const {
   t,
   center,
   isAuthenticated,
-  openAuthDialog,
+  goToAuthPage,
   activeTab,
   draft,
   messageScroll,
@@ -43,7 +43,7 @@ const {
         data-testid="messages-guest-login"
         type="button"
         class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500"
-        @click="openAuthDialog('login')"
+        @click="goToAuthPage('login')"
       >
         {{ t('messages.guestLogin') }}
       </button>
