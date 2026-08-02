@@ -49,6 +49,18 @@ describe('GalleryPage', () => {
     expect(wrapper.findAll('[data-testid="gallery-card"]')).toHaveLength(8)
   })
 
+  it('uses native columns for the initial gallery layout', () => {
+    const wrapper = mount(GalleryPage, { global })
+    const masonry = wrapper.get('[data-testid="gallery-masonry"]')
+    expect(wrapper.find('[data-testid="masonry-grid"]').exists()).toBe(false)
+    expect(masonry.classes()).toEqual(expect.arrayContaining([
+      'columns-2',
+      'sm:columns-3',
+      'lg:columns-4',
+      '2xl:columns-5'
+    ]))
+  })
+
   it('renders empty state for an empty backend feed', () => {
     feedState.items.value = []
     const wrapper = mount(GalleryPage, { global })

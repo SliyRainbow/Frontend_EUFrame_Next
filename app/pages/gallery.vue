@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 import { useI18n, useRuntimeConfig } from '#imports'
-import MasonryGrid from '../components/content/common/MasonryGrid.vue'
 import GalleryCard from '../components/content/cards/GalleryCard.vue'
 import GalleryCardSkeleton from '../components/content/skeletons/GalleryCardSkeleton.vue'
 import EmptyState from '../components/content/common/EmptyState.vue'
@@ -91,6 +91,63 @@ const listItems = computed<ListItem[]>(() => {
 const showContent = computed(() => items.value.length > 0)
 const showSkeleton = computed(() => !feed.loaded.value && items.value.length === 0)
 const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
+
+const galleryMasonryRef = ref<HTMLElement | null>(null)
+const galleryFeedEntering = ref(false)
+let galleryFeedTargets: HTMLElement[] = []
+let galleryFeedRevealed = false
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+async function revealGalleryFeed() {
+  if (galleryFeedRevealed || !items.value.length) return
+  await nextTick()
+
+  const container = galleryMasonryRef.value
+  if (!container) return
+
+  const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-testid="gallery-card"]'))
+  if (!cards.length) return
+
+  galleryFeedRevealed = true
+  galleryFeedTargets = cards
+  galleryFeedEntering.value = true
+
+  if (prefersReducedMotion()) {
+    galleryFeedEntering.value = false
+    return
+  }
+
+  gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
+    autoAlpha: 1,
+    y: 0,
+    duration: 0.42,
+    stagger: 0.035,
+    ease: 'power3.out',
+    onComplete: () => {
+      galleryFeedEntering.value = false
+      requestAnimationFrame(() => {
+        gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
+      })
+    }
+  })
+}
+
+watch(() => items.value.length, () => {
+  void revealGalleryFeed()
+}, { flush: 'post' })
+
+onMounted(() => {
+  void revealGalleryFeed()
+})
+
+onBeforeUnmount(() => {
+  if (!galleryFeedTargets.length) return
+  gsap.killTweensOf(galleryFeedTargets)
+  gsap.set(galleryFeedTargets, { clearProps: 'opacity,transform,visibility' })
+})
 </script>
 
 <template>
@@ -153,23 +210,17 @@ const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
       <!-- 主瀑布流：DA 默认密度，桌面 5 列。卡间距 16px，与首页信息流 gap-4 保持
            同一视觉体系（此前 8px 偏挤，画廊感不足）。 -->
       <section data-testid="gallery-discover" class="mt-4">
-        <MasonryGrid
-          :items="listItems"
-          animated
-          :gap="16"
-          :column-breakpoints="[
-            { minWidth: 1536, columns: 5 },
-            { minWidth: 1280, columns: 4 },
-            { minWidth: 768, columns: 3 },
-            { minWidth: 0, columns: 2 }
-          ]"
+        <div
+          ref="galleryMasonryRef"
           data-testid="gallery-masonry"
+          class="columns-2 gap-4 [column-gap:16px] sm:columns-3 lg:columns-4 2xl:columns-5"
+          :class="galleryFeedEntering ? 'gallery-feed-entering' : ''"
         >
-          <template #default="{ item }">
+          <template v-for="item in listItems" :key="item.id">
             <GalleryCardSkeleton v-if="isSkeletonItem(item)" :ratio="item.ratio" />
             <GalleryCard v-else :data="item" />
           </template>
-        </MasonryGrid>
+        </div>
         <InfiniteScrollSentinel
           v-if="!activeGenre"
           data-testid="gallery-feed-sentinel"
@@ -182,3 +233,9 @@ const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
     </template>
   </div>
 </template>
+
+<style scoped>
+.gallery-feed-entering [data-testid="gallery-card"] {
+  opacity: 0;
+}
+</style>
