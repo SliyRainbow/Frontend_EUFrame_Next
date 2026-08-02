@@ -67,9 +67,9 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
     <!-- hover 浮层：标题 + 作者（头像+名字，跟视频卡同款）+ 点赞/浏览。 -->
     <div
       data-testid="gallery-card-hover"
-      class="gallery-card__overlay pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2.5 text-white transition duration-200"
+      class="gallery-card__overlay pointer-events-none absolute inset-x-0 bottom-0 bg-black/70 px-3 py-2.5 text-white transition duration-200"
     >
-      <h3 class="line-clamp-1 text-sm font-bold leading-snug drop-shadow">{{ data.title }}</h3>
+      <h3 class="line-clamp-1 text-sm font-bold leading-snug">{{ data.title }}</h3>
       <div class="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
         <img
           v-if="hasAvatar"
@@ -102,6 +102,15 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
 </template>
 
 <style scoped>
+.gallery-card__overlay {
+  background-color: rgb(0 0 0 / 72%) !important;
+  color: #fff !important;
+}
+
+.gallery-card__overlay :where(*) {
+  color: #fff !important;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .gallery-card__zoom {
     display: inline-flex;

@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
         >
           <UIcon name="i-lucide-film" class="size-10" />
         </div>
-        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-white">
+        <div data-testid="video-hero-overlay" class="video-hero-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 text-white">
           <div class="mb-2 flex items-center gap-2 text-xs text-white/80">
             <span class="font-semibold">{{ t('pages.video.sections.featured') }}</span>
             <span>{{ t('pages.video.sections.subtext') }}</span>
@@ -133,6 +133,7 @@ onBeforeUnmount(() => {
               :key="item.id"
               type="button"
               :data-testid="`video-hero-indicator-${index}`"
+              :data-active="index === activeHeroIndex ? 'true' : 'false'"
               class="h-1.5 rounded-full transition"
               :class="index === activeHeroIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'"
               :aria-label="item.title"
@@ -174,3 +175,26 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.video-hero-overlay {
+  background-color: rgb(0 0 0 / 72%) !important;
+  color: #fff !important;
+}
+
+.video-hero-overlay :where(*) {
+  color: #fff !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"] {
+  background-color: rgb(255 255 255 / 50%) !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"]:hover {
+  background-color: rgb(255 255 255 / 80%) !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"][data-active="true"] {
+  background-color: #fff !important;
+}
+</style>
