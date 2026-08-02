@@ -155,6 +155,7 @@ const showEmpty = computed(() => feed.loaded.value && items.value.length === 0)
       <section data-testid="gallery-discover" class="mt-4">
         <MasonryGrid
           :items="listItems"
+          animated
           :gap="16"
           :column-breakpoints="[
             { minWidth: 1536, columns: 5 },
