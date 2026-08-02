@@ -35,7 +35,7 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
       <span
         v-if="rank"
         data-testid="music-mini-card-rank"
-        class="absolute left-2 top-2 rounded-md bg-white/90 px-2 py-1 text-xs font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80"
+        class="absolute left-2 top-2 rounded-md bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1 text-xs font-black tabular-nums text-[var(--md-sys-color-on-surface)] shadow-sm backdrop-blur"
       >{{ String(rank).padStart(2, '0') }}</span>
       <span
         data-testid="music-mini-card-duration"

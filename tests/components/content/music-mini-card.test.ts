@@ -16,6 +16,9 @@ describe('MusicMiniCard', () => {
   })
   it('renders an optional padded rank', () => {
     const wrapper = mount(MusicMiniCard, { props: { data, rank: 3 }, global })
-    expect(wrapper.get('[data-testid="music-mini-card-rank"]').text()).toBe('03')
+    const rank = wrapper.get('[data-testid="music-mini-card-rank"]')
+    expect(rank.text()).toBe('03')
+    expect(rank.classes()).toContain('bg-[var(--md-sys-color-surface-container-lowest)]')
+    expect(rank.classes()).toContain('text-[var(--md-sys-color-on-surface)]')
   })
 })
