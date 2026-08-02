@@ -15,7 +15,7 @@ const hasCover = computed(() => Boolean(cover.value && !coverFailed.value))
   <NuxtLink
     data-testid="music-feature-card"
     :to="`/music/${encodeURIComponent(data.id)}`"
-    class="group relative flex min-h-80 overflow-hidden rounded-3xl bg-slate-950 text-white shadow-lg outline-none ring-1 ring-slate-900/10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/10"
+    class="group relative flex min-h-80 overflow-hidden rounded-xl bg-slate-950 text-white shadow-lg outline-none ring-1 ring-slate-900/10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/10"
   >
     <img
       v-if="hasCover"

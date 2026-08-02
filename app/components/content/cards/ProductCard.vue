@@ -19,7 +19,7 @@ const thumbStyle = computed(() => {
 </script>
 
 <template>
-  <article class="md3-card overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <article class="md3-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div class="md3-card-media relative aspect-square w-full" :style="thumbStyle">
       <span
         v-if="data.badge"

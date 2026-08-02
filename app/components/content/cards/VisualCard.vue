@@ -27,7 +27,7 @@ const gradient = computed(() => {
 </script>
 
 <template>
-  <article class="md3-card mb-3 break-inside-avoid overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <article class="md3-card mb-3 break-inside-avoid overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div
       data-testid="visual-card-thumb"
       :class="[ratioClass, 'relative w-full overflow-hidden']"

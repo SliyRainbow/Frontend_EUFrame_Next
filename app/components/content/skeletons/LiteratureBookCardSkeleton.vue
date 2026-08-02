@@ -7,7 +7,7 @@
 
 <template>
   <article
-    class="flex gap-3 rounded-lg bg-white p-3 dark:bg-slate-900"
+    class="flex gap-3 rounded-xl bg-white p-3 dark:bg-slate-900"
     aria-hidden="true"
   >
     <div class="ef-shimmer aspect-[3/4] w-20 shrink-0 rounded-md sm:w-24" />

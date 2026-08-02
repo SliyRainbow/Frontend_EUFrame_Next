@@ -444,7 +444,7 @@ describe('video detail visual density', () => {
       }
     })
 
-    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-lg')
+    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-xl')
     expect(authorCard.get('[data-testid="author-cover-image"]').classes()).toContain('h-full')
     expect(authorCard.get('[data-testid="author-avatar-image"]').classes()).toContain('size-24')
     expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))

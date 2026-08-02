@@ -142,7 +142,7 @@ watch(() => profile.value?.id, () => {
     <!-- 顶部两张操作卡 -->
     <div class="grid gap-4 sm:grid-cols-2">
       <!-- 余额卡 -->
-      <article class="rounded-lg border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.balance') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">¥ {{ balanceDisplay }}</div>
@@ -166,7 +166,7 @@ watch(() => profile.value?.id, () => {
       </article>
 
       <!-- 积分卡 -->
-      <article class="rounded-lg border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.points') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -186,7 +186,7 @@ watch(() => profile.value?.id, () => {
     </div>
 
     <!-- 流水：tab 切换不动主页面 -->
-    <section class="rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section class="rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"

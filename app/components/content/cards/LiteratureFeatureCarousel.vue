@@ -75,7 +75,7 @@ onBeforeUnmount(stopRotation)
     @focusout="resumeRotation"
   >
     <article class="grid min-h-72 grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-5 p-5 sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)] sm:items-stretch sm:gap-0 sm:p-0">
-      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-slate-100 sm:aspect-auto sm:h-full sm:min-h-[26rem] sm:rounded-xl dark:bg-slate-800">
+      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-slate-100 sm:aspect-auto sm:h-full sm:min-h-[26rem] dark:bg-slate-800">
         <img
           v-if="activeHasCover"
           data-testid="literature-carousel-cover"

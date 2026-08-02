@@ -118,6 +118,7 @@
 
 :root {
   --ef-radius-1x: 0.5rem;
+  --ef-card-radius-xl: 0.75rem;
   --md-sys-color-primary: #4f378b;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #e9ddff;
@@ -387,7 +388,7 @@ body {
 }
 [data-testid="home-feed-card"] > *,
 [data-testid="video-card"] {
-  --feed-card-radius: var(--md-sys-shape-large);
+  --feed-card-radius: var(--ef-card-radius-xl);
   --feed-card-media-inset: 0px;
   overflow: hidden;
   padding: 0 !important;
@@ -399,7 +400,7 @@ body {
 [data-testid$="-card-skeleton"],
 [data-testid="game-feature-showcase"],
 [data-testid="user-home-content"] {
-  --md3-card-radius: var(--md-sys-shape-large);
+  --md3-card-radius: var(--ef-card-radius-xl);
   --md3-card-inset: 0px;
   border-radius: var(--md3-card-radius) !important;
 }

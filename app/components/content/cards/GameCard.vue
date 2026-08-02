@@ -22,7 +22,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
 <template>
   <article
     data-testid="game-card"
-    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white transition-colors dark:bg-slate-900"
+    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-white transition-colors dark:bg-slate-900"
   >
     <div
       class="game-card-media relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
@@ -106,9 +106,8 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
 
 <style scoped>
 [data-testid="game-card"] {
-  --game-card-radius: var(--md-sys-shape-large);
+  --game-card-radius: var(--ef-card-radius-xl);
   --game-card-media-inset: 0px;
-  border-radius: var(--game-card-radius);
 }
 
 .game-card-media,

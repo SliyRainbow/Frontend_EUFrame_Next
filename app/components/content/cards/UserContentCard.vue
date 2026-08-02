@@ -26,7 +26,7 @@ const fallbackRoute = computed(() => resolveArticleDetailRoute(type.value, props
   <NuxtLink v-else-if="type === 'LITERATURE' && fallbackRoute" :to="fallbackRoute" class="block" :aria-label="content.title">
     <LiteratureBookCard :data="mapContentToLiteratureBook(content)" />
   </NuxtLink>
-  <article v-else class="md3-card rounded-lg border border-slate-100 p-3 dark:border-slate-800">
+  <article v-else class="md3-card rounded-xl border border-slate-100 p-3 dark:border-slate-800">
     <h3 class="line-clamp-2 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ content.title }}</h3>
     <p v-if="content.summary" class="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{{ content.summary }}</p>
   </article>

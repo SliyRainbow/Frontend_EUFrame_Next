@@ -252,7 +252,7 @@ onMounted(() => {
                 {{ viewAllText(overview.musicCount) }}
               </button>
             </header>
-            <div class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+            <div class="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
               <MusicTrackCard v-for="track in musicOverviewCards" :key="track.id" :data="track" />
             </div>
           </article>
@@ -310,7 +310,7 @@ onMounted(() => {
       <!-- 音乐垂直 -->
       <section v-else-if="activeTab === 'music'" class="mt-6">
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
-        <div v-else class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+        <div v-else class="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
           <MusicTrackCard v-for="track in verticalMusic" :key="track.id" :data="track" />
         </div>
       </section>

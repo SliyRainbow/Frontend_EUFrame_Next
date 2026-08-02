@@ -60,7 +60,7 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t('pages.games.shelves.popular.subtitle') }}</p>
         </header>
 
-        <div v-if="popularInitialLoading" data-testid="games-popular-skeleton" class="grid overflow-hidden rounded-lg bg-slate-900 lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
+        <div v-if="popularInitialLoading" data-testid="games-popular-skeleton" class="grid overflow-hidden rounded-xl bg-slate-900 lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
           <div class="ef-shimmer h-64 sm:h-72 lg:h-[24rem]" />
           <div class="space-y-4 p-5"><div class="ef-shimmer h-6 rounded" /><div class="ef-shimmer h-16 rounded" /><div class="grid grid-cols-4 gap-2 pt-8"><div v-for="index in 4" :key="index" class="ef-shimmer aspect-video rounded" /></div></div>
         </div>

@@ -15,7 +15,7 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
   <NuxtLink
     data-testid="music-mini-card"
     :to="`/music/${encodeURIComponent(data.id)}`"
-    class="group flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group flex flex-col gap-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
   >
     <div
       data-testid="music-mini-card-cover"

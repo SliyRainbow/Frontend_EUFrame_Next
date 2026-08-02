@@ -45,7 +45,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
 <template>
   <article
     data-testid="gallery-card"
-    class="group relative mb-2 block w-full overflow-hidden rounded-md break-inside-avoid bg-slate-100 dark:bg-slate-800"
+    class="group relative mb-2 block w-full overflow-hidden rounded-xl break-inside-avoid bg-slate-100 dark:bg-slate-800"
     :style="{ aspectRatio: String(aspectRatio) }"
   >
     <img

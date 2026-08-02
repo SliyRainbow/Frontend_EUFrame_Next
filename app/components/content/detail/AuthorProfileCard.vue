@@ -4,7 +4,7 @@
  *   - 16:4 banner + 头像底部 overlap，圆形 ring-4
  *   - 等级用 LevelBadge（分档配色），与 /user/[id] 主页同款；不再用灰色 "LV1" 文本
  *   - 操作按钮采用 slate-outline / slate-900 实心两态，与 ProfileHero 的关注/私信按钮形状一致
- *   - 边框 / 圆角 / 阴影统一为 rounded-lg + shadow-sm，避免沿用旧 rounded-xl shadow-md 与全站脱节
+ *   - 边框 / 圆角 / 阴影统一为 rounded-xl + shadow-sm
  *
  * 因为侧栏宽度 ~20rem，仍然保留"竖向、居中"的整体布局，不强行套用 ProfileHero 的左右栏。
  */
@@ -51,7 +51,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
 </script>
 
 <template>
-  <section data-testid="author-profile-card" class="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="author-profile-card" class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div v-if="loading" data-testid="author-profile-skeleton" aria-hidden="true">
       <div class="h-40 animate-pulse bg-slate-200 dark:bg-slate-800" />
       <div class="px-4 pb-4 text-center">
