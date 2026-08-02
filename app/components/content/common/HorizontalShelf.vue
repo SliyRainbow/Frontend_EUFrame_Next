@@ -53,7 +53,7 @@ watch(() => [props.loading, props.empty, props.error], () => void nextTick(updat
   <section class="min-w-0" :aria-label="ariaLabel || title" data-testid="horizontal-shelf">
     <header class="mb-4 flex items-end justify-between gap-4">
       <div class="min-w-0">
-        <h2 class="text-xl font-bold text-slate-950 dark:text-white">{{ title }}</h2>
+        <h2 class="text-xl font-bold text-slate-950">{{ title }}</h2>
         <p v-if="subtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ subtitle }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
