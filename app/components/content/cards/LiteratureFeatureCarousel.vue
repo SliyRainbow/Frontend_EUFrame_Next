@@ -87,7 +87,7 @@ onBeforeUnmount(stopRotation)
         >
         <ContentCoverPlaceholder v-else kind="literature" :title="activeBook.title" />
         <div class="pointer-events-none absolute inset-y-0 left-0 w-1 bg-black/25 mix-blend-multiply dark:bg-black/40" />
-        <span class="absolute left-2 top-2 rounded bg-white/90 px-2 py-1 text-[11px] font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80">
+        <span data-testid="literature-carousel-badge" class="literature-carousel-badge absolute left-2 top-2 rounded bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1 text-[11px] font-black tabular-nums text-[var(--md-sys-color-on-surface)] shadow-sm backdrop-blur">
           {{ String(activeIndex + 1).padStart(2, '0') }}
         </span>
       </div>
@@ -159,5 +159,13 @@ onBeforeUnmount(stopRotation)
 </template>
 
 <style scoped>
+.literature-carousel-badge {
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+:global(.dark) .literature-carousel-badge {
+  color: #e6e0e9 !important;
+}
+
 .carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
 </style>

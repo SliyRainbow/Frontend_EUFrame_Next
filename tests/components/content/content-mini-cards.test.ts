@@ -27,6 +27,7 @@ describe('content discovery cards', () => {
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
 
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').classes()).toContain('aspect-[3/4]')
+    expect(wrapper.get('[data-testid="literature-carousel-badge"]').classes()).toEqual(expect.arrayContaining(['literature-carousel-badge', 'bg-[var(--md-sys-color-surface-container-lowest)]', 'text-[var(--md-sys-color-on-surface)]']))
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
     expect(wrapper.get('[data-testid="literature-carousel-rank-list"]').classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-xl', 'bg-[var(--md-sys-color-surface-container-low)]']))
