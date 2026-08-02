@@ -115,7 +115,7 @@ function onAvatarClick() {
         </component>
 
         <div class="min-w-0 flex-1 pb-1">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="mt-4 flex flex-wrap items-center gap-2">
             <h1 class="truncate text-xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-2xl">
               {{ profile.nickname }}
             </h1>
