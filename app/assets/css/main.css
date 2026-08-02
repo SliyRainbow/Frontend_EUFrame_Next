@@ -4,8 +4,10 @@
 /* Existing utility classes are deliberately retained as structural vocabulary,
    but every palette entry resolves to an MD3 semantic role. */
 @theme inline {
-  --color-white: var(--md-sys-color-surface-container-lowest);
-  --color-black: var(--md-sys-color-on-surface);
+  /* Keep literal utilities literal: overlays, media controls and avatars use
+     black/white as contrast colors rather than semantic surfaces. */
+  --color-white: #fff;
+  --color-black: #000;
 
   --color-slate-50: var(--md-sys-color-surface);
   --color-slate-100: var(--md-sys-color-surface-container-low);
@@ -237,19 +239,17 @@ body {
   font-family: "Roboto Flex", Roboto, "Noto Sans SC", system-ui, sans-serif;
 }
 
-/* Tonal surfaces are the only depth cue: no strokes, gradients or shadows. */
+/* Flat page surfaces: remove decorative borders everywhere. Focus-visible
+   indicators below remain available for keyboard users. */
 *, *::before, *::after {
   border-width: 0 !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  background-image: none !important;
+  border-style: none !important;
 }
 
 :where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
 :where(button, a):focus-visible {
-  outline: none;
-  background-color: var(--md-sys-color-secondary-container) !important;
-  color: var(--md-sys-color-on-secondary-container) !important;
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 [data-testid="app-shell"] {

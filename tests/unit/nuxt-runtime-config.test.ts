@@ -1,19 +1,16 @@
 describe('nuxt runtime configuration', () => {
-  it('uses offline-friendly Nuxt UI fonts and resolves the root i18n config file', async () => {
+  it('resolves the root i18n config file after the Nuxt UI migration', async () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
     const nuxtConfig = config as {
-      ui?: {
-        fonts?: boolean
-      }
       i18n?: {
         restructureDir?: string
         vueI18n?: string
       }
     }
 
-    expect(nuxtConfig.ui?.fonts).toBe(false)
+    expect(nuxtConfig).not.toHaveProperty('ui')
     expect(nuxtConfig.i18n?.restructureDir).toBe('.')
     expect(nuxtConfig.i18n?.vueI18n).toBe('i18n.config.ts')
   })

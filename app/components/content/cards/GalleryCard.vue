@@ -45,7 +45,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
 <template>
   <article
     data-testid="gallery-card"
-    class="group relative mb-2 block w-full overflow-hidden rounded-md break-inside-avoid bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+    class="group relative mb-2 block w-full overflow-hidden rounded-md break-inside-avoid bg-slate-100 dark:bg-slate-800"
     :style="{ aspectRatio: String(aspectRatio) }"
   >
     <img
@@ -74,7 +74,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
         <img
           v-if="hasAvatar"
           data-testid="gallery-card-avatar"
-          class="size-4 shrink-0 rounded-full object-cover ring-1 ring-white/40"
+          class="size-4 shrink-0 rounded-full object-cover"
           :src="avatarUrl"
           :alt="data.author"
           loading="lazy"
@@ -83,7 +83,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
         <span
           v-else
           data-testid="gallery-card-avatar-fallback"
-          class="grid size-4 shrink-0 place-items-center rounded-full bg-white/15 text-white/80 ring-1 ring-white/30"
+          class="grid size-4 shrink-0 place-items-center rounded-full bg-white/15 text-white/80"
         >
           <UIcon name="i-lucide-user" class="size-2.5" />
         </span>

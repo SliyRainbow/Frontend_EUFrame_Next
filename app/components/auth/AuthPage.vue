@@ -33,8 +33,8 @@ function authPageLink(mode: AuthPageMode) {
     : { path: authPagePath(mode), query: { redirect: redirect.value } }
 }
 
-function handleAuthSuccess() {
-  void goBackAfterAuth()
+async function handleAuthSuccess() {
+  await goBackAfterAuth()
 }
 
 function startQqLogin() {

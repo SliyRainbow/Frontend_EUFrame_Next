@@ -22,7 +22,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
 <template>
   <article
     data-testid="game-card"
-    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 transition-shadow hover:shadow-lg dark:bg-slate-900 dark:ring-slate-800"
+    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white transition-colors dark:bg-slate-900"
   >
     <div
       class="game-card-media relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
@@ -60,7 +60,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         <span
           v-for="tag in visibleTags"
           :key="tag"
-          class="max-w-24 truncate rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-900"
+          class="max-w-24 truncate rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
         >{{ tag }}</span>
         <span
           v-if="remainingTags > 0"
@@ -69,7 +69,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
       </div>
       <div
         data-testid="game-card-meta"
-        class="mt-auto flex min-w-0 items-center gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-slate-800 dark:text-slate-500"
+        class="mt-auto flex min-w-0 items-center gap-2 pt-3 text-[11px] text-slate-400 dark:text-slate-500"
       >
         <span class="inline-flex min-w-0 items-center gap-1.5">
           <img

@@ -117,6 +117,18 @@ describe('useAuthSession', () => {
     expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
   })
 
+  it('waits for the authoritative role refresh before resolving login', async () => {
+    getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ user: makeUser({ role: '' }) }))
+    getStubs().fetchCurrentSession.mockResolvedValueOnce(makeUser({ role: 'ADMIN' }))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+
+    await session.login({ account: 'admin', password: 'pw' })
+
+    expect(session.currentUser.value?.role).toBe('ADMIN')
+  })
+
   it('does not modify state when login throws', async () => {
     getStubs().loginWithPassword.mockRejectedValueOnce(new Error('bad credentials'))
 

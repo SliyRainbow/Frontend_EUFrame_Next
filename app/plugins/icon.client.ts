@@ -1,5 +1,5 @@
 import { addCollection } from '@iconify/vue'
-import { icons as mdiIcons } from '@iconify-json/mdi'
+import { mdiIcons } from '../utils/mdi-icons'
 
 addCollection(mdiIcons)
 

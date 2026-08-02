@@ -30,13 +30,13 @@ const visibleTags = computed(() => props.data.tags.slice(0, 3))
 <template>
   <article
     data-testid="literature-book-card"
-    class="group flex gap-3 rounded-lg bg-white p-3 ring-1 ring-slate-100 transition hover:ring-blue-200 hover:shadow-sm dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-blue-900/50"
+    class="group flex gap-3 rounded-lg bg-white p-3 transition-colors dark:bg-slate-900"
   >
     <!-- 封面：固定宽度 + 3:4 比例。书脊条 + 高光线对齐 [ReadingCard](./ReadingCard.vue)
          的"识别为书"装饰，让两个卡片明显是同一系列的两种排版 -->
     <div
       data-testid="literature-book-card-cover"
-      class="relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 sm:w-24 dark:bg-slate-800 dark:ring-white/10"
+      class="relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-md bg-slate-100 sm:w-24 dark:bg-slate-800"
     >
       <img
         v-if="hasCover"
