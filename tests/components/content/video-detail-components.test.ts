@@ -58,7 +58,10 @@ describe('video detail visual density', () => {
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
     expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')
     expect(wrapper.get('[data-testid="danmaku-input-bar"]').classes()).toEqual(
-      expect.arrayContaining(['px-5', 'py-4', 'text-sm'])
+      expect.arrayContaining(['px-5', 'py-4', 'text-sm', 'bg-white', 'dark:bg-slate-800'])
+    )
+    expect(wrapper.get('[data-testid="danmaku-input"]').classes()).toEqual(
+      expect.arrayContaining(['bg-white', 'dark:bg-slate-950'])
     )
     expect(wrapper.get('[data-testid="danmaku-send-button"]').classes()).toEqual(
       expect.arrayContaining(['px-4', 'py-1.5'])
@@ -113,6 +116,8 @@ describe('video detail visual density', () => {
 
     const countNode = wrapper.get('[data-testid="watching-count"]')
     expect(countNode.text()).toContain('7 人在看')
+    expect(countNode.get('[name]').attributes('name')).toBe('i-mdi-account-multiple')
+    expect(countNode.find('.animate-ping').exists()).toBe(false)
     // 弹幕数量另起一个独立的副标，避免再被误读为在看人数
     expect(wrapper.get('[data-testid="danmaku-count"]').text()).toContain('1')
   })

@@ -55,12 +55,9 @@ defineExpose({
         aria-hidden="true"
       />
     </div>
-    <div data-testid="danmaku-input-bar" class="flex items-center gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4 text-sm dark:border-slate-800 dark:bg-slate-900/60">
+    <div data-testid="danmaku-input-bar" class="flex items-center gap-3 border-t border-slate-100 bg-white px-5 py-4 text-sm dark:border-slate-800 dark:bg-slate-800">
       <span data-testid="watching-count" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-        <span aria-hidden="true" class="relative flex size-2">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink-400 opacity-70" />
-          <span class="relative inline-flex size-2 rounded-full bg-pink-500" />
-        </span>
+        <UIcon name="i-mdi-account-multiple" class="size-4" />
         {{ watching }} {{ t('video.detail.watchingSuffix') }}
       </span>
       <span data-testid="danmaku-count" class="text-xs text-slate-400">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
@@ -88,7 +85,7 @@ defineExpose({
             v-model="draft"
             data-testid="danmaku-input"
             :disabled="!danmakuVisible"
-            class="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
+            class="min-w-0 flex-1 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:bg-slate-950 dark:text-slate-100"
             :placeholder="danmakuVisible ? t('video.detail.danmakuPlaceholder') : t('video.detail.danmakuPlaceholderOff')"
             :style="{ color: danmakuVisible && danmakuColor !== '#FFFFFF' ? danmakuColor : undefined }"
             @keyup.enter="submitDanmaku"
