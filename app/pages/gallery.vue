@@ -217,8 +217,10 @@ onBeforeUnmount(() => {
           :class="galleryFeedEntering ? 'gallery-feed-entering' : ''"
         >
           <template v-for="item in listItems" :key="item.id">
-            <GalleryCardSkeleton v-if="isSkeletonItem(item)" :ratio="item.ratio" />
-            <GalleryCard v-else :data="item" />
+            <div data-testid="gallery-masonry-item" class="gallery-masonry-item mb-4 break-inside-avoid">
+              <GalleryCardSkeleton v-if="isSkeletonItem(item)" :ratio="item.ratio" />
+              <GalleryCard v-else :data="item" />
+            </div>
           </template>
         </div>
         <InfiniteScrollSentinel
@@ -237,5 +239,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .gallery-feed-entering [data-testid="gallery-card"] {
   opacity: 0;
+}
+
+.gallery-masonry-item > :deep(*) {
+  margin-bottom: 0;
 }
 </style>

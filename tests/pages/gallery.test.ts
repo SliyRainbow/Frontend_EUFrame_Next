@@ -47,6 +47,7 @@ describe('GalleryPage', () => {
     expect(wrapper.find('[data-testid="gallery-genre-bar"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="gallery-masonry"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="gallery-card"]')).toHaveLength(8)
+    expect(wrapper.findAll('[data-testid="gallery-masonry-item"]')).toHaveLength(8)
   })
 
   it('uses native columns for the initial gallery layout', () => {
