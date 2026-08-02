@@ -4,7 +4,6 @@ import { useColorMode, useI18n, useRoute } from '#imports'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { LocaleCode, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
-import ClickTilt from '../content/ui/ClickTilt.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
 /**
@@ -153,20 +152,18 @@ function changeTheme(value: ThemeMode) {
           {{ brandName }}
         </div>
       </Transition>
-      <ClickTilt :class="collapsed ? '' : 'ml-auto'">
-        <button
-          data-testid="sidebar-toggle"
-          type="button"
-          :class="[
-            'grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800',
-            collapsed ? 'ml-0 size-7' : 'size-8'
-          ]"
-          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-          @click="emit('toggleCollapse')"
-        >
-          <UIcon :name="collapsed ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" class="size-4" />
-        </button>
-      </ClickTilt>
+      <button
+        data-testid="sidebar-toggle"
+        type="button"
+        :class="[
+          'grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800',
+          collapsed ? 'ml-0 size-7' : 'ml-auto size-8'
+        ]"
+        :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        @click="emit('toggleCollapse')"
+      >
+        <UIcon :name="collapsed ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" class="size-4" />
+      </button>
     </div>
 
     <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-4">
@@ -179,67 +176,18 @@ function changeTheme(value: ThemeMode) {
         <template v-for="item in group.items" :key="item.key">
           <!-- 有二级菜单且侧栏展开：父项为可折叠头 + 缩进的子项列表 -->
           <div v-if="hasChildren(item) && !collapsed" class="mb-1.5">
-            <ClickTilt stretch>
-              <button
-                type="button"
-                :data-nav-key="item.key"
-                :data-active="isParentActive(item) ? 'true' : 'false'"
-                :aria-expanded="openKeys.has(item.key)"
-                :class="[
-                  'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
-                  isParentActive(item)
-                    ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
-                    : 'text-slate-600 dark:text-slate-300'
-                ]"
-                @click="toggleItem(item)"
-              >
-                <UIcon
-                  data-testid="sidebar-icon"
-                  :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
-                  :name="sidebarIcon(item, isParentActive(item))"
-                  class="size-5 shrink-0"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
-                <UIcon
-                  name="i-lucide-chevron-down"
-                  :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
-                />
-              </button>
-            </ClickTilt>
-            <Transition name="sidebar-submenu">
-              <div
-                v-show="openKeys.has(item.key)"
-                :data-nav-submenu="item.key"
-                class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
-              >
-                <ClickTilt stretch>
-                  <NuxtLink
-                    v-for="child in item.children"
-                    :key="child.key"
-                    :to="child.to"
-                    :data-nav-key="child.key"
-                    :aria-label="t(child.labelKey)"
-                    class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                    active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
-                  >
-                    <span class="truncate">{{ t(child.labelKey) }}</span>
-                  </NuxtLink>
-                </ClickTilt>
-              </div>
-            </Transition>
-          </div>
-
-          <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
-          <ClickTilt v-else stretch class="mb-1.5">
-            <NuxtLink
-              :to="item.to"
+            <button
+              type="button"
               :data-nav-key="item.key"
-              :aria-label="t(item.labelKey)"
+              :data-active="isParentActive(item) ? 'true' : 'false'"
+              :aria-expanded="openKeys.has(item.key)"
               :class="[
-                'flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                isParentActive(item)
+                  ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
+                  : 'text-slate-600 dark:text-slate-300'
               ]"
-              active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+              @click="toggleItem(item)"
             >
               <UIcon
                 data-testid="sidebar-icon"
@@ -247,11 +195,55 @@ function changeTheme(value: ThemeMode) {
                 :name="sidebarIcon(item, isParentActive(item))"
                 class="size-5 shrink-0"
               />
-              <Transition name="sidebar-detail">
-                <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
-              </Transition>
-            </NuxtLink>
-          </ClickTilt>
+              <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+              <UIcon
+                name="i-lucide-chevron-down"
+                :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
+              />
+            </button>
+            <Transition name="sidebar-submenu">
+              <div
+                v-show="openKeys.has(item.key)"
+                :data-nav-submenu="item.key"
+                class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
+              >
+                <NuxtLink
+                  v-for="child in item.children"
+                  :key="child.key"
+                  :to="child.to"
+                  :data-nav-key="child.key"
+                  :aria-label="t(child.labelKey)"
+                  class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+                >
+                  <span class="truncate">{{ t(child.labelKey) }}</span>
+                </NuxtLink>
+              </div>
+            </Transition>
+          </div>
+
+          <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
+          <NuxtLink
+            v-else
+            :to="item.to"
+            :data-nav-key="item.key"
+            :aria-label="t(item.labelKey)"
+            :class="[
+              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            ]"
+            active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+          >
+            <UIcon
+              data-testid="sidebar-icon"
+              :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+              :name="sidebarIcon(item, isParentActive(item))"
+              class="size-5 shrink-0"
+            />
+            <Transition name="sidebar-detail">
+              <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
+            </Transition>
+          </NuxtLink>
         </template>
       </section>
     </nav>
