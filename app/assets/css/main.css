@@ -387,9 +387,9 @@ body {
 }
 [data-testid="home-feed-card"] > * {
   --feed-card-radius: var(--md-sys-shape-large);
-  --feed-card-media-inset: 12px;
+  --feed-card-media-inset: 0px;
   overflow: hidden;
-  padding: 12px !important;
+  padding: 0 !important;
   border-radius: var(--feed-card-radius) !important;
   background: var(--md-sys-color-surface-container-low) !important;
 }
@@ -409,7 +409,7 @@ body {
   --md3-card-inset: 12px;
 }
 [data-testid="reading-card"] { --md3-card-inset: 8px; }
-[data-testid="home-feed-card"] > * { --md3-card-inset: 12px; }
+[data-testid="home-feed-card"] > * { --md3-card-inset: 0px; }
 [data-testid$="-card"] [data-testid*="cover"],
 [data-testid$="-card"] [data-testid*="thumb"],
 [data-testid$="-card"] [data-testid*="media"] {
@@ -421,6 +421,10 @@ body {
 [data-testid="home-feed-card"] [data-testid="game-card"] {
   --game-card-radius: var(--feed-card-radius);
   --game-card-media-inset: var(--feed-card-media-inset);
+}
+[data-testid="home-feed-card"] [data-testid="video-card-content"],
+[data-testid="home-feed-card"] [data-testid="music-mini-card-content"] {
+  padding: 0 12px 12px;
 }
 /* The first visual region is the cover for feed card variants. Keep nested
    avatars/badges untouched while balancing the cover against the outer shape. */

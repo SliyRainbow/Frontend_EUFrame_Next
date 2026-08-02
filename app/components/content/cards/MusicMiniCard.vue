@@ -42,13 +42,15 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
         class="absolute bottom-1.5 right-1.5 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm"
       >{{ data.duration }}</span>
     </div>
-    <div
-      data-testid="music-mini-card-title"
-      class="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 dark:text-slate-100"
-    >{{ data.title }}</div>
-    <div
-      data-testid="music-mini-card-meta"
-      class="truncate text-xs text-slate-500 dark:text-slate-400"
-    >{{ data.artist }} · {{ data.album }}</div>
+    <div data-testid="music-mini-card-content" class="flex flex-col gap-1.5">
+      <div
+        data-testid="music-mini-card-title"
+        class="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 dark:text-slate-100"
+      >{{ data.title }}</div>
+      <div
+        data-testid="music-mini-card-meta"
+        class="truncate text-xs text-slate-500 dark:text-slate-400"
+      >{{ data.artist }} · {{ data.album }}</div>
+    </div>
   </NuxtLink>
 </template>

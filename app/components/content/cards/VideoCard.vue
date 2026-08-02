@@ -65,37 +65,39 @@ watch(() => props.data.avatarUrl, () => {
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-white tabular-nums"
       >{{ data.duration }}</span>
     </div>
-    <h3
-      data-testid="video-card-title"
-      class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
-    >{{ data.title }}</h3>
-    <div
-      data-testid="video-card-meta"
-      class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
-    >
-      <img
-        v-if="hasAvatar"
-        data-testid="video-card-avatar"
-        class="size-5 shrink-0 rounded-full object-cover"
-        :src="avatarUrl"
-        :alt="data.uploader"
-        loading="lazy"
-        @error="avatarFailed = true"
+    <div data-testid="video-card-content" class="flex flex-col gap-2">
+      <h3
+        data-testid="video-card-title"
+        class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
+      >{{ data.title }}</h3>
+      <div
+        data-testid="video-card-meta"
+        class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
       >
-      <span
-        v-else
-        data-testid="video-card-avatar-fallback"
-        class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-      >
-        <UIcon name="i-lucide-user" class="size-3" />
-      </span>
-      <span class="truncate">{{ data.uploader }}</span>
-      <span
-        v-if="data.followed"
-        data-testid="video-card-followed"
-        class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-      >已关注</span>
-      <span class="ml-auto text-slate-400 dark:text-slate-500">{{ data.relativeTime }}</span>
+        <img
+          v-if="hasAvatar"
+          data-testid="video-card-avatar"
+          class="size-5 shrink-0 rounded-full object-cover"
+          :src="avatarUrl"
+          :alt="data.uploader"
+          loading="lazy"
+          @error="avatarFailed = true"
+        >
+        <span
+          v-else
+          data-testid="video-card-avatar-fallback"
+          class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+        >
+          <UIcon name="i-lucide-user" class="size-3" />
+        </span>
+        <span class="truncate">{{ data.uploader }}</span>
+        <span
+          v-if="data.followed"
+          data-testid="video-card-followed"
+          class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+        >已关注</span>
+        <span class="ml-auto text-slate-400 dark:text-slate-500">{{ data.relativeTime }}</span>
+      </div>
     </div>
   </NuxtLink>
 </template>
