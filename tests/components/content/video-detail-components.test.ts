@@ -61,8 +61,9 @@ describe('video detail visual density', () => {
       expect.arrayContaining(['px-5', 'py-4', 'text-sm', 'bg-white', 'dark:bg-slate-800'])
     )
     expect(wrapper.get('[data-testid="danmaku-input"]').classes()).toEqual(
-      expect.arrayContaining(['bg-white', 'dark:bg-slate-950'])
+      expect.arrayContaining(['danmaku-surface', 'bg-white', 'dark:bg-slate-950'])
     )
+    expect(wrapper.get('[data-testid="danmaku-input"]').element.parentElement?.classList.contains('danmaku-surface')).toBe(true)
     expect(wrapper.get('[data-testid="danmaku-send-button"]').classes()).toEqual(
       expect.arrayContaining(['px-4', 'py-1.5'])
     )

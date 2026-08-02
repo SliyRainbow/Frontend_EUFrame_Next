@@ -64,7 +64,7 @@ defineExpose({
 
       <!-- 已登录：B 站风格胶囊输入栏 —— [A | input | 发射] 一体式 -->
       <template v-if="canSendDanmaku">
-        <div ref="styleAnchorRef" class="relative flex min-w-0 flex-1 items-center rounded-full bg-white ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-800" :class="!danmakuVisible && 'opacity-60'">
+        <div ref="styleAnchorRef" class="danmaku-surface relative flex min-w-0 flex-1 items-center rounded-full bg-white ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-800" :class="!danmakuVisible && 'opacity-60'">
           <!-- 样式触发按钮：内嵌在胶囊左侧 -->
           <button
             data-testid="danmaku-style-toggle"
@@ -85,7 +85,7 @@ defineExpose({
             v-model="draft"
             data-testid="danmaku-input"
             :disabled="!danmakuVisible"
-            class="min-w-0 flex-1 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:bg-slate-950 dark:text-slate-100"
+            class="danmaku-surface min-w-0 flex-1 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:bg-slate-950 dark:text-slate-100"
             :placeholder="danmakuVisible ? t('video.detail.danmakuPlaceholder') : t('video.detail.danmakuPlaceholderOff')"
             :style="{ color: danmakuVisible && danmakuColor !== '#FFFFFF' ? danmakuColor : undefined }"
             @keyup.enter="submitDanmaku"
@@ -220,5 +220,11 @@ defineExpose({
 .art-video-player[data-guest='true'] .apd-emitter .apd-emitter-send {
   cursor: not-allowed;
   pointer-events: auto;
+}
+</style>
+
+<style>
+.danmaku-surface {
+  background-color: var(--md-sys-color-surface-container-lowest) !important;
 }
 </style>
