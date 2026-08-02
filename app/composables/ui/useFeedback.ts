@@ -9,7 +9,7 @@
  *   feedback.error(err)               // 自动取 err.message
  *   feedback.error({ description: '操作失败', title: '收藏失败' })
  */
-import { useToast, useNuxtApp } from '#imports'
+import { useNuxtApp, useToast } from '#imports'
 
 type ToastInput = string | Error | { title?: string; description?: string } | null | undefined
 

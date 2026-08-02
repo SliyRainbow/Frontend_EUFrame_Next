@@ -16,7 +16,7 @@
 ## 2. 技术基线
 
 - Nuxt 4、Vue 3、TypeScript，组件统一使用 `<script setup lang="ts">`。
-- UI 基础为 `@nuxt/ui`、Tailwind CSS 和 Iconify/Lucide 图标。
+- UI 基础为 Material Web、MD3 自研 Vue 组件、Tailwind CSS 和 Iconify/Lucide 图标。
 - Pinia 仅用于确实跨页面、长生命周期的客户端业务状态。
 - Vitest 用于单元和组件测试，Playwright 用于关键用户流程。
 - REST 鉴权使用 HttpOnly Cookie；WebSocket 使用后端签发的短期票据。

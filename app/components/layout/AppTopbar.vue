@@ -57,7 +57,7 @@ onBeforeUnmount(stopPolling)
     data-testid="app-topbar"
     class="flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
   >
-    <button
+    <md-icon-button
       data-testid="topbar-mobile-menu"
       type="button"
       class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
@@ -65,11 +65,11 @@ onBeforeUnmount(stopPolling)
       @click="emit('toggleMobileSidebar')"
     >
       <UIcon name="i-lucide-menu" class="size-5" />
-    </button>
+    </md-icon-button>
     <TopbarSearch v-if="props.admin || siteSettings.isModuleEnabled('search')" ref="searchRef" :admin="props.admin" />
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-      <button
+      <md-icon-button
         v-if="props.admin || siteSettings.isModuleEnabled('search')"
         data-testid="topbar-mobile-search"
         type="button"
@@ -78,9 +78,9 @@ onBeforeUnmount(stopPolling)
         @click="openMobileSearch"
       >
         <UIcon name="i-lucide-search" class="size-5" />
-      </button>
+      </md-icon-button>
       <CheckInPopover v-if="!props.admin" />
-      <button
+      <md-icon-button
         data-testid="notification-button"
         type="button"
         class="relative hidden size-10 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 sm:grid"
@@ -95,11 +95,11 @@ onBeforeUnmount(stopPolling)
         >
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
-      </button>
-      <button v-if="!props.admin" data-testid="upload-button" type="button" class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-[0.9375rem] font-semibold text-white hover:bg-blue-500 sm:px-5">
+      </md-icon-button>
+      <md-filled-button v-if="!props.admin" data-testid="upload-button" type="button" class="h-10 px-4 text-[0.9375rem] sm:px-5">
         <UIcon name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
-      </button>
+      </md-filled-button>
     </div>
   </header>
 </template>

@@ -159,5 +159,5 @@ onBeforeUnmount(stopRotation)
 </template>
 
 <style scoped>
-.carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;border:1px solid rgb(226 232 240);background:white;color:rgb(51 65 85);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:rgb(239 246 255);color:rgb(37 99 235)}.carousel-arrow:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}.dark .carousel-arrow{border-color:rgb(51 65 85);background:rgb(15 23 42);color:rgb(203 213 225)}
+.carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
 </style>

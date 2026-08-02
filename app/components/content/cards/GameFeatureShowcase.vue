@@ -39,7 +39,7 @@ function move(direction: -1 | 1) {
 </script>
 
 <template>
-  <section v-if="activeGame" data-testid="game-feature-showcase" class="overflow-hidden rounded-lg bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-[#18222f] dark:text-white dark:ring-white/10">
+  <section v-if="activeGame" data-testid="game-feature-showcase" class="overflow-hidden rounded-lg bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-white/10">
     <div class="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
       <div class="relative aspect-video min-w-0 overflow-hidden bg-slate-100 dark:bg-slate-800">
         <img

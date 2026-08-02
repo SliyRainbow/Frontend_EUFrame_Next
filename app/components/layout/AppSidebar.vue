@@ -143,10 +143,13 @@ function changeTheme(value: ThemeMode) {
               <button
                 type="button"
                 :data-nav-key="item.key"
+                :data-active="isParentActive(item) ? 'true' : 'false'"
                 :aria-expanded="openKeys.has(item.key)"
                 :class="[
                   'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
-                  isParentActive(item) ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'
+                  isParentActive(item)
+                    ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
+                    : 'text-slate-600 dark:text-slate-300'
                 ]"
                 @click="toggleItem(item)"
               >
@@ -172,7 +175,7 @@ function changeTheme(value: ThemeMode) {
                     :data-nav-key="child.key"
                     :aria-label="t(child.labelKey)"
                     class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                    active-class="bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                    active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
                   >
                     <span class="truncate">{{ t(child.labelKey) }}</span>
                   </NuxtLink>
@@ -191,7 +194,7 @@ function changeTheme(value: ThemeMode) {
                 'flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
                 collapsed ? 'justify-center px-0' : 'gap-3 px-3'
               ]"
-              active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
+              active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
             >
               <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
               <Transition name="sidebar-detail">

@@ -63,7 +63,7 @@ const subtitle = computed(() => t(`auth.modes.${modeKey.value}.subtitle`))
         </div>
 
         <div v-if="authDialogMode === 'login'" class="mt-5 grid grid-cols-2 gap-2">
-          <button data-testid="auth-social-qq" type="button" :disabled="!qqEnabled || qqLoading" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm font-semibold text-[#12B7F5] transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:disabled:bg-slate-800" @click="startQqLogin">
+          <button data-testid="auth-social-qq" type="button" :disabled="!qqEnabled || qqLoading" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm font-semibold text-blue-600 transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:disabled:bg-slate-800" @click="startQqLogin">
             <SocialBrandIcon brand="qq" /><span>{{ qqLoading ? t('common.loading') : t('auth.socials.qq') }}</span>
           </button>
           <button v-for="brand in (['wechat', 'weibo', 'github'] as const)" :key="brand" :data-testid="`auth-social-${brand}`" type="button" disabled :aria-label="t('auth.socials.unavailable', { brand: t(`auth.socials.${brand}`) })" class="flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">

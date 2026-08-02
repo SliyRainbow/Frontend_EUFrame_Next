@@ -118,7 +118,7 @@ const pageTransition = {
 </script>
 
 <template>
-  <NuxtLoadingIndicator color="#2563eb" :height="2" :duration="1600" :throttle="80" />
+  <NuxtLoadingIndicator color="var(--md-sys-color-primary)" :height="2" :duration="1600" :throttle="80" />
   <NuxtRouteAnnouncer />
   <NuxtLayout>
     <NuxtPage :transition="pageTransition" />

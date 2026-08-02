@@ -80,5 +80,5 @@ async function loadMore() {
 </template>
 
 <style scoped>
-.collection-tab{position:relative;padding:.65rem .1rem;color:rgb(100 116 139);font-weight:600;transition:color .16s}.collection-tab:hover{color:rgb(37 99 235)}.collection-tab:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}.collection-tab.is-active{color:rgb(37 99 235)}.collection-tab.is-active::after{position:absolute;inset-inline:0;bottom:-1px;height:2px;background:currentColor;content:""}.dark .collection-tab{color:rgb(148 163 184)}.dark .collection-tab:hover,.dark .collection-tab.is-active{color:rgb(96 165 250)}
+.collection-tab{position:relative;padding:.65rem .1rem;color:var(--md-sys-color-on-surface-variant);font-weight:600;transition:color .16s,background-color .16s}.collection-tab:hover,.collection-tab.is-active{color:var(--md-sys-color-primary)}.collection-tab.is-active::after{position:absolute;inset-inline:0;bottom:-1px;height:2px;background:currentColor;content:""}
 </style>

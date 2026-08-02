@@ -91,14 +91,14 @@ async function signOut() {
 </script>
 
 <template>
-  <div ref="rootRef" class="relative border-t border-slate-200 p-3 dark:border-slate-800">
+  <div ref="rootRef" class="relative bg-[var(--md-sys-color-surface-container-low)] p-3 text-[var(--md-sys-color-on-surface)]">
     <Transition name="user-panel">
       <div
         v-if="open"
         :id="panelId"
         data-testid="user-menu-panel"
         :class="[
-          'absolute bottom-16 z-[70] w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900',
+          'absolute bottom-16 z-[70] w-60 rounded-xl bg-[var(--md-sys-color-surface-container-high)] p-2 text-[var(--md-sys-color-on-surface)]',
           collapsed ? 'left-full ml-2' : 'left-3'
         ]"
       >
@@ -191,7 +191,7 @@ async function signOut() {
       data-testid="user-menu-trigger"
       type="button"
       :class="[
-        'flex h-12 w-full items-center rounded-xl bg-transparent text-left text-[0.9375rem] text-slate-700 transition-colors duration-300 ease-out hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700',
+        'flex h-12 w-full items-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors duration-300 ease-out hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
         collapsed ? 'justify-center px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
@@ -201,7 +201,7 @@ async function signOut() {
     >
       <span
         data-testid="user-menu-avatar"
-        class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-300"
+        class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
       >
         <!-- 优先头像图片；缺失时显示占位 i-lucide-user 图标 -->
         <img
@@ -218,8 +218,8 @@ async function signOut() {
       </span>
       <Transition name="user-detail">
         <span v-if="!collapsed" class="min-w-0 flex-1">
-          <span class="block truncate font-semibold text-slate-800 dark:text-slate-100">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
-          <span class="block truncate text-xs text-slate-400">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
+          <span class="block truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
+          <span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
         </span>
       </Transition>
       <Transition name="user-detail">

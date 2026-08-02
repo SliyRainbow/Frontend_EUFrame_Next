@@ -164,12 +164,11 @@ onBeforeUnmount(() => {
           aria-hidden="true"
           class="absolute inset-0 h-full w-full object-cover"
         >
-        <div class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-slate-950/70 via-slate-950/30 to-transparent" />
         <div class="relative">
-          <h1 class="text-3xl font-black italic tracking-tight drop-shadow-md sm:text-4xl">
+          <h1 class="text-3xl font-black tracking-tight sm:text-4xl">
             {{ t('home.heroTitle') }}
           </h1>
-          <p class="mt-2 text-xs font-bold tracking-[0.35em] text-white/85 drop-shadow">
+          <p class="mt-2 text-xs font-bold tracking-[0.35em]">
             {{ t('home.heroSubtitle') }}
           </p>
         </div>
@@ -177,13 +176,12 @@ onBeforeUnmount(() => {
 
       <div
         data-testid="home-content-surface"
-        class="relative z-10 -mt-6 rounded-t-3xl bg-slate-50 px-4 shadow-[0_-12px_32px_-16px_rgba(15,23,42,0.45)] dark:bg-slate-950 sm:-mt-8 sm:rounded-t-[2rem] sm:px-5"
+        class="relative z-10 -mt-6 rounded-t-3xl bg-slate-50 px-4 dark:bg-slate-950 sm:-mt-8 sm:rounded-t-[2rem] sm:px-5"
       >
         <div ref="channelPanelSentinel" data-testid="home-channel-sentinel" aria-hidden="true" class="h-px w-full" />
         <div
           data-testid="home-channel-panel"
-          class="sticky -top-4 z-30 -mx-4 mt-2 flex h-12 items-center justify-between gap-2 bg-slate-50/95 px-4 backdrop-blur transition-shadow dark:bg-slate-950/95 sm:-top-5 sm:-mx-5 sm:h-14 sm:px-5"
-          :class="channelPanelStuck ? 'shadow-[0_8px_16px_-12px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5 dark:ring-white/5' : ''"
+          class="sticky -top-4 z-30 -mx-4 mt-2 flex h-12 items-center justify-between gap-2 bg-slate-50/95 px-4 backdrop-blur dark:bg-slate-950/95 sm:-top-5 sm:-mx-5 sm:h-14 sm:px-5"
           :data-stuck="String(channelPanelStuck)"
         >
           <div data-testid="home-channel-tabs" class="inline-flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-2">
