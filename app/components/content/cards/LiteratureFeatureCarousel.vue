@@ -136,18 +136,18 @@ onBeforeUnmount(stopRotation)
 
     <aside class="border-t border-slate-200 p-5 lg:border-l lg:border-t-0 lg:p-6 dark:border-slate-800">
       <h3 class="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('pages.literature.shelves.popular.ranking') }}</h3>
-      <ol class="divide-y divide-slate-100 dark:divide-slate-800">
+      <ol data-testid="literature-carousel-rank-list" class="overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container-low)]">
         <li v-for="(book, index) in rankedBooks" :key="book.id">
           <button
             type="button"
             data-testid="literature-carousel-rank"
-            class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)] gap-3 rounded px-2 py-2.5 text-left transition-colors"
-            :class="index === activeIndex ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-900'"
+            class="grid min-h-16 w-full grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 text-left transition-colors"
+            :class="index === activeIndex ? 'bg-[var(--md-sys-color-primary-container)]' : 'hover:bg-[var(--md-sys-color-surface-container-high)]'"
             :aria-label="t('pages.literature.shelves.popular.selectBook', { title: book.title })"
             @click="selectBook(index)"
           >
-            <span class="pt-0.5 text-sm font-black tabular-nums" :class="index === activeIndex ? 'text-blue-600 dark:text-blue-400' : 'text-slate-300 dark:text-slate-600'">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="min-w-0">
+            <span class="pt-0.5 text-sm font-black tabular-nums" :class="index === activeIndex ? 'text-blue-600 dark:text-blue-400' : 'text-[var(--md-sys-color-on-surface)]'">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="min-w-0 pl-2">
               <span class="block line-clamp-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ book.title }}</span>
               <span class="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{{ book.author }} · {{ book.words }}</span>
             </span>
