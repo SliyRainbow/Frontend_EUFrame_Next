@@ -389,10 +389,25 @@ body {
   color: var(--md-sys-color-on-secondary-container) !important;
 }
 [data-testid="home-feed-card"] > * {
+  --feed-card-radius: var(--md-sys-shape-large);
+  --feed-card-media-inset: 12px;
   overflow: hidden;
   padding: 12px !important;
-  border-radius: var(--md-sys-shape-large) !important;
+  border-radius: var(--feed-card-radius) !important;
   background: var(--md-sys-color-surface-container-low) !important;
+}
+[data-testid="home-feed-card"] [data-testid="game-card"] {
+  --game-card-radius: var(--feed-card-radius);
+  --game-card-media-inset: var(--feed-card-media-inset);
+}
+/* The first visual region is the cover for feed card variants. Keep nested
+   avatars/badges untouched while balancing the cover against the outer shape. */
+[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]),
+[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]) img:not([class*="rounded-full"]) {
+  border-radius: max(0px, calc(var(--feed-card-radius) - var(--feed-card-media-inset))) !important;
+}
+.feed-stage-entering [data-testid="home-feed-card"] {
+  opacity: 0;
 }
 
 md-filled-button {
@@ -424,10 +439,32 @@ md-icon-button {
 .md3-toast__description { margin-top: 2px; font-size: 13px; opacity: .78; }
 
 .ef-shimmer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background: var(--md-sys-color-surface-container-high) !important;
-  animation: md3-pulse 1.4s var(--md-motion-emphasized) infinite alternate;
 }
-@keyframes md3-pulse { to { background-color: var(--md-sys-color-surface-container-highest); } }
+.ef-shimmer::after {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 26%;
+  border-radius: inherit;
+  background-color: var(--md-sys-color-surface-bright);
+  content: "";
+  opacity: .58;
+  pointer-events: none;
+  transform: translateX(-180%);
+  animation: md3-skeleton-sweep 1.55s var(--md-motion-emphasized) infinite;
+}
+@keyframes md3-skeleton-sweep {
+  from { transform: translateX(-180%); }
+  to { transform: translateX(480%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ef-shimmer::after { animation: none; transform: translateX(-180%); }
+}
 
 @media (max-width: 599px) {
   [data-testid="app-topbar"] { height: 64px !important; }

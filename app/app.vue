@@ -2,6 +2,7 @@
 import { takePendingScroll } from './utils/page-scroll-buffer'
 import { scrollMainToWithCalibration } from './utils/scroll-calibration'
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch } from 'vue'
+import { gsap } from 'gsap'
 import { useHead, useRoute } from '#imports'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 
@@ -110,10 +111,29 @@ function applyPendingScroll() {
   }
 }
 
+function preparePageEnter(element: Element) {
+  // Set the initial state before the browser paints the new route. Applying
+  // opacity in page:finish would briefly reveal the page and cause a flash.
+  gsap.set(element, { autoAlpha: 0 })
+  applyPendingScroll()
+}
+
+function animatePageEnter(element: Element, done: () => void) {
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  gsap.to(element, {
+    autoAlpha: 1,
+    duration: reduced ? 0 : 0.34,
+    ease: 'power2.out',
+    onComplete: done
+  })
+}
+
 const pageTransition = {
   name: 'page',
   mode: 'out-in' as const,
-  onBeforeEnter: applyPendingScroll
+  css: false,
+  onBeforeEnter: preparePageEnter,
+  onEnter: animatePageEnter
 }
 </script>
 

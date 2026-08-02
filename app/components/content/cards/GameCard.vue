@@ -21,7 +21,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
     class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lg dark:bg-slate-900 dark:ring-slate-800"
   >
     <div
-      class="relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
+      class="game-card-media relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
     >
       <img
         v-if="hasCover"
@@ -39,7 +39,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         class="absolute right-2 top-2 rounded bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm"
       >{{ data.engine }}</span>
     </div>
-    <div class="flex flex-1 flex-col p-4">
+    <div class="flex flex-1 flex-col p-2.5">
       <h2
         data-testid="game-card-title"
         class="line-clamp-2 min-h-11 text-[15px] font-bold leading-snug text-slate-950 transition-colors group-hover:text-sky-700 dark:text-slate-100 dark:group-hover:text-sky-400"
@@ -81,3 +81,17 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
     </div>
   </article>
 </template>
+
+<style scoped>
+[data-testid="game-card"] {
+  --game-card-radius: var(--md-sys-shape-large);
+  --game-card-media-inset: 0px;
+  border-radius: var(--game-card-radius);
+}
+
+.game-card-media,
+.game-card-media > img,
+.game-card-media > :deep(*) {
+  border-radius: max(0px, calc(var(--game-card-radius) - var(--game-card-media-inset)));
+}
+</style>
