@@ -36,6 +36,37 @@ const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : 
 const brandLogo = computed(() => site.value.logoUrl?.trim() || '/logo.png')
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
+
+/**
+ * Use paired MDI icons for navigation state: outline icons are the resting
+ * state and filled icons are the active state.
+ */
+const sidebarIconVariants: Record<string, { linear: string; filled: string }> = {
+  'i-lucide-house': { linear: 'i-lucide-house-outline', filled: 'i-lucide-house-filled' },
+  'i-lucide-video': { linear: 'i-lucide-video-outline', filled: 'i-lucide-video-filled' },
+  'i-lucide-music': { linear: 'i-lucide-music-note-outline', filled: 'i-lucide-music-note-filled' },
+  'i-lucide-image': { linear: 'i-lucide-image-outline', filled: 'i-lucide-image-filled' },
+  'i-lucide-book-open': { linear: 'i-lucide-book-open', filled: 'i-lucide-book-open-filled' },
+  'i-lucide-gamepad-2': { linear: 'i-lucide-gamepad-2', filled: 'i-lucide-gamepad-2-filled' },
+  'i-lucide-message-square': { linear: 'i-lucide-message-square', filled: 'i-lucide-message-square-filled' },
+  'i-lucide-shopping-bag': { linear: 'i-lucide-shopping-bag', filled: 'i-lucide-shopping-bag-filled' },
+  'i-lucide-layout-dashboard': { linear: 'i-lucide-layout-dashboard', filled: 'i-lucide-layout-dashboard-filled' },
+  'i-lucide-users': { linear: 'i-lucide-users', filled: 'i-lucide-users-filled' },
+  'i-lucide-file-check': { linear: 'i-lucide-file-check', filled: 'i-lucide-file-check-filled' },
+  'i-lucide-trending-up': { linear: 'i-lucide-trending-up-outline', filled: 'i-lucide-trending-up-filled' },
+  'i-lucide-globe': { linear: 'i-lucide-globe-outline', filled: 'i-lucide-globe-filled' },
+  'i-lucide-toggle-right': { linear: 'i-lucide-toggle-right', filled: 'i-lucide-toggle-right-filled' },
+  'i-lucide-user-cog': { linear: 'i-lucide-user-cog', filled: 'i-lucide-user-cog-filled' },
+  'i-lucide-hard-drive': { linear: 'i-lucide-hard-drive-outline', filled: 'i-lucide-hard-drive-filled' },
+  'i-lucide-mail': { linear: 'i-lucide-mail-outline', filled: 'i-lucide-mail-filled' },
+  'i-lucide-log-in': { linear: 'i-lucide-log-in-outline', filled: 'i-lucide-log-in-filled' },
+  'i-lucide-megaphone': { linear: 'i-lucide-megaphone', filled: 'i-lucide-megaphone-filled' }
+}
+
+function sidebarIcon(item: NavigationItem, active: boolean): string {
+  const variants = sidebarIconVariants[item.icon]
+  return variants ? variants[active ? 'filled' : 'linear'] : item.icon
+}
 /**
  * 可展开二级菜单。
  *
@@ -162,7 +193,12 @@ function changeTheme(value: ThemeMode) {
                 ]"
                 @click="toggleItem(item)"
               >
-                <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+                <UIcon
+                  data-testid="sidebar-icon"
+                  :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+                  :name="sidebarIcon(item, isParentActive(item))"
+                  class="size-5 shrink-0"
+                />
                 <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
                 <UIcon
                   name="i-lucide-chevron-down"
@@ -205,7 +241,12 @@ function changeTheme(value: ThemeMode) {
               ]"
               active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
             >
-              <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+              <UIcon
+                data-testid="sidebar-icon"
+                :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+                :name="sidebarIcon(item, isParentActive(item))"
+                class="size-5 shrink-0"
+              />
               <Transition name="sidebar-detail">
                 <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
               </Transition>

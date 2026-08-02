@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, useColorMode, useI18n, useRouter, useState } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useRouter, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
 import { adminNavigationGroups } from '../../../app/config/admin-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
@@ -66,6 +66,22 @@ describe('AppSidebar', () => {
 
     expect(wrapper.get('[data-testid="sidebar-brand-name"]').text()).toBe('Configured Brand')
     expect(wrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('/configured-logo.png')
+  })
+
+  it('uses linear icons for inactive entries and filled icons for the active route', () => {
+    setMockRoute({ path: '/video' })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false },
+      global
+    })
+
+    const homeIcon = wrapper.get('[data-nav-key="home"] [data-testid="sidebar-icon"]')
+    const videoIcon = wrapper.get('[data-nav-key="video"] [data-testid="sidebar-icon"]')
+
+    expect(homeIcon.attributes('data-icon-variant')).toBe('linear')
+    expect(homeIcon.attributes('name')).toBe('i-lucide-house-outline')
+    expect(videoIcon.attributes('data-icon-variant')).toBe('filled')
+    expect(videoIcon.attributes('name')).toBe('i-lucide-video-filled')
   })
 
   it('hides labels and keeps accessible names when collapsed', () => {
