@@ -385,7 +385,8 @@ body {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
 }
-[data-testid="home-feed-card"] > * {
+[data-testid="home-feed-card"] > *,
+[data-testid="video-card"] {
   --feed-card-radius: var(--md-sys-shape-large);
   --feed-card-media-inset: 0px;
   overflow: hidden;
@@ -423,6 +424,7 @@ body {
   --game-card-media-inset: var(--feed-card-media-inset);
 }
 [data-testid="home-feed-card"] [data-testid="video-card-content"],
+[data-testid="video-card"] [data-testid="video-card-content"],
 [data-testid="home-feed-card"] [data-testid="music-mini-card-content"] {
   padding: 0 12px 12px;
 }

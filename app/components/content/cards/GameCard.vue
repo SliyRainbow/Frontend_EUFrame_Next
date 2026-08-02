@@ -7,9 +7,13 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 const props = defineProps<{ data: GameCardData }>()
 
 const coverFailed = ref(false)
+const avatarFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
+watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
 const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
 const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
+const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
+const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const visibleTags = computed(() => props.data.tags.slice(0, 2))
 const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
@@ -67,7 +71,25 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         data-testid="game-card-meta"
         class="mt-auto flex min-w-0 items-center gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-slate-800 dark:text-slate-500"
       >
-        <span class="min-w-0 truncate font-medium text-slate-600 dark:text-slate-400">{{ data.author }}</span>
+        <span class="inline-flex min-w-0 items-center gap-1.5">
+          <img
+            v-if="hasAvatar"
+            data-testid="game-card-avatar"
+            class="size-5 shrink-0 rounded-full object-cover"
+            :src="avatarUrl"
+            :alt="data.author"
+            loading="lazy"
+            @error="avatarFailed = true"
+          >
+          <span
+            v-else
+            data-testid="game-card-avatar-fallback"
+            class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+          >
+            <UIcon name="i-lucide-user" class="size-3" />
+          </span>
+          <span class="min-w-0 truncate font-medium text-slate-600 dark:text-slate-400">{{ data.author }}</span>
+        </span>
         <span class="shrink-0 text-slate-400 dark:text-slate-500">{{ data.ago }}</span>
         <span class="ml-auto inline-flex items-center gap-1">
           <UIcon name="i-lucide-eye" class="size-3" />

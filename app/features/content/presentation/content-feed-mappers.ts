@@ -143,6 +143,7 @@ export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
     ratio: pickRatio(content),
     thumbHue: stableHue(content.id),
     engine: engine || undefined,
+    avatarUrl: content.authorAvatar,
     tags: content.tags?.length ? content.tags : [],
     views: formatCount(content.viewCount),
     likes: formatCount(content.likeCount),
