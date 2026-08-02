@@ -312,8 +312,8 @@ body {
   color: var(--md-sys-color-on-primary-container) !important;
 }
 [data-testid="sidebar-logo"] {
-  border-radius: var(--md-sys-shape-large) !important;
-  background: var(--md-sys-color-primary-container) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
 }
 [data-testid="sidebar-brand-name"] { color: var(--md-sys-color-primary) !important; }
 [data-testid="app-sidebar"] nav a,

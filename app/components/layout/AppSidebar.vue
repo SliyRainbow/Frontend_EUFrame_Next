@@ -31,7 +31,9 @@ const colorMode = useColorMode()
 const route = useRoute()
 const { site } = useSiteSettings()
 const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
-const brandLogo = computed(() => site.value.logoUrl?.trim() || '/favicon.ico')
+// Keep the bundled brand mark as the default so the sidebar never falls back
+// to the browser favicon when public site settings do not provide a logo.
+const brandLogo = computed(() => site.value.logoUrl?.trim() || '/logo.png')
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 /**
@@ -100,16 +102,23 @@ function changeTheme(value: ThemeMode) {
       ]"
     >
       <div
+        v-show="!collapsed"
         data-testid="sidebar-logo"
+        :style="{ width: collapsed ? '2rem' : '8rem' }"
         :class="[
-          'grid shrink-0 place-items-center overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700',
-          collapsed ? 'size-8 rounded-lg' : 'size-9 rounded-xl'
+          'flex shrink-0 items-center overflow-hidden',
+          collapsed ? 'size-8' : 'size-9'
         ]"
       >
-        <img :src="brandLogo" :alt="brandName" class="size-full object-cover" @error="($event.currentTarget as HTMLImageElement).src = '/favicon.ico'">
+        <img
+          :src="brandLogo"
+          :alt="brandName"
+          :class="collapsed ? 'h-full w-auto max-w-none object-cover object-left' : 'size-full object-contain object-left'"
+          @error="($event.currentTarget as HTMLImageElement).src = '/logo.png'"
+        >
       </div>
       <Transition name="sidebar-detail">
-        <div v-if="!collapsed" data-testid="sidebar-brand-name" class="min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
+        <div v-if="!collapsed" data-testid="sidebar-brand-name" aria-hidden="true" class="sr-only min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
           {{ brandName }}
         </div>
       </Transition>
