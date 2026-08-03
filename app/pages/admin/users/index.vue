@@ -122,7 +122,7 @@ onMounted(() => {
     </PageHeader>
 
     <form
-      class="flex items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="flex items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
       @submit.prevent="onSearch"
     >
       <UIcon name="i-lucide-search" class="ml-1 size-4 text-slate-400" />

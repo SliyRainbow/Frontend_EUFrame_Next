@@ -27,7 +27,9 @@ describe('content discovery cards', () => {
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
 
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').classes()).toContain('aspect-[3/4]')
-    expect(wrapper.get('[data-testid="literature-carousel-badge"]').classes()).toEqual(expect.arrayContaining(['literature-carousel-badge', 'bg-[var(--md-sys-color-surface-container-lowest)]', 'text-[var(--md-sys-color-on-surface)]']))
+    expect(wrapper.get('[data-testid="literature-carousel-content"]').classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)]']))
+    expect(wrapper.get('[data-testid="literature-carousel-frame"]').find('[class~="inset-y-0"][class~="left-0"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-carousel-badge"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
     expect(wrapper.get('[data-testid="literature-carousel-rank-list"]').classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'bg-[var(--md-sys-color-surface-container-low)]']))
@@ -45,6 +47,9 @@ describe('content discovery cards', () => {
     const wrapper = mount(GameFeatureShowcase, { props: { items: [game, gameTwo] }, global })
 
     expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(wrapper.get('[data-testid="game-showcase-media"]').classes()).toContain('group')
+    expect(wrapper.get('[data-testid="game-showcase-previous"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
+    expect(wrapper.get('[data-testid="game-showcase-next"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
     expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-showcase-cover"]').exists()).toBe(false)
     await wrapper.get('[data-testid="game-showcase-next"]').trigger('click')

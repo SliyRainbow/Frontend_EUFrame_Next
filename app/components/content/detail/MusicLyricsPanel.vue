@@ -84,7 +84,7 @@ onBeforeUnmount(() => { request += 1; if (manualTimer) clearTimeout(manualTimer)
   <section
     data-testid="music-lyrics-panel"
     class="overflow-hidden"
-    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'"
+    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900'"
   >
     <header v-if="variant === 'standalone'" class="flex min-h-14 items-center justify-between gap-3 px-5">
       <h2 class="font-bold text-slate-900">{{ t('music.lyrics.title') }}</h2>
@@ -114,7 +114,7 @@ onBeforeUnmount(() => { request += 1; if (manualTimer) clearTimeout(manualTimer)
             @click.stop="seek(line)"
           >{{ line.text || ' ' }}</button>
         </div>
-        <button v-if="parsed.mode === 'synced' && !followPlayback && activeIndex >= 0" type="button" data-testid="music-lyrics-back-current" class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-lg bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500" @click.stop="resumeFollowing">{{ t('music.lyrics.backToCurrent') }}</button>
+        <button v-if="parsed.mode === 'synced' && !followPlayback && activeIndex >= 0" type="button" data-testid="music-lyrics-back-current" class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-lg bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white backdrop-blur focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500" @click.stop="resumeFollowing">{{ t('music.lyrics.backToCurrent') }}</button>
       </div>
     </Transition>
   </section>

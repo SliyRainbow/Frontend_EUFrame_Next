@@ -192,7 +192,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div class="flex flex-wrap items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
       <button
         v-for="f in filters"
         :key="f.key"
@@ -277,7 +277,7 @@ onMounted(() => {
       @click.self="closeReject"
       @keydown.esc="closeReject"
     >
-      <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl dark:bg-slate-900">
+      <div class="w-full max-w-md rounded-xl bg-white p-5 dark:bg-slate-900">
         <h3 class="mb-3 text-base font-bold text-slate-900 dark:text-slate-100">
           {{ t('admin.content.review.confirmTitle') }}
         </h3>

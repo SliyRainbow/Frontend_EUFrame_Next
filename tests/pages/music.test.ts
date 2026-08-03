@@ -17,6 +17,12 @@ describe('MusicPage', () => {
   beforeEach(() => { resetNuxtImportMocks(); feeds.popular = state([content(1), content(2)]); feeds.latest = state([content(3), content(4)]); randomMock.mockReset().mockResolvedValue([raw(5), raw(6)]) })
   it('renders three independent shelves with distinct data', async () => {
     const wrapper = mount(MusicPage, { global }); await flushPromises()
+    expect(wrapper.get('[data-testid="music-random-shuffle"]').classes()).toEqual(expect.arrayContaining([
+      'dark:bg-blue-300',
+      'dark:text-[var(--md-sys-color-on-primary)]',
+      'dark:hover:bg-blue-200',
+      'dark:hover:text-[var(--md-sys-color-on-primary-container)]'
+    ]))
     expect(wrapper.get('[data-testid="music-popular-shelf"]').text()).toContain('热门')
     expect(wrapper.get('[data-testid="music-latest-shelf"]').text()).toContain('最新')
     expect(wrapper.get('[data-testid="music-random-shelf"]').text()).toContain('随机推荐')

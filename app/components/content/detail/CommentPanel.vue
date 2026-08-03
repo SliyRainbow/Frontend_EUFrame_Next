@@ -231,7 +231,7 @@ onBeforeUnmount(teardownObserver)
 </script>
 
 <template>
-  <section data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
     <div class="mb-5 flex items-center justify-between">
       <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
         {{ t(`${prefix}.comments.title`) }}
@@ -282,7 +282,7 @@ onBeforeUnmount(teardownObserver)
         :disabled="buttonDisabled"
         class="rounded-lg px-6 text-sm font-semibold transition disabled:cursor-not-allowed"
         :class="isAuthenticated && !buttonDisabled
-          ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-500'
+          ? 'bg-blue-600 text-white hover:bg-blue-500'
           : 'bg-slate-200 text-slate-500 dark:bg-slate-800'"
         @click="submit"
       >

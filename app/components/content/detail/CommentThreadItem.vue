@@ -97,7 +97,7 @@ function avatarUrl(raw: string | null | undefined): string {
           type="button"
           data-testid="comment-reply-submit"
           :disabled="!replyDraft.trim()"
-          class="rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+          class="rounded-md bg-blue-600 px-3 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
           @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
         >
           {{ t(`${prefix}.comments.submit`) }}
@@ -147,8 +147,8 @@ function avatarUrl(raw: string | null | undefined): string {
 }
 
 @keyframes comment-target-flash {
-  0%, 100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
-  35% { background-color: rgb(219 234 254 / 0.9); box-shadow: 0 0 0 4px rgb(59 130 246 / 0.22); }
+  0%, 100% { background-color: transparent; }
+  35% { background-color: rgb(219 234 254 / 0.9); }
 }
 
 :global(.dark) .comment-target-highlight {
@@ -156,20 +156,18 @@ function avatarUrl(raw: string | null | undefined): string {
 }
 
 @keyframes comment-target-flash-dark {
-  0%, 100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
-  35% { background-color: rgb(30 58 138 / 0.42); box-shadow: 0 0 0 4px rgb(96 165 250 / 0.28); }
+  0%, 100% { background-color: transparent; }
+  35% { background-color: rgb(30 58 138 / 0.42); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .comment-target-highlight {
     animation-duration: 0.01ms;
     background-color: rgb(219 234 254 / 0.9);
-    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.28);
   }
 
   :global(.dark) .comment-target-highlight {
     background-color: rgb(30 58 138 / 0.42);
-    box-shadow: 0 0 0 3px rgb(96 165 250 / 0.3);
   }
 }
 </style>

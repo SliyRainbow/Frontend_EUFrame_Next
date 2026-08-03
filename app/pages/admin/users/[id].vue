@@ -224,7 +224,7 @@ onMounted(() => {
     <div v-else class="grid gap-5 xl:grid-cols-2">
       <!-- 账号信息 -->
       <form
-        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         @submit.prevent="submitProfile"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -285,7 +285,7 @@ onMounted(() => {
 
       <!-- 资金调整 -->
       <form
-        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         @submit.prevent="submitWallet"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -341,7 +341,7 @@ onMounted(() => {
 
       <!-- 成长干预 -->
       <form
-        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2"
         @submit.prevent="submitGrowth"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">

@@ -23,6 +23,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggleCollapse: []
+  navigate: []
 }>()
 
 const { t, locale, setLocale } = useI18n()
@@ -212,6 +213,7 @@ function changeTheme(value: ThemeMode) {
                   :aria-label="t(child.labelKey)"
                   class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
                   active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+                  @click="emit('navigate')"
                 >
                   <span class="truncate">{{ t(child.labelKey) }}</span>
                 </NuxtLink>
@@ -230,6 +232,7 @@ function changeTheme(value: ThemeMode) {
               collapsed ? 'justify-center px-0' : 'gap-3 px-3'
             ]"
             active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+            @click="emit('navigate')"
           >
             <UIcon
               data-testid="sidebar-icon"

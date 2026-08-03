@@ -19,7 +19,7 @@ const coverStyle = computed(() => {
     >
       <h3
         data-testid="chart-card-name"
-        class="text-sm font-bold text-white drop-shadow"
+        class="text-sm font-bold text-white"
       >{{ data.name }}</h3>
     </div>
     <ul class="divide-y divide-slate-100 bg-white px-3 dark:divide-slate-800 dark:bg-slate-900">

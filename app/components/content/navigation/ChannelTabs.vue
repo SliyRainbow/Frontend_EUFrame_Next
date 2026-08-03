@@ -19,7 +19,7 @@ const { t } = useI18n()
       <button
         data-testid="channel-tab-hot"
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-blue-600 shadow-sm ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800"
+        class="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-blue-600 ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800"
       >
         <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
         {{ t('pages.common.tabs.hot') }}

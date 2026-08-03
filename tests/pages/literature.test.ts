@@ -30,6 +30,7 @@ describe('LiteraturePage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     feedState.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
+    feedState.pending.value = false
     feedState.loaded.value = true
     feedState.loadingMore.value = false
   })
@@ -59,6 +60,25 @@ describe('LiteraturePage', () => {
     const wrapper = mount(LiteraturePage, { global })
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="literature-book-grid"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('renders content-free rectangular skeletons while both feeds are pending', () => {
+    feedState.items.value = []
+    feedState.pending.value = true
+    feedState.loaded.value = false
+    const wrapper = mount(LiteraturePage, { global })
+
+    const popularSkeleton = wrapper.get('[data-testid="literature-popular-skeleton"]')
+    const latestSkeleton = wrapper.get('[data-testid="literature-skeleton"]')
+    const placeholders = [...popularSkeleton.findAll('.ef-shimmer'), ...latestSkeleton.findAll('.ef-shimmer')]
+
+    expect(placeholders.length).toBeGreaterThan(10)
+    expect(placeholders.every(item => item.classes().includes('rounded-[var(--md-sys-shape-extra-large)]'))).toBe(true)
+    expect(wrapper.find('.rounded-full').exists()).toBe(false)
+    expect(popularSkeleton.get('[data-testid="literature-popular-skeleton-cover"]').classes()).toContain('aspect-[3/4]')
+    expect(popularSkeleton.get('[data-testid="literature-popular-skeleton-content"]').classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)]']))
+    expect(latestSkeleton.findAll('[data-testid="literature-book-card-skeleton"]')).toHaveLength(9)
     wrapper.unmount()
   })
 })

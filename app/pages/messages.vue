@@ -35,7 +35,7 @@ const {
     <div
       v-if="!isAuthenticated"
       data-testid="messages-guest"
-      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
       <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>
@@ -219,7 +219,7 @@ const {
             >
               <div
                 :class="[
-                  'max-w-[75%] rounded-2xl px-3 py-2 text-sm shadow-sm transition-opacity duration-300',
+                  'max-w-[75%] rounded-2xl px-3 py-2 text-sm transition-opacity duration-300',
                   msg.senderId === myId
                     ? 'bg-blue-600 text-white'
                     : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-200',

@@ -41,7 +41,7 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <div class="overflow-x-auto rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
     <table class="w-full text-sm">
       <thead class="bg-slate-50 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
         <tr>

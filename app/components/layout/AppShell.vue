@@ -135,7 +135,7 @@ function closeMobileSidebar() {
     <div
       v-if="isMobileSidebarOpen"
       data-testid="mobile-sidebar-backdrop"
-      class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+      class="fixed inset-0 z-40 bg-slate-950/40 dark:bg-black/60 lg:hidden"
       @click="closeMobileSidebar"
     />
     <div
@@ -151,6 +151,7 @@ function closeMobileSidebar() {
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         @toggle-collapse="closeMobileSidebar"
+        @navigate="closeMobileSidebar"
       />
     </div>
     <div data-testid="app-frame" class="flex h-screen min-w-0 flex-col">

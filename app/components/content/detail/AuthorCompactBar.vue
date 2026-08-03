@@ -32,7 +32,7 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 </script>
 
 <template>
-  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
     <template v-if="loading">
       <div data-testid="author-compact-skeleton" class="contents" aria-hidden="true">
         <div class="size-12 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
@@ -94,7 +94,7 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
       type="button"
       :disabled="followBusy"
       :aria-pressed="author.followed ? 'true' : 'false'"
-      class="h-9 shrink-0 rounded-lg px-4 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed"
+      class="h-9 shrink-0 rounded-lg px-4 text-sm font-semibold transition disabled:cursor-not-allowed"
       :class="author.followed
         ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
         : 'bg-blue-500 text-white hover:bg-blue-400'"

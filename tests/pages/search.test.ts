@@ -210,5 +210,11 @@ describe('SearchPage', () => {
 
     expect(wrapper.get('[data-testid="search-tab-gallery"]').attributes('data-active')).toBe('true')
     expect(wrapper.get('[data-testid="search-tab-all"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-testid="search-tab-gallery"]').classes()).toEqual(expect.arrayContaining([
+      'dark:bg-blue-300',
+      'dark:text-[var(--md-sys-color-on-primary)]',
+      'dark:hover:bg-blue-200',
+      'dark:hover:text-[var(--md-sys-color-on-primary-container)]'
+    ]))
   })
 })

@@ -155,7 +155,7 @@ onBeforeUnmount(() => {
       <div
         v-if="activeHero"
         data-testid="video-hero-carousel"
-        class="group relative aspect-video min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
+        class="group relative aspect-video min-h-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
         @mouseenter="stopHeroAutoplay"
         @mouseleave="startHeroAutoplay"
       >

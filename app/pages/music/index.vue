@@ -61,7 +61,7 @@ useSeo({ title: () => t('seo.music.title'), description: () => t('seo.music.desc
         animated
       >
         <template #actions>
-          <button type="button" data-testid="music-random-shuffle" class="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-60" :disabled="randomLoading" @click="shuffleRandom">
+          <button type="button" data-testid="music-random-shuffle" class="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-60" :disabled="randomLoading" @click="shuffleRandom">
             <UIcon name="i-lucide-shuffle" :class="randomLoading ? 'animate-spin' : ''" />
             {{ randomLoading ? t('pages.music.shelves.random.loading') : t('pages.music.shelves.random.shuffle') }}
           </button>

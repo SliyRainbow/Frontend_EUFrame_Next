@@ -138,7 +138,7 @@ async function signOut() {
             :class="[
               'h-7 rounded-md text-xs font-semibold transition',
               locale === opt.value
-                ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-300'
+                ? 'bg-white text-blue-600 dark:bg-slate-900 dark:text-blue-300'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             ]"
             @click="emit('changeLocale', opt.value)"
@@ -160,7 +160,7 @@ async function signOut() {
             :class="[
               'flex h-7 items-center justify-center rounded-md transition',
               theme === opt.value
-                ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-300'
+                ? 'bg-white text-amber-600 dark:bg-slate-900 dark:text-amber-300'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             ]"
             @click="emit('changeTheme', opt.value)"
