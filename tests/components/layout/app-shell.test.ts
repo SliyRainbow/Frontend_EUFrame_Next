@@ -94,6 +94,11 @@ describe('AppShell', () => {
 
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('true')
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').classes()).toContain('translate-x-0')
-    expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="mobile-sidebar-backdrop"]').classes()).toEqual(expect.arrayContaining(['bg-slate-950/40', 'dark:bg-black/60']))
+
+    await wrapper.get('[data-testid="mobile-sidebar-drawer"] [data-nav-key="video"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('false')
+    expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(false)
   })
 })

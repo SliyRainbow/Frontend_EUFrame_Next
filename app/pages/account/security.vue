@@ -33,8 +33,9 @@ const {
   <section data-testid="account-security" class="space-y-4">
     <!-- 顶部安全分数 hero -->
     <article
+      data-testid="account-security-hero"
       :class="[
-        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 shadow-sm dark:border-slate-800 sm:p-10',
+        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
         heroBgClass
       ]"
     >

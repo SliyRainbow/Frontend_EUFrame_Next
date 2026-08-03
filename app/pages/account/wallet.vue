@@ -156,7 +156,8 @@ watch(() => profile.value?.id, () => {
             </button>
             <button
               type="button"
-              class="inline-flex h-8 items-center rounded-full bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
+              data-testid="account-wallet-recharge"
+              class="inline-flex h-8 items-center rounded-full bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]"
               @click="showComingSoon"
             >
               {{ t('account.wallet.actions.recharge') }}
