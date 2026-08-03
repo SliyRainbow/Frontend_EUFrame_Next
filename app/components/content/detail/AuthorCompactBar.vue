@@ -32,7 +32,7 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 </script>
 
 <template>
-  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
     <template v-if="loading">
       <div data-testid="author-compact-skeleton" class="contents" aria-hidden="true">
         <div class="size-12 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />

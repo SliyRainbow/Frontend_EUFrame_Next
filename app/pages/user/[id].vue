@@ -245,7 +245,7 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section data-testid="user-home-content" class="mt-5 rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"
@@ -305,7 +305,7 @@ function onMessage() {
               <article
                 v-for="r in (activeSlot.items.value as UserContentItem[])"
                 :key="r.id"
-                class="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
               >
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ r.title }}</h3>
                 <p v-if="r.summary" class="mt-1.5 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">{{ r.summary }}</p>
@@ -317,7 +317,7 @@ function onMessage() {
               <li
                 v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
                 :key="c.id"
-                class="rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
               >
                 <component
                   :is="commentRoute(c.articleType, c.articleId, c.id) ? 'NuxtLink' : 'div'"
@@ -347,7 +347,7 @@ function onMessage() {
               >
                 <NuxtLink
                   :to="`/user/${u.id}`"
-                  class="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
+                  class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
                 >
                   <img
                     v-if="safeImageUrl(u.avatar)"

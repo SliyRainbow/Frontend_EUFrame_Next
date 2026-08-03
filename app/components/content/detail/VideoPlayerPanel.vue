@@ -43,7 +43,7 @@ defineExpose({
 </script>
 
 <template>
-  <section data-testid="video-player-panel" class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20">
+  <section data-testid="video-player-panel" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20">
     <div data-testid="artplayer-container" class="relative isolate aspect-video overflow-hidden bg-slate-950 text-white">
       <div ref="artplayerHost" data-testid="artplayer-host" :data-guest="canSendDanmaku ? null : 'true'" class="absolute inset-0 h-full w-full" :class="playerReady ? '' : 'pointer-events-none opacity-0'" />
       <!-- 播放器加载前的骨架占位：纯灰色 animate-pulse，跟详情页其它区域风格一致。

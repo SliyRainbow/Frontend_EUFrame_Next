@@ -64,7 +64,7 @@ function selectTrack(item: { id: string }) { props.player.selectTrack(item.id) }
 <template>
   <section
     data-testid="music-player"
-    class="music-player-shell relative isolate overflow-hidden rounded-xl shadow-lg shadow-slate-300/25 ring-1 ring-white/10 dark:shadow-black/25"
+    class="music-player-shell relative isolate overflow-hidden rounded-[var(--md-sys-shape-extra-large)] shadow-lg shadow-slate-300/25 ring-1 ring-white/10 dark:shadow-black/25"
     :style="paletteStyle"
   >
     <div class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_15%_18%,var(--music-accent-soft),transparent_34%),radial-gradient(circle_at_88%_78%,var(--music-accent-soft),transparent_38%),linear-gradient(135deg,var(--music-bg-start)_0%,var(--music-bg-middle)_52%,var(--music-bg-end)_100%)]" />

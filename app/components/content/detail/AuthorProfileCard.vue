@@ -51,7 +51,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
 </script>
 
 <template>
-  <section data-testid="author-profile-card" class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="author-profile-card" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div v-if="loading" data-testid="author-profile-skeleton" aria-hidden="true">
       <div class="h-40 animate-pulse bg-slate-200 dark:bg-slate-800" />
       <div class="px-4 pb-4 text-center">

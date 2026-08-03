@@ -220,7 +220,7 @@ watch(isAuthenticated, () => { if (loaded.value) void refreshActions() })
         @view-user-center="handleViewUserCenter"
         @view-author="handleViewAuthor"
       />
-      <section class="rounded-2xl border border-slate-100 bg-white p-5 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+      <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <div v-if="showSkeleton" data-testid="music-detail-description-skeleton" class="space-y-2.5" aria-hidden="true"><div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-11/12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div>
         <template v-else><ArticleRichText v-if="detail.description" :html="detail.description" /><p v-else class="text-slate-400 dark:text-slate-500">{{ t('music.detail.emptyDescription') }}</p><div v-if="detail.tags.length" class="mt-5 flex flex-wrap gap-2"><span v-for="tag in detail.tags" :key="tag" class="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{{ tag }}</span></div></template>
       </section>

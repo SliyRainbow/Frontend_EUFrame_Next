@@ -30,7 +30,7 @@ const galleryRatio = computed(() => RATIO_PATTERN[props.index % RATIO_PATTERN.le
 </script>
 
 <template>
-  <div data-testid="home-feed-card-skeleton" class="mb-3 break-inside-avoid">
+  <div data-testid="home-feed-card-skeleton" class="mb-3 break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]">
     <VideoCardSkeleton v-if="variant === 'video'" />
     <LiteratureBookCardSkeleton v-else-if="variant === 'literature'" />
     <GalleryCardSkeleton v-else :ratio="galleryRatio" />

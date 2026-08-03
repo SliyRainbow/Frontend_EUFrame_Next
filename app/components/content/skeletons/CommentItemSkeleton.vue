@@ -8,7 +8,7 @@
 <template>
   <article
     data-testid="comment-item-skeleton"
-    class="flex gap-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
     aria-hidden="true"
   >
     <div class="space-y-1.5 min-w-0 flex-1">

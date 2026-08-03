@@ -35,7 +35,7 @@ const {
     <div
       v-if="!isAuthenticated"
       data-testid="messages-guest"
-      class="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
       <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>

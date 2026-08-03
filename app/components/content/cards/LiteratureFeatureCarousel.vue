@@ -68,7 +68,7 @@ onBeforeUnmount(stopRotation)
   <section
     v-if="activeBook"
     data-testid="literature-feature-carousel"
-    class="grid overflow-hidden rounded-xl border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
+    class="grid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
     @mouseenter="pauseRotation"
     @mouseleave="resumeRotation"
     @focusin="pauseRotation"
@@ -136,7 +136,7 @@ onBeforeUnmount(stopRotation)
 
     <aside class="border-t border-slate-200 p-5 lg:border-l lg:border-t-0 lg:p-6 dark:border-slate-800">
       <h3 class="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('pages.literature.shelves.popular.ranking') }}</h3>
-      <ol data-testid="literature-carousel-rank-list" class="overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container-low)]">
+      <ol data-testid="literature-carousel-rank-list" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
         <li v-for="(book, index) in rankedBooks" :key="book.id">
           <button
             type="button"

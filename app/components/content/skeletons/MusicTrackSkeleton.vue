@@ -9,7 +9,7 @@ withDefaults(defineProps<{ showRank?: boolean }>(), { showRank: true })
 <template>
   <div
     data-testid="music-track-skeleton"
-    class="flex min-h-[4.5rem] items-center gap-3 rounded-xl px-3 py-2"
+    class="flex min-h-[4.5rem] items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] px-3 py-2"
     aria-hidden="true"
   >
     <div v-if="showRank" class="h-3 w-7 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />

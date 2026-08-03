@@ -33,7 +33,7 @@ const stats = computed<StatCell[]>(() => {
 <template>
   <article
     data-testid="account-stats"
-    class="rounded-xl border border-slate-100 bg-white px-4 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white px-4 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
   >
     <div class="grid grid-cols-3 gap-y-3">
       <div

@@ -8,7 +8,7 @@
 <template>
   <article
     data-testid="social-card-skeleton"
-    class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+    class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
     aria-hidden="true"
   >
     <header class="flex items-center gap-3">

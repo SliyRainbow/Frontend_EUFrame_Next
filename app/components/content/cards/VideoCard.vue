@@ -26,7 +26,7 @@ watch(() => props.data.avatarUrl, () => {
     data-testid="video-card"
     :to="detailHref"
     :aria-label="data.title"
-    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
   >
     <div
       data-testid="video-card-thumb"

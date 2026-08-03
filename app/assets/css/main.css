@@ -118,7 +118,7 @@
 
 :root {
   --ef-radius-1x: 0.5rem;
-  --ef-card-radius-xl: 0.75rem;
+  --ef-card-radius-xl: var(--md-sys-shape-extra-large);
   --md-sys-color-primary: #4f378b;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #e9ddff;

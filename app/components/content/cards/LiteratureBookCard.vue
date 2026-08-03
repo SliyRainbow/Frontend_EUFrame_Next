@@ -30,7 +30,7 @@ const visibleTags = computed(() => props.data.tags.slice(0, 3))
 <template>
   <article
     data-testid="literature-book-card"
-    class="group flex gap-3 rounded-xl bg-white p-3 transition-colors dark:bg-slate-900"
+    class="group flex gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 transition-colors dark:bg-slate-900"
   >
     <!-- 封面：固定宽度 + 3:4 比例。书脊条 + 高光线对齐 [ReadingCard](./ReadingCard.vue)
          的"识别为书"装饰，让两个卡片明显是同一系列的两种排版 -->

@@ -213,7 +213,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div class="rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div class="flex border-b border-slate-100 dark:border-slate-800">
         <button
           v-for="tab in (['levels','tasks','signin'] as Tab[])"

@@ -52,7 +52,7 @@ describe('video detail visual density', () => {
     const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
 
     expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toEqual(
-      expect.arrayContaining(['rounded-xl', 'shadow-lg'])
+      expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'shadow-lg'])
     )
     // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
@@ -350,7 +350,7 @@ describe('video detail visual density', () => {
     const wrapper = mount(AuthorCompactBar, { global, props: { author } })
 
     expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toEqual(
-      expect.arrayContaining(['lg:hidden', 'rounded-xl', 'p-4'])
+      expect.arrayContaining(['lg:hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4'])
     )
     expect(wrapper.find('[data-testid="author-cover-image"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="author-compact-avatar"]').classes()).toContain('size-12')
@@ -413,7 +413,7 @@ describe('video detail visual density', () => {
     const wrapper = mount(VideoEpisodeScroller, { global, props: { episodes } })
 
     expect(wrapper.get('[data-testid="video-episode-scroller"]').classes()).toEqual(
-      expect.arrayContaining(['overflow-hidden', 'rounded-xl', 'p-4', 'lg:hidden'])
+      expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4', 'lg:hidden'])
     )
     expect(wrapper.get('[data-testid="video-episode-scroller-track"]').classes()).toContain('overflow-x-auto')
     expect(wrapper.get('[data-testid="video-episode-scroller-item"]').classes()).toEqual(
@@ -444,14 +444,14 @@ describe('video detail visual density', () => {
       }
     })
 
-    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-xl')
+    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-[var(--md-sys-shape-extra-large)]')
     expect(authorCard.get('[data-testid="author-cover-image"]').classes()).toContain('h-full')
     expect(authorCard.get('[data-testid="author-avatar-image"]').classes()).toContain('size-24')
-    expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-5']))
     expect(episodes.get('[data-testid="video-episode-item"]').classes()).toEqual(expect.arrayContaining(['py-2.5', 'text-sm']))
-    expect(recommendations.get('[data-testid="content-recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(recommendations.get('[data-testid="content-recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-5']))
     expect(recommendations.get('[data-testid="recommendation-cover-image"]').classes()).toContain('object-cover')
-    expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-6']))
+    expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-6']))
     expect(comments.get('[data-testid="comment-avatar-image"]').classes()).toContain('size-11')
   })
 })

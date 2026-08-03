@@ -84,7 +84,7 @@ onBeforeUnmount(() => { request += 1; if (manualTimer) clearTimeout(manualTimer)
   <section
     data-testid="music-lyrics-panel"
     class="overflow-hidden"
-    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'"
+    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'"
   >
     <header v-if="variant === 'standalone'" class="flex min-h-14 items-center justify-between gap-3 px-5">
       <h2 class="font-bold text-slate-900">{{ t('music.lyrics.title') }}</h2>

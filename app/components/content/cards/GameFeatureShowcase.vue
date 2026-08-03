@@ -39,7 +39,7 @@ function move(direction: -1 | 1) {
 </script>
 
 <template>
-  <section v-if="activeGame" data-testid="game-feature-showcase" class="md3-card overflow-hidden rounded-xl bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-white/10">
+  <section v-if="activeGame" data-testid="game-feature-showcase" class="md3-card overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-white/10">
     <div class="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
       <div data-testid="game-showcase-media" class="group relative h-64 min-w-0 overflow-hidden bg-slate-100 dark:bg-slate-800 sm:h-72 lg:h-[24rem]">
         <img

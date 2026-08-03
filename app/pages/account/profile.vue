@@ -137,7 +137,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
 <template>
   <section data-testid="account-profile" class="space-y-4">
     <form
-      class="space-y-5 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+      class="space-y-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6"
       @submit.prevent="onSave"
     >
       <header>

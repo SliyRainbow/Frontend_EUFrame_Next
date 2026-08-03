@@ -27,7 +27,7 @@ const meta = computed(() => props.item.type === 'VIDEO'
     :to="href ?? undefined"
     data-testid="content-recommendation-card"
     :data-content-type="item.type"
-    class="flex gap-3 rounded-xl"
+    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)]"
     :class="layout === 'horizontal' ? 'w-[17rem] shrink-0 sm:w-[20rem]' : ''"
   >
     <div

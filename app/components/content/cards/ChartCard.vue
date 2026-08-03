@@ -11,7 +11,7 @@ const coverStyle = computed(() => {
 </script>
 
 <template>
-  <div class="md3-card overflow-hidden rounded-xl ring-1 ring-slate-100 dark:ring-slate-800">
+  <div class="md3-card overflow-hidden rounded-[var(--md-sys-shape-extra-large)] ring-1 ring-slate-100 dark:ring-slate-800">
     <div
       data-testid="chart-card-cover"
       class="flex h-20 items-end px-3 pb-2"

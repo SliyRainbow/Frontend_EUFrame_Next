@@ -6,7 +6,7 @@ const emit = defineEmits<{ (e: 'select', item: MusicPlayableItem): void }>()
 <template>
   <section
     data-testid="playable-item-list"
-    :class="variant === 'player' ? 'playable-player' : 'rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900'"
+    :class="variant === 'player' ? 'playable-player' : 'rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900'"
   >
     <h2 v-if="showTitle" class="mb-3 font-bold" :class="variant === 'player' ? 'text-[var(--music-foreground)]' : 'text-slate-900'">{{ title }}</h2>
     <div :class="variant === 'player' ? 'max-h-[40dvh] space-y-1 overflow-y-auto overscroll-contain pr-1 sm:max-h-80' : 'space-y-1'">
