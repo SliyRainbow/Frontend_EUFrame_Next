@@ -98,7 +98,7 @@ const gapClass = computed(() => props.size === 'lg' ? 'gap-2' : 'gap-1.5')
     <div
       v-if="showCycleRewards && calendar?.cycleRewards?.length"
       data-testid="signin-cycle-rewards"
-      class="mt-6 rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/40"
+      class="mt-6 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/40"
     >
       <div class="mb-3 flex items-center justify-between text-xs">
         <span class="font-semibold text-slate-600 dark:text-slate-300">{{ t('checkIn.cycleRewardsTitle') }}</span>

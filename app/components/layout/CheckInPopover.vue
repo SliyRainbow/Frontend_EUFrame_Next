@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCheckIn } from '../../composables/user/useCheckIn'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -9,7 +9,7 @@ import SignInCalendar from '../shared/SignInCalendar.vue'
 
 const { t, tm } = useI18n()
 const { isAuthenticated } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const { calendar, pending, signIn, ensureReady } = useCheckIn()
 const feedback = useFeedback()
 
@@ -88,7 +88,7 @@ function scheduleCloseCalendar() {
 
 async function onAction() {
   if (buttonState.value === 'guest') {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     open.value = false
     return
   }
@@ -122,52 +122,73 @@ async function onAction() {
       {{ t('topbar.checkIn') }}
     </button>
 
-    <section
-      v-if="open"
-      data-testid="checkin-calendar"
-      class="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-950"
-      :aria-label="t('checkIn.dailyTitle')"
-      @mouseenter="openCalendar"
-      @mouseleave="scheduleCloseCalendar"
-    >
-      <header
-        data-testid="checkin-header"
-        class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800"
+    <Transition name="checkin-fade">
+      <section
+        v-if="open"
+        data-testid="checkin-calendar"
+        class="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-950"
+        :aria-label="t('checkIn.dailyTitle')"
+        @mouseenter="openCalendar"
+        @mouseleave="scheduleCloseCalendar"
       >
-        <span data-testid="checkin-month" class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-          {{ monthLabel }}
-        </span>
-        <span v-if="calendar" data-testid="checkin-progress" class="text-xs font-medium text-slate-400">
-          {{ progressLabel }}
-        </span>
-      </header>
-
-      <div class="px-4 pb-1 pt-3">
-        <SignInCalendar :calendar="calendar" size="sm" />
-      </div>
-
-      <footer class="space-y-2 px-4 pb-4 pt-3">
-        <p data-testid="checkin-streak" class="text-center text-xs text-slate-500 dark:text-slate-400">
-          {{ streakLabel }}
-        </p>
-        <button
-          data-testid="checkin-action"
-          type="button"
-          :disabled="buttonDisabled"
-          :class="[
-            'flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold transition',
-            buttonState === 'ready'
-              ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-500'
-              : buttonState === 'guest'
-                ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
-                : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',
-            buttonDisabled ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
-          ]"
-          @click="onAction"
+        <header
+          data-testid="checkin-header"
+          class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800"
         >
-          {{ buttonLabel }}
-        </button>
-      </footer>
-    </section>
+          <span data-testid="checkin-month" class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            {{ monthLabel }}
+          </span>
+          <span v-if="calendar" data-testid="checkin-progress" class="text-xs font-medium text-slate-400">
+            {{ progressLabel }}
+          </span>
+        </header>
+
+        <div class="px-4 pb-1 pt-3">
+          <SignInCalendar :calendar="calendar" size="sm" />
+        </div>
+
+        <footer class="space-y-2 px-4 pb-4 pt-3">
+          <p data-testid="checkin-streak" class="text-center text-xs text-slate-500 dark:text-slate-400">
+            {{ streakLabel }}
+          </p>
+          <button
+            data-testid="checkin-action"
+            type="button"
+            :disabled="buttonDisabled"
+            :class="[
+              'flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold transition',
+              buttonState === 'ready'
+                ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-500'
+                : buttonState === 'guest'
+                  ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
+                  : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',
+              buttonDisabled ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+            ]"
+            @click="onAction"
+          >
+            {{ buttonLabel }}
+          </button>
+        </footer>
+      </section>
+    </Transition>
   </div>
 </template>
+
+<style scoped>
+.checkin-fade-enter-active,
+.checkin-fade-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.checkin-fade-enter-from,
+.checkin-fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkin-fade-enter-active,
+  .checkin-fade-leave-active {
+    transition: none;
+  }
+}
+</style>

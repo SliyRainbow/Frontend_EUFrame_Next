@@ -30,9 +30,42 @@ const colorMode = useColorMode()
 const route = useRoute()
 const { site } = useSiteSettings()
 const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
-const brandLogo = computed(() => site.value.logoUrl?.trim() || '/favicon.ico')
+// Keep the bundled brand mark as the default so the sidebar never falls back
+// to the browser favicon when public site settings do not provide a logo.
+const brandLogo = computed(() => site.value.logoUrl?.trim() || '/logo.png')
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
+
+/**
+ * Use paired MDI icons for navigation state: outline icons are the resting
+ * state and filled icons are the active state.
+ */
+const sidebarIconVariants: Record<string, { linear: string; filled: string }> = {
+  'i-lucide-house': { linear: 'i-lucide-house-outline', filled: 'i-lucide-house-filled' },
+  'i-lucide-video': { linear: 'i-lucide-video-outline', filled: 'i-lucide-video-filled' },
+  'i-lucide-music': { linear: 'i-lucide-music-note-outline', filled: 'i-lucide-music-note-filled' },
+  'i-lucide-image': { linear: 'i-lucide-image-outline', filled: 'i-lucide-image-filled' },
+  'i-lucide-book-open': { linear: 'i-lucide-book-open', filled: 'i-lucide-book-open-filled' },
+  'i-lucide-gamepad-2': { linear: 'i-lucide-gamepad-2', filled: 'i-lucide-gamepad-2-filled' },
+  'i-lucide-message-square': { linear: 'i-lucide-message-square', filled: 'i-lucide-message-square-filled' },
+  'i-lucide-shopping-bag': { linear: 'i-lucide-shopping-bag', filled: 'i-lucide-shopping-bag-filled' },
+  'i-lucide-layout-dashboard': { linear: 'i-lucide-layout-dashboard', filled: 'i-lucide-layout-dashboard-filled' },
+  'i-lucide-users': { linear: 'i-lucide-users', filled: 'i-lucide-users-filled' },
+  'i-lucide-file-check': { linear: 'i-lucide-file-check', filled: 'i-lucide-file-check-filled' },
+  'i-lucide-trending-up': { linear: 'i-lucide-trending-up-outline', filled: 'i-lucide-trending-up-filled' },
+  'i-lucide-globe': { linear: 'i-lucide-globe-outline', filled: 'i-lucide-globe-filled' },
+  'i-lucide-toggle-right': { linear: 'i-lucide-toggle-right', filled: 'i-lucide-toggle-right-filled' },
+  'i-lucide-user-cog': { linear: 'i-lucide-user-cog', filled: 'i-lucide-user-cog-filled' },
+  'i-lucide-hard-drive': { linear: 'i-lucide-hard-drive-outline', filled: 'i-lucide-hard-drive-filled' },
+  'i-lucide-mail': { linear: 'i-lucide-mail-outline', filled: 'i-lucide-mail-filled' },
+  'i-lucide-log-in': { linear: 'i-lucide-log-in-outline', filled: 'i-lucide-log-in-filled' },
+  'i-lucide-megaphone': { linear: 'i-lucide-megaphone', filled: 'i-lucide-megaphone-filled' }
+}
+
+function sidebarIcon(item: NavigationItem, active: boolean): string {
+  const variants = sidebarIconVariants[item.icon]
+  return variants ? variants[active ? 'filled' : 'linear'] : item.icon
+}
 /**
  * 可展开二级菜单。
  *
@@ -99,16 +132,20 @@ function changeTheme(value: ThemeMode) {
       ]"
     >
       <div
+        v-show="!collapsed"
         data-testid="sidebar-logo"
-        :class="[
-          'grid shrink-0 place-items-center overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700',
-          collapsed ? 'size-8 rounded-lg' : 'size-9 rounded-xl'
-        ]"
+        style="width: 8rem"
+        class="flex size-9 shrink-0 items-center overflow-hidden"
       >
-        <img :src="brandLogo" :alt="brandName" class="size-full object-cover" @error="($event.currentTarget as HTMLImageElement).src = '/favicon.ico'">
+        <img
+          :src="brandLogo"
+          :alt="brandName"
+          class="size-full object-contain object-left"
+          @error="($event.currentTarget as HTMLImageElement).src = '/logo.png'"
+        >
       </div>
       <Transition name="sidebar-detail">
-        <div v-if="!collapsed" data-testid="sidebar-brand-name" class="min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
+        <div v-if="!collapsed" data-testid="sidebar-brand-name" aria-hidden="true" class="sr-only min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
           {{ brandName }}
         </div>
       </Transition>
@@ -139,37 +176,47 @@ function changeTheme(value: ThemeMode) {
             <button
               type="button"
               :data-nav-key="item.key"
+              :data-active="isParentActive(item) ? 'true' : 'false'"
               :aria-expanded="openKeys.has(item.key)"
               :class="[
-                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
-                isParentActive(item) ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'
+                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                isParentActive(item)
+                  ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
+                  : 'text-slate-600 dark:text-slate-300'
               ]"
               @click="toggleItem(item)"
             >
-              <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+              <UIcon
+                data-testid="sidebar-icon"
+                :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+                :name="sidebarIcon(item, isParentActive(item))"
+                class="size-5 shrink-0"
+              />
               <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
               <UIcon
                 name="i-lucide-chevron-down"
                 :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
               />
             </button>
-            <div
-              v-show="openKeys.has(item.key)"
-              :data-nav-submenu="item.key"
-              class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
-            >
-              <NuxtLink
-                v-for="child in item.children"
-                :key="child.key"
-                :to="child.to"
-                :data-nav-key="child.key"
-                :aria-label="t(child.labelKey)"
-                class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                active-class="bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+            <Transition name="sidebar-submenu">
+              <div
+                v-show="openKeys.has(item.key)"
+                :data-nav-submenu="item.key"
+                class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
               >
-                <span class="truncate">{{ t(child.labelKey) }}</span>
-              </NuxtLink>
-            </div>
+                <NuxtLink
+                  v-for="child in item.children"
+                  :key="child.key"
+                  :to="child.to"
+                  :data-nav-key="child.key"
+                  :aria-label="t(child.labelKey)"
+                  class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+                >
+                  <span class="truncate">{{ t(child.labelKey) }}</span>
+                </NuxtLink>
+              </div>
+            </Transition>
           </div>
 
           <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
@@ -179,12 +226,17 @@ function changeTheme(value: ThemeMode) {
             :data-nav-key="item.key"
             :aria-label="t(item.labelKey)"
             :class="[
-              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
               collapsed ? 'justify-center px-0' : 'gap-3 px-3'
             ]"
-            active-class="bg-blue-600 text-white hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white"
+            active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
           >
-            <UIcon data-testid="sidebar-icon" :name="item.icon" class="size-5 shrink-0" />
+            <UIcon
+              data-testid="sidebar-icon"
+              :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+              :name="sidebarIcon(item, isParentActive(item))"
+              class="size-5 shrink-0"
+            />
             <Transition name="sidebar-detail">
               <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
             </Transition>
@@ -215,9 +267,31 @@ function changeTheme(value: ThemeMode) {
   transform: translateX(-0.25rem);
 }
 
+/* 二级菜单展开/收起：opacity 淡入淡出 + max-height 高度展开。
+   max-height 上限取 480px（可容纳 10+ 个子项），超出会被裁切，因此留足余量。 */
+.sidebar-submenu-enter-active,
+.sidebar-submenu-leave-active {
+  overflow: hidden;
+  transition: opacity 200ms ease, transform 200ms ease, max-height 260ms ease;
+}
+
+.sidebar-submenu-enter-from,
+.sidebar-submenu-leave-to {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  max-height: 0;
+}
+
+.sidebar-submenu-enter-to,
+.sidebar-submenu-leave-from {
+  max-height: 480px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar-detail-enter-active,
-  .sidebar-detail-leave-active {
+  .sidebar-detail-leave-active,
+  .sidebar-submenu-enter-active,
+  .sidebar-submenu-leave-active {
     transition: none;
   }
 }

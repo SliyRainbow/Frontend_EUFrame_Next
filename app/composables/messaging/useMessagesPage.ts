@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
-import { useAuthDialog } from '../auth/useAuthDialog'
+import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
 import { useMessageCenter } from './useMessageCenter'
@@ -13,7 +13,7 @@ export function useMessagesPage() {
   const route = useRoute()
   const router = useRouter()
   const { isAuthenticated, currentUser } = useAuthSession()
-  const { openAuthDialog } = useAuthDialog()
+  const { goToAuthPage } = useAuthNavigation()
   const center = useMessageCenter()
 
   useSeo({
@@ -171,7 +171,7 @@ export function useMessagesPage() {
     t,
     center,
     isAuthenticated,
-    openAuthDialog,
+    goToAuthPage,
     activeTab,
     draft,
     messageScroll,

@@ -15,7 +15,7 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
   <NuxtLink
     data-testid="music-mini-card"
     :to="`/music/${encodeURIComponent(data.id)}`"
-    class="group flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group flex flex-col gap-1.5 rounded-[var(--md-sys-shape-extra-large)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
   >
     <div
       data-testid="music-mini-card-cover"
@@ -35,20 +35,22 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
       <span
         v-if="rank"
         data-testid="music-mini-card-rank"
-        class="absolute left-2 top-2 rounded-md bg-white/90 px-2 py-1 text-xs font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80 dark:text-white"
+        class="absolute left-2 top-2 rounded-md bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1 text-xs font-black tabular-nums text-[var(--md-sys-color-on-surface)] shadow-sm backdrop-blur"
       >{{ String(rank).padStart(2, '0') }}</span>
       <span
         data-testid="music-mini-card-duration"
         class="absolute bottom-1.5 right-1.5 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm"
       >{{ data.duration }}</span>
     </div>
-    <div
-      data-testid="music-mini-card-title"
-      class="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 dark:text-slate-100"
-    >{{ data.title }}</div>
-    <div
-      data-testid="music-mini-card-meta"
-      class="truncate text-xs text-slate-500 dark:text-slate-400"
-    >{{ data.artist }} · {{ data.album }}</div>
+    <div data-testid="music-mini-card-content" class="flex flex-col gap-1.5">
+      <div
+        data-testid="music-mini-card-title"
+        class="truncate text-sm font-medium text-slate-900 group-hover:text-blue-600 dark:text-slate-100"
+      >{{ data.title }}</div>
+      <div
+        data-testid="music-mini-card-meta"
+        class="truncate text-xs text-slate-500 dark:text-slate-400"
+      >{{ data.artist }} · {{ data.album }}</div>
+    </div>
   </NuxtLink>
 </template>

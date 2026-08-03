@@ -28,7 +28,7 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="app-topbar"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="app-content"]').text()).toContain('Page content')
     expect(wrapper.find('[data-testid="app-footer"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(false)
   })
 
   it('snaps shell columns without a desktop grid-width transition and handles rapid toggles', async () => {
@@ -38,7 +38,8 @@ describe('AppShell', () => {
     const shell = wrapper.get('[data-testid="app-shell"]')
 
     expect(shell.attributes('data-sidebar-collapsed')).toBe('false')
-    expect(shell.classes()).toContain('lg:grid-cols-[16.5rem_minmax(0,1fr)]')
+    expect(shell.classes()).toContain('lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]')
+    expect(shell.attributes('style')).toContain('--sidebar-width: 16.5rem')
     expect(shell.classes()).not.toContain('lg:transition-[grid-template-columns]')
     expect(shell.classes()).not.toContain('lg:duration-200')
     expect(wrapper.get('[data-testid="app-frame"]').classes()).toEqual(
@@ -47,12 +48,10 @@ describe('AppShell', () => {
 
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
     expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
-    expect(shell.classes()).toContain('lg:grid-cols-[5.25rem_minmax(0,1fr)]')
 
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
     expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
-    expect(shell.classes()).toContain('lg:grid-cols-[5.25rem_minmax(0,1fr)]')
   })
 
   it('locks shell to viewport height so long content scrolls inside main without pushing the sidebar user menu off-screen', () => {

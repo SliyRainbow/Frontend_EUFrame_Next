@@ -64,12 +64,12 @@ function onAvatarClick() {
 <template>
   <article
     data-testid="profile-hero"
-    class="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)]"
   >
     <!-- banner -->
     <section
       data-testid="profile-hero-banner"
-      class="relative bg-slate-100 dark:bg-slate-800"
+      class="relative bg-[var(--md-sys-color-surface-container-highest)]"
       :style="{ aspectRatio: '16 / 4' }"
     >
       <img
@@ -80,7 +80,7 @@ function onAvatarClick() {
       >
       <div
         v-else
-        class="h-full w-full bg-slate-100 dark:bg-slate-800"
+        class="h-full w-full bg-[var(--md-sys-color-surface-container-highest)]"
       />
 
       <div class="absolute right-3 top-3 flex flex-wrap items-center gap-2 sm:right-5 sm:top-5">
@@ -97,8 +97,8 @@ function onAvatarClick() {
           :disabled="avatarClickable && avatarDisabled ? true : undefined"
           :aria-label="avatarClickable ? t('common.uploader.pickAvatar') : undefined"
           :class="[
-            'group relative -mt-12 size-24 shrink-0 overflow-hidden rounded-full ring-4 ring-white shadow-md sm:-mt-16 sm:size-32 dark:ring-slate-900',
-            avatarClickable ? 'transition hover:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:ring-blue-900' : ''
+            'group relative -mt-12 size-24 shrink-0 overflow-hidden rounded-full bg-[var(--md-sys-color-primary-container)] sm:-mt-16 sm:size-32',
+            avatarClickable ? 'transition disabled:cursor-not-allowed disabled:opacity-60' : ''
           ]"
           @click="onAvatarClick"
         >
@@ -108,21 +108,21 @@ function onAvatarClick() {
             :alt="profile.nickname"
             class="h-full w-full object-cover"
           >
-          <div v-else class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+          <div v-else class="grid h-full w-full place-items-center bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
             <UIcon name="i-lucide-user" class="size-12" />
           </div>
           <slot name="avatar-overlay" />
         </component>
 
         <div class="min-w-0 flex-1 pb-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="truncate text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <h1 class="truncate text-xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-2xl">
               {{ profile.nickname }}
             </h1>
             <LevelBadge v-if="profile.level !== undefined" :level="profile.level" size="md" />
           </div>
 
-          <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <span class="inline-flex items-center gap-1">
               <UIcon name="i-lucide-hash" class="size-3" />
               {{ t('userHome.uid') }}: {{ profile.id }}
@@ -144,7 +144,7 @@ function onAvatarClick() {
           <p
             :class="[
               'mt-2 line-clamp-2 text-sm',
-              profile.bio ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'
+              profile.bio ? 'text-[var(--md-sys-color-on-surface-variant)]' : 'text-[var(--md-sys-color-on-surface-variant)] opacity-70'
             ]"
           >
             {{ profile.bio || t(emptyBioKey) }}

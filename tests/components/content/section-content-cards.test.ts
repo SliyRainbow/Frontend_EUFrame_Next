@@ -40,11 +40,17 @@ describe('section content cards', () => {
     })
 
     for (const wrapper of [game, gallery, literature]) {
-      expect(wrapper.get('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+      const placeholder = wrapper.get('[data-testid="content-cover-placeholder"]')
+      expect(placeholder.exists()).toBe(true)
+      expect(placeholder.classes()).not.toContain('bg-slate-100')
+      expect(placeholder.find('span.grid').exists()).toBe(false)
       expect(wrapper.html()).not.toContain('linear-gradient')
     }
+    const gamePlaceholder = game.get('[data-testid="content-cover-placeholder"]')
+    expect(gamePlaceholder.find('[data-icon="i-lucide-gamepad-2"]').exists()).toBe(true)
     expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-950')
     expect(game.get('[data-testid="game-card"] div').classes()).toContain('aspect-video')
+    expect(game.get('[data-testid="game-card"]').classes()).not.toContain('hover:-translate-y-0.5')
   })
 
   it('rejects unsafe cover URLs and falls back to the neutral placeholder', () => {

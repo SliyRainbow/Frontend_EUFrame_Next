@@ -37,7 +37,7 @@ const subtitle = computed(() => props.layout === 'horizontal' ? t(props.subtitle
     </template>
     <ContentRecommendationCard v-for="item in items" v-else :key="`${item.type}:${item.id}`" :item="item" layout="horizontal" />
   </HorizontalShelf>
-  <section v-else data-testid="content-recommendation-list" class="rounded-xl border border-slate-100 bg-white p-5 shadow-md dark:border-slate-800 dark:bg-slate-900">
+  <section v-else data-testid="content-recommendation-list" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-md dark:border-slate-800 dark:bg-slate-900">
     <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">{{ title }}</h2>
     <div class="space-y-4">
       <template v-if="loading && !items.length">

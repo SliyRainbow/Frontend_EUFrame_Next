@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from '#imports'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
@@ -12,9 +11,9 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 const passwordVisible = ref(false)
+const emit = defineEmits<{ success: [] }>()
 const { t } = useI18n()
 const { login } = useAuthSession()
-const { closeAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 
 async function submitLogin() {
@@ -28,7 +27,7 @@ async function submitLogin() {
   try {
     await login({ account: account.value, password: password.value })
     feedback.success(t('feedback.actions.loggedIn'))
-    closeAuthDialog()
+    emit('success')
   } catch (err) {
     if (err instanceof ApiError) {
       err.silent = true
@@ -61,7 +60,7 @@ async function submitLogin() {
       </button>
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
-    <button data-testid="auth-login-submit" type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black tracking-[0.16em] text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-500 hover:shadow-blue-600/35 active:translate-y-0">
+    <button data-testid="auth-login-submit" type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black tracking-[0.16em] text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:bg-blue-500 hover:shadow-blue-600/35">
       {{ busy ? t('auth.login.submitting') : t('auth.login.submit') }}
     </button>
   </form>

@@ -1,10 +1,9 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { vi } from 'vitest'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useRouter } from '#imports'
 import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
 import CheckInPopover from '../../../app/components/layout/CheckInPopover.vue'
-import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { SignInCalendarVO } from '../../../app/services/user/growth'
 
@@ -64,7 +63,8 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="checkin-trigger"]').text()).toContain('签到')
     expect(wrapper.get('[data-testid="notification-button"]').classes()).toContain('size-10')
     expect(wrapper.get('[data-testid="notification-button"]').attributes('aria-label')).toBe('通知')
-    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'shrink-0', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="upload-button"]').get('[name="i-lucide-upload"]').attributes('slot')).toBe('icon')
     expect(wrapper.get('[data-testid="upload-button"]').text()).toContain('上传')
   })
 
@@ -119,7 +119,6 @@ describe('CheckInPopover', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     resetNuxtImportMocks()
-    useAuthDialog().closeAuthDialog()
     // 直接清空内存状态，绕开 logout()（避免 logoutSession 调用桩 $fetch）
     const session = useAuthSession() as unknown as {
       authToken: { value: string | null }
@@ -129,9 +128,9 @@ describe('CheckInPopover', () => {
     session.currentUser.value = null
   })
 
-  it('shows guest button and opens auth dialog when clicked while signed out', async () => {
+  it('shows guest button and routes to login when clicked while signed out', async () => {
     const wrapper = mount(CheckInPopover, { global })
-    const dialog = useAuthDialog()
+    const router = useRouter()
 
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
 
@@ -144,8 +143,7 @@ describe('CheckInPopover', () => {
 
     await action.trigger('click')
 
-    expect(dialog.isAuthDialogOpen.value).toBe(true)
-    expect(dialog.authDialogMode.value).toBe('login')
+    expect(router.push).toHaveBeenCalledWith({ path: '/auth/login' })
   })
 
   it('renders the real month grid for the signed-in user with today highlighted', async () => {

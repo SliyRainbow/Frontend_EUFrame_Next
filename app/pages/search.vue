@@ -233,7 +233,7 @@ onMounted(() => {
                 {{ viewAllText(overview.videoCount) }}
               </button>
             </header>
-            <CardList :items="videoOverviewCards" variant="grid">
+            <CardList :items="videoOverviewCards" variant="grid" grid-gap-class="gap-5">
               <template #default="{ item }">
                 <VideoCard :data="(item as VideoCardData)" />
               </template>
@@ -252,7 +252,7 @@ onMounted(() => {
                 {{ viewAllText(overview.musicCount) }}
               </button>
             </header>
-            <div class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+            <div class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
               <MusicTrackCard v-for="track in musicOverviewCards" :key="track.id" :data="track" />
             </div>
           </article>
@@ -269,7 +269,7 @@ onMounted(() => {
                 {{ viewAllText(overview.galleryCount) }}
               </button>
             </header>
-            <CardList :items="galleryOverviewCards" variant="grid">
+            <CardList :items="galleryOverviewCards" variant="grid" grid-gap-class="gap-5">
               <template #default="{ item }">
                 <VisualCard :data="(item as VisualCardData)" />
               </template>
@@ -288,7 +288,7 @@ onMounted(() => {
                 {{ viewAllText(overview.userCount) }}
               </button>
             </header>
-            <CardList :items="userOverviewCards" variant="grid">
+            <CardList :items="userOverviewCards" variant="grid" grid-gap-class="gap-5">
               <template #default="{ item }">
                 <UserResultCard :data="(item as SearchUser)" />
               </template>
@@ -300,7 +300,7 @@ onMounted(() => {
       <!-- 视频垂直 -->
       <section v-else-if="activeTab === 'video'" class="mt-6">
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
-        <CardList v-else :items="verticalVideoCards" variant="grid">
+        <CardList v-else :items="verticalVideoCards" variant="grid" grid-gap-class="gap-5">
           <template #default="{ item }">
             <VideoCard :data="item" />
           </template>
@@ -310,7 +310,7 @@ onMounted(() => {
       <!-- 音乐垂直 -->
       <section v-else-if="activeTab === 'music'" class="mt-6">
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
-        <div v-else class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+        <div v-else class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
           <MusicTrackCard v-for="track in verticalMusic" :key="track.id" :data="track" />
         </div>
       </section>
@@ -318,7 +318,7 @@ onMounted(() => {
       <!-- 图库垂直 -->
       <section v-else-if="activeTab === 'gallery'" class="mt-6">
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
-        <CardList v-else :items="verticalGalleryCards" variant="grid">
+        <CardList v-else :items="verticalGalleryCards" variant="grid" grid-gap-class="gap-5">
           <template #default="{ item }">
             <VisualCard :data="item" />
           </template>
@@ -328,7 +328,7 @@ onMounted(() => {
       <!-- 用户垂直 -->
       <section v-else class="mt-6">
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
-        <CardList v-else :items="userCards" variant="grid">
+        <CardList v-else :items="userCards" variant="grid" grid-gap-class="gap-5">
           <template #default="{ item }">
             <UserResultCard :data="(item as SearchUser)" />
           </template>

@@ -7,7 +7,7 @@
 </script>
 
 <template>
-  <div data-testid="video-card-skeleton" class="flex flex-col gap-2" aria-hidden="true">
+  <div data-testid="video-card-skeleton" class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)]" aria-hidden="true">
     <div class="ef-shimmer relative aspect-video w-full overflow-hidden rounded-md">
       <div class="absolute inset-0 grid place-items-center">
         <div class="grid size-9 place-items-center rounded-full bg-white/70 dark:bg-slate-900/60">

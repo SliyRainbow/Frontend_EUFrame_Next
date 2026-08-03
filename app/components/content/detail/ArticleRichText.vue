@@ -36,12 +36,12 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 <style scoped>
 /* 清洗后语义标签的统一正文排版。 */
 .article-rich-text :deep(a) {
-  color: rgb(37 99 235); /* blue-600 */
+  color: var(--md-sys-color-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .article-rich-text :deep(a:hover) {
-  color: rgb(29 78 216); /* blue-700 */
+  color: var(--md-sys-color-primary);
 }
 .article-rich-text :deep(strong),
 .article-rich-text :deep(b) {
@@ -58,8 +58,7 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 .article-rich-text :deep(blockquote) {
   margin: 0.5em 0;
   padding-left: 0.75em;
-  border-left: 3px solid rgb(226 232 240); /* slate-200 */
-  color: rgb(100 116 139); /* slate-500 */
+  color: var(--md-sys-color-on-surface-variant);
 }
 .article-rich-text :deep(img) {
   display: block;
@@ -70,7 +69,7 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 }
 .article-rich-text :deep(code) {
   padding: 0.1em 0.3em;
-  background: rgb(241 245 249); /* slate-100 */
+  background: var(--md-sys-color-surface-container-low);
   border-radius: 0.25rem;
   font-size: 0.9em;
 }

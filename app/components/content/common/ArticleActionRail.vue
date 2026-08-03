@@ -50,6 +50,14 @@ const activeSet = computed(() => new Set(props.activeKeys ?? []))
 const busySet = computed(() => new Set(props.busyKeys ?? []))
 const disabledSet = computed(() => new Set(props.disabledKeys ?? []))
 
+const actionIconVariants: Record<string, { outline: string; filled: string }> = {
+  like: { outline: 'i-mdi-thumb-up-outline', filled: 'i-mdi-thumb-up' },
+  favorite: { outline: 'i-mdi-star-outline', filled: 'i-mdi-star' },
+  comment: { outline: 'i-mdi-message-text-outline', filled: 'i-mdi-message-text' },
+  share: { outline: 'i-mdi-share-variant-outline', filled: 'i-mdi-share-variant' },
+  download: { outline: 'i-mdi-download-outline', filled: 'i-mdi-download' }
+}
+
 function isActive(key: string): boolean {
   return activeSet.value.has(key)
 }
@@ -60,6 +68,12 @@ function isBusy(key: string): boolean {
 
 function isDisabled(key: string): boolean {
   return disabledSet.value.has(key) || isBusy(key)
+}
+
+function actionIcon(action: ArticleActionView): string {
+  const variant = actionIconVariants[action.key]
+  if (!variant) return action.icon
+  return isActive(action.key) ? variant.filled : variant.outline
 }
 
 function actionLabel(action: ArticleActionView): string {
@@ -170,7 +184,7 @@ function handleClickBurst(key: string) {
         @click="handleClick(action.key)"
       >
         <UIcon
-          :name="action.icon"
+          :name="actionIcon(action)"
           :class="[
             'size-6 transition-transform',
             // 点击瞬间脉冲：scale 跳一下回弹

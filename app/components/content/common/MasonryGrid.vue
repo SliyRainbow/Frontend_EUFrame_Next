@@ -25,6 +25,7 @@
  *   保证图片加载前后 cell 高度不变——这是 always-rebuild 模式下"老卡视觉不抖"的前提。
  */
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 import type { ComponentPublicInstance } from 'vue'
 
 interface CellLayout {
@@ -36,11 +37,13 @@ interface CellLayout {
 
 const props = withDefaults(defineProps<{
   items: T[]
+  animated?: boolean
   /** 响应式列数：从大到小匹配，命中即停。默认对齐首页瀑布流 (默认 2 列，xl 4 列)。 */
   columnBreakpoints?: Array<{ minWidth: number; columns: number }>
   /** 列间距，px。默认 8（对齐 tailwind gap-2）。 */
   gap?: number
 }>(), {
+  animated: false,
   columnBreakpoints: () => [
     { minWidth: 1280, columns: 4 },
     { minWidth: 0, columns: 2 }
@@ -63,9 +66,12 @@ const initialLayoutReady = ref(false)
  * （斜向滑动看起来像 bug）。jump 完成后下一帧翻回 false。
  */
 const suppressTransition = ref(false)
+const feedEntering = ref(false)
 
 let containerObserver: ResizeObserver | null = null
 let rafId: number | null = null
+let revealTargets: HTMLElement[] = []
+let hasRevealed = false
 let lastObservedWidth = 0
 let lastWidth = 0
 let lastCols = 0
@@ -78,6 +84,44 @@ function pickColumns(width: number): number {
     if (width >= bp.minWidth) return bp.columns
   }
   return 2
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+async function revealInitialItems() {
+  if (!props.animated || hasRevealed) return
+  await nextTick()
+
+  const container = containerRef.value
+  if (!container) return
+
+  const cells = Array.from(container.querySelectorAll<HTMLElement>('[data-masonry-cell]'))
+  if (!cells.length) return
+
+  hasRevealed = true
+  revealTargets = cells
+  feedEntering.value = true
+
+  if (prefersReducedMotion()) {
+    feedEntering.value = false
+    return
+  }
+
+  gsap.fromTo(cells, { autoAlpha: 0, y: 14 }, {
+    autoAlpha: 1,
+    y: 0,
+    duration: 0.42,
+    stagger: 0.035,
+    ease: 'power3.out',
+    onComplete: () => {
+      feedEntering.value = false
+      requestAnimationFrame(() => {
+        gsap.set(cells, { clearProps: 'opacity,transform,visibility' })
+      })
+    }
+  })
 }
 
 function setCellRef(id: string | number, el: Element | ComponentPublicInstance | null) {
@@ -205,6 +249,7 @@ function relayout() {
       if (allCellsMeasured && placed.size === seenKeys.size && containerHeight.value > 0 && allCellsPrimed) {
         initialLayoutReady.value = true
         emit('layout-ready')
+        void revealInitialItems()
       } else if (!allCellsMeasured) {
         scheduleRelayout()
       }
@@ -245,6 +290,10 @@ onBeforeUnmount(() => {
   containerObserver?.disconnect()
   cellRefs.clear()
   if (rafId !== null) cancelAnimationFrame(rafId)
+  if (revealTargets.length) {
+    gsap.killTweensOf(revealTargets)
+    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  }
 })
 
 defineExpose({ relayout })
@@ -256,7 +305,10 @@ defineExpose({ relayout })
     data-testid="masonry-grid"
     :data-layout-ready="String(initialLayoutReady)"
     class="relative w-full"
-    :class="suppressTransition ? 'is-suppress-transition' : ''"
+    :class="[
+      suppressTransition ? 'is-suppress-transition' : '',
+      feedEntering ? 'masonry-feed-entering' : ''
+    ]"
     :style="{ height: containerHeight + 'px' }"
   >
     <TransitionGroup name="masonry-cell">
@@ -289,6 +341,10 @@ defineExpose({ relayout })
 }
 .masonry-cell.is-primed {
   opacity: 1;
+}
+.masonry-feed-entering .masonry-cell.is-primed {
+  opacity: 0;
+  transition: none !important;
 }
 /* TransitionGroup 默认会在挂载瞬间注入 .masonry-cell-enter-from/enter-to 类驱动一次
    "0 → 1"过渡。这跟我们的两阶段方案冲突：新 cell 必须先无声渲到终点位置（top/left 写入），

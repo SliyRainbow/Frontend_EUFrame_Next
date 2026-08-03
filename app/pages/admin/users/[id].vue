@@ -213,18 +213,18 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div v-if="detail.pending.value && !detail.user.value" class="rounded-xl border border-slate-100 bg-white p-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+    <div v-if="detail.pending.value && !detail.user.value" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
       {{ t('admin.common.loading') }}
     </div>
 
-    <div v-else-if="!detail.user.value" class="rounded-xl border border-slate-100 bg-white p-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+    <div v-else-if="!detail.user.value" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
       {{ t('admin.common.empty') }}
     </div>
 
     <div v-else class="grid gap-5 xl:grid-cols-2">
       <!-- 账号信息 -->
       <form
-        class="space-y-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
         @submit.prevent="submitProfile"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -285,7 +285,7 @@ onMounted(() => {
 
       <!-- 资金调整 -->
       <form
-        class="space-y-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
         @submit.prevent="submitWallet"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -341,7 +341,7 @@ onMounted(() => {
 
       <!-- 成长干预 -->
       <form
-        class="space-y-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2"
+        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2"
         @submit.prevent="submitGrowth"
       >
         <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">

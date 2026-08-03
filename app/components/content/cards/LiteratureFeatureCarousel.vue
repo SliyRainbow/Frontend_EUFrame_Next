@@ -68,18 +68,18 @@ onBeforeUnmount(stopRotation)
   <section
     v-if="activeBook"
     data-testid="literature-feature-carousel"
-    class="grid overflow-hidden border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
+    class="grid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border-y border-slate-200 bg-white lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] dark:border-slate-800 dark:bg-slate-950"
     @mouseenter="pauseRotation"
     @mouseleave="resumeRotation"
     @focusin="pauseRotation"
     @focusout="resumeRotation"
   >
     <article class="grid min-h-72 grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-5 p-5 sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)] sm:items-stretch sm:gap-0 sm:p-0">
-      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 sm:aspect-auto sm:h-full sm:min-h-[26rem] sm:rounded-none sm:shadow-none sm:ring-0 dark:bg-slate-800 dark:ring-white/10">
+      <div data-testid="literature-carousel-frame" class="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-slate-100 sm:aspect-auto sm:h-full sm:min-h-[26rem] dark:bg-slate-800">
         <img
           v-if="activeHasCover"
           data-testid="literature-carousel-cover"
-          class="absolute inset-0 h-full w-full object-cover"
+          class="absolute inset-0 h-full w-full rounded-xl object-cover"
           :src="activeCoverUrl"
           :alt="activeBook.title"
           loading="eager"
@@ -87,13 +87,13 @@ onBeforeUnmount(stopRotation)
         >
         <ContentCoverPlaceholder v-else kind="literature" :title="activeBook.title" />
         <div class="pointer-events-none absolute inset-y-0 left-0 w-1 bg-black/25 mix-blend-multiply dark:bg-black/40" />
-        <span class="absolute left-2 top-2 rounded bg-white/90 px-2 py-1 text-[11px] font-black tabular-nums text-slate-900 shadow-sm backdrop-blur dark:bg-slate-950/80 dark:text-white">
+        <span data-testid="literature-carousel-badge" class="literature-carousel-badge absolute left-2 top-2 rounded bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1 text-[11px] font-black tabular-nums text-[var(--md-sys-color-on-surface)] shadow-sm backdrop-blur">
           {{ String(activeIndex + 1).padStart(2, '0') }}
         </span>
       </div>
 
       <div class="flex min-w-0 flex-col justify-center py-1 sm:p-8 xl:p-10">
-        <h3 data-testid="literature-carousel-title" aria-live="polite" class="line-clamp-3 text-xl font-bold leading-snug text-slate-950 dark:text-white sm:text-2xl">{{ activeBook.title }}</h3>
+        <h3 data-testid="literature-carousel-title" aria-live="polite" class="line-clamp-3 text-xl font-bold leading-snug text-slate-950 sm:text-2xl">{{ activeBook.title }}</h3>
         <p class="mt-3 line-clamp-4 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ activeBook.summary }}</p>
         <div v-if="visibleTags.length" class="mt-4 flex flex-wrap gap-1.5">
           <span v-for="tag in visibleTags" :key="tag" class="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ tag }}</span>
@@ -136,18 +136,18 @@ onBeforeUnmount(stopRotation)
 
     <aside class="border-t border-slate-200 p-5 lg:border-l lg:border-t-0 lg:p-6 dark:border-slate-800">
       <h3 class="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('pages.literature.shelves.popular.ranking') }}</h3>
-      <ol class="divide-y divide-slate-100 dark:divide-slate-800">
+      <ol data-testid="literature-carousel-rank-list" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
         <li v-for="(book, index) in rankedBooks" :key="book.id">
           <button
             type="button"
             data-testid="literature-carousel-rank"
-            class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)] gap-3 rounded px-2 py-2.5 text-left transition-colors"
-            :class="index === activeIndex ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-900'"
+            class="grid min-h-16 w-full grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 text-left transition-colors"
+            :class="index === activeIndex ? 'bg-[var(--md-sys-color-primary-container)]' : 'hover:bg-[var(--md-sys-color-surface-container-high)]'"
             :aria-label="t('pages.literature.shelves.popular.selectBook', { title: book.title })"
             @click="selectBook(index)"
           >
-            <span class="pt-0.5 text-sm font-black tabular-nums" :class="index === activeIndex ? 'text-blue-600 dark:text-blue-400' : 'text-slate-300 dark:text-slate-600'">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="min-w-0">
+            <span class="pt-0.5 text-sm font-black tabular-nums" :class="index === activeIndex ? 'text-blue-600 dark:text-blue-400' : 'text-[var(--md-sys-color-on-surface)]'">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="min-w-0 pl-2">
               <span class="block line-clamp-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ book.title }}</span>
               <span class="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{{ book.author }} · {{ book.words }}</span>
             </span>
@@ -159,5 +159,13 @@ onBeforeUnmount(stopRotation)
 </template>
 
 <style scoped>
-.carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;border:1px solid rgb(226 232 240);background:white;color:rgb(51 65 85);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:rgb(239 246 255);color:rgb(37 99 235)}.carousel-arrow:focus-visible{outline:2px solid rgb(59 130 246);outline-offset:2px}.dark .carousel-arrow{border-color:rgb(51 65 85);background:rgb(15 23 42);color:rgb(203 213 225)}
+.literature-carousel-badge {
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+:global(.dark) .literature-carousel-badge {
+  color: #e6e0e9 !important;
+}
+
+.carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
 </style>

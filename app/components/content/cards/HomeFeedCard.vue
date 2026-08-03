@@ -44,7 +44,7 @@ const musicData = computed(() => mapContentToMusicTrack(props.item, 0))
 </script>
 
 <template>
-  <div data-testid="home-feed-card" class="mb-3 break-inside-avoid">
+  <div data-testid="home-feed-card" class="mb-3 break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]">
     <VideoCard v-if="variant === 'video'" :data="videoData" />
     <LiteratureBookCard v-else-if="variant === 'literature'" :data="literatureData" />
     <GameCard v-else-if="variant === 'game'" :data="gameData" />

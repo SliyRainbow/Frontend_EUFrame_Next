@@ -56,12 +56,12 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
     <div v-else class="space-y-10">
       <section data-testid="games-showcase">
         <header class="mb-4">
-          <h2 class="text-xl font-bold text-slate-950 dark:text-white">{{ t('pages.games.shelves.popular.title') }}</h2>
+          <h2 class="text-xl font-bold text-slate-950">{{ t('pages.games.shelves.popular.title') }}</h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t('pages.games.shelves.popular.subtitle') }}</p>
         </header>
 
-        <div v-if="popularInitialLoading" data-testid="games-popular-skeleton" class="grid overflow-hidden rounded-lg bg-slate-900 lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
-          <div class="ef-shimmer aspect-video" />
+        <div v-if="popularInitialLoading" data-testid="games-popular-skeleton" class="grid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-900 lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
+          <div class="ef-shimmer h-64 sm:h-72 lg:h-[24rem]" />
           <div class="space-y-4 p-5"><div class="ef-shimmer h-6 rounded" /><div class="ef-shimmer h-16 rounded" /><div class="grid grid-cols-4 gap-2 pt-8"><div v-for="index in 4" :key="index" class="ef-shimmer aspect-video rounded" /></div></div>
         </div>
         <div v-else-if="popularInitialError" role="alert" class="border-y border-red-200 py-10 text-center text-sm text-red-700 dark:border-red-900/70 dark:text-red-300">
@@ -74,7 +74,7 @@ const latestEmpty = computed(() => latest.loaded.value && !latest.error.value &&
 
       <section data-testid="games-latest">
         <header class="mb-4">
-          <h2 class="text-xl font-bold text-slate-950 dark:text-white">
+          <h2 class="text-xl font-bold text-slate-950">
             {{ t('pages.games.sections.latest') }}
           </h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">

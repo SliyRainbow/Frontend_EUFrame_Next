@@ -24,4 +24,13 @@ describe('HorizontalShelf', () => {
     expect(wrapper.find('[data-testid="shelf-scroller"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="shelf-previous"]').exists()).toBe(false)
   })
+
+  it('supports the staggered horizontal entrance animation for enabled shelves', async () => {
+    const wrapper = mount(HorizontalShelf, { props: { title: 'Animated shelf', animated: true }, slots: { default: '<div data-testid="shelf-card">Card</div><div data-testid="shelf-card">Card 2</div>' }, global })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="shelf-scroller"]').classes()).toContain('shelf-items-entering')
+    expect(wrapper.findAll('[data-testid="shelf-card"]')).toHaveLength(2)
+    wrapper.unmount()
+  })
 })

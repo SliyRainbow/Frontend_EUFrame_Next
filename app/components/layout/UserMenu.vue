@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import type { LocaleCode, ThemeMode } from '../../types/layout'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -27,7 +27,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelId = `user-menu-panel-${useId()}`
 const { currentUser, isAuthenticated, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 
 /**
@@ -80,7 +80,7 @@ const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
 
 function showAuth(mode: 'login' | 'register') {
   open.value = false
-  openAuthDialog(mode)
+  void goToAuthPage(mode)
 }
 
 async function signOut() {
@@ -91,16 +91,17 @@ async function signOut() {
 </script>
 
 <template>
-  <div ref="rootRef" class="relative border-t border-slate-200 p-3 dark:border-slate-800">
-    <div
-      v-if="open"
-      :id="panelId"
-      data-testid="user-menu-panel"
-      :class="[
-        'absolute bottom-16 z-[70] w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900',
-        collapsed ? 'left-full ml-2' : 'left-3'
-      ]"
-    >
+  <div ref="rootRef" class="relative bg-[var(--md-sys-color-surface-container-low)] p-3 text-[var(--md-sys-color-on-surface)]">
+    <Transition name="user-panel">
+      <div
+        v-if="open"
+        :id="panelId"
+        data-testid="user-menu-panel"
+        :class="[
+          'absolute bottom-16 z-[70] w-60 rounded-xl bg-[var(--md-sys-color-surface-container-high)] p-2 text-[var(--md-sys-color-on-surface)]',
+          collapsed ? 'left-full ml-2' : 'left-3'
+        ]"
+      >
       <!-- 未登录：登录/注册入口 -->
       <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
         <button
@@ -119,7 +120,7 @@ async function signOut() {
         v-if="isAuthenticated"
         data-testid="user-menu-account"
         type="button"
-        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-800 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
         @click="goAccount"
       >
         <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
@@ -181,7 +182,8 @@ async function signOut() {
           {{ t('userMenu.logout') }}
         </button>
       </div>
-    </div>
+      </div>
+    </Transition>
 
     <!-- 触发按钮：头像 + 用户名 -->
     <button
@@ -189,7 +191,7 @@ async function signOut() {
       data-testid="user-menu-trigger"
       type="button"
       :class="[
-        'flex h-12 w-full items-center rounded-xl bg-slate-50 text-left text-[0.9375rem] text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+        'flex h-12 w-full items-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors duration-300 ease-out hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
         collapsed ? 'justify-center px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
@@ -199,7 +201,7 @@ async function signOut() {
     >
       <span
         data-testid="user-menu-avatar"
-        class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-300"
+        class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
       >
         <!-- 优先头像图片；缺失时显示占位 i-lucide-user 图标 -->
         <img
@@ -216,12 +218,17 @@ async function signOut() {
       </span>
       <Transition name="user-detail">
         <span v-if="!collapsed" class="min-w-0 flex-1">
-          <span class="block truncate font-semibold text-slate-800 dark:text-slate-100">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
-          <span class="block truncate text-xs text-slate-400">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
+          <span class="block truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
+          <span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
         </span>
       </Transition>
       <Transition name="user-detail">
-        <UIcon v-if="!collapsed" name="i-lucide-chevron-down" class="size-4 text-slate-400" />
+        <UIcon
+          v-if="!collapsed"
+          name="i-lucide-chevron-down"
+          class="size-4 text-slate-400 transition-transform motion-reduce:transition-none"
+          :class="open ? 'rotate-180' : ''"
+        />
       </Transition>
     </button>
   </div>
@@ -239,9 +246,23 @@ async function signOut() {
   transform: translateX(-0.25rem);
 }
 
+/* 弹窗：从下方向上划入（translateY 正值 → 0）+ 淡入，关闭时反向 */
+.user-panel-enter-active,
+.user-panel-leave-active {
+  transition: opacity 200ms ease, transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.user-panel-enter-from,
+.user-panel-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .user-detail-enter-active,
-  .user-detail-leave-active {
+  .user-detail-leave-active,
+  .user-panel-enter-active,
+  .user-panel-leave-active {
     transition: none;
   }
 }

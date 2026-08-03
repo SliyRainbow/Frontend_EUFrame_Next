@@ -1,0 +1,56 @@
+import { mount } from '@vue/test-utils'
+import { resetNuxtImportMocks, setMockRoute, useI18n } from '#imports'
+import AuthPage from '../../../app/components/auth/AuthPage.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+
+const global = {
+  stubs: {
+    NuxtLink: {
+      props: ['to'],
+      template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>'
+    },
+    UIcon: { props: ['name'], template: '<span :name="name" />' }
+  }
+}
+
+describe('AuthPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    setMockRoute({ path: '/auth/login', query: {} })
+    useAuthSession().logout()
+  })
+
+  it('renders the login page inside a normal page shell without a dialog viewport', () => {
+    const wrapper = mount(AuthPage, { props: { mode: 'login' }, global })
+
+    expect(wrapper.get('[data-testid="auth-page"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="auth-page-card"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="auth-page-title"]').text()).toContain('欢迎回来')
+    expect(wrapper.text()).not.toContain('Account')
+    expect(wrapper.get('[data-testid="auth-page-title"]').classes()).toContain('text-[var(--md-sys-color-on-surface)]')
+    expect(wrapper.get('[data-testid="auth-login-form"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-dialog-viewport"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="auth-link-register"]').attributes('href')).toBe('/auth/register')
+    expect(wrapper.get('[data-testid="auth-link-forgot-password"]').attributes('href')).toBe('/auth/forgot-password')
+  })
+
+  it('renders register and forgot-password as separate route modes', () => {
+    const register = mount(AuthPage, { props: { mode: 'register' }, global })
+    expect(register.get('[data-testid="auth-register-form"]').exists()).toBe(true)
+    expect(register.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')
+
+    const forgot = mount(AuthPage, { props: { mode: 'forgot-password' }, global })
+    expect(forgot.get('[data-testid="auth-reset-form"]').exists()).toBe(true)
+    expect(forgot.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')
+    expect(forgot.find('[data-testid="auth-link-forgot-password"]').exists()).toBe(false)
+  })
+
+  it('keeps auth copy translated when switching locale', async () => {
+    const i18n = useI18n()
+    const wrapper = mount(AuthPage, { props: { mode: 'login' }, global })
+
+    await i18n.setLocale('en-US')
+    expect(wrapper.get('[data-testid="auth-page-title"]').text()).toBe('Welcome back')
+    expect(wrapper.get('[data-testid="auth-login-account"]').attributes('placeholder')).toBe('Enter email or username')
+  })
+})

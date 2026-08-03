@@ -35,11 +35,11 @@ const hasAvatarImage = computed(() => Boolean(avatarUrl.value))
   <NuxtLink
     :to="`/user/${data.id}`"
     data-testid="user-result-link"
-    class="group block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+    class="group block rounded-[var(--md-sys-shape-extra-large)] outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
   >
     <article
       data-testid="user-result-card"
-      class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:border-blue-200 group-hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
+      class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 shadow-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:border-blue-200 group-hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
     >
       <div data-testid="user-result-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-white" :style="avatarStyle">
         <img

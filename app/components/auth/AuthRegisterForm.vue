@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from '#imports'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
@@ -13,9 +12,9 @@ const password = ref('')
 const confirmPassword = ref('')
 const error = ref('')
 const busy = ref(false)
+const emit = defineEmits<{ success: [] }>()
 const { t } = useI18n()
 const { register } = useAuthSession()
-const { closeAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 
 async function submitRegister() {
@@ -32,7 +31,7 @@ async function submitRegister() {
   try {
     await register({ nickname: nickname.value, email: email.value, password: password.value })
     feedback.success(t('feedback.actions.registered'))
-    closeAuthDialog()
+    emit('success')
   } catch (err) {
     if (err instanceof ApiError) {
       err.silent = true
@@ -73,7 +72,7 @@ async function submitRegister() {
       <input v-model="confirmPassword" data-testid="auth-register-confirm" type="password" class="h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.confirmPlaceholder')">
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
-    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-500 hover:shadow-blue-600/35 active:translate-y-0">
+    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:bg-blue-500 hover:shadow-blue-600/35">
       {{ busy ? t('auth.register.submitting') : t('auth.register.submit') }}
     </button>
   </form>

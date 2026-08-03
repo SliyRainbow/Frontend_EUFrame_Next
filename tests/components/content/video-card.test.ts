@@ -23,14 +23,16 @@ const sample = {
 }
 
 describe('VideoCard', () => {
-  it('renders 16:9 thumbnail with duration badge in bottom-right and plays/danmaku overlay in bottom-left', () => {
+  it('renders 16:9 thumbnail with duration badge and stats in the content area', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
     const thumb = wrapper.get('[data-testid="video-card-thumb"]')
     expect(thumb.classes()).toContain('aspect-video')
     expect(wrapper.get('[data-testid="video-card-duration"]').text()).toBe('08:42')
-    const overlay = wrapper.get('[data-testid="video-card-overlay"]').text()
-    expect(overlay).toContain('12.3万')
-    expect(overlay).toContain('469')
+    expect(thumb.find('[data-testid="video-card-stats"]').exists()).toBe(false)
+    const stats = wrapper.get('[data-testid="video-card-stats"]')
+    expect(stats.classes()).toContain('ml-auto')
+    expect(stats.text()).toContain('12.3万')
+    expect(stats.text()).toContain('469')
   })
 
   it('renders title with line-clamp-2 and font-semibold', () => {
@@ -79,6 +81,9 @@ describe('VideoCard', () => {
 
     expect(wrapper.find('[data-testid="video-card-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-card-empty-cover"]').exists()).toBe(true)
+    const emptyCover = wrapper.get('[data-testid="video-card-empty-cover"]')
+    expect(emptyCover.classes()).not.toContain('bg-slate-100')
+    expect(emptyCover.find('[name="i-lucide-film"]').exists()).toBe(true)
     expect(style).not.toContain('hsl(')
   })
 

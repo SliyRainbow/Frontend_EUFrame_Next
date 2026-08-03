@@ -35,14 +35,14 @@ const { t } = useI18n()
 <template>
   <nav
     data-testid="account-menu"
-    class="rounded-lg border border-slate-100 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
   >
     <button
       v-for="item in MENU_ITEMS"
       :key="item.key"
       type="button"
       :class="[
-        'flex h-11 w-full items-center justify-between rounded-md px-3 text-sm font-semibold transition',
+        'flex h-11 w-full items-center justify-between rounded-xl px-3 text-sm font-semibold transition',
         active === item.key
           ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
           : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'

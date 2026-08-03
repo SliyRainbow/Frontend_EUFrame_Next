@@ -2,7 +2,7 @@
  * HTTP 错误 → 反馈分发器（纯函数，便于单测）。
  *
  * 由 plugins/http-errors.client.ts 在 client boot 时注入依赖（feedback / authSession /
- * authDialog / i18n.t），这里只负责"按 code 走哪条分支、调哪个 toast"。
+ * auth page / i18n.t，只负责按 code 选择反馈分支。
  *
  * 抽出来的好处：
  * 1. plugin 只剩"接线"逻辑，分发规则单测时不必跑整个 Nuxt 启动流程；
@@ -22,13 +22,13 @@ export interface ErrorDispatchDeps {
   feedback: FeedbackLike
   isAuthenticated: { value: boolean }
   logout: () => void
-  openAuthDialog: (mode?: 'login' | 'register' | 'forgot-password') => void
+  goToAuthPage: (mode?: 'login' | 'register' | 'forgot-password') => unknown
   /** i18n.t —— 只用于查 fallback 文案 */
   t: (key: string) => string
 }
 
 export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): void {
-  const { feedback, isAuthenticated, logout, openAuthDialog, t } = deps
+  const { feedback, isAuthenticated, logout, goToAuthPage, t } = deps
 
   // 401：登录态过期 / 未登录请求受限。
   // 已登录态先清除 session（防止后续接口继续踩 401），再决定要不要弹 UI；
@@ -39,7 +39,7 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
       logout()
       if (!error.silent) {
         feedback.warning({ title: t('feedback.loginExpired') })
-        openAuthDialog('login')
+        void goToAuthPage('login')
       }
     } else if (!error.silent) {
       feedback.warning({ title: t('feedback.loginRequired') })

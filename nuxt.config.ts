@@ -1,11 +1,12 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { relative, resolve } from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
 
 const isProduction = process.env.NODE_ENV === 'production'
 const configuredBuildDir = process.env.EUFRAME_NUXT_BUILD_DIR || '.nuxt'
 const testsFromBuildDir = relative(resolve(configuredBuildDir), resolve('tests')).replaceAll('\\', '/')
 const configuredSiteUrl = process.env.NUXT_PUBLIC_SITE_URL
-  || (isProduction ? 'https://eqmemory.cn' : 'http://localhost:3000')
+  || (isProduction ? 'https://eqmemory.cn' : `http://localhost:${process.env.NUXT_PORT || '3000'}`)
 const configuredWsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
 const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
 
@@ -15,7 +16,10 @@ export default defineNuxtConfig({
   ignore: ['.euframe-cache/**'],
   devtools: { enabled: true },
   sourcemap: { client: false, server: false },
-  modules: ['@nuxt/ui', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
+  modules: ['@nuxtjs/color-mode', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
+  imports: {
+    dirs: ['composables/ui']
+  },
   css: ['~/assets/css/main.css'],
   app: {
     // 路由替换的运行时配置在 app.vue 里写在 <NuxtPage :transition> 上。
@@ -98,7 +102,7 @@ export default defineNuxtConfig({
   /**
    * Nitro proxy 设计：
    *
-   * 不能粗暴 `/api/**` 全代理——@nuxt/ui 自己也用 /api/_nuxt_icon 拉图标，会被误送到后端。
+   * 不能粗暴 `/api/**` 全代理，必须避免把前端内部请求误送到后端。
    * 所以这里**正面白名单**，只把后端真有的路径前缀代理出去。
    *
    * 后端顶层路径（来源：grep RequestMapping）：
@@ -196,9 +200,6 @@ export default defineNuxtConfig({
       if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
     }
   },
-  ui: {
-    fonts: false
-  },
   /**
    * Vite dev server 的 allowedHosts：开发期通过 nginx 反代用域名访问（nextdev.eqmemory.cn）
    * 时，Host 头不是 localhost，Vite 5 默认会以"DNS rebinding 防护"为由拒绝并提示
@@ -210,6 +211,14 @@ export default defineNuxtConfig({
    * 如果以后再加 dev 域名（比如 staging.eqmemory.cn 也连本地服务调试），追加进数组即可。
    */
   vite: {
+    plugins: [tailwindcss()],
+    vue: {
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag.startsWith('md-')
+        }
+      }
+    },
     server: {
       allowedHosts: ['nextdev.eqmemory.cn', 'localhost', '127.0.0.1']
     }

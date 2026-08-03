@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 import { useI18n, useRuntimeConfig } from '#imports'
 import CardList from '../../components/content/common/CardList.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
@@ -37,6 +38,10 @@ useSeo({
 })
 const activeHeroIndex = ref(0)
 let heroTimer: ReturnType<typeof setInterval> | null = null
+const heroSideGridRef = ref<HTMLElement | null>(null)
+const heroSideGridEntering = ref(false)
+let heroSideGridTargets: HTMLElement[] = []
+let heroSideGridRevealed = false
 const items = computed(() => feed.items.value.map(mapContentToVideoCard))
 
 const listItems = computed<ListItem[]>(() => {
@@ -77,6 +82,44 @@ function startHeroAutoplay() {
   }, 5000)
 }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+async function revealHeroSideGrid() {
+  if (heroSideGridRevealed || !heroItems.value.length) return
+  await nextTick()
+
+  const grid = heroSideGridRef.value
+  if (!grid) return
+
+  const cards = Array.from(grid.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
+  if (!cards.length) return
+
+  heroSideGridRevealed = true
+  heroSideGridTargets = cards
+  heroSideGridEntering.value = true
+
+  if (prefersReducedMotion()) {
+    heroSideGridEntering.value = false
+    return
+  }
+
+  gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
+    autoAlpha: 1,
+    y: 0,
+    duration: 0.42,
+    stagger: 0.035,
+    ease: 'power3.out',
+    onComplete: () => {
+      heroSideGridEntering.value = false
+      requestAnimationFrame(() => {
+        gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
+      })
+    }
+  })
+}
+
 watch(() => heroSlides.value.length, (length) => {
   if (activeHeroIndex.value >= length) {
     activeHeroIndex.value = 0
@@ -84,14 +127,23 @@ watch(() => heroSlides.value.length, (length) => {
   startHeroAutoplay()
 })
 
+watch(() => heroItems.value.length, () => {
+  void revealHeroSideGrid()
+}, { flush: 'post' })
+
 // useAsyncData 在 setup 阶段会自动初始化 feed（首次走 fetch、命中缓存则即时返回），
 // 这里只负责轮播 timer 的启动 / 停止。
 onMounted(() => {
   startHeroAutoplay()
+  void revealHeroSideGrid()
 })
 
 onBeforeUnmount(() => {
   stopHeroAutoplay()
+  if (heroSideGridTargets.length) {
+    gsap.killTweensOf(heroSideGridTargets)
+    gsap.set(heroSideGridTargets, { clearProps: 'opacity,transform,visibility' })
+  }
 })
 </script>
 
@@ -103,14 +155,14 @@ onBeforeUnmount(() => {
       <div
         v-if="activeHero"
         data-testid="video-hero-carousel"
-        class="group relative aspect-video min-h-56 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-800 lg:aspect-auto lg:h-full"
+        class="group relative aspect-video min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
         @mouseenter="stopHeroAutoplay"
         @mouseleave="startHeroAutoplay"
       >
         <img
           v-if="activeHero.coverUrl"
           data-testid="video-hero-cover"
-          class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
           :src="activeHero.coverUrl"
           :alt="activeHero.title"
         >
@@ -121,7 +173,7 @@ onBeforeUnmount(() => {
         >
           <UIcon name="i-lucide-film" class="size-10" />
         </div>
-        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-white">
+        <div data-testid="video-hero-overlay" class="video-hero-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 text-white">
           <div class="mb-2 flex items-center gap-2 text-xs text-white/80">
             <span class="font-semibold">{{ t('pages.video.sections.featured') }}</span>
             <span>{{ t('pages.video.sections.subtext') }}</span>
@@ -133,6 +185,7 @@ onBeforeUnmount(() => {
               :key="item.id"
               type="button"
               :data-testid="`video-hero-indicator-${index}`"
+              :data-active="index === activeHeroIndex ? 'true' : 'false'"
               class="h-1.5 rounded-full transition"
               :class="index === activeHeroIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'"
               :aria-label="item.title"
@@ -141,7 +194,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div data-testid="video-hero-side-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div
+        ref="heroSideGridRef"
+        data-testid="video-hero-side-grid"
+        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        :class="heroSideGridEntering ? 'video-hero-side-grid-entering' : ''"
+      >
         <VideoCard v-for="item in heroItems" :key="item.id" :data="item" />
       </div>
     </section>
@@ -150,7 +208,7 @@ onBeforeUnmount(() => {
          避免 Hero 凭空冒出来造成版面抖动 -->
     <template v-if="showSkeleton">
       <VideoHeroSkeleton />
-      <section data-testid="video-list-skeleton" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <section data-testid="video-list-skeleton" class="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <VideoCardSkeleton v-for="i in 12" :key="i" />
       </section>
     </template>
@@ -158,7 +216,7 @@ onBeforeUnmount(() => {
     <EmptyState v-else-if="showEmpty" />
 
     <section v-if="showContent" class="mt-4">
-      <CardList :items="listItems" variant="grid" animated>
+      <CardList :items="listItems" variant="grid" animated grid-gap-class="gap-5">
         <template #default="{ item }">
           <VideoCardSkeleton v-if="isSkeletonItem(item)" />
           <VideoCard v-else :data="item" />
@@ -174,3 +232,30 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.video-hero-overlay {
+  background-color: rgb(0 0 0 / 72%) !important;
+  color: #fff !important;
+}
+
+.video-hero-overlay :where(*) {
+  color: #fff !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"] {
+  background-color: rgb(255 255 255 / 50%) !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"]:hover {
+  background-color: rgb(255 255 255 / 80%) !important;
+}
+
+.video-hero-overlay [data-testid^="video-hero-indicator-"][data-active="true"] {
+  background-color: #fff !important;
+}
+
+.video-hero-side-grid-entering > * {
+  opacity: 0;
+}
+</style>

@@ -1,29 +1,518 @@
 @import "tailwindcss";
-@import "@nuxt/ui";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Existing utility classes are deliberately retained as structural vocabulary,
+   but every palette entry resolves to an MD3 semantic role. */
+@theme inline {
+  /* Keep literal utilities literal: overlays, media controls and avatars use
+     black/white as contrast colors rather than semantic surfaces. */
+  --color-white: #fff;
+  --color-black: #000;
+
+  --color-slate-50: var(--md-sys-color-surface);
+  --color-slate-100: var(--md-sys-color-surface-container-low);
+  --color-slate-200: var(--md-sys-color-surface-container);
+  --color-slate-300: var(--md-sys-color-surface-container-high);
+  --color-slate-400: var(--md-sys-color-on-surface-variant);
+  --color-slate-500: var(--md-sys-color-on-surface-variant);
+  --color-slate-600: var(--md-sys-color-on-surface-variant);
+  --color-slate-700: var(--md-sys-color-on-surface);
+  --color-slate-800: var(--md-sys-color-surface-container-highest);
+  --color-slate-900: var(--md-sys-color-on-surface);
+  --color-slate-950: var(--md-sys-color-on-surface);
+
+  --color-gray-50: var(--md-sys-color-surface);
+  --color-gray-100: var(--md-sys-color-surface-container-low);
+  --color-gray-200: var(--md-sys-color-surface-container);
+  --color-gray-300: var(--md-sys-color-surface-container-high);
+  --color-gray-400: var(--md-sys-color-on-surface-variant);
+  --color-gray-500: var(--md-sys-color-on-surface-variant);
+  --color-gray-600: var(--md-sys-color-on-surface-variant);
+  --color-gray-700: var(--md-sys-color-on-surface);
+  --color-gray-800: var(--md-sys-color-surface-container-highest);
+  --color-gray-900: var(--md-sys-color-on-surface);
+
+  --color-blue-50: var(--md-sys-color-primary-container);
+  --color-blue-100: var(--md-sys-color-primary-container);
+  --color-blue-200: var(--md-sys-color-primary-container);
+  --color-blue-300: var(--md-sys-color-primary);
+  --color-blue-400: var(--md-sys-color-primary);
+  --color-blue-500: var(--md-sys-color-primary);
+  --color-blue-600: var(--md-sys-color-primary);
+  --color-blue-700: var(--md-sys-color-primary);
+  --color-blue-800: var(--md-sys-color-on-primary-container);
+  --color-blue-900: var(--md-sys-color-on-primary-container);
+  --color-blue-950: var(--md-sys-color-on-primary-container);
+  --color-sky-50: var(--md-sys-color-primary-container);
+  --color-sky-100: var(--md-sys-color-primary-container);
+  --color-sky-400: var(--md-sys-color-primary);
+  --color-sky-500: var(--md-sys-color-primary);
+  --color-sky-600: var(--md-sys-color-primary);
+
+  --color-purple-50: var(--md-sys-color-secondary-container);
+  --color-purple-100: var(--md-sys-color-secondary-container);
+  --color-purple-200: var(--md-sys-color-secondary-container);
+  --color-purple-300: var(--md-sys-color-secondary);
+  --color-purple-400: var(--md-sys-color-secondary);
+  --color-purple-500: var(--md-sys-color-secondary);
+  --color-purple-600: var(--md-sys-color-secondary);
+  --color-purple-700: var(--md-sys-color-secondary);
+  --color-purple-800: var(--md-sys-color-on-secondary-container);
+  --color-purple-900: var(--md-sys-color-on-secondary-container);
+  --color-violet-500: var(--md-sys-color-secondary);
+  --color-violet-600: var(--md-sys-color-secondary);
+
+  --color-red-50: var(--md-sys-color-error-container);
+  --color-red-100: var(--md-sys-color-error-container);
+  --color-red-200: var(--md-sys-color-error-container);
+  --color-red-300: var(--md-sys-color-error);
+  --color-red-400: var(--md-sys-color-error);
+  --color-red-500: var(--md-sys-color-error);
+  --color-red-600: var(--md-sys-color-error);
+  --color-red-700: var(--md-sys-color-error);
+  --color-red-800: var(--md-sys-color-on-error-container);
+  --color-red-900: var(--md-sys-color-on-error-container);
+  --color-red-950: var(--md-sys-color-on-error-container);
+
+  --color-green-50: var(--md-custom-color-success-container);
+  --color-green-100: var(--md-custom-color-success-container);
+  --color-green-200: var(--md-custom-color-success-container);
+  --color-green-300: var(--md-custom-color-success);
+  --color-green-400: var(--md-custom-color-success);
+  --color-green-500: var(--md-custom-color-success);
+  --color-green-600: var(--md-custom-color-success);
+  --color-green-700: var(--md-custom-color-success);
+  --color-green-800: var(--md-custom-color-on-success-container);
+  --color-green-900: var(--md-custom-color-on-success-container);
+  --color-emerald-50: var(--md-custom-color-success-container);
+  --color-emerald-500: var(--md-custom-color-success);
+  --color-emerald-600: var(--md-custom-color-success);
+
+  --color-amber-50: var(--md-custom-color-warning-container);
+  --color-amber-100: var(--md-custom-color-warning-container);
+  --color-amber-200: var(--md-custom-color-warning-container);
+  --color-amber-300: var(--md-custom-color-warning);
+  --color-amber-400: var(--md-custom-color-warning);
+  --color-amber-500: var(--md-custom-color-warning);
+  --color-amber-600: var(--md-custom-color-warning);
+  --color-amber-700: var(--md-custom-color-warning);
+  --color-amber-800: var(--md-custom-color-on-warning-container);
+  --color-amber-900: var(--md-custom-color-on-warning-container);
+  --color-orange-50: var(--md-custom-color-warning-container);
+  --color-orange-100: var(--md-custom-color-warning-container);
+  --color-orange-400: var(--md-custom-color-warning);
+  --color-orange-500: var(--md-custom-color-warning);
+  --color-orange-600: var(--md-custom-color-warning);
+  --color-yellow-400: var(--md-custom-color-warning);
+  --color-yellow-500: var(--md-custom-color-warning);
+
+  --color-pink-50: var(--md-sys-color-tertiary-container);
+  --color-pink-100: var(--md-sys-color-tertiary-container);
+  --color-pink-400: var(--md-sys-color-tertiary);
+  --color-pink-500: var(--md-sys-color-tertiary);
+  --color-pink-600: var(--md-sys-color-tertiary);
+  --color-rose-50: var(--md-sys-color-tertiary-container);
+  --color-rose-400: var(--md-sys-color-tertiary);
+  --color-rose-500: var(--md-sys-color-tertiary);
+}
 
 :root {
   --ef-radius-1x: 0.5rem;
+  --ef-card-radius-xl: var(--md-sys-shape-extra-large);
+  --md-sys-color-primary: #4f378b;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #e9ddff;
+  --md-sys-color-on-primary-container: #22005d;
+  --md-sys-color-secondary: #625b71;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #e8def8;
+  --md-sys-color-on-secondary-container: #1d192b;
+  --md-sys-color-tertiary: #7d5260;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #ffd8e4;
+  --md-sys-color-on-tertiary-container: #31111d;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
+  --md-sys-color-surface: #fef7ff;
+  --md-sys-color-on-surface: #1d1b20;
+  --md-sys-color-on-surface-variant: #49454f;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f7f2fa;
+  --md-sys-color-surface-container: #f3edf7;
+  --md-sys-color-surface-container-high: #ece6f0;
+  --md-sys-color-surface-container-highest: #e6e0e9;
+  --md-sys-color-surface-dim: #ded8e1;
+  --md-sys-color-surface-bright: #fef7ff;
+  --md-sys-color-inverse-surface: #322f35;
+  --md-sys-color-inverse-on-surface: #f5eff7;
+  --md-sys-color-inverse-primary: #d0bcff;
+  --md-sys-color-scrim: #000000;
+  --md-custom-color-success: #356a3f;
+  --md-custom-color-on-success: #ffffff;
+  --md-custom-color-success-container: #b7f2bc;
+  --md-custom-color-on-success-container: #00210a;
+  --md-custom-color-warning: #765a00;
+  --md-custom-color-on-warning: #ffffff;
+  --md-custom-color-warning-container: #ffdf91;
+  --md-custom-color-on-warning-container: #251a00;
+  --md-sys-shape-small: 8px;
+  --md-sys-shape-medium: 12px;
+  --md-sys-shape-large: 16px;
+  --md-sys-shape-extra-large: 28px;
+  --md-sys-shape-full: 999px;
+  --md-motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dark {
+  --md-sys-color-primary: #d0bcff;
+  --md-sys-color-on-primary: #381e72;
+  --md-sys-color-primary-container: #4f378b;
+  --md-sys-color-on-primary-container: #eaddff;
+  --md-sys-color-secondary: #ccc2dc;
+  --md-sys-color-on-secondary: #332d41;
+  --md-sys-color-secondary-container: #4a4458;
+  --md-sys-color-on-secondary-container: #e8def8;
+  --md-sys-color-tertiary: #efb8c8;
+  --md-sys-color-on-tertiary: #492532;
+  --md-sys-color-tertiary-container: #633b48;
+  --md-sys-color-on-tertiary-container: #ffd8e4;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+  --md-sys-color-surface: #141218;
+  --md-sys-color-on-surface: #e6e0e9;
+  --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-surface-container-lowest: #0f0d13;
+  --md-sys-color-surface-container-low: #1d1b20;
+  --md-sys-color-surface-container: #211f26;
+  --md-sys-color-surface-container-high: #2b2930;
+  --md-sys-color-surface-container-highest: #36343b;
+  --md-sys-color-surface-dim: #141218;
+  --md-sys-color-surface-bright: #3b383e;
+  --md-sys-color-inverse-surface: #e6e0e9;
+  --md-sys-color-inverse-on-surface: #322f35;
+  --md-sys-color-inverse-primary: #6750a4;
+  --md-sys-color-scrim: #000000;
+  --md-custom-color-success: #9bd5a1;
+  --md-custom-color-on-success: #003914;
+  --md-custom-color-success-container: #1c5229;
+  --md-custom-color-on-success-container: #b7f2bc;
+  --md-custom-color-warning: #ebc249;
+  --md-custom-color-on-warning: #3e2e00;
+  --md-custom-color-warning-container: #594400;
+  --md-custom-color-on-warning-container: #ffdf91;
 }
 
 html {
   text-rendering: optimizeLegibility;
+  color-scheme: light;
 }
+.dark { color-scheme: dark; }
+
+/* Tailwind numeric palettes are ambiguous: the same slate token is used for
+   both foreground and container utilities. Split those roles explicitly when
+   the class-based dark theme is active. */
+.dark .dark\:bg-slate-950 { background-color: var(--md-sys-color-surface-container-lowest) !important; }
+.dark .dark\:bg-slate-900 { background-color: var(--md-sys-color-surface-container-low) !important; }
+.dark .dark\:bg-slate-800 { background-color: var(--md-sys-color-surface-container-high) !important; }
+.dark .dark\:bg-slate-700 { background-color: var(--md-sys-color-surface-container-highest) !important; }
+.dark .dark\:text-slate-100,
+.dark .dark\:text-slate-200 { color: var(--md-sys-color-on-surface) !important; }
+.dark .dark\:text-slate-300,
+.dark .dark\:text-slate-400,
+.dark .dark\:text-slate-500 { color: var(--md-sys-color-on-surface-variant) !important; }
+.dark .dark\:bg-blue-950,
+.dark .dark\:bg-blue-950\/40,
+.dark .dark\:bg-blue-950\/50,
+.dark .dark\:bg-blue-950\/60 { background-color: var(--md-sys-color-primary-container) !important; }
+.dark .dark\:text-blue-300,
+.dark .dark\:text-blue-400 { color: var(--md-sys-color-primary) !important; }
+.dark .dark\:bg-red-950\/40 { background-color: var(--md-sys-color-error-container) !important; }
+.dark .dark\:text-red-300 { color: var(--md-sys-color-error) !important; }
 
 body {
   margin: 0;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: "Roboto Flex", Roboto, "Noto Sans SC", system-ui, sans-serif;
+}
+
+/* Flat page surfaces: remove decorative borders everywhere. Focus-visible
+   indicators below remain available for keyboard users. */
+*, *::before, *::after {
+  border-width: 0 !important;
+  border-style: none !important;
+}
+
+:where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+:where(button, a):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+[data-testid="app-shell"] {
+  background: var(--md-sys-color-surface) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+[data-testid="app-frame"] { background: var(--md-sys-color-surface); }
+
+:where(input, textarea, select, dialog) {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+:where(input, textarea)::placeholder { color: var(--md-sys-color-on-surface-variant); }
+[data-testid="app-topbar"] {
+  height: 72px !important;
+  background: var(--md-sys-color-surface) !important;
+}
+[data-testid="app-sidebar"] {
+  background: var(--md-sys-color-surface-container-low) !important;
+}
+
+/* Explicit semantic surfaces for profile, resource-detail and account areas. */
+[data-testid="profile-hero"],
+[data-testid="user-home-content"],
+[data-testid="video-player-panel"],
+[data-testid="content-recommendation-list"],
+[data-testid="comment-panel"],
+[data-testid="author-compact-bar"],
+[data-testid="video-episode-scroller"],
+[data-testid="video-episode-list"],
+[data-testid="author-profile-card"],
+[data-testid="music-media-stage-skeleton"] {
+  background-color: var(--md-sys-color-surface-container-low) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+[data-testid="profile-hero-banner"] {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+[data-testid="user-home"] article,
+[data-testid="user-home"] li {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+[data-testid="user-menu-panel"] {
+  border-radius: 0.75rem !important;
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+[data-testid="user-menu-panel"] > div > div,
+[data-testid="user-menu-panel"] .bg-slate-100 {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+[data-testid="user-menu-panel"] button:hover,
+[data-testid="user-menu-trigger"]:hover {
+  background-color: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+[data-testid="user-menu-avatar"] {
+  background-color: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+}
+[data-testid="sidebar-logo"] {
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+[data-testid="sidebar-brand-name"] { color: var(--md-sys-color-primary) !important; }
+[data-testid="app-sidebar"] nav a,
+[data-testid="app-sidebar"] nav button {
+  min-height: 48px;
+  border-radius: var(--md-sys-shape-full) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+[data-testid="app-sidebar"] nav a:hover,
+[data-testid="app-sidebar"] nav button:hover { background: var(--md-sys-color-surface-container-high) !important; }
+[data-testid="app-sidebar"] nav a.router-link-active {
+  background-color: var(--md-sys-color-secondary-container) !important;
+  font-weight: 700;
+}
+[data-testid="app-sidebar"] nav button[data-active="true"],
+[data-testid="app-sidebar"] nav a.router-link-active:hover,
+[data-testid="app-sidebar"] nav button[data-active="true"]:hover {
+  background-color: var(--md-sys-color-secondary-container) !important;
+}
+
+[data-testid="article-action-rail"] button {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+[data-testid="article-action-rail"] button:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+  color: var(--md-sys-color-primary) !important;
+}
+[data-testid="article-action-rail"] button[data-active="true"],
+[data-testid="article-action-rail"] button[data-active="true"]:hover,
+[data-testid="article-action-rail"] button[aria-pressed="true"] {
+  background-color: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+[data-testid="article-action-rail"] button[data-action-key="download"] {
+  background-color: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-primary) !important;
+}
+[data-testid="article-action-rail"] button:disabled {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  opacity: .48;
+}
+[data-testid="app-content"] { scrollbar-color: var(--md-sys-color-primary) transparent; }
+[data-testid="app-footer"] {
+  background: var(--md-sys-color-surface) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+[data-testid="app-topbar"] button,
+[data-testid="home-channel-panel"] button {
+  border-radius: var(--md-sys-shape-full) !important;
+}
+[data-testid="upload-button"] {
+  background: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-primary) !important;
+}
+[data-testid="notification-badge"] { background: var(--md-sys-color-error) !important; }
+
+[data-testid="home-hero"] {
+  background: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+}
+[data-testid="home-hero-image"] { opacity: .18; mix-blend-mode: luminosity; }
+[data-testid="home-content-surface"] {
+  background: var(--md-sys-color-surface) !important;
+}
+[data-testid="home-channel-tabs"] button[aria-pressed="true"],
+[data-testid="home-channel-tabs"] .bg-blue-50 {
+  background: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+[data-testid="home-feed-card"] > *,
+[data-testid="video-card"] {
+  --feed-card-radius: var(--ef-card-radius-xl);
+  --feed-card-media-inset: 0px;
+  overflow: hidden;
+  padding: 0 !important;
+  border-radius: var(--feed-card-radius) !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+}
+.md3-card,
+[data-testid$="-card"],
+[data-testid$="-card-skeleton"],
+[data-testid="game-feature-showcase"],
+[data-testid="user-home-content"] {
+  --md3-card-radius: var(--ef-card-radius-xl);
+  --md3-card-inset: 0px;
+  border-radius: var(--md3-card-radius) !important;
+}
+[data-testid="reading-card"],
+[data-testid="literature-book-card"],
+[data-testid="user-result-card"],
+[data-testid="user-content-card"] {
+  --md3-card-inset: 12px;
+}
+[data-testid="reading-card"] { --md3-card-inset: 8px; }
+[data-testid="home-feed-card"] > * { --md3-card-inset: 0px; }
+[data-testid$="-card"] [data-testid*="cover"],
+[data-testid$="-card"] [data-testid*="thumb"],
+[data-testid$="-card"] [data-testid*="media"] {
+  border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
+}
+.md3-card-media {
+  border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
+}
+[data-testid="home-feed-card"] [data-testid="game-card"] {
+  --game-card-radius: var(--feed-card-radius);
+  --game-card-media-inset: var(--feed-card-media-inset);
+}
+[data-testid="home-feed-card"] [data-testid="video-card-content"],
+[data-testid="video-card"] [data-testid="video-card-content"],
+[data-testid="home-feed-card"] [data-testid="music-mini-card-content"] {
+  padding: 0 12px 12px;
+}
+/* The first visual region is the cover for feed card variants. Keep nested
+   avatars/badges untouched while balancing the cover against the outer shape. */
+[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]),
+[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]) img:not([class*="rounded-full"]) {
+  border-radius: max(0px, calc(var(--feed-card-radius) - var(--feed-card-media-inset))) !important;
+}
+.feed-stage-entering [data-testid="home-feed-card"] {
+  opacity: 0;
+}
+
+md-filled-button {
+  --md-filled-button-container-color: var(--md-sys-color-primary);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-primary);
+  --md-filled-button-container-shape: var(--md-sys-shape-full);
+}
+md-icon-button {
+  --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-icon-button-state-layer-shape: var(--md-sys-shape-full);
+}
+
+.md3-toast-region {
+  position: fixed;
+  z-index: 1000;
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  width: min(360px, calc(100vw - 32px));
+  gap: 8px;
+}
+.md3-toast {
+  border-radius: var(--md-sys-shape-small);
+  background: var(--md-sys-color-on-surface);
+  color: var(--md-sys-color-surface);
+  padding: 14px 16px;
+}
+.md3-toast__title { font-size: 14px; font-weight: 700; }
+.md3-toast__description { margin-top: 2px; font-size: 13px; opacity: .78; }
+
+.ef-shimmer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-high) !important;
+}
+.ef-shimmer::after {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 26%;
+  border-radius: inherit;
+  background-color: var(--md-sys-color-surface-bright);
+  content: "";
+  opacity: .58;
+  filter: blur(10px);
+  pointer-events: none;
+  transform: translateX(-180%);
+  animation: md3-skeleton-sweep 1.55s var(--md-motion-emphasized) infinite;
+}
+@keyframes md3-skeleton-sweep {
+  from { transform: translateX(-180%); }
+  to { transform: translateX(480%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ef-shimmer::after { animation: none; transform: translateX(-180%); }
+}
+
+@media (max-width: 599px) {
+  [data-testid="app-topbar"] { height: 64px !important; }
+  [data-testid="app-footer"] { display: none !important; }
 }
 
 #__nuxt {
   min-height: 100vh;
 }
 
-.page-enter-active {
-  transition: opacity 160ms ease-out, transform 160ms ease-out;
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 340ms cubic-bezier(0.4, 0, 0.2, 1), transform 340ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .page-enter-from {
-  opacity: 0.96;
-  transform: translateY(3px);
+  opacity: 0;
+  transform: translateY(5px);
 }
 
 .page-enter-to {
@@ -31,8 +520,9 @@ body {
   transform: translateY(0);
 }
 
-.page-leave-active {
-  transition: none;
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -64,25 +554,4 @@ body {
 .page-slide-back-leave-to {
   opacity: 0;
   transform: translateX(24px);
-}
-
-@keyframes ef-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.ef-shimmer {
-  background: linear-gradient(90deg,
-    rgb(241 245 249) 0%,
-    rgb(248 250 252) 50%,
-    rgb(241 245 249) 100%);
-  background-size: 200% 100%;
-  animation: ef-shimmer 1.6s ease-in-out infinite;
-}
-:where(.dark) .ef-shimmer {
-  background: linear-gradient(90deg,
-    rgb(30 41 59) 0%,
-    rgb(51 65 85) 50%,
-    rgb(30 41 59) 100%);
-  background-size: 200% 100%;
-  animation: ef-shimmer 1.6s ease-in-out infinite;
 }

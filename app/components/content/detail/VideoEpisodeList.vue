@@ -22,7 +22,7 @@ function toggleViewMode() {
 </script>
 
 <template>
-  <section data-testid="video-episode-list" class="rounded-xl border border-slate-100 bg-white p-5 shadow-md dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="video-episode-list" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-md dark:border-slate-800 dark:bg-slate-900">
     <div class="mb-4 flex items-center justify-between">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('video.detail.episodes.title') }} <span class="text-slate-400">({{ episodes.length }})</span></h2>
       <button

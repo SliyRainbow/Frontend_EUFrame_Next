@@ -18,7 +18,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/article-detail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import CommentThreadItem from './CommentThreadItem.vue'
 
@@ -52,7 +52,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { isAuthenticated, currentUser } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 
 const draft = ref('')
 const errorMessage = ref('')
@@ -75,14 +75,14 @@ const locatedTargetId = ref('')
 const lastTargetLoadRequestKey = ref('')
 
 function handleInputClick() {
-  if (creationAllowed.value && !isAuthenticated.value) openAuthDialog('login')
+  if (creationAllowed.value && !isAuthenticated.value) void goToAuthPage('login')
 }
 
 function submit() {
   if (!creationAllowed.value) return
   errorMessage.value = ''
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   const text = draft.value.trim()
@@ -94,7 +94,7 @@ function submit() {
 function startReply(rootCommentId: string) {
   if (!creationAllowed.value) return
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   // 切换：如果已经在回复同一个根评论 → 收起；否则切到新的根评论
@@ -116,7 +116,7 @@ function submitReply(rootCommentId: string, replyToUserId: string) {
 
 function handleLike(comment: ArticleCommentView) {
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   if (likingSet.value.has(comment.id)) return
@@ -231,7 +231,7 @@ onBeforeUnmount(teardownObserver)
 </script>
 
 <template>
-  <section data-testid="comment-panel" class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div class="mb-5 flex items-center justify-between">
       <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
         {{ t(`${prefix}.comments.title`) }}

@@ -9,7 +9,7 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
 <template>
   <div
     :class="[
-      'ef-shimmer mb-2 w-full break-inside-avoid rounded-md',
+      'ef-shimmer mb-2 w-full break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]',
       ratio === '4:5' ? 'aspect-[4/5]' : ratio === '1:1' ? 'aspect-square' : 'aspect-video'
     ]"
     aria-hidden="true"

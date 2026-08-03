@@ -15,7 +15,7 @@ const hasCover = computed(() => Boolean(cover.value && !coverFailed.value))
   <NuxtLink
     data-testid="music-feature-card"
     :to="`/music/${encodeURIComponent(data.id)}`"
-    class="group relative flex min-h-80 overflow-hidden rounded-3xl bg-slate-950 text-white shadow-lg outline-none ring-1 ring-slate-900/10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/10"
+    class="group relative flex min-h-80 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-950 text-white shadow-lg outline-none ring-1 ring-slate-900/10 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/10"
   >
     <img
       v-if="hasCover"
@@ -25,7 +25,7 @@ const hasCover = computed(() => Boolean(cover.value && !coverFailed.value))
       loading="lazy"
       @error="coverFailed = true"
     >
-    <div v-else class="absolute inset-0 grid place-items-center bg-slate-900 text-slate-600">
+    <div v-else class="absolute inset-0 grid place-items-center text-slate-600">
       <UIcon name="i-lucide-music-2" class="size-16" />
     </div>
     <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/10" />

@@ -37,6 +37,7 @@ export interface GameCardData {
   title: string
   summary: string
   author: string
+  avatarUrl?: string | null
   coverUrl?: string | null
   ratio: '16:9' | '1:1' | '4:5'
   thumbHue: number

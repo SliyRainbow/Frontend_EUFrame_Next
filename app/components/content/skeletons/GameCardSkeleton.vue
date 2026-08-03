@@ -8,7 +8,7 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
 
 <template>
   <article
-    class="mb-3 break-inside-avoid overflow-hidden rounded-lg bg-white ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800"
+    class="mb-3 break-inside-avoid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900"
     aria-hidden="true"
   >
     <div

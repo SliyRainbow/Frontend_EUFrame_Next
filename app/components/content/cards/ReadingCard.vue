@@ -19,7 +19,7 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 <template>
   <article
     data-testid="reading-card"
-    class="group flex flex-col gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-100 transition hover:ring-slate-200 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-slate-700"
+    class="group flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] bg-white p-2 ring-1 ring-slate-100 transition hover:ring-slate-200 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-slate-700"
   >
     <!-- 封面区：让图片本身说话——不在封面上叠任何文字/装饰。
          三层装饰仅做"书"的形态识别：

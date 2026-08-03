@@ -93,7 +93,7 @@ const {
       </div>
 
       <header v-if="hasTitle" class="space-y-2.5">
-        <h1 data-testid="video-detail-title" class="text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-50">
+        <h1 data-testid="video-detail-title" class="text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">
           {{ detail.title }}
         </h1>
         <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
@@ -138,7 +138,7 @@ const {
       />
       <VideoEpisodeScroller v-if="hasEpisodes" :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
 
-      <section v-if="hasDescription" class="rounded-xl border border-slate-100 bg-white p-5 text-base text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+      <section v-if="hasDescription" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
         <!-- 文章正文统一通过 ArticleRichText 的白名单清洗后渲染。 -->
         <ArticleRichText v-if="detail.description" :html="detail.description">
           <template #empty>
@@ -154,7 +154,7 @@ const {
       <section
         v-else-if="showSkeleton"
         data-testid="video-detail-description-skeleton"
-        class="space-y-2.5 rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        class="space-y-2.5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
         aria-hidden="true"
       >
         <div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
@@ -202,14 +202,14 @@ const {
       <div v-if="hasEpisodes" data-testid="desktop-episode-list" class="hidden lg:block">
         <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
       </div>
-      <section class="rounded-xl border border-slate-100 bg-white p-5 text-sm text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+      <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-sm text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
         <h2 class="mb-3 text-base font-bold text-slate-900 dark:text-slate-100">{{ t('video.detail.contentInfo') }}</h2>
         <div class="rounded-lg bg-emerald-50 px-3.5 py-2.5 font-semibold text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">
           {{ t('video.detail.resourceBanner') }}
         </div>
       </section>
       <ContentRecommendationList v-if="hasRecommendations || showSkeleton || recommendationsPending" class="hidden lg:block" :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
-      <section v-if="hasPromotion" data-testid="video-detail-promotion" class="relative min-h-56 overflow-hidden rounded-xl bg-slate-950 p-6 text-white shadow-md">
+      <section v-if="hasPromotion" data-testid="video-detail-promotion" class="relative min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-950 p-6 text-white shadow-md">
         <img class="absolute inset-0 h-full w-full object-cover opacity-70" :src="detail.promotionImageUrl" alt="">
         <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
         <div class="relative mt-20">

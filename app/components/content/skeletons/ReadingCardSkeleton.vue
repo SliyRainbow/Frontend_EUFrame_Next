@@ -9,7 +9,7 @@
 <template>
   <article
     data-testid="reading-card-skeleton"
-    class="flex flex-col gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800"
+    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] bg-white p-2 ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800"
     aria-hidden="true"
   >
     <div class="ef-shimmer relative aspect-[3/4] w-full overflow-hidden rounded-lg">

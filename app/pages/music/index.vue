@@ -58,6 +58,7 @@ useSeo({ title: () => t('seo.music.title'), description: () => t('seo.music.desc
         :loading="!allCompleteEmpty && randomLoading && !randomTracks.length"
         :empty="!allCompleteEmpty && randomLoaded && !randomTracks.length && !randomError"
         :error="!allCompleteEmpty && Boolean(randomError) && !randomTracks.length"
+        animated
       >
         <template #actions>
           <button type="button" data-testid="music-random-shuffle" class="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-60" :disabled="randomLoading" @click="shuffleRandom">
@@ -83,6 +84,7 @@ useSeo({ title: () => t('seo.music.title'), description: () => t('seo.music.desc
         :loading="!allCompleteEmpty && !popular.loaded.value && popular.pending.value"
         :empty="!allCompleteEmpty && popular.loaded.value && !popularTracks.length && !popular.error.value"
         :error="!allCompleteEmpty && Boolean(popular.error.value) && !popularTracks.length"
+        animated
       >
         <template #actions><NuxtLink data-testid="music-popular-more" to="/music/explore/popular" class="text-sm font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400 dark:hover:text-blue-300">{{ t('pages.music.viewAll') }}</NuxtLink></template>
         <template #error>{{ t('pages.music.shelves.popular.error') }}</template>
@@ -100,6 +102,7 @@ useSeo({ title: () => t('seo.music.title'), description: () => t('seo.music.desc
         :loading="!allCompleteEmpty && !latest.loaded.value && latest.pending.value"
         :empty="!allCompleteEmpty && latest.loaded.value && !latestTracks.length && !latest.error.value"
         :error="!allCompleteEmpty && Boolean(latest.error.value) && !latestTracks.length"
+        animated
       >
         <template #actions><NuxtLink data-testid="music-latest-more" to="/music/explore/latest" class="text-sm font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400 dark:hover:text-blue-300">{{ t('pages.music.viewAll') }}</NuxtLink></template>
         <template #error>{{ t('pages.music.shelves.latest.error') }}</template>

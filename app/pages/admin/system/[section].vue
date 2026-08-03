@@ -180,7 +180,7 @@ onMounted(() => {
       v-if="activeSection"
       :key="activeSection.key"
       data-testid="settings-section-panel"
-      class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
     >
       <header class="mb-4 border-b border-slate-100 pb-3 dark:border-slate-800">
         <h2 class="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">

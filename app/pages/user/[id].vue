@@ -16,7 +16,7 @@ import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
 import UserCardSkeleton from '../../components/content/skeletons/UserCardSkeleton.vue'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
@@ -35,7 +35,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { currentUser, isAuthenticated } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
+const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
@@ -159,7 +159,7 @@ function commentRoute(articleType: string, articleId: string | number, commentId
 async function onFollowToggle() {
   if (!profile.value) return
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   const before = profile.value.followed ?? false
@@ -185,7 +185,7 @@ function goAccount() {
 function onMessage() {
   if (!profile.value) return
   if (!isAuthenticated.value) {
-    openAuthDialog('login')
+    void goToAuthPage('login')
     return
   }
   void router.push({
@@ -226,7 +226,7 @@ function onMessage() {
                 class="inline-flex h-9 items-center gap-1.5 rounded-md border px-4 text-sm font-semibold transition disabled:cursor-not-allowed"
                 :class="profile.followed
                   ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                  : 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'"
+                  : 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200'"
                 @click="onFollowToggle"
               >
                 <UIcon :name="profile.followed ? 'i-lucide-user-check' : 'i-lucide-user-plus'" class="size-3.5" />
@@ -245,7 +245,7 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section data-testid="user-home-content" class="mt-5 rounded-lg border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"
@@ -305,7 +305,7 @@ function onMessage() {
               <article
                 v-for="r in (activeSlot.items.value as UserContentItem[])"
                 :key="r.id"
-                class="rounded-lg border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
               >
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ r.title }}</h3>
                 <p v-if="r.summary" class="mt-1.5 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">{{ r.summary }}</p>
@@ -317,7 +317,7 @@ function onMessage() {
               <li
                 v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
                 :key="c.id"
-                class="rounded-lg border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
               >
                 <component
                   :is="commentRoute(c.articleType, c.articleId, c.id) ? 'NuxtLink' : 'div'"
@@ -347,7 +347,7 @@ function onMessage() {
               >
                 <NuxtLink
                   :to="`/user/${u.id}`"
-                  class="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
+                  class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
                 >
                   <img
                     v-if="safeImageUrl(u.avatar)"

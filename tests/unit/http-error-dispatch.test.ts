@@ -33,15 +33,15 @@ function makeDeps(authed: boolean) {
   const { feedback, calls } = makeFeedback()
   const isAuthenticated = ref(authed)
   const logout = vi.fn(() => { isAuthenticated.value = false })
-  const openAuthDialog = vi.fn()
+  const goToAuthPage = vi.fn()
   const deps: ErrorDispatchDeps = {
     feedback,
     isAuthenticated,
     logout,
-    openAuthDialog,
+    goToAuthPage,
     t: (key: string) => `i18n:${key}`
   }
-  return { deps, calls, logout, openAuthDialog, isAuthenticated }
+  return { deps, calls, logout, goToAuthPage, isAuthenticated }
 }
 
 function err(code: number, message = '', mutate?: (e: ApiError) => void): ApiError {
@@ -52,31 +52,31 @@ function err(code: number, message = '', mutate?: (e: ApiError) => void): ApiErr
 
 describe('dispatchHttpError', () => {
   it('401 while authed: logout + warn loginExpired + open login dialog', () => {
-    const { deps, calls, logout, openAuthDialog, isAuthenticated } = makeDeps(true)
+    const { deps, calls, logout, goToAuthPage, isAuthenticated } = makeDeps(true)
     dispatchHttpError(err(401, 'token expired'), deps)
     expect(logout).toHaveBeenCalledTimes(1)
     expect(isAuthenticated.value).toBe(false)
-    expect(openAuthDialog).toHaveBeenCalledWith('login')
+    expect(goToAuthPage).toHaveBeenCalledWith('login')
     expect(calls).toEqual([
       { variant: 'warning', input: { title: 'i18n:feedback.loginExpired' } }
     ])
   })
 
   it('401 while guest: warn loginRequired without opening dialog', () => {
-    const { deps, calls, logout, openAuthDialog } = makeDeps(false)
+    const { deps, calls, logout, goToAuthPage } = makeDeps(false)
     dispatchHttpError(err(401, 'unauthenticated'), deps)
     expect(logout).not.toHaveBeenCalled()
-    expect(openAuthDialog).not.toHaveBeenCalled()
+    expect(goToAuthPage).not.toHaveBeenCalled()
     expect(calls).toEqual([
       { variant: 'warning', input: { title: 'i18n:feedback.loginRequired' } }
     ])
   })
 
   it('401 silent while authed: still logs out but skips toast / dialog', () => {
-    const { deps, calls, logout, openAuthDialog } = makeDeps(true)
+    const { deps, calls, logout, goToAuthPage } = makeDeps(true)
     dispatchHttpError(err(401, 'token expired', (e) => { e.silent = true }), deps)
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(openAuthDialog).not.toHaveBeenCalled()
+    expect(goToAuthPage).not.toHaveBeenCalled()
     expect(calls).toEqual([])
   })
 

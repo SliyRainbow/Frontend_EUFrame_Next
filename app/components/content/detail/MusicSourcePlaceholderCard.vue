@@ -13,7 +13,7 @@ watch(() => props.coverUrl, () => { coverFailed.value = false })
 </script>
 
 <template>
-  <section data-testid="music-source-placeholder" class="relative isolate min-h-[24rem] overflow-hidden rounded-xl shadow-lg shadow-slate-300/25 ring-1 ring-white/10 dark:shadow-black/25" :style="paletteStyle">
+  <section data-testid="music-source-placeholder" class="relative isolate min-h-[24rem] overflow-hidden rounded-[var(--md-sys-shape-extra-large)] shadow-lg shadow-slate-300/25 ring-1 ring-white/10 dark:shadow-black/25" :style="paletteStyle">
     <div class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_16%_18%,var(--music-accent-soft),transparent_34%),radial-gradient(circle_at_86%_80%,var(--music-accent-soft),transparent_38%),linear-gradient(135deg,var(--music-bg-start)_0%,var(--music-bg-middle)_52%,var(--music-bg-end)_100%)]" />
     <div class="grid min-h-[24rem] gap-7 px-6 py-8 sm:px-9 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-center lg:px-12">
       <div class="relative mx-auto grid w-full max-w-[17rem] place-items-center">

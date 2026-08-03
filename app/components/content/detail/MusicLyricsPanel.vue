@@ -84,10 +84,10 @@ onBeforeUnmount(() => { request += 1; if (manualTimer) clearTimeout(manualTimer)
   <section
     data-testid="music-lyrics-panel"
     class="overflow-hidden"
-    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'"
+    :class="variant === 'immersive' ? 'h-full text-white' : 'rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'"
   >
     <header v-if="variant === 'standalone'" class="flex min-h-14 items-center justify-between gap-3 px-5">
-      <h2 class="font-bold text-slate-900 dark:text-white">{{ t('music.lyrics.title') }}</h2>
+      <h2 class="font-bold text-slate-900">{{ t('music.lyrics.title') }}</h2>
       <button type="button" data-testid="music-lyrics-toggle" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400" :aria-expanded="open" aria-controls="music-lyrics-content" @click="open = !open">
         {{ open ? t('music.lyrics.collapse') : t('music.lyrics.expand') }}
         <UIcon name="i-lucide-chevron-down" class="transition-transform motion-reduce:transition-none" :class="open ? 'rotate-180' : ''" />

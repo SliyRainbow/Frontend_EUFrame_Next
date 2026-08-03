@@ -1,10 +1,9 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, useColorMode, useI18n, useState } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useRouter, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
 import { adminNavigationGroups } from '../../../app/config/admin-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
-import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const emojiPattern = /\p{Extended_Pictographic}/u
@@ -69,6 +68,22 @@ describe('AppSidebar', () => {
     expect(wrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('/configured-logo.png')
   })
 
+  it('uses linear icons for inactive entries and filled icons for the active route', () => {
+    setMockRoute({ path: '/video' })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false },
+      global
+    })
+
+    const homeIcon = wrapper.get('[data-nav-key="home"] [data-testid="sidebar-icon"]')
+    const videoIcon = wrapper.get('[data-nav-key="video"] [data-testid="sidebar-icon"]')
+
+    expect(homeIcon.attributes('data-icon-variant')).toBe('linear')
+    expect(homeIcon.attributes('name')).toBe('i-lucide-house-outline')
+    expect(videoIcon.attributes('data-icon-variant')).toBe('filled')
+    expect(videoIcon.attributes('name')).toBe('i-lucide-video-filled')
+  })
+
   it('hides labels and keeps accessible names when collapsed', () => {
     const wrapper = mount(AppSidebar, {
       props: {
@@ -80,7 +95,7 @@ describe('AppSidebar', () => {
     expect(wrapper.get('[data-testid="app-sidebar"]').attributes('data-collapsed')).toBe('true')
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-50', 'overflow-hidden', 'lg:overflow-visible']))
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-1', 'px-2']))
-    expect(wrapper.get('[data-testid="sidebar-logo"]').classes()).toContain('size-8')
+    expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('style')).toContain('display: none')
     expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['ml-0', 'size-7']))
     expect(wrapper.find('[data-testid="sidebar-brand-name"]').exists()).toBe(false)
     expect(wrapper.get('[data-nav-key="home"]').attributes('aria-label')).toBe('首页')
@@ -193,7 +208,6 @@ describe('AppSidebar', () => {
 describe('UserMenu', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    useAuthDialog().closeAuthDialog()
     useAuthSession().logout()
   })
 
@@ -207,13 +221,19 @@ describe('UserMenu', () => {
       global
     })
 
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    const trigger = wrapper.get('[data-testid="user-menu-trigger"]')
+    const arrow = trigger.get('[name="i-lucide-chevron-down"]')
+
+    expect(arrow.classes()).not.toContain('rotate-180')
+    await trigger.trigger('click')
+    expect(arrow.classes()).toContain('rotate-180')
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['bottom-16', 'left-3', 'z-[70]', 'w-60']))
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).not.toContain('left-full')
 
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await trigger.trigger('click')
+    expect(arrow.classes()).not.toContain('rotate-180')
     await wrapper.setProps({ collapsed: true })
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await trigger.trigger('click')
 
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-full', 'ml-2', 'z-[70]', 'w-60']))
   })
@@ -323,17 +343,15 @@ describe('UserMenu', () => {
       },
       global
     })
-    const authDialog = useAuthDialog()
+    const router = useRouter()
 
     expect(wrapper.get('[data-testid="user-menu-trigger"]').text()).toContain('登录 / 注册')
-    expect(authDialog.isAuthDialogOpen.value).toBe(false)
 
     await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
     expect(wrapper.find('[data-testid="user-menu-register"]').exists()).toBe(false)
     await wrapper.get('[data-testid="user-menu-login"]').trigger('click')
 
-    expect(authDialog.isAuthDialogOpen.value).toBe(true)
-    expect(authDialog.authDialogMode.value).toBe('login')
+    expect(router.push).toHaveBeenCalledWith({ path: '/auth/login' })
   })
 
   it('renders the signed-out account entry from i18n messages', async () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { gsap } from 'gsap'
 import { useI18n } from '#imports'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import type { ContentFeedItem } from '../../../features/content/model/content-feed'
@@ -20,10 +21,13 @@ const props = defineProps<{
   channel: HomeFeedChannel
   feed: ContentFeedHandle
   active: boolean
+  /** 换一换请求进行中：整块信息流短暂降透明度，作为获取阶段的视觉反馈 */
+  shuffling?: boolean
 }>()
 
 const { t } = useI18n()
 const masonryLayoutReady = ref(false)
+const feedEntering = ref(false)
 const masonryRef = ref<{ relayout: () => void } | null>(null)
 
 function isSkeletonItem(item: FeedItem): item is FeedSkeletonItem {
@@ -58,7 +62,34 @@ const showInitialError = computed(() => Boolean(props.feed.error.value) && items
 const showLoadMoreError = computed(() => Boolean(props.feed.error.value) && items.value.length > 0 && !props.feed.loadingMore.value)
 
 function handleMasonryLayoutReady() {
+  if (masonryLayoutReady.value) return
+  feedEntering.value = true
   masonryLayoutReady.value = true
+  void nextTick().then(() => {
+    const cards = document.querySelectorAll<HTMLElement>(
+      `[data-testid="home-feed-panel-${props.channel}"] [data-testid="home-feed-card"]`
+    )
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!cards.length || reduced) {
+      feedEntering.value = false
+      return
+    }
+    gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
+      autoAlpha: 1,
+      y: 0,
+      duration: 0.42,
+      stagger: 0.035,
+      ease: 'power3.out',
+      onComplete: () => {
+        // Remove the CSS guard first. Clearing GSAP's inline opacity before
+        // Vue removes that guard creates a one-frame return to opacity: 0.
+        feedEntering.value = false
+        requestAnimationFrame(() => {
+          gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
+        })
+      }
+    })
+  })
 }
 
 // v-show 隐藏期间 Masonry 宽度会变成 0。重新激活时显式调用其公开 relayout API，
@@ -89,12 +120,13 @@ async function requestMore() {
   <section
     :data-testid="`home-feed-panel-${channel}`"
     :data-channel="channel"
-    class="relative mt-6"
+    class="relative mt-6 transition-opacity duration-300"
+    :class="shuffling ? 'opacity-50' : 'opacity-100'"
   >
     <div
       v-if="showSkeleton"
       :data-testid="`home-card-waterfall-skeleton-${channel}`"
-      class="columns-2 gap-2 sm:columns-2 sm:gap-3 xl:columns-4"
+      class="columns-2 gap-4 sm:columns-2 sm:gap-4 xl:columns-4"
     >
       <HomeFeedCardSkeleton v-for="index in 12" :key="index" :index="index" />
     </div>
@@ -105,13 +137,13 @@ async function requestMore() {
       :data-testid="`home-card-waterfall-stage-${channel}`"
       :aria-hidden="masonryLayoutReady ? undefined : 'true'"
       :class="masonryLayoutReady
-        ? 'relative opacity-100'
+        ? ['relative opacity-100', feedEntering ? 'feed-stage-entering' : '']
         : 'pointer-events-none invisible absolute inset-x-0 top-0 opacity-0'"
     >
       <MasonryGrid
         ref="masonryRef"
         :items="masonryItems"
-        :gap="8"
+        :gap="16"
         :column-breakpoints="[
           { minWidth: 1280, columns: 4 },
           { minWidth: 0, columns: 2 }

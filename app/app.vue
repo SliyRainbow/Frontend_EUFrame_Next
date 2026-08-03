@@ -2,6 +2,7 @@
 import { takePendingScroll } from './utils/page-scroll-buffer'
 import { scrollMainToWithCalibration } from './utils/scroll-calibration'
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch } from 'vue'
+import { gsap } from 'gsap'
 import { useHead, useRoute } from '#imports'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 
@@ -110,15 +111,71 @@ function applyPendingScroll() {
   }
 }
 
+function prefersReducedPageMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function clearPageTransitionStyles(element: Element) {
+  requestAnimationFrame(() => {
+    gsap.set(element, { clearProps: 'opacity,transform,visibility' })
+  })
+}
+
+function preparePageLeave(element: Element) {
+  gsap.killTweensOf(element)
+  gsap.set(element, { autoAlpha: 1, y: 0 })
+}
+
+function animatePageLeave(element: Element, done: () => void) {
+  if (prefersReducedPageMotion()) {
+    done()
+    return
+  }
+
+  gsap.to(element, {
+    autoAlpha: 0,
+    y: -5,
+    duration: 0.34,
+    ease: 'power2.inOut',
+    onComplete: done
+  })
+}
+
+function preparePageEnter(element: Element) {
+  // Set the initial state before the browser paints the new route. Applying
+  // opacity in page:finish would briefly reveal the page and cause a flash.
+  gsap.killTweensOf(element)
+  gsap.set(element, { autoAlpha: 0, y: 5 })
+  applyPendingScroll()
+}
+
+function animatePageEnter(element: Element, done: () => void) {
+  const reduced = prefersReducedPageMotion()
+  gsap.to(element, {
+    autoAlpha: 1,
+    y: 0,
+    duration: reduced ? 0 : 0.34,
+    ease: 'power2.inOut',
+    onComplete: () => {
+      done()
+      clearPageTransitionStyles(element)
+    }
+  })
+}
+
 const pageTransition = {
   name: 'page',
   mode: 'out-in' as const,
-  onBeforeEnter: applyPendingScroll
+  css: false,
+  onBeforeLeave: preparePageLeave,
+  onLeave: animatePageLeave,
+  onBeforeEnter: preparePageEnter,
+  onEnter: animatePageEnter
 }
 </script>
 
 <template>
-  <NuxtLoadingIndicator color="#2563eb" :height="2" :duration="1600" :throttle="80" />
+  <NuxtLoadingIndicator color="var(--md-sys-color-primary)" :height="2" :duration="1600" :throttle="80" />
   <NuxtRouteAnnouncer />
   <NuxtLayout>
     <NuxtPage :transition="pageTransition" />

@@ -5,7 +5,7 @@ import { createEmptyVideoDetail, createVideoDetailPrototype } from '../../app/fe
 import { ApiError } from '../../app/services/http'
 
 const authState = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null) }
-const openAuthDialog = vi.fn()
+const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }), refresh: vi.fn(async () => {}) }
 const interactionMocks = {
@@ -14,7 +14,7 @@ const interactionMocks = {
 }
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
-vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
+vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/identity/api/follow-user', () => ({
@@ -108,7 +108,7 @@ describe('VideoDetailPage', () => {
     authState.isAuthenticated.value = false
     authState.currentUser.value = null
     authState.ensureWebSocketTicket.mockClear()
-    openAuthDialog.mockClear()
+    goToAuthPage.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
     siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }
@@ -137,7 +137,7 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="video-detail-back"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="video-detail-title"]').text()).toContain('入门级教学')
     expect(wrapper.get('[data-testid="video-detail-title"]').classes()).toEqual(
-      expect.arrayContaining(['text-[1.75rem]', 'font-extrabold'])
+      expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'dark:text-slate-100'])
     )
     expect(wrapper.get('[data-testid="video-detail-main"]').classes()).toContain('space-y-5')
     expect(wrapper.get('[data-testid="video-detail-sidebar"]').classes()).toContain('lg:pt-10')

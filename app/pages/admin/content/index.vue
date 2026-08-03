@@ -192,7 +192,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <button
         v-for="f in filters"
         :key="f.key"

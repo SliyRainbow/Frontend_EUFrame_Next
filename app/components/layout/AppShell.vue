@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { gsap } from 'gsap'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
-import AuthDialog from '../auth/AuthDialog.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
@@ -24,8 +24,44 @@ const props = defineProps<{
   admin?: boolean
 }>()
 
-const { isCollapsed, toggleSidebar } = useSidebarState()
+const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+const shellRef = ref<HTMLElement | null>(null)
+
+const SIDEBAR_EXPANDED_WIDTH = '16.5rem'
+const SIDEBAR_COLLAPSED_WIDTH = '5.25rem'
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+function animateSidebarGrid(collapsed: boolean) {
+  const shell = shellRef.value
+  if (!shell) return
+
+  gsap.killTweensOf(shell)
+
+  if (prefersReducedMotion()) {
+    gsap.set(shell, { '--sidebar-width': collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH })
+    return
+  }
+
+  gsap.to(shell, {
+    '--sidebar-width': collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+    duration: 0.34,
+    ease: 'power3.out',
+    overwrite: 'auto',
+    onComplete: () => undefined
+  })
+}
+
+function toggleDesktopSidebar() {
+  const nextCollapsed = !isCollapsed.value
+  isCollapsed.value = nextCollapsed
+  // Vue applies the new grid class on the next tick. Starting GSAP now lets it
+  // capture the current track width before the class target takes effect.
+  animateSidebarGrid(nextCollapsed)
+}
 
 /**
  * 功能模块开关 → 导航显隐。
@@ -63,6 +99,10 @@ onMounted(() => {
   void siteSettings.ensureLoaded()
 })
 
+onBeforeUnmount(() => {
+  if (shellRef.value) gsap.killTweensOf(shellRef.value)
+})
+
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
 }
@@ -74,12 +114,14 @@ function closeMobileSidebar() {
 
 <template>
   <div
+    ref="shellRef"
     data-testid="app-shell"
+    style="--sidebar-width: 16.5rem"
     :data-sidebar-collapsed="String(isCollapsed)"
     :class="[
       'relative h-screen overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100',
       'lg:grid',
-      isCollapsed ? 'lg:grid-cols-[5.25rem_minmax(0,1fr)]' : 'lg:grid-cols-[16.5rem_minmax(0,1fr)]'
+      'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]'
     ]"
   >
     <div data-testid="desktop-sidebar-region" class="relative z-50 hidden h-full min-h-0 lg:block">
@@ -87,7 +129,7 @@ function closeMobileSidebar() {
         :collapsed="isCollapsed"
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
-        @toggle-collapse="toggleSidebar"
+        @toggle-collapse="toggleDesktopSidebar"
       />
     </div>
     <div
@@ -119,6 +161,5 @@ function closeMobileSidebar() {
       </main>
       <AppFooter />
     </div>
-    <AuthDialog />
   </div>
 </template>

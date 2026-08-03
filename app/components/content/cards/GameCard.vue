@@ -7,9 +7,13 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 const props = defineProps<{ data: GameCardData }>()
 
 const coverFailed = ref(false)
+const avatarFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
+watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
 const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
 const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
+const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
+const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const visibleTags = computed(() => props.data.tags.slice(0, 2))
 const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
@@ -18,10 +22,10 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
 <template>
   <article
     data-testid="game-card"
-    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lg dark:bg-slate-900 dark:ring-slate-800"
+    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-white transition-colors dark:bg-slate-900"
   >
     <div
-      class="relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
+      class="game-card-media relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
     >
       <img
         v-if="hasCover"
@@ -39,7 +43,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         class="absolute right-2 top-2 rounded bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm"
       >{{ data.engine }}</span>
     </div>
-    <div class="flex flex-1 flex-col p-4">
+    <div class="flex flex-1 flex-col px-3 pb-3 pt-2.5">
       <h2
         data-testid="game-card-title"
         class="line-clamp-2 min-h-11 text-[15px] font-bold leading-snug text-slate-950 transition-colors group-hover:text-sky-700 dark:text-slate-100 dark:group-hover:text-sky-400"
@@ -56,7 +60,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         <span
           v-for="tag in visibleTags"
           :key="tag"
-          class="max-w-24 truncate rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-900"
+          class="max-w-24 truncate rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
         >{{ tag }}</span>
         <span
           v-if="remainingTags > 0"
@@ -65,9 +69,27 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
       </div>
       <div
         data-testid="game-card-meta"
-        class="mt-auto flex min-w-0 items-center gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-slate-800 dark:text-slate-500"
+        class="mt-auto flex min-w-0 items-center gap-2 pt-3 text-[11px] text-slate-400 dark:text-slate-500"
       >
-        <span class="min-w-0 truncate font-medium text-slate-600 dark:text-slate-400">{{ data.author }}</span>
+        <span class="inline-flex min-w-0 items-center gap-1.5">
+          <img
+            v-if="hasAvatar"
+            data-testid="game-card-avatar"
+            class="size-5 shrink-0 rounded-full object-cover"
+            :src="avatarUrl"
+            :alt="data.author"
+            loading="lazy"
+            @error="avatarFailed = true"
+          >
+          <span
+            v-else
+            data-testid="game-card-avatar-fallback"
+            class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+          >
+            <UIcon name="i-lucide-user" class="size-3" />
+          </span>
+          <span class="min-w-0 truncate font-medium text-slate-600 dark:text-slate-400">{{ data.author }}</span>
+        </span>
         <span class="shrink-0 text-slate-400 dark:text-slate-500">{{ data.ago }}</span>
         <span class="ml-auto inline-flex items-center gap-1">
           <UIcon name="i-lucide-eye" class="size-3" />
@@ -81,3 +103,16 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
     </div>
   </article>
 </template>
+
+<style scoped>
+[data-testid="game-card"] {
+  --game-card-radius: var(--md-sys-shape-extra-large);
+  --game-card-media-inset: 0px;
+}
+
+.game-card-media,
+.game-card-media > img,
+.game-card-media > :deep(*) {
+  border-radius: max(0px, calc(var(--game-card-radius) - var(--game-card-media-inset)));
+}
+</style>

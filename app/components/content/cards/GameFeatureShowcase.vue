@@ -39,13 +39,13 @@ function move(direction: -1 | 1) {
 </script>
 
 <template>
-  <section v-if="activeGame" data-testid="game-feature-showcase" class="overflow-hidden rounded-lg bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-[#18222f] dark:text-white dark:ring-white/10">
+  <section v-if="activeGame" data-testid="game-feature-showcase" class="md3-card overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-white text-slate-950 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-white/10">
     <div class="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(17rem,0.75fr)]">
-      <div class="relative aspect-video min-w-0 overflow-hidden bg-slate-100 dark:bg-slate-800">
+      <div data-testid="game-showcase-media" class="group relative h-64 min-w-0 overflow-hidden bg-slate-100 dark:bg-slate-800 sm:h-72 lg:h-[24rem]">
         <img
           v-if="activeHasCover"
           data-testid="game-showcase-cover"
-          class="absolute inset-0 h-full w-full object-cover"
+          class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           :src="activeCoverUrl"
           :alt="activeGame.title"
           loading="eager"
@@ -58,8 +58,15 @@ function move(direction: -1 | 1) {
         <button v-if="items.length > 1" type="button" data-testid="game-showcase-next" class="showcase-arrow right-3" :aria-label="t('pages.games.shelves.popular.next')" @click="move(1)">
           <UIcon name="i-lucide-chevron-right" class="size-5" />
         </button>
-        <div v-if="items.length > 1" class="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden="true">
-          <span v-for="(game, index) in items" :key="game.id" class="h-1.5 rounded-full transition-[width,background-color]" :class="index === activeIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/45'" />
+        <div data-testid="game-showcase-overlay" class="game-showcase-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 text-white">
+          <div class="mb-2 flex items-center gap-2 text-xs text-white/80">
+            <span class="font-semibold">{{ t('pages.games.shelves.popular.featuredLabel') }}</span>
+            <span>{{ activeGame.engine || activeGame.ago }}</span>
+          </div>
+          <h2 data-testid="game-showcase-overlay-title" class="line-clamp-2 text-lg font-bold leading-snug">{{ activeGame.title }}</h2>
+          <div v-if="items.length > 1" data-testid="game-showcase-pagination" class="game-showcase-pagination mt-3 flex gap-1.5" aria-hidden="true">
+            <span v-for="(game, index) in items" :key="game.id" data-testid="game-showcase-pagination-dot" class="game-showcase-pagination-dot h-1.5 rounded-full transition-[width,opacity]" :class="index === activeIndex ? 'is-active w-5' : 'is-inactive w-1.5'" />
+          </div>
         </div>
       </div>
 
@@ -103,5 +110,26 @@ function move(direction: -1 | 1) {
 </template>
 
 <style scoped>
+.game-showcase-overlay {
+  background-color: rgb(0 0 0 / 72%) !important;
+  color: #fff !important;
+}
+
+.game-showcase-overlay :where(*) {
+  color: #fff !important;
+}
+
+.game-showcase-pagination-dot {
+  background-color: #fff !important;
+}
+
+.game-showcase-pagination-dot.is-active {
+  opacity: 1;
+}
+
+.game-showcase-pagination-dot.is-inactive {
+  opacity: 0.45;
+}
+
 .showcase-arrow{position:absolute;top:50%;display:grid;height:2.5rem;width:2.5rem;transform:translateY(-50%);place-items:center;border-radius:9999px;background:rgb(15 23 42 / .72);color:white;backdrop-filter:blur(6px);transition:background-color .2s}.showcase-arrow:hover{background:rgb(15 23 42 / .92)}.showcase-arrow:focus-visible{outline:2px solid rgb(125 211 252);outline-offset:2px}
 </style>

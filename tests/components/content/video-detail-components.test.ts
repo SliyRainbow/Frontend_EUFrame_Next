@@ -52,14 +52,18 @@ describe('video detail visual density', () => {
     const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
 
     expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toEqual(
-      expect.arrayContaining(['rounded-xl', 'shadow-lg'])
+      expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'shadow-lg'])
     )
     // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
     expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')
     expect(wrapper.get('[data-testid="danmaku-input-bar"]').classes()).toEqual(
-      expect.arrayContaining(['px-5', 'py-4', 'text-sm'])
+      expect.arrayContaining(['px-5', 'py-4', 'text-sm', 'bg-white', 'dark:bg-slate-800'])
     )
+    expect(wrapper.get('[data-testid="danmaku-input"]').classes()).toEqual(
+      expect.arrayContaining(['danmaku-surface', 'bg-white', 'dark:bg-slate-950'])
+    )
+    expect(wrapper.get('[data-testid="danmaku-input"]').element.parentElement?.classList.contains('danmaku-surface')).toBe(true)
     expect(wrapper.get('[data-testid="danmaku-send-button"]').classes()).toEqual(
       expect.arrayContaining(['px-4', 'py-1.5'])
     )
@@ -113,6 +117,8 @@ describe('video detail visual density', () => {
 
     const countNode = wrapper.get('[data-testid="watching-count"]')
     expect(countNode.text()).toContain('7 人在看')
+    expect(countNode.get('[name]').attributes('name')).toBe('i-mdi-account-multiple')
+    expect(countNode.find('.animate-ping').exists()).toBe(false)
     // 弹幕数量另起一个独立的副标，避免再被误读为在看人数
     expect(wrapper.get('[data-testid="danmaku-count"]').text()).toContain('1')
   })
@@ -299,6 +305,24 @@ describe('video detail visual density', () => {
     expect(wrapper.get('[data-action-key="download"]').text()).toContain('下载')
   })
 
+  it('uses outline action icons by default and filled icons when active', async () => {
+    const wrapper = mount(ArticleActionRail, {
+      global,
+      props: { actions, activeKeys: [] }
+    })
+
+    expect(wrapper.get('[data-action-key="like"] [name]').attributes('name')).toBe('i-mdi-thumb-up-outline')
+    expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star-outline')
+    expect(wrapper.get('[data-action-key="comment"] [name]').attributes('name')).toBe('i-mdi-message-text-outline')
+    expect(wrapper.get('[data-action-key="share"] [name]').attributes('name')).toBe('i-mdi-share-variant-outline')
+    expect(wrapper.get('[data-action-key="download"] [name]').attributes('name')).toBe('i-mdi-download-outline')
+
+    await wrapper.setProps({ activeKeys: ['like', 'favorite'] })
+
+    expect(wrapper.get('[data-action-key="like"] [name]').attributes('name')).toBe('i-mdi-thumb-up')
+    expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star')
+  })
+
   it('does not emit disabled or busy actions and exposes toggle aria state', async () => {
     const wrapper = mount(ArticleActionRail, {
       global,
@@ -326,7 +350,7 @@ describe('video detail visual density', () => {
     const wrapper = mount(AuthorCompactBar, { global, props: { author } })
 
     expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toEqual(
-      expect.arrayContaining(['lg:hidden', 'rounded-xl', 'p-4'])
+      expect.arrayContaining(['lg:hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4'])
     )
     expect(wrapper.find('[data-testid="author-cover-image"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="author-compact-avatar"]').classes()).toContain('size-12')
@@ -389,7 +413,7 @@ describe('video detail visual density', () => {
     const wrapper = mount(VideoEpisodeScroller, { global, props: { episodes } })
 
     expect(wrapper.get('[data-testid="video-episode-scroller"]').classes()).toEqual(
-      expect.arrayContaining(['overflow-hidden', 'rounded-xl', 'p-4', 'lg:hidden'])
+      expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4', 'lg:hidden'])
     )
     expect(wrapper.get('[data-testid="video-episode-scroller-track"]').classes()).toContain('overflow-x-auto')
     expect(wrapper.get('[data-testid="video-episode-scroller-item"]').classes()).toEqual(
@@ -420,14 +444,14 @@ describe('video detail visual density', () => {
       }
     })
 
-    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-lg')
+    expect(authorCard.get('[data-testid="author-profile-card"]').classes()).toContain('rounded-[var(--md-sys-shape-extra-large)]')
     expect(authorCard.get('[data-testid="author-cover-image"]').classes()).toContain('h-full')
     expect(authorCard.get('[data-testid="author-avatar-image"]').classes()).toContain('size-24')
-    expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(episodes.get('[data-testid="video-episode-list"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-5']))
     expect(episodes.get('[data-testid="video-episode-item"]').classes()).toEqual(expect.arrayContaining(['py-2.5', 'text-sm']))
-    expect(recommendations.get('[data-testid="content-recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-5']))
+    expect(recommendations.get('[data-testid="content-recommendation-list"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-5']))
     expect(recommendations.get('[data-testid="recommendation-cover-image"]').classes()).toContain('object-cover')
-    expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-xl', 'p-6']))
+    expect(comments.get('[data-testid="comment-panel"]').classes()).toEqual(expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'p-6']))
     expect(comments.get('[data-testid="comment-avatar-image"]').classes()).toContain('size-11')
   })
 })
@@ -576,7 +600,9 @@ describe('video detail media fallbacks', () => {
     })
 
     expect(recommendations.find('[data-testid="recommendation-cover-image"]').exists()).toBe(false)
-    expect(recommendations.get('[data-testid="recommendation-cover-fallback"]').classes()).toContain('bg-slate-100')
+    const recommendationFallback = recommendations.get('[data-testid="recommendation-cover-fallback"]')
+    expect(recommendationFallback.classes()).not.toContain('bg-slate-100')
+    expect(recommendationFallback.find('[name="i-lucide-image-off"]').exists()).toBe(true)
     expect(comments.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
     expect(comments.get('[data-testid="comment-avatar-fallback"]').classes()).toContain('bg-slate-100')
   })

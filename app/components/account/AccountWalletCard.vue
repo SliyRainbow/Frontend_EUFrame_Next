@@ -31,7 +31,7 @@ const pointsDisplay = computed(() => props.profile?.points ?? 0)
 <template>
   <article
     data-testid="account-wallet-card"
-    class="rounded-lg border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
   >
     <h2 class="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">
       {{ t('account.wallet.summary.balance') }} / {{ t('account.wallet.summary.points') }}

@@ -89,7 +89,7 @@ export function useAuthSession() {
     authToken.value = null
     // 登录响应缺少 role 等扩展字段，再调一次 /me 把权威 profile 拉回来。
     // 失败/空响应只是不刷新，不会抹掉刚登录成功的 user。
-    void refreshUserFromServer()
+    await refreshUserFromServer()
     return session.user
   }
 
@@ -98,7 +98,7 @@ export function useAuthSession() {
     currentUser.value = session.user
     // authToken 仅承载短期 WS ticket；浏览器登录响应不再含长期 JWT。
     authToken.value = null
-    void refreshUserFromServer()
+    await refreshUserFromServer()
     return session.user
   }
 

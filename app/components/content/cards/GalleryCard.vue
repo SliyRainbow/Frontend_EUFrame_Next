@@ -45,7 +45,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
 <template>
   <article
     data-testid="gallery-card"
-    class="group relative mb-2 block w-full overflow-hidden rounded-md break-inside-avoid bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+    class="group relative mb-2 block w-full overflow-hidden rounded-[var(--md-sys-shape-extra-large)] break-inside-avoid bg-slate-100 dark:bg-slate-800"
     :style="{ aspectRatio: String(aspectRatio) }"
   >
     <img
@@ -67,14 +67,14 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
     <!-- hover 浮层：标题 + 作者（头像+名字，跟视频卡同款）+ 点赞/浏览。 -->
     <div
       data-testid="gallery-card-hover"
-      class="gallery-card__overlay pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2.5 text-white transition duration-200"
+      class="gallery-card__overlay pointer-events-none absolute inset-x-0 bottom-0 bg-black/70 px-3 py-2.5 text-white transition duration-200"
     >
-      <h3 class="line-clamp-1 text-sm font-bold leading-snug drop-shadow">{{ data.title }}</h3>
+      <h3 class="line-clamp-1 text-sm font-bold leading-snug">{{ data.title }}</h3>
       <div class="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
         <img
           v-if="hasAvatar"
           data-testid="gallery-card-avatar"
-          class="size-4 shrink-0 rounded-full object-cover ring-1 ring-white/40"
+          class="size-4 shrink-0 rounded-full object-cover"
           :src="avatarUrl"
           :alt="data.author"
           loading="lazy"
@@ -83,7 +83,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
         <span
           v-else
           data-testid="gallery-card-avatar-fallback"
-          class="grid size-4 shrink-0 place-items-center rounded-full bg-white/15 text-white/80 ring-1 ring-white/30"
+          class="grid size-4 shrink-0 place-items-center rounded-full bg-white/15 text-white/80"
         >
           <UIcon name="i-lucide-user" class="size-2.5" />
         </span>
@@ -102,6 +102,15 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value)
 </template>
 
 <style scoped>
+.gallery-card__overlay {
+  background-color: rgb(0 0 0 / 72%) !important;
+  color: #fff !important;
+}
+
+.gallery-card__overlay :where(*) {
+  color: #fff !important;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .gallery-card__zoom {
     display: inline-flex;

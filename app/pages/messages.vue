@@ -7,7 +7,7 @@ const {
   t,
   center,
   isAuthenticated,
-  openAuthDialog,
+  goToAuthPage,
   activeTab,
   draft,
   messageScroll,
@@ -35,7 +35,7 @@ const {
     <div
       v-if="!isAuthenticated"
       data-testid="messages-guest"
-      class="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
       <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>
@@ -43,7 +43,7 @@ const {
         data-testid="messages-guest-login"
         type="button"
         class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500"
-        @click="openAuthDialog('login')"
+        @click="goToAuthPage('login')"
       >
         {{ t('messages.guestLogin') }}
       </button>
@@ -196,7 +196,7 @@ const {
           v-if="activeConversation"
           ref="messageScroll"
           data-testid="messages-chat-scroll"
-          class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-slate-950/40"
+          class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4 dark:bg-slate-900"
         >
           <p v-if="center.activePending.value && activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.loading') }}
