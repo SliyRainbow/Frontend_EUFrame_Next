@@ -68,9 +68,9 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
       这里给固定 h-40 (160px)，约占卡片 35–40%，视觉密度更接近 /user/[id] 主页那种横幅，
       避免"banner 太矮"的违和感。
     -->
-    <div class="relative h-40 bg-slate-100 dark:bg-slate-800">
+    <div class="relative h-40 bg-slate-100 dark:bg-slate-900">
       <img v-if="author.coverUrl" data-testid="author-cover-image" class="h-full w-full object-cover" :src="safeUrl(author.coverUrl)" alt="">
-      <div v-else data-testid="author-cover-fallback" class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+      <div v-else data-testid="author-cover-fallback" class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
         <UIcon name="i-lucide-image-off" class="size-6" />
       </div>
     </div>

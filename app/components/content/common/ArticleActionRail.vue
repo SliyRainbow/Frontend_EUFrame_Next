@@ -16,7 +16,7 @@
  *   - 可选 active 状态从硬编码 (liked/collected) 改为基于 key 的 props.activeKeys 集合
  *     这样未来加新动作（投币、分享）的激活态也能复用
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleActionView } from '../../../features/content/api/article-detail'
 
@@ -98,6 +98,106 @@ function showSkeletonCount(action: ArticleActionView): boolean {
  */
 const burstingKeys = ref<Set<string>>(new Set())
 
+interface FallingIcon {
+  id: number
+  key: string
+  icon: string
+  x: number
+  y: number
+  vx: number
+  vy: number
+  forceX: number
+  forceY: number
+  rotation: number
+  angularVelocity: number
+  opacity: number
+  elapsed: number
+}
+
+const actionButtonRefs = new Map<string, HTMLButtonElement>()
+const fallingIcons = ref<FallingIcon[]>([])
+let nextFallingIconId = 0
+let fallingAnimationFrame: number | null = null
+let fallingLastTimestamp = 0
+
+function setActionButtonRef(key: string, element: unknown) {
+  if (typeof HTMLButtonElement !== 'undefined' && element instanceof HTMLButtonElement) {
+    actionButtonRefs.set(key, element)
+  } else {
+    actionButtonRefs.delete(key)
+  }
+}
+
+function fallingIconStyle(icon: FallingIcon) {
+  return {
+    transform: `translate3d(${icon.x}px, ${icon.y}px, 0) rotate(${icon.rotation}deg)`,
+    opacity: icon.opacity
+  }
+}
+
+function animateFallingIcons(timestamp: number) {
+  fallingAnimationFrame = null
+  if (!fallingIcons.value.length) return
+
+  const delta = fallingLastTimestamp ? Math.min((timestamp - fallingLastTimestamp) / 1000, 0.05) : 0
+  fallingLastTimestamp = timestamp
+  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+
+  for (const icon of fallingIcons.value) {
+    icon.vy += 980 * delta
+    icon.x += icon.vx * delta
+    icon.y += icon.vy * delta
+    icon.rotation += icon.angularVelocity * delta
+    icon.elapsed += delta
+    icon.opacity = Math.max(0, 1 - icon.elapsed / 0.9)
+  }
+
+  fallingIcons.value = fallingIcons.value.filter(icon => icon.elapsed < 0.95 && (viewportHeight <= 0 || icon.y < viewportHeight + 48))
+  if (fallingIcons.value.length && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    fallingAnimationFrame = window.requestAnimationFrame(animateFallingIcons)
+  }
+}
+
+function startFallingAnimation() {
+  if (
+    fallingAnimationFrame !== null
+    || typeof window === 'undefined'
+    || typeof window.requestAnimationFrame !== 'function'
+    || !fallingIcons.value.length
+  ) return
+  fallingLastTimestamp = 0
+  fallingAnimationFrame = window.requestAnimationFrame(animateFallingIcons)
+}
+
+function spawnFallingIcon(key: string) {
+  const icon = actionIconVariants[key]?.filled
+  const button = actionButtonRefs.get(key)
+  if (!icon || !button || typeof window === 'undefined') return
+
+  const rect = button.getBoundingClientRect()
+  const angle = Math.random() * Math.PI * 2
+  const force = 22 + Math.random() * 28
+  const forceX = Math.cos(angle) * force
+  const forceY = -72 + Math.sin(angle) * force * 0.45
+
+  fallingIcons.value = [...fallingIcons.value, {
+    id: nextFallingIconId++,
+    key,
+    icon,
+    x: rect.left + (rect.width - 24) / 2,
+    y: rect.top + (rect.height - 24) / 2,
+    vx: forceX,
+    vy: forceY,
+    forceX,
+    forceY,
+    rotation: 0,
+    angularVelocity: (Math.random() - 0.5) * 260,
+    opacity: 1,
+    elapsed: 0
+  }]
+  startFallingAnimation()
+}
+
 function handleClick(key: string) {
   if (isDisabled(key)) return
   burstingKeys.value = new Set([...burstingKeys.value, key])
@@ -111,9 +211,12 @@ function handleClick(key: string) {
 
 // 当 activeKeys 切到激活状态时，给该 key 也触发一次 burst（让"键盘/外部触发"的激活也有动画）
 watch(() => props.activeKeys, (next, prev) => {
-  if (!next) return
+  const nextSet = new Set(next ?? [])
   const prevSet = new Set(prev ?? [])
-  for (const k of next) {
+  for (const k of prevSet) {
+    if (!nextSet.has(k) && (k === 'like' || k === 'favorite')) spawnFallingIcon(k)
+  }
+  for (const k of nextSet) {
     if (!prevSet.has(k)) {
       handleClickBurst(k)
     }
@@ -128,6 +231,19 @@ function handleClickBurst(key: string) {
     burstingKeys.value = next
   }, 220)
 }
+
+onBeforeUnmount(() => {
+  if (
+    fallingAnimationFrame !== null
+    && typeof window !== 'undefined'
+    && typeof window.cancelAnimationFrame === 'function'
+  ) {
+    window.cancelAnimationFrame(fallingAnimationFrame)
+  }
+  fallingAnimationFrame = null
+  fallingIcons.value = []
+  actionButtonRefs.clear()
+})
 </script>
 
 <template>
@@ -156,6 +272,7 @@ function handleClickBurst(key: string) {
       class="contents lg:flex lg:flex-col lg:items-center lg:gap-1"
     >
       <button
+        :ref="element => setActionButtonRef(action.key, element)"
         :data-action-key="action.key"
         :data-active="isActive(action.key) ? 'true' : 'false'"
         :data-busy="isBusy(action.key) ? 'true' : 'false'"
@@ -220,4 +337,41 @@ function handleClickBurst(key: string) {
       >{{ action.count }}</span>
     </div>
   </div>
+  <Teleport to="body">
+    <span
+      v-for="falling in fallingIcons"
+      :key="falling.id"
+      data-testid="article-action-falling-icon"
+      :data-action-key="falling.key"
+      :data-force-x="falling.forceX"
+      :data-force-y="falling.forceY"
+      class="article-action-falling-icon"
+      :style="fallingIconStyle(falling)"
+      aria-hidden="true"
+    >
+      <UIcon :name="falling.icon" class="size-6" />
+    </span>
+  </Teleport>
 </template>
+
+<style scoped>
+.article-action-falling-icon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  pointer-events: none;
+  color: var(--md-sys-color-primary);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-action-falling-icon {
+    display: none;
+  }
+}
+</style>

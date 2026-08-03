@@ -323,6 +323,30 @@ describe('video detail visual density', () => {
     expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star')
   })
 
+  it('drops filled like and favorite icon copies when toggles are deactivated', async () => {
+    const wrapper = mount(ArticleActionRail, {
+      attachTo: document.body,
+      global,
+      props: { actions, activeKeys: ['like', 'favorite'] }
+    })
+
+    await wrapper.setProps({ activeKeys: [] })
+
+    const falling = Array.from(document.body.querySelectorAll<HTMLElement>('[data-testid="article-action-falling-icon"]'))
+    expect(falling).toHaveLength(2)
+    expect(falling.map(icon => icon.dataset.actionKey)).toEqual(expect.arrayContaining(['like', 'favorite']))
+    for (const icon of falling) {
+      expect(Number.isFinite(Number(icon.dataset.forceX))).toBe(true)
+      expect(Number.isFinite(Number(icon.dataset.forceY))).toBe(true)
+    }
+    const byAction = new Map(falling.map(icon => [icon.dataset.actionKey, icon]))
+    expect(byAction.get('like')?.querySelector('[name]')?.getAttribute('name')).toBe('i-mdi-thumb-up')
+    expect(byAction.get('favorite')?.querySelector('[name]')?.getAttribute('name')).toBe('i-mdi-star')
+
+    wrapper.unmount()
+    expect(document.body.querySelectorAll('[data-testid="article-action-falling-icon"]')).toHaveLength(0)
+  })
+
   it('does not emit disabled or busy actions and exposes toggle aria state', async () => {
     const wrapper = mount(ArticleActionRail, {
       global,
@@ -533,7 +557,9 @@ describe('video detail media fallbacks', () => {
     // 而是显示 video-player-skeleton（动效灰底），效果上等同——这里只断言原 poster 不在场即可。
     expect(player.find('[data-testid="video-player-skeleton"]').exists()).toBe(true)
     expect(author.find('[data-testid="author-cover-image"]').exists()).toBe(false)
-    expect(author.get('[data-testid="author-cover-fallback"]').classes()).toContain('bg-slate-100')
+    expect(author.get('[data-testid="author-cover-fallback"]').classes()).toEqual(
+      expect.arrayContaining(['bg-slate-100', 'dark:bg-slate-900'])
+    )
     expect(author.find('[data-testid="author-avatar-image"]').exists()).toBe(false)
     // 头像 fallback 在 cover 渐变带之上，沿用 ring + bg-white 的"圆头像"语义，不再是灰底；
     // 断言改成校验它存在且带了 ring，避免与封面 fallback 的灰底混淆。
