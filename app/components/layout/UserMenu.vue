@@ -223,7 +223,12 @@ async function signOut() {
         </span>
       </Transition>
       <Transition name="user-detail">
-        <UIcon v-if="!collapsed" name="i-lucide-chevron-down" class="size-4 text-slate-400" />
+        <UIcon
+          v-if="!collapsed"
+          name="i-lucide-chevron-down"
+          class="size-4 text-slate-400 transition-transform motion-reduce:transition-none"
+          :class="open ? 'rotate-180' : ''"
+        />
       </Transition>
     </button>
   </div>

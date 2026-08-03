@@ -221,13 +221,19 @@ describe('UserMenu', () => {
       global
     })
 
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    const trigger = wrapper.get('[data-testid="user-menu-trigger"]')
+    const arrow = trigger.get('[name="i-lucide-chevron-down"]')
+
+    expect(arrow.classes()).not.toContain('rotate-180')
+    await trigger.trigger('click')
+    expect(arrow.classes()).toContain('rotate-180')
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['bottom-16', 'left-3', 'z-[70]', 'w-60']))
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).not.toContain('left-full')
 
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await trigger.trigger('click')
+    expect(arrow.classes()).not.toContain('rotate-180')
     await wrapper.setProps({ collapsed: true })
-    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+    await trigger.trigger('click')
 
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-full', 'ml-2', 'z-[70]', 'w-60']))
   })
