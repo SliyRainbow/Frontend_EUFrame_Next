@@ -134,16 +134,13 @@ function changeTheme(value: ThemeMode) {
       <div
         v-show="!collapsed"
         data-testid="sidebar-logo"
-        :style="{ width: collapsed ? '2rem' : '8rem' }"
-        :class="[
-          'flex shrink-0 items-center overflow-hidden',
-          collapsed ? 'size-8' : 'size-9'
-        ]"
+        style="width: 8rem"
+        class="flex size-9 shrink-0 items-center overflow-hidden"
       >
         <img
           :src="brandLogo"
           :alt="brandName"
-          :class="collapsed ? 'h-full w-auto max-w-none object-cover object-left' : 'size-full object-contain object-left'"
+          class="size-full object-contain object-left"
           @error="($event.currentTarget as HTMLImageElement).src = '/logo.png'"
         >
       </div>
