@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
           :class="[
             'shrink-0 snap-start rounded-md px-3 py-1.5 text-xs font-semibold transition',
             activeGenre === null
-              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-slate-100'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
           ]"
           @click="selectGenre(null)"
@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
           :class="[
             'shrink-0 snap-start rounded-md px-3 py-1.5 text-xs font-semibold transition',
             activeGenre === g
-              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-slate-100'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
           ]"
           @click="selectGenre(g)"

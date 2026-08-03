@@ -29,4 +29,16 @@ describe('HomeFeedCardSkeleton', () => {
     const root = wrapper.get('[data-testid="home-feed-card-skeleton"]')
     expect(root.classes()).toEqual(expect.arrayContaining(['mb-3', 'break-inside-avoid']))
   })
+
+  it('uses content-free rectangular placeholders for every homepage variant', () => {
+    for (const index of [0, 1, 2]) {
+      const wrapper = mount(HomeFeedCardSkeleton, { props: { index }, global })
+      const placeholders = wrapper.findAll('.ef-shimmer')
+
+      expect(placeholders.length).toBeGreaterThan(0)
+      expect(placeholders.every(item => item.classes().includes('rounded-[var(--md-sys-shape-extra-large)]'))).toBe(true)
+      expect(wrapper.find('.rounded-full').exists()).toBe(false)
+      wrapper.unmount()
+    }
+  })
 })

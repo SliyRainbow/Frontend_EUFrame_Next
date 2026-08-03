@@ -13,7 +13,7 @@
 <template>
   <section data-testid="video-hero-skeleton" class="mt-3 grid gap-3 lg:grid-cols-[1.15fr_1.85fr]" aria-hidden="true">
     <!-- 左侧大轮播占位 -->
-    <div class="ef-shimmer relative aspect-video min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] lg:aspect-auto lg:h-full">
+    <div class="ef-shimmer relative aspect-video min-h-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] lg:aspect-auto lg:h-full">
       <!-- 底部暗带 + 标题占位 + 指示点：贴合 Hero 真实结构 -->
       <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-slate-950/50 to-transparent p-4">
         <div class="mt-auto flex h-full flex-col justify-end gap-2">

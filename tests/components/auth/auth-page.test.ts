@@ -45,6 +45,15 @@ describe('AuthPage', () => {
     expect(forgot.find('[data-testid="auth-link-forgot-password"]').exists()).toBe(false)
   })
 
+  it.each(['login', 'register', 'forgot-password'] as const)('keeps %s inputs on their unified field shell', (mode) => {
+    const wrapper = mount(AuthPage, { props: { mode }, global })
+
+    for (const input of wrapper.findAll('input')) {
+      expect(input.classes()).toContain('auth-field-input')
+      expect(input.element.parentElement?.classList.contains('auth-field-shell')).toBe(true)
+    }
+  })
+
   it('keeps auth copy translated when switching locale', async () => {
     const i18n = useI18n()
     const wrapper = mount(AuthPage, { props: { mode: 'login' }, global })

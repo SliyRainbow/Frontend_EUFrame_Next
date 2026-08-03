@@ -52,10 +52,10 @@ function move(direction: -1 | 1) {
           @error="markCoverFailed(activeGame)"
         >
         <ContentCoverPlaceholder v-else kind="game" :title="activeGame.title" />
-        <button v-if="items.length > 1" type="button" data-testid="game-showcase-previous" class="showcase-arrow left-3" :aria-label="t('pages.games.shelves.popular.previous')" @click="move(-1)">
+        <button v-if="items.length > 1" type="button" data-testid="game-showcase-previous" class="showcase-arrow left-3 pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100" :aria-label="t('pages.games.shelves.popular.previous')" @click="move(-1)">
           <UIcon name="i-lucide-chevron-left" class="size-5" />
         </button>
-        <button v-if="items.length > 1" type="button" data-testid="game-showcase-next" class="showcase-arrow right-3" :aria-label="t('pages.games.shelves.popular.next')" @click="move(1)">
+        <button v-if="items.length > 1" type="button" data-testid="game-showcase-next" class="showcase-arrow right-3 pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100" :aria-label="t('pages.games.shelves.popular.next')" @click="move(1)">
           <UIcon name="i-lucide-chevron-right" class="size-5" />
         </button>
         <div data-testid="game-showcase-overlay" class="game-showcase-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 text-white">
@@ -131,5 +131,5 @@ function move(direction: -1 | 1) {
   opacity: 0.45;
 }
 
-.showcase-arrow{position:absolute;top:50%;display:grid;height:2.5rem;width:2.5rem;transform:translateY(-50%);place-items:center;border-radius:9999px;background:rgb(15 23 42 / .72);color:white;backdrop-filter:blur(6px);transition:background-color .2s}.showcase-arrow:hover{background:rgb(15 23 42 / .92)}.showcase-arrow:focus-visible{outline:2px solid rgb(125 211 252);outline-offset:2px}
+.showcase-arrow{position:absolute;top:50%;display:grid;height:2.5rem;width:2.5rem;transform:translateY(-50%);place-items:center;border-radius:9999px;background:rgb(15 23 42 / .72);color:white;backdrop-filter:blur(6px);transition:opacity .2s,background-color .2s,color .2s}.showcase-arrow:hover{background:rgb(15 23 42 / .92)}.showcase-arrow:focus-visible{outline:2px solid rgb(125 211 252);outline-offset:2px}
 </style>

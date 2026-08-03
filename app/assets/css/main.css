@@ -264,6 +264,19 @@ body {
   color: var(--md-sys-color-on-surface);
 }
 :where(input, textarea)::placeholder { color: var(--md-sys-color-on-surface-variant); }
+
+/* Auth fields are single visual controls: the input stays transparent so its
+   icon and trailing action share the shell background, including autofill. */
+.auth-field-shell { --auth-field-background: var(--md-sys-color-surface); }
+.auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
+.dark .auth-field-shell { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
+.dark .auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-low); }
+.auth-field-shell > .auth-field-input { background-color: transparent; }
+.auth-field-shell > .auth-field-input:is(:-webkit-autofill, :autofill) {
+  box-shadow: 0 0 0 1000px var(--auth-field-background) inset;
+  caret-color: var(--md-sys-color-on-surface);
+  -webkit-text-fill-color: var(--md-sys-color-on-surface);
+}
 [data-testid="app-topbar"] {
   height: 72px !important;
   background: var(--md-sys-color-surface) !important;
@@ -370,6 +383,18 @@ body {
 [data-testid="upload-button"] {
   background: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-on-primary) !important;
+}
+/* The upload action is icon-only while the label is hidden on phone widths.
+   Material's text-button defaults leave a 24px trailing inset for a leading
+   icon, which shifts the icon left when there is no visible label. */
+@media (max-width: 767px) {
+  [data-testid="upload-button"] {
+    --md-filled-button-leading-space: 16px;
+    --md-filled-button-trailing-space: 16px;
+    --md-filled-button-with-leading-icon-leading-space: 16px;
+    --md-filled-button-with-leading-icon-trailing-space: 16px;
+    gap: 0 !important;
+  }
 }
 [data-testid="notification-badge"] { background: var(--md-sys-color-error) !important; }
 

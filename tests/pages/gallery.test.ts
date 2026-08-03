@@ -45,6 +45,11 @@ describe('GalleryPage', () => {
   it('renders genre controls and the current masonry gallery cards', () => {
     const wrapper = mount(GalleryPage, { global })
     expect(wrapper.find('[data-testid="gallery-genre-bar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="gallery-genre-bar"] button').classes()).toEqual(expect.arrayContaining([
+      'bg-slate-900',
+      'dark:bg-slate-700',
+      'dark:text-slate-100'
+    ]))
     expect(wrapper.find('[data-testid="gallery-masonry"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="gallery-card"]')).toHaveLength(8)
     expect(wrapper.findAll('[data-testid="gallery-masonry-item"]')).toHaveLength(8)

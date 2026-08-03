@@ -80,7 +80,7 @@ describe('VideoPage', () => {
     expect(hero.text()).toContain('精选推荐')
     const carousel = hero.get('[data-testid="video-hero-carousel"]')
     const cover = hero.get('[data-testid="video-hero-cover"]')
-    expect(carousel.classes()).toEqual(expect.arrayContaining(['min-h-56', 'lg:h-full']))
+    expect(carousel.classes()).toEqual(expect.arrayContaining(['aspect-video', 'min-h-0', 'lg:h-full']))
     expect(cover.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'h-full', 'w-full', 'object-cover']))
     expect(hero.get('[data-testid="video-hero-side-grid"]').classes()).toEqual(
       expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3'])
