@@ -202,7 +202,7 @@ onMounted(() => {
         :class="[
           'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
           tab.key === activeTab
-            ? 'bg-blue-600 text-white'
+            ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
             : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300'
         ]"
         @click="gotoTab(tab.key)"
