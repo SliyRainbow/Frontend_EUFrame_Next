@@ -54,7 +54,7 @@ watch(() => props.data.avatarUrl, () => {
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-white tabular-nums"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2">
+    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3">
       <h3
         data-testid="video-card-title"
         class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"

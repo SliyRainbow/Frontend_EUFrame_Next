@@ -27,6 +27,7 @@ describe('VideoCard', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
     const thumb = wrapper.get('[data-testid="video-card-thumb"]')
     expect(thumb.classes()).toContain('aspect-video')
+    expect(wrapper.get('[data-testid="video-card-content"]').classes()).toEqual(expect.arrayContaining(['px-4', 'pb-4', 'pt-3']))
     expect(wrapper.get('[data-testid="video-card-duration"]').text()).toBe('08:42')
     expect(thumb.find('[data-testid="video-card-stats"]').exists()).toBe(false)
     const stats = wrapper.get('[data-testid="video-card-stats"]')
