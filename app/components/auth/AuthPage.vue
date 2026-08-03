@@ -111,6 +111,9 @@ function startQqLogin() {
         <NuxtLink v-if="mode === 'forgot-password' && registrationAllowed" data-testid="auth-link-register" :to="authPageLink('register')" class="font-semibold text-blue-600 hover:text-blue-500">
           {{ t('auth.switches.register') }}
         </NuxtLink>
+        <NuxtLink v-if="mode !== 'forgot-password'" data-testid="auth-link-forgot-password" :to="authPageLink('forgot-password')" class="font-semibold text-slate-400 hover:text-blue-500 dark:text-slate-500 dark:hover:text-blue-300">
+          {{ t('auth.login.forgotPassword') }}
+        </NuxtLink>
       </nav>
 
     </section>

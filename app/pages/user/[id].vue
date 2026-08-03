@@ -23,7 +23,7 @@ import { useFollow } from '../../composables/user/useFollow'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import type { UserContentItem } from '../../features/content/api/user-content'
 
@@ -332,7 +332,7 @@ function onMessage() {
                   </div>
                   <img
                     v-if="c.articleCover"
-                    :src="safeUrl(c.articleCover)"
+                    :src="safeImageUrl(c.articleCover)"
                     :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"
                   >

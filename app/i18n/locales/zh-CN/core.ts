@@ -50,7 +50,7 @@ export default {
       },
       forgotPassword: {
         title: '找回密码',
-        subtitle: '密码找回功能尚未开放，请联系站点管理员'
+        subtitle: '输入邮箱，我们会发送重置邮件'
       }
     },
     login: {
@@ -75,8 +75,7 @@ export default {
       emailPlaceholder: '请输入邮箱',
       submit: '发送重置邮件',
       submitting: '发送中...',
-      delivered: '重置邮件已发送',
-      unavailable: '密码找回功能尚未开放，请联系站点管理员。'
+      delivered: '重置邮件已发送'
     },
     switches: {
       login: '返回登录',

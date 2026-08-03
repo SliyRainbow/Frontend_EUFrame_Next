@@ -31,7 +31,7 @@ describe('AuthPage', () => {
     expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
     expect(wrapper.find('[data-testid="auth-dialog-viewport"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="auth-link-register"]').attributes('href')).toBe('/auth/register')
-    expect(wrapper.find('[data-testid="auth-link-forgot-password"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="auth-link-forgot-password"]').attributes('href')).toBe('/auth/forgot-password')
   })
 
   it('renders register and forgot-password as separate route modes', () => {
