@@ -14,7 +14,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <section data-testid="video-episode-scroller" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+  <section data-testid="video-episode-scroller" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
     <div class="mb-3 flex items-center justify-between">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('video.detail.episodes.title') }} <span class="text-slate-400">({{ episodes.length }})</span></h2>
       <button type="button" class="text-xs font-medium text-blue-500">{{ t('video.detail.episodes.seeAll') }}</button>

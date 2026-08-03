@@ -95,7 +95,7 @@ function move(direction: -1 | 1) {
               type="button"
               data-testid="game-showcase-thumbnail"
               class="relative aspect-video overflow-hidden rounded border-2 bg-slate-100 transition dark:bg-slate-800"
-              :class="index === activeIndex ? 'border-sky-500 shadow-sm' : 'border-slate-200 opacity-70 hover:opacity-100 dark:border-transparent'"
+              :class="index === activeIndex ? 'border-sky-500' : 'border-slate-200 opacity-70 hover:opacity-100 dark:border-transparent'"
               :aria-label="t('pages.games.shelves.popular.selectGame', { title: game.title })"
               @click="selectGame(index)"
             >

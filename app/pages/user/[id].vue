@@ -245,7 +245,7 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"

@@ -25,7 +25,7 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
 </script>
 
 <template>
-  <div class="flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <div class="flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <span
       v-if="icon"
       :class="['grid size-12 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"

@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-testid="article-action-rail" class="fixed inset-x-4 bottom-14 z-30 flex items-center justify-around gap-2 rounded-[1.75rem] border border-white/70 bg-white/80 px-3 py-2 shadow-2xl shadow-slate-950/15 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/80 lg:sticky lg:inset-auto lg:top-28 lg:z-auto lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none lg:translate-x-3 dark:lg:bg-transparent">
+  <div data-testid="article-action-rail" class="fixed inset-x-4 bottom-14 z-30 flex items-center justify-around gap-2 rounded-[1.75rem] border border-white/70 bg-white/80 px-3 py-2 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/80 lg:sticky lg:inset-auto lg:top-28 lg:z-auto lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:translate-x-3 dark:lg:bg-transparent">
     <!-- 每个动作在 PC 端是 [圆形按钮 + 计数文字] 的纵向组合；移动端用 display:contents
          让 wrapper 透明，button 直接作为父级 flex item，保持原有移动端行间布局不变。
          断点选 lg(1024px)：与 AppShell 的左侧导航显示断点对齐——左侧导航出现时，
@@ -282,8 +282,8 @@ onBeforeUnmount(() => {
           'group inline-flex items-center justify-center transition',
           isDisabled(action.key) ? 'cursor-not-allowed opacity-60' : '',
           action.key === 'download'
-            ? 'order-last h-12 shrink-0 gap-2 rounded-full bg-blue-600 px-5 text-sm font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 dark:bg-blue-500 lg:order-none lg:size-14 lg:gap-0 lg:border lg:border-slate-100 lg:bg-white lg:p-0 lg:text-slate-500 lg:shadow-md lg:hover:border-blue-100 lg:hover:bg-white lg:hover:text-blue-600 dark:lg:border-slate-800 dark:lg:bg-slate-900 dark:lg:text-slate-400 dark:lg:hover:bg-slate-900 dark:lg:hover:text-blue-400'
-            : 'h-12 min-w-12 flex-col gap-1 rounded-2xl px-1 text-xs font-medium transition-colors lg:size-14 lg:min-w-0 lg:gap-0 lg:rounded-full lg:border lg:p-0 lg:shadow-md',
+            ? 'order-last h-12 shrink-0 gap-2 rounded-full bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-500 dark:bg-blue-500 lg:order-none lg:size-14 lg:gap-0 lg:border lg:border-slate-100 lg:bg-white lg:p-0 lg:text-slate-500 lg:hover:border-blue-100 lg:hover:bg-white lg:hover:text-blue-600 dark:lg:border-slate-800 dark:lg:bg-slate-900 dark:lg:text-slate-400 dark:lg:hover:bg-slate-900 dark:lg:hover:text-blue-400'
+            : 'h-12 min-w-12 flex-col gap-1 rounded-2xl px-1 text-xs font-medium transition-colors lg:size-14 lg:min-w-0 lg:gap-0 lg:rounded-full lg:border lg:p-0',
           // 激活状态：图标圈背景变浅蓝 + 文字/数字变蓝
           action.key !== 'download' && isActive(action.key)
             ? 'text-blue-600 dark:text-blue-400 lg:border-blue-100 lg:bg-blue-50 dark:lg:border-blue-900/50 dark:lg:bg-blue-950/40'

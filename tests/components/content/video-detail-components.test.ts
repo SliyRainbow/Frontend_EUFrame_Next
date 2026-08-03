@@ -51,9 +51,8 @@ describe('video detail visual density', () => {
   it('gives the player and interaction bar stronger content-page weight', () => {
     const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
 
-    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toEqual(
-      expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'shadow-lg'])
-    )
+    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toContain('rounded-[var(--md-sys-shape-extra-large)]')
+    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).not.toContain('shadow-lg')
     // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
     expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')

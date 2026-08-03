@@ -16,9 +16,8 @@ describe('ChannelTabs', () => {
       expect.arrayContaining(['mt-2', 'flex', 'h-12', 'items-center', 'justify-between'])
     )
     expect(wrapper.get('[data-testid="channel-tab-hot"]').text()).toContain('热门推荐')
-    expect(wrapper.get('[data-testid="channel-tab-hot"]').classes()).toEqual(
-      expect.arrayContaining(['bg-white', 'shadow-sm'])
-    )
+    expect(wrapper.get('[data-testid="channel-tab-hot"]').classes()).toContain('bg-white')
+    expect(wrapper.get('[data-testid="channel-tab-hot"]').classes()).not.toContain('shadow-sm')
     expect(wrapper.get('[data-testid="channel-tab-latest"]').text()).toContain('最新发布')
     expect(wrapper.get('[data-testid="channel-refresh"]').text()).toContain('换一换')
   })

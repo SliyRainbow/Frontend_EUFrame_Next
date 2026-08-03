@@ -26,7 +26,7 @@ useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
         v-for="entry in adminSettingsCatalog"
         :key="entry.id"
         :to="entry.route"
-        class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800"
+        class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 transition hover:border-blue-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800"
       >
         <UIcon :name="entry.icon" class="size-5 text-blue-600 dark:text-blue-400" />
         <h2 class="mt-3 font-bold text-slate-900 dark:text-slate-100">{{ t(entry.labelKey) }}</h2>

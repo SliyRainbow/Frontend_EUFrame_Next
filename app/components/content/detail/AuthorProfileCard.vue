@@ -4,7 +4,7 @@
  *   - 16:4 banner + 头像底部 overlap，圆形 ring-4
  *   - 等级用 LevelBadge（分档配色），与 /user/[id] 主页同款；不再用灰色 "LV1" 文本
  *   - 操作按钮采用 slate-outline / slate-900 实心两态，与 ProfileHero 的关注/私信按钮形状一致
- *   - 边框 / 圆角 / 阴影统一为 rounded-xl + shadow-sm
+ *   - 边框 / 圆角统一为 rounded-xl
  *
  * 因为侧栏宽度 ~20rem，仍然保留"竖向、居中"的整体布局，不强行套用 ProfileHero 的左右栏。
  */
@@ -51,11 +51,11 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
 </script>
 
 <template>
-  <section data-testid="author-profile-card" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="author-profile-card" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
     <div v-if="loading" data-testid="author-profile-skeleton" aria-hidden="true">
       <div class="h-40 animate-pulse bg-slate-200 dark:bg-slate-800" />
       <div class="px-4 pb-4 text-center">
-        <div class="mx-auto -mt-12 size-24 animate-pulse rounded-full bg-slate-200 ring-4 ring-white shadow-md dark:bg-slate-800 dark:ring-slate-900" />
+        <div class="mx-auto -mt-12 size-24 animate-pulse rounded-full bg-slate-200 ring-4 ring-white dark:bg-slate-800 dark:ring-slate-900" />
         <div class="mx-auto mt-3 h-5 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         <div class="mx-auto mt-2 h-3 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         <div class="mt-4 grid grid-cols-3 gap-2"><div v-for="n in 3" :key="n" class="space-y-1.5"><div class="mx-auto h-5 w-10 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="mx-auto h-3 w-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div></div>
@@ -76,8 +76,8 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
     </div>
     <div class="px-4 pb-4 text-center">
       <button type="button" class="block w-full text-center" :aria-label="author.nickname" @click="emit('view-author')">
-        <img v-if="avatarUrl" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white shadow-md transition hover:ring-blue-200 dark:ring-slate-900 dark:hover:ring-blue-900" :src="avatarUrl" :alt="author.nickname">
-        <div v-else data-testid="author-avatar-fallback" class="relative z-10 mx-auto -mt-12 grid size-24 place-items-center rounded-full bg-white text-slate-400 ring-4 ring-white shadow-md transition hover:ring-blue-200 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-900 dark:hover:ring-blue-900">
+        <img v-if="avatarUrl" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white transition hover:ring-blue-200 dark:ring-slate-900 dark:hover:ring-blue-900" :src="avatarUrl" :alt="author.nickname">
+        <div v-else data-testid="author-avatar-fallback" class="relative z-10 mx-auto -mt-12 grid size-24 place-items-center rounded-full bg-white text-slate-400 ring-4 ring-white transition hover:ring-blue-200 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-900 dark:hover:ring-blue-900">
           <UIcon name="i-lucide-user" class="size-10" />
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">

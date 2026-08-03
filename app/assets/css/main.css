@@ -148,6 +148,7 @@
   --md-sys-color-inverse-surface: #322f35;
   --md-sys-color-inverse-on-surface: #f5eff7;
   --md-sys-color-inverse-primary: #d0bcff;
+  --md-sys-color-shadow: transparent;
   --md-sys-color-scrim: #000000;
   --md-custom-color-success: #356a3f;
   --md-custom-color-on-success: #ffffff;
@@ -245,6 +246,8 @@ body {
 *, *::before, *::after {
   border-width: 0 !important;
   border-style: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
 }
 
 :where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
@@ -273,7 +276,6 @@ body {
 .dark .auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-low); }
 .auth-field-shell > .auth-field-input { background-color: transparent; }
 .auth-field-shell > .auth-field-input:is(:-webkit-autofill, :autofill) {
-  box-shadow: 0 0 0 1000px var(--auth-field-background) inset;
   caret-color: var(--md-sys-color-on-surface);
   -webkit-text-fill-color: var(--md-sys-color-on-surface);
 }
@@ -468,6 +470,11 @@ md-filled-button {
   --md-filled-button-container-color: var(--md-sys-color-primary);
   --md-filled-button-label-text-color: var(--md-sys-color-on-primary);
   --md-filled-button-container-shape: var(--md-sys-shape-full);
+  --md-filled-button-container-elevation: 0;
+  --md-filled-button-hover-container-elevation: 0;
+  --md-filled-button-focus-container-elevation: 0;
+  --md-filled-button-pressed-container-elevation: 0;
+  --md-filled-button-disabled-container-elevation: 0;
 }
 md-icon-button {
   --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);

@@ -120,7 +120,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
       @click.self="close"
     >
       <section
-        class="flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
+        class="flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900"
       >
         <header class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">{{ dialogTitle }}</h2>
@@ -162,7 +162,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
           <button
             type="button"
             :disabled="!objectUrl || submitting"
-            class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+        class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
             @click="confirm"
           >
             {{ submitting ? t('common.cropper.processing') : t('common.cropper.confirm') }}

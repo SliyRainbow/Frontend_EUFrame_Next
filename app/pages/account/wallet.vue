@@ -142,7 +142,7 @@ watch(() => profile.value?.id, () => {
     <!-- 顶部两张操作卡 -->
     <div class="grid gap-4 sm:grid-cols-2">
       <!-- 余额卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.balance') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">¥ {{ balanceDisplay }}</div>
@@ -157,7 +157,7 @@ watch(() => profile.value?.id, () => {
             <button
               type="button"
               data-testid="account-wallet-recharge"
-              class="inline-flex h-8 items-center rounded-full bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]"
+              class="inline-flex h-8 items-center rounded-full bg-blue-600 px-3 text-sm font-semibold text-white transition hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]"
               @click="showComingSoon"
             >
               {{ t('account.wallet.actions.recharge') }}
@@ -167,7 +167,7 @@ watch(() => profile.value?.id, () => {
       </article>
 
       <!-- 积分卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.points') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -187,7 +187,7 @@ watch(() => profile.value?.id, () => {
     </div>
 
     <!-- 流水：tab 切换不动主页面 -->
-    <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"
@@ -244,7 +244,7 @@ watch(() => profile.value?.id, () => {
     <!-- "即将开放" toast -->
     <div
       v-if="toastMessage"
-      class="pointer-events-none fixed inset-x-0 bottom-8 z-50 mx-auto w-fit rounded-md bg-slate-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
+      class="pointer-events-none fixed inset-x-0 bottom-8 z-50 mx-auto w-fit rounded-md bg-slate-900 px-4 py-2 text-sm text-white dark:bg-slate-100 dark:text-slate-900"
     >
       {{ toastMessage }}
     </div>

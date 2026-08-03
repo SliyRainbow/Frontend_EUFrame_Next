@@ -219,7 +219,7 @@ defineExpose({ open: openMobile, close: closeMobile })
     <ul
       v-if="showPanel"
       data-testid="topbar-search-suggestions"
-      class="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900"
+      class="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 dark:border-slate-800 dark:bg-slate-900"
     >
       <li
         v-for="(item, index) in items"

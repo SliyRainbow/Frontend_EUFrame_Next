@@ -35,7 +35,7 @@ const {
     <article
       data-testid="account-security-hero"
       :class="[
-        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
+        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
         heroBgClass
       ]"
     >
@@ -55,7 +55,7 @@ const {
         <!-- 盾牌徽章：左浅右深双色 SVG -->
         <div class="relative pb-5">
           <svg
-            class="h-24 w-auto drop-shadow-lg sm:h-28"
+            class="h-24 w-auto sm:h-28"
             viewBox="0 0 120 140"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
@@ -98,7 +98,7 @@ const {
           <!-- 风险等级胶囊：whitespace-nowrap + min-w 防止竖排 -->
           <span
             :class="[
-              'absolute bottom-0 left-1/2 inline-flex h-7 min-w-[3.5rem] -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold shadow-md',
+              'absolute bottom-0 left-1/2 inline-flex h-7 min-w-[3.5rem] -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold',
               riskTagClass
             ]"
           >
@@ -125,7 +125,7 @@ const {
     </article>
 
     <!-- 账号设置 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.settings.title') }}</h2>
 
       <ul class="mt-4 space-y-3">
@@ -215,7 +215,7 @@ const {
     </article>
 
     <!-- 社交账号绑定 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.social.title') }}</h2>
 
       <ul class="mt-4 space-y-3">
@@ -259,7 +259,7 @@ const {
         @keydown.esc="cancelPwdForm"
       >
         <section
-          class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
+          class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900"
           @click.stop
         >
           <header class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
@@ -344,7 +344,7 @@ const {
               <button
                 type="submit"
                 :disabled="!canSubmit"
-                class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+                class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {{ submitting ? t('common.saving') : t('account.security.password.submit') }}
               </button>

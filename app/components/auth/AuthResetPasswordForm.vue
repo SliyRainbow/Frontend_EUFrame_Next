@@ -49,7 +49,7 @@ async function submitReset() {
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
     <p v-if="delivered" class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.delivered') }}</p>
-    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:bg-blue-500 hover:shadow-blue-600/35">
+    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500">
       {{ busy ? t('auth.reset.submitting') : t('auth.reset.submit') }}
     </button>
   </form>

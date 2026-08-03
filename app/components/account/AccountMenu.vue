@@ -35,7 +35,7 @@ const { t } = useI18n()
 <template>
   <nav
     data-testid="account-menu"
-    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
   >
     <button
       v-for="item in MENU_ITEMS"

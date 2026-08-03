@@ -72,7 +72,7 @@ async function submitRegister() {
       <input v-model="confirmPassword" data-testid="auth-register-confirm" type="password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.confirmPlaceholder')">
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
-    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:bg-blue-500 hover:shadow-blue-600/35">
+    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500">
       {{ busy ? t('auth.register.submitting') : t('auth.register.submit') }}
     </button>
   </form>

@@ -25,10 +25,10 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
          三层装饰仅做"书"的形态识别：
          1. 左侧 3px 暗色书脊条（保留 testid，type-tag 作用）
          2. 右侧 1px 高光线（模拟书页切面，让卡看着像合上的书而不是矩形图片）
-         3. 整体 ring + shadow-sm 描边 -->
+         3. 整体 ring 描边 -->
     <div
       data-testid="reading-card-cover"
-      class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-slate-100 shadow-sm ring-1 ring-slate-900/10 dark:bg-slate-800 dark:ring-white/10"
+      class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-900/10 dark:bg-slate-800 dark:ring-white/10"
     >
       <img
         v-if="hasCover"
