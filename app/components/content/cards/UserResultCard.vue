@@ -17,7 +17,7 @@ const displayName = computed(() => {
 })
 
 const avatarStyle = computed(() => {
-  const seed = (props.data.id || 0) * 47
+  const seed = Array.from(String(props.data.id)).reduce((sum, char) => sum + char.charCodeAt(0), 0) * 47
   const hue = ((seed % 360) + 360) % 360
   return `background-image: linear-gradient(135deg, hsl(${hue} 60% 70%), hsl(${(hue + 30) % 360} 60% 85%));`
 })

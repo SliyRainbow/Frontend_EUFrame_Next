@@ -19,9 +19,10 @@ if (!(task in buildDirs)) {
 
 const nuxtBin = resolve(projectRoot, 'node_modules', 'nuxt', 'bin', 'nuxt.mjs')
 const vueTscBin = resolve(projectRoot, 'node_modules', 'vue-tsc', 'bin', 'vue-tsc.js')
+const tscBin = resolve(projectRoot, 'node_modules', 'typescript', 'bin', 'tsc')
 const taskEnvironment = {
   ...process.env,
-  NODE_ENV: process.env.NODE_ENV || 'production',
+  NODE_ENV: process.env.NODE_ENV || (task === 'build' || task === 'generate' ? 'production' : 'development'),
   EUFRAME_NUXT_BUILD_DIR: buildDirs[task]
 }
 
@@ -51,6 +52,13 @@ if (task === 'typecheck') {
       process.exit(1)
     }
     exitCode = await run(vueTscBin, ['-b', 'tsconfig.typecheck.json', '--noEmit', ...extraArgs])
+    if (exitCode === 0) {
+      if (!existsSync(tscBin)) {
+        console.error('TypeScript is unavailable. Run npm install first.')
+        process.exit(1)
+      }
+      exitCode = await run(tscBin, ['-p', 'tsconfig.tests.json', '--noEmit', ...extraArgs])
+    }
   }
 } else {
   exitCode = await run(nuxtBin, [task, ...extraArgs])

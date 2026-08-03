@@ -8,7 +8,8 @@ import type {
   SearchOverview,
   SearchPage,
   SearchContentItem,
-  SearchUser
+  SearchUser,
+  SearchResultRequest
 } from '../../app/services/search/search'
 
 function makeOverview(): SearchOverview {
@@ -122,8 +123,10 @@ describe('useSearchResults', () => {
   it('loads overview and stores result on the overview ref', async () => {
     const overview = makeOverview()
     overview.videos = [{
-      id: 1,
-      authorId: 1,
+      id: '1',
+      authorId: '1',
+      authorNickname: null,
+      authorAvatar: null,
       title: 'sample',
       summary: null,
       coverUrl: null,
@@ -149,11 +152,13 @@ describe('useSearchResults', () => {
   })
 
   it('separates content and user pages depending on type', async () => {
-    const fetchResultImpl = vi.fn(async (req: { type: string }) => {
-      if (req.type === 'USER') return makeUserPage([{ id: 1, nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
+    const fetchResultImpl = vi.fn(async (req: SearchResultRequest) => {
+      if (req.type === 'USER') return makeUserPage([{ id: '1', nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
       return makeContentPage([{
-        id: 1,
-        authorId: 1,
+        id: '1',
+        authorId: '1',
+        authorNickname: null,
+        authorAvatar: null,
         title: 'sample',
         summary: null,
         coverUrl: null,

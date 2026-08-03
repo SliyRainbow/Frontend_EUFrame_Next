@@ -11,12 +11,13 @@
  * 失败响应会经过全局错误钩子（plugins/http-errors.client.ts）。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 /** 历史命名保留：消息域的 fetcher 类型其实就是通用 Fetcher，给老调用方一个稳定 import 名。 */
 export type MessageFetcher = Fetcher
 
 export interface ConversationDTO {
-  otherUserId: number
+  otherUserId: string
   otherUserName: string
   otherUserAvatar: string
   lastMessage: string
@@ -27,9 +28,9 @@ export interface ConversationDTO {
 
 /** 后端 ChatMessage entity 在前端的形态。type=1 为私信，status: 0=未送达 1=已送达 2=已读，-1=本端发送失败（仅前端） */
 export interface ChatMessageDTO {
-  id: number
-  senderId: number
-  receiverId: number
+  id: string
+  senderId: string
+  receiverId: string
   content: string
   type: number
   status: number
@@ -42,6 +43,26 @@ export interface ChatMessageDTO {
   clientId?: string
   /** 仅前端字段：本端发出但 echo 还没到的占位消息，UI 显示为"发送中"。 */
   pending?: boolean
+}
+
+type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId'> & { otherUserId: ApiId }
+type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId'> & {
+  id: ApiId
+  senderId: ApiId
+  receiverId: ApiId
+}
+
+function mapConversation(value: ApiConversationDTO): ConversationDTO {
+  return { ...value, otherUserId: normalizeId(value.otherUserId, 'other user id') }
+}
+
+function mapChatMessage(value: ApiChatMessageDTO): ChatMessageDTO {
+  return {
+    ...value,
+    id: normalizeId(value.id, 'message id'),
+    senderId: normalizeId(value.senderId, 'sender id'),
+    receiverId: normalizeId(value.receiverId, 'receiver id')
+  }
 }
 
 export interface HistoryPage {
@@ -59,13 +80,14 @@ export interface MessageServiceOptions {
 
 export async function fetchConversations(options: MessageServiceOptions): Promise<ConversationDTO[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(
-    fetcher<ConversationDTO[]>(
+  const conversations = await unwrap(
+    fetcher<ApiConversationDTO[]>(
       '/api/messages/conversations',
       buildOptions({ apiBase: options.apiBase })
     ),
     '会话列表加载失败'
   )
+  return (conversations ?? []).map(mapConversation)
 }
 
 export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<number> {
@@ -81,7 +103,7 @@ export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<
 }
 
 export interface FetchHistoryRequest {
-  withUserId: number
+  withUserId: ApiId
   page?: number
   size?: number
 }
@@ -91,13 +113,13 @@ export async function fetchHistory(
   options: MessageServiceOptions
 ): Promise<HistoryPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(
-    fetcher<HistoryPage>(
+  const page = await unwrap(
+    fetcher<Omit<HistoryPage, 'list'> & { list: ApiChatMessageDTO[] }>(
       '/api/messages/history',
       buildOptions({
         apiBase: options.apiBase,
         query: {
-          withUserId: request.withUserId,
+          withUserId: normalizeId(request.withUserId, 'other user id'),
           page: request.page,
           size: request.size
         }
@@ -105,16 +127,17 @@ export async function fetchHistory(
     ),
     '历史消息加载失败'
   )
+  return { ...page, list: (page.list ?? []).map(mapChatMessage) }
 }
 
 export async function markConversationAsRead(
-  otherUserId: number,
+  otherUserId: ApiId,
   options: MessageServiceOptions
 ): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
     fetcher<{ updated: number }>(
-      `/api/messages/conversations/${otherUserId}/read`,
+      `/api/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}/read`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
     '标记已读失败'

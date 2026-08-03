@@ -1,0 +1,16 @@
+{
+  "extends": "./.euframe-cache/nuxt/typecheck/tsconfig.app.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "strict": false,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitAny": false,
+    "types": ["vitest/globals", "node"],
+    "paths": {
+      "#imports": ["./tests/mocks/nuxt-imports-type.ts"]
+    }
+  },
+  "include": ["tests/**/*.ts"],
+  "exclude": ["tests/e2e/**", "node_modules/**", ".euframe-cache/**"]
+}

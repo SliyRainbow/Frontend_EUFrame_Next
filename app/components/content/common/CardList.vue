@@ -93,10 +93,10 @@ onBeforeUnmount(() => {
 <template>
   <TransitionGroup
     v-if="animated"
+    ref="listRoot"
     tag="div"
     name="card-list"
     data-testid="card-list"
-    ref="listRoot"
     :class="[containerClass, feedEntering ? 'card-list-stage-entering' : '']"
   >
     <div v-for="(item, idx) in items" :key="(item as { id?: string }).id ?? idx" class="card-list-item">

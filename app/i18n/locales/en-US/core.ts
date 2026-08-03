@@ -49,7 +49,7 @@ export default {
       },
       forgotPassword: {
         title: 'Reset password',
-        subtitle: 'Enter your email and we will send a reset link'
+        subtitle: 'Password recovery is not available yet. Please contact the site administrator'
       }
     },
     login: {
@@ -74,7 +74,8 @@ export default {
       emailPlaceholder: 'Enter email',
       submit: 'Send reset email',
       submitting: 'Sending...',
-      delivered: 'Reset email sent'
+      delivered: 'Reset email sent',
+      unavailable: 'Password recovery is not available yet. Please contact the site administrator.'
     },
     switches: {
       login: 'Back to sign in',

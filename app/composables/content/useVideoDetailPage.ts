@@ -72,7 +72,7 @@ export function useVideoDetailPage() {
   const asyncDataKey = computed(() => `video-detail:${articleId.value}`)
   const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
     asyncDataKey,
-    async (_nuxtApp, context) => {
+      async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
       try {
         return await fetchPageBase(articleId.value, {
           apiBase: apiBase.value,

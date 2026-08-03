@@ -50,9 +50,9 @@ const columns: AdminTableColumn[] = [
   { key: 'actions', label: t('admin.content.columns.actions'), align: 'right', width: '10rem' }
 ]
 
-const rejectingId = ref<number | null>(null)
+const rejectingId = ref<string | null>(null)
 const rejectReason = ref('')
-const reviewBusyId = ref<number | null>(null)
+const reviewBusyId = ref<string | null>(null)
 
 function statusKey(s: AdminContentStatus): 'pending' | 'published' | 'rejected' {
   if (s === ADMIN_CONTENT_STATUS.PUBLISHED) return 'published'
@@ -84,7 +84,7 @@ function formatDate(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-function rowKey(row: AdminContentItem): number {
+function rowKey(row: AdminContentItem): string {
   return row.id
 }
 

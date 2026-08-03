@@ -15,6 +15,7 @@ import {
   type AdminReviewPayload
 } from '../../services/admin/content'
 import type { SpringPage } from '../../services/http'
+import type { ApiId } from '../../utils/id'
 
 const DEFAULT_SIZE = 20
 
@@ -70,7 +71,7 @@ export function useAdminContent() {
     return load()
   }
 
-  async function review(id: number, payload: AdminReviewPayload) {
+  async function review(id: ApiId, payload: AdminReviewPayload) {
     await reviewAdminContent(id, payload, { apiBase })
     await load()
   }

@@ -55,7 +55,7 @@ describe('normalizeBackendDanmaku', () => {
   it('preserves valid fields and applies safe defaults', () => {
     expect(
       normalizeBackendDanmaku({ text: 'hi', time: 1.5, color: 'ff0000', mode: 0, userId: 7, articleId: 42 })
-    ).toMatchObject({ text: 'hi', time: 1.5, color: '#ff0000', mode: 0, userId: 7, articleId: 42 })
+    ).toMatchObject({ text: 'hi', time: 1.5, color: '#ff0000', mode: 0, userId: '7', articleId: '42' })
   })
 
   it('falls back when fields are missing or malformed', () => {
@@ -149,7 +149,7 @@ describe('createVideoSocketClient', () => {
 
   it('uses episode-scoped topics and send destinations for 正式内容', async () => {
     const fake = createFakeStompClient()
-    const client = createVideoSocketClient({ channel: 'episode', clientFactory: async () => fake.client })
+    const client = createVideoSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
 
     client.subscribeDanmaku('11', () => undefined)
@@ -171,18 +171,21 @@ describe('createVideoSocketClient', () => {
   })
 
   it('rejects connect() when the underlying socket reports an error', async () => {
-    const factory = vi.fn(async () => ({
-      connected: false,
-      onConnect: undefined,
-      onWebSocketError: undefined,
-      onStompError: undefined,
-      activate() {
-        this.onWebSocketError?.(new Error('boom'))
-      },
-      deactivate() {},
-      subscribe() { return { unsubscribe() {} } },
-      publish() {}
-    }) as unknown as RawStompClientLike)
+    const factory = vi.fn(async () => {
+      const raw: RawStompClientLike = {
+        connected: false,
+        onConnect: undefined,
+        onWebSocketError: undefined,
+        onStompError: undefined,
+        activate() {
+          this.onWebSocketError?.(new Error('boom'))
+        },
+        deactivate() {},
+        subscribe() { return { unsubscribe() {} } },
+        publish() {}
+      }
+      return raw
+    })
     const client = createVideoSocketClient({ clientFactory: factory })
 
     await expect(client.connect()).rejects.toThrow('boom')

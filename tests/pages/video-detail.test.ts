@@ -123,7 +123,8 @@ describe('VideoDetailPage', () => {
     await Promise.resolve()
 
     expect(useVideoDetailMock).toHaveBeenCalled()
-    expect(useVideoDetailMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('recommendationsFetcher')
+    const lastCall = useVideoDetailMock.mock.calls.at(-1) as unknown as [unknown, Record<string, unknown>] | undefined
+    expect(lastCall?.[1]).not.toHaveProperty('recommendationsFetcher')
   })
 
   it('renders a video detail prototype with player, actions, author, episodes, recommendations and comments', async () => {

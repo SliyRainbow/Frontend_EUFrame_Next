@@ -57,7 +57,8 @@ describe('MusicDetailPage', () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     mount(MusicDetailPage, { global }); await flushPromises()
     expect(useMusicDetailMock).toHaveBeenCalled()
-    expect(useMusicDetailMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('recommendationsFetcher')
+    const lastCall = useMusicDetailMock.mock.calls.at(-1) as unknown as [unknown, Record<string, unknown>] | undefined
+    expect(lastCall?.[1]).not.toHaveProperty('recommendationsFetcher')
   })
   it('renders one media stage with responsive author and recommendation surfaces', async () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')

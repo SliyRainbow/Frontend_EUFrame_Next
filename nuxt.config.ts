@@ -5,9 +5,34 @@ import tailwindcss from '@tailwindcss/vite'
 const isProduction = process.env.NODE_ENV === 'production'
 const configuredBuildDir = process.env.EUFRAME_NUXT_BUILD_DIR || '.nuxt'
 const testsFromBuildDir = relative(resolve(configuredBuildDir), resolve('tests')).replaceAll('\\', '/')
-const configuredSiteUrl = process.env.NUXT_PUBLIC_SITE_URL
-  || (isProduction ? 'https://eqmemory.cn' : `http://localhost:${process.env.NUXT_PORT || '3000'}`)
-const configuredWsBase = process.env.NUXT_PUBLIC_WS_BASE || 'http://localhost:8080'
+const deploymentEnvironment = (process.env.NUXT_DEPLOYMENT_ENV || process.env.NUXT_ENV || '').trim().toLowerCase()
+const requiresExplicitServiceConfig = isProduction
+  || ['staging', 'preview', 'preprod'].includes(deploymentEnvironment)
+
+function configuredServiceUrl(name: string, developmentFallback: string): string {
+  const value = process.env[name]?.trim()
+  if (!value) {
+    if (requiresExplicitServiceConfig) {
+      throw new Error(`[nuxt.config] ${name} must be set in ${deploymentEnvironment || 'production'} builds`)
+    }
+    return developmentFallback
+  }
+
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('unsupported protocol')
+  } catch {
+    throw new Error(`[nuxt.config] ${name} must be an absolute http(s) URL`)
+  }
+  return value.replace(/\/$/, '')
+}
+
+const configuredApiProxyTarget = configuredServiceUrl('NUXT_API_PROXY_TARGET', 'http://localhost:8080')
+const configuredSiteUrl = configuredServiceUrl(
+  'NUXT_PUBLIC_SITE_URL',
+  `http://localhost:${process.env.NUXT_PORT || '3000'}`
+)
+const configuredWsBase = configuredServiceUrl('NUXT_PUBLIC_WS_BASE', 'http://localhost:8080')
 const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
 
 export default defineNuxtConfig({
@@ -90,7 +115,7 @@ export default defineNuxtConfig({
    * WS 鉴权走短期 ticket（authToken Authorization 头），不依赖 cookie，跨域无碍。
    */
   runtimeConfig: {
-    apiProxyTarget: process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080',
+    apiProxyTarget: configuredApiProxyTarget,
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
       wsBase: configuredWsBase,
@@ -152,7 +177,7 @@ export default defineNuxtConfig({
     removeLoggers: false
   },
   routeRules: (() => {
-    const target = process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8080'
+    const target = configuredApiProxyTarget
 
     // 安全响应头：仅作用于非 /api 路由（HTML 页面、静态资源），
     // 因为 Nitro routeRules 是最长前缀匹配，/api/** 走代理规则不会落到这里。
@@ -190,11 +215,11 @@ export default defineNuxtConfig({
    * 等测试桩件函数。如果让 nuxi typecheck 也扫 tests/，就会拿 Nuxt 的 #imports 去校验测试代码，
    * 报一堆 "no exported member 'resetNuxtImportMocks'" 这种噪声。
    *
-   * 通过这个 hook 把 tests/ 加进 tsconfig.exclude，让 typecheck 跳过整个测试目录。
-   * 测试本身仍然由 vitest（vitest.config.ts 里有自己的 alias 指向桩件）正常类型检查 + 运行。
+   * 通过这个 hook 把 tests/ 加进应用 tsconfig.exclude，避免应用检查误用 Nuxt 的 #imports。
+   * tests/ 由 scripts/run-nuxt-task.mjs 使用 tsconfig.tests.json 单独检查，且复用同一套质量门禁。
    */
   hooks: {
-    'prepare:types' ({ tsConfig }) {
+    'prepare:types' ({ tsConfig }: { tsConfig: { exclude?: string[] } }) {
       const exclude = tsConfig.exclude ?? (tsConfig.exclude = [])
       if (!exclude.includes(testsFromBuildDir)) exclude.push(testsFromBuildDir)
       if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
@@ -215,7 +240,7 @@ export default defineNuxtConfig({
     vue: {
       template: {
         compilerOptions: {
-          isCustomElement: (tag) => tag.startsWith('md-')
+          isCustomElement: (tag: string) => tag.startsWith('md-')
         }
       }
     },

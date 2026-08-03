@@ -13,6 +13,7 @@
  * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import type { ApiId } from '../../utils/id'
 
 /**
  * 后端角色枚举，与 euframe-user 模块的 User.role 字段对齐。
@@ -57,14 +58,14 @@ export interface AuthSessionDTO {
 }
 
 interface LoginResponseDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   avatar: string | null
 }
 
 interface BackendUserDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   email: string | null
@@ -122,9 +123,15 @@ export async function registerAccount(payload: RegisterRequestDTO, options: Auth
   return loginWithPassword({ account: payload.email || payload.nickname, password: payload.password }, options)
 }
 
-export async function requestPasswordReset(_payload: PasswordResetRequestDTO, _options: AuthServiceOptions = {}): Promise<{ delivered: true }> {
-  // 后端尚未提供找回密码端点，这里保留前端契约，等接口落地后替换为真实调用。
-  return { delivered: true }
+export class PasswordResetUnavailableError extends Error {
+  constructor() {
+    super('Password reset is not available until the backend endpoint is released')
+    this.name = 'PasswordResetUnavailableError'
+  }
+}
+
+export async function requestPasswordReset(_payload: PasswordResetRequestDTO, _options: AuthServiceOptions = {}): Promise<never> {
+  throw new PasswordResetUnavailableError()
 }
 
 /**

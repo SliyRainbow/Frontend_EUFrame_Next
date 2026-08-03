@@ -13,13 +13,15 @@
  *   适配回 [ContentFeedItem](../content/content-feed.ts) 让现有卡片 mapper 可以复用。
  */
 import type { ApiResult, ContentFeedItem } from '../../features/content/model/content-feed'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export type SearchResultType = 'VIDEO' | 'MUSIC' | 'GALLERY' | 'USER'
 
 /** 与后端 ContentSearchView.Item 字段对齐。 */
 export interface SearchContentItem {
-  id: number
-  authorId: number
+  id: string
+  authorId: string
   authorNickname: string | null
   authorAvatar: string | null
   title: string
@@ -39,12 +41,45 @@ export interface SearchContentItem {
  * 但前端只声明展示用字段，避免在 UI 层意外用到 password / role / 资产等敏感属性。
  */
 export interface SearchUser {
-  id: number
+  id: string
   nickname: string | null
   username: string | null
   avatar: string | null
   bio: string | null
   level: number | null
+}
+
+type SearchContentApiItem = Omit<SearchContentItem, 'id' | 'authorId' | 'authorAvatar' | 'coverUrl'> & {
+  id: ApiId
+  authorId: ApiId
+  authorAvatar: string | null
+  coverUrl: string | null
+}
+
+type SearchUserApiItem = Omit<SearchUser, 'id' | 'avatar'> & {
+  id: ApiId
+  avatar: string | null
+}
+
+function mapSearchContentItem(item: SearchContentApiItem): SearchContentItem {
+  return {
+    ...item,
+    id: normalizeId(item.id, 'content id'),
+    authorId: normalizeId(item.authorId, 'author id'),
+    authorAvatar: safeImageUrl(item.authorAvatar),
+    coverUrl: safeImageUrl(item.coverUrl)
+  }
+}
+
+function mapSearchUser(item: SearchUserApiItem): SearchUser {
+  return { ...item, id: normalizeId(item.id, 'user id'), avatar: safeImageUrl(item.avatar) }
+}
+
+function mapSearchResultItem<T>(item: T): T {
+  if (!item || typeof item !== 'object') return item
+  if ('coverUrl' in item && 'authorId' in item) return mapSearchContentItem(item as unknown as SearchContentApiItem) as T
+  if ('avatar' in item && 'username' in item) return mapSearchUser(item as unknown as SearchUserApiItem) as T
+  return item
 }
 
 /** 与后端 com.eypasoft.euframe.search.dto.SearchResponse 对齐 */
@@ -152,10 +187,10 @@ export async function fetchSearchOverview(keyword: string, options: SearchServic
   )
   if (!data) return { ...EMPTY_OVERVIEW }
   return {
-    videos: data.videos ?? [],
-    musics: data.musics ?? [],
-    galleries: data.galleries ?? [],
-    users: data.users ?? [],
+    videos: (data.videos ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
+    musics: (data.musics ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
+    galleries: (data.galleries ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
+    users: (data.users ?? []).map(item => mapSearchUser(item as unknown as SearchUserApiItem)),
     videoCount: data.videoCount ?? 0,
     musicCount: data.musicCount ?? 0,
     galleryCount: data.galleryCount ?? 0,
@@ -183,7 +218,7 @@ export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
   )
   if (!data) return emptyPage<T>(size)
   return {
-    content: data.content ?? [],
+    content: (data.content ?? []).map(item => mapSearchResultItem(item)),
     totalElements: data.totalElements ?? 0,
     totalPages: data.totalPages ?? 0,
     number: data.number ?? page - 1,
@@ -198,10 +233,10 @@ export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
  */
 export function mapSearchContentToFeedItem(content: SearchContentItem): ContentFeedItem {
   return {
-    id: content.id,
-    authorId: content.authorId,
+    id: normalizeId(content.id, 'content id'),
+    authorId: normalizeId(content.authorId, 'author id'),
     title: content.title,
-    coverUrl: content.coverUrl,
+    coverUrl: safeImageUrl(content.coverUrl),
     summary: content.summary,
     type: content.type,
     viewCount: content.viewCount,
@@ -210,7 +245,7 @@ export function mapSearchContentToFeedItem(content: SearchContentItem): ContentF
     favoriteCount: 0,
     createdAt: content.createdAt,
     authorNickname: content.authorNickname ?? null,
-    authorAvatar: content.authorAvatar ?? null,
+    authorAvatar: safeImageUrl(content.authorAvatar),
     tags: content.tags,
     preview: null
   }

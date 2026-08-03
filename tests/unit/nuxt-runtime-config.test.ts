@@ -3,7 +3,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       i18n?: {
         restructureDir?: string
         vueI18n?: string
@@ -78,7 +78,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       modules?: string[]
       security?: {
         nonce?: boolean

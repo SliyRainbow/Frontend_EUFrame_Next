@@ -12,7 +12,7 @@ function deferred<T>() {
 describe('useVideoSocket', () => {
   it('forwards websocket configuration and does not let an older REST snapshot overwrite live stats', async () => {
     let statsHandler: ((frame: { body: string }) => void) | undefined
-    let receiptHandler: (() => void) | undefined
+    let receiptHandler: ((frame?: unknown) => void) | undefined
     const raw: RawStompClientLike = {
       connected: false,
       onConnect: undefined,

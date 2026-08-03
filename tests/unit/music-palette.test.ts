@@ -12,7 +12,10 @@ function extractionHarness(pixels: number[], options: { fail?: boolean } = {}) {
       get: () => source,
       set: (value) => {
         source = value
-        queueMicrotask(() => (options.fail ? image.onerror : image.onload)?.())
+        queueMicrotask(() => {
+          const handler = options.fail ? image.onerror : image.onload
+          if (typeof handler === 'function') handler()
+        })
       }
     })
     images.push(image)

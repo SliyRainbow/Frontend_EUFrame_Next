@@ -5,6 +5,7 @@ import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { LocaleCode, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 
 /**
  * 侧栏。
@@ -33,7 +34,7 @@ const { site } = useSiteSettings()
 const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
 // Keep the bundled brand mark as the default so the sidebar never falls back
 // to the browser favicon when public site settings do not provide a logo.
-const brandLogo = computed(() => site.value.logoUrl?.trim() || '/logo.png')
+const brandLogo = computed(() => safeImageUrl(site.value.logoUrl, '/logo.png'))
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 

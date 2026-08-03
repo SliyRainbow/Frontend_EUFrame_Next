@@ -1,4 +1,4 @@
-import { reactive, ref, unref } from 'vue'
+import { reactive, ref } from 'vue'
 import { vi } from 'vitest'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
@@ -197,7 +197,7 @@ export function useAsyncData<T>(
   fetcher: (nuxtApp: ReturnType<typeof useNuxtApp>, context: { signal: AbortSignal }) => Promise<T>,
   options: AsyncDataOptions<T> = {}
 ) {
-  const resolvedKey = unref(key)
+  const resolvedKey = typeof key === 'string' ? key : key.value
   let dataRef = asyncDataStore.get(resolvedKey) as ReturnType<typeof ref<T>> | undefined
   if (!dataRef) {
     const initial = options.default ? options.default() : (undefined as unknown as T)

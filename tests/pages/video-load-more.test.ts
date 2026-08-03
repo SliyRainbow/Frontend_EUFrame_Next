@@ -55,7 +55,7 @@ describe('VideoPage infinite scroll sentinel', () => {
     const wrapper = mount(VideoPage, { global })
 
     const sentinel = wrapper.get('[data-testid="video-feed-sentinel"]')
-    expect(sentinel.exists()).toBe(true)
+    expect(sentinel).toBeTruthy()
     expect(wrapper.find('[data-testid="content-feed-load-more"]').exists()).toBe(false)
 
     const sentinelComponent = wrapper.findComponent(InfiniteScrollSentinel)

@@ -20,6 +20,7 @@ import {
   type AdminWalletUpdatePayload
 } from '../../services/admin/users'
 import type { SpringPage } from '../../services/http'
+import type { ApiId } from '../../utils/id'
 
 const DEFAULT_SIZE = 20
 
@@ -98,7 +99,7 @@ export function useAdminUserDetail() {
   const pending = ref(false)
   const error = ref<unknown>(null)
 
-  async function load(id: number) {
+  async function load(id: ApiId) {
     pending.value = true
     error.value = null
     try {
@@ -111,12 +112,12 @@ export function useAdminUserDetail() {
     }
   }
 
-  async function update(id: number, payload: AdminUserUpdatePayload) {
+  async function update(id: ApiId, payload: AdminUserUpdatePayload) {
     await updateAdminUser(id, payload, { apiBase })
     await load(id)
   }
 
-  async function adjustWallet(id: number, payload: AdminWalletUpdatePayload) {
+  async function adjustWallet(id: ApiId, payload: AdminWalletUpdatePayload) {
     await updateAdminUserWallet(id, payload, { apiBase })
     await load(id)
   }

@@ -7,13 +7,14 @@ const props = defineProps<{ data: VideoCardData }>()
 const coverFailed = ref(false)
 const avatarFailed = ref(false)
 
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
 const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const detailHref = computed(() => `/video/${encodeURIComponent(props.data.id)}`)
 
-watch(() => props.data.coverUrl, () => {
+watch(coverUrl, () => {
   coverFailed.value = false
 })
 watch(() => props.data.avatarUrl, () => {
@@ -36,7 +37,7 @@ watch(() => props.data.avatarUrl, () => {
         v-if="hasCover"
         data-testid="video-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"
