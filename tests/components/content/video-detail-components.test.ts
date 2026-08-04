@@ -517,7 +517,7 @@ describe('video detail avatar normalization', () => {
       }
     })
     expect(rejected.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
-    expect(rejected.get('[data-testid="comment-avatar-fallback"]').exists()).toBe(true)
+    expect(rejected.get('[data-testid="comment-avatar-fallback"]')).toBeTruthy()
   })
 })
 

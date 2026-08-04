@@ -3,7 +3,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       i18n?: {
         restructureDir?: string
         vueI18n?: string
@@ -68,8 +68,9 @@ describe('nuxt runtime configuration', () => {
     )
     // routeRules 是按业务前缀的白名单（不能用 /api/** 一刀切，
     // 否则 @nuxt/ui 的 /api/_nuxt_icon 会被误送到后端 → 500）。
-    expect(nuxtConfig.routeRules?.['/api/auth/**']?.proxy).toMatch(/localhost:8080.*\/api\/auth/)
-    expect(nuxtConfig.routeRules?.['/api/users/**']?.proxy).toMatch(/localhost:8080.*\/api\/users/)
+    const expectedApiProxyTarget = (process.env.NUXT_API_PROXY_TARGET?.trim() || 'http://localhost:8080').replace(/\/$/, '')
+    expect(nuxtConfig.routeRules?.['/api/auth/**']?.proxy).toBe(`${expectedApiProxyTarget}/api/auth/**`)
+    expect(nuxtConfig.routeRules?.['/api/users/**']?.proxy).toBe(`${expectedApiProxyTarget}/api/users/**`)
     // 反例：/api/** 不应当存在（一刀切的代理被有意去掉了）
     expect(nuxtConfig.routeRules?.['/api/**']).toBeUndefined()
   })
@@ -78,7 +79,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       modules?: string[]
       security?: {
         nonce?: boolean

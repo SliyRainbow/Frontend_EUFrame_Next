@@ -1,6 +1,6 @@
 import { gsap } from 'gsap'
 
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   if (reduced.matches) return
 

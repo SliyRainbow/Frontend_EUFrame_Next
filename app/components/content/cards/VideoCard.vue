@@ -7,13 +7,14 @@ const props = defineProps<{ data: VideoCardData }>()
 const coverFailed = ref(false)
 const avatarFailed = ref(false)
 
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
 const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const detailHref = computed(() => `/video/${encodeURIComponent(props.data.id)}`)
 
-watch(() => props.data.coverUrl, () => {
+watch(coverUrl, () => {
   coverFailed.value = false
 })
 watch(() => props.data.avatarUrl, () => {
@@ -36,7 +37,7 @@ watch(() => props.data.avatarUrl, () => {
         v-if="hasCover"
         data-testid="video-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"
@@ -53,7 +54,7 @@ watch(() => props.data.avatarUrl, () => {
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-white tabular-nums"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2">
+    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3">
       <h3
         data-testid="video-card-title"
         class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"

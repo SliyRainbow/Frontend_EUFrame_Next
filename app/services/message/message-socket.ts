@@ -24,9 +24,10 @@
  */
 import type { ChatMessageDTO } from './message-service'
 import type { RawStompClientLike } from '../stomp-types'
+import { isValidId, normalizeId, type ApiId } from '../../utils/id'
 
 export interface MessageSocketSendPayload {
-  receiverId: number
+  receiverId: ApiId
   content: string
   /** 前端乐观 UI 用的临时 id；后端会原样回带在 echo 里给原发送方 */
   clientId?: string
@@ -59,11 +60,11 @@ export interface MessageSocketClient {
   /** 订阅 /user/exchange/amq.direct/messages —— 收到新消息时触发 */
   subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
-  subscribeRead(handler: (messageId: number) => void): MessageSocketSubscriptionHandle
+  subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方批量已读（body 为消息 id 数组）时触发 */
-  subscribeReadBulk(handler: (messageIds: number[]) => void): MessageSocketSubscriptionHandle
+  subscribeReadBulk(handler: (messageIds: string[]) => void): MessageSocketSubscriptionHandle
   sendMessage(payload: MessageSocketSendPayload): void
-  ack(messageId: number): void
+  ack(messageId: ApiId): void
 }
 
 /** 抽象接口：让单元测试可以塞一个 Mock STOMP Client */
@@ -238,36 +239,51 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     const sub = raw.subscribe('/user/exchange/amq.direct/messages', (frame) => {
       const payload = parseJsonBody<ChatMessageDTO>(frame.body, 'message')
       if (!payload) return
-      handler(payload)
+      try {
+        handler({
+          ...payload,
+          id: normalizeId(payload.id as ApiId, 'message id'),
+          senderId: normalizeId(payload.senderId as ApiId, 'sender id'),
+          receiverId: normalizeId(payload.receiverId as ApiId, 'receiver id')
+        })
+      } catch {
+        return
+      }
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
-  function subscribeRead(handler: (messageId: number) => void): MessageSocketSubscriptionHandle {
+  function subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅已读回执')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read', (frame) => {
       // body 既可能是 JSON 数字，也可能是裸字符串数字（取决于 SimpMessagingTemplate 的序列化器）
       const trimmed = frame.body.trim()
-      const num = Number(trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed)
-      if (!Number.isFinite(num)) return
-      handler(num)
+      try {
+        const value = (trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed) as ApiId
+        const messageId = normalizeId(value, 'message id')
+        if (isValidId(messageId)) handler(messageId)
+      } catch {
+        return
+      }
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
-  function subscribeReadBulk(handler: (messageIds: number[]) => void): MessageSocketSubscriptionHandle {
+  function subscribeReadBulk(handler: (messageIds: string[]) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅批量已读回执')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read-bulk', (frame) => {
       const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
       if (!Array.isArray(payload)) return
-      const ids: number[] = []
+      const ids: string[] = []
       for (const v of payload) {
-        const n = Number(v)
-        if (Number.isFinite(n)) ids.push(n)
+        try {
+          const messageId = normalizeId(v as ApiId, 'message id')
+          if (isValidId(messageId)) ids.push(messageId)
+        } catch { /* skip malformed ids */ }
       }
       if (ids.length > 0) handler(ids)
     }, EPHEMERAL_USER_QUEUE_HEADERS)
@@ -282,8 +298,8 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (payload.content.length > 2000) {
       throw new Error('消息内容不能超过 2000 个字符')
     }
-    const body: { receiverId: number; content: string; clientId?: string } = {
-      receiverId: payload.receiverId,
+    const body: { receiverId: string; content: string; clientId?: string } = {
+      receiverId: normalizeId(payload.receiverId, 'receiver id'),
       content: payload.content
     }
     if (payload.clientId) body.clientId = payload.clientId
@@ -294,11 +310,11 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     })
   }
 
-  function ack(messageId: number): void {
+  function ack(messageId: ApiId): void {
     if (!raw || !raw.connected) return
     raw.publish({
       destination: '/app/ack',
-      body: String(messageId)
+      body: normalizeId(messageId, 'message id')
     })
   }
 

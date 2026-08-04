@@ -8,17 +8,35 @@
  * type 可选筛选 'BALANCE' | 'POINTS'；不传则返回全部。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../http'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export type WalletTransactionType = 'BALANCE' | 'POINTS'
 
 export interface WalletTransactionVO {
-  id: number
-  userId: number
+  id: string
+  userId: string
   type: WalletTransactionType
   /** 金额。BALANCE 用 BigDecimal 字符串，POINTS 用整数；前端按 type 做格式化 */
   amount: string | number
   description: string | null
   createTime: string
+}
+
+type WalletTransactionApiDTO = Omit<WalletTransactionVO, 'id' | 'userId'> & {
+  id: ApiId
+  userId: ApiId
+}
+
+function mapWalletTransaction(value: WalletTransactionApiDTO): WalletTransactionVO {
+  return {
+    ...value,
+    id: normalizeId(value.id, 'wallet transaction id'),
+    userId: normalizeId(value.userId, 'wallet user id')
+  }
+}
+
+function mapWalletPage(page: SpringPage<WalletTransactionApiDTO>): SpringPage<WalletTransactionVO> {
+  return { ...page, content: (page.content ?? []).map(mapWalletTransaction) }
 }
 
 export interface WalletServiceOptions {
@@ -40,7 +58,7 @@ export async function fetchWalletHistory(
 ): Promise<SpringPage<WalletTransactionVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<WalletTransactionVO>>(
+    fetcher<SpringPage<WalletTransactionApiDTO>>(
       '/api/users/me/wallet/history',
       buildOptions({
         apiBase: options.apiBase,
@@ -49,5 +67,5 @@ export async function fetchWalletHistory(
       })
     ),
     '钱包流水加载失败'
-  )
+  ).then(mapWalletPage)
 }

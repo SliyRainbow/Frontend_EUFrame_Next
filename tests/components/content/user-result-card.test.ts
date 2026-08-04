@@ -9,7 +9,7 @@ const global = {
 }
 
 function user(avatar: string | null) {
-  return { id: 7, nickname: '测试用户', username: 'tester', avatar, bio: '', level: 2 }
+  return { id: '7', nickname: '测试用户', username: 'tester', avatar, bio: '', level: 2 }
 }
 
 describe('UserResultCard avatar safety', () => {

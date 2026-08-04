@@ -22,7 +22,7 @@ export function useToast() {
   }
 
   function remove(id: number) {
-    toasts.value = toasts.value.filter((toast) => toast.id !== id)
+    toasts.value = toasts.value.filter((toast: Md3Toast) => toast.id !== id)
   }
 
   return { toasts, add, remove }

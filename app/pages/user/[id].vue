@@ -23,7 +23,7 @@ import { useFollow } from '../../composables/user/useFollow'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import type { UserContentItem } from '../../features/content/api/user-content'
 
@@ -332,7 +332,7 @@ function onMessage() {
                   </div>
                   <img
                     v-if="c.articleCover"
-                    :src="safeUrl(c.articleCover)"
+                    :src="safeImageUrl(c.articleCover)"
                     :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"
                   >
@@ -370,7 +370,7 @@ function onMessage() {
               <button
                 type="button"
                 data-testid="user-home-load-more"
-                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 :disabled="activeSlot.pending.value"
                 @click="loadMoreActive"
               >

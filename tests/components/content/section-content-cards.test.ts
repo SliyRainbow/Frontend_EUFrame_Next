@@ -41,7 +41,7 @@ describe('section content cards', () => {
 
     for (const wrapper of [game, gallery, literature]) {
       const placeholder = wrapper.get('[data-testid="content-cover-placeholder"]')
-      expect(placeholder.exists()).toBe(true)
+      expect(placeholder).toBeTruthy()
       expect(placeholder.classes()).not.toContain('bg-slate-100')
       expect(placeholder.find('span.grid').exists()).toBe(false)
       expect(wrapper.html()).not.toContain('linear-gradient')
@@ -49,6 +49,7 @@ describe('section content cards', () => {
     const gamePlaceholder = game.get('[data-testid="content-cover-placeholder"]')
     expect(gamePlaceholder.find('[data-icon="i-lucide-gamepad-2"]').exists()).toBe(true)
     expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-950')
+    expect(game.get('[data-testid="game-card-title"]').element.parentElement?.classList.contains('p-4')).toBe(true)
     expect(game.get('[data-testid="game-card"] div').classes()).toContain('aspect-video')
     expect(game.get('[data-testid="game-card"]').classes()).not.toContain('hover:-translate-y-0.5')
   })
@@ -65,7 +66,7 @@ describe('section content cards', () => {
     })
 
     expect(wrapper.find('[data-testid="gallery-card-cover"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="content-cover-placeholder"]')).toBeTruthy()
   })
 
   it('uses real cover dimensions and clamps extreme gallery ratios', () => {

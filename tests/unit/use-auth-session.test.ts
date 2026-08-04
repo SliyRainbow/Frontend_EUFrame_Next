@@ -9,7 +9,7 @@
  *
  * 模块级单例：每个用例 vi.resetModules() + 清 useState 拿到 fresh state。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type {
   AuthSessionDTO,
   AuthUserDTO,
@@ -39,12 +39,12 @@ function makeSession(overrides: Partial<AuthSessionDTO> = {}): AuthSessionDTO {
 }
 
 type StubControl = {
-  loginWithPassword: ReturnType<typeof vi.fn>
-  registerAccount: ReturnType<typeof vi.fn>
-  requestPasswordReset: ReturnType<typeof vi.fn>
-  fetchCurrentSession: ReturnType<typeof vi.fn>
-  logoutSession: ReturnType<typeof vi.fn>
-  fetchWebSocketTicket: ReturnType<typeof vi.fn>
+  loginWithPassword: Mock<(payload: LoginRequestDTO) => unknown>
+  registerAccount: Mock<(payload: RegisterRequestDTO) => unknown>
+  requestPasswordReset: Mock<(payload: unknown) => unknown>
+  fetchCurrentSession: Mock<() => unknown>
+  logoutSession: Mock<() => unknown>
+  fetchWebSocketTicket: Mock<() => unknown>
 }
 const stubKey = Symbol.for('useAuthSessionTestStubs')
 function getStubs(): StubControl {

@@ -88,7 +88,7 @@ function formatDate(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-function rowKey(row: AdminUserView): number {
+function rowKey(row: AdminUserView): string {
   return row.id
 }
 

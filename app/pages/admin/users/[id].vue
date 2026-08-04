@@ -7,16 +7,12 @@
  *
  * 详情读取通过路由参数 id；composable 不内置 watch route，因此在 onMounted 显式调一次。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
-import { useAdminUserDetail } from '../../../composables/admin/useAdminUsers'
-import { useAdminGrowth } from '../../../composables/admin/useAdminGrowth'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAdminUserDetailPage } from '../../../composables/admin/useAdminUserDetailPage'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { ApiError } from '../../../services/http'
-import type { AdminUserUpdatePayload, AdminWalletUpdatePayload } from '../../../services/admin/users'
-import type { AdminGrowthAdjustPayload, AdminGrowthAdjustType } from '../../../services/admin/growth'
+import { routeParamId } from '../../../utils/id'
 
 definePageMeta({
   layout: 'admin',
@@ -25,170 +21,28 @@ definePageMeta({
 
 const { t } = useI18n()
 const route = useRoute()
-const detail = useAdminUserDetail()
-const growth = useAdminGrowth()
-const feedback = useFeedback()
 
-const userId = computed(() => Number(route.params.id))
+const userId = computed(() => routeParamId(route.params.id))
+const userPage = useAdminUserDetailPage(userId)
+const {
+  detail,
+  profileForm,
+  walletForm,
+  growthForm,
+  profileSaving,
+  walletSaving,
+  growthSaving,
+  roleOptions,
+  reload,
+  submitProfile,
+  submitWallet,
+  submitGrowth
+} = userPage
 
 useSeo({
   title: () => t('admin.users.detail.title'),
   robots: 'noindex,nofollow'
 })
-
-interface ProfileForm {
-  username: string
-  password: string
-  role: AdminUserUpdatePayload['role']
-  status: AdminUserUpdatePayload['status']
-}
-
-const profileForm = reactive<ProfileForm>({
-  username: '',
-  password: '',
-  role: 'USER',
-  status: 'ACTIVE'
-})
-
-interface WalletForm {
-  balance: string
-  points: string
-  reason: string
-}
-const walletForm = reactive<WalletForm>({
-  balance: '',
-  points: '',
-  reason: ''
-})
-
-interface GrowthForm {
-  amount: string
-  type: AdminGrowthAdjustType
-  reason: string
-}
-const growthForm = reactive<GrowthForm>({
-  amount: '',
-  type: 'POINTS',
-  reason: ''
-})
-
-const profileSaving = ref(false)
-const walletSaving = ref(false)
-const growthSaving = ref(false)
-
-const roleOptions: NonNullable<AdminUserUpdatePayload['role']>[] = [
-  'USER', 'EDITOR', 'MERCHANT', 'VIP', 'ADMIN', 'SUPER_ADMIN'
-]
-
-function syncProfileForm() {
-  const u = detail.user.value
-  if (!u) return
-  profileForm.username = u.username ?? ''
-  profileForm.password = ''
-  profileForm.role = (u.role as AdminUserUpdatePayload['role']) || 'USER'
-  profileForm.status = u.status === 1 ? 'ACTIVE' : 'BANNED'
-}
-
-async function reload() {
-  if (!Number.isFinite(userId.value) || userId.value <= 0) return
-  try {
-    await detail.load(userId.value)
-    syncProfileForm()
-  } catch (err) {
-    if (err instanceof ApiError) err.silent = true
-    feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
-  }
-}
-
-function handleError(err: unknown) {
-  if (err instanceof ApiError) err.silent = true
-  feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
-}
-
-async function submitProfile() {
-  if (!Number.isFinite(userId.value)) return
-  const payload: AdminUserUpdatePayload = {
-    username: profileForm.username.trim() || undefined,
-    role: profileForm.role,
-    status: profileForm.status
-  }
-  const pwd = profileForm.password.trim()
-  if (pwd) payload.password = pwd
-  profileSaving.value = true
-  try {
-    await detail.update(userId.value, payload)
-    syncProfileForm()
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    profileSaving.value = false
-  }
-}
-
-async function submitWallet() {
-  if (!Number.isFinite(userId.value)) return
-  const reason = walletForm.reason.trim()
-  if (!reason) {
-    feedback.warning(t('admin.users.form.reasonPlaceholder'))
-    return
-  }
-  const payload: AdminWalletUpdatePayload = {
-    reason,
-    idempotencyKey: crypto.randomUUID()
-  }
-  const balance = walletForm.balance.trim()
-  if (balance) payload.balance = balance
-  const points = walletForm.points.trim()
-  if (points) payload.points = Number(points)
-  if (payload.balance === undefined && payload.points === undefined) {
-    feedback.warning(t('admin.common.operationFailed'))
-    return
-  }
-  walletSaving.value = true
-  try {
-    await detail.adjustWallet(userId.value, payload)
-    walletForm.balance = ''
-    walletForm.points = ''
-    walletForm.reason = ''
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    walletSaving.value = false
-  }
-}
-
-async function submitGrowth() {
-  if (!Number.isFinite(userId.value)) return
-  const amount = Number(growthForm.amount)
-  if (!Number.isFinite(amount) || amount === 0) {
-    feedback.warning(t('admin.common.operationFailed'))
-    return
-  }
-  const payload: AdminGrowthAdjustPayload = {
-    amount,
-    type: growthForm.type,
-    reason: growthForm.reason.trim(),
-    idempotencyKey: crypto.randomUUID()
-  }
-  if (!payload.reason) {
-    feedback.warning(t('admin.users.form.reasonPlaceholder'))
-    return
-  }
-  growthSaving.value = true
-  try {
-    await growth.adjustUser(userId.value, payload)
-    growthForm.amount = ''
-    growthForm.reason = ''
-    await detail.load(userId.value)
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    growthSaving.value = false
-  }
-}
 
 onMounted(() => {
   void reload()

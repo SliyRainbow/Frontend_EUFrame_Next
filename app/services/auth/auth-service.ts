@@ -13,6 +13,7 @@
  * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import type { ApiId } from '../../utils/id'
 
 /**
  * 后端角色枚举，与 euframe-user 模块的 User.role 字段对齐。
@@ -57,14 +58,14 @@ export interface AuthSessionDTO {
 }
 
 interface LoginResponseDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   avatar: string | null
 }
 
 interface BackendUserDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   email: string | null

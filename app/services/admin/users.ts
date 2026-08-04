@@ -16,9 +16,10 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage } from '../http'
 import type { AdminServiceOptions } from './types'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export interface AdminUserView {
-  id: number
+  id: string
   username: string | null
   email: string | null
   phone: string | null
@@ -44,6 +45,16 @@ export interface AdminUserListQuery {
   size?: number
 }
 
+type AdminUserApiView = Omit<AdminUserView, 'id'> & { id: ApiId }
+
+function mapAdminUserView(value: AdminUserApiView): AdminUserView {
+  return { ...value, id: normalizeId(value.id, 'user id') }
+}
+
+function mapAdminUserPage(page: SpringPage<AdminUserApiView>): SpringPage<AdminUserView> {
+  return { ...page, content: (page.content ?? []).map(mapAdminUserView) }
+}
+
 export interface AdminUserUpdatePayload {
   username?: string
   password?: string
@@ -66,8 +77,8 @@ export async function fetchAdminUsers(
   options: AdminServiceOptions = {}
 ): Promise<SpringPage<AdminUserView>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(
-    fetcher<SpringPage<AdminUserView>>(
+  const page = await unwrap(
+    fetcher<SpringPage<AdminUserApiView>>(
       '/api/admin/users',
       buildOptions({
         apiBase: options.apiBase,
@@ -80,31 +91,33 @@ export async function fetchAdminUsers(
     ),
     '用户列表加载失败'
   )
+  return mapAdminUserPage(page)
 }
 
 export async function fetchAdminUserDetail(
-  id: number,
+  id: ApiId,
   options: AdminServiceOptions = {}
 ): Promise<AdminUserView> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(
-    fetcher<AdminUserView>(
-      `/api/admin/users/${id}`,
+  const user = await unwrap(
+    fetcher<AdminUserApiView>(
+      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}`,
       buildOptions({ apiBase: options.apiBase })
     ),
     '用户详情加载失败'
   )
+  return mapAdminUserView(user)
 }
 
 export async function updateAdminUser(
-  id: number,
+  id: ApiId,
   payload: AdminUserUpdatePayload,
   options: AdminServiceOptions = {}
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     fetcher<string>(
-      `/api/admin/users/${id}/update`,
+      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/update`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
     '用户信息更新失败'
@@ -112,14 +125,14 @@ export async function updateAdminUser(
 }
 
 export async function updateAdminUserWallet(
-  id: number,
+  id: ApiId,
   payload: AdminWalletUpdatePayload,
   options: AdminServiceOptions = {}
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     fetcher<string>(
-      `/api/admin/users/${id}/wallet`,
+      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/wallet`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
     '资金变动保存失败'

@@ -6,13 +6,14 @@ import {
   type SearchOverview,
   type SearchPage,
   type SearchContentItem,
-  type SearchUser
+  type SearchUser,
+  type SearchFetcher
 } from '../../app/services/search/search'
 
-function content(id: number, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
+function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
   return {
-    id,
-    authorId: 7,
+    id: String(id),
+    authorId: '7',
     authorNickname: `作者 ${id}`,
     authorAvatar: `/avatars/${id}.png`,
     title: `示例 ${type} ${id}`,
@@ -21,16 +22,16 @@ function content(id: number, type: SearchContentItem['type'] = 'VIDEO'): SearchC
     type,
     rating: 'GENERAL',
     tags: ['标签'],
-    viewCount: 100 + id,
-    likeCount: id,
+    viewCount: 100 + Number(id),
+    likeCount: Number(id),
     createdAt: '2026-05-01T12:00:00',
     updatedAt: '2026-05-02T08:00:00'
   }
 }
 
-function user(id: number): SearchUser {
+function user(id: number | string): SearchUser {
   return {
-    id,
+    id: String(id),
     nickname: `用户 ${id}`,
     username: `user_${id}`,
     avatar: null,
@@ -54,7 +55,7 @@ describe('search service', () => {
         return { code: 200, message: 'ok', data: ['一', '二'] }
       })
 
-      const items = await fetchSuggestions('  hello  ', { fetcher, apiBase: 'http://localhost:8080' })
+      const items = await fetchSuggestions('  hello  ', { fetcher: fetcher as unknown as SearchFetcher, apiBase: 'http://localhost:8080' })
 
       expect(items).toEqual(['一', '二'])
       expect(calls[0]).toEqual({
@@ -65,7 +66,7 @@ describe('search service', () => {
 
     it('throws when backend Result is not successful', async () => {
       const fetcher = vi.fn(async () => ({ code: 500, message: 'boom', data: [] }))
-      await expect(fetchSuggestions('hi', { fetcher })).rejects.toThrow('boom')
+      await expect(fetchSuggestions('hi', { fetcher: fetcher as unknown as SearchFetcher })).rejects.toThrow('boom')
     })
   })
 
@@ -93,7 +94,7 @@ describe('search service', () => {
         } as unknown as SearchOverview
       }))
 
-      const overview = await fetchSearchOverview('rain', { fetcher })
+      const overview = await fetchSearchOverview('rain', { fetcher: fetcher as unknown as SearchFetcher })
 
       expect(overview.videos).toHaveLength(1)
       expect(overview.musics).toEqual([])
@@ -123,7 +124,7 @@ describe('search service', () => {
 
       const page = await fetchSearchResult<SearchContentItem>(
         { keyword: 'star', type: 'VIDEO', page: 2, size: 20 },
-        { fetcher }
+        { fetcher: fetcher as unknown as SearchFetcher }
       )
 
       expect(page.totalElements).toBe(30)
@@ -145,7 +146,7 @@ describe('search service', () => {
   describe('mapSearchContentToFeedItem', () => {
     it('preserves the author directory projection for content cards', () => {
       const dto = mapSearchContentToFeedItem(content(99))
-      expect(dto.id).toBe(99)
+      expect(dto.id).toBe('99')
       expect(dto.title).toContain('示例')
       expect(dto.authorNickname).toBe('作者 99')
       expect(dto.authorAvatar).toBe('/avatars/99.png')
@@ -153,6 +154,17 @@ describe('search service', () => {
       expect(dto.commentCount).toBe(0)
       expect(dto.favoriteCount).toBe(0)
       expect(dto.tags).toEqual(['标签'])
+    })
+
+    it('drops unsafe image protocols at the API-to-card boundary', () => {
+      const dto = mapSearchContentToFeedItem({
+        ...content('9007199254740993'),
+        coverUrl: 'javascript:alert(1)',
+        authorAvatar: 'data:text/html,alert(1)'
+      })
+
+      expect(dto.coverUrl).toBe('')
+      expect(dto.authorAvatar).toBe('')
     })
   })
 })

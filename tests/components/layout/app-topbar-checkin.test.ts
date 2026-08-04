@@ -75,7 +75,7 @@ describe('AppTopbar', () => {
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
     // 通知保留
-    expect(wrapper.get('[data-testid="notification-button"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="notification-button"]')).toBeTruthy()
     expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索设置项...')
   })
 

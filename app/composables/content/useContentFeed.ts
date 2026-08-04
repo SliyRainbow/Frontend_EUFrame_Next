@@ -129,7 +129,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
   let initialGeneration: number | undefined
   const asyncData = useAsyncData<ContentFeedSnapshot>(
     asyncDataKey,
-    async (_nuxtApp, context) => {
+    async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
       const generation = initialGeneration ?? runtime.generation
       const page = await fetchPage(undefined, context.signal)
       const snapshot = snapshotFromPage(page)
@@ -144,7 +144,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
       immediate: options.immediate !== false,
       dedupe: 'defer',
       default: emptySnapshot,
-      getCachedData: (_asyncKey, _nuxtApp, context) => {
+      getCachedData: (_asyncKey: string, _nuxtApp: unknown, context: { cause: string }) => {
         if (context.cause !== 'initial') return undefined
         const entry = ensureFingerprint()
         if (!entry.loaded || entry.invalidated) return undefined

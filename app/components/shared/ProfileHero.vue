@@ -18,7 +18,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from './LevelBadge.vue'
-import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 
 interface ProfileLike {
   id: number | string
@@ -74,7 +74,7 @@ function onAvatarClick() {
     >
       <img
         v-if="profile.banner"
-        :src="safeUrl(profile.banner)"
+        :src="safeImageUrl(profile.banner)"
         :alt="profile.nickname"
         class="h-full w-full object-cover"
       >

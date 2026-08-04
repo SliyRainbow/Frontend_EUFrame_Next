@@ -43,7 +43,7 @@ const remainingTags = computed(() => Math.max(0, props.data.tags.length - 2))
         class="absolute right-2 top-2 rounded bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm"
       >{{ data.engine }}</span>
     </div>
-    <div class="flex flex-1 flex-col px-3 pb-3 pt-2.5">
+    <div class="flex flex-1 flex-col p-4">
       <h2
         data-testid="game-card-title"
         class="line-clamp-2 min-h-11 text-[15px] font-bold leading-snug text-slate-950 transition-colors group-hover:text-sky-700 dark:text-slate-100 dark:group-hover:text-sky-400"

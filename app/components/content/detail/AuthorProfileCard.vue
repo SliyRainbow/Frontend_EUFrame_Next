@@ -11,7 +11,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeImageUrl, safeUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
@@ -69,7 +69,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
       避免"banner 太矮"的违和感。
     -->
     <div class="relative h-40 bg-slate-100 dark:bg-slate-900">
-      <img v-if="author.coverUrl" data-testid="author-cover-image" class="h-full w-full object-cover" :src="safeUrl(author.coverUrl)" alt="">
+      <img v-if="author.coverUrl" data-testid="author-cover-image" class="h-full w-full object-cover" :src="safeImageUrl(author.coverUrl)" alt="">
       <div v-else data-testid="author-cover-fallback" class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
         <UIcon name="i-lucide-image-off" class="size-6" />
       </div>

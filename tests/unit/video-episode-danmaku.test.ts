@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchVideoEpisodeDanmaku } from '../../app/features/content/api/video-episode-danmaku'
-import { fetchVideoEpisodeWatching } from '../../app/features/content/api/video-episode-stats'
+import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../app/features/content/api/video-episode-danmaku'
+import { fetchVideoEpisodeWatching, type VideoEpisodeStatsFetchOptions } from '../../app/features/content/api/video-episode-stats'
 import { mapContentArticleToVideoDetail } from '../../app/features/content/presentation/content-video-detail'
 import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
 
@@ -11,7 +11,7 @@ describe('正式内容 episode danmaku', () => {
       data: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }]
     }))
 
-    const result = await fetchVideoEpisodeDanmaku('11', { fetcher })
+    const result = await fetchVideoEpisodeDanmaku('11', { fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher'] })
 
     expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/danmaku', expect.any(Object))
     expect(result[0]).toEqual({ text: 'hi', time: 1.25, color: '#FF0000', mode: 0 })
@@ -38,7 +38,7 @@ describe('正式内容 episode danmaku', () => {
   it('loads and normalizes the current viewer snapshot by episode id', async () => {
     const fetcher = vi.fn(async () => ({ code: 200, data: { watching: 3.9 } }))
 
-    const result = await fetchVideoEpisodeWatching('11', { fetcher })
+    const result = await fetchVideoEpisodeWatching('11', { fetcher: fetcher as unknown as VideoEpisodeStatsFetchOptions['fetcher'] })
 
     expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/watching', expect.any(Object))
     expect(result).toEqual({ watching: 3 })

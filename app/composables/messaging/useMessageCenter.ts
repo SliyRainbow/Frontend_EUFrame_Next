@@ -17,6 +17,7 @@ import {
 import { useMessageCenterClientRuntime } from '../../runtime/message-center.client'
 import { useMessageCenterStore } from '../../stores/message-center'
 import { useAuthSession } from '../auth/useAuthSession'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export interface UseMessageCenterOptions {
   fetcher?: MessageFetcher
@@ -32,6 +33,16 @@ function makeClientId(): string {
 function currentAccountId(): string | null {
   const id = useAuthSession().currentUser.value?.id
   return id == null ? null : String(id)
+}
+
+function normalizeChatMessage(message: ChatMessageDTO): ChatMessageDTO {
+  const raw = message as ChatMessageDTO & { id: ApiId; senderId: ApiId; receiverId: ApiId }
+  return {
+    ...message,
+    id: normalizeId(raw.id, 'message id'),
+    senderId: normalizeId(raw.senderId, 'sender id'),
+    receiverId: normalizeId(raw.receiverId, 'receiver id')
+  }
 }
 
 export function useMessageCenter(options: UseMessageCenterOptions = {}) {
@@ -90,7 +101,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     return runtime.client
   }
 
-  function handleIncomingMessage(message: ChatMessageDTO, myId: number, client: MessageSocketClient) {
+  function handleIncomingMessage(message: ChatMessageDTO, myId: ApiId, client: MessageSocketClient) {
     if (store.replacePendingMessage(message, myId)) return
     const shouldAck = store.appendIncomingMessage(message, myId)
     if (shouldAck) {
@@ -100,8 +111,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   }
 
   function attachSubscriptions(client: MessageSocketClient) {
-    const id = Number(auth.currentUser.value?.id)
-    if (!Number.isFinite(id)) return
+    const id = auth.currentUser.value?.id
+    if (!id) return
     try { runtime.messagesSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readBulkSub?.unsubscribe() } catch { /* noop */ }
@@ -197,10 +208,11 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     }
   }
 
-  async function openConversation(otherUserId: number) {
-    if (store.activeOtherUserId === otherUserId) return
+  async function openConversation(otherUserId: ApiId) {
+    const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
+    if (store.activeOtherUserId === normalizedOtherUserId) return
     const loadToken = ++runtime.conversationLoadToken
-    store.activeOtherUserId = otherUserId
+    store.activeOtherUserId = normalizedOtherUserId
     store.activeMessages = []
     store.activeError = null
     const accountId = currentAccountId()
@@ -208,13 +220,13 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const epoch = runtime.accountEpoch
     store.activePending = true
     try {
-      const page = await fetchHistory({ withUserId: otherUserId, page: 0, size: 30 }, buildServiceOptions())
+      const page = await fetchHistory({ withUserId: normalizedOtherUserId, page: 0, size: 30 }, buildServiceOptions())
       if (loadToken !== runtime.conversationLoadToken || epoch !== runtime.accountEpoch) return
-      if (store.activeOtherUserId !== otherUserId || accountId !== currentAccountId()) return
+      if (store.activeOtherUserId !== normalizedOtherUserId || accountId !== currentAccountId()) return
 
-      const realIds = new Set<number>()
+      const realIds = new Set<string>()
       const merged: ChatMessageDTO[] = []
-      for (const message of page.list) {
+      for (const message of page.list.map(normalizeChatMessage)) {
         if (!realIds.has(message.id)) {
           realIds.add(message.id)
           merged.push(message)
@@ -222,22 +234,22 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       }
       const stragglers: ChatMessageDTO[] = []
       for (const message of store.activeMessages) {
-        if (message.pending || message.id < 0) stragglers.push(message)
+        if (message.pending) stragglers.push(message)
         else if (!realIds.has(message.id)) {
           realIds.add(message.id)
           merged.push(message)
         }
       }
-      merged.sort((a, b) => a.id - b.id)
+      merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
       store.activeMessages = [...merged, ...stragglers]
 
-      const target = store.conversations.find(c => c.otherUserId === otherUserId)
+      const target = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
       if (target && target.unreadCount > 0) {
         const drop = target.unreadCount
-        store.conversations = store.conversations.map(c => c.otherUserId === otherUserId ? { ...c, unreadCount: 0 } : c)
+        store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId ? { ...c, unreadCount: 0 } : c)
         store.unreadTotal = Math.max(0, store.unreadTotal - drop)
       }
-      void markConversationAsRead(otherUserId, buildServiceOptions()).catch(() => undefined)
+      void markConversationAsRead(normalizedOtherUserId, buildServiceOptions()).catch(() => undefined)
     } catch (error) {
       if (loadToken === runtime.conversationLoadToken && epoch === runtime.accountEpoch) store.activeError = error
     } finally {
@@ -251,20 +263,21 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     store.activeMessages = []
   }
 
-  function seedConversation(otherUserId: number, displayName?: string, avatar?: string | null) {
-    const existing = store.conversations.find(c => c.otherUserId === otherUserId)
+  function seedConversation(otherUserId: ApiId, displayName?: string, avatar?: string | null) {
+    const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
+    const existing = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
     if (existing) {
       if ((displayName && (!existing.otherUserName || existing.otherUserName.startsWith('用户 ')))
           || (avatar && !existing.otherUserAvatar)) {
-        store.conversations = store.conversations.map(c => c.otherUserId === otherUserId
+        store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId
           ? { ...c, ...(displayName ? { otherUserName: displayName } : {}), ...(avatar ? { otherUserAvatar: avatar } : {}) }
           : c)
       }
       return
     }
     store.conversations = [{
-      otherUserId,
-      otherUserName: displayName?.trim() || `用户 ${otherUserId}`,
+      otherUserId: normalizedOtherUserId,
+      otherUserName: displayName?.trim() || `用户 ${normalizedOtherUserId}`,
       otherUserAvatar: avatar || '',
       lastMessage: '',
       time: new Date().toISOString(),
@@ -277,12 +290,12 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     if (otherId === null) throw new Error('未选中会话')
     const trimmed = content.trim()
     if (!trimmed) return
-    const myId = Number(auth.currentUser.value?.id ?? 0)
-    if (!Number.isFinite(myId) || myId <= 0) throw new Error('未登录，无法发送私信')
+    const myId = auth.currentUser.value?.id
+    if (!myId) throw new Error('未登录，无法发送私信')
 
     const clientId = makeClientId()
     const placeholder: ChatMessageDTO = {
-      id: runtime.tempIdCounter--,
+      id: `tmp-${runtime.tempIdCounter--}`,
       senderId: myId,
       receiverId: otherId,
       content: trimmed,

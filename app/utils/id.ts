@@ -1,0 +1,18 @@
+/** IDs may arrive as JSON numbers or decimal strings; page models keep them exact as strings. */
+export type ApiId = string | number
+
+export function normalizeId(value: ApiId | null | undefined, field = 'id'): string {
+  if (value === null || value === undefined) throw new Error(`${field} is required`)
+  const normalized = String(value).trim()
+  if (!normalized) throw new Error(`${field} is required`)
+  return normalized
+}
+
+export function routeParamId(value: string | string[] | undefined): string {
+  const candidate = Array.isArray(value) ? value[0] : value
+  return typeof candidate === 'string' ? candidate.trim() : ''
+}
+
+export function isValidId(value: string): boolean {
+  return /^[1-9]\d*$/.test(value)
+}

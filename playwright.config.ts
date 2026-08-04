@@ -37,6 +37,7 @@ export default defineConfig({
         env: {
           NUXT_PUBLIC_SITE_URL: baseURL,
           NUXT_PUBLIC_API_BASE: '',
+          NUXT_PUBLIC_WS_BASE: process.env.NUXT_PUBLIC_WS_BASE || 'http://127.0.0.1:8080',
           NUXT_API_PROXY_TARGET: process.env.NUXT_API_PROXY_TARGET || 'http://127.0.0.1:8080'
         }
       }

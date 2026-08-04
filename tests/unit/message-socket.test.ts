@@ -56,9 +56,9 @@ function createFakeStompClient(): {
 
 function makeMessage(overrides: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
   return {
-    id: 1,
-    senderId: 2,
-    receiverId: 3,
+    id: '1',
+    senderId: '2',
+    receiverId: '3',
     content: 'hi',
     type: 1,
     status: 1,
@@ -98,11 +98,11 @@ describe('createMessageSocketClient', () => {
     })
 
     fake.subscriptions[0]!.callback({
-      body: JSON.stringify(makeMessage({ id: 99, content: '在吗' }))
+      body: JSON.stringify(makeMessage({ id: '99', content: '在吗' }))
     })
 
     expect(received).toHaveLength(1)
-    expect(received[0]).toMatchObject({ id: 99, content: '在吗' })
+    expect(received[0]).toMatchObject({ id: '99', content: '在吗' })
   })
 
   it('subscribes /user/exchange/amq.direct/read and parses both raw-number and JSON-number bodies', async () => {
@@ -110,14 +110,14 @@ describe('createMessageSocketClient', () => {
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
 
-    const ids: number[] = []
+    const ids: string[] = []
     client.subscribeRead((id) => ids.push(id))
 
     fake.subscriptions[0]!.callback({ body: '42' })
     fake.subscriptions[0]!.callback({ body: '"77"' })
     fake.subscriptions[0]!.callback({ body: 'not-a-number' })
 
-    expect(ids).toEqual([42, 77])
+    expect(ids).toEqual(['42', '77'])
   })
 
   it('subscribes /user/exchange/amq.direct/read-bulk and parses JSON arrays of message ids', async () => {
@@ -125,7 +125,7 @@ describe('createMessageSocketClient', () => {
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
 
-    const batches: number[][] = []
+    const batches: string[][] = []
     client.subscribeReadBulk((ids) => batches.push(ids))
 
     expect(fake.subscriptions[0]!.destination).toBe('/user/exchange/amq.direct/read-bulk')
@@ -137,7 +137,7 @@ describe('createMessageSocketClient', () => {
     fake.subscriptions[0]!.callback({ body: JSON.stringify(['a', 'b']) })
     fake.subscriptions[0]!.callback({ body: JSON.stringify([99, 'x', 100]) })
 
-    expect(batches).toEqual([[1, 2, 3], [99, 100]])
+    expect(batches).toEqual([['1', '2', '3'], ['99', '100']])
   })
 
   it('publishes /app/private-message with a normalized JSON body and forwards clientId when given', async () => {
@@ -150,8 +150,8 @@ describe('createMessageSocketClient', () => {
 
     expect(fake.published).toHaveLength(2)
     expect(fake.published[0]!.destination).toBe('/app/private-message')
-    expect(JSON.parse(fake.published[0]!.body)).toEqual({ receiverId: 7, content: '冲鸭' })
-    expect(JSON.parse(fake.published[1]!.body)).toEqual({ receiverId: 7, content: '再来一条', clientId: 'tmp-abc' })
+    expect(JSON.parse(fake.published[0]!.body)).toEqual({ receiverId: '7', content: '冲鸭' })
+    expect(JSON.parse(fake.published[1]!.body)).toEqual({ receiverId: '7', content: '再来一条', clientId: 'tmp-abc' })
   })
 
   it('onReady fires on every onConnect (initial + reconnect)', async () => {
@@ -200,18 +200,21 @@ describe('createMessageSocketClient', () => {
   })
 
   it('rejects connect() when the underlying socket reports an error', async () => {
-    const factory = vi.fn(async () => ({
-      connected: false,
-      onConnect: undefined,
-      onWebSocketError: undefined,
-      onStompError: undefined,
-      activate() {
-        this.onWebSocketError?.(new Error('boom'))
-      },
-      deactivate() {},
-      subscribe() { return { unsubscribe() {} } },
-      publish() {}
-    }) as unknown as RawStompClientLike)
+    const factory = vi.fn(async () => {
+      const raw: RawStompClientLike = {
+        connected: false,
+        onConnect: undefined,
+        onWebSocketError: undefined,
+        onStompError: undefined,
+        activate() {
+          this.onWebSocketError?.(new Error('boom'))
+        },
+        deactivate() {},
+        subscribe() { return { unsubscribe() {} } },
+        publish() {}
+      }
+      return raw
+    })
     const client = createMessageSocketClient({ clientFactory: factory })
 
     await expect(client.connect()).rejects.toThrow('boom')

@@ -11,6 +11,7 @@ import InfiniteScrollSentinel from '../../components/content/common/InfiniteScro
 import { useContentFeed } from '../../composables/content/useContentFeed'
 import { useFeedRevalidation } from '../../composables/content/useFeedRevalidation'
 import { useSeo } from '../../composables/ui/useSeo'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { mapContentToVideoCard } from '../../features/content/presentation/content-feed-mappers'
 import type { VideoCardData } from '../../types/content'
 
@@ -163,7 +164,7 @@ onBeforeUnmount(() => {
           v-if="activeHero.coverUrl"
           data-testid="video-hero-cover"
           class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
-          :src="activeHero.coverUrl"
+          :src="safeImageUrl(activeHero.coverUrl)"
           :alt="activeHero.title"
         >
         <div

@@ -19,7 +19,7 @@ describe('usePublicProfile', () => {
     const { usePublicProfile } = await import('../../app/composables/user/usePublicProfile')
     const state = usePublicProfile(ref('42'))
     await nextTick()
-    await vi.waitFor(() => expect(state.profile.value?.id).toBe(42))
+    await vi.waitFor(() => expect(state.profile.value?.id).toBe('42'))
 
     expect(requestFetch).toHaveBeenCalledWith('/api/users/42', expect.objectContaining({ credentials: 'include' }))
     expect(nuxtAppPayload.data['public-profile:42']).toBeTruthy()

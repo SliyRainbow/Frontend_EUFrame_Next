@@ -60,7 +60,7 @@ async function submitLogin() {
       </button>
     </label>
     <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
-    <button data-testid="auth-login-submit" type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black tracking-[0.16em] text-white transition duration-200 hover:bg-blue-500">
+    <button data-testid="auth-login-submit" type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black tracking-[0.16em] text-white transition duration-200 hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
       {{ busy ? t('auth.login.submitting') : t('auth.login.submit') }}
     </button>
   </form>

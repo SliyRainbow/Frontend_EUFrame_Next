@@ -13,6 +13,7 @@ import type {
   ChatMessageDTO,
   MessageFetcher
 } from '../../app/services/message/message-service'
+import type { ApiId } from '../../app/utils/id'
 
 const global = {
   stubs: {
@@ -21,17 +22,17 @@ const global = {
 }
 
 interface FakeSocket extends MessageSocketClient {
-  emitMessage(msg: ChatMessageDTO): void
-  emitRead(messageId: number): void
+  emitMessage(msg: unknown): void
+  emitRead(messageId: ApiId): void
   sent: MessageSocketSendPayload[]
-  acks: number[]
+  acks: string[]
 }
 
 function createFakeSocket(): FakeSocket {
   let messageHandler: ((msg: ChatMessageDTO) => void) | null = null
-  let readHandler: ((id: number) => void) | null = null
+  let readHandler: ((id: string) => void) | null = null
   const sent: MessageSocketSendPayload[] = []
-  const acks: number[] = []
+  const acks: string[] = []
   let connected = false
 
   const handle = (kind: 'msg' | 'read'): MessageSocketSubscriptionHandle => ({
@@ -47,10 +48,12 @@ function createFakeSocket(): FakeSocket {
     isConnected() { return connected },
     subscribeMessages(h) { messageHandler = h; return handle('msg') },
     subscribeRead(h) { readHandler = h; return handle('read') },
+    onReady() { return () => undefined },
+    subscribeReadBulk() { return { unsubscribe() {} } },
     sendMessage(payload) { sent.push(payload) },
-    ack(id) { acks.push(id) },
-    emitMessage(msg) { messageHandler?.(msg) },
-    emitRead(id) { readHandler?.(id) },
+    ack(id) { acks.push(String(id)) },
+    emitMessage(msg) { messageHandler?.(msg as ChatMessageDTO) },
+    emitRead(id) { readHandler?.(String(id)) },
     sent,
     acks
   }

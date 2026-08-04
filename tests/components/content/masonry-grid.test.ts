@@ -48,12 +48,12 @@ describe('MasonryGrid', () => {
     if (clientWidthDescriptor) {
       Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidthDescriptor)
     } else {
-      delete (HTMLElement.prototype as Partial<HTMLElement>).clientWidth
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth
     }
     if (offsetHeightDescriptor) {
       Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeightDescriptor)
     } else {
-      delete (HTMLElement.prototype as Partial<HTMLElement>).offsetHeight
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight
     }
     vi.unstubAllGlobals()
   })
