@@ -19,6 +19,21 @@ const sessionProfile = {
   experience: 0
 }
 
+/**
+ * 等应用完成 hydration 再交互。
+ *
+ * 不等的后果有两种，都会让用例以难以定位的方式失败：
+ *   1. SSR 输出的 <form> 上还没有 Vue 的 @submit.prevent，点提交会触发浏览器原生
+ *      表单提交 —— 整页 GET 回 /auth/login?，既不跳转也不报错；
+ *   2. 侧栏 NuxtLink 此时只是普通 <a>，点击是整页跳转，页面数据由 Nitro 在服务端取，
+ *      而 page.route 只能拦浏览器发出的请求，mock 会静默失效。
+ *
+ * app.vue 在 onMounted 里写入 data-euframe-hydrated 正是为此提供的确定性信号。
+ */
+async function waitForAppHydration(page: Page) {
+  await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
+}
+
 async function fulfillApi(route: Route, data: unknown) {
   await route.fulfill({
     status: 200,
@@ -51,6 +66,7 @@ async function installLoginMocks(page: Page) {
 async function loginThroughUi(page: Page) {
   const readLoginBody = await installLoginMocks(page)
   await page.goto('/auth/login')
+  await waitForAppHydration(page)
   await page.getByTestId('auth-login-account').fill('e2e-admin')
   await page.getByTestId('auth-login-password').fill('correct-password')
   await page.getByTestId('auth-login-submit').click()
@@ -152,6 +168,9 @@ test('login keeps the session in an HttpOnly cookie', async ({ page, context }) 
 
 test('content detail loads the player and preserves exact IDs', async ({ page }) => {
   await page.goto('/')
+  // 必须等到可交互再点侧栏：hydration 前的 NuxtLink 是普通 <a>，整页跳转会让频道数据
+  // 改由 Nitro 在服务端获取，下面这些 page.route mock 拦不到，视频卡片自然渲染不出来。
+  await waitForAppHydration(page)
   await page.route('**/api/content/feed**', route => fulfillApi(route, {
     items: [feedItem()],
     nextCursor: null,

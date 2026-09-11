@@ -10,6 +10,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 const SCROLL_CONTAINER = '[data-testid="app-content"]'
 
+// 列表与详情都由 SSR 直连后端取数（page.route 拦不到服务端 fetch），没有真实数据时
+// /video 里根本没有 a[href^="/video/"] 可点。CI 的 NUXT_API_PROXY_TARGET 是不可达的
+// 占位地址（见 .github/workflows/quality.yml），因此默认跳过；
+// 本地联调设 EUFRAME_E2E_LIVE_BACKEND=1 运行。
+test.skip(
+  !process.env.EUFRAME_E2E_LIVE_BACKEND,
+  '需要可访问的后端与种子数据；设 EUFRAME_E2E_LIVE_BACKEND=1 后运行'
+)
+
 async function waitForAppHydration(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
 }
