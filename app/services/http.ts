@@ -24,6 +24,7 @@ export interface FetchOptions {
   body?: unknown
   headers?: Record<string, string>
   query?: Record<string, string | number | boolean | undefined>
+  signal?: AbortSignal
   /** ofetch / $fetch 的 credentials 选项；'include' 让浏览器跨域时自动发 cookie */
   credentials?: 'omit' | 'same-origin' | 'include'
 }
@@ -81,12 +82,19 @@ export async function unwrap<T>(promise: Promise<ApiResult<T>>, fallbackMessage:
   try {
     result = await promise
   } catch (err) {
-    // $fetch 在网络层失败（5xx / CORS / 离线）时会抛 FetchError；这里转成 ApiError 让上层统一处理。
-    const message = err instanceof Error ? err.message : fallbackMessage
-    const code = (err as { statusCode?: number; status?: number })?.statusCode
+    // $fetch 在非 2xx（4xx/5xx）与网络层失败（CORS / 离线）时会抛 FetchError；这里转成 ApiError 让上层统一处理。
+    // 4xx/403 这类响应的 body 仍是标准 Result 信封（ofetch 把解析后的 body 挂在 err.data），
+    // 业务码（如分级受限的 40331）在信封里而不在 HTTP 状态码上——必须优先取信封，
+    // 否则上层只能看到笼统的 403，无法区分"无权限"与"分级受限"。
+    const body = (err as { data?: ApiResult<unknown> | null })?.data
+    const bodyCode = body && typeof body.code === 'number' ? body.code : undefined
+    const message = (body && typeof body.message === 'string' && body.message)
+      || (err instanceof Error ? err.message : fallbackMessage)
+    const code = bodyCode
+      ?? (err as { statusCode?: number; status?: number })?.statusCode
       ?? (err as { statusCode?: number; status?: number })?.status
       ?? 0
-    const apiErr = new ApiError(code, message)
+    const apiErr = new ApiError(code, message, body ?? null)
     // 微任务里通知钩子，让 throw 先把控制权交给调用方的 catch；
     // 调用方 (例如登录表单) 在 catch 里设置 err.silent = true 后，
     // 钩子再读 silent 时已经能看到——避免内联文案 + 全局 toast 双重提示。
@@ -112,6 +120,7 @@ export interface BuildOptionsArgs {
   body?: unknown
   query?: Record<string, string | number | boolean | undefined>
   headers?: Record<string, string>
+  signal?: AbortSignal
   /** 默认 'include' —— 让浏览器把 euframe_token cookie 自动带到后端 */
   credentials?: 'omit' | 'same-origin' | 'include'
 }
@@ -132,6 +141,7 @@ export function buildOptions(args: BuildOptionsArgs): FetchOptions {
   if (args.apiBase) out.baseURL = args.apiBase
   if (args.method) out.method = args.method
   if (args.body !== undefined) out.body = args.body
+  if (args.signal) out.signal = args.signal
   if (args.query) {
     out.query = Object.fromEntries(
       Object.entries(args.query).filter(([, v]) => v !== undefined && v !== '')

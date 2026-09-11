@@ -9,6 +9,7 @@ import VideoCard from '../components/content/cards/VideoCard.vue'
 import VisualCard from '../components/content/cards/VisualCard.vue'
 import MusicTrackCard from '../components/content/cards/MusicTrackCard.vue'
 import UserResultCard from '../components/content/cards/UserResultCard.vue'
+import ForumSearchResultRow from '../components/forum/ForumSearchResultRow.vue'
 import {
   SEARCH_TAB_TYPE_MAP,
   useSearchResults,
@@ -16,6 +17,7 @@ import {
 } from '../composables/content/useSearch'
 import {
   mapSearchContentToFeedItem,
+  type SearchTopicItem,
   type SearchUser
 } from '../services/search/search'
 import {
@@ -39,6 +41,7 @@ const TABS: SearchTabDef[] = [
   { key: 'video', labelKey: 'search.tabs.video', icon: 'i-lucide-video' },
   { key: 'music', labelKey: 'search.tabs.music', icon: 'i-lucide-music' },
   { key: 'gallery', labelKey: 'search.tabs.gallery', icon: 'i-lucide-image' },
+  { key: 'topic', labelKey: 'search.tabs.topic', icon: 'i-lucide-message-square' },
   { key: 'user', labelKey: 'search.tabs.user', icon: 'i-lucide-users' }
 ]
 
@@ -119,13 +122,17 @@ const verticalMusic = computed<MusicTrackData[]>(() => {
 })
 
 const userCards = computed<SearchUser[]>(() => userPage.value?.content ?? [])
+const topicPage = computed(() => search.topicPage.value)
+const topicRows = computed<SearchTopicItem[]>(() => topicPage.value?.content ?? [])
 
 const totalElements = computed(() => {
   if (activeTab.value === 'user') return userPage.value?.totalElements ?? 0
+  if (activeTab.value === 'topic') return topicPage.value?.totalElements ?? 0
   return contentPage.value?.totalElements ?? 0
 })
 const totalPages = computed(() => {
   if (activeTab.value === 'user') return userPage.value?.totalPages ?? 0
+  if (activeTab.value === 'topic') return topicPage.value?.totalPages ?? 0
   return contentPage.value?.totalPages ?? 0
 })
 
@@ -133,11 +140,13 @@ const hasOverviewResult = computed(() =>
   overview.value.videos.length > 0 ||
   overview.value.musics.length > 0 ||
   overview.value.galleries.length > 0 ||
+  overview.value.topics.length > 0 ||
   overview.value.users.length > 0
 )
 
 const hasVerticalResult = computed(() => {
   if (activeTab.value === 'user') return userCards.value.length > 0
+  if (activeTab.value === 'topic') return topicRows.value.length > 0
   return (contentPage.value?.content.length ?? 0) > 0
 })
 
@@ -202,7 +211,7 @@ onMounted(() => {
         :class="[
           'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
           tab.key === activeTab
-            ? 'bg-blue-600 text-white shadow-sm'
+            ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
             : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300'
         ]"
         @click="gotoTab(tab.key)"
@@ -276,6 +285,23 @@ onMounted(() => {
             </CardList>
           </article>
 
+          <article v-if="overview.topics.length > 0" data-testid="search-overview-topic" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.topic') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-topic-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('topic')"
+              >
+                {{ viewAllText(overview.topicCount) }}
+              </button>
+            </header>
+            <div class="divide-y divide-slate-50 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-2 dark:divide-slate-800/60 dark:border-slate-800 dark:bg-slate-900">
+              <ForumSearchResultRow v-for="topic in overview.topics" :key="topic.id" :data="topic" />
+            </div>
+          </article>
+
           <article v-if="overview.users.length > 0" data-testid="search-overview-user" class="space-y-3">
             <header class="flex items-center justify-between">
               <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.user') }}</h2>
@@ -323,6 +349,14 @@ onMounted(() => {
             <VisualCard :data="item" />
           </template>
         </CardList>
+      </section>
+
+      <!-- 帖子垂直 -->
+      <section v-else-if="activeTab === 'topic'" data-testid="search-topic-list" class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <div v-else class="divide-y divide-slate-50 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-2 dark:divide-slate-800/60 dark:border-slate-800 dark:bg-slate-900">
+          <ForumSearchResultRow v-for="topic in topicRows" :key="topic.id" :data="topic" />
+        </div>
       </section>
 
       <!-- 用户垂直 -->

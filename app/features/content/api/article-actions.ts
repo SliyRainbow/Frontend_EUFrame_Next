@@ -5,6 +5,7 @@ import {
   type FetchArticleDetailOptions,
   type ArticleCommentView
 } from './article-detail'
+import { sanitizeRichText } from '../presentation/rich-text-sanitizer'
 export interface ArticleActionStatus {
   liked: boolean
   collected: boolean
@@ -18,11 +19,13 @@ interface ApiCommentView {
   author: string
   avatarUrl: string | null
   content: string
+  contentHtml?: string
   createdAt: string
   likes: number
   liked: boolean
   replyToUserId: string | number | null
   replyToUser: string | null
+  mentions?: Array<{ userId: string | number, displayName: string }>
   children: ApiCommentView[]
 }
 
@@ -55,11 +58,17 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
     author: comment.author?.trim() || `用户${comment.userId}`,
     avatarUrl: comment.avatarUrl ?? '',
     content: comment.content ?? '',
+    // 空串表示这是条纯文本老评论，交给展示层按 content 渲染
+    ...(comment.contentHtml ? { contentHtml: sanitizeRichText(comment.contentHtml) } : {}),
     postedAt: (comment.createdAt ?? '').replace('T', ' ').slice(0, 16),
     likes: Math.max(0, Number(comment.likes) || 0),
     isLiked: Boolean(comment.liked),
     ...(comment.replyToUserId == null ? {} : { replyToUserId: String(comment.replyToUserId) }),
     ...(comment.replyToUser ? { replyToUser: comment.replyToUser } : {}),
+    // 服务端给出的权威提及名单；渲染时据此把正文里的 "@昵称" 高亮成主页链接
+    mentions: (comment.mentions ?? [])
+      .filter(mention => mention?.userId != null && mention.displayName)
+      .map(mention => ({ id: String(mention.userId), label: mention.displayName })),
     children: (comment.children ?? []).map(mapComment)
   }
 }
@@ -106,13 +115,16 @@ export async function setArticleCollected(
   ), active ? '收藏失败' : '取消收藏失败')
 }
 
+export type ArticleCommentSort = 'hot' | 'latest'
+
 export async function fetchArticleComments(
   articleId: string,
-  input: ArticleInteractionOptions & { cursor?: string | null; size?: number } = {}
+  input: ArticleInteractionOptions & { cursor?: string | null; size?: number; sort?: ArticleCommentSort } = {}
 ): Promise<{ items: ArticleCommentView[]; nextCursor: string | null; hasMore: boolean }> {
   const fetcher = input.fetcher ?? getArticleDetailFetcher()
   const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
   if (input.cursor) query.set('cursor', input.cursor)
+  if (input.sort) query.set('sort', input.sort)
   const page = await unwrapArticleResult(fetcher<ApiCommentPage>(
     `/api/interaction/articles/${encodeURIComponent(articleId)}/comments?${query}`,
     requestOptions(input)
@@ -124,9 +136,16 @@ export async function fetchArticleComments(
   }
 }
 
+/** content 是富文本（与论坛回复同形态），服务端净化后入库并派生纯文本投影。 */
 export async function postArticleComment(
   articleId: string,
-  payload: { content: string; parentId?: string | null; replyToUserId?: string | null },
+  payload: {
+    content: string
+    parentId?: string | null
+    replyToUserId?: string | null
+    /** 正文里 "@昵称" 对应的用户 id；服务端会去重、剔除自己并校验存在性 */
+    mentionUserIds?: string[]
+  },
   input: ArticleInteractionOptions = {}
 ): Promise<ArticleCommentView> {
   const fetcher = input.fetcher ?? getArticleDetailFetcher()
@@ -137,7 +156,8 @@ export async function postArticleComment(
       // Snowflake/BIGINT identifiers can exceed Number.MAX_SAFE_INTEGER. Jackson accepts
       // their decimal string representation for Long, so keep the exact value on the wire.
       ...(payload.parentId ? { parentId: payload.parentId } : {}),
-      ...(payload.replyToUserId ? { replyToUserId: payload.replyToUserId } : {})
+      ...(payload.replyToUserId ? { replyToUserId: payload.replyToUserId } : {}),
+      ...(payload.mentionUserIds?.length ? { mentionUserIds: payload.mentionUserIds } : {})
     })
   ), '评论发布失败')
   return mapComment(comment)

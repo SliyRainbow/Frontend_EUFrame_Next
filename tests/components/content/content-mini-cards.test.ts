@@ -1,11 +1,13 @@
 import { mount } from '@vue/test-utils'
 import GameFeatureShowcase from '../../../app/components/content/cards/GameFeatureShowcase.vue'
+import GalleryMiniCard from '../../../app/components/content/cards/GalleryMiniCard.vue'
 import LiteratureFeatureCarousel from '../../../app/components/content/cards/LiteratureFeatureCarousel.vue'
-import type { GameCardData, LiteratureBookData } from '../../../app/types/content'
+import type { GalleryCardData, GameCardData, LiteratureBookData } from '../../../app/types/content'
 
 const global = {
   stubs: {
-    UIcon: { props: ['name'], template: '<span :name="name" />' }
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
   }
 }
 
@@ -27,8 +29,11 @@ describe('content discovery cards', () => {
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
 
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').classes()).toContain('aspect-[3/4]')
-    expect(wrapper.get('[data-testid="literature-carousel-badge"]').classes()).toEqual(expect.arrayContaining(['literature-carousel-badge', 'bg-[var(--md-sys-color-surface-container-lowest)]', 'text-[var(--md-sys-color-on-surface)]']))
+    expect(wrapper.get('[data-testid="literature-carousel-content"]').classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)]']))
+    expect(wrapper.get('[data-testid="literature-carousel-frame"]').find('[class~="inset-y-0"][class~="left-0"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-carousel-badge"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    expect(wrapper.get('[data-testid="literature-carousel-frame"]').attributes('href')).toBe('/literature/book-1')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
     expect(wrapper.get('[data-testid="literature-carousel-rank-list"]').classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'bg-[var(--md-sys-color-surface-container-low)]']))
     expect(wrapper.get('[data-testid="literature-carousel-rank"]').classes()).toEqual(expect.arrayContaining(['min-h-16', 'items-center', 'px-4', 'py-3']))
@@ -45,10 +50,31 @@ describe('content discovery cards', () => {
     const wrapper = mount(GameFeatureShowcase, { props: { items: [game, gameTwo] }, global })
 
     expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(wrapper.get('[data-testid="game-showcase-media"]').classes()).toContain('group')
+    expect(wrapper.get('[data-testid="game-showcase-previous"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
+    expect(wrapper.get('[data-testid="game-showcase-next"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
     expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-showcase-cover"]').exists()).toBe(false)
     await wrapper.get('[data-testid="game-showcase-next"]').trigger('click')
     expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game Two')
     wrapper.unmount()
+  })
+
+  it('renders the gallery mini card with an optional rank badge (top-1 highlighted)', () => {
+    const item: GalleryCardData = {
+      id: 'g1', title: '画集一', author: '画师', avatarUrl: null, coverUrl: '/g1.jpg',
+      ratio: '1:1', thumbHue: 0, likes: '12', views: '34', ago: '今天', tags: []
+    }
+    const plain = mount(GalleryMiniCard, { props: { data: item }, global })
+    expect(plain.get('[data-testid="gallery-mini-card"]').attributes('href')).toBe('/gallery/g1')
+    expect(plain.find('[data-testid="gallery-mini-card-rank"]').exists()).toBe(false)
+
+    const ranked = mount(GalleryMiniCard, { props: { data: item, rank: 1 }, global })
+    const badge = ranked.get('[data-testid="gallery-mini-card-rank"]')
+    expect(badge.text()).toBe('1')
+    expect(badge.classes()).toContain('bg-slate-900')
+
+    const third = mount(GalleryMiniCard, { props: { data: item, rank: 3 }, global })
+    expect(third.get('[data-testid="gallery-mini-card-rank"]').classes()).toContain('bg-black/45')
   })
 })

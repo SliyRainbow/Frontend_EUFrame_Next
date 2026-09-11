@@ -12,13 +12,14 @@
  * UI 层通过 useVideoSocket 组合式封装订阅生命周期。
  */
 import type { RawStompClientLike } from '../../../services/stomp-types'
+import { normalizeId, type ApiId } from '../../../utils/id'
 interface BackendDanmakuDTO {
   text: string
   time: number
   color?: string | null
   mode?: number | null
-  userId?: number | null
-  articleId?: number | null
+  userId?: ApiId | null
+  articleId?: ApiId | null
   episodeId?: string | number | null
 }
 
@@ -29,8 +30,8 @@ export interface VideoSocketDanmaku {
   color: string
   /** 0 滚动 / 1 顶部 / 2 底部 */
   mode: 0 | 1 | 2
-  userId?: number | null
-  articleId?: number | null
+  userId?: string | null
+  articleId?: string | null
   episodeId?: string | number | null
 }
 
@@ -112,6 +113,15 @@ function resolveAuthToken(options: VideoSocketOptions): string | undefined {
   return options.authToken
 }
 
+function normalizeOptionalId(value: ApiId | null | undefined, field: string): string | null {
+  if (value === null || value === undefined) return null
+  try {
+    return normalizeId(value, field)
+  } catch {
+    return null
+  }
+}
+
 /** 历史弹幕规整：与 video-detail.ts 中的 BackendDanmakuDTO → VideoDanmakuDTO 对齐 */
 export function normalizeBackendDanmaku(raw: BackendDanmakuDTO | VideoSocketDanmaku): VideoSocketDanmaku {
   const text = typeof raw.text === 'string' ? raw.text : ''
@@ -126,8 +136,8 @@ export function normalizeBackendDanmaku(raw: BackendDanmakuDTO | VideoSocketDanm
     time,
     color,
     mode,
-    userId: raw.userId ?? null,
-    articleId: raw.articleId ?? null,
+    userId: normalizeOptionalId(raw.userId, 'danmaku user id'),
+    articleId: normalizeOptionalId(raw.articleId, 'danmaku article id'),
     episodeId: 'episodeId' in raw ? raw.episodeId ?? null : null
   }
 }

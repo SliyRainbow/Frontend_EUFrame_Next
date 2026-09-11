@@ -16,6 +16,7 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap } from '../http'
 import type { AdminServiceOptions } from './types'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export interface AdminLevelRule {
   id?: number
@@ -174,14 +175,14 @@ export async function saveAdminSignInConfigs(
 // ============ 用户成长干预 ============
 
 export async function adjustAdminUserGrowth(
-  userId: number,
+  userId: ApiId,
   payload: AdminGrowthAdjustPayload,
   options: AdminServiceOptions = {}
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     fetcher<void>(
-      `/api/admin/growth/users/${userId}/adjust`,
+      `/api/admin/growth/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/adjust`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
     '用户成长调整失败'

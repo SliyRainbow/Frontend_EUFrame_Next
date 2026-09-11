@@ -25,7 +25,7 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
 </script>
 
 <template>
-  <div class="flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <div class="flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5">
     <span
       v-if="icon"
       :class="['grid size-12 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"
@@ -33,9 +33,9 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
       <UIcon :name="icon" class="size-6" />
     </span>
     <div class="min-w-0 flex-1">
-      <div class="text-sm text-slate-500 dark:text-slate-400">{{ label }}</div>
-      <div class="mt-1 text-2xl font-extrabold text-slate-900 dark:text-slate-100">{{ value }}</div>
-      <div v-if="hint" class="mt-1 text-xs text-slate-400">{{ hint }}</div>
+      <div class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ label }}</div>
+      <div class="mt-1 text-2xl font-extrabold text-[var(--md-sys-color-on-surface)]">{{ value }}</div>
+      <div v-if="hint" class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ hint }}</div>
       <slot />
     </div>
   </div>

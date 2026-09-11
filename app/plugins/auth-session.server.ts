@@ -19,15 +19,12 @@
  */
 import { useRequestHeaders, useState } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
-import type { UserProfileVO } from '../services/user/profile'
+import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../services/user/profile'
 
 interface MeResponse {
   code: number
   message?: string
-  data?: (UserProfileVO & {
-    username?: string | null
-    avatar?: string | null
-  }) | null
+  data?: UserProfileApiDTO | null
 }
 
 export default defineNuxtPlugin({
@@ -48,6 +45,7 @@ export default defineNuxtPlugin({
       })
       if (res && res.code === 200 && res.data && res.data.id != null) {
         const data = res.data
+        const profile = mapUserProfile(data)
         const nickname = (data.nickname && data.nickname.trim())
           || (data.username && data.username.trim())
           || '用户'
@@ -58,11 +56,11 @@ export default defineNuxtPlugin({
           nickname,
           email: data.email ?? '',
           avatarGradient: 'from-blue-200 to-amber-100',
-          avatarUrl: data.avatar ?? '',
+          avatarUrl: profile.avatar ?? '',
           role: data.role ?? ''
         }
 
-        profileState.value = data as UserProfileVO
+        profileState.value = profile
       }
     } catch {
       // 网络异常 / 401 都按未登录处理，避免 SSR 失败拖垮整页渲染

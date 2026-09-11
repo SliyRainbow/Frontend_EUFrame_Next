@@ -15,6 +15,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import StorageLocationManager from '../../../components/admin/storage/StorageLocationManager.vue'
 import { fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
 import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
@@ -22,10 +23,11 @@ import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composab
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 
 definePageMeta({
   layout: 'admin',
-  middleware: ['super-admin']
+  middleware: ['admin']
 })
 
 const { t } = useI18n()
@@ -33,6 +35,7 @@ const route = useRoute()
 const sys = useAdminSystemConfig()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const { isAdministrator } = useAuthSession()
 
 const sections = systemSettingsSchema
 const activeEntry = computed<AdminSettingsEntry | undefined>(() => {
@@ -45,7 +48,7 @@ const activeSection = computed<SettingsSection | undefined>(() => {
   return section && entry ? { ...section, fields: fieldsForAdminSettingsEntry(entry) } : undefined
 })
 
-if (!activeEntry.value) {
+if (!activeEntry.value || (!isAdministrator.value && activeEntry.value.id !== 'announcement')) {
   await navigateTo('/admin/system', { replace: true })
 }
 
@@ -61,6 +64,31 @@ type FieldValue = string | number | boolean
 /** configKey -> { fieldKey -> value }；每组一份可编辑草稿。 */
 const drafts = reactive<Record<string, Record<string, FieldValue>>>({})
 const savingKey = ref<string | null>(null)
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function selectedFromEvent(event: Event): boolean {
+  return Boolean((event.target as EventTarget & { selected?: boolean }).selected)
+}
+
+function updateField(sectionKey: string, field: SettingsField, event: Event) {
+  const draft = drafts[sectionKey]
+  if (!draft) return
+  const value = valueFromEvent(event)
+  if (field.type === 'number') {
+    const parsed = Number(value)
+    draft[field.key] = Number.isFinite(parsed) ? parsed : 0
+  } else {
+    draft[field.key] = value
+  }
+}
+
+function updateBoolean(sectionKey: string, fieldKey: string, event: Event) {
+  const draft = drafts[sectionKey]
+  if (draft) draft[fieldKey] = selectedFromEvent(event)
+}
 
 function fieldDefault(field: SettingsField): FieldValue {
   return field.default
@@ -120,13 +148,14 @@ function resetSection(section: SettingsSection) {
 async function saveSection(section: SettingsSection) {
   const draft = drafts[section.key]
   if (!draft) return
+  const visibleValue = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
   savingKey.value = section.key
   try {
     await sys.save({
       configKey: section.key,
       configName: t(activeEntry.value?.labelKey ?? `admin.system.sections.${section.key}.title`),
       description: t(activeEntry.value?.descriptionKey ?? `admin.system.sections.${section.key}.desc`),
-      configValue: { ...draft }
+      configValue: visibleValue
     })
     if (section.key === 'content_policy') {
       await siteSettings.refresh()
@@ -147,6 +176,9 @@ function fieldLabel(section: SettingsSection, field: SettingsField): string {
 function fieldHelp(section: SettingsSection, field: SettingsField): string {
   return t(`admin.system.help.${section.key}.${field.key}`)
 }
+function fieldReadOnly(field: SettingsField): boolean {
+  return field.status === 'planned' || field.status === 'presentation'
+}
 const sectionStatus = computed(() => activeSection.value?.status ?? 'active')
 const sectionReadOnly = computed(() => ['planned', 'presentation'].includes(sectionStatus.value))
 
@@ -155,6 +187,8 @@ onMounted(() => {
 })
 </script>
 
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-system-page" class="space-y-5">
     <PageHeader
@@ -163,26 +197,23 @@ onMounted(() => {
       :description="t('admin.system.subtitle')"
     >
       <template #actions>
-        <button
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          :disabled="sys.pending.value"
-          @click="reload"
-        >
-          <UIcon name="i-lucide-refresh-cw" :class="['size-3.5', sys.pending.value ? 'animate-spin' : '']" />
+        <md-outlined-button type="button" :disabled="sys.pending.value" @click="reload">
+          <UIcon slot="icon" name="i-lucide-refresh-cw" :class="sys.pending.value ? 'animate-spin' : ''" />
           {{ t('admin.common.refresh') }}
-        </button>
+        </md-outlined-button>
       </template>
     </PageHeader>
 
     <!-- 表单（当前分组由侧栏二级菜单 / 路由决定） -->
+    <StorageLocationManager v-if="activeEntry?.id === 'storage'" />
+
     <div
-      v-if="activeSection"
+      v-else-if="activeSection"
       :key="activeSection.key"
       data-testid="settings-section-panel"
-      class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
     >
-      <header class="mb-4 border-b border-slate-100 pb-3 dark:border-slate-800">
+      <header class="mb-5">
         <h2 class="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
           <UIcon :name="activeSection.icon" class="size-5 text-blue-600 dark:text-blue-400" />
           {{ activeEntry ? t(activeEntry.labelKey) : '' }}
@@ -193,8 +224,8 @@ onMounted(() => {
       </header>
 
       <form class="space-y-4" @submit.prevent="!sectionReadOnly && saveSection(activeSection)">
-        <fieldset :disabled="sectionReadOnly" class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-2">
+        <fieldset :disabled="sectionReadOnly" class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2">
           <div
             v-for="field in activeSection.fields"
             :key="field.key"
@@ -203,84 +234,78 @@ onMounted(() => {
             <!-- boolean: 开关行 -->
             <label
               v-if="field.type === 'boolean'"
-              class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-700"
+              class="flex cursor-pointer items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] px-4 py-3"
             >
               <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
                 {{ fieldLabel(activeSection, field) }}
                 <span v-if="field.hasHelp" class="mt-0.5 block text-xs font-normal text-slate-400">{{ fieldHelp(activeSection, field) }}</span>
               </span>
-              <input
-                v-model="(drafts[activeSection.key] as Record<string, boolean>)[field.key]"
+              <md-switch
+                :selected="Boolean(drafts[activeSection.key]?.[field.key])"
                 :data-testid="`field-${field.key}`"
-                type="checkbox"
-                class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              >
+                :disabled="fieldReadOnly(field)"
+                @change="updateBoolean(activeSection.key, field.key, $event)"
+              />
             </label>
 
             <!-- 其它字段 -->
             <template v-else>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {{ fieldLabel(activeSection, field) }}
-              </label>
+              <div v-if="field.status" class="mb-1 text-right"><span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-1 text-[10px] text-[var(--md-sys-color-on-surface-variant)]">{{ t(`admin.system.status.${field.status}`) }}</span></div>
 
-              <select
+              <md-outlined-select
                 v-if="field.type === 'select'"
-                v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                class="w-full"
+                :label="fieldLabel(activeSection, field)"
+                :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
-                class="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                :disabled="fieldReadOnly(field)"
+                @change="updateField(activeSection.key, field, $event)"
               >
-                <option v-for="opt in field.options" :key="opt.value" :value="opt.value">{{ t(opt.labelKey) }}</option>
-              </select>
+                <md-select-option v-for="opt in field.options" :key="opt.value" :value="opt.value"><div slot="headline">{{ t(opt.labelKey) }}</div></md-select-option>
+              </md-outlined-select>
 
-              <textarea
+              <md-outlined-text-field
                 v-else-if="field.type === 'textarea'"
-                v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                class="w-full"
+                type="textarea"
+                :label="fieldLabel(activeSection, field)"
+                :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
                 rows="3"
-                class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                :disabled="fieldReadOnly(field)"
+                :supporting-text="field.hasHelp ? fieldHelp(activeSection, field) : ''"
+                @input="updateField(activeSection.key, field, $event)"
               />
 
-              <input
-                v-else-if="field.type === 'number'"
-                v-model.number="(drafts[activeSection.key] as Record<string, number>)[field.key]"
-                :data-testid="`field-${field.key}`"
-                type="number"
-                class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-              >
-
-              <input
+              <md-outlined-text-field
                 v-else
-                v-model="(drafts[activeSection.key] as Record<string, string>)[field.key]"
+                class="w-full"
+                :type="field.type === 'password' ? 'password' : field.type === 'url' ? 'url' : field.type === 'number' ? 'number' : 'text'"
+                :label="fieldLabel(activeSection, field)"
+                :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
-                :type="field.type === 'password' ? 'password' : 'text'"
+                :disabled="fieldReadOnly(field)"
                 :placeholder="field.sensitive ? t('admin.system.sensitivePlaceholder') : ''"
-                class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-              >
-
-              <p v-if="field.hasHelp" class="text-xs text-slate-400">{{ fieldHelp(activeSection, field) }}</p>
+                :supporting-text="field.hasHelp ? fieldHelp(activeSection, field) : ''"
+                @input="updateField(activeSection.key, field, $event)"
+              />
             </template>
           </div>
         </div>
 
         </fieldset>
-        <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <button
-            type="button"
-            class="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            :disabled="savingKey === activeSection.key"
-            @click="resetSection(activeSection)"
-          >
+        <div class="flex items-center justify-end gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
+          <md-outlined-button type="button" :disabled="savingKey === activeSection.key" @click="resetSection(activeSection)">
             {{ t('admin.system.reset') }}
-          </button>
-          <button
+          </md-outlined-button>
+          <md-filled-button
             type="submit"
             data-testid="settings-save"
-            class="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
             :disabled="sectionReadOnly || savingKey === activeSection.key"
           >
-            <UIcon v-if="savingKey === activeSection.key" name="i-lucide-loader-2" class="mr-1 size-3.5 animate-spin" />
+            <UIcon v-if="savingKey === activeSection.key" slot="icon" name="i-lucide-loader-2" class="animate-spin" />
             {{ t('admin.common.save') }}
-          </button>
+          </md-filled-button>
         </div>
       </form>
     </div>

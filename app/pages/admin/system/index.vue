@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import { adminSettingsCatalog } from '../../../config/admin-settings-catalog'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 
 definePageMeta({
   layout: 'admin',
-  middleware: ['super-admin']
+  middleware: ['admin']
 })
 
 const { t } = useI18n()
+const { isAdministrator } = useAuthSession()
+const visibleEntries = computed(() => isAdministrator.value
+  ? adminSettingsCatalog
+  : adminSettingsCatalog.filter(entry => entry.id === 'announcement'))
 useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
 </script>
 
@@ -23,10 +29,10 @@ useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <NuxtLink
-        v-for="entry in adminSettingsCatalog"
+        v-for="entry in visibleEntries"
         :key="entry.id"
         :to="entry.route"
-        class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800"
+        class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
       >
         <UIcon :name="entry.icon" class="size-5 text-blue-600 dark:text-blue-400" />
         <h2 class="mt-3 font-bold text-slate-900 dark:text-slate-100">{{ t(entry.labelKey) }}</h2>

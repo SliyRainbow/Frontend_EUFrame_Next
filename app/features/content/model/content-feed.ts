@@ -43,6 +43,8 @@ export interface ContentFeedParams {
   sort?: ContentFeedSort
   cursor?: string
   size?: number
+  /** 子分类 key（可选）；配合 type 使用，只拉该分区下关联了此子分类的内容。 */
+  category?: string
 }
 
 export interface ContentFeedRequest extends ContentFeedParams {

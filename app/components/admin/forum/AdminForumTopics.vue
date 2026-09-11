@@ -1,0 +1,403 @@
+<script setup lang="ts">
+/**
+ * 论坛管理·帖子：状态筛选 + 标题搜索 + 审核（通过/驳回）+ 处置（置顶/精华/锁定/隐藏/恢复/删除）。
+ * 待审帖行内直接给"通过/驳回"；其余状态给处置按钮组。所有动作走 services/admin/forum。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from '#imports'
+import AdminDialog from '../AdminDialog.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import Pagination from '../Pagination.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { ApiError } from '../../../services/http'
+import {
+  deleteAdminForumTopic,
+  fetchAdminForumTopics,
+  hideAdminForumTopic,
+  moderateAdminForumTopic,
+  restoreAdminForumTopic,
+  reviewAdminForumTopic,
+  type AdminForumTopicItem,
+  type AdminForumTopicStatus
+} from '../../../services/admin/forum'
+
+const { t } = useI18n()
+const feedback = useFeedback()
+
+const STATUS_FILTERS: Array<AdminForumTopicStatus | ''> = ['', 'PENDING', 'PUBLISHED', 'REJECTED', 'HIDDEN', 'DELETED']
+/** tab 的 key 不能是空串（md-tabs 靠 key 匹配），全部用 'all' 表示 */
+const ALL_KEY = 'all'
+
+// 默认看全部：审核只是帖子管理的一个切面，不该是进页面的默认视角
+const status = ref<AdminForumTopicStatus | ''>('')
+const keyword = ref('')
+const rows = ref<AdminForumTopicItem[]>([])
+const page = ref(1)
+const totalPages = ref(0)
+const totalElements = ref(0)
+const pending = ref(false)
+const busyId = ref<string | null>(null)
+
+/** 驳回弹层状态：目标行 + 原因输入 */
+const rejecting = ref<AdminForumTopicItem | null>(null)
+const rejectReason = ref('')
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'id', label: t('admin.forum.topics.columns.id'), width: '5rem' },
+  { key: 'title', label: t('admin.forum.topics.columns.title') },
+  { key: 'board', label: t('admin.forum.topics.columns.board'), width: '8rem' },
+  { key: 'author', label: t('admin.forum.topics.columns.author'), width: '9rem' },
+  { key: 'status', label: t('admin.forum.topics.columns.status'), width: '6.5rem' },
+  { key: 'stats', label: t('admin.forum.topics.columns.stats'), width: '10rem' },
+  { key: 'actions', label: t('admin.forum.topics.columns.actions'), align: 'right', width: '13rem' }
+])
+
+/**
+ * silent=true 时不点亮整表 loading —— 行内处置后的回拉走这条路，
+ * 否则每次操作整张表都会被骨架/spinner 顶掉再画回来，肉眼就是"闪一下"。
+ */
+async function load(nextPage = 1, silent = false) {
+  if (!silent) pending.value = true
+  try {
+    const result = await fetchAdminForumTopics({
+      status: status.value || undefined,
+      keyword: keyword.value.trim() || undefined,
+      page: nextPage,
+      size: 20
+    })
+    rows.value = result.content
+    page.value = result.number + 1
+    totalPages.value = result.totalPages
+    totalElements.value = result.totalElements
+  } catch (error) {
+    handleError(error)
+  } finally {
+    if (!silent) pending.value = false
+  }
+}
+
+const statusTabs = computed<AdminToolbarTab[]>(() => STATUS_FILTERS.map(filter => ({
+  key: filter || ALL_KEY,
+  label: filter ? t(`admin.forum.topics.filters.${filter}`) : t('admin.forum.topics.filters.all')
+})))
+const activeStatusKey = computed(() => status.value || ALL_KEY)
+
+function setStatus(next: AdminForumTopicStatus | '') {
+  if (status.value === next) return
+  status.value = next
+  void load(1)
+}
+
+function pickStatus(key: string) {
+  setStatus(key === ALL_KEY ? '' : key as AdminForumTopicStatus)
+}
+
+/** 搜索后回到第一页：留在第 5 页搜新词大概率是空列表 */
+function search(next: string) {
+  keyword.value = next
+  void load(1)
+}
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+function withBusy(id: string, run: () => Promise<void>) {
+  if (busyId.value) return
+  busyId.value = id
+  void run()
+    .catch(handleError)
+    .finally(() => { busyId.value = null })
+}
+
+function approve(row: AdminForumTopicItem) {
+  withBusy(row.id, async () => {
+    await reviewAdminForumTopic(row.id, { action: 'approve' })
+    feedback.success(t('admin.forum.topics.approveSuccess'))
+    await load(page.value, true)
+  })
+}
+
+function openReject(row: AdminForumTopicItem) {
+  rejecting.value = row
+  rejectReason.value = ''
+}
+
+function confirmReject() {
+  const row = rejecting.value
+  if (!row) return
+  withBusy(row.id, async () => {
+    await reviewAdminForumTopic(row.id, { action: 'reject', reason: rejectReason.value.trim() || undefined })
+    feedback.success(t('admin.forum.topics.rejectSuccess'))
+    rejecting.value = null
+    await load(page.value, true)
+  })
+}
+
+/**
+ * 属性类处置（置顶/精华/锁定）成功后就地改行，不整表回拉：
+ * 图标状态立刻翻转，页面不闪，也不会因为排序变化让这一行跳走。
+ */
+function patchRow(id: string, patch: Partial<AdminForumTopicItem>) {
+  const index = rows.value.findIndex(item => item.id === id)
+  if (index >= 0) rows.value[index] = { ...rows.value[index]!, ...patch }
+}
+
+function togglePin(row: AdminForumTopicItem) {
+  // 置顶三态轮转：NONE → BOARD → GLOBAL → NONE
+  const next = row.pinnedScope === 'NONE' ? 'BOARD' : row.pinnedScope === 'BOARD' ? 'GLOBAL' : 'NONE'
+  withBusy(row.id, async () => {
+    await moderateAdminForumTopic(row.id, { pinnedScope: next })
+    patchRow(row.id, { pinnedScope: next })
+    feedback.success(t(`admin.forum.topics.pinned.${next}`))
+  })
+}
+
+function toggleFeatured(row: AdminForumTopicItem) {
+  const next = !row.featured
+  withBusy(row.id, async () => {
+    await moderateAdminForumTopic(row.id, { featured: next })
+    patchRow(row.id, { featured: next })
+    feedback.success(t(next ? 'admin.forum.topics.featuredOn' : 'admin.forum.topics.featuredOff'))
+  })
+}
+
+function toggleLocked(row: AdminForumTopicItem) {
+  const next = !row.locked
+  withBusy(row.id, async () => {
+    await moderateAdminForumTopic(row.id, { locked: next })
+    patchRow(row.id, { locked: next })
+    feedback.success(t(next ? 'admin.forum.topics.lockedOn' : 'admin.forum.topics.lockedOff'))
+  })
+}
+
+function hide(row: AdminForumTopicItem) {
+  withBusy(row.id, async () => {
+    await hideAdminForumTopic(row.id)
+    feedback.success(t('admin.forum.topics.hideSuccess'))
+    await load(page.value, true)
+  })
+}
+
+function restore(row: AdminForumTopicItem) {
+  withBusy(row.id, async () => {
+    await restoreAdminForumTopic(row.id)
+    feedback.success(t('admin.forum.topics.restoreSuccess'))
+    await load(page.value, true)
+  })
+}
+
+function remove(row: AdminForumTopicItem) {
+  withBusy(row.id, async () => {
+    await deleteAdminForumTopic(row.id)
+    feedback.success(t('admin.forum.topics.deleteSuccess'))
+    await load(page.value, true)
+  })
+}
+
+function statusClass(value: AdminForumTopicStatus): string {
+  if (value === 'PUBLISHED') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+  if (value === 'PENDING') return 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+  if (value === 'REJECTED') return 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+  return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+onMounted(() => { void load(1) })
+
+defineExpose({ reload: () => load(page.value) })
+</script>
+
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <div class="space-y-3">
+    <AdminListToolbar
+      :tabs="statusTabs"
+      :active-key="activeStatusKey"
+      :tabs-label="t('admin.forum.topics.filterLabel')"
+      :count-label="t('admin.forum.topics.totalCount', { count: totalElements })"
+      :pending="pending"
+      searchable
+      :search-value="keyword"
+      :search-placeholder="t('admin.forum.topics.keywordPlaceholder')"
+      test-id="admin-forum-topics-toolbar"
+      @update:active-key="pickStatus"
+      @update:search-value="keyword = $event"
+      @search="search"
+      @refresh="load(page)"
+    />
+
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t('admin.forum.topics.empty')"
+      data-testid="admin-forum-topics-table"
+    >
+      <template #cell-title="{ row }">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <img
+            v-if="(row as AdminForumTopicItem).coverImage"
+            :src="(row as AdminForumTopicItem).coverImage"
+            alt=""
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            class="h-9 w-14 shrink-0 rounded object-cover"
+          >
+          <span v-else class="grid h-9 w-14 shrink-0 place-items-center rounded bg-[var(--md-sys-color-surface-container-high)]">
+            <UIcon name="i-lucide-image-off" class="size-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
+          </span>
+          <div class="flex min-w-0 items-center gap-1.5">
+            <UIcon v-if="(row as AdminForumTopicItem).pinnedScope !== 'NONE'" name="i-lucide-pin" class="size-3.5 shrink-0 text-blue-500" />
+            <UIcon v-if="(row as AdminForumTopicItem).featured" name="i-lucide-sparkles" class="size-3.5 shrink-0 text-amber-500" />
+            <UIcon v-if="(row as AdminForumTopicItem).locked" name="i-lucide-lock" class="size-3.5 shrink-0 text-slate-400" />
+            <!-- 标题即入口，省掉操作列里单独的"查看"按钮 -->
+            <a
+              :href="`/community/topic/${(row as AdminForumTopicItem).id}`"
+              target="_blank"
+              rel="noopener"
+              class="truncate hover:underline"
+            >{{ (row as AdminForumTopicItem).title }}</a>
+          </div>
+        </div>
+      </template>
+      <template #cell-board="{ row }">{{ (row as AdminForumTopicItem).boardName }}</template>
+      <template #cell-author="{ row }">{{ (row as AdminForumTopicItem).authorName }}</template>
+      <template #cell-status="{ row }">
+        <span :class="['inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold', statusClass((row as AdminForumTopicItem).status)]">
+          {{ t(`admin.forum.topics.status.${(row as AdminForumTopicItem).status}`) }}
+        </span>
+      </template>
+      <template #cell-stats="{ row }">
+        <span class="whitespace-nowrap text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.forum.topics.statsCell', { replies: (row as AdminForumTopicItem).replyCount, views: (row as AdminForumTopicItem).viewCount }) }}
+        </span>
+      </template>
+      <template #cell-actions="{ row }">
+        <div class="flex items-center justify-end gap-0.5">
+          <template v-if="(row as AdminForumTopicItem).status === 'PENDING'">
+            <md-text-button class="success-action" type="button" data-testid="admin-forum-approve" :disabled="busyId !== null" @click="approve(row as AdminForumTopicItem)">
+              {{ t('admin.forum.topics.actions.approve') }}
+            </md-text-button>
+            <md-text-button class="danger-action" type="button" data-testid="admin-forum-reject" :disabled="busyId !== null" @click="openReject(row as AdminForumTopicItem)">
+              {{ t('admin.forum.topics.actions.reject') }}
+            </md-text-button>
+          </template>
+          <!-- 已发布帖的处置动作全是图标按钮：5 个文字按钮会把表格撑出横向滚动条 -->
+          <template v-else-if="(row as AdminForumTopicItem).status === 'PUBLISHED'">
+            <md-icon-button type="button" :disabled="busyId !== null" :title="t(`admin.forum.topics.pinScopes.${(row as AdminForumTopicItem).pinnedScope}`)" :aria-label="t('admin.forum.topics.actions.pin')" @click="togglePin(row as AdminForumTopicItem)">
+              <UIcon name="i-lucide-pin" :class="(row as AdminForumTopicItem).pinnedScope !== 'NONE' ? 'text-blue-500' : ''" />
+            </md-icon-button>
+            <md-icon-button type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.feature')" :aria-label="t('admin.forum.topics.actions.feature')" @click="toggleFeatured(row as AdminForumTopicItem)">
+              <UIcon name="i-lucide-sparkles" :class="(row as AdminForumTopicItem).featured ? 'text-amber-500' : ''" />
+            </md-icon-button>
+            <md-icon-button type="button" :disabled="busyId !== null" :title="(row as AdminForumTopicItem).locked ? t('admin.forum.topics.actions.unlock') : t('admin.forum.topics.actions.lock')" :aria-label="t('admin.forum.topics.actions.lock')" @click="toggleLocked(row as AdminForumTopicItem)">
+              <UIcon :name="(row as AdminForumTopicItem).locked ? 'i-lucide-lock' : 'i-lucide-lock-open'" />
+            </md-icon-button>
+            <md-icon-button class="warning-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.hide')" :aria-label="t('admin.forum.topics.actions.hide')" @click="hide(row as AdminForumTopicItem)">
+              <UIcon name="i-lucide-eye-off" />
+            </md-icon-button>
+            <md-icon-button class="danger-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.delete')" :aria-label="t('admin.forum.topics.actions.delete')" @click="remove(row as AdminForumTopicItem)">
+              <UIcon name="i-lucide-trash-2" />
+            </md-icon-button>
+          </template>
+          <template v-else-if="(row as AdminForumTopicItem).status === 'HIDDEN' || (row as AdminForumTopicItem).status === 'DELETED'">
+            <md-text-button class="success-action" type="button" data-testid="admin-forum-restore" :disabled="busyId !== null" @click="restore(row as AdminForumTopicItem)">
+              {{ t('admin.forum.topics.actions.restore') }}
+            </md-text-button>
+            <md-text-button v-if="(row as AdminForumTopicItem).status === 'HIDDEN'" class="danger-action" type="button" :disabled="busyId !== null" @click="remove(row as AdminForumTopicItem)">
+              {{ t('admin.forum.topics.actions.delete') }}
+            </md-text-button>
+          </template>
+          <template v-else>
+            <md-text-button class="danger-action" type="button" :disabled="busyId !== null" @click="remove(row as AdminForumTopicItem)">
+              {{ t('admin.forum.topics.actions.delete') }}
+            </md-text-button>
+          </template>
+        </div>
+      </template>
+    </DataTable>
+
+    <Pagination
+      :model-value="page"
+      :total-pages="totalPages"
+      :total-elements="totalElements"
+      :disabled="pending"
+      @update:model-value="load($event)"
+    />
+
+    <!-- 驳回原因弹层 -->
+    <AdminDialog
+      :open="rejecting !== null"
+      data-testid="admin-forum-reject-dialog"
+      icon="i-lucide-circle-x"
+      :title="t('admin.forum.topics.rejectTitle')"
+      @close="rejecting = null"
+    >
+      <div class="space-y-3">
+        <p class="m-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ rejecting?.title }}</p>
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-forum-reject-reason"
+          type="textarea"
+          :rows="3"
+          :label="t('admin.forum.topics.rejectPlaceholder')"
+          :value="rejectReason"
+          :maxlength="500"
+          @input="rejectReason = valueFromEvent($event)"
+        />
+      </div>
+
+      <template #actions>
+        <md-text-button type="button" @click="rejecting = null">
+          {{ t('admin.forum.boards.form.cancel') }}
+        </md-text-button>
+        <md-filled-button
+          class="danger-filled-action"
+          type="button"
+          data-testid="admin-forum-reject-confirm"
+          :disabled="busyId !== null"
+          @click="confirmReject"
+        >
+          {{ t('admin.forum.topics.actions.reject') }}
+        </md-filled-button>
+      </template>
+    </AdminDialog>
+  </div>
+</template>
+
+<style scoped>
+/* 语义色同时覆盖文字按钮与图标按钮：本列两种都在用。
+   图标是 UIcon（currentColor 遮罩），所以还要设 color。 */
+.success-action {
+  --md-text-button-label-text-color: var(--md-custom-color-success);
+  --md-text-button-hover-label-text-color: var(--md-custom-color-success);
+  --md-text-button-pressed-label-text-color: var(--md-custom-color-success);
+  --md-icon-button-icon-color: var(--md-custom-color-success);
+  color: var(--md-custom-color-success);
+}
+.warning-action {
+  --md-text-button-label-text-color: var(--md-sys-color-tertiary);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-tertiary);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-tertiary);
+  --md-icon-button-icon-color: var(--md-sys-color-tertiary);
+  color: var(--md-sys-color-tertiary);
+}
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+  --md-icon-button-icon-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-error);
+}
+.danger-filled-action {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+}
+</style>

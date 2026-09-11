@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { gsap } from 'gsap'
+import { computed, onMounted, ref } from 'vue'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
+import MiniPlayerBar from './MiniPlayerBar.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
@@ -20,47 +20,55 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 const props = defineProps<{
   navigationGroups?: NavigationGroup[]
   brandLabelKey?: string
+  /** 侧栏待办角标计数（`NavigationItem.badgeKey` → 数量），由各 layout 注入。 */
+  navigationBadges?: Record<string, number>
+  /** Shell mode controls the topbar without changing shared shell behavior. */
+  mode?: 'public' | 'creator' | 'admin'
   /** 管理端外壳：顶栏切到「设置项搜索」并隐藏签到 / 上传等前台动作。 */
   admin?: boolean
 }>()
 
+const shellMode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'))
+
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
-const shellRef = ref<HTMLElement | null>(null)
 
 const SIDEBAR_EXPANDED_WIDTH = '16.5rem'
 const SIDEBAR_COLLAPSED_WIDTH = '5.25rem'
 
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
-
-function animateSidebarGrid(collapsed: boolean) {
-  const shell = shellRef.value
-  if (!shell) return
-
-  gsap.killTweensOf(shell)
-
-  if (prefersReducedMotion()) {
-    gsap.set(shell, { '--sidebar-width': collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH })
-    return
+/**
+ * 注册 --sidebar-width 为 <length> 类型后浏览器才能对它做连续插值，
+ * 下方 scoped 样式里的 transition 才是平滑动画；未注册的自定义属性只能离散跳变
+ * （这也是旧实现放弃 CSS 过渡改用 GSAP 的原因）。
+ * 注意 initialValue 必须是“计算独立”的值：rem 依赖根字号，会被浏览器拒绝，
+ * 所以用 px（264px = 16.5rem @16px 根字号）；它只是未设置时的兜底，
+ * 实际值始终由上方绑定以内联样式写入。HMR 重载模块会重复注册，抛错忽略即可。
+ */
+if (import.meta.client) {
+  try {
+    CSS.registerProperty({
+      name: '--sidebar-width',
+      syntax: '<length>',
+      inherits: true,
+      initialValue: '264px'
+    })
+  } catch {
+    // already registered
   }
-
-  gsap.to(shell, {
-    '--sidebar-width': collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
-    duration: 0.34,
-    ease: 'power3.out',
-    overwrite: 'auto',
-    onComplete: () => undefined
-  })
 }
+
+/**
+ * `--sidebar-width` 必须走 Vue 绑定而非静态 style + GSAP 改写：
+ * 静态属性会在任意一次重渲染（如路由切换换掉 slot 内容）时被 patchStyle
+ * 重新应用，把折叠宽度覆盖回展开值，造成“列宽展开、内容折叠”的错位。
+ * 绑定值始终与 isCollapsed 一致，配合下方 @property 注册做平滑过渡。
+ */
+const sidebarWidthStyle = computed(() => ({
+  '--sidebar-width': isCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH
+}))
 
 function toggleDesktopSidebar() {
-  const nextCollapsed = !isCollapsed.value
-  isCollapsed.value = nextCollapsed
-  // Vue applies the new grid class on the next tick. Starting GSAP now lets it
-  // capture the current track width before the class target takes effect.
-  animateSidebarGrid(nextCollapsed)
+  isCollapsed.value = !isCollapsed.value
 }
 
 /**
@@ -99,10 +107,6 @@ onMounted(() => {
   void siteSettings.ensureLoaded()
 })
 
-onBeforeUnmount(() => {
-  if (shellRef.value) gsap.killTweensOf(shellRef.value)
-})
-
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
 }
@@ -114,12 +118,12 @@ function closeMobileSidebar() {
 
 <template>
   <div
-    ref="shellRef"
     data-testid="app-shell"
-    style="--sidebar-width: 16.5rem"
+    :data-layout-scope="shellMode === 'public' ? 'default' : shellMode"
+    :style="sidebarWidthStyle"
     :data-sidebar-collapsed="String(isCollapsed)"
     :class="[
-      'relative h-screen overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100',
+      'app-shell relative h-screen overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100',
       'lg:grid',
       'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]'
     ]"
@@ -129,13 +133,14 @@ function closeMobileSidebar() {
         :collapsed="isCollapsed"
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
+        :badges="navigationBadges"
         @toggle-collapse="toggleDesktopSidebar"
       />
     </div>
     <div
       v-if="isMobileSidebarOpen"
       data-testid="mobile-sidebar-backdrop"
-      class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+      class="fixed inset-0 z-40 bg-slate-950/40 dark:bg-black/60 lg:hidden"
       @click="closeMobileSidebar"
     />
     <div
@@ -150,16 +155,39 @@ function closeMobileSidebar() {
         :collapsed="false"
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
+        :badges="navigationBadges"
         @toggle-collapse="closeMobileSidebar"
+        @navigate="closeMobileSidebar"
       />
     </div>
     <div data-testid="app-frame" class="flex h-screen min-w-0 flex-col">
       <GlobalAnnouncement />
-      <AppTopbar :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
-      <main data-testid="app-content" class="min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
+      <AppTopbar :mode="shellMode" :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
+      <main data-testid="app-content" class="min-h-0 min-w-0 flex-1 overflow-auto p-4 [scroll-padding-bottom:calc(6rem+env(safe-area-inset-bottom))] sm:p-5 sm:[scroll-padding-bottom:1.25rem]">
         <slot />
       </main>
+      <!-- 全局迷你播放条：文档流内常驻视口底部；音频本体在 runtime 单例，不随 shell 卸载停止 -->
+      <ClientOnly>
+        <MiniPlayerBar />
+      </ClientOnly>
       <AppFooter />
     </div>
   </div>
 </template>
+
+<style scoped>
+/*
+ * --sidebar-width 已在上方 script 里用 CSS.registerProperty 注册为 <length>，
+ * 因此这里可以对它做平滑过渡（340ms + power3.out，与旧 GSAP 动画节奏一致）。
+ * grid-template-columns 本身含 minmax()，无法直接 transition。
+ */
+.app-shell {
+  transition: --sidebar-width 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell {
+    transition: none;
+  }
+}
+</style>

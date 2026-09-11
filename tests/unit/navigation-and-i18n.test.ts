@@ -1,4 +1,6 @@
 import { navigationGroups } from '../../app/config/navigation'
+import { creatorNavigationGroups } from '../../app/config/creator-navigation'
+import { CREATOR_PUBLISH_ACTIONS } from '../../app/config/creator-publish-actions'
 import zhCN from '../../app/i18n/locales/zh-CN'
 import enUS from '../../app/i18n/locales/en-US'
 
@@ -48,6 +50,39 @@ describe('navigationGroups', () => {
     ])
 
     for (const key of labelKeys) {
+      expect(getMessage(zhCN, key)).toEqual(expect.any(String))
+      expect(getMessage(enUS, key)).toEqual(expect.any(String))
+    }
+  })
+})
+
+describe('creatorNavigationGroups', () => {
+  it('defines the creator workspace and site return navigation', () => {
+    expect(creatorNavigationGroups.map(group => group.key)).toEqual(['creator-workspace', 'creator-site'])
+    expect(creatorNavigationGroups[0]?.items.map(item => item.to)).toEqual([
+      '/creator', '/creator/content', '/creator/topics', '/creator/data', '/creator/new'
+    ])
+    expect(creatorNavigationGroups[1]?.items.map(item => item.to)).toEqual(['/'])
+  })
+
+  it('uses the explicit creator-home label in both locales', () => {
+    expect(getMessage(zhCN, 'creator.nav.items.home')).toBe('创作首页')
+    expect(getMessage(enUS, 'creator.nav.items.home')).toBe('Creator home')
+  })
+
+  it('derives VIDEO and MUSIC child destinations from the publish actions', () => {
+    const newItem = creatorNavigationGroups[0]?.items.find(item => item.key === 'creator-new')
+    expect(newItem?.children).toEqual(CREATOR_PUBLISH_ACTIONS.map(action => ({
+      key: `creator-new-${action.type.toLowerCase()}`,
+      to: action.route,
+      labelKey: action.labelKey,
+      activeQuery: { type: action.type }
+    })))
+  })
+
+  it('uses mirrored translations for every creator navigation label', () => {
+    const keys = creatorNavigationGroups.flatMap(group => [group.labelKey, ...group.items.map(item => item.labelKey)])
+    for (const key of keys) {
       expect(getMessage(zhCN, key)).toEqual(expect.any(String))
       expect(getMessage(enUS, key)).toEqual(expect.any(String))
     }

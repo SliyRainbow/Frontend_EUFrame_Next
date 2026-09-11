@@ -1,7 +1,7 @@
 import type { RecommendableContentType, ContentRecommendationItem } from '../../../types/content'
+import type { ContentFeedItem, ContentFeedType } from '../model/content-feed'
 import { fetchContentFeed, type ContentFeedFetcher } from './content-feed'
 import { mapContentToRecommendation } from '../presentation/content-feed-mappers'
-import type { ContentFeedItem } from '../model/content-feed'
 
 export interface FetchArticleRecommendationsOptions {
   currentId: string | number
@@ -33,12 +33,7 @@ function appendUnique(
 }
 
 /**
- * Unified recommendations for content detail pages.
- *
- * Start with the site-wide popular feed, reserve half of the requested slots for
- * the current content type, then fetch VIDEO/MUSIC feeds only when their quota
- * cannot be satisfied. Errors intentionally propagate so each detail fetcher can
- * decide whether recommendations are optional and degrade to an empty list.
+ * Unified recommendations for content detail pages (Video, Music, Gallery, etc.).
  */
 export async function fetchArticleRecommendations(
   options: FetchArticleRecommendationsOptions
@@ -48,38 +43,38 @@ export async function fetchArticleRecommendations(
 
   const currentId = String(options.currentId)
   const sameTypeQuota = Math.ceil(size / 2)
-  const otherType: RecommendableContentType = options.currentType === 'VIDEO' ? 'MUSIC' : 'VIDEO'
   const requestSize = Math.max(size * 2, 12)
-  const feed = (type?: RecommendableContentType) => {
-    const params = { ...(type ? { type: type.toLowerCase() as 'video' | 'music' } : {}), sort: 'popular' as const, size: requestSize, apiBase: options.apiBase }
+  const feed = (type?: ContentFeedType) => {
+    const params = { ...(type ? { type } : {}), sort: 'popular' as const, size: requestSize, apiBase: options.apiBase }
     return fetchContentFeed(params, {}, options.fetcher)
   }
 
   const popular = await feed()
-  const popularItems = popular.items.filter(item => {
-    const type = item.type?.toUpperCase()
-    return type === 'VIDEO' || type === 'MUSIC'
-  })
-
   const selected: ContentRecommendationItem[] = []
   const seen = new Set<string>()
-  appendUnique(selected, seen, popularItems.filter(item => item.type?.toUpperCase() === options.currentType), sameTypeQuota, currentId)
+  const currentFeedType = options.currentType.toLowerCase() as ContentFeedType
+
+  // 1. 优先推荐当前同类型的热门作品
+  appendUnique(selected, seen, popular.items.filter(item => item.type?.toUpperCase() === options.currentType), sameTypeQuota, currentId)
 
   if (selected.length < sameTypeQuota) {
-    const page = await feed(options.currentType)
+    const page = await feed(currentFeedType)
     appendUnique(selected, seen, page.items, sameTypeQuota, currentId)
   }
 
-  appendUnique(selected, seen, popularItems, size, currentId)
+  // 2. 补充全局热门推荐
+  appendUnique(selected, seen, popular.items, size, currentId)
 
+  // 全局热门流可能没有覆盖足够的其它类型（例如某个类型刚上线，或当前页已过滤掉
+  // 大量重复项）。按固定顺序补齐其它可推荐类型，仍然受同一个总数量上限约束。
   if (selected.length < size) {
-    const page = await feed(otherType)
-    appendUnique(selected, seen, page.items, size, currentId)
-  }
-
-  if (selected.length < size) {
-    const page = await feed(options.currentType)
-    appendUnique(selected, seen, page.items, size, currentId)
+    const otherTypes = (['VIDEO', 'MUSIC', 'GALLERY'] as const)
+      .filter(type => type !== options.currentType)
+    for (const type of otherTypes) {
+      if (selected.length >= size) break
+      const page = await feed(type.toLowerCase() as ContentFeedType)
+      appendUnique(selected, seen, page.items, size, currentId)
+    }
   }
 
   return selected.slice(0, size)

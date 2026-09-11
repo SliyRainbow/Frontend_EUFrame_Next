@@ -5,7 +5,8 @@ import LiteratureBookCard from '../../../app/components/content/cards/Literature
 
 const global = {
   stubs: {
-    UIcon: { props: ['name'], template: '<span :data-icon="name" />' }
+    UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
   }
 }
 
@@ -41,16 +42,17 @@ describe('section content cards', () => {
 
     for (const wrapper of [game, gallery, literature]) {
       const placeholder = wrapper.get('[data-testid="content-cover-placeholder"]')
-      expect(placeholder.exists()).toBe(true)
+      expect(placeholder).toBeTruthy()
       expect(placeholder.classes()).not.toContain('bg-slate-100')
       expect(placeholder.find('span.grid').exists()).toBe(false)
       expect(wrapper.html()).not.toContain('linear-gradient')
     }
     const gamePlaceholder = game.get('[data-testid="content-cover-placeholder"]')
     expect(gamePlaceholder.find('[data-icon="i-lucide-gamepad-2"]').exists()).toBe(true)
-    expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-950')
-    expect(game.get('[data-testid="game-card"] div').classes()).toContain('aspect-video')
-    expect(game.get('[data-testid="game-card"]').classes()).not.toContain('hover:-translate-y-0.5')
+    expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-900')
+    expect(game.get('[data-testid="game-card-thumb"]').classes()).toContain('aspect-video')
+    expect(game.get('[data-testid="game-card"]').attributes('href')).toBe('/games/game-1')
+    expect(literature.get('[data-testid="literature-book-card"]').attributes('href')).toBe('/literature/book-1')
   })
 
   it('rejects unsafe cover URLs and falls back to the neutral placeholder', () => {
@@ -65,7 +67,7 @@ describe('section content cards', () => {
     })
 
     expect(wrapper.find('[data-testid="gallery-card-cover"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="content-cover-placeholder"]')).toBeTruthy()
   })
 
   it('uses real cover dimensions and clamps extreme gallery ratios', () => {
@@ -94,5 +96,57 @@ describe('section content cards', () => {
     const extremeRatio = (extreme.vm as unknown as { aspectRatio: number }).aspectRatio
     expect(portraitRatio).toBeCloseTo(3541 / 5016, 5)
     expect(extremeRatio).toBe(0.65)
+    expect(portrait.get('[data-testid="gallery-card"]').attributes('href')).toBe('/gallery/gallery-3')
+  })
+
+  it('renders an MD-tonal rank badge inside the cover only when rank is set', () => {
+    const book = mount(LiteratureBookCard, {
+      global,
+      props: {
+        data: {
+          id: 'book-9', title: 'Book Nine', summary: '', author: 'Writer', avatarUrl: null,
+          words: '1,000 words', views: '1', likes: '2', tags: [], coverUrl: '/b9.jpg', readingMinutes: 5
+        },
+        rank: 2
+      }
+    })
+    const bookBadge = book.get('[data-testid="literature-book-card-rank"]')
+    expect(bookBadge.text()).toBe('02')
+    // 与 MusicMiniCard/VideoCard 同一套徽章规范：封面容器内左上、毛玻璃 tonal 面、补零数字
+    expect(bookBadge.classes()).toEqual(expect.arrayContaining(['absolute', 'backdrop-blur', 'tabular-nums']))
+    expect(book.get('[data-testid="literature-book-card-cover"]').find('[data-testid="literature-book-card-rank"]').exists()).toBe(true)
+
+    const gameCard = mount(GameCard, {
+      global,
+      props: {
+        data: {
+          id: 'game-9', title: 'Game Nine', summary: '', author: 'Studio', coverUrl: '/g9.jpg',
+          ratio: '16:9', thumbHue: 0, engine: 'Unity', tags: [], views: '1', likes: '2', ago: 'Today'
+        },
+        rank: 1
+      }
+    })
+    expect(gameCard.get('[data-testid="game-card-rank"]').text()).toBe('01')
+
+    const plainBook = mount(LiteratureBookCard, {
+      global,
+      props: {
+        data: {
+          id: 'book-10', title: 'Book Ten', summary: '', author: 'Writer', avatarUrl: null,
+          words: '1,000 words', views: '1', likes: '2', tags: [], coverUrl: null, readingMinutes: 5
+        }
+      }
+    })
+    expect(plainBook.find('[data-testid="literature-book-card-rank"]').exists()).toBe(false)
+    const plainGame = mount(GameCard, {
+      global,
+      props: {
+        data: {
+          id: 'game-10', title: 'Game Ten', summary: '', author: 'Studio', coverUrl: null,
+          ratio: '16:9', thumbHue: 0, engine: '', tags: [], views: '1', likes: '2', ago: 'Today'
+        }
+      }
+    })
+    expect(plainGame.find('[data-testid="game-card-rank"]').exists()).toBe(false)
   })
 })

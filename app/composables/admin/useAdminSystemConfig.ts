@@ -52,7 +52,8 @@ export function useAdminSystemConfig() {
       ...stored,
       ...(next.configValue ?? {})
     }
-    await saveAdminSystemConfig({ ...next, configValue: merged }, { apiBase })
+    // 只提交当前视图的字段；公告与维护共用配置记录，不能把缓存中的维护字段带入公告请求。
+    await saveAdminSystemConfig(next, { apiBase })
     // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。
     configs.value = {
       ...configs.value,

@@ -11,6 +11,15 @@ export default {
       title: 'Home',
       description: 'EUFrame NEXT is a next-generation archive and curation platform for My Little Pony fan creations — videos, art, music, fiction, games and merch from the global Brony community.'
     },
+    forum: {
+      index: {
+        title: 'Forum',
+        description: 'The community forum of EUFrame NEXT: introductions, casual chat, canon discussion and site feedback. Start a topic and talk with bronies around the world.'
+      },
+      topic: {
+        descriptionFallback: 'Join this discussion on the EUFrame NEXT forum and share your thoughts with fellow fans.'
+      }
+    },
     video: {
       index: {
         title: 'Videos',

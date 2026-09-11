@@ -2,9 +2,10 @@
 import { computed, reactive, watch } from 'vue'
 import { useColorMode, useI18n, useRoute } from '#imports'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
-import type { LocaleCode, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
+import type { LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 
 /**
  * 侧栏。
@@ -19,10 +20,13 @@ const props = defineProps<{
   collapsed: boolean
   groups?: NavigationGroup[]
   brandLabelKey?: string
+  /** `NavigationItem.badgeKey` → 待办数。侧栏只查表渲染，不关心数字从哪来。 */
+  badges?: Record<string, number>
 }>()
 
 const emit = defineEmits<{
   toggleCollapse: []
+  navigate: []
 }>()
 
 const { t, locale, setLocale } = useI18n()
@@ -32,7 +36,7 @@ const { site } = useSiteSettings()
 const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
 // Keep the bundled brand mark as the default so the sidebar never falls back
 // to the browser favicon when public site settings do not provide a logo.
-const brandLogo = computed(() => site.value.logoUrl?.trim() || '/logo.png')
+const brandLogo = computed(() => safeImageUrl(site.value.logoUrl, '/logo.png'))
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 
@@ -66,6 +70,17 @@ function sidebarIcon(item: NavigationItem, active: boolean): string {
   const variants = sidebarIconVariants[item.icon]
   return variants ? variants[active ? 'filled' : 'linear'] : item.icon
 }
+
+/** 该项的待办数；没有配 badgeKey、查不到、或为 0 时不显示角标。 */
+function badgeCount(item: NavigationItem): number {
+  if (!item.badgeKey) return 0
+  return props.badges?.[item.badgeKey] ?? 0
+}
+
+/** 三位数以上收敛成 99+，避免角标把菜单文字挤没。 */
+function badgeLabel(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
 /**
  * 可展开二级菜单。
  *
@@ -81,6 +96,25 @@ function hasChildren(item: NavigationItem): boolean {
 /** 当前路由是否落在该父项（含其任一子项）之下。 */
 function isParentActive(item: NavigationItem): boolean {
   return route.path === item.to || route.path.startsWith(`${item.to}/`)
+}
+
+function routeQueryValue(key: string): string | undefined {
+  const value = route.query[key]
+  const resolved = Array.isArray(value) ? value[0] : value
+  return resolved ?? undefined
+}
+
+/** 动态子项（子分类）用已解析的 label；静态子项用 i18n 键。 */
+function childLabel(child: NavigationChild): string {
+  return child.label ?? (child.labelKey ? t(child.labelKey) : '')
+}
+
+function isChildActive(child: NavigationChild): boolean {
+  const [path] = child.to.split('?')
+  if (route.path !== path) return false
+  if (child.absentQuery?.some(key => routeQueryValue(key) !== undefined)) return false
+  if (!child.activeQuery) return true
+  return Object.entries(child.activeQuery).every(([key, value]) => routeQueryValue(key) === value)
 }
 
 function toggleItem(item: NavigationItem) {
@@ -121,7 +155,7 @@ function changeTheme(value: ThemeMode) {
     :data-collapsed="String(collapsed)"
     :class="[
       'relative z-50 flex h-full min-h-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
-      collapsed ? 'overflow-hidden lg:overflow-visible' : 'overflow-hidden'
+      'overflow-hidden lg:overflow-visible'
     ]"
   >
     <div
@@ -149,21 +183,18 @@ function changeTheme(value: ThemeMode) {
           {{ brandName }}
         </div>
       </Transition>
-      <button
+      <md-icon-button
         data-testid="sidebar-toggle"
         type="button"
-        :class="[
-          'grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800',
-          collapsed ? 'ml-0 size-7' : 'ml-auto size-8'
-        ]"
+        :class="collapsed ? 'ml-0' : 'ml-auto'"
         :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
         @click="emit('toggleCollapse')"
       >
-        <UIcon :name="collapsed ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" class="size-4" />
-      </button>
+        <UIcon :name="collapsed ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" />
+      </md-icon-button>
     </div>
 
-    <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+    <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
       <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
         <Transition name="sidebar-detail">
           <div v-if="!collapsed" class="px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
@@ -193,6 +224,13 @@ function changeTheme(value: ThemeMode) {
                 class="size-5 shrink-0"
               />
               <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+              <span
+                v-if="badgeCount(item) > 0"
+                :data-nav-badge="item.key"
+                class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white"
+              >
+                {{ badgeLabel(badgeCount(item)) }}
+              </span>
               <UIcon
                 name="i-lucide-chevron-down"
                 :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
@@ -209,11 +247,15 @@ function changeTheme(value: ThemeMode) {
                   :key="child.key"
                   :to="child.to"
                   :data-nav-key="child.key"
-                  :aria-label="t(child.labelKey)"
-                  class="flex h-9 items-center rounded-lg px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                  active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+                  :aria-label="childLabel(child)"
+                  :data-active="isChildActive(child) ? 'true' : 'false'"
+                  :class="[
+                    'flex h-9 items-center rounded-md px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)] dark:text-slate-400 dark:hover:bg-slate-800',
+                    isChildActive(child) ? 'bg-[var(--md-sys-color-surface-container-high)] font-semibold text-[var(--md-sys-color-primary)]' : ''
+                  ]"
+                  @click="emit('navigate')"
                 >
-                  <span class="truncate">{{ t(child.labelKey) }}</span>
+                  <span class="truncate">{{ childLabel(child) }}</span>
                 </NuxtLink>
               </div>
             </Transition>
@@ -226,10 +268,11 @@ function changeTheme(value: ThemeMode) {
             :data-nav-key="item.key"
             :aria-label="t(item.labelKey)"
             :class="[
-              'mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              'relative mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
               collapsed ? 'justify-center px-0' : 'gap-3 px-3'
             ]"
             active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
+            @click="emit('navigate')"
           >
             <UIcon
               data-testid="sidebar-icon"
@@ -238,8 +281,19 @@ function changeTheme(value: ThemeMode) {
               class="size-5 shrink-0"
             />
             <Transition name="sidebar-detail">
-              <span v-if="!collapsed" class="truncate">{{ t(item.labelKey) }}</span>
+              <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
             </Transition>
+            <!-- 折叠态只剩图标，放不下数字，退化成一个红点表示"这里有待办" -->
+            <span
+              v-if="badgeCount(item) > 0"
+              :data-nav-badge="item.key"
+              :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
+              :class="collapsed
+                ? 'absolute right-2.5 top-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900'
+                : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white'"
+            >
+              {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
+            </span>
           </NuxtLink>
         </template>
       </section>
@@ -256,6 +310,34 @@ function changeTheme(value: ThemeMode) {
 </template>
 
 <style scoped>
+/* 二级菜单展开时导航区会超出高度、触发滚动条。
+   - scrollbar-gutter: stable 让滚动槽常驻，滚动条出现/消失都不再改变内容宽度，
+     消除"展开子菜单时侧栏文字被向内挤压"的抖动；
+   - 细化 + 半透明滑块，滚动条本身也不再突兀。 */
+.sidebar-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  /* 与页面主滚动条（[data-testid="app-content"]）同一紫色 token，保持统一。 */
+  scrollbar-color: var(--md-sys-color-primary) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--md-sys-color-primary);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 82%, black);
+}
+
 .sidebar-detail-enter-active,
 .sidebar-detail-leave-active {
   transition: opacity 160ms ease, transform 160ms ease;

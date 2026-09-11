@@ -137,10 +137,10 @@ const levelSteps = computed<LevelStep[]>(() => {
  */
 function barClass(step: LevelStep): string {
   if (step.isCurrent) {
-    if (step.level <= 3) return 'bg-emerald-500 ring-4 ring-emerald-100 dark:ring-emerald-950/40 shadow-md shadow-emerald-500/30'
-    if (step.level <= 6) return 'bg-cyan-500 ring-4 ring-cyan-100 dark:ring-cyan-950/40 shadow-md shadow-cyan-500/30'
-    if (step.level <= 9) return 'bg-violet-500 ring-4 ring-violet-100 dark:ring-violet-950/40 shadow-md shadow-violet-500/30'
-    return 'bg-rose-500 ring-4 ring-rose-100 dark:ring-rose-950/40 shadow-md shadow-rose-500/30'
+    if (step.level <= 3) return 'bg-emerald-500 ring-4 ring-emerald-100 dark:ring-emerald-950/40'
+    if (step.level <= 6) return 'bg-cyan-500 ring-4 ring-cyan-100 dark:ring-cyan-950/40'
+    if (step.level <= 9) return 'bg-violet-500 ring-4 ring-violet-100 dark:ring-violet-950/40'
+    return 'bg-rose-500 ring-4 ring-rose-100 dark:ring-rose-950/40'
   }
   if (step.isPassed) {
     return 'bg-slate-300 dark:bg-slate-600'
@@ -161,7 +161,7 @@ function taskProgress(task: GrowthTaskVO): number {
 <template>
   <section data-testid="account-growth" class="space-y-4">
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <article class="relative flex flex-col overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="relative flex flex-col overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="text-sm text-slate-500 dark:text-slate-400">
@@ -209,7 +209,7 @@ function taskProgress(task: GrowthTaskVO): number {
         </div>
       </article>
 
-      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 class="mb-3 text-base font-bold text-slate-900 dark:text-slate-100">
           {{ t('account.growth.level.preview') }}
         </h2>
@@ -250,7 +250,7 @@ function taskProgress(task: GrowthTaskVO): number {
       </article>
     </div>
 
-    <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"

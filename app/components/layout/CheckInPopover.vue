@@ -126,7 +126,7 @@ async function onAction() {
       <section
         v-if="open"
         data-testid="checkin-calendar"
-        class="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-950"
+        class="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
         :aria-label="t('checkIn.dailyTitle')"
         @mouseenter="openCalendar"
         @mouseleave="scheduleCloseCalendar"
@@ -158,7 +158,7 @@ async function onAction() {
             :class="[
               'flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold transition',
               buttonState === 'ready'
-                ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-500'
+                ? 'bg-blue-600 text-white hover:bg-blue-500'
                 : buttonState === 'guest'
                   ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
                   : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',

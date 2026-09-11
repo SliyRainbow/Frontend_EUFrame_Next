@@ -1,122 +1,174 @@
-/** 文章 HTML 展示白名单与链接协议安全测试。 */
-import { describe, expect, it } from 'vitest'
-import { sanitizeRichText, richTextToPlainText } from '../../app/features/content/presentation/rich-text-sanitizer'
+/** Rich-text allow-list, URL and SSR parity tests. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/rich-text-sanitizer'
+
+const LINK_REL = 'rel="noopener noreferrer nofollow ugc"'
+const LINK_TARGET = 'target="_blank"'
+const IMAGE_POLICY = [
+  'referrerpolicy="no-referrer"',
+  'loading="lazy"',
+  'decoding="async"'
+]
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('sanitizeRichText', () => {
-  it('剥除展示层属性，仅保留语义标签', () => {
-    const dirty = '<strong><span class="article-copy" data-source="editor">作者：Viva Reverie</span></strong>'
+  it('keeps the editor formatting contract and strips presentation attributes', () => {
+    const dirty = [
+      '<p class="lead"><span data-editor="x">paragraph<br>line</span></p>',
+      '<h1>h1</h1><h2>h2</h2><h3>h3</h3><h4>h4</h4><h5>h5</h5><h6>h6</h6>',
+      '<strong>strong</strong><b>bold</b><em>em</em><i>italic</i><u>under</u><s>s</s><strike>strike</strike>',
+      '<ul><li>bullet</li></ul><ol><li>ordered</li></ol>',
+      '<blockquote id="quote">quote</blockquote><pre><code>code</code></pre><hr>'
+    ].join('')
     const clean = sanitizeRichText(dirty)
-    expect(clean).toContain('<strong>')
-    expect(clean).toContain('<span>')
-    expect(clean).toContain('作者：Viva Reverie')
-    expect(clean).not.toContain('data-source')
-    expect(clean).not.toContain('article-copy')
-    expect(clean).not.toContain('class=')
-  })
 
-  it('标准换行转换为 <br>', () => {
-    const dirty = '第一行\n\n第二行\n第三行'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).toBe('第一行<br><br>第二行<br>第三行')
-  })
-
-  it('a 标签强制补 target / rel，且仅放行 http(s)/mailto', () => {
-    const dirty = '<a href="https://youtu.be/abc" data-search-key="x" class="jump-link">YT</a>'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).toMatch(/href="https:\/\/youtu\.be\/abc"?/)
-    expect(clean).toContain('target="_blank"')
-    expect(clean).toContain('rel="noopener noreferrer nofollow ugc"')
-    expect(clean).not.toContain('data-search-key')
-    expect(clean).not.toContain('jump-link')
-  })
-
-  it('协议相对 //host 自动补 https:', () => {
-    const dirty = '<a href="//search.bilibili.com/all">搜索</a>'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).toMatch(/href="https:\/\/search\.bilibili\.com\//)
-  })
-
-  it('javascript / vbscript / data: 链接被拦截，保留可读文字（降级为 span）', () => {
-    const dangerous = [
-      '<a href="javascript:alert(1)">click me</a>',
-      '<a href="vbscript:msgbox">click</a>',
-      '<a href="data:text/html,<script>alert(1)</script>">click</a>'
-    ]
-    for (const dirty of dangerous) {
-      const clean = sanitizeRichText(dirty)
-      expect(clean).not.toContain('javascript:')
-      expect(clean).not.toContain('vbscript:')
-      expect(clean).not.toContain('href=')
-      expect(clean).toContain('click')
+    for (const tag of [
+      'p', 'span', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i',
+      'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'hr'
+    ]) {
+      expect(clean).toContain(`<${tag}`)
     }
+    expect(clean).not.toMatch(/\s(?:class|id|style|data-[^=]*)=/)
   })
 
-  it('script / iframe / 非白名单标签被剥成纯文本', () => {
-    const dirty = '<script>alert(1)</script><iframe src="x"></iframe><i class="icon search-word"></i>正文'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).not.toContain('<script')
-    expect(clean).not.toContain('<iframe')
-    expect(clean).toContain('正文')
+  it('normalizes source line breaks', () => {
+    expect(sanitizeRichText('first\n\nsecond\nthird')).toBe('first<br><br>second<br>third')
   })
 
-  it('<i> 是白名单标签（语义斜体），但属性会被剥光', () => {
-    const dirty = '<i class="icon search-word">x</i>'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).toBe('<i>x</i>')
+  it('removes dangerous elements, event handlers, and table markup while preserving safe descendants', () => {
+    const clean = sanitizeRichText([
+      '<script>alert(1)</script><iframe src="https://evil.test">frame</iframe>',
+      '<object data="https://evil.test"><strong>object</strong></object>',
+      '<table class="grid"><tbody><tr><td colspan="2"><strong>cell</strong></td></tr></tbody></table>',
+      '<p style="color:red" id="x" data-x="1" onclick="alert(2)">body</p>'
+    ].join(''))
+
+    expect(clean).not.toMatch(/<(?:script|iframe|object|table|tbody|tr|td)\b/)
+    expect(clean).not.toMatch(/\s(?:colspan|style|id|data-x|onclick)=/)
+    expect(clean).toContain('<strong>cell</strong>')
+    expect(clean).toContain('<p>body</p>')
   })
 
-  it('允许安全正文图片，并剥除样式、事件和无关属性', () => {
-    const dirty = '<img src="https://cdn.eqmemory.cn/a.png" alt="谱面" width="1200" height="800" class="legacy" style="width:999px" onerror="alert(1)">'
-    const clean = sanitizeRichText(dirty)
-    expect(clean).toContain('src="https://cdn.eqmemory.cn/a.png"')
-    expect(clean).toContain('alt="谱面"')
-    expect(clean).toContain('width="1200"')
-    expect(clean).toContain('height="800"')
-    expect(clean).toContain('loading="lazy"')
-    expect(clean).toContain('decoding="async"')
-    expect(clean).toContain('referrerpolicy="no-referrer"')
-    expect(clean).not.toContain('class=')
-    expect(clean).not.toContain('style=')
-    expect(clean).not.toContain('onerror')
+  it('keeps only approved links and enforces the exact link policy', () => {
+    const clean = sanitizeRichText([
+      '<a href="https://example.com/path?q=1" target="_self" rel="opener">https</a>',
+      '<a href="http://example.com">http</a>',
+      '<a href="mailto:writer@example.com">mail</a>',
+      '<a href="/articles/42?from=editor">internal</a>'
+    ].join(''))
+
+    expect(clean).toContain('href="https://example.com/path?q=1"')
+    expect(clean).toContain('href="http://example.com"')
+    expect(clean).toContain('href="mailto:writer@example.com"')
+    expect(clean).toContain('href="/articles/42?from=editor"')
+    expect(clean.match(new RegExp(LINK_REL, 'g'))).toHaveLength(4)
+    expect(clean.match(new RegExp(LINK_TARGET, 'g'))).toHaveLength(4)
+    expect(clean).not.toContain('target="_self"')
+    expect(clean).not.toContain('rel="opener"')
   })
 
-  it('拒绝 data/javascript/blob 图片地址，并保留 alt 可读文字', () => {
-    for (const src of ['data:image/svg+xml,x', 'javascript:alert(1)', 'blob:https://example.com/x']) {
-      const clean = sanitizeRichText(`<img src="${src}" alt="图片说明">`)
-      expect(clean).toBe('图片说明')
-      expect(clean).not.toContain('<img')
-    }
+  it.each([
+    '//evil.test/path',
+    'ftp://evil.test/file',
+    'javascript:alert(1)',
+    'java&#x73;cript:alert(1)',
+    'data:text/html,attack',
+    'vbscript:msgbox(1)',
+    'http:evil.test',
+    'https:/evil.test',
+    'https:\\evil.test/path',
+    ' java\nscript:alert(1)'
+  ])('unwraps malicious or ambiguous link %s', (href) => {
+    expect(sanitizeRichText(`<a href="${href}" title="unsafe">label</a>`)).toBe('label')
   })
 
-  it('空 / null / undefined 输入返回空串，不抛错', () => {
+  it('keeps only controlled images and enforces the exact image policy', () => {
+    const clean = sanitizeRichText([
+      '<img src="https://cdn.example.com/image.png" alt="cover" title="Cover" width="0120" height="800"',
+      ' loading="eager" decoding="sync" referrerpolicy="unsafe-url" class="legacy" onerror="alert(1)">',
+      '<img src="/api/content/media-assets/42/content" alt="asset">'
+    ].join(''))
+
+    expect(clean).toContain('src="https://cdn.example.com/image.png" alt="cover" title="Cover" width="120" height="800"')
+    expect(clean).toContain('src="/api/content/media-assets/42/content" alt="asset"')
+    for (const policy of IMAGE_POLICY) expect(clean.match(new RegExp(policy, 'g'))).toHaveLength(2)
+    expect(clean).not.toMatch(/\s(?:class|style|onerror)=/)
+    expect(clean).not.toContain('loading="eager"')
+    expect(clean).not.toContain('decoding="sync"')
+    expect(clean).not.toContain('unsafe-url')
+  })
+
+  it.each([
+    '/api/content/media-assets/abc/content',
+    '/api/content/media-assets/42/content?download=1',
+    '/other/image.png',
+    '//evil.test/image.png',
+    'ftp://evil.test/image.png',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    'data:image/svg+xml,%3Csvg%3E',
+    'https://cdn.example.com/vector.svg',
+    'https://cdn.example.com/vector.SVG?download=1'
+  ])('removes uncontrolled or SVG image %s but keeps alt text', (src) => {
+    expect(sanitizeRichText(`<img src="${src}" alt="image description">`)).toBe('image description')
+  })
+
+  it('strips invalid dimensions and is stable across round trips', () => {
+    const clean = sanitizeRichText([
+      '<p><a href="/articles/9">internal</a></p>',
+      '<img src="/api/content/media-assets/9/content" alt="asset" width="0" height="10001">'
+    ].join(''))
+
+    expect(clean).not.toMatch(/\s(?:width|height)=/)
+    expect(sanitizeRichText(clean)).toBe(clean)
+  })
+
+  it('produces the same output when browser DOM globals are unavailable', () => {
+    const dirty = '<p><strong>SSR</strong> <a href="/articles/1">link</a></p>'
+    const browserResult = sanitizeRichText(dirty)
+    vi.stubGlobal('DOMParser', undefined)
+    vi.stubGlobal('document', undefined)
+    expect(sanitizeRichText(dirty)).toBe(browserResult)
+  })
+
+  it('returns readable plain text without dangerous container contents', () => {
+    const dirty = '<strong>address: <a href="https://x.test">x</a></strong><script>attack</script>'
+    expect(sanitizeRichText(dirty, { asPlainText: true })).toBe('address: x')
+    expect(richTextToPlainText(dirty)).toBe('address: x')
+  })
+
+  it('returns an empty string for empty input', () => {
     expect(sanitizeRichText('')).toBe('')
     expect(sanitizeRichText(null)).toBe('')
     expect(sanitizeRichText(undefined)).toBe('')
   })
 
-  it('asPlainText 选项剥光所有标签，仅保留可读文字', () => {
-    const dirty = '<strong>地址：<a href="https://x.com">x</a></strong>'
-    expect(sanitizeRichText(dirty, { asPlainText: true })).toBe('地址：x')
+  it('renders @ mentions as internal profile links', () => {
+    const clean = sanitizeRichText('<p>ping <span data-mention="42">@小马</span></p>')
+
+    expect(clean).toContain('href="/user/42"')
+    expect(clean).toContain('class="rich-text-mention"')
+    expect(clean).toContain('@小马')
+    // 站内跳转，不该带外链的 target/rel
+    expect(clean).not.toContain('target="_blank"')
   })
 
-  it('richTextToPlainText 与 asPlainText 选项等价', () => {
-    const dirty = '<strong>foo</strong>\n<em>bar</em>'
-    expect(richTextToPlainText(dirty)).toBe(sanitizeRichText(dirty, { asPlainText: true }))
+  it('flattens forged mention markers to plain spans', () => {
+    const clean = sanitizeRichText('<span data-mention="javascript:alert(1)">@x</span>')
+
+    expect(clean).toBe('<span>@x</span>')
+    expect(clean).not.toContain('data-mention')
   })
 
-  it('混合文章样本可阅读且危险属性被剥除', () => {
-    const sample = [
-      '<strong><span class="article-meta" data-editor-id="1">地址：https://youtu.be/vjBnd82Y22s</span></strong>\n\n',
-      '<strong><span class="article-meta" data-editor-id="2">作者：Viva Reverie</span></strong>\n\n',
-      '<strong><span class="article-body"><span>14年发布了这首 Brony Polka 的音乐</span></span></strong>'
-    ].join('')
-    const clean = sanitizeRichText(sample)
-    expect(clean).toContain('地址：https://youtu.be/vjBnd82Y22s')
-    expect(clean).toContain('作者：Viva Reverie')
-    expect(clean).toContain('14年发布了这首 Brony Polka 的音乐')
-    expect(clean).not.toContain('data-editor-id')
-    expect(clean).not.toContain('article-meta')
-    expect(clean).not.toContain('article-body')
-    expect(clean).toContain('<br>')
+  it('strips unrelated attributes from ordinary spans', () => {
+    expect(sanitizeRichText('<span class="evil" onclick="x()">hi</span>')).toBe('<span>hi</span>')
+  })
+
+  it('keeps mention output stable across a second sanitize pass', () => {
+    const once = sanitizeRichText('<p><span data-mention="42">@小马</span></p>')
+    expect(sanitizeRichText(once)).toBe(once)
   })
 })

@@ -1,6 +1,11 @@
 <script setup lang="ts" generic="TRow extends Record<string, unknown>">
 /**
  * 通用数据表。
+ *
+ * 外观是全站管理端唯一一套：surface 底 + outline-variant 描边、表头用
+ * surface-container-low、行高 48px 起（由单元格内容顶高）、hover 提亮。
+ * 原先内容审核页在页面里用 :deep() 覆盖了一整套自己的表格样式，
+ * 结果同一个后台两张表长得不一样——那套覆盖已并入这里，页面不要再各自改。
  */
 import type { Slot } from 'vue'
 
@@ -41,16 +46,16 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <div class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
     <table class="w-full text-sm">
-      <thead class="bg-slate-50 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+      <thead class="bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)]">
         <tr>
           <th
             v-for="col in columns"
             :key="col.key"
             :style="col.width ? { width: col.width } : undefined"
             :class="[
-              'h-11 px-4 font-semibold',
+              'h-12 px-4 text-xs font-semibold tracking-wide',
               alignClass[col.align ?? 'left']
             ]"
           >
@@ -60,12 +65,12 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
       </thead>
       <tbody>
         <tr v-if="loading">
-          <td :colspan="columns.length" class="h-24 text-center text-slate-400">
-            <slot name="loading">{{ emptyText }}</slot>
+          <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
+            <slot name="loading"><md-circular-progress indeterminate aria-label="正在加载数据" /></slot>
           </td>
         </tr>
         <tr v-else-if="!rows.length">
-          <td :colspan="columns.length" class="h-24 text-center text-slate-400">
+          <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
             <slot name="empty">{{ emptyText }}</slot>
           </td>
         </tr>
@@ -73,13 +78,13 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
           v-for="(row, idx) in rows"
           v-else
           :key="resolveKey(row, idx)"
-          class="border-t border-slate-100 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
+          class="border-t border-[var(--md-sys-color-outline-variant)] transition hover:bg-[var(--md-sys-color-surface-container-low)]"
         >
           <td
             v-for="col in columns"
             :key="col.key"
             :class="[
-              'h-12 px-4 text-slate-700 dark:text-slate-200',
+              'h-12 px-4 text-[var(--md-sys-color-on-surface)]',
               alignClass[col.align ?? 'left']
             ]"
           >

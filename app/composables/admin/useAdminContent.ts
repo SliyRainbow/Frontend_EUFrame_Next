@@ -8,13 +8,16 @@ import { computed, ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
   fetchAdminContentList,
+  fetchAdminReviewDetail,
+  reviseAdminContent,
   reviewAdminContent,
   type AdminContentListQuery,
   type AdminContentStatus,
   type AdminContentItem,
-  type AdminReviewPayload
+  type AdminReviewPayload, type AdminReviewDetail, type AdminReviewRevisionPayload
 } from '../../services/admin/content'
 import type { SpringPage } from '../../services/http'
+import type { ApiId } from '../../utils/id'
 
 const DEFAULT_SIZE = 20
 
@@ -25,9 +28,13 @@ export function useAdminContent() {
   const page = ref<SpringPage<AdminContentItem> | null>(null)
   const pending = ref(false)
   const error = ref<unknown>(null)
+  const detail = ref<AdminReviewDetail | null>(null)
+  const detailPending = ref(false)
 
   /** undefined 表示不限制状态，看全部 */
   const status = ref<AdminContentStatus | undefined>(undefined)
+  /** 标题关键词；空串表示不筛选 */
+  const keyword = ref('')
   const currentPage = ref(1)
   const pageSize = ref(DEFAULT_SIZE)
 
@@ -37,6 +44,7 @@ export function useAdminContent() {
 
   async function load(query: AdminContentListQuery = {}) {
     if (query.status !== undefined) status.value = query.status
+    if (query.keyword !== undefined) keyword.value = query.keyword
     if (query.page !== undefined) currentPage.value = query.page
     if (query.size !== undefined) pageSize.value = query.size
 
@@ -46,6 +54,7 @@ export function useAdminContent() {
       page.value = await fetchAdminContentList(
         {
           status: status.value,
+          keyword: keyword.value.trim() || undefined,
           page: currentPage.value,
           size: pageSize.value
         },
@@ -65,29 +74,53 @@ export function useAdminContent() {
     return load()
   }
 
+  /** 搜索总是回到第一页：留在第 5 页搜新词大概率是空列表 */
+  function search(next: string) {
+    keyword.value = next
+    currentPage.value = 1
+    return load()
+  }
+
   function goToPage(p: number) {
     currentPage.value = p
     return load()
   }
 
-  async function review(id: number, payload: AdminReviewPayload) {
+  async function review(id: ApiId, payload: AdminReviewPayload) {
     await reviewAdminContent(id, payload, { apiBase })
     await load()
+  }
+
+  async function select(id: ApiId) {
+    detailPending.value = true
+    try { detail.value = await fetchAdminReviewDetail(id, { apiBase }) }
+    finally { detailPending.value = false }
+  }
+
+  async function revise(id: ApiId, payload: AdminReviewRevisionPayload) {
+    await reviseAdminContent(id, payload, { apiBase })
+    await Promise.all([load(), select(id)])
   }
 
   return {
     items,
     page,
     status,
+    keyword,
     currentPage,
     pageSize,
     totalElements,
     totalPages,
     pending,
     error,
+    detail,
+    detailPending,
     load,
     setStatus,
+    search,
     goToPage,
-    review
+    review,
+    revise,
+    select
   }
 }

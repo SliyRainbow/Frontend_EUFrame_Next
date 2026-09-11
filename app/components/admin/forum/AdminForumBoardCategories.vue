@@ -1,0 +1,227 @@
+<script setup lang="ts">
+/**
+ * 论坛管理·版块分类（老站 plate_cat）：列表 + 新建/改名/删除。
+ * 删除分类不会连带删版块——外键是 ON DELETE SET NULL，它们只是变回"未分类"。
+ */
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from '#imports'
+import AdminDialog from '../AdminDialog.vue'
+import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { ApiError } from '../../../services/http'
+import {
+  createAdminForumBoardCategory,
+  deleteAdminForumBoardCategory,
+  fetchAdminForumBoardCategories,
+  updateAdminForumBoardCategory,
+  type AdminForumBoardCategory
+} from '../../../services/admin/forum'
+
+const { t } = useI18n()
+const feedback = useFeedback()
+
+const rows = ref<AdminForumBoardCategory[]>([])
+const pending = ref(false)
+const saving = ref(false)
+/** null 关闭；'create' 新建；否则为编辑目标 */
+const editing = ref<'create' | AdminForumBoardCategory | null>(null)
+const removing = ref<AdminForumBoardCategory | null>(null)
+
+const form = reactive({ slug: '', name: '', sort: 0 })
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'id', label: t('admin.forum.categories.columns.id'), width: '4rem' },
+  { key: 'name', label: t('admin.forum.categories.columns.name') },
+  { key: 'slug', label: t('admin.forum.categories.columns.slug'), width: '10rem' },
+  { key: 'sort', label: t('admin.forum.categories.columns.sort'), width: '5rem' },
+  { key: 'boardCount', label: t('admin.forum.categories.columns.boards'), width: '6rem' },
+  { key: 'actions', label: t('admin.forum.categories.columns.actions'), align: 'right', width: '11rem' }
+])
+
+async function load() {
+  pending.value = true
+  try {
+    rows.value = await fetchAdminForumBoardCategories()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    pending.value = false
+  }
+}
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+function openCreate() {
+  editing.value = 'create'
+  Object.assign(form, { slug: '', name: '', sort: (rows.value.length + 1) * 10 })
+}
+
+function openEdit(category: AdminForumBoardCategory) {
+  editing.value = category
+  Object.assign(form, { slug: category.slug, name: category.name, sort: category.sort })
+}
+
+async function save() {
+  if (saving.value || !editing.value) return
+  saving.value = true
+  try {
+    if (editing.value === 'create') {
+      await createAdminForumBoardCategory({ slug: form.slug, name: form.name, sort: form.sort })
+      feedback.success(t('admin.forum.categories.createSuccess'))
+    } else {
+      await updateAdminForumBoardCategory(editing.value.id, { name: form.name, sort: form.sort })
+      feedback.success(t('admin.forum.categories.updateSuccess'))
+    }
+    editing.value = null
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function confirmRemove() {
+  const target = removing.value
+  if (!target || saving.value) return
+  saving.value = true
+  try {
+    await deleteAdminForumBoardCategory(target.id)
+    feedback.success(t('admin.forum.categories.deleteSuccess'))
+    removing.value = null
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function numberFromEvent(event: Event): number {
+  const value = Number(valueFromEvent(event))
+  return Number.isFinite(value) ? value : 0
+}
+
+onMounted(() => { void load() })
+</script>
+
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <div class="space-y-3">
+    <div class="flex justify-end">
+      <md-filled-button type="button" data-testid="admin-forum-category-create" @click="openCreate">
+        <UIcon slot="icon" name="i-lucide-plus" />
+        {{ t('admin.forum.categories.create') }}
+      </md-filled-button>
+    </div>
+
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t('admin.forum.categories.empty')"
+      data-testid="admin-forum-categories-table"
+    >
+      <template #cell-name="{ row }">
+        <span class="font-semibold">{{ (row as AdminForumBoardCategory).name }}</span>
+      </template>
+      <template #cell-slug="{ row }">
+        <code class="text-xs">{{ (row as AdminForumBoardCategory).slug }}</code>
+      </template>
+      <template #cell-actions="{ row }">
+        <md-text-button type="button" data-testid="admin-forum-category-edit" @click="openEdit(row as AdminForumBoardCategory)">
+          {{ t('admin.forum.categories.edit') }}
+        </md-text-button>
+        <md-text-button type="button" data-testid="admin-forum-category-delete" @click="removing = row as AdminForumBoardCategory">
+          {{ t('admin.forum.categories.delete') }}
+        </md-text-button>
+      </template>
+    </DataTable>
+
+    <AdminDialog
+      :open="editing !== null"
+      data-testid="admin-forum-category-dialog"
+      icon="i-lucide-folder-tree"
+      :title="editing === 'create' ? t('admin.forum.categories.form.createTitle') : t('admin.forum.categories.form.editTitle')"
+      @close="editing = null"
+    >
+      <div class="grid gap-4">
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-forum-category-slug"
+          :label="t('admin.forum.categories.form.slug')"
+          :value="form.slug"
+          :disabled="editing !== 'create'"
+          maxlength="64"
+          :supporting-text="t('admin.forum.categories.form.slugPlaceholder')"
+          @input="form.slug = valueFromEvent($event).trim()"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-forum-category-name"
+          :label="t('admin.forum.categories.form.name')"
+          :value="form.name"
+          required
+          maxlength="64"
+          @input="form.name = valueFromEvent($event)"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          type="number"
+          :label="t('admin.forum.categories.form.sort')"
+          :value="String(form.sort)"
+          min="0"
+          max="100000"
+          @input="form.sort = numberFromEvent($event)"
+        />
+      </div>
+
+      <template #actions>
+        <md-text-button type="button" @click="editing = null">
+          {{ t('admin.forum.boards.form.cancel') }}
+        </md-text-button>
+        <md-filled-button
+          type="button"
+          data-testid="admin-forum-category-save"
+          :disabled="saving || !form.name.trim()"
+          @click="save"
+        >
+          {{ t('admin.forum.boards.form.save') }}
+        </md-filled-button>
+      </template>
+    </AdminDialog>
+
+    <AdminDialog
+      :open="removing !== null"
+      data-testid="admin-forum-category-delete-dialog"
+      icon="i-lucide-trash-2"
+      :title="t('admin.forum.categories.deleteTitle')"
+      @close="removing = null"
+    >
+      <p class="text-sm">
+        {{ t('admin.forum.categories.deleteHint', { name: removing?.name ?? '', count: removing?.boardCount ?? 0 }) }}
+      </p>
+      <template #actions>
+        <md-text-button type="button" @click="removing = null">
+          {{ t('admin.forum.boards.form.cancel') }}
+        </md-text-button>
+        <md-filled-button
+          type="button"
+          data-testid="admin-forum-category-delete-confirm"
+          :disabled="saving"
+          @click="confirmRemove"
+        >
+          {{ t('admin.forum.categories.delete') }}
+        </md-filled-button>
+      </template>
+    </AdminDialog>
+  </div>
+</template>

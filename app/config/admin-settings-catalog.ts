@@ -14,11 +14,19 @@ export interface AdminSettingsEntry {
 const entries: AdminSettingsEntry[] = [
   catalogEntry('user-policy', 'user_policy'),
   catalogEntry('content-policy', 'content_policy'),
+  catalogEntry('download-policy', 'download_policy'),
   catalogEntry('community-policy', 'community_policy'),
   catalogEntry('mall-policy', 'mall_policy'),
   catalogEntry('site-basics', 'site_basic'),
   catalogEntry('feature-modules', 'feature_modules'),
-  catalogEntry('storage', 'storage_config'),
+  {
+    id: 'storage',
+    configKey: 'storage_locations',
+    route: '/admin/system/storage',
+    icon: 'i-lucide-hard-drive',
+    labelKey: 'admin.system.entries.storage.title',
+    descriptionKey: 'admin.system.entries.storage.desc'
+  },
   catalogEntry('mail', 'mail_config'),
   catalogEntry('third-party-login', 'oauth_config'),
   catalogEntry('announcement', 'announcement', ['announcementEnabled', 'announcementText', 'announcementLevel']),

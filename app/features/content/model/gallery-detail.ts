@@ -1,0 +1,48 @@
+import type { ContentRecommendationItem } from '../../../types/content'
+import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../api/article-detail'
+import type { DownloadResourceGroup } from './content-download'
+
+export interface GalleryImageView {
+  id: string
+  position: number
+  title: string
+  caption: string
+  altText: string
+  sourceUrl: string
+  thumbnailUrl: string
+  width: number | null
+  height: number | null
+}
+
+export interface GalleryDetailDTO {
+  id: string
+  type: 'GALLERY'
+  title: string
+  summary: string
+  bodyHtml: string
+  publishedAt: string
+  updatedAt: string
+  views: string
+  likes: string
+  commentCount: number
+  liked: boolean
+  collected: boolean
+  tags: string[]
+  coverUrl: string
+  layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'
+  images: GalleryImageView[]
+  author: ArticleAuthorView
+  actions: ArticleActionView[]
+  comments: ArticleCommentView[]
+  recommendations: ContentRecommendationItem[]
+  downloadGroups?: DownloadResourceGroup[]
+}
+
+export function createEmptyGalleryDetail(id: string): GalleryDetailDTO {
+  return {
+    id, type: 'GALLERY', title: '', summary: '', bodyHtml: '', publishedAt: '', updatedAt: '', views: '', likes: '',
+    commentCount: 0, liked: false, collected: false, tags: [], coverUrl: '', layoutStyle: 'MASONRY', images: [],
+    author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
+    actions: [], comments: [], recommendations: []
+  }
+}

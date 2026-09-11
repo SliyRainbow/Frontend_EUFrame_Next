@@ -47,12 +47,7 @@ function startQqLogin() {
 
 <template>
   <div data-testid="auth-page" class="mx-auto flex min-h-full w-full max-w-5xl items-center justify-center py-6 sm:py-10">
-    <section data-testid="auth-page-card" class="w-full max-w-[28rem] rounded-[var(--md-sys-shape-extra-large)] border border-white/80 bg-white px-5 py-6 shadow-xl shadow-slate-950/10 dark:border-slate-700 dark:bg-slate-900 sm:px-8 sm:py-8">
-      <NuxtLink to="/" data-testid="auth-home-link" class="mb-7 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 transition hover:text-blue-600 dark:text-slate-500 dark:hover:text-blue-300">
-        <UIcon name="i-lucide-arrow-left" class="size-4" />
-        {{ t('app.name') }}
-      </NuxtLink>
-
+    <section data-testid="auth-page-card" class="w-full max-w-[28rem] rounded-[var(--md-sys-shape-extra-large)] border border-white/80 bg-white px-5 py-6 dark:border-slate-700 dark:bg-slate-900 sm:px-8 sm:py-8">
       <header class="mb-5 text-center">
         <h1 data-testid="auth-page-title" class="text-[1.625rem] font-black leading-tight tracking-[-0.04em] text-[var(--md-sys-color-on-surface)]">{{ title }}</h1>
         <p data-testid="auth-page-subtitle" class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ subtitle }}</p>

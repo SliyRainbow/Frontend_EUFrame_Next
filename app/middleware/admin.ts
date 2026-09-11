@@ -3,8 +3,8 @@ import { defineNuxtRouteMiddleware, navigateTo } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 
 export default defineNuxtRouteMiddleware((to) => {
-  const { isAuthenticated, isAdmin } = useAuthSession()
-  if (isAdmin.value) return
+  const { isAuthenticated, isBackoffice } = useAuthSession()
+  if (isBackoffice.value) return
 
   if (!isAuthenticated.value) {
     return navigateTo({ path: '/auth/login', query: { redirect: to.fullPath } })

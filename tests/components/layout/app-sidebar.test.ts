@@ -1,8 +1,11 @@
 import { mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useRouter, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
-import { adminNavigationGroups } from '../../../app/config/admin-navigation'
+import { ADMIN_REPORTS_BADGE_KEY, adminNavigationGroups } from '../../../app/config/admin-navigation'
+import { creatorNavigationGroups } from '../../../app/config/creator-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
@@ -35,7 +38,7 @@ describe('AppSidebar', () => {
 
     expect(wrapper.text()).toContain('EUFrame')
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('overflow-hidden')
-    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).not.toContain('lg:overflow-visible')
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('lg:overflow-visible')
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4']))
     expect(wrapper.get('[data-testid="sidebar-logo"]').classes()).toContain('size-9')
     expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'text-lg']))
@@ -45,7 +48,8 @@ describe('AppSidebar', () => {
     expect(wrapper.text()).toContain('社区讨论')
     expect(wrapper.get('[data-nav-key="home"]').classes()).toEqual(expect.arrayContaining(['h-11', 'gap-3', 'px-3', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-nav-key="home"] [data-testid="sidebar-icon"]').classes()).toContain('size-5')
-    expect(wrapper.get('[data-testid="user-menu-trigger"]').classes()).toEqual(expect.arrayContaining(['h-12', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="user-menu-trigger"]').element.tagName).toBe('BUTTON')
+    expect(wrapper.get('[data-testid="user-menu-trigger"]').classes()).toEqual(expect.arrayContaining(['user-menu-trigger', 'w-full']))
     expect(wrapper.get('[data-testid="user-menu-avatar"]').classes()).toContain('size-9')
     expect(wrapper.findAll('[data-testid="sidebar-icon"]').length).toBeGreaterThan(0)
 
@@ -96,11 +100,12 @@ describe('AppSidebar', () => {
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-50', 'overflow-hidden', 'lg:overflow-visible']))
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-1', 'px-2']))
     expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('style')).toContain('display: none')
-    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['ml-0', 'size-7']))
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').element.tagName).toBe('MD-ICON-BUTTON')
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(['ml-0'])
     expect(wrapper.find('[data-testid="sidebar-brand-name"]').exists()).toBe(false)
     expect(wrapper.get('[data-nav-key="home"]').attributes('aria-label')).toBe('首页')
     expect(wrapper.get('[data-nav-key="home"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'px-0']))
-    expect(wrapper.get('[data-testid="user-menu-trigger"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'px-0']))
+    expect(wrapper.get('[data-testid="user-menu-trigger"]').attributes('data-collapsed')).toBe('true')
   })
 
   it('emits toggleCollapse from the collapse button', async () => {
@@ -127,9 +132,8 @@ describe('AppSidebar', () => {
     expect(wrapper.text()).toContain('首页')
 
     await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
-    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['w-60', 'rounded-xl']))
-    // UserMenu 紧凑分段控件，每个 locale 高度 h-7
-    expect(wrapper.get('[data-testid="locale-en-US"]').classes()).toEqual(expect.arrayContaining(['h-7']))
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-3', 'right-3', 'rounded-[var(--md-sys-shape-large)]']))
+    expect(wrapper.get('[data-testid="locale-en-US"]').element.tagName).toBe('BUTTON')
     await wrapper.get('[data-testid="locale-en-US"]').trigger('click')
     await nextTick()
 
@@ -189,6 +193,30 @@ describe('AppSidebar', () => {
     expect(colorMode.preference).toBe('light')
   })
 
+  it('highlights only the creator child matching the active query and emits drawer close', async () => {
+    setMockRoute({ path: '/creator/new', query: { type: 'VIDEO' } })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false, groups: creatorNavigationGroups },
+      global
+    })
+
+    expect(wrapper.get('[data-nav-key="creator-new-video"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="creator-new-music"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-key="creator-new-video"]').classes()).toContain('font-semibold')
+    expect(wrapper.get('[data-nav-key="creator-new-music"]').classes()).not.toContain('font-semibold')
+
+    await wrapper.get('[data-nav-key="creator-new-music"]').trigger('click')
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
+  })
+
+  it('styles query-aware children from their explicit active state', () => {
+    const css = readFileSync(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8')
+
+    expect(css).toContain('nav a.router-link-active:not([data-active])')
+    expect(css).toContain('nav a[data-active="true"]')
+    expect(css).not.toMatch(/nav a\.router-link-active\s*\{/)
+  })
+
   it('renders the approved admin groups as direct links', () => {
     const wrapper = mount(AppSidebar, {
       props: { collapsed: false, groups: adminNavigationGroups },
@@ -203,12 +231,85 @@ describe('AppSidebar', () => {
     expect(wrapper.find('[data-nav-submenu]').exists()).toBe(false)
   })
 
+  it('shows a pending-count badge on nav items that declare a badge key', () => {
+    const wrapper = mount(AppSidebar, {
+      props: {
+        collapsed: false,
+        groups: adminNavigationGroups,
+        badges: { [ADMIN_REPORTS_BADGE_KEY]: 7 }
+      },
+      global
+    })
+
+    const badge = wrapper.get('[data-nav-badge="admin-reports"]')
+    expect(badge.text()).toBe('7')
+    // 没配 badgeKey 的项不应该凭空长出角标
+    expect(wrapper.find('[data-nav-badge="admin-users"]').exists()).toBe(false)
+  })
+
+  it('caps the badge at 99+ and hides it at zero', () => {
+    const many = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups, badges: { [ADMIN_REPORTS_BADGE_KEY]: 128 } },
+      global
+    })
+    expect(many.get('[data-nav-badge="admin-reports"]').text()).toBe('99+')
+
+    const none = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups, badges: { [ADMIN_REPORTS_BADGE_KEY]: 0 } },
+      global
+    })
+    expect(none.find('[data-nav-badge="admin-reports"]').exists()).toBe(false)
+
+    const missing = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups },
+      global
+    })
+    expect(missing.find('[data-nav-badge="admin-reports"]').exists()).toBe(false)
+  })
+
+  it('degrades the badge to a dot when the sidebar is collapsed', () => {
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: true, groups: adminNavigationGroups, badges: { [ADMIN_REPORTS_BADGE_KEY]: 7 } },
+      global
+    })
+
+    const badge = wrapper.get('[data-nav-badge="admin-reports"]')
+    // 折叠态放不下数字，只剩红点；数量仍要留在无障碍标签里
+    expect(badge.text()).toBe('')
+    expect(badge.classes()).toContain('rounded-full')
+    expect(badge.attributes('aria-label')).toContain('7')
+  })
 })
 
 describe('UserMenu', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     useAuthSession().logout()
+  })
+
+  it('keeps creator access out of the signed-in account menu', async () => {
+    const session = useAuthSession() as unknown as {
+      authToken: { value: string | null }
+      currentUser: { value: unknown }
+    }
+    session.authToken.value = 'test-token'
+    session.currentUser.value = {
+      id: '1',
+      nickname: 'Creator',
+      username: 'creator',
+      email: 'creator@example.com',
+      role: 'USER'
+    }
+
+    const wrapper = mount(UserMenu, {
+      props: { collapsed: false, locale: 'zh-CN', theme: 'light' },
+      global
+    })
+
+    await wrapper.get('[data-testid="user-menu-trigger"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="user-menu-account"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="user-menu-creator"]').exists()).toBe(false)
   })
 
   it('positions the panel for expanded and collapsed layouts', async () => {
@@ -227,15 +328,16 @@ describe('UserMenu', () => {
     expect(arrow.classes()).not.toContain('rotate-180')
     await trigger.trigger('click')
     expect(arrow.classes()).toContain('rotate-180')
-    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['bottom-16', 'left-3', 'z-[70]', 'w-60']))
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['bottom-[calc(100%+0.5rem)]', 'left-3', 'right-3', 'z-[70]']))
     expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).not.toContain('left-full')
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).not.toContain('w-60')
 
     await trigger.trigger('click')
     expect(arrow.classes()).not.toContain('rotate-180')
     await wrapper.setProps({ collapsed: true })
     await trigger.trigger('click')
 
-    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-full', 'ml-2', 'z-[70]', 'w-60']))
+    expect(wrapper.get('[data-testid="user-menu-panel"]').classes()).toEqual(expect.arrayContaining(['left-full', 'ml-2', 'w-60', 'z-[70]']))
   })
 
   it('exposes panel state and closes on Escape while restoring trigger focus', async () => {

@@ -9,7 +9,7 @@
  *   - 状态显示走 i18n + 颜色 badge；balance 是 BigDecimal 字符串，直接显示原值。
  */
 import { onMounted, ref } from 'vue'
-import { definePageMeta, useI18n } from '#imports'
+import { definePageMeta, navigateTo, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import Pagination from '../../../components/admin/Pagination.vue'
@@ -88,8 +88,16 @@ function formatDate(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-function rowKey(row: AdminUserView): number {
+function rowKey(row: AdminUserView): string {
   return row.id
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function openUser(id: string) {
+  return navigateTo(`/admin/users/${id}`)
 }
 
 onMounted(() => {
@@ -98,6 +106,8 @@ onMounted(() => {
 })
 </script>
 
+<!-- Material Web components use native named slots; this is not Vue's deprecated slot API. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-users-page" class="space-y-5">
     <PageHeader
@@ -106,39 +116,41 @@ onMounted(() => {
       :description="t('admin.users.subtitle')"
     >
       <template #actions>
-        <button
+        <md-outlined-button
           type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           :disabled="list.pending.value"
           @click="reload"
         >
           <UIcon
+            slot="icon"
             name="i-lucide-refresh-cw"
-            :class="['size-3.5', list.pending.value ? 'animate-spin' : '']"
+            :class="list.pending.value ? 'animate-spin' : ''"
           />
           {{ t('admin.common.refresh') }}
-        </button>
+        </md-outlined-button>
       </template>
     </PageHeader>
 
     <form
-      class="flex items-center gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="admin-user-search"
+      role="search"
       @submit.prevent="onSearch"
     >
-      <UIcon name="i-lucide-search" class="ml-1 size-4 text-slate-400" />
-      <input
-        v-model="inputKeyword"
-        type="text"
-        :placeholder="t('admin.common.keywordPlaceholder')"
-        class="h-9 flex-1 rounded-md bg-transparent px-2 text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
+      <md-outlined-text-field
+        class="admin-user-search__field"
+        type="search"
+        :label="t('admin.common.keywordPlaceholder')"
+        :value="inputKeyword"
+        @input="inputKeyword = valueFromEvent($event)"
       >
-      <button
+        <UIcon slot="leading-icon" name="i-lucide-search" />
+      </md-outlined-text-field>
+      <md-filled-button
         type="submit"
-        class="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
         :disabled="list.pending.value"
       >
         {{ t('admin.common.confirm') }}
-      </button>
+      </md-filled-button>
     </form>
 
     <DataTable
@@ -173,12 +185,13 @@ onMounted(() => {
         {{ formatDate((row as AdminUserView).createdAt) }}
       </template>
       <template #cell-actions="{ row }">
-        <NuxtLink
-          :to="`/admin/users/${(row as AdminUserView).id}`"
-          class="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        <md-text-button
+          trailing-icon
+          @click="openUser((row as AdminUserView).id)"
         >
           {{ t('admin.common.edit') }}
-        </NuxtLink>
+          <UIcon slot="icon" name="i-lucide-chevron-right" />
+        </md-text-button>
       </template>
     </DataTable>
 
@@ -191,3 +204,18 @@ onMounted(() => {
     />
   </section>
 </template>
+
+<style scoped>
+.admin-user-search {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max-content;
+  align-items:center;
+  gap:12px;
+  padding:4px 0;
+}
+.admin-user-search__field { width:100%; }
+@media (max-width:640px) {
+  .admin-user-search { grid-template-columns:1fr; }
+  .admin-user-search md-filled-button { width:100%; }
+}
+</style>

@@ -19,8 +19,8 @@ const apiBase = computed(() => props.apiBase ?? (config.public.apiBase as string
 const keyword = ref('')
 const isOpen = ref(false)
 const activeIndex = ref(-1)
-const inputRef = ref<HTMLInputElement | null>(null)
-const mobileInputRef = ref<HTMLInputElement | null>(null)
+const inputRef = ref<HTMLElement | null>(null)
+const mobileInputRef = ref<HTMLElement | null>(null)
 const mobileExpanded = ref(false)
 
 const placeholder = computed(() =>
@@ -200,10 +200,29 @@ onBeforeUnmount(() => {
 defineExpose({ open: openMobile, close: closeMobile })
 </script>
 
+<!-- Material Web components expose native named icon slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="topbar-search-wrap" class="relative hidden min-w-0 flex-1 sm:block sm:max-w-2xl">
-    <UIcon name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+  <div data-testid="topbar-search-wrap" :class="['relative hidden min-w-0 flex-1 sm:block', admin ? 'sm:max-w-5xl' : 'sm:max-w-2xl']">
+    <md-filled-text-field
+      v-if="admin"
+      ref="inputRef"
+      data-testid="topbar-search"
+      class="md-search-field w-full"
+      type="search"
+      autocomplete="off"
+      :placeholder="placeholder"
+      :value="keyword"
+      @focus="openPanel"
+      @input="keyword = ($event.target as EventTarget & { value?: string }).value ?? ''; openPanel()"
+      @keydown="onKeydown"
+      @blur="onBlur"
+    >
+      <UIcon slot="leading-icon" name="i-lucide-search" />
+    </md-filled-text-field>
+    <UIcon v-else name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
     <input
+      v-if="!admin"
       ref="inputRef"
       v-model="keyword"
       data-testid="topbar-search"
@@ -216,26 +235,31 @@ defineExpose({ open: openMobile, close: closeMobile })
       @keydown="onKeydown"
       @blur="onBlur"
     >
-    <ul
-      v-if="showPanel"
+    <md-list
+      v-if="showPanel && admin"
       data-testid="topbar-search-suggestions"
-      class="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-950/10 dark:border-slate-800 dark:bg-slate-900"
+      class="admin-search-results absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-[var(--md-sys-shape-large)]"
     >
-      <li
+      <md-list-item
         v-for="(item, index) in items"
         :key="item.id"
+        type="button"
         :data-testid="`topbar-search-suggestion-${index}`"
-        :class="[
-          'flex h-10 cursor-pointer items-center gap-2 px-3 text-[0.9375rem]',
-          index === activeIndex
-            ? 'bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-300'
-            : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800'
-        ]"
+        :class="{ 'admin-search-item--active': index === activeIndex }"
         @mouseenter="activeIndex = index"
         @mousedown.prevent="onPick(item)"
       >
-        <UIcon :name="admin ? 'i-lucide-settings' : 'i-lucide-search'" class="size-4 shrink-0 text-slate-400" />
-        <span class="truncate">{{ item.label }}</span>
+        <UIcon slot="start" name="i-lucide-settings" />
+        <span slot="headline">{{ item.label }}</span>
+      </md-list-item>
+    </md-list>
+    <ul
+      v-else-if="showPanel"
+      data-testid="topbar-search-suggestions"
+      class="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 dark:border-slate-800 dark:bg-slate-900"
+    >
+      <li v-for="(item, index) in items" :key="item.id" :data-testid="`topbar-search-suggestion-${index}`" :class="['flex h-10 cursor-pointer items-center gap-2 px-3 text-[0.9375rem]', index === activeIndex ? 'bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-300' : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800']" @mouseenter="activeIndex = index" @mousedown.prevent="onPick(item)">
+        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" /><span class="truncate">{{ item.label }}</span>
       </li>
     </ul>
   </div>
@@ -250,18 +274,20 @@ defineExpose({ open: openMobile, close: closeMobile })
         :aria-label="t('topbar.searchPlaceholder')"
       >
         <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-          <button
+          <md-icon-button
             data-testid="topbar-search-mobile-close"
             type="button"
-            class="grid size-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            class="shrink-0"
             :aria-label="t('common.menu')"
             @click="closeMobile"
           >
-            <UIcon name="i-lucide-arrow-left" class="size-5" />
-          </button>
+            <UIcon name="i-lucide-arrow-left" />
+          </md-icon-button>
           <div class="relative flex-1">
-            <UIcon name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+            <md-filled-text-field v-if="admin" ref="mobileInputRef" data-testid="topbar-search-mobile" class="md-search-field w-full" type="search" autocomplete="off" :placeholder="placeholder" :value="keyword" @input="keyword = ($event.target as EventTarget & { value?: string }).value ?? ''" @keydown="onKeydown"><UIcon slot="leading-icon" name="i-lucide-search" /></md-filled-text-field>
+            <UIcon v-else name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
             <input
+              v-if="!admin"
               ref="mobileInputRef"
               v-model="keyword"
               data-testid="topbar-search-mobile"
@@ -294,6 +320,15 @@ defineExpose({ open: openMobile, close: closeMobile })
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+.admin-search-results {
+  --md-list-container-color: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 2px 6px 2px rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+.admin-search-item--active { background: var(--md-sys-color-secondary-container); }
+</style>
 
 <style scoped>
 /* MD3-style container expand: clip-path circle reveal from the trigger icon

@@ -22,6 +22,7 @@ import {
   type UserCommentVO,
   type UserContentItem
 } from '../../features/content/api/user-content'
+import { fetchUserForumTopics, type ForumTopicSummary } from '../../services/forum/forum'
 import { fetchFollowers } from '../../services/user/follow'
 import type { UserProfileVO } from '../../services/user/profile'
 import type { SpringPage } from '../../services/http'
@@ -56,10 +57,31 @@ export function useUserContent() {
   const apiBase = config.public.apiBase as string | undefined
 
   const works     = createSlot<UserContentItem>()
-  const posts     = createSlot<UserContentItem>()
+  /** 帖子 tab 接论坛域（cursor 分页），page/totalPages 字段闲置，游标另存 */
+  const posts     = createSlot<ForumTopicSummary>()
   const favorites = createSlot<UserContentItem>()
   const comments  = createSlot<UserCommentVO>()
   const followers = createSlot<UserProfileVO>()
+
+  const postsCursor = ref<string | null>(null)
+  const postsHasMore = ref(false)
+
+  async function loadPostsPage(userId: number | string, cursor: string | null): Promise<void> {
+    if (posts.pending.value) return
+    posts.pending.value = true
+    posts.error.value = null
+    try {
+      const page = await fetchUserForumTopics(userId, { cursor: cursor ?? undefined }, { apiBase })
+      posts.items.value = cursor ? [...posts.items.value, ...page.items] : page.items
+      postsCursor.value = page.nextCursor
+      postsHasMore.value = page.hasMore
+      posts.loaded.value = true
+    } catch (err) {
+      posts.error.value = err
+    } finally {
+      posts.pending.value = false
+    }
+  }
 
   /**
    * 通用追加加载逻辑：从 fetcher 拿一页，追加到 slot，更新分页元数据。
@@ -111,14 +133,14 @@ export function useUserContent() {
       )
     },
 
-    /** 帖子 tab：type=POST */
+    /** 帖子 tab：论坛域的公开发布帖（/api/forum/users/{id}/topics，cursor 分页） */
     async loadPosts(userId: number | string) {
       if (posts.loaded.value) return
-      await loadSlot(posts, (page, size) => fetchUserArticles(userId, { page, size, type: 'POST' }, { apiBase }), 1)
+      await loadPostsPage(userId, null)
     },
     async loadMorePosts(userId: number | string) {
-      if (!hasMore(posts)) return
-      await loadSlot(posts, (page, size) => fetchUserArticles(userId, { page, size, type: 'POST' }, { apiBase }), posts.page.value + 1)
+      if (!postsHasMore.value || !postsCursor.value) return
+      await loadPostsPage(userId, postsCursor.value)
     },
 
     async loadFavorites(userId: number | string) {
@@ -149,14 +171,14 @@ export function useUserContent() {
     },
 
     hasMoreWorks:     () => hasMore(works),
-    hasMorePosts:     () => hasMore(posts),
+    hasMorePosts:     () => postsHasMore.value,
     hasMoreFavorites: () => hasMore(favorites),
     hasMoreComments:  () => hasMore(comments),
     hasMoreFollowers: () => hasMore(followers),
 
     /** 切换 user/[id] 路径时手动调，把所有槽清空避免串数据 */
     reset() {
-      for (const slot of [works, posts, favorites, comments, followers]) {
+      for (const slot of [works, posts, favorites, comments, followers] as TabSlot<unknown>[]) {
         slot.items.value = []
         slot.page.value = 0
         slot.totalPages.value = 0
@@ -164,6 +186,8 @@ export function useUserContent() {
         slot.loaded.value = false
         slot.error.value = null
       }
+      postsCursor.value = null
+      postsHasMore.value = false
     }
   }
 }

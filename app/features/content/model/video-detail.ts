@@ -1,6 +1,8 @@
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ApiResult } from '../../../services/http'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../api/article-detail'
+import type { ArticleTaxonomyTerm } from './content-article'
+import type { DownloadResourceGroup } from './content-download'
 
 export interface VideoPlayerDTO {
   provider: 'artplayer'
@@ -40,6 +42,7 @@ export interface VideoDetailDTO {
   collected: boolean
   description: string
   tags: string[]
+  taxonomy?: ArticleTaxonomyTerm[]
   player: VideoPlayerDTO
   author: VideoAuthorDTO
   actions: ArticleActionView[]
@@ -48,6 +51,7 @@ export interface VideoDetailDTO {
   comments: VideoCommentDTO[]
   danmaku: VideoDanmakuDTO[]
   promotionImageUrl: string
+  downloadGroups?: DownloadResourceGroup[]
 }
 
 export interface VideoDetailFetchOptions {

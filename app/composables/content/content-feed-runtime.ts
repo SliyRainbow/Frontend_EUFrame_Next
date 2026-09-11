@@ -17,6 +17,7 @@ export interface FeedFingerprint {
   type: ContentFeedRequest['type'] | null
   sort: ContentFeedRequest['sort']
   size: number | null
+  category: string | null
   apiBase: string
   source: 'canonical' | 'custom'
 }
@@ -81,13 +82,14 @@ export function isClient(): boolean {
 }
 
 export function buildFingerprint(
-  options: Pick<ContentFeedRequest, 'type' | 'sort' | 'size' | 'apiBase'>,
+  options: Pick<ContentFeedRequest, 'type' | 'sort' | 'size' | 'category' | 'apiBase'>,
   source: FeedFingerprint['source']
 ): FeedFingerprint {
   return {
     type: options.type ?? null,
     sort: options.sort ?? 'latest',
     size: options.size ?? null,
+    category: options.category ?? null,
     apiBase: options.apiBase ?? '',
     source
   }
@@ -98,6 +100,7 @@ export function sameFingerprint(left: FeedFingerprint | undefined, right: FeedFi
   return left.type === right.type
     && left.sort === right.sort
     && left.size === right.size
+    && left.category === right.category
     && left.apiBase === right.apiBase
     && left.source === right.source
 }

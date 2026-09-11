@@ -1,0 +1,405 @@
+<script setup lang="ts">
+/**
+ * 举报中心：作品 / 帖子 / 回复 / 评论 / 用户的举报统一队列。
+ * 目标摘要与跳转链接由后端各域解析器给出，本页不认识任何具体业务实体。
+ *
+ * 处置只改举报单状态——删帖、封号仍走各自的管理页，这里只给跳转入口。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, useI18n } from '#imports'
+import PageHeader from '../../../components/content/common/PageHeader.vue'
+import AdminDialog from '../../../components/admin/AdminDialog.vue'
+import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
+import Pagination from '../../../components/admin/Pagination.vue'
+import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
+import { muteUser } from '../../../services/admin/sanctions'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSeo } from '../../../composables/ui/useSeo'
+import { ApiError } from '../../../services/http'
+import {
+  fetchAdminReports,
+  handleAdminReport,
+  type AdminReportItem,
+  type AdminReportStatus
+} from '../../../services/admin/reports'
+import type { ReportTargetType } from '../../../services/moderation/report'
+
+definePageMeta({ layout: 'admin', middleware: ['admin'] })
+
+const { t } = useI18n()
+const feedback = useFeedback()
+const reportBadge = useAdminReportBadge()
+useSeo({ title: () => t('admin.reports.title'), robots: 'noindex,nofollow' })
+
+const STATUS_FILTERS: AdminReportStatus[] = ['OPEN', 'RESOLVED', 'DISMISSED']
+const TYPE_FILTERS: Array<ReportTargetType | ''> = ['', 'ARTICLE', 'TOPIC', 'REPLY', 'COMMENT', 'USER']
+
+const status = ref<AdminReportStatus>('OPEN')
+const targetType = ref<ReportTargetType | ''>('')
+const rows = ref<AdminReportItem[]>([])
+const page = ref(1)
+const totalPages = ref(0)
+const totalElements = ref(0)
+const pending = ref(false)
+const busyId = ref<string | null>(null)
+
+/** 处置弹层：目标举报 + 动作 + 备注 */
+const handling = ref<{ report: AdminReportItem, action: 'resolve' | 'dismiss' } | null>(null)
+const note = ref('')
+
+/** 顺手禁言：只在「受理」且作者可查且尚未被禁言时给出这个选项。 */
+const MUTE_DURATIONS: Array<{ days: number | null, labelKey: string }> = [
+  { days: 1, labelKey: 'admin.reports.mute1d' },
+  { days: 3, labelKey: 'admin.reports.mute3d' },
+  { days: 7, labelKey: 'admin.reports.mute7d' },
+  { days: 30, labelKey: 'admin.reports.mute30d' },
+  { days: null, labelKey: 'admin.reports.muteForever' }
+]
+const muteAuthor = ref(false)
+const muteDays = ref<number | null>(3)
+const canMuteAuthor = computed(() => {
+  const target = handling.value
+  if (!target || target.action !== 'resolve') return false
+  return Boolean(target.report.targetAuthorId) && !target.report.targetAuthorMuted
+})
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'target', label: t('admin.reports.columns.target') },
+  { key: 'reason', label: t('admin.reports.columns.reason'), width: '7rem' },
+  { key: 'reporter', label: t('admin.reports.columns.reporter'), width: '8rem' },
+  { key: 'status', label: t('admin.reports.columns.status'), width: '6rem' },
+  { key: 'handled', label: t('admin.reports.columns.handled'), width: '11rem' },
+  { key: 'createdAt', label: t('admin.reports.columns.createdAt'), width: '9.5rem' },
+  { key: 'actions', label: t('admin.reports.columns.actions'), align: 'right', width: '11rem' }
+])
+
+async function load(nextPage = 1, silent = false) {
+  if (!silent) pending.value = true
+  try {
+    const result = await fetchAdminReports({
+      status: status.value,
+      targetType: targetType.value || undefined,
+      page: nextPage,
+      size: 20
+    })
+    rows.value = result.content
+    page.value = result.number + 1
+    totalPages.value = result.totalPages
+    totalElements.value = result.totalElements
+  } catch (error) {
+    handleError(error)
+  } finally {
+    if (!silent) pending.value = false
+  }
+}
+
+/**
+ * md-filter-chip 点击会自行翻转 selected；再点当前项时数据没变、Vue 不重渲染，
+ * chip 会停在错误视觉上，所以要按权威状态回写。
+ */
+function pickStatus(next: AdminReportStatus, event: Event) {
+  const chip = event.currentTarget as HTMLElement & { selected?: boolean }
+  if (status.value === next) {
+    chip.selected = true
+    return
+  }
+  status.value = next
+  void load(1)
+}
+
+/** 禁言时长同样是单选 chip，回写理由见 pickStatus 的注释。 */
+function pickMuteDays(next: number | null, event: Event) {
+  const chip = event.currentTarget as HTMLElement & { selected?: boolean }
+  if (muteDays.value === next) {
+    chip.selected = true
+    return
+  }
+  muteDays.value = next
+}
+
+function pickType(next: ReportTargetType | '', event: Event) {
+  const chip = event.currentTarget as HTMLElement & { selected?: boolean }
+  if (targetType.value === next) {
+    chip.selected = true
+    return
+  }
+  targetType.value = next
+  void load(1)
+}
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+function openHandle(report: AdminReportItem, action: 'resolve' | 'dismiss') {
+  handling.value = { report, action }
+  note.value = ''
+  muteAuthor.value = false
+  muteDays.value = 3
+}
+
+async function confirmHandle() {
+  const target = handling.value
+  if (!target || busyId.value) return
+  busyId.value = target.report.id
+  try {
+    await handleAdminReport(target.report.id, {
+      action: target.action,
+      note: note.value.trim() || undefined
+    })
+    // 禁言在工单处置之后单独发：即使禁言失败（比如对方已被别人禁了），
+    // 工单也已经处理完，不会因为附加动作失败而让管理员重复处置一遍。
+    if (muteAuthor.value && canMuteAuthor.value && target.report.targetAuthorId) {
+      try {
+        await muteUser(target.report.targetAuthorId, {
+          days: muteDays.value,
+          reason: note.value.trim() || t('admin.reports.muteDefaultReason')
+        })
+        feedback.success(t('admin.reports.muteSuccess'))
+      } catch (error) {
+        handleError(error)
+      }
+    }
+    feedback.success(target.action === 'resolve'
+      ? t('admin.reports.resolveSuccess')
+      : t('admin.reports.dismissSuccess'))
+    handling.value = null
+    // 侧栏角标与本页看同一份计数，处置完立刻掉一个
+    await Promise.all([load(page.value, true), reportBadge.refresh()])
+  } catch (error) {
+    handleError(error)
+  } finally {
+    busyId.value = null
+  }
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(date)
+}
+
+function typeLabel(value: ReportTargetType | ''): string {
+  return value ? t(`admin.reports.targetType.${value}`) : t('admin.reports.allTypes')
+}
+
+onMounted(() => { void load(1) })
+</script>
+
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <div data-testid="admin-reports-page" class="space-y-4">
+    <PageHeader
+      icon="i-lucide-flag"
+      :title="t('admin.reports.title')"
+      :description="t('admin.reports.description')"
+    />
+
+    <div class="space-y-2">
+      <md-chip-set :aria-label="t('admin.reports.statusFilterLabel')">
+        <md-filter-chip
+          v-for="filter in STATUS_FILTERS"
+          :key="filter"
+          :data-testid="`admin-reports-status-${filter}`"
+          :label="t(`admin.reports.statusFilters.${filter}`)"
+          :selected="status === filter"
+          @click="pickStatus(filter, $event)"
+        />
+      </md-chip-set>
+      <md-chip-set :aria-label="t('admin.reports.typeFilterLabel')">
+        <md-filter-chip
+          v-for="filter in TYPE_FILTERS"
+          :key="filter || 'all'"
+          :data-testid="`admin-reports-type-${filter || 'all'}`"
+          :label="typeLabel(filter)"
+          :selected="targetType === filter"
+          @click="pickType(filter, $event)"
+        />
+      </md-chip-set>
+    </div>
+
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t('admin.reports.empty')"
+      data-testid="admin-reports-table"
+    >
+      <template #cell-target="{ row }">
+        <div class="min-w-0">
+          <p class="flex items-center gap-1.5">
+            <span class="shrink-0 rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-[0.6875rem]">
+              {{ t(`admin.reports.targetType.${(row as AdminReportItem).targetType}`) }}
+            </span>
+            <span
+              v-if="(row as AdminReportItem).targetMissing"
+              class="truncate text-sm italic text-[var(--md-sys-color-on-surface-variant)]"
+            >{{ t('admin.reports.targetMissing') }}</span>
+            <span v-else class="truncate text-sm">{{ (row as AdminReportItem).targetExcerpt }}</span>
+          </p>
+          <p v-if="(row as AdminReportItem).detail" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ (row as AdminReportItem).detail }}
+          </p>
+        </div>
+      </template>
+      <template #cell-reason="{ row }">
+        <span class="text-xs">{{ t(`admin.reports.reasons.${(row as AdminReportItem).reason}`) }}</span>
+      </template>
+      <template #cell-reporter="{ row }">
+        <span class="truncate text-xs">{{ (row as AdminReportItem).reporterName }}</span>
+      </template>
+      <template #cell-status="{ row }">
+        <span
+          :class="[
+            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
+            (row as AdminReportItem).status === 'OPEN'
+              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+          ]"
+        >
+          {{ t(`admin.reports.status.${(row as AdminReportItem).status}`) }}
+        </span>
+      </template>
+      <template #cell-handled="{ row }">
+        <div v-if="(row as AdminReportItem).handledByName" class="min-w-0">
+          <p class="truncate text-xs">
+            {{ t('admin.reports.handledBy', {
+              name: (row as AdminReportItem).handledByName,
+              time: formatDate((row as AdminReportItem).handledAt)
+            }) }}
+          </p>
+          <p v-if="(row as AdminReportItem).handledNote" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ (row as AdminReportItem).handledNote }}
+          </p>
+        </div>
+      </template>
+      <template #cell-createdAt="{ row }">
+        <span class="text-xs">{{ formatDate((row as AdminReportItem).createdAt) }}</span>
+      </template>
+      <template #cell-actions="{ row }">
+        <div class="flex items-center justify-end gap-0.5">
+          <!-- href 让 md-text-button 内部渲染成真正的 <a>，保留新标签页/中键打开语义 -->
+          <md-text-button
+            v-if="(row as AdminReportItem).targetLink"
+            :href="(row as AdminReportItem).targetLink"
+            target="_blank"
+          >
+            {{ t('admin.reports.view') }}
+          </md-text-button>
+          <template v-if="(row as AdminReportItem).status === 'OPEN'">
+            <md-text-button
+              class="success-action"
+              type="button"
+              data-testid="admin-report-resolve"
+              :disabled="busyId !== null"
+              @click="openHandle(row as AdminReportItem, 'resolve')"
+            >
+              {{ t('admin.reports.resolve') }}
+            </md-text-button>
+            <md-text-button
+              type="button"
+              data-testid="admin-report-dismiss"
+              :disabled="busyId !== null"
+              @click="openHandle(row as AdminReportItem, 'dismiss')"
+            >
+              {{ t('admin.reports.dismiss') }}
+            </md-text-button>
+          </template>
+        </div>
+      </template>
+    </DataTable>
+
+    <Pagination
+      :model-value="page"
+      :total-pages="totalPages"
+      :total-elements="totalElements"
+      :disabled="pending"
+      @update:model-value="load($event)"
+    />
+
+    <AdminDialog
+      :open="handling !== null"
+      data-testid="admin-report-dialog"
+      icon="i-lucide-flag"
+      :title="t('admin.reports.handleTitle')"
+      @close="handling = null"
+    >
+      <div class="space-y-3">
+        <p class="m-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ handling?.report.targetExcerpt || t('admin.reports.targetMissing') }}
+        </p>
+        <md-outlined-text-field
+          class="w-full"
+          type="textarea"
+          :rows="3"
+          :label="t('admin.reports.notePlaceholder')"
+          :value="note"
+          :maxlength="500"
+          @input="note = valueFromEvent($event)"
+        />
+
+        <!-- 处置动作：受理时可顺手禁言作者，让举报闭环，而不是只把工单标成已处理 -->
+        <div
+          v-if="canMuteAuthor"
+          data-testid="admin-report-mute"
+          class="rounded-xl border border-[var(--md-sys-color-outline-variant)] p-3"
+        >
+          <label class="flex items-center gap-2 text-sm">
+            <md-checkbox
+              data-testid="admin-report-mute-toggle"
+              :checked="muteAuthor"
+              @change="muteAuthor = !muteAuthor"
+            />
+            <span>{{ t('admin.reports.muteAuthor', { name: handling?.report.targetAuthorName ?? '' }) }}</span>
+          </label>
+          <md-chip-set v-if="muteAuthor" class="mt-2" :aria-label="t('admin.reports.muteDurationLabel')">
+            <md-filter-chip
+              v-for="option in MUTE_DURATIONS"
+              :key="option.days ?? 'forever'"
+              :data-mute-days="option.days ?? 'forever'"
+              :label="t(option.labelKey)"
+              :selected="muteDays === option.days"
+              @click="pickMuteDays(option.days, $event)"
+            />
+          </md-chip-set>
+        </div>
+        <p
+          v-else-if="handling?.report.targetAuthorMuted"
+          class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('admin.reports.alreadyMuted') }}
+        </p>
+      </div>
+
+      <template #actions>
+        <md-text-button type="button" @click="handling = null">
+          {{ t('admin.common.cancel') }}
+        </md-text-button>
+        <md-filled-button
+          type="button"
+          data-testid="admin-report-confirm"
+          :disabled="busyId !== null"
+          @click="confirmHandle"
+        >
+          {{ t('admin.common.confirm') }}
+        </md-filled-button>
+      </template>
+    </AdminDialog>
+  </div>
+</template>
+
+<style scoped>
+.success-action {
+  --md-text-button-label-text-color: var(--md-custom-color-success);
+  --md-text-button-hover-label-text-color: var(--md-custom-color-success);
+  --md-text-button-pressed-label-text-color: var(--md-custom-color-success);
+}
+</style>

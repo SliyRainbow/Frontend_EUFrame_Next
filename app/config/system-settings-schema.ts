@@ -90,20 +90,21 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-user-cog',
     fields: [
       { key: 'allowRegistration', type: 'boolean', default: true },
-      { key: 'requireEmailVerification', type: 'boolean', default: false },
-      { key: 'allowGuestBrowse', type: 'boolean', default: true },
-      { key: 'allowChangeUsername', type: 'boolean', default: true },
+      { key: 'requireEmailVerification', type: 'boolean', default: false, status: 'planned' },
+      { key: 'allowGuestBrowse', type: 'boolean', default: true, status: 'presentation' },
+      { key: 'allowChangeUsername', type: 'boolean', default: true, status: 'planned' },
       {
         key: 'defaultRole',
         type: 'select',
         default: 'USER',
+        status: 'planned',
         options: [
           { value: 'USER', labelKey: 'admin.system.opt.role.USER' },
           { value: 'EDITOR', labelKey: 'admin.system.opt.role.EDITOR' }
         ]
       },
-      { key: 'usernameMinLength', type: 'number', default: 3 },
-      { key: 'passwordMinLength', type: 'number', default: 6 },
+      { key: 'usernameMinLength', type: 'number', default: 3, status: 'planned' },
+      { key: 'passwordMinLength', type: 'number', default: 6, status: 'planned' },
       { key: 'defaultAvatarUrl', type: 'url', default: '' }
     ]
   },
@@ -113,11 +114,23 @@ export const systemSettingsSchema: SettingsSection[] = [
     fields: [
       { key: 'requireReviewBeforePublish', type: 'boolean', default: true },
       { key: 'allowComments', type: 'boolean', default: true },
-      { key: 'commentRequireReview', type: 'boolean', default: false },
+      { key: 'commentRequireReview', type: 'boolean', default: false, status: 'planned' },
       { key: 'allowDanmaku', type: 'boolean', default: true },
-      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true },
-      { key: 'maxUploadSizeMb', type: 'number', default: 1024 },
-      { key: 'allowedFileTypes', type: 'text', default: 'mp4,mp3,jpg,png,gif,pdf,epub', hasHelp: true }
+      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true, status: 'planned' },
+      { key: 'maxUploadSizeMb', type: 'number', default: 1024, status: 'presentation' },
+      { key: 'allowedFileTypes', type: 'text', default: 'mp4,mp3,jpg,png,gif,pdf,epub', hasHelp: true, status: 'presentation' }
+    ]
+  },
+  {
+    key: 'download_policy',
+    icon: 'i-lucide-download',
+    fields: [
+      { key: 'requireLogin', type: 'boolean', default: true, hasHelp: true },
+      { key: 'userPerMinute', type: 'number', default: 20 },
+      { key: 'userPerHour', type: 'number', default: 200 },
+      { key: 'passPerMinute', type: 'number', default: 60 },
+      { key: 'passPerHour', type: 'number', default: 600 },
+      { key: 'ipPerHour', type: 'number', default: 400, hasHelp: true }
     ]
   },
   {
@@ -146,32 +159,8 @@ export const systemSettingsSchema: SettingsSection[] = [
     ]
   },
   {
-    key: 'storage_config',
-    icon: 'i-lucide-hard-drive',
-    fields: [
-      {
-        key: 'storageType',
-        type: 'select',
-        default: '123pan',
-        options: [
-          { value: 'local', labelKey: 'admin.system.opt.storage.local' },
-          { value: '123pan', labelKey: 'admin.system.opt.storage.123pan' },
-          { value: 'oss', labelKey: 'admin.system.opt.storage.oss' },
-          { value: 's3', labelKey: 'admin.system.opt.storage.s3' }
-        ]
-      },
-      { key: 'cdnDomain', type: 'url', default: '' },
-      { key: 'maxImageSizeMb', type: 'number', default: 10 },
-      { key: 'allowedImageTypes', type: 'text', default: 'jpg,jpeg,png,gif,webp' },
-      { key: 'bucket', type: 'text', default: '' },
-      { key: 'endpoint', type: 'text', default: '' },
-      { key: 'region', type: 'text', default: '' },
-      { key: 'accessKeyId', type: 'text', default: '' },
-      { key: 'accessKeySecret', type: 'password', default: '', sensitive: true }
-    ]
-  },
-  {
     key: 'mail_config',
+    status: 'planned',
     icon: 'i-lucide-mail',
     fields: [
       { key: 'smtpHost', type: 'text', default: '' },
@@ -214,4 +203,3 @@ export const systemSettingsSchema: SettingsSection[] = [
     ]
   }
 ]
-

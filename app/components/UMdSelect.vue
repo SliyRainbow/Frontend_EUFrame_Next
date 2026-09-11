@@ -1,0 +1,423 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+
+export interface UMdSelectOption {
+  value: string
+  label: string
+}
+
+const props = withDefaults(defineProps<{
+  modelValue: string
+  options: UMdSelectOption[]
+  label?: string
+  supporting?: string
+  error?: string
+  disabled?: boolean
+  required?: boolean
+  testId?: string
+}>(), {
+  label: '',
+  supporting: '',
+  error: '',
+  disabled: false,
+  required: false,
+  testId: 'md-select'
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
+
+const instanceId = useId().replaceAll(':', '')
+const labelId = `md-select-label-${instanceId}`
+const listboxId = `md-select-listbox-${instanceId}`
+const supportingId = `md-select-supporting-${instanceId}`
+const errorId = `md-select-error-${instanceId}`
+const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const open = ref(false)
+const activeIndex = ref(-1)
+const placement = ref<'top' | 'bottom'>('bottom')
+const maxListHeight = ref(280)
+
+const selectedIndex = computed(() => props.options.findIndex(option => option.value === props.modelValue))
+const selectedOption = computed(() => props.options[selectedIndex.value])
+const activeOptionId = computed(() => {
+  if (!open.value || activeIndex.value < 0) return undefined
+  return optionId(activeIndex.value)
+})
+const describedBy = computed(() => {
+  const ids: string[] = []
+  if (props.error) ids.push(errorId)
+  if (props.supporting) ids.push(supportingId)
+  return ids.join(' ') || undefined
+})
+const listStyle = computed(() => ({
+  maxHeight: `${maxListHeight.value}px`
+}))
+
+function optionId(index: number): string {
+  return `md-select-option-${instanceId}-${index}`
+}
+
+function clampIndex(index: number): number {
+  if (props.options.length === 0) return -1
+  return Math.min(Math.max(index, 0), props.options.length - 1)
+}
+
+function setActive(index: number) {
+  activeIndex.value = clampIndex(index)
+  nextTick(() => {
+    document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+function updatePlacement() {
+  const trigger = triggerRef.value
+  if (!trigger || typeof window === 'undefined') return
+  const rect = trigger.getBoundingClientRect()
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight
+  const gap = 8
+  const availableBelow = Math.max(0, viewportHeight - rect.bottom - gap)
+  const availableAbove = Math.max(0, rect.top - gap)
+  placement.value = availableBelow < 192 && availableAbove > availableBelow ? 'top' : 'bottom'
+  maxListHeight.value = Math.max(96, Math.min(280, placement.value === 'bottom' ? availableBelow : availableAbove))
+}
+
+async function openList(initialIndex = selectedIndex.value) {
+  if (props.disabled || props.options.length === 0) return
+  open.value = true
+  activeIndex.value = initialIndex >= 0 ? initialIndex : 0
+  await nextTick()
+  updatePlacement()
+  document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: 'nearest' })
+}
+
+function closeList({ restoreFocus = false } = {}) {
+  if (!open.value) return
+  open.value = false
+  activeIndex.value = -1
+  if (restoreFocus) nextTick(() => triggerRef.value?.focus())
+}
+
+function choose(index: number) {
+  const option = props.options[index]
+  if (!option) return
+  if (option.value !== props.modelValue) emit('update:modelValue', option.value)
+  closeList({ restoreFocus: true })
+}
+
+function toggleList() {
+  if (open.value) closeList()
+  else void openList()
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (props.disabled) return
+
+  if (!open.value) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      const initial = event.key === 'End'
+        ? props.options.length - 1
+        : event.key === 'ArrowUp'
+          ? (selectedIndex.value >= 0 ? selectedIndex.value : props.options.length - 1)
+          : (selectedIndex.value >= 0 ? selectedIndex.value : 0)
+      void openList(initial)
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      void openList()
+    }
+    return
+  }
+
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      setActive(activeIndex.value >= props.options.length - 1 ? 0 : activeIndex.value + 1)
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      setActive(activeIndex.value <= 0 ? props.options.length - 1 : activeIndex.value - 1)
+      break
+    case 'Home':
+      event.preventDefault()
+      setActive(0)
+      break
+    case 'End':
+      event.preventDefault()
+      setActive(props.options.length - 1)
+      break
+    case 'Enter':
+    case ' ':
+      event.preventDefault()
+      choose(activeIndex.value)
+      break
+    case 'Escape':
+      event.preventDefault()
+      closeList({ restoreFocus: true })
+      break
+    case 'Tab':
+      closeList()
+      break
+  }
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (open.value && !rootRef.value?.contains(event.target as Node)) closeList()
+}
+
+function handleViewportChange() {
+  if (open.value) updatePlacement()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+  window.addEventListener('resize', handleViewportChange)
+  window.addEventListener('scroll', handleViewportChange, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  window.removeEventListener('resize', handleViewportChange)
+  window.removeEventListener('scroll', handleViewportChange, true)
+})
+
+watch(() => props.disabled, (disabled) => {
+  if (disabled) closeList()
+})
+
+watch(() => props.options, () => {
+  if (open.value) setActive(activeIndex.value)
+})
+</script>
+
+<template>
+  <div
+    ref="rootRef"
+    class="md-select"
+    :class="{ 'md-select--open': open, 'md-select--error': error, 'md-select--disabled': disabled }"
+    :data-testid="testId"
+  >
+    <span v-if="label" :id="labelId" class="md-select__label">
+      {{ label }}<span v-if="required" aria-hidden="true" class="md-select__required"> *</span>
+    </span>
+
+    <button
+      ref="triggerRef"
+      type="button"
+      class="md-select__trigger"
+      role="combobox"
+      aria-haspopup="listbox"
+      :aria-expanded="open"
+      :aria-controls="listboxId"
+      :aria-activedescendant="activeOptionId"
+      :aria-labelledby="label ? labelId : undefined"
+      :aria-label="label || undefined"
+      :aria-describedby="describedBy"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-required="required ? 'true' : undefined"
+      :disabled="disabled"
+      @click="toggleList"
+      @keydown="handleKeydown"
+    >
+      <span class="md-select__value">{{ selectedOption?.label ?? '' }}</span>
+      <UIcon name="i-lucide-chevron-down" class="md-select__icon" aria-hidden="true" />
+    </button>
+
+    <Transition name="md-select-menu">
+      <ul
+        v-if="open"
+        :id="listboxId"
+        role="listbox"
+        tabindex="-1"
+        class="md-select__listbox"
+        :class="placement === 'top' ? 'md-select__listbox--top' : 'md-select__listbox--bottom'"
+        :style="listStyle"
+        :aria-labelledby="label ? labelId : undefined"
+        @keydown="handleKeydown"
+      >
+        <li
+          v-for="(option, index) in options"
+          :id="optionId(index)"
+          :key="option.value"
+          role="option"
+          class="md-select__option"
+          :class="{ 'md-select__option--active': index === activeIndex }"
+          :aria-selected="option.value === modelValue"
+          @pointermove="activeIndex = index"
+          @pointerdown.prevent="choose(index)"
+        >
+          <span>{{ option.label }}</span>
+          <UIcon v-if="option.value === modelValue" name="i-lucide-check" class="md-select__check" aria-hidden="true" />
+        </li>
+      </ul>
+    </Transition>
+
+    <p v-if="error" :id="errorId" role="alert" class="md-select__message md-select__message--error">{{ error }}</p>
+    <p v-if="supporting" :id="supportingId" class="md-select__message">{{ supporting }}</p>
+  </div>
+</template>
+
+<style scoped>
+.md-select {
+  position: relative;
+  width: 100%;
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-select__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.md-select__required,
+.md-select__message--error {
+  color: var(--md-sys-color-error);
+}
+
+.md-select__trigger {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-high);
+  padding: 0 12px;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, outline-color 160ms ease;
+}
+
+.md-select__trigger:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.md-select__trigger:focus-visible,
+.md-select--open .md-select__trigger {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 0;
+}
+
+.md-select--error .md-select__trigger {
+  outline-color: var(--md-sys-color-error);
+}
+
+.md-select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-select__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: transform 160ms var(--md-motion-emphasized);
+}
+
+.md-select--open .md-select__icon {
+  transform: rotate(180deg);
+}
+
+.md-select__listbox {
+  position: absolute;
+  z-index: 80;
+  left: 0;
+  width: 100%;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-high);
+  padding: 4px;
+  color: var(--md-sys-color-on-surface);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 18%) !important;
+  scrollbar-color: var(--md-sys-color-on-surface-variant) transparent;
+}
+
+.md-select__listbox--bottom {
+  top: calc(100% + 8px);
+}
+
+.md-select__listbox--top {
+  bottom: calc(100% + 8px);
+}
+
+.md-select__option {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.md-select__option:hover,
+.md-select__option--active {
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.md-select__option[aria-selected="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.md-select__check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.md-select__message {
+  margin: 4px 12px 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.md-select--disabled {
+  opacity: 0.38;
+}
+
+.md-select--disabled .md-select__trigger {
+  cursor: not-allowed;
+}
+
+.md-select-menu-enter-active,
+.md-select-menu-leave-active {
+  transition: opacity 120ms ease, transform 120ms var(--md-motion-emphasized);
+  transform-origin: top;
+}
+
+.md-select-menu-enter-from,
+.md-select-menu-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scaleY(0.98);
+}
+
+.md-select__listbox--top.md-select-menu-enter-active,
+.md-select__listbox--top.md-select-menu-leave-active {
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-select__trigger,
+  .md-select__icon,
+  .md-select-menu-enter-active,
+  .md-select-menu-leave-active {
+    transition: none;
+  }
+}
+</style>

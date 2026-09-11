@@ -15,6 +15,7 @@ import core from './zh-CN/core'
 import layout from './zh-CN/layout'
 import account from './zh-CN/account'
 import content from './zh-CN/content'
+import forum from './zh-CN/forum'
 import seo from './zh-CN/seo'
 import admin from './zh-CN/admin'
 
@@ -23,6 +24,7 @@ export default {
   ...layout,
   ...account,
   ...content,
+  ...forum,
   ...seo,
   ...admin
 }

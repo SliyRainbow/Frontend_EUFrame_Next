@@ -1,0 +1,37 @@
+export type MediaAssetKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'SUBTITLE' | 'LYRICS' | 'ARCHIVE' | 'DOCUMENT'
+
+export type MediaAssetStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
+
+export interface MediaAssetSummary {
+  id: string
+  originalFilename: string
+  kind: MediaAssetKind
+  mimeType: string
+  byteSize: number
+  width: number | null
+  height: number | null
+  durationMs: number | null
+  status: MediaAssetStatus
+  createdAt: string
+  previewable: boolean
+}
+
+export interface MediaAssetCatalogPage {
+  items: MediaAssetSummary[]
+  nextCursor?: string
+}
+
+export interface MediaAssetAccess {
+  url: string
+  expiresAt: string
+}
+
+export type MediaAssetFieldKind = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics'
+
+export const MEDIA_ASSET_KIND_BY_FIELD: Record<MediaAssetFieldKind, MediaAssetKind> = {
+  image: 'IMAGE',
+  video: 'VIDEO',
+  audio: 'AUDIO',
+  subtitle: 'SUBTITLE',
+  lyrics: 'LYRICS'
+}

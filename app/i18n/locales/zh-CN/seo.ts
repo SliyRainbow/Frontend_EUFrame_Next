@@ -18,6 +18,16 @@ export default {
       title: '首页',
       description: 'EUFrame NEXT 是新一代小马同人收录与整理平台，汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。在这里，友谊的魔法以代码、画笔与音符延续。'
     },
+    forum: {
+      index: {
+        title: '论坛',
+        description: '小马同人社区论坛：新人报道、摸鱼灌水、正剧交流与站务反馈。发帖回帖，和全球 Brony 一起唠起来，这里是社区最热闹的会客厅。'
+      },
+      topic: {
+        // ${title} 由调用方填充
+        descriptionFallback: '来 EUFrame NEXT 论坛参与这个话题的讨论，与小马同好交流你的看法。'
+      }
+    },
     video: {
       index: {
         title: '视频',

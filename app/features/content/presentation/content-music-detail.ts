@@ -8,6 +8,7 @@ import {
   formatMediaDuration,
   mapContentAuthor
 } from './content-detail-presentation'
+import { buildDownloadManifest } from './content-download-manifest'
 
 function mapLyrics(lyrics: MusicLyrics[]): MusicLyricsSource | null {
   const candidate = [...lyrics]
@@ -39,6 +40,7 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
     throw new Error('内容不是音乐文章')
   }
   const tracks = article.content.tracks
+  const downloadGroups = buildDownloadManifest(article)
   const lyricsByTrackId = Object.fromEntries(tracks.flatMap((track) => {
     const lyrics = mapLyrics(track.lyrics)
     return lyrics ? [[track.id, lyrics]] : []
@@ -60,13 +62,15 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
     collected: false,
     description: article.bodyHtml || article.summary,
     tags: [...article.tags],
+    taxonomy: [...article.taxonomy],
     coverUrl: article.cover?.url ?? firstTrack?.cover?.url ?? '',
     audioSources: tracks.map(mapTrack),
     author: mapContentAuthor(article),
-    actions: buildContentActions(article, tracks.length > 0),
+    actions: buildContentActions(article, downloadGroups.length > 0),
     comments: [],
     recommendations: [],
     lyrics: firstLyrics,
-    lyricsByTrackId
+    lyricsByTrackId,
+    downloadGroups
   }
 }

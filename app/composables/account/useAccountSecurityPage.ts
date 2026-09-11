@@ -73,9 +73,9 @@ export function useAccountSecurityPage() {
   })
 
   const heroBgClass = computed(() => ({
-    low: 'from-amber-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900',
-    medium: 'from-orange-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900',
-    high: 'from-red-50/70 via-rose-50/50 to-rose-100/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900'
+    low: 'from-amber-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]',
+    medium: 'from-orange-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]',
+    high: 'from-red-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]'
   }[security.value.level]))
 
   const heroDecorImage = computed(() => {

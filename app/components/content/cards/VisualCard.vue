@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { VisualCardData } from '../../../types/content-cards'
 
 const props = defineProps<{ data: VisualCardData }>()
@@ -16,9 +17,10 @@ const ratioClass = computed(() => {
 // 图片加载失败时回落到渐变色块——picsum.photos 偶尔抽风、CDN 临时挂掉时
 // 仍能保留卡片骨形，不会出现空白裂缝。
 const coverFailed = ref(false)
-watch(() => props.data.coverUrl, () => { coverFailed.value = false })
+const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+watch(coverUrl, () => { coverFailed.value = false })
 
-const hasCover = computed(() => Boolean(props.data.coverUrl && !coverFailed.value))
+const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 
 const gradient = computed(() => {
   const h = props.data.thumbHue
@@ -27,7 +29,7 @@ const gradient = computed(() => {
 </script>
 
 <template>
-  <article class="md3-card mb-3 break-inside-avoid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <article class="md3-card mb-3 break-inside-avoid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
     <div
       data-testid="visual-card-thumb"
       :class="[ratioClass, 'relative w-full overflow-hidden']"
@@ -37,7 +39,7 @@ const gradient = computed(() => {
         v-if="hasCover"
         data-testid="visual-card-cover"
         class="absolute inset-0 h-full w-full object-cover"
-        :src="data.coverUrl!"
+        :src="coverUrl"
         :alt="data.title"
         loading="lazy"
         @error="coverFailed = true"

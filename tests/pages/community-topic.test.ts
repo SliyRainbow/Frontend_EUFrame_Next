@@ -1,0 +1,117 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import { defineComponent, ref } from 'vue'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import TopicPage from '../../app/pages/community/topic/[id].vue'
+import type { ForumReplyPage, ForumTopicDetail } from '../../app/services/forum/forum'
+
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null) })
+}))
+vi.mock('../../app/composables/ui/useFeedback', () => ({
+  useFeedback: () => ({ success: vi.fn(), error: vi.fn() })
+}))
+vi.mock('../../app/composables/user/usePublicProfile', () => ({
+  usePublicProfile: () => ({ profile: ref(null), setFollowed: vi.fn() })
+}))
+vi.mock('../../app/composables/user/useFollow', () => ({
+  useFollow: () => ({ pending: ref(false), toggle: vi.fn() })
+}))
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+  }
+}
+
+// 页面 setup 里有顶层 await（无效 id 重定向），必须挂在 Suspense 下
+const Host = defineComponent({
+  components: { TopicPage },
+  template: '<Suspense><TopicPage /></Suspense>'
+})
+
+function detail(id: string, title: string): ForumTopicDetail {
+  return {
+    id, boardSlug: 'general', boardName: '聊天灌水', type: 'DISCUSSION', solved: false,
+    acceptedReplyId: null, status: 'PUBLISHED', title,
+    contentHtml: '<p>帖子正文内容</p>', coverImage: '', viewAccess: 'PUBLIC', accessible: true,
+    author: { id: '9', displayName: '小马', avatarUrl: '' },
+    labels: [], poll: null, pinnedScope: 'NONE', featured: false, locked: false,
+    viewCount: 12, replyCount: 0, favoriteCount: 1, scoreTotal: 0, myScore: 0,
+    favorited: false, createdAt: '2026-08-19T10:00:00'
+  }
+}
+
+const emptyReplies: ForumReplyPage = { items: [], highlighted: [], nextCursor: null, hasMore: false }
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
+
+/** 按 URL 分发的 $fetch 桩：版块/楼层/相关帖子固定成功，详情由用例控制。 */
+function stubFetch(topicDetail: () => Promise<ForumTopicDetail>) {
+  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
+    if (url === '/api/forum/boards') return { code: 200, data: [] }
+    if (url === '/api/forum/topics/42') return { code: 200, data: await topicDetail() }
+    if (url === '/api/forum/topics/42/replies') return { code: 200, data: emptyReplies }
+    if (url === '/api/forum/topics/42/related') return { code: 200, data: [] }
+    throw new Error(`unexpected fetch: ${url}`)
+  })
+}
+
+describe('CommunityTopicPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    setMockRoute({ params: { id: '42' }, path: '/community/topic/42' })
+  })
+
+  it('shows the detail skeleton while loading instead of the error state', async () => {
+    const pending = deferred<ForumTopicDetail>()
+    stubFetch(() => pending.promise)
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-topic-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(false)
+
+    pending.resolve(detail('42', '骨架屏加载完成'))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-topic-skeleton"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toContain('骨架屏加载完成')
+    wrapper.unmount()
+  })
+
+  it('renders topic content and reply panel after the snapshot resolves', async () => {
+    stubFetch(async () => detail('42', '讨论帖标题'))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toContain('讨论帖标题')
+    expect(wrapper.text()).toContain('帖子正文内容')
+    expect(wrapper.find('[data-testid="forum-comment-panel"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows the error state with a working retry when loading fails', async () => {
+    let failing = true
+    stubFetch(async () => {
+      if (failing) throw new Error('backend down')
+      return detail('42', '重试成功的帖子')
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-topic-skeleton"]').exists()).toBe(false)
+
+    failing = false
+    await wrapper.get('[data-testid="forum-topic-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toContain('重试成功的帖子')
+    wrapper.unmount()
+  })
+})

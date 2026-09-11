@@ -18,6 +18,7 @@ describe('MusicMiniCard', () => {
     const wrapper = mount(MusicMiniCard, { props: { data, rank: 3 }, global })
     const rank = wrapper.get('[data-testid="music-mini-card-rank"]')
     expect(rank.text()).toBe('03')
+    expect(rank.classes()).toEqual(expect.arrayContaining(['rounded-[20px]', 'px-2.5', 'py-1.5']))
     expect(rank.classes()).toContain('bg-[var(--md-sys-color-surface-container-lowest)]')
     expect(rank.classes()).toContain('text-[var(--md-sys-color-on-surface)]')
   })

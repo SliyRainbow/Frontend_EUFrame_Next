@@ -23,12 +23,12 @@ describe('AuthPage', () => {
   it('renders the login page inside a normal page shell without a dialog viewport', () => {
     const wrapper = mount(AuthPage, { props: { mode: 'login' }, global })
 
-    expect(wrapper.get('[data-testid="auth-page"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="auth-page-card"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="auth-page"]')).toBeTruthy()
+    expect(wrapper.get('[data-testid="auth-page-card"]')).toBeTruthy()
     expect(wrapper.get('[data-testid="auth-page-title"]').text()).toContain('欢迎回来')
     expect(wrapper.text()).not.toContain('Account')
     expect(wrapper.get('[data-testid="auth-page-title"]').classes()).toContain('text-[var(--md-sys-color-on-surface)]')
-    expect(wrapper.get('[data-testid="auth-login-form"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
     expect(wrapper.find('[data-testid="auth-dialog-viewport"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="auth-link-register"]').attributes('href')).toBe('/auth/register')
     expect(wrapper.get('[data-testid="auth-link-forgot-password"]').attributes('href')).toBe('/auth/forgot-password')
@@ -36,13 +36,22 @@ describe('AuthPage', () => {
 
   it('renders register and forgot-password as separate route modes', () => {
     const register = mount(AuthPage, { props: { mode: 'register' }, global })
-    expect(register.get('[data-testid="auth-register-form"]').exists()).toBe(true)
+    expect(register.get('[data-testid="auth-register-form"]')).toBeTruthy()
     expect(register.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')
 
     const forgot = mount(AuthPage, { props: { mode: 'forgot-password' }, global })
-    expect(forgot.get('[data-testid="auth-reset-form"]').exists()).toBe(true)
+    expect(forgot.get('[data-testid="auth-reset-form"]')).toBeTruthy()
     expect(forgot.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')
     expect(forgot.find('[data-testid="auth-link-forgot-password"]').exists()).toBe(false)
+  })
+
+  it.each(['login', 'register', 'forgot-password'] as const)('keeps %s inputs on their unified field shell', (mode) => {
+    const wrapper = mount(AuthPage, { props: { mode }, global })
+
+    for (const input of wrapper.findAll('input')) {
+      expect(input.classes()).toContain('auth-field-input')
+      expect(input.element.parentElement?.classList.contains('auth-field-shell')).toBe(true)
+    }
   })
 
   it('keeps auth copy translated when switching locale', async () => {

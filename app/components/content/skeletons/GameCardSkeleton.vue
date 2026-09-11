@@ -17,7 +17,10 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
         ratio === '4:5' ? 'aspect-[4/5]' : ratio === '1:1' ? 'aspect-square' : 'aspect-video'
       ]"
     />
-    <div class="space-y-2 p-3">
+    <div
+      v-if="ratio !== '4:5'"
+      class="space-y-2 p-3"
+    >
       <div class="ef-shimmer h-3 w-4/5 rounded-full" />
       <div class="ef-shimmer h-2.5 w-full rounded-full" />
       <div class="flex items-center gap-1.5 pt-1">

@@ -1,27 +1,21 @@
 <script setup lang="ts">
-import { takePendingScroll } from './utils/page-scroll-buffer'
-import { scrollMainToWithCalibration } from './utils/scroll-calibration'
-import { computed, onBeforeUnmount, onMounted, onServerPrefetch } from 'vue'
-import { gsap } from 'gsap'
-import { useHead, useRoute } from '#imports'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref } from 'vue'
+import { useHead, useRoute, useRouter } from '#imports'
+import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
+import { applyPendingLayoutScroll } from './utils/layout-scroll'
+import { createSameLayoutPageTransition, isCrossLayoutNavigation } from './utils/route-transition'
 
 /**
- * 全局路由替换采用“即时离场 + 轻量进入”的 SPA 动画。
+ * 同 layout 路由替换沿用 GSAP 淡出/进入；跨 layout 时禁用内层页面过渡，
+ * 只让 NuxtLayout 的全局 transition 替换 AppShell。
  *
- * NuxtLink 始终执行客户端路由。旧实现同时淡出旧页、模糊并淡入新页，配合 out-in
- * 会制造明显空白帧，看起来像整页刷新。现在旧页不做离场动画，新页仅从 96% 透明度
- * 和 3px 位移恢复，既提供切换反馈，也不会让应用外壳或内容区域消失。
- *
- * 滚动目标由 router.options.ts 的 scrollBehavior 写进 page-scroll-buffer，
- * 这里取出并应用到 [data-testid="app-content"] 主滚动容器。
- *
- * 为什么不能在 nuxt.config.ts 里写 onBeforeEnter：app.pageTransition 只接受可序列化
- * 的配置（string/boolean），函数会被丢弃。<NuxtPage :transition> 接受运行时函数。
+ * 滚动目标由 router.options.ts 写入 buffer。同 layout 在新 page enter 前消费；
+ * 跨 layout 等目标 AppShell 挂载后，按 data-layout-scope 只命中新壳的 app-content。
  */
 
-const SCROLL_CONTAINER = '[data-testid="app-content"]'
 const route = useRoute()
+const router = useRouter()
 const siteSettings = useSiteSettings()
 
 // 保留 SSR 首屏的站点设置，同时让根组件 setup 始终保持同步。
@@ -42,6 +36,11 @@ const SETTINGS_REFRESH_THROTTLE_MS = 1000
 let lastSettingsRefreshAt = 0
 let settingsRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let stopSettingsChanges: (() => void) | null = null
+let stopBeforeNavigation: (() => void) | null = null
+let stopAfterNavigation: (() => void) | null = null
+let pendingScrollObserver: MutationObserver | null = null
+let pendingScrollTimeout: ReturnType<typeof setTimeout> | null = null
+const crossingLayout = ref(false)
 
 function scheduleSettingsRefresh() {
   const now = Date.now()
@@ -63,15 +62,41 @@ function handleVisibilityRecovery() {
   if (document.visibilityState === 'visible') scheduleSettingsRefresh()
 }
 
+function stopPendingScrollObserver() {
+  pendingScrollObserver?.disconnect()
+  pendingScrollObserver = null
+  if (pendingScrollTimeout) clearTimeout(pendingScrollTimeout)
+  pendingScrollTimeout = null
+}
+
+function restoreScrollWhenTargetLayoutMounts(hash: string) {
+  stopPendingScrollObserver()
+  const apply = () => {
+    if (!applyPendingLayoutScroll(document, hash)) return false
+    stopPendingScrollObserver()
+    return true
+  }
+
+  if (apply()) return
+  pendingScrollObserver = new MutationObserver(apply)
+  pendingScrollObserver.observe(document.documentElement, { childList: true, subtree: true })
+  pendingScrollTimeout = setTimeout(stopPendingScrollObserver, 2000)
+}
+
 onMounted(() => {
   // Expose a deterministic readiness signal for browser-level regression tests.
-  // Before Vue hydrates, SSR NuxtLink output is intentionally a normal anchor for
-  // progressive enhancement; tests must not mistake that pre-hydration behavior for
-  // a client-router regression.
   document.documentElement.dataset.euframeHydrated = 'true'
   stopSettingsChanges = onSiteSettingsChanged(scheduleSettingsRefresh)
   window.addEventListener('focus', scheduleSettingsRefresh)
   document.addEventListener('visibilitychange', handleVisibilityRecovery)
+
+  stopBeforeNavigation = router.beforeEach((to, from) => {
+    crossingLayout.value = isCrossLayoutNavigation(to, from)
+    if (crossingLayout.value) stopPendingScrollObserver()
+  })
+  stopAfterNavigation = router.afterEach((to) => {
+    if (crossingLayout.value) restoreScrollWhenTargetLayoutMounts(to.hash)
+  })
 })
 
 onBeforeUnmount(() => {
@@ -79,99 +104,19 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', scheduleSettingsRefresh)
   document.removeEventListener('visibilitychange', handleVisibilityRecovery)
   if (settingsRefreshTimer) clearTimeout(settingsRefreshTimer)
+  stopBeforeNavigation?.()
+  stopAfterNavigation?.()
+  stopPendingScrollObserver()
 })
 
-function getMain(): HTMLElement | null {
-  if (typeof document === 'undefined') return null
-  return document.querySelector<HTMLElement>(SCROLL_CONTAINER)
-}
-
-function applyPendingScroll() {
-  const pending = takePendingScroll()
-  if (!pending) return
-  const main = getMain()
-  if (!main) return
-
-  // hash 跳转：scrollBehavior 把 top 留为 null，在这里按 hash 选择器算偏移
-  if (pending.top === null && route.hash) {
-    const target = document.querySelector<HTMLElement>(route.hash)
-    if (target) {
-      const top = target.offsetTop - main.offsetTop
-      main.scrollTo({ top })
-    }
-    return
-  }
-
-  if (pending.top === null) return
-
-  if (pending.calibrate) {
-    scrollMainToWithCalibration(main, pending.top)
-  } else {
-    main.scrollTop = pending.top
-  }
-}
-
-function prefersReducedPageMotion() {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function clearPageTransitionStyles(element: Element) {
-  requestAnimationFrame(() => {
-    gsap.set(element, { clearProps: 'opacity,transform,visibility' })
-  })
-}
-
-function preparePageLeave(element: Element) {
-  gsap.killTweensOf(element)
-  gsap.set(element, { autoAlpha: 1, y: 0 })
-}
-
-function animatePageLeave(element: Element, done: () => void) {
-  if (prefersReducedPageMotion()) {
-    done()
-    return
-  }
-
-  gsap.to(element, {
-    autoAlpha: 0,
-    y: -5,
-    duration: 0.34,
-    ease: 'power2.inOut',
-    onComplete: done
-  })
-}
-
-function preparePageEnter(element: Element) {
-  // Set the initial state before the browser paints the new route. Applying
-  // opacity in page:finish would briefly reveal the page and cause a flash.
-  gsap.killTweensOf(element)
-  gsap.set(element, { autoAlpha: 0, y: 5 })
-  applyPendingScroll()
-}
-
-function animatePageEnter(element: Element, done: () => void) {
-  const reduced = prefersReducedPageMotion()
-  gsap.to(element, {
-    autoAlpha: 1,
-    y: 0,
-    duration: reduced ? 0 : 0.34,
-    ease: 'power2.inOut',
-    onComplete: () => {
-      done()
-      clearPageTransitionStyles(element)
-    }
-  })
-}
-
-const pageTransition = {
-  name: 'page',
-  mode: 'out-in' as const,
-  css: false,
-  onBeforeLeave: preparePageLeave,
-  onLeave: animatePageLeave,
-  onBeforeEnter: preparePageEnter,
-  onEnter: animatePageEnter
-}
+const sameLayoutPageTransition = createSameLayoutPageTransition((element) => {
+  // 在 onEnter 调用，此时 element 已插进 AppShell，closest 能拿到本壳、命中更精确。
+  // 兜底退回 document：applyPendingLayoutScroll 本来就按 data-layout-scope 过滤，
+  // 拿不到 scope 时按 layout 找目标壳同样正确，绝不能因为 scope 为空就整个跳过滚动。
+  const scope = element.closest<HTMLElement>('[data-layout-scope]')
+  applyPendingLayoutScroll(scope ?? document, route.hash)
+})
+const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutPageTransition)
 </script>
 
 <template>
@@ -183,4 +128,7 @@ const pageTransition = {
   <!-- 全局 toast 出口：useFeedback / 全局错误钩子最终都喂到这一个 UToaster。
        挂在 app 根防止跨布局重复实例化。 -->
   <UToaster />
+  <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
+       不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
+  <MusicImmersiveOverlay />
 </template>

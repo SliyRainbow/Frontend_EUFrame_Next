@@ -35,7 +35,22 @@ export function createNativeAudioAdapter(): AudioAdapter | null {
   return typeof Audio === 'undefined' ? null : new Audio()
 }
 
-export function useAudioPlayer(tracks: () => MusicPlayableItem[], factory: () => AudioAdapter | null = createNativeAudioAdapter): AudioPlayerController {
+function isSameSource(currentSrc?: string | null, targetSrc?: string | null): boolean {
+  if (!currentSrc || !targetSrc) return false
+  if (currentSrc === targetSrc) return true
+  try {
+    const base = typeof location !== 'undefined' ? location.href : 'http://localhost/'
+    return new URL(currentSrc, base).href === new URL(targetSrc, base).href
+  } catch {
+    return currentSrc.endsWith(targetSrc) || targetSrc.endsWith(currentSrc)
+  }
+}
+
+/**
+ * 纯控制器工厂：与组件生命周期解耦，可在模块级 / app 根级创建全局播放器。
+ * 组件作用域的使用方请走 [useAudioPlayer]（附带卸载清理）。
+ */
+export function createAudioPlayerController(tracks: () => MusicPlayableItem[], factory: () => AudioAdapter | null = createNativeAudioAdapter): AudioPlayerController & { dispose: () => void } {
   const adapter = factory()
   const activeIndex = ref(0), playing = ref(false), currentTime = ref(0), duration = ref(0), volume = ref(1), muted = ref(false)
   const repeat = ref<'off' | 'all' | 'one'>('off'), error = ref(''), loading = ref(false)
@@ -50,15 +65,33 @@ export function useAudioPlayer(tracks: () => MusicPlayableItem[], factory: () =>
     if (repeat.value === 'all' && tracks().length) return void playIndex(0)
     playing.value = false
   }
-  adapter?.addEventListener('timeupdate', sync); adapter?.addEventListener('durationchange', sync); adapter?.addEventListener('loadedmetadata', ready); adapter?.addEventListener('canplay', ready); adapter?.addEventListener('play', sync); adapter?.addEventListener('pause', sync); adapter?.addEventListener('error', fail); adapter?.addEventListener('ended', ended)
+  const events: [string, () => void][] = [['timeupdate', sync], ['durationchange', sync], ['loadedmetadata', ready], ['canplay', ready], ['play', sync], ['pause', sync], ['error', fail], ['ended', ended]]
+  for (const [name, listener] of events) adapter?.addEventListener(name, listener)
 
   async function playIndex(index: number) {
     const track = tracks()[index]
     if (!adapter || !track) return
-    activeIndex.value = index; error.value = ''; loading.value = true; adapter.src = track.sourceUrl; adapter.load()
+    activeIndex.value = index
+    error.value = ''
+    loading.value = true
+    if (!isSameSource(adapter.src, track.sourceUrl)) {
+      adapter.src = track.sourceUrl
+      adapter.load()
+    }
     try { await adapter.play(); sync() } catch { fail() }
   }
-  async function toggle() { if (!adapter || !activeTrack.value) return; if (adapter.paused) { if (adapter.src !== activeTrack.value.sourceUrl) adapter.src = activeTrack.value.sourceUrl; try { await adapter.play(); sync() } catch { fail() } } else adapter.pause() }
+  async function toggle() {
+    if (!adapter || !activeTrack.value) return
+    if (adapter.paused) {
+      if (!isSameSource(adapter.src, activeTrack.value.sourceUrl)) {
+        adapter.src = activeTrack.value.sourceUrl
+        adapter.load()
+      }
+      try { await adapter.play(); sync() } catch { fail() }
+    } else {
+      adapter.pause()
+    }
+  }
   function seek(value: number) { if (adapter) { adapter.currentTime = Math.max(0, Math.min(value, duration.value || value)); sync() } }
   function setVolume(value: number) { volume.value = Math.max(0, Math.min(1, value)); if (adapter) adapter.volume = volume.value }
   function toggleMute() { muted.value = !muted.value; if (adapter) adapter.muted = muted.value }
@@ -67,7 +100,13 @@ export function useAudioPlayer(tracks: () => MusicPlayableItem[], factory: () =>
   function next() { if (tracks().length) void playIndex((activeIndex.value + 1) % tracks().length) }
   function selectTrack(id: string) { const index = tracks().findIndex(track => track.id === id); if (index >= 0) void playIndex(index) }
   function pause() { adapter?.pause(); sync() }
+  function dispose() { adapter?.pause(); for (const [name, listener] of events) adapter?.removeEventListener(name, listener) }
   watch(tracks, current => { if (activeIndex.value >= current.length) activeIndex.value = 0 })
-  onBeforeUnmount(() => { adapter?.pause(); adapter?.removeEventListener('timeupdate', sync); adapter?.removeEventListener('durationchange', sync); adapter?.removeEventListener('loadedmetadata', ready); adapter?.removeEventListener('canplay', ready); adapter?.removeEventListener('play', sync); adapter?.removeEventListener('pause', sync); adapter?.removeEventListener('error', fail); adapter?.removeEventListener('ended', ended) })
-  return { activeIndex, activeId, activeTrack, playing, currentTime, duration, volume, muted, repeat, error, loading, toggle, playIndex, selectTrack, seek, setVolume, toggleMute, cycleRepeat, previous, next, pause }
+  return { activeIndex, activeId, activeTrack, playing, currentTime, duration, volume, muted, repeat, error, loading, toggle, playIndex, selectTrack, seek, setVolume, toggleMute, cycleRepeat, previous, next, pause, dispose }
+}
+
+export function useAudioPlayer(tracks: () => MusicPlayableItem[], factory: () => AudioAdapter | null = createNativeAudioAdapter): AudioPlayerController {
+  const controller = createAudioPlayerController(tracks, factory)
+  onBeforeUnmount(controller.dispose)
+  return controller
 }

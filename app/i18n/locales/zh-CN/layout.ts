@@ -25,8 +25,10 @@ export default {
     adminSearchPlaceholder: '搜索设置项...',
     adminSearchEmpty: '无匹配的设置项',
     checkIn: '签到',
-    upload: '上传',
-    notifications: '通知'
+    upload: '投稿',
+    notifications: '通知',
+    returnHome: '返回主站',
+    newWork: '新建作品'
   },
   userMenu: {
     account: '用户菜单',
@@ -65,7 +67,29 @@ export default {
     back: '返回会话列表',
     stubComing: '即将上线',
     guestHint: '登录后即可查看与好友的私信',
-    guestLogin: '登录'
+    guestLogin: '登录',
+    notifications: {
+      markAll: '全部已读',
+      empty: '还没有互动通知',
+      loadMore: '加载更多',
+      types: {
+        FORUM_REPLY: '回复了你的帖子',
+        FORUM_REPLY_CHILD: '回复了你',
+        FORUM_ACCEPT: '采纳了你的回答',
+        FORUM_TOPIC_APPROVED: '你的帖子已通过审核',
+        FORUM_TOPIC_REJECTED: '你的帖子未通过审核',
+        FORUM_REPLY_LIKE: '赞了你的回复',
+        FORUM_MENTION: '在帖子里提到了你',
+        FORUM_TOPIC_SCORED: '给你的帖子加分了',
+        FORUM_TOPIC_FEATURED: '你的帖子被设为精华',
+        FORUM_TOPIC_MOVED: '你的帖子被移动了版块',
+        FORUM_REPLY_HIGHLIGHTED: '你的回复被设为精彩回复',
+        ARTICLE_COMMENT_MENTION: '在评论里提到了你',
+        fallback: '给你发来一条通知'
+      },
+      system: '系统',
+      rejectReason: '驳回原因：{reason}'
+    }
   },
   search: {
     title: '搜索结果',
@@ -82,6 +106,7 @@ export default {
       video: '视频',
       music: '音乐',
       gallery: '图库',
+      topic: '帖子',
       user: '用户'
     }
   },
@@ -101,5 +126,13 @@ export default {
     weekdays: ['日', '一', '二', '三', '四', '五', '六'],
     cycleRewardsTitle: '周期奖励',
     dayLabel: '第 {day} 天'
+  },
+  musicPlayer: {
+    region: '音乐播放器',
+    nowPlaying: '正在播放',
+    expand: '展开播放器',
+    close: '收起播放器',
+    stopAndClose: '停止播放并关闭',
+    openDetail: '查看《{title}》详情'
   }
 }

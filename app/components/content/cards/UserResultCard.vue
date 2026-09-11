@@ -17,7 +17,7 @@ const displayName = computed(() => {
 })
 
 const avatarStyle = computed(() => {
-  const seed = (props.data.id || 0) * 47
+  const seed = Array.from(String(props.data.id)).reduce((sum, char) => sum + char.charCodeAt(0), 0) * 47
   const hue = ((seed % 360) + 360) % 360
   return `background-image: linear-gradient(135deg, hsl(${hue} 60% 70%), hsl(${(hue + 30) % 360} 60% 85%));`
 })
@@ -39,7 +39,7 @@ const hasAvatarImage = computed(() => Boolean(avatarUrl.value))
   >
     <article
       data-testid="user-result-card"
-      class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 shadow-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:border-blue-200 group-hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
+      class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-blue-200 dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
     >
       <div data-testid="user-result-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-white" :style="avatarStyle">
         <img

@@ -1,23 +1,52 @@
-import { mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import VideoPage from '../../app/pages/video/index.vue'
 import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
+import type { ContentTaxonomyCatalog } from '../../app/services/content/taxonomy'
 
-const feedState = vi.hoisted(() => ({
-  items: { value: [] as ContentFeedItem[] },
-  pending: { value: false },
-  error: { value: null as unknown },
-  nextCursor: { value: null as string | null },
-  hasMore: { value: false },
-  loaded: { value: true },
-  loadingMore: { value: false },
-  loadInitial: vi.fn(),
-  loadMore: vi.fn()
-}))
+const feeds = vi.hoisted(() => {
+  function makeFeed() {
+    return {
+      items: { value: [] as ContentFeedItem[] },
+      pending: { value: false },
+      error: { value: null as unknown },
+      nextCursor: { value: null as string | null },
+      hasMore: { value: false },
+      loaded: { value: true },
+      loadingMore: { value: false },
+      refreshing: { value: false },
+      loadInitial: vi.fn(),
+      ensureLoaded: vi.fn(),
+      softRefresh: vi.fn(),
+      loadMore: vi.fn()
+    }
+  }
+  return { latest: makeFeed(), popular: makeFeed() }
+})
 
+// 页面用两个 feed：主网格（latest）+ 分类态「本分类热门」货架（popular），按 options.sort 分流
 vi.mock('../../app/composables/content/useContentFeed', () => ({
-  useContentFeed: () => feedState
+  useContentFeed: (options: { sort?: string }) => (options.sort === 'popular' ? feeds.popular : feeds.latest)
 }))
+
+const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
+vi.mock('../../app/services/content/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+
+function catalog(): ContentTaxonomyCatalog {
+  return {
+    dimensions: [
+      {
+        id: '1', articleType: 'VIDEO', key: 'genre', nameZh: '题材', nameEn: 'Genre',
+        description: null, selectionMode: 'SINGLE', active: true, position: 0,
+        terms: [
+          { id: '10', dimensionId: '1', key: 'anim', nameZh: '动画', nameEn: 'Animation', description: null, parentId: null, active: true, position: 0 },
+          { id: '11', dimensionId: '1', key: 'pmv', nameZh: '音乐剪辑', nameEn: 'PMV / AMV', description: null, parentId: null, active: true, position: 1 },
+          { id: '12', dimensionId: '1', key: 'documentary', nameZh: '纪实节目', nameEn: 'Documentary', description: null, parentId: null, active: true, position: 2 }
+        ]
+      }
+    ]
+  }
+}
 
 const global = {
   stubs: {
@@ -49,15 +78,19 @@ function content(id: number, title = `后端视频 ${id}`): ContentFeedItem {
 describe('VideoPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    feedState.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
-    feedState.pending.value = false
-    feedState.error.value = null
-    feedState.nextCursor.value = null
-    feedState.hasMore.value = false
-    feedState.loaded.value = true
-    feedState.loadingMore.value = false
-    feedState.loadInitial.mockClear()
-    feedState.loadMore.mockClear()
+    taxonomyMock.mockReset().mockResolvedValue(catalog())
+    for (const feed of [feeds.latest, feeds.popular]) {
+      feed.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
+      feed.pending.value = false
+      feed.error.value = null
+      feed.nextCursor.value = null
+      feed.hasMore.value = false
+      feed.loaded.value = true
+      feed.loadingMore.value = false
+      feed.loadInitial.mockClear()
+      feed.ensureLoaded.mockClear()
+      feed.loadMore.mockClear()
+    }
   })
 
   it('renders header with localized title and description', () => {
@@ -80,7 +113,7 @@ describe('VideoPage', () => {
     expect(hero.text()).toContain('精选推荐')
     const carousel = hero.get('[data-testid="video-hero-carousel"]')
     const cover = hero.get('[data-testid="video-hero-cover"]')
-    expect(carousel.classes()).toEqual(expect.arrayContaining(['min-h-56', 'lg:h-full']))
+    expect(carousel.classes()).toEqual(expect.arrayContaining(['aspect-video', 'min-h-0', 'lg:h-full']))
     expect(cover.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'h-full', 'w-full', 'object-cover']))
     expect(hero.get('[data-testid="video-hero-side-grid"]').classes()).toEqual(
       expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3'])
@@ -109,11 +142,68 @@ describe('VideoPage', () => {
   })
 
   it('renders empty state instead of video mock samples when backend feed is empty', () => {
-    feedState.items.value = []
+    feeds.latest.items.value = []
     const wrapper = mount(VideoPage, { global })
 
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('视频示例标题')
+  })
+
+  it('hides the featured hero and keeps only the grid when a subcategory is active', () => {
+    setMockRoute({ query: { category: 'anim' } })
+    const wrapper = mount(VideoPage, { global })
+
+    // 精选 hero 属"精选"维度、与子分类正交，筛选态下隐藏，只留分类页头 + 货架 + 网格
+    expect(wrapper.find('[data-testid="content-category-header"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="video-hero"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="video-card-title"]').length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('category mode layers popular shelf + latest grid + sibling nav, and lazy-loads the popular feed', async () => {
+    setMockRoute({ query: { category: 'anim' } })
+    const wrapper = mount(VideoPage, { global })
+    await flushPromises()
+
+    // 热门货架是 immediate=false 的独立数据槽，直达分类页时由 onMounted 补拉
+    expect(feeds.popular.ensureLoaded).toHaveBeenCalled()
+    const shelf = wrapper.get('[data-testid="video-category-popular-shelf"]')
+    expect(shelf.text()).toContain('本分类热门')
+    expect(shelf.findAll('[data-testid="video-card"]').length).toBe(8)
+    // 前三名带排名徽章，热门货架与最新网格在视觉上拉开
+    expect(shelf.findAll('[data-testid="video-card-rank"]')).toHaveLength(3)
+
+    // 最新网格带小标题，与热门货架形成分层
+    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('最新发布')
+  })
+
+  it('hides the popular shelf when the category has too little popular content', async () => {
+    setMockRoute({ query: { category: 'anim' } })
+    feeds.popular.items.value = feeds.popular.items.value.slice(0, 2)
+    const wrapper = mount(VideoPage, { global })
+    await flushPromises()
+
+    // 不足一排（<4）时整条隐藏，避免稀疏分类反而更显空
+    expect(wrapper.find('[data-testid="video-category-popular-shelf"]').exists()).toBe(false)
+  })
+
+  it('hides the popular shelf when the popular feed errors', async () => {
+    setMockRoute({ query: { category: 'anim' } })
+    feeds.popular.error.value = new Error('boom')
+    const wrapper = mount(VideoPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="video-category-popular-shelf"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
+  })
+
+  it('keeps the section home free of category-only modules', () => {
+    const wrapper = mount(VideoPage, { global })
+
+    expect(wrapper.find('[data-testid="video-category-popular-shelf"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('本分类热门')
+    expect(feeds.popular.ensureLoaded).not.toHaveBeenCalled()
   })
 })

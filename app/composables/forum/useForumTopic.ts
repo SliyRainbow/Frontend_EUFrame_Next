@@ -1,0 +1,387 @@
+/**
+ * 帖子详情页状态：详情 + 楼层（排序/只看楼主/翻页）+ 回帖 + 评分/收藏 + 采纳。
+ *
+ * 首屏（详情 + 第一页楼层）走 useAsyncData（与文章详情页同一策略）：
+ *   - SSR 直出，useRequestFetch 转发登录 cookie（收藏/评分/阅读门槛依赖登录态）；
+ *   - 客户端跳转时 lazy 进页，pending 立即为 true，由页面骨架屏兜底；
+ *   - key 含帖子 id：相关帖子跳转复用页面实例时自动重载。
+ *
+ * 展示状态一律从首屏快照 + 本地修订（override）派生——SSR 渲染期 watch 不执行，
+ * 派生 computed 是唯一 SSR 安全的取数路径；互动（回帖/评分/采纳/翻页/换排序）
+ * 只写 override，快照更新（切换帖子）时整体清空。
+ * 相关推荐不阻塞首屏，挂载后异步补齐，失败静默。
+ */
+import { computed, onMounted, ref, watch, toValue, type MaybeRefOrGetter } from 'vue'
+import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
+import {
+  acceptForumReply,
+  createForumReply,
+  deleteForumReply,
+  deleteForumTopic,
+  fetchForumReplies,
+  fetchForumReplyChildren,
+  fetchForumTopic,
+  fetchRelatedForumTopics,
+  toggleForumReplyReaction,
+  toggleForumTopicFavorite,
+  rateForumTopic,
+  voteForumPoll,
+  type ForumReply,
+  type ForumReplyPage,
+  type ForumReplySort,
+  type ForumTopicDetail,
+  type ForumTopicSummary
+} from '../../services/forum/forum'
+import type { Fetcher } from '../../services/http'
+import { isValidId } from '../../utils/id'
+
+interface TopicSnapshot {
+  detail: ForumTopicDetail
+  replyPage: ForumReplyPage
+}
+
+/** 「展开全部」每次续多少条楼中楼 */
+const CHILD_PAGE_SIZE = 50
+
+export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
+  const config = useRuntimeConfig()
+  const apiBase = config.public.apiBase as string | undefined
+  const requestFetch = import.meta.server ? useRequestFetch() as unknown as Fetcher : undefined
+  const id = computed(() => toValue(topicId))
+
+  const { data, pending, error: loadError, refresh } = useAsyncData<TopicSnapshot | null>(
+    computed(() => `forum-topic:${id.value}`),
+    async (_app, context: { signal: AbortSignal }) => {
+      // 无效 id 由页面重定向兜底，这里不发请求
+      if (!isValidId(id.value)) return null
+      const options = { apiBase, fetcher: requestFetch, signal: context.signal }
+      const [detail, replyPage] = await Promise.all([
+        fetchForumTopic(id.value, options),
+        fetchForumReplies(id.value, { sort: 'asc' }, options)
+      ])
+      return { detail, replyPage }
+    },
+    { lazy: true, dedupe: 'cancel', default: () => null }
+  )
+
+  // ---------- 本地修订：互动结果覆盖快照对应部分 ----------
+  const topicOverride = ref<ForumTopicDetail | null>(null)
+  const replyOverride = ref<ForumReplyPage | null>(null)
+
+  const topic = computed(() => topicOverride.value ?? data.value?.detail ?? null)
+  const replyPage = computed(() => replyOverride.value ?? data.value?.replyPage ?? null)
+  const replies = computed(() => replyPage.value?.items ?? [])
+  /** 版主标记的精彩回复；后端只在第一页下发，翻页时不会被冲掉（见 applyReplyPage）。 */
+  const highlightedReplies = computed(() => replyPage.value?.highlighted ?? [])
+  const hasMore = computed(() => replyPage.value?.hasMore ?? false)
+
+  const related = ref<ForumTopicSummary[]>([])
+  const repliesPending = ref(false)
+  const submitting = ref(false)
+  /** 正在请求中的互斥互动动作；按 key 记录，避免评分时收藏按钮也进入 busy 态。 */
+  const togglingAction = ref<'favorite' | 'poll' | 'score' | null>(null)
+  const likingReplyIds = ref<string[]>([])
+  /** 正在展开楼中楼的主楼 id；按楼记录，多个楼可以同时展开。 */
+  const expandingReplyIds = ref<string[]>([])
+
+  const replySort = ref<ForumReplySort>('asc')
+  const authorOnly = ref(false)
+
+  // 首屏快照更新（切换帖子 / 重试成功）时丢弃本地修订并复位楼层筛选。
+  // 只在客户端触发；SSR 首帧全部走上面的派生 computed。
+  // 切换帖子时 data 会先置空再填入新快照，相关推荐只在快照就绪后拉一次。
+  watch(data, (snapshot) => {
+    topicOverride.value = null
+    replyOverride.value = null
+    replySort.value = 'asc'
+    authorOnly.value = false
+    related.value = []
+    if (snapshot) void loadRelated()
+  })
+
+  onMounted(() => { void loadRelated() })
+
+  async function loadRelated() {
+    if (!isValidId(id.value)) return
+    try {
+      related.value = await fetchRelatedForumTopics(id.value, 5, { apiBase })
+    } catch { /* 相关推荐失败不影响主内容 */ }
+  }
+
+  function patchTopic(patch: Partial<ForumTopicDetail>) {
+    if (!topic.value) return
+    topicOverride.value = { ...topic.value, ...patch }
+  }
+
+  function applyReplyPage(page: ForumReplyPage, replace: boolean) {
+    // 续页时保留首页拿到的精彩回复：后端只在第一页下发，直接用 page.highlighted 会清空它
+    replyOverride.value = replace
+      ? page
+      : { ...page, items: [...replies.value, ...page.items], highlighted: highlightedReplies.value }
+  }
+
+  /** 排序 / 只看楼主变化后从第一页重载楼层 */
+  async function reloadReplies(options?: { sort?: ForumReplySort, authorOnly?: boolean }) {
+    if (options?.sort) replySort.value = options.sort
+    if (options?.authorOnly !== undefined) authorOnly.value = options.authorOnly
+    const base = data.value
+    repliesPending.value = true
+    try {
+      const page = await fetchForumReplies(id.value, {
+        sort: replySort.value,
+        authorOnly: authorOnly.value
+      }, { apiBase })
+      if (data.value !== base) return
+      applyReplyPage(page, true)
+    } finally {
+      repliesPending.value = false
+    }
+  }
+
+  async function loadMoreReplies() {
+    const cursor = replyPage.value?.nextCursor
+    if (!hasMore.value || !cursor || repliesPending.value) return
+    const base = data.value
+    repliesPending.value = true
+    try {
+      const page = await fetchForumReplies(id.value, {
+        cursor,
+        sort: replySort.value,
+        authorOnly: authorOnly.value
+      }, { apiBase })
+      if (data.value !== base) return
+      applyReplyPage(page, false)
+    } finally {
+      repliesPending.value = false
+    }
+  }
+
+  async function submitReply(content: string, parent?: { replyId: string, replyToUserId?: string }) {
+    if (submitting.value) throw new Error('请求处理中')
+    submitting.value = true
+    try {
+      const created = await createForumReply(id.value, {
+        content,
+        parentReplyId: parent?.replyId,
+        replyToUserId: parent?.replyToUserId
+      }, { apiBase })
+      insertReply(created, parent?.replyId)
+      if (topic.value) patchTopic({ replyCount: topic.value.replyCount + 1 })
+      return created
+    } finally {
+      submitting.value = false
+    }
+  }
+
+  /** 帖子加分 / 扣分；额度、自评这些规则都在后端，这里只负责把结果写回详情。 */
+  async function rate(delta: 1 | -1) {
+    if (!topic.value || togglingAction.value) return
+    togglingAction.value = 'score'
+    try {
+      const state = await rateForumTopic(id.value, delta, { apiBase })
+      patchTopic({ scoreTotal: state.total, myScore: state.mine })
+    } finally {
+      togglingAction.value = null
+    }
+  }
+
+  async function toggleFavorite() {
+    if (!topic.value || togglingAction.value) return
+    togglingAction.value = 'favorite'
+    try {
+      const status = await toggleForumTopicFavorite(id.value, { apiBase })
+      patchTopic({ favorited: status.active, favoriteCount: status.count })
+    } finally {
+      togglingAction.value = null
+    }
+  }
+
+  async function accept(replyId: string) {
+    await acceptForumReply(id.value, replyId, { apiBase })
+    markAccepted(replyId)
+  }
+
+  /** 采纳的本地同步；版主代采纳走治理端点，结果同样落在这里。 */
+  function markAccepted(replyId: string) {
+    patchTopic({ solved: true, acceptedReplyId: replyId })
+    patchReply(replyId, reply => ({ ...reply, accepted: true }))
+  }
+
+  async function votePoll(optionIds: string[]) {
+    if (!topic.value?.poll || togglingAction.value) return
+    togglingAction.value = 'poll'
+    try {
+      const poll = await voteForumPoll(id.value, optionIds, { apiBase })
+      patchTopic({ poll })
+    } finally {
+      togglingAction.value = null
+    }
+  }
+
+  async function toggleReplyLike(replyId: string) {
+    if (likingReplyIds.value.includes(replyId)) return
+    likingReplyIds.value = [...likingReplyIds.value, replyId]
+    try {
+      const status = await toggleForumReplyReaction(id.value, replyId, { apiBase })
+      patchReply(replyId, reply => ({ ...reply, liked: status.active, likeCount: status.count }))
+    } finally {
+      likingReplyIds.value = likingReplyIds.value.filter(item => item !== replyId)
+    }
+  }
+
+  /** 把 patch 应用到楼层树里 id 匹配的那一条（主楼或楼中楼都走这条路径）。 */
+  function mapReply(reply: ForumReply, replyId: string, patch: (target: ForumReply) => ForumReply): ForumReply {
+    if (reply.id === replyId) return patch(reply)
+    if (!reply.children.some(child => child.id === replyId)) return reply
+    return { ...reply, children: reply.children.map(child => mapReply(child, replyId, patch)) }
+  }
+
+  /** 精彩回复是同一批数据的另一个切面，两处都要改，否则同一条回复会显示两种状态。 */
+  function patchReply(replyId: string, patch: (target: ForumReply) => ForumReply) {
+    const page = replyPage.value
+    if (!page) return
+    replyOverride.value = {
+      ...page,
+      items: page.items.map(floor => mapReply(floor, replyId, patch)),
+      highlighted: page.highlighted.map(floor => mapReply(floor, replyId, patch))
+    }
+  }
+
+  /** 展开某个主楼下剩余的楼中楼；可重复点，每次按 id 游标续一页。 */
+  async function expandChildren(replyId: string) {
+    if (expandingReplyIds.value.includes(replyId)) return
+    const floor = replies.value.find(item => item.id === replyId)
+    if (!floor || floor.children.length >= floor.childCount) return
+    expandingReplyIds.value = [...expandingReplyIds.value, replyId]
+    try {
+      const page = await fetchForumReplyChildren(id.value, replyId, {
+        cursor: floor.children.at(-1)?.id,
+        size: CHILD_PAGE_SIZE
+      }, { apiBase })
+      patchReply(replyId, target => ({ ...target, children: [...target.children, ...page.items] }))
+    } finally {
+      expandingReplyIds.value = expandingReplyIds.value.filter(item => item !== replyId)
+    }
+  }
+
+  /**
+   * 版主切了精彩标记后同步本地状态：标记本身就地改，
+   * 顶部那组精彩回复要重取——它是服务端按楼层挑出来的 Top N，前端算不出来。
+   */
+  async function syncReplyHighlight(replyId: string, highlighted: boolean) {
+    patchReply(replyId, reply => ({ ...reply, highlighted }))
+    const base = replyPage.value
+    if (!base) return
+    try {
+      const first = await fetchForumReplies(id.value, {
+        sort: replySort.value,
+        authorOnly: authorOnly.value
+      }, { apiBase })
+      if (replyPage.value !== base) return
+      replyOverride.value = { ...base, highlighted: first.highlighted }
+    } catch { /* 标记已生效，顶部那组下次进页面自然对齐 */ }
+  }
+
+  /** 作者删除整帖（软删）；成功后由页面负责跳转回列表。 */
+  async function deleteTopic() {
+    await deleteForumTopic(id.value, { apiBase })
+  }
+
+  /** 作者删除回复：主楼级联其楼中楼，本地同步剔除并扣减回复数。 */
+  async function deleteReply(replyId: string) {
+    await deleteForumReply(id.value, replyId, { apiBase })
+    removeReplyLocally(replyId)
+  }
+
+  /** 删除的本地同步；版主删他人回复走治理端点，结果同样落在这里。 */
+  function removeReplyLocally(replyId: string) {
+    const page = replyPage.value
+    if (!page) return
+    // 主楼被删时后端级联删掉它的楼中楼，回复数按整棵子树扣
+    const floor = page.items.find(item => item.id === replyId)
+    const child = page.items.some(item => item.children.some(one => one.id === replyId))
+    const removed = floor ? 1 + floor.childCount : (child ? 1 : 0)
+    replyOverride.value = {
+      ...page,
+      items: dropReply(page.items, replyId),
+      highlighted: dropReply(page.highlighted, replyId)
+    }
+    if (topic.value && removed > 0) {
+      patchTopic({ replyCount: Math.max(0, topic.value.replyCount - removed) })
+    }
+  }
+
+  /** 从一层楼层列表里摘掉某条回复：主楼整条去掉，楼中楼从父楼的 children 里摘。 */
+  function dropReply(list: ForumReply[], replyId: string): ForumReply[] {
+    return list
+      .filter(floor => floor.id !== replyId)
+      .map(floor => floor.children.some(child => child.id === replyId)
+        ? {
+            ...floor,
+            children: floor.children.filter(child => child.id !== replyId),
+            childCount: Math.max(0, floor.childCount - 1)
+          }
+        : floor)
+  }
+
+  /** 回帖成功后"回复可见"门槛可能已解锁，重拉一次详情。 */
+  async function refreshDetail() {
+    try {
+      topicOverride.value = await fetchForumTopic(id.value, { apiBase })
+    } catch { /* 保持现状 */ }
+  }
+
+  function insertReply(created: ForumReply, parentReplyId?: string) {
+    const page = replyPage.value ?? { items: [], highlighted: [], nextCursor: null, hasMore: false }
+    if (!parentReplyId) {
+      // 正序停在最后一页时把新主楼续到尾部；倒序时插到最前
+      if (replySort.value === 'desc') replyOverride.value = { ...page, items: [created, ...page.items] }
+      else if (!page.hasMore) replyOverride.value = { ...page, items: [...page.items, created] }
+      return
+    }
+    // childCount 一起加一，否则"展开全部 N 条"会漏掉刚发的这条
+    patchReply(parentReplyId, floor => ({
+      ...floor,
+      children: [...floor.children, created],
+      childCount: floor.childCount + 1
+    }))
+  }
+
+  const error = computed(() => {
+    if (!loadError.value) return null
+    return loadError.value instanceof Error ? loadError.value.message : '帖子加载失败'
+  })
+
+  return {
+    topic,
+    replies,
+    highlightedReplies,
+    related: computed(() => related.value),
+    hasMore,
+    pending,
+    repliesPending: computed(() => repliesPending.value),
+    submitting: computed(() => submitting.value),
+    togglingAction: computed(() => togglingAction.value),
+    likingReplyIds: computed(() => likingReplyIds.value),
+    expandingReplyIds: computed(() => expandingReplyIds.value),
+    error,
+    replySort: computed(() => replySort.value),
+    authorOnly: computed(() => authorOnly.value),
+    refresh,
+    reloadReplies,
+    loadMoreReplies,
+    expandChildren,
+    submitReply,
+    toggleFavorite,
+    rate,
+    toggleReplyLike,
+    accept,
+    markAccepted,
+    syncReplyHighlight,
+    votePoll,
+    deleteTopic,
+    deleteReply,
+    removeReplyLocally,
+    refreshDetail
+  }
+}

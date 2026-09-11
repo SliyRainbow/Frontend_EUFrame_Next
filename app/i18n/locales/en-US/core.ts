@@ -9,6 +9,16 @@ export default {
   },
   common: {
     menu: 'Open menu',
+    smilies: {
+      picker: 'Smilies',
+      preview: '[smiley]'
+    },
+    // 评论/回复编辑框的通用工具按钮：论坛与各类作品评论区共用一套，不按内容类型分文案
+    commentEditor: {
+      attachImage: 'Insert image',
+      removeImage: 'Remove this image',
+      insertCode: 'Insert code block'
+    },
     close: 'Close',
     cancel: 'Cancel',
     save: 'Save',
@@ -147,5 +157,30 @@ export default {
       registered: 'Account created. Welcome aboard',
       passwordResetSent: 'Reset email sent. Please check your inbox'
     }
+  }
+,
+  /** Report: shared by articles, topics, replies, comments and users. */
+  report: {
+    action: 'Report',
+    title: 'Report',
+    reasonLabel: 'Reason',
+    reasons: {
+      SPAM: 'Spam or ads',
+      ABUSE: 'Harassment or abuse',
+      ILLEGAL: 'Illegal content',
+      PORN: 'Sexual content',
+      OTHER: 'Other'
+    },
+    targets: {
+      ARTICLE: 'Work',
+      TOPIC: 'Topic',
+      REPLY: 'Reply',
+      COMMENT: 'Comment',
+      USER: 'User'
+    },
+    detailPlaceholder: 'Additional details (optional, max 500 chars)',
+    submit: 'Submit report',
+    cancel: 'Cancel',
+    success: 'Report submitted, thank you'
   }
 }

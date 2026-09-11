@@ -11,7 +11,10 @@
 import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ProfileHero from '../../components/shared/ProfileHero.vue'
+import ReportDialog from '../../components/common/ReportDialog.vue'
+import SmileyText from '../../components/common/SmileyText.vue'
 import UserContentCard from '../../components/content/cards/UserContentCard.vue'
+import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
@@ -20,12 +23,14 @@ import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
+import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl, safeUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import type { UserContentItem } from '../../features/content/api/user-content'
+import type { ForumTopicSummary } from '../../services/forum/forum'
 
 definePageMeta({
   layout: 'default'
@@ -41,6 +46,7 @@ const feedback = useFeedback()
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
 const { profile, pending, error, setFollowed } = usePublicProfile(userId)
 const { toggle: toggleFollow, pending: followBusy } = useFollow()
+const report = useReportDialog()
 
 const isSelf = computed(() => Boolean(currentUser.value && profile.value && String(currentUser.value.id) === String(profile.value.id)))
 
@@ -240,12 +246,22 @@ function onMessage() {
                 <UIcon name="i-lucide-mail" class="size-3.5" />
                 {{ t('userHome.actions.message') }}
               </button>
+              <button
+                type="button"
+                data-testid="user-home-report"
+                class="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
+                :title="t('report.action')"
+                :aria-label="t('report.action')"
+                @click="report.open({ targetType: 'USER', targetId: String(userId ?? ''), label: profile.nickname })"
+              >
+                <UIcon name="i-lucide-flag" class="size-3.5" />
+              </button>
             </template>
           </div>
         </template>
       </ProfileHero>
 
-      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"
@@ -301,16 +317,13 @@ function onMessage() {
               />
             </div>
 
-            <div v-else-if="activeTab === 'posts'" class="space-y-3">
-              <article
-                v-for="r in (activeSlot.items.value as UserContentItem[])"
+            <!-- 帖子 tab：论坛帖行组件，点击直达帖子详情 -->
+            <div v-else-if="activeTab === 'posts'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
+              <ForumTopicItem
+                v-for="r in (activeSlot.items.value as ForumTopicSummary[])"
                 :key="r.id"
-                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ r.title }}</h3>
-                <p v-if="r.summary" class="mt-1.5 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">{{ r.summary }}</p>
-                <p class="mt-2 text-xs text-slate-400">{{ r.createdAt?.slice(0, 10) }}</p>
-              </article>
+                :topic="r"
+              />
             </div>
 
             <ul v-else-if="activeTab === 'comments'" class="space-y-3">
@@ -325,14 +338,14 @@ function onMessage() {
                   class="flex gap-3"
                 >
                   <div class="min-w-0 flex-1 space-y-1.5">
-                    <p class="line-clamp-3 text-sm text-slate-700 dark:text-slate-200">{{ c.content }}</p>
+                    <p class="line-clamp-3 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="c.content" /></p>
                     <p class="text-xs text-slate-400">
                       {{ t('userHome.commentOn') }}「{{ c.articleTitle }}」 · {{ c.createTime?.slice(0, 10) }}
                     </p>
                   </div>
                   <img
                     v-if="c.articleCover"
-                    :src="safeUrl(c.articleCover)"
+                    :src="safeImageUrl(c.articleCover)"
                     :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"
                   >
@@ -370,7 +383,7 @@ function onMessage() {
               <button
                 type="button"
                 data-testid="user-home-load-more"
-                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 :disabled="activeSlot.pending.value"
                 @click="loadMoreActive"
               >
@@ -381,6 +394,14 @@ function onMessage() {
         </div>
       </section>
     </template>
+
+    <ReportDialog
+      :open="report.isOpen.value"
+      :submitting="report.submitting.value"
+      :target-label="report.label.value"
+      @submit="report.submit"
+      @close="report.close"
+    />
   </div>
 </template>
 <style scoped>

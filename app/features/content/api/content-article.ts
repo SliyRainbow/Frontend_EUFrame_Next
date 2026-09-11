@@ -65,6 +65,15 @@ export interface ApiContentArticleDetail {
   updatedAt: string
   version: number
   tags: string[]
+  taxonomy?: Array<{
+    dimensionKey: string
+    dimensionNameZh: string
+    dimensionNameEn: string
+    termId: ApiId
+    termKey: string
+    termNameZh: string
+    termNameEn: string
+  }> | null
   cover: ApiMediaSource | null
   author: { id: ApiId; displayName: string; avatarUrl: string | null } | null
   stats: { views: number; likes: number; comments: number; favorites: number }
@@ -183,7 +192,9 @@ export function mapApiContentArticle(payload: ApiContentArticleDetail): ContentA
   return {
     id: id(payload.id), authorId: id(payload.authorId), type: payload.type, status: payload.status, visibility: payload.visibility,
     slug: payload.slug, title: payload.title, summary: payload.summary ?? '', bodyHtml: payload.bodyHtml, rating: payload.rating,
-    publishedAt: payload.publishedAt, updatedAt: payload.updatedAt, version: payload.version, tags: [...payload.tags], cover: media(payload.cover, true),
+    publishedAt: payload.publishedAt, updatedAt: payload.updatedAt, version: payload.version, tags: [...payload.tags],
+    taxonomy: (payload.taxonomy ?? []).map(term => ({ ...term, termId: id(term.termId) })),
+    cover: media(payload.cover, true),
     author: payload.author ? { id: id(payload.author.id), displayName: payload.author.displayName, avatarUrl: safeImageUrl(payload.author.avatarUrl) } : null,
     stats: { ...payload.stats }, content: mapTypedContent(payload.content)
   }

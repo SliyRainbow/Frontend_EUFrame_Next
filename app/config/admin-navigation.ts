@@ -1,6 +1,9 @@
 import type { NavigationGroup } from '../types/layout'
 import { adminSettingsCatalog } from './admin-settings-catalog'
 
+/** 举报中心待处置角标的取数键；layout 用它把计数喂给侧栏。 */
+export const ADMIN_REPORTS_BADGE_KEY = 'admin-reports-open'
+
 const settingsById = Object.fromEntries(adminSettingsCatalog.map((entry) => [entry.id, entry]))
 
 function settingItem(id: string) {
@@ -28,6 +31,9 @@ export const adminNavigationGroups: NavigationGroup[] = [
     items: [
       { key: 'admin-users', to: '/admin/users', icon: 'i-lucide-users', labelKey: 'admin.nav.items.users' },
       { key: 'admin-content', to: '/admin/content', icon: 'i-lucide-file-check', labelKey: 'admin.nav.items.content' },
+      { key: 'admin-content-taxonomy', to: '/admin/content/taxonomy', icon: 'i-lucide-tags', labelKey: 'admin.nav.items.taxonomy' },
+      { key: 'admin-forum', to: '/admin/forum', icon: 'i-lucide-messages-square', labelKey: 'admin.nav.items.forum' },
+      { key: 'admin-reports', to: '/admin/reports', icon: 'i-lucide-flag', labelKey: 'admin.nav.items.reports', badgeKey: ADMIN_REPORTS_BADGE_KEY },
       settingItem('announcement')
     ]
   },
@@ -37,6 +43,7 @@ export const adminNavigationGroups: NavigationGroup[] = [
     items: [
       settingItem('user-policy'),
       settingItem('content-policy'),
+      settingItem('download-policy'),
       settingItem('community-policy'),
       { key: 'admin-growth', to: '/admin/growth', icon: 'i-lucide-trending-up', labelKey: 'admin.nav.items.growth' },
       settingItem('mall-policy')
@@ -61,13 +68,17 @@ export const adminNavigationGroups: NavigationGroup[] = [
     ]
   }
 ]
-export function navigationGroupsForAdmin(isSuperAdmin: boolean): NavigationGroup[] {
-  if (isSuperAdmin) return adminNavigationGroups
-
+export function navigationGroupsForAdmin(isAdministrator: boolean): NavigationGroup[] {
+  if (isAdministrator) return adminNavigationGroups
+  const editorRoutes = new Set([
+    '/admin',
+    '/admin/users',
+    '/admin/content',
+    '/admin/content/taxonomy',
+    '/admin/forum',
+    '/admin/system/announcement'
+  ])
   return adminNavigationGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !String(item.to).startsWith('/admin/system'))
-    }))
-    .filter((group) => group.items.length > 0)
+    .map(group => ({ ...group, items: group.items.filter(item => editorRoutes.has(String(item.to))) }))
+    .filter(group => group.items.length > 0)
 }

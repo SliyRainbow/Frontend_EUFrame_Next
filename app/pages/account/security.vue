@@ -33,8 +33,9 @@ const {
   <section data-testid="account-security" class="space-y-4">
     <!-- 顶部安全分数 hero -->
     <article
+      data-testid="account-security-hero"
       :class="[
-        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 shadow-sm dark:border-slate-800 sm:p-10',
+        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
         heroBgClass
       ]"
     >
@@ -54,7 +55,7 @@ const {
         <!-- 盾牌徽章：左浅右深双色 SVG -->
         <div class="relative pb-5">
           <svg
-            class="h-24 w-auto drop-shadow-lg sm:h-28"
+            class="h-24 w-auto sm:h-28"
             viewBox="0 0 120 140"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
@@ -97,7 +98,7 @@ const {
           <!-- 风险等级胶囊：whitespace-nowrap + min-w 防止竖排 -->
           <span
             :class="[
-              'absolute bottom-0 left-1/2 inline-flex h-7 min-w-[3.5rem] -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold shadow-md',
+              'absolute bottom-0 left-1/2 inline-flex h-7 min-w-[3.5rem] -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold',
               riskTagClass
             ]"
           >
@@ -124,7 +125,7 @@ const {
     </article>
 
     <!-- 账号设置 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.settings.title') }}</h2>
 
       <ul class="mt-4 space-y-3">
@@ -214,7 +215,7 @@ const {
     </article>
 
     <!-- 社交账号绑定 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.social.title') }}</h2>
 
       <ul class="mt-4 space-y-3">
@@ -245,114 +246,114 @@ const {
         </li>
       </ul>
     </article>
-  </section>
 
-  <!-- 修改密码弹窗 -->
-  <Teleport to="body">
-    <Transition name="modal">
-      <div
-        v-if="showPwdForm"
-        data-testid="password-dialog"
-        class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
-        @click.self="cancelPwdForm"
-        @keydown.esc="cancelPwdForm"
-      >
-        <section
-          class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
-          @click.stop
+    <!-- 修改密码弹窗 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div
+          v-if="showPwdForm"
+          data-testid="password-dialog"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
+          @click.self="cancelPwdForm"
+          @keydown.esc="cancelPwdForm"
         >
-          <header class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-            <div class="flex items-center gap-2.5">
-              <span class="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
-                <UIcon name="i-lucide-key-round" class="size-5" />
-              </span>
-              <div>
-                <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  {{ t('account.security.password.title') }}
-                </h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {{ t('account.security.password.subtitle') }}
-                </p>
+          <section
+            class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900"
+            @click.stop
+          >
+            <header class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <span class="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
+                  <UIcon name="i-lucide-key-round" class="size-5" />
+                </span>
+                <div>
+                  <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    {{ t('account.security.password.title') }}
+                  </h2>
+                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {{ t('account.security.password.subtitle') }}
+                  </p>
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              class="grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              :aria-label="t('common.close')"
-              @click="cancelPwdForm"
-            >
-              <UIcon name="i-lucide-x" class="size-5" />
-            </button>
-          </header>
-
-          <form class="space-y-4 px-5 py-5" @submit.prevent="onSubmit">
-            <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-old">
-                {{ t('account.security.password.old') }}
-              </label>
-              <input
-                id="sec-old"
-                v-model="form.oldPassword"
-                type="password"
-                autocomplete="current-password"
-                class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-new">
-                {{ t('account.security.password.new') }}
-              </label>
-              <input
-                id="sec-new"
-                v-model="form.newPassword"
-                type="password"
-                autocomplete="new-password"
-                minlength="6"
-                class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-confirm">
-                {{ t('account.security.password.confirm') }}
-              </label>
-              <input
-                id="sec-confirm"
-                v-model="form.confirmPassword"
-                type="password"
-                autocomplete="new-password"
-                minlength="6"
-                class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-              <p v-if="passwordError" class="text-xs text-red-500">{{ passwordError }}</p>
-            </div>
-
-            <p v-if="errorMsg" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300">
-              {{ errorMsg }}
-            </p>
-
-            <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
               <button
                 type="button"
-                class="h-10 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                class="grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                :aria-label="t('common.close')"
                 @click="cancelPwdForm"
               >
-                {{ t('account.security.password.cancel') }}
+                <UIcon name="i-lucide-x" class="size-5" />
               </button>
-              <button
-                type="submit"
-                :disabled="!canSubmit"
-                class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {{ submitting ? t('common.saving') : t('account.security.password.submit') }}
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
-    </Transition>
-  </Teleport>
+            </header>
+
+            <form class="space-y-4 px-5 py-5" @submit.prevent="onSubmit">
+              <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-old">
+                  {{ t('account.security.password.old') }}
+                </label>
+                <input
+                  id="sec-old"
+                  v-model="form.oldPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-new">
+                  {{ t('account.security.password.new') }}
+                </label>
+                <input
+                  id="sec-new"
+                  v-model="form.newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="6"
+                  class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="sec-confirm">
+                  {{ t('account.security.password.confirm') }}
+                </label>
+                <input
+                  id="sec-confirm"
+                  v-model="form.confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="6"
+                  class="block h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                <p v-if="passwordError" class="text-xs text-red-500">{{ passwordError }}</p>
+              </div>
+
+              <p v-if="errorMsg" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300">
+                {{ errorMsg }}
+              </p>
+
+              <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <button
+                  type="button"
+                  class="h-10 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  @click="cancelPwdForm"
+                >
+                  {{ t('account.security.password.cancel') }}
+                </button>
+                <button
+                  type="submit"
+                  :disabled="!canSubmit"
+                  class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {{ submitting ? t('common.saving') : t('account.security.password.submit') }}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </Transition>
+    </Teleport>
+  </section>
 </template>
 
 <style scoped>

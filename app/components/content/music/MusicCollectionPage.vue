@@ -14,15 +14,23 @@ import MusicTrackSkeleton from '../skeletons/MusicTrackSkeleton.vue'
 const props = defineProps<{ sort: ContentFeedSort }>()
 const { t } = useI18n()
 const config = useRuntimeConfig()
-const feed = useContentFeed({ type: 'music', sort: props.sort, size: 20, apiBase: config.public.apiBase, cacheKey: `music-feed:${props.sort}` })
+
+// 子分类筛选统一由 /music 首页 + 全局侧栏承担；本「查看全部」页只按 sort 无差别列出。
+const feed = useContentFeed({
+  type: 'music',
+  sort: props.sort,
+  size: 20,
+  apiBase: config.public.apiBase,
+  cacheKey: `music-feed:${props.sort}`
+})
 useFeedRevalidation(feed)
+
 const loadMoreError = ref(false)
 const tracks = computed(() => feed.items.value.map((content, index) => mapContentToMusicTrack(content, index + 1)))
 const title = computed(() => t(`pages.music.collections.${props.sort}.title`))
 const description = computed(() => t(`pages.music.collections.${props.sort}.description`))
-const showInitialLoading = computed(() => !feed.loaded.value && !feed.error.value && !tracks.value.length)
-const showInitialError = computed(() => Boolean(feed.error.value) && !tracks.value.length)
-const showEmpty = computed(() => feed.loaded.value && !feed.error.value && !tracks.value.length)
+const showInitialLoading = computed(() => !feed.loaded.value && !tracks.value.length)
+const showEmpty = computed(() => feed.loaded.value && !tracks.value.length)
 
 async function loadMore() {
   loadMoreError.value = false
@@ -49,11 +57,6 @@ async function loadMore() {
 
     <section v-if="showInitialLoading" data-testid="music-collection-skeleton" class="space-y-1">
       <MusicTrackSkeleton v-for="index in 10" :key="index" />
-    </section>
-
-    <section v-else-if="showInitialError" data-testid="music-collection-error" role="alert" class="border-y border-red-200 py-10 text-center text-sm text-red-700 dark:border-red-900/70 dark:text-red-300">
-      <p>{{ t('pages.music.collections.loadFailed') }}</p>
-      <button type="button" class="mt-3 font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400" @click="feed.loadInitial">{{ t('pages.music.collections.retry') }}</button>
     </section>
 
     <EmptyState v-else-if="showEmpty" :message="t(`pages.music.collections.${sort}.empty`)" />

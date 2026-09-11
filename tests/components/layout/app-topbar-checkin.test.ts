@@ -52,7 +52,7 @@ describe('AppTopbar', () => {
     session.currentUser.value = null
   })
 
-  it('renders search check-in notification and upload controls', () => {
+  it('renders search check-in notification and the submission entry', () => {
     const wrapper = mount(AppTopbar, { global })
 
     expect(wrapper.get('[data-testid="app-topbar"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4', 'sm:px-5']))
@@ -61,11 +61,21 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索资源、用户或内容...')
     expect(wrapper.get('[data-testid="checkin-trigger"]').classes()).toEqual(expect.arrayContaining(['h-10', 'px-4', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-testid="checkin-trigger"]').text()).toContain('签到')
-    expect(wrapper.get('[data-testid="notification-button"]').classes()).toContain('size-10')
+    expect(wrapper.get('[data-testid="notification-button"]').element.tagName).toBe('MD-ICON-BUTTON')
     expect(wrapper.get('[data-testid="notification-button"]').attributes('aria-label')).toBe('通知')
-    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'shrink-0', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="upload-button"]').classes()).toEqual(['shrink-0'])
+    expect(wrapper.get('[data-testid="upload-button"]').attributes('aria-label')).toBe('投稿')
     expect(wrapper.get('[data-testid="upload-button"]').get('[name="i-lucide-upload"]').attributes('slot')).toBe('icon')
-    expect(wrapper.get('[data-testid="upload-button"]').text()).toContain('上传')
+    expect(wrapper.get('[data-testid="upload-button"]').text()).toContain('投稿')
+  })
+
+  it('opens the creator workspace from the submission entry for every session state', async () => {
+    const wrapper = mount(AppTopbar, { global })
+    const router = useRouter()
+
+    await wrapper.get('[data-testid="upload-button"]').trigger('click')
+
+    expect(router.push).toHaveBeenCalledWith('/creator')
   })
 
   it('admin mode hides check-in and upload, and uses the settings search placeholder', () => {
@@ -74,17 +84,29 @@ describe('AppTopbar', () => {
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
     // 通知保留
-    expect(wrapper.get('[data-testid="notification-button"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="notification-button"]')).toBeTruthy()
     expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索设置项...')
+  })
+
+  it('creator mode hides public and duplicated workspace actions', () => {
+    const wrapper = mount(AppTopbar, { props: { mode: 'creator' }, global })
+
+    expect(wrapper.find('[data-testid="topbar-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="topbar-mobile-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-return-home"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-new-work"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="notification-button"]').exists()).toBe(true)
   })
 
   it('provides compact mobile controls and emits mobile sidebar toggle', async () => {
     const wrapper = mount(AppTopbar, { global })
 
-    expect(wrapper.get('[data-testid="topbar-mobile-menu"]').classes()).toEqual(expect.arrayContaining(['grid', 'lg:hidden']))
+    expect(wrapper.get('[data-testid="topbar-mobile-menu"]').classes()).toEqual(expect.arrayContaining(['shrink-0', 'lg:hidden']))
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:block']))
-    expect(wrapper.get('[data-testid="topbar-mobile-search"]').classes()).toEqual(expect.arrayContaining(['grid', 'sm:hidden']))
-    expect(wrapper.get('[data-testid="notification-button"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:grid']))
+    expect(wrapper.get('[data-testid="topbar-mobile-search"]').classes()).toEqual(expect.arrayContaining(['shrink-0', 'sm:hidden']))
+    expect(wrapper.get('[data-testid="notification-button"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:inline-flex']))
     expect(wrapper.get('[data-testid="upload-button-label"]').classes()).toEqual(expect.arrayContaining(['hidden', 'md:inline']))
 
     await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')

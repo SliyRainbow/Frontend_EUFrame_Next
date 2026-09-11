@@ -49,6 +49,9 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
 
   if (error.silent) return
 
+  // 40331：内容分级受限 —— 详情页自己渲染引导界面（登录 / 申请通行证），全局不再弹 toast。
+  if (error.code === 40331) return
+
   if (error.code === 403) {
     feedback.error({ title: t('feedback.forbidden') })
     return

@@ -60,7 +60,7 @@ describe('useContentFeed', () => {
       message: 'ok',
       data: { items: [], nextCursor: null, hasMore: false, size: 20 }
     }))
-    ;(globalThis as { $fetch?: typeof fetcher }).$fetch = fetcher
+    ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const feed = useContentFeed({ type: 'video', immediate: false })
     await feed.ensureLoaded()
@@ -72,7 +72,7 @@ describe('useContentFeed', () => {
 
   it('uses the canonical content feed for music', async () => {
     const fetcher = vi.fn(async () => ({ code: 200, message: 'ok', data: page([]) }))
-    ;(globalThis as { $fetch?: typeof fetcher }).$fetch = fetcher
+    ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const feed = useContentFeed({ type: 'music', immediate: false })
     await feed.ensureLoaded()
@@ -84,7 +84,7 @@ describe('useContentFeed', () => {
 
   it('uses the canonical content feed for mixed and reserved categories', async () => {
     const fetcher = vi.fn(async () => ({ code: 200, message: 'ok', data: page([]) }))
-    ;(globalThis as { $fetch?: typeof fetcher }).$fetch = fetcher
+    ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const mixed = useContentFeed({ cacheKey: 'mixed', immediate: false })
     const literature = useContentFeed({ type: 'literature', cacheKey: 'literature', immediate: false })

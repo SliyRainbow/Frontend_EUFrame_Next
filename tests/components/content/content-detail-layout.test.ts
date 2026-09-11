@@ -24,4 +24,23 @@ describe('ContentDetailLayout', () => {
     expect(wrapper.get('[data-testid="article"]').text()).toBe('Article')
     expect(wrapper.get('[data-testid="sidebar-content"]').text()).toBe('Sidebar')
   })
+
+  it('hides secondary regions and centers the gate in focus mode', () => {
+    const wrapper = mount(ContentDetailLayout, {
+      props: { pageTestId: 'restricted-page', mainTestId: 'restricted-main', focusMode: true },
+      slots: {
+        actions: '<button data-testid="actions">Actions</button>',
+        default: '<div data-testid="gate">Restricted</div>',
+        sidebar: '<div data-testid="sidebar">Sidebar</div>'
+      }
+    })
+
+    expect(wrapper.find('[data-testid="actions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="restricted-page"]').classes()).toContain('grid-cols-1')
+    expect(wrapper.get('[data-testid="restricted-main"]').classes()).toEqual(expect.arrayContaining([
+      'flex', 'min-h-[60vh]', 'items-center', 'justify-center'
+    ]))
+    expect(wrapper.get('[data-testid="gate"]').text()).toBe('Restricted')
+  })
 })

@@ -27,6 +27,7 @@ describe('VideoCard', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
     const thumb = wrapper.get('[data-testid="video-card-thumb"]')
     expect(thumb.classes()).toContain('aspect-video')
+    expect(wrapper.get('[data-testid="video-card-content"]').classes()).toEqual(expect.arrayContaining(['px-4', 'pb-4', 'pt-3']))
     expect(wrapper.get('[data-testid="video-card-duration"]').text()).toBe('08:42')
     expect(thumb.find('[data-testid="video-card-stats"]').exists()).toBe(false)
     const stats = wrapper.get('[data-testid="video-card-stats"]')
@@ -118,5 +119,17 @@ describe('VideoCard', () => {
     expect(wrapper.find('[data-testid="video-card-avatar"]').exists()).toBe(false)
     const fallback = wrapper.get('[data-testid="video-card-avatar-fallback"]')
     expect(fallback.html()).toContain('i-lucide-user')
+  })
+
+  it('hides the rank badge by default and shows a padded MD-tonal badge inside the thumb when rank is set', () => {
+    const plain = mount(VideoCard, { props: { data: sample }, global })
+    expect(plain.find('[data-testid="video-card-rank"]').exists()).toBe(false)
+
+    const ranked = mount(VideoCard, { props: { data: sample, rank: 3 }, global })
+    const badge = ranked.get('[data-testid="video-card-rank"]')
+    expect(badge.text()).toBe('03')
+    // 与 MusicMiniCard 同一套 MD tonal 徽章规范：封面容器内左上、毛玻璃面、tabular 数字
+    expect(badge.classes()).toEqual(expect.arrayContaining(['absolute', 'left-2', 'top-2', 'backdrop-blur']))
+    expect(ranked.get('[data-testid="video-card-thumb"]').find('[data-testid="video-card-rank"]').exists()).toBe(true)
   })
 })

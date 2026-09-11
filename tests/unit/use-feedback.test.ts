@@ -2,15 +2,22 @@
  * useFeedback 语义层测试：
  * 验证 string / Error / object 三种入参各自如何映射到 toast.add 调用。
  * 重点是覆盖"成功消息当 description、错误消息当 title"这类语义分流逻辑，
- * 这是业务方观感正确性的保证；底层 useToast 已被 #imports 桩件接管。
+ * 这是业务方观感正确性的保证；测试通过底层 toast observer 读取分发结果。
  */
 import { useFeedback } from '../../app/composables/ui/useFeedback'
-import { resetToastMocks, toastEntries, toastSpy } from '../mocks/nuxt-imports'
+import { setToastObserver, type Md3ToastInput } from '../../app/composables/ui/useToast'
+
+const toastEntries: Md3ToastInput[] = []
+const toastSpy = vi.fn((entry: Md3ToastInput) => toastEntries.push(entry))
 
 describe('useFeedback', () => {
   beforeEach(() => {
-    resetToastMocks()
+    toastEntries.length = 0
+    toastSpy.mockClear()
+    setToastObserver(toastSpy)
   })
+
+  afterEach(() => setToastObserver(null))
 
   it('success(string) treats message as description with i18n fallback title', () => {
     useFeedback().success('已收藏')

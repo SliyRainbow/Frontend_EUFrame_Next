@@ -57,7 +57,8 @@ describe('MusicDetailPage', () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     mount(MusicDetailPage, { global }); await flushPromises()
     expect(useMusicDetailMock).toHaveBeenCalled()
-    expect(useMusicDetailMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('recommendationsFetcher')
+    const lastCall = useMusicDetailMock.mock.calls.at(-1) as unknown as [unknown, Record<string, unknown>] | undefined
+    expect(lastCall?.[1]).not.toHaveProperty('recommendationsFetcher')
   })
   it('renders one media stage with responsive author and recommendation surfaces', async () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
@@ -215,7 +216,8 @@ describe('MusicDetailPage', () => {
     await flushPromises()
     expect(interactions.postComment).toHaveBeenCalledWith(
       '1',
-      expect.objectContaining({ content: 'New comment' }),
+      // 编辑框是纯文本，提交时统一转成后端存的富文本（与论坛回复同一转换）
+      expect.objectContaining({ content: '<p>New comment</p>' }),
       { apiBase: 'http://localhost:8080' }
     )
     expect(state.detail.value?.comments[0]?.id).toBe('c-1')

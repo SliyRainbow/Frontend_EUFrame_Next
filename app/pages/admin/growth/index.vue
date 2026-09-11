@@ -25,7 +25,7 @@ import type {
 
 definePageMeta({
   layout: 'admin',
-  middleware: ['admin']
+  middleware: ['admin', 'administrator']
 })
 
 const { t } = useI18n()
@@ -51,6 +51,42 @@ const drafts = reactive<{
 })
 
 const busy = ref(false)
+const tabOrder: Tab[] = ['levels', 'tasks', 'signin']
+const deleteTarget = ref<{ kind: 'level' | 'task', index: number } | null>(null)
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function numberFromEvent(event: Event): number {
+  const value = Number(valueFromEvent(event))
+  return Number.isFinite(value) ? value : 0
+}
+
+function checkedFromEvent(event: Event): boolean {
+  return Boolean((event.target as EventTarget & { checked?: boolean }).checked)
+}
+
+function onTabChange(event: Event) {
+  const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? 0
+  activeTab.value = tabOrder[index] ?? 'levels'
+}
+
+function requestDelete(kind: 'level' | 'task', index: number) {
+  deleteTarget.value = { kind, index }
+}
+
+function closeDeleteDialog() {
+  deleteTarget.value = null
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target) return
+  deleteTarget.value = null
+  if (target.kind === 'level') await deleteLevel(target.index)
+  else await deleteTask(target.index)
+}
 
 function handleError(err: unknown) {
   if (err instanceof ApiError) err.silent = true
@@ -103,7 +139,6 @@ async function deleteLevel(idx: number) {
     drafts.levels.splice(idx, 1)
     return
   }
-  if (!confirm(t('admin.common.delete') + ' ?')) return
   busy.value = true
   try {
     await growth.removeLevel(rule.id)
@@ -148,7 +183,6 @@ async function deleteTask(idx: number) {
     drafts.tasks.splice(idx, 1)
     return
   }
-  if (!confirm(t('admin.common.delete') + ' ?')) return
   busy.value = true
   try {
     await growth.removeTask(rule.id)
@@ -190,6 +224,8 @@ onMounted(() => {
 })
 </script>
 
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-growth-page" class="space-y-5">
     <PageHeader
@@ -198,58 +234,30 @@ onMounted(() => {
       :description="t('admin.growth.subtitle')"
     >
       <template #actions>
-        <button
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          :disabled="busy"
-          @click="reload"
-        >
-          <UIcon
-            name="i-lucide-refresh-cw"
-            :class="['size-3.5', busy ? 'animate-spin' : '']"
-          />
+        <md-outlined-button type="button" :disabled="busy" @click="reload">
+          <UIcon slot="icon" name="i-lucide-refresh-cw" :class="busy ? 'animate-spin' : ''" />
           {{ t('admin.common.refresh') }}
-        </button>
+        </md-outlined-button>
       </template>
     </PageHeader>
 
-    <div class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div class="flex border-b border-slate-100 dark:border-slate-800">
-        <button
-          v-for="tab in (['levels','tasks','signin'] as Tab[])"
-          :key="tab"
-          type="button"
-          :class="[
-            'relative h-11 px-5 text-sm font-semibold transition',
-            activeTab === tab
-              ? 'text-blue-600 dark:text-blue-300'
-              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-          ]"
-          @click="activeTab = tab"
-        >
-          {{ t(`admin.growth.tabs.${tab}`) }}
-          <span
-            v-if="activeTab === tab"
-            class="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"
-          />
-        </button>
-      </div>
+    <div class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
+      <md-tabs :active-tab-index="tabOrder.indexOf(activeTab)" @change="onTabChange">
+        <md-secondary-tab v-for="tab in tabOrder" :key="tab" :active="activeTab === tab">{{ t(`admin.growth.tabs.${tab}`) }}</md-secondary-tab>
+      </md-tabs>
+      <md-divider />
 
       <!-- Levels -->
       <div v-if="activeTab === 'levels'" class="space-y-3 p-5">
         <div class="flex items-center justify-end">
-          <button
-            type="button"
-            class="inline-flex h-8 items-center gap-1 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white transition hover:bg-blue-500"
-            @click="addLevel"
-          >
-            <UIcon name="i-lucide-plus" class="size-3.5" />
+          <md-filled-button type="button" @click="addLevel">
+            <UIcon slot="icon" name="i-lucide-plus" />
             {{ t('admin.common.add') }}
-          </button>
+          </md-filled-button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+            <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.level') }}</th>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.minExp') }}</th>
@@ -263,16 +271,16 @@ onMounted(() => {
               <tr v-if="!drafts.levels.length">
                 <td colspan="6" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
               </tr>
-              <tr v-for="(row, idx) in drafts.levels" :key="row.id ?? `new-${idx}`" class="border-t border-slate-100 dark:border-slate-800">
-                <td class="px-3 py-2"><input v-model.number="row.level" type="number" class="h-8 w-16 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.minExp" type="number" class="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.name" type="text" class="h-8 w-32 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.icon" type="text" class="h-8 w-40 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.privileges" type="text" class="h-8 w-full min-w-48 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"></td>
+              <tr v-for="(row, idx) in drafts.levels" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
+                <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.level)" @input="row.level = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-28" type="number" :value="String(row.minExp)" @input="row.minExp = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.name ?? ''" @input="row.name = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-44" :value="row.icon ?? ''" @input="row.icon = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="min-w-56" :value="row.privileges ?? ''" @input="row.privileges = valueFromEvent($event)" /></td>
                 <td class="px-3 py-2 text-right">
                   <div class="inline-flex gap-1">
-                    <button type="button" class="inline-flex h-7 items-center rounded-md bg-blue-600 px-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50" :disabled="busy" @click="saveLevel(idx)">{{ t('admin.common.save') }}</button>
-                    <button type="button" class="inline-flex h-7 items-center rounded-md border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-300" :disabled="busy" @click="deleteLevel(idx)">{{ t('admin.common.delete') }}</button>
+                    <md-text-button type="button" :disabled="busy" @click="saveLevel(idx)">{{ t('admin.common.save') }}</md-text-button>
+                    <md-text-button class="danger-action" type="button" :disabled="busy" @click="requestDelete('level', idx)">{{ t('admin.common.delete') }}</md-text-button>
                   </div>
                 </td>
               </tr>
@@ -284,18 +292,14 @@ onMounted(() => {
       <!-- Tasks -->
       <div v-else-if="activeTab === 'tasks'" class="space-y-3 p-5">
         <div class="flex items-center justify-end">
-          <button
-            type="button"
-            class="inline-flex h-8 items-center gap-1 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white transition hover:bg-blue-500"
-            @click="addTask"
-          >
-            <UIcon name="i-lucide-plus" class="size-3.5" />
+          <md-filled-button type="button" @click="addTask">
+            <UIcon slot="icon" name="i-lucide-plus" />
             {{ t('admin.common.add') }}
-          </button>
+          </md-filled-button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+            <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.taskCode') }}</th>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.name') }}</th>
@@ -311,25 +315,25 @@ onMounted(() => {
               <tr v-if="!drafts.tasks.length">
                 <td colspan="8" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
               </tr>
-              <tr v-for="(row, idx) in drafts.tasks" :key="row.id ?? `new-${idx}`" class="border-t border-slate-100 dark:border-slate-800">
-                <td class="px-3 py-2"><input v-model="row.taskCode" type="text" class="h-8 w-32 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.name" type="text" class="h-8 w-32 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.expReward" type="number" class="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.pointsReward" type="number" class="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.dailyLimit" type="number" class="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
+              <tr v-for="(row, idx) in drafts.tasks" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
+                <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.taskCode" @input="row.taskCode = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.name ?? ''" @input="row.name = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.expReward)" @input="row.expReward = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.pointsReward)" @input="row.pointsReward = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.dailyLimit)" @input="row.dailyLimit = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2">
-                  <select v-model="row.type" class="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950">
-                    <option value="DAILY">{{ t('admin.growth.tasks.typeDaily') }}</option>
-                    <option value="ONCE">{{ t('admin.growth.tasks.typeOnce') }}</option>
-                  </select>
+                  <md-outlined-select class="w-32" :value="row.type" @change="row.type = valueFromEvent($event)">
+                    <md-select-option value="DAILY"><div slot="headline">{{ t('admin.growth.tasks.typeDaily') }}</div></md-select-option>
+                    <md-select-option value="ONCE"><div slot="headline">{{ t('admin.growth.tasks.typeOnce') }}</div></md-select-option>
+                  </md-outlined-select>
                 </td>
                 <td class="px-3 py-2">
-                  <input v-model="row.isActive" type="checkbox" class="size-4 accent-blue-600">
+                  <md-checkbox :checked="row.isActive" :aria-label="t('admin.growth.tasks.isActive')" @change="row.isActive = checkedFromEvent($event)" />
                 </td>
                 <td class="px-3 py-2 text-right">
                   <div class="inline-flex gap-1">
-                    <button type="button" class="inline-flex h-7 items-center rounded-md bg-blue-600 px-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50" :disabled="busy" @click="saveTask(idx)">{{ t('admin.common.save') }}</button>
-                    <button type="button" class="inline-flex h-7 items-center rounded-md border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-300" :disabled="busy" @click="deleteTask(idx)">{{ t('admin.common.delete') }}</button>
+                    <md-text-button type="button" :disabled="busy" @click="saveTask(idx)">{{ t('admin.common.save') }}</md-text-button>
+                    <md-text-button class="danger-action" type="button" :disabled="busy" @click="requestDelete('task', idx)">{{ t('admin.common.delete') }}</md-text-button>
                   </div>
                 </td>
               </tr>
@@ -344,26 +348,17 @@ onMounted(() => {
           {{ t('admin.growth.signin.replaceHint') }}
         </p>
         <div class="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            class="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            @click="addSignInDay"
-          >
-            <UIcon name="i-lucide-plus" class="size-3.5" />
+          <md-outlined-button type="button" @click="addSignInDay">
+            <UIcon slot="icon" name="i-lucide-plus" />
             {{ t('admin.common.add') }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-8 items-center rounded-md bg-blue-600 px-3 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
-            :disabled="busy"
-            @click="saveSignInAll"
-          >
+          </md-outlined-button>
+          <md-filled-button type="button" :disabled="busy" @click="saveSignInAll">
             {{ t('admin.growth.signin.saveAll') }}
-          </button>
+          </md-filled-button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+            <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.dayNumber') }}</th>
                 <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.rewardPoints') }}</th>
@@ -377,14 +372,14 @@ onMounted(() => {
               <tr v-if="!drafts.signIn.length">
                 <td colspan="6" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
               </tr>
-              <tr v-for="(row, idx) in drafts.signIn" :key="row.id ?? `new-${idx}`" class="border-t border-slate-100 dark:border-slate-800">
-                <td class="px-3 py-2"><input v-model.number="row.dayNumber" type="number" class="h-8 w-16 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.rewardPoints" type="number" class="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model.number="row.rewardExp" type="number" class="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.extraReward" type="text" class="h-8 w-full min-w-48 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"></td>
-                <td class="px-3 py-2"><input v-model="row.isCycleEnd" type="checkbox" class="size-4 accent-blue-600"></td>
+              <tr v-for="(row, idx) in drafts.signIn" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
+                <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.dayNumber)" @input="row.dayNumber = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.rewardPoints ?? 0)" @input="row.rewardPoints = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.rewardExp ?? 0)" @input="row.rewardExp = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="min-w-56" :value="row.extraReward ?? ''" @input="row.extraReward = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-checkbox :checked="Boolean(row.isCycleEnd)" :aria-label="t('admin.growth.signin.isCycleEnd')" @change="row.isCycleEnd = checkedFromEvent($event)" /></td>
                 <td class="px-3 py-2 text-right">
-                  <button type="button" class="inline-flex h-7 items-center rounded-md border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-300" @click="removeSignInDay(idx)">{{ t('admin.common.delete') }}</button>
+                  <md-text-button class="danger-action" type="button" @click="removeSignInDay(idx)">{{ t('admin.common.delete') }}</md-text-button>
                 </td>
               </tr>
             </tbody>
@@ -392,5 +387,29 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <md-dialog v-if="deleteTarget" open aria-label="删除规则" @cancel="closeDeleteDialog">
+      <UIcon slot="icon" name="i-lucide-trash-2" />
+      <span slot="headline">删除规则</span>
+      <p slot="content" class="m-0 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        已保存的规则会立即从系统中删除，此操作无法撤销。
+      </p>
+      <div slot="actions">
+        <md-text-button @click="closeDeleteDialog">取消</md-text-button>
+        <md-filled-button class="danger-filled-action" @click="confirmDelete">确认删除</md-filled-button>
+      </div>
+    </md-dialog>
   </section>
 </template>
+
+<style scoped>
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+.danger-filled-action {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+}
+</style>

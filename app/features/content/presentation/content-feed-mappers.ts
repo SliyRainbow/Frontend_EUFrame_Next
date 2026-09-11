@@ -51,7 +51,7 @@ function previewText(content: ContentFeedItem, key: string, fallback: string): s
 
 export function mapContentToRecommendation(content: ContentFeedItem): ContentRecommendationItem | null {
   const type = content.type?.toUpperCase()
-  if (type !== 'VIDEO' && type !== 'MUSIC') return null
+  if (type !== 'VIDEO' && type !== 'MUSIC' && type !== 'GALLERY') return null
   return {
     id: String(content.id),
     type,
@@ -91,63 +91,11 @@ export function mapContentToVisualCard(content: ContentFeedItem): VisualCardData
   return {
     id: String(content.id),
     title: content.title,
+    coverUrl: content.coverUrl,
     author: authorName(content),
     ago: formatDate(content.createdAt),
     ratio: pickRatio(content),
-    thumbHue: stableHue(content.id),
-    coverUrl: content.coverUrl
-  }
-}
-
-export function mapContentToReadingCard(content: ContentFeedItem): ReadingCardData {
-  return {
-    id: String(content.id),
-    title: content.title,
-    summary: content.summary || '暂无简介',
-    author: authorName(content),
-    words: previewText(content, 'words', '0字'),
-    ago: formatDate(content.createdAt),
-    tags: content.tags?.length ? content.tags : ['未分类'],
-    coverUrl: content.coverUrl
-  }
-}
-
-export function mapContentToMusicTrack(content: ContentFeedItem, rank: number): MusicTrackData {
-  const artist = previewText(content, 'artist', '未知音乐人')
-  const summary = content.summary?.trim() || ''
-  return {
-    id: String(content.id),
-    rank,
-    title: content.title,
-    artist,
-    album: previewText(content, 'album', summary || '单曲'),
-    summary,
-    duration: previewText(content, 'duration', '00:00'),
-    coverHue: stableHue(content.id),
-    coverUrl: content.coverUrl,
-    tags: content.tags?.length ? content.tags : [],
-    date: formatDate(content.createdAt),
-    views: formatCount(content.viewCount),
-    likes: formatCount(content.likeCount)
-  }
-}
-
-export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
-  const engine = previewText(content, 'engine', '')
-  return {
-    id: String(content.id),
-    title: content.title,
-    summary: content.summary?.trim() || '暂无简介',
-    author: authorName(content),
-    coverUrl: content.coverUrl,
-    ratio: pickRatio(content),
-    thumbHue: stableHue(content.id),
-    engine: engine || undefined,
-    avatarUrl: content.authorAvatar,
-    tags: content.tags?.length ? content.tags : [],
-    views: formatCount(content.viewCount),
-    likes: formatCount(content.likeCount),
-    ago: formatDate(content.createdAt)
+    thumbHue: stableHue(content.id)
   }
 }
 
@@ -155,49 +103,82 @@ export function mapContentToGalleryCard(content: ContentFeedItem): GalleryCardDa
   return {
     id: String(content.id),
     title: content.title,
+    coverUrl: content.coverUrl,
+    coverWidth: content.coverWidth ?? null,
+    coverHeight: content.coverHeight ?? null,
     author: authorName(content),
     avatarUrl: content.authorAvatar,
-    coverUrl: content.coverUrl,
-    coverWidth: content.coverWidth,
-    coverHeight: content.coverHeight,
     ratio: pickRatio(content),
-    thumbHue: stableHue(content.id),
-    likes: formatCount(content.likeCount),
+    tags: [...content.tags],
     views: formatCount(content.viewCount),
+    likes: formatCount(content.likeCount),
     ago: formatDate(content.createdAt),
-    tags: content.tags?.length ? content.tags : []
+    thumbHue: stableHue(content.id)
   }
 }
 
-// 估读时长：seed 里 words 形如 "12,800字"/"5800字"/"约 1.2 万字"，
-// 先剥掉千位逗号 / 空格，再抽数字 + 万字符号，按 300 字/分钟换算。
-// 不剥逗号会让 "12,800" 只匹配到 "12" → 1 分钟（之前的 bug）。
-function parseWordsToMinutes(words: string): number {
-  if (!words) return 0
-  const cleaned = words.replace(/[,，\s]/g, '')
-  const m = cleaned.match(/([\d.]+)(万)?/)
-  if (!m) return 0
-  const n = Number(m[1])
-  if (!Number.isFinite(n) || n <= 0) return 0
-  const total = m[2] ? n * 10000 : n
-  return Math.max(1, Math.round(total / 300))
-}
-
-export function mapContentToLiteratureBook(content: ContentFeedItem): LiteratureBookData {
-  const words = previewText(content, 'words', '0字')
+export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
   return {
     id: String(content.id),
     title: content.title,
-    summary: content.summary?.trim() || '暂无简介',
+    summary: content.summary ?? '',
     author: authorName(content),
     avatarUrl: content.authorAvatar,
-    words,
+    coverUrl: content.coverUrl,
+    ratio: '16:9',
+    thumbHue: stableHue(content.id),
+    engine: content.preview?.kind === 'GAME' ? content.preview.engine : undefined,
+    tags: [...content.tags],
     views: formatCount(content.viewCount),
     likes: formatCount(content.likeCount),
-    tags: content.tags?.length ? content.tags : [],
+    ago: formatDate(content.createdAt)
+  }
+}
+
+export function mapContentToReadingCard(content: ContentFeedItem): ReadingCardData {
+  return {
+    id: String(content.id),
+    title: content.title,
+    summary: content.summary ?? '',
+    author: authorName(content),
     coverUrl: content.coverUrl,
-    readingMinutes: content.preview?.kind === 'LITERATURE'
-      ? Math.max(0, content.preview.readingMinutes)
-      : parseWordsToMinutes(words)
+    words: previewText(content, 'words', ''),
+    ago: formatDate(content.createdAt),
+    tags: [...content.tags]
+  }
+}
+
+export function mapContentToLiteratureBook(content: ContentFeedItem): LiteratureBookData {
+  const wordCount = content.preview?.kind === 'LITERATURE' ? content.preview.wordCount : 0
+  return {
+    id: String(content.id),
+    title: content.title,
+    summary: content.summary ?? '',
+    author: authorName(content),
+    avatarUrl: content.authorAvatar,
+    coverUrl: content.coverUrl ?? '',
+    words: previewText(content, 'words', ''),
+    readingMinutes: content.preview?.kind === 'LITERATURE' ? content.preview.readingMinutes : Math.max(1, Math.round(wordCount / 300)),
+    views: formatCount(content.viewCount),
+    likes: formatCount(content.likeCount),
+    tags: [...content.tags]
+  }
+}
+
+export function mapContentToMusicTrack(content: ContentFeedItem, rank = 1): MusicTrackData {
+  return {
+    id: String(content.id),
+    rank,
+    title: content.title,
+    artist: previewText(content, 'artist', '未知音乐人'),
+    album: previewText(content, 'album', '单曲'),
+    summary: content.summary ?? '',
+    duration: previewText(content, 'duration', '00:00'),
+    coverHue: stableHue(content.id),
+    coverUrl: content.coverUrl,
+    tags: [...content.tags],
+    date: formatDate(content.createdAt),
+    views: formatCount(content.viewCount),
+    likes: formatCount(content.likeCount)
   }
 }

@@ -68,7 +68,7 @@ describe('MusicCollectionPage', () => {
     expect(mocks.loadMore).toHaveBeenCalledTimes(1)
   })
 
-  it('shows initial loading, error retry and empty states', async () => {
+  it('shows initial loading skeleton and empty states', async () => {
     state.items.value = []
     state.loaded.value = false
     const { default: MusicCollectionPage } = await import('../../app/components/content/music/MusicCollectionPage.vue')
@@ -77,9 +77,8 @@ describe('MusicCollectionPage', () => {
 
     state.error.value = new Error('offline')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('[data-testid="music-collection-error"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="music-collection-error"] button').trigger('click')
-    expect(mocks.loadInitial).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('[data-testid="music-track-skeleton"]')).toHaveLength(10)
+    expect(wrapper.find('[data-testid="music-collection-error"]').exists()).toBe(false)
 
     state.error.value = null
     state.loaded.value = true

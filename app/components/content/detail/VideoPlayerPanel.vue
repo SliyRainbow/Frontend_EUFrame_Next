@@ -43,7 +43,7 @@ defineExpose({
 </script>
 
 <template>
-  <section data-testid="video-player-panel" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20">
+  <section data-testid="video-player-panel" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
     <div data-testid="artplayer-container" class="relative isolate aspect-video overflow-hidden bg-slate-950 text-white">
       <div ref="artplayerHost" data-testid="artplayer-host" :data-guest="canSendDanmaku ? null : 'true'" class="absolute inset-0 h-full w-full" :class="playerReady ? '' : 'pointer-events-none opacity-0'" />
       <!-- 播放器加载前的骨架占位：纯灰色 animate-pulse，跟详情页其它区域风格一致。
@@ -97,7 +97,7 @@ defineExpose({
             data-testid="danmaku-send-button"
             type="button"
             :disabled="!danmakuVisible"
-            class="flex-shrink-0 rounded-full bg-blue-500 px-4 py-1.5 mr-1 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-400 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+            class="flex-shrink-0 rounded-full bg-blue-500 px-4 py-1.5 mr-1 text-xs font-semibold text-white transition hover:bg-blue-400 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
             @click="submitDanmaku"
           >
             {{ t('video.detail.send') }}
@@ -108,7 +108,7 @@ defineExpose({
             v-if="stylePanelOpen"
             data-testid="danmaku-style-panel"
             role="dialog"
-            class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
           >
             <div>
               <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleModeLabel') }}</div>
@@ -180,7 +180,7 @@ defineExpose({
           data-testid="danmaku-send-button"
           type="button"
           aria-disabled="true"
-          class="cursor-not-allowed rounded-full bg-slate-200 px-5 py-2.5 font-semibold text-slate-400 shadow-sm dark:bg-slate-800 dark:text-slate-500"
+          class="cursor-not-allowed rounded-full bg-slate-200 px-5 py-2.5 font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
           @click="requestAuth('login')"
         >
           {{ t('video.detail.sendGuest') }}

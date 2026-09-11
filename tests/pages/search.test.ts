@@ -47,18 +47,22 @@ function emptyOverview(): SearchOverview {
     videos: [],
     musics: [],
     galleries: [],
+    topics: [],
     users: [],
     videoCount: 0,
     musicCount: 0,
     galleryCount: 0,
+    topicCount: 0,
     userCount: 0
   }
 }
 
-function videoContent(id: number): SearchContentItem {
+function videoContent(id: number | string): SearchContentItem {
   return {
-    id,
-    authorId: id,
+    id: String(id),
+    authorId: String(id),
+    authorNickname: `作者 ${id}`,
+    authorAvatar: null,
     title: `视频 ${id}`,
     summary: null,
     coverUrl: `/covers/v${id}.jpg`,
@@ -72,8 +76,8 @@ function videoContent(id: number): SearchContentItem {
   }
 }
 
-function userItem(id: number): SearchUser {
-  return { id, nickname: `用户${id}`, username: `u${id}`, avatar: null, bio: null, level: 1 }
+function userItem(id: number | string): SearchUser {
+  return { id: String(id), nickname: `用户${id}`, username: `u${id}`, avatar: null, bio: null, level: 1 }
 }
 
 describe('SearchPage', () => {
@@ -93,7 +97,7 @@ describe('SearchPage', () => {
     setMockRoute({ path: '/search', query: {} })
     const wrapper = mount(SearchPage, { global })
     await nextTick()
-    expect(wrapper.get('[data-testid="empty-state"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="empty-state"]')).toBeTruthy()
     expect(wrapper.text()).toContain('请在顶部搜索框输入关键词')
   })
 
@@ -210,5 +214,11 @@ describe('SearchPage', () => {
 
     expect(wrapper.get('[data-testid="search-tab-gallery"]').attributes('data-active')).toBe('true')
     expect(wrapper.get('[data-testid="search-tab-all"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-testid="search-tab-gallery"]').classes()).toEqual(expect.arrayContaining([
+      'dark:bg-blue-300',
+      'dark:text-[var(--md-sys-color-on-primary)]',
+      'dark:hover:bg-blue-200',
+      'dark:hover:text-[var(--md-sys-color-on-primary-container)]'
+    ]))
   })
 })

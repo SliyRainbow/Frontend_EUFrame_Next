@@ -11,24 +11,25 @@ import type {
   ConversationDTO,
   MessageFetcher
 } from '../../app/services/message/message-service'
+import type { ApiId } from '../../app/utils/id'
 
 interface FakeSocket extends MessageSocketClient {
-  emitMessage(msg: ChatMessageDTO): void
-  emitRead(messageId: number): void
-  emitReadBulk(messageIds: number[]): void
+  emitMessage(msg: unknown): void
+  emitRead(messageId: ApiId): void
+  emitReadBulk(messageIds: ApiId[]): void
   /** 模拟一次 STOMP 重连：重新触发 onReady handlers */
   fireReady(): void
   sent: MessageSocketSendPayload[]
-  acks: number[]
+  acks: string[]
 }
 
 function createFakeSocket(): FakeSocket {
   let messageHandler: ((msg: ChatMessageDTO) => void) | null = null
-  let readHandler: ((id: number) => void) | null = null
-  let readBulkHandler: ((ids: number[]) => void) | null = null
+  let readHandler: ((id: string) => void) | null = null
+  let readBulkHandler: ((ids: string[]) => void) | null = null
   const readyHandlers = new Set<() => void>()
   const sent: MessageSocketSendPayload[] = []
-  const acks: number[] = []
+  const acks: string[] = []
   let connected = false
 
   const handle = (kind: 'msg' | 'read' | 'read-bulk'): MessageSocketSubscriptionHandle => ({
@@ -61,10 +62,10 @@ function createFakeSocket(): FakeSocket {
     subscribeRead(h) { readHandler = h; return handle('read') },
     subscribeReadBulk(h) { readBulkHandler = h; return handle('read-bulk') },
     sendMessage(payload) { sent.push(payload) },
-    ack(id) { acks.push(id) },
-    emitMessage(msg) { messageHandler?.(msg) },
-    emitRead(id) { readHandler?.(id) },
-    emitReadBulk(ids) { readBulkHandler?.(ids) },
+    ack(id) { acks.push(String(id)) },
+    emitMessage(msg) { messageHandler?.(msg as ChatMessageDTO) },
+    emitRead(id) { readHandler?.(String(id)) },
+    emitReadBulk(ids) { readBulkHandler?.(ids.map(String)) },
     fireReady() {
       for (const h of Array.from(readyHandlers)) {
         try { h() } catch (_e) { /* ignore */ }
@@ -86,28 +87,38 @@ function setSession(token: string | null, userId = '10') {
     : null
 }
 
-function makeConversation(overrides: Partial<ConversationDTO> = {}): ConversationDTO {
+type ConversationFixtureOverrides = Omit<Partial<ConversationDTO>, 'otherUserId'> & { otherUserId?: ApiId }
+
+function makeConversation(overrides: ConversationFixtureOverrides = {}): ConversationDTO {
+  const { otherUserId, ...rest } = overrides
   return {
-    otherUserId: 7,
+    otherUserId: String(otherUserId ?? 7),
     otherUserName: 'alice',
     otherUserAvatar: '',
     lastMessage: '前面留言',
     time: '2026-05-16T09:00:00',
     unreadCount: 0,
-    ...overrides
+    ...rest
   }
 }
 
-function makeMessage(overrides: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
+type MessageFixtureOverrides = Omit<Partial<ChatMessageDTO>, 'id' | 'senderId' | 'receiverId'> & {
+  id?: ApiId
+  senderId?: ApiId
+  receiverId?: ApiId
+}
+
+function makeMessage(overrides: MessageFixtureOverrides = {}): ChatMessageDTO {
+  const { id, senderId, receiverId, ...rest } = overrides
   return {
-    id: 100,
-    senderId: 7,
-    receiverId: 10,
+    id: String(id ?? 100),
+    senderId: String(senderId ?? 7),
+    receiverId: String(receiverId ?? 10),
     content: '在吗？',
     type: 1,
     status: 1,
     createdAt: '2026-05-16T10:00:00',
-    ...overrides
+    ...rest
   }
 }
 
@@ -220,7 +231,7 @@ describe('useMessageCenter', () => {
 
     socket.emitMessage(makeMessage({ id: 200, senderId: 7, receiverId: 10, content: '新消息' }))
 
-    const conv = center.conversations.value.find((c) => c.otherUserId === 7)
+    const conv = center.conversations.value.find((c) => c.otherUserId === '7')
     expect(conv?.unreadCount).toBe(1)
     expect(conv?.lastMessage).toBe('新消息')
     expect(center.unreadTotal.value).toBe(1)
@@ -242,9 +253,9 @@ describe('useMessageCenter', () => {
     socket.emitMessage(makeMessage({ id: 300, senderId: 7, receiverId: 10, content: '看到了吗' }))
 
     expect(center.activeMessages.value).toHaveLength(1)
-    expect(center.activeMessages.value[0]?.id).toBe(300)
+    expect(center.activeMessages.value[0]?.id).toBe('300')
     expect(center.unreadTotal.value).toBe(0)
-    expect(socket.acks).toEqual([300])
+    expect(socket.acks).toEqual(['300'])
   })
 
   it('marks conversation read on open: clears its unreadCount and reduces unreadTotal', async () => {
@@ -262,7 +273,7 @@ describe('useMessageCenter', () => {
     expect(center.unreadTotal.value).toBe(3)
     await center.openConversation(7)
 
-    const conv = center.conversations.value.find((c) => c.otherUserId === 7)
+    const conv = center.conversations.value.find((c) => c.otherUserId === '7')
     expect(conv?.unreadCount).toBe(0)
     expect(center.unreadTotal.value).toBe(0)
     expect(center.activeMessages.value).toHaveLength(1)
@@ -386,11 +397,11 @@ describe('useMessageCenter', () => {
     const placeholder = center.activeMessages.value[0]
     expect(placeholder?.pending).toBe(true)
     expect(placeholder?.content).toBe('你好')
-    expect(placeholder?.id).toBeLessThan(0)
+    expect(placeholder?.id).toMatch(/^tmp-/)
     const clientId = placeholder?.clientId
     expect(typeof clientId).toBe('string')
     // 2) socket 已发出，clientId 透传
-    expect(socket.sent).toEqual([{ receiverId: 7, content: '你好', clientId }])
+    expect(socket.sent).toEqual([{ receiverId: '7', content: '你好', clientId }])
 
     // 3) 服务端 echo 回来：clientId 命中，pending 替换成真实记录
     socket.emitMessage({
@@ -405,7 +416,7 @@ describe('useMessageCenter', () => {
     })
 
     expect(center.activeMessages.value).toHaveLength(1)
-    expect(center.activeMessages.value[0]?.id).toBe(9001)
+    expect(center.activeMessages.value[0]?.id).toBe('9001')
     expect(center.activeMessages.value[0]?.pending).toBeFalsy()
   })
 
@@ -425,7 +436,7 @@ describe('useMessageCenter', () => {
     center.sendMessage('  你好  ')
 
     expect(socket.sent).toHaveLength(1)
-    expect(socket.sent[0]).toMatchObject({ receiverId: 7, content: '你好' })
+    expect(socket.sent[0]).toMatchObject({ receiverId: '7', content: '你好' })
     expect(typeof socket.sent[0]?.clientId).toBe('string')
   })
 
@@ -492,7 +503,7 @@ describe('useMessageCenter', () => {
 
     expect(center.conversations.value).toHaveLength(1)
     expect(center.conversations.value[0]).toMatchObject({
-      otherUserId: 42,
+      otherUserId: '42',
       otherUserName: 'Alice',
       unreadCount: 0,
       lastMessage: ''
@@ -554,16 +565,16 @@ describe('useMessageCenter', () => {
     // 模拟深链入口：seed 占位 → 立刻 open
     center.seedConversation(1, 'User_Exist')
     await center.openConversation(1)
-    expect(center.activeOtherUserId.value).toBe(1)
-    expect(center.conversations.value.find((c) => c.otherUserId === 1)?.otherUserName).toBe('User_Exist')
+    expect(center.activeOtherUserId.value).toBe('1')
+    expect(center.conversations.value.find((c) => c.otherUserId === '1')?.otherUserName).toBe('User_Exist')
 
     // 后端那条并发的 loadConversations 现在回来了——返回的是空列表（这俩用户从没聊过）
     await center.loadConversations()
 
     // 占位项必须保留，否则 activeConversation computed 找不到匹配，整个 chat 面板会被 v-if 隐藏
-    const surviving = center.conversations.value.find((c) => c.otherUserId === 1)
+    const surviving = center.conversations.value.find((c) => c.otherUserId === '1')
     expect(surviving).toBeDefined()
     expect(surviving?.otherUserName).toBe('User_Exist')
-    expect(center.activeOtherUserId.value).toBe(1)
+    expect(center.activeOtherUserId.value).toBe('1')
   })
 })

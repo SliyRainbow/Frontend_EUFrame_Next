@@ -48,14 +48,15 @@ export function useAuthSession() {
   const authToken = useState<string | null>('auth-session-token', () => null)
   const isAuthenticated = computed(() => currentUser.value !== null)
   /**
-   * 是否管理员：覆盖 ADMIN / SUPER_ADMIN 两档。
+   * 后台访问分为 ADMIN 管理员与 EDITOR 审核员。
    * 仅作为前端导航/守卫的乐观判断，敏感操作仍由后端鉴权兜底。
    */
-  const isAdmin = computed(() => {
+  const isBackoffice = computed(() => {
     const role = currentUser.value?.role ?? ''
-    return role === 'ADMIN' || role === 'SUPER_ADMIN'
+    return role === 'ADMIN' || role === 'EDITOR'
   })
-  const isSuperAdmin = computed(() => currentUser.value?.role === 'SUPER_ADMIN')
+  const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
+  const isAdministrator = isAdmin
 
   async function fetchSession(): Promise<AuthUserDTO | null> {
     try {
@@ -139,8 +140,9 @@ export function useAuthSession() {
     currentUser,
     authToken,
     isAuthenticated,
+    isBackoffice,
     isAdmin,
-    isSuperAdmin,
+    isAdministrator,
     fetchSession,
     ensureWebSocketTicket,
     login,

@@ -5,6 +5,8 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
 import { useMessageCenter } from './useMessageCenter'
 import { fetchUserProfile } from '../../services/user/profile'
+import { formatMessageTime } from '../../utils/message-time'
+import { isValidId } from '../../utils/id'
 
 export type MessageCenterTab = 'chats' | 'system' | 'interactions'
 
@@ -36,7 +38,7 @@ export function useMessagesPage() {
   const messageScroll = ref<HTMLDivElement | null>(null)
   const showChatOnMobile = ref(false)
   const sendBurst = ref(false)
-  const myId = computed(() => Number(currentUser.value?.id ?? 0))
+  const myId = computed(() => currentUser.value?.id ?? null)
   const activeConversation = computed(() => {
     const id = center.activeOtherUserId.value
     if (id === null) return null
@@ -50,15 +52,7 @@ export function useMessagesPage() {
   ]
 
   function formatTime(iso: string | null | undefined): string {
-    if (!iso) return ''
-    const timestamp = Date.parse(iso)
-    if (!Number.isFinite(timestamp)) return ''
-    const date = new Date(timestamp)
-    const now = new Date()
-    if (date.toDateString() === now.toDateString()) {
-      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-    }
-    return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    return formatMessageTime(iso)
   }
 
   function scrollToBottom() {
@@ -82,7 +76,7 @@ export function useMessagesPage() {
     requestAnimationFrame(tick)
   }
 
-  async function selectConversation(otherUserId: number) {
+  async function selectConversation(otherUserId: string) {
     showChatOnMobile.value = true
     await center.openConversation(otherUserId)
     pinScrollToBottom()
@@ -91,8 +85,8 @@ export function useMessagesPage() {
   async function consumeConversationDeepLink() {
     const value = queryValue('with')
     if (!value) return
-    const otherUserId = Number(value)
-    if (!Number.isFinite(otherUserId) || otherUserId <= 0 || otherUserId === myId.value) return
+    const otherUserId = value.trim()
+    if (!isValidId(otherUserId) || otherUserId === myId.value) return
 
     let avatar: string | null = null
     let displayName = queryValue('name')

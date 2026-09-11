@@ -1,0 +1,90 @@
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { resetNuxtImportMocks } from '#imports'
+import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+
+/**
+ * 回复框的 @ 入口。
+ *
+ * 只有论坛传 `mentionable` 才出现——content 域后端白名单不放行 span[data-mention]，
+ * 文章评论开了也是白开。提交时必须把点选的 { id, label } 名单一起抛出去，
+ * 由页面层还原成 span；组件本身不做任何"扫描 @昵称 反查用户"。
+ */
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    // 真正的选人面板会去打搜索接口，这里换成一个直接吐出固定用户的桩
+    MentionPicker: {
+      props: ['open'],
+      emits: ['select', 'close'],
+      template: '<button data-testid="stub-pick" @click="$emit(\'select\', { id: \'42\', label: \'圣刃\' })" />'
+    }
+  }
+}
+
+const comments = [{ id: 'c1', userId: 'u1', author: '用户', avatarUrl: '/a.svg', content: '内容', postedAt: '今天', likes: 0 }]
+
+describe('CommentPanel @ mentions', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    // 未登录时输入框是只读的，@ 也不该能点；这里直接把会话置为已登录
+    const session = useAuthSession() as unknown as {
+      authToken: { value: string | null }
+      currentUser: { value: unknown }
+    }
+    session.authToken.value = 'test-token'
+    session.currentUser.value = { id: 'me', nickname: '我', username: 'me' }
+  })
+
+  it('hides the mention button unless the host opts in', () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, allowCreation: true } })
+    expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(false)
+  })
+
+  it('shows the mention button for forum replies', () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+    expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(true)
+  })
+
+  it('hides the mention button from guests', () => {
+    const session = useAuthSession() as unknown as { currentUser: { value: unknown } }
+    session.currentUser.value = null
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+    expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(false)
+  })
+
+  it('inserts the readable token and emits the picked user on submit', async () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+
+    await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await wrapper.get('[data-testid="stub-pick"]').trigger('click')
+
+    const input = wrapper.get('[data-testid="comment-input"]').element as HTMLInputElement
+    expect(input.value).toBe('@圣刃 ')
+
+    await wrapper.get('[data-testid="comment-input"]').setValue('@圣刃 在吗')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+
+    const submitted = wrapper.emitted('comment-submit')
+    expect(submitted).toHaveLength(1)
+    expect(submitted?.[0]?.[0]).toEqual({
+      content: '@圣刃 在吗',
+      mentions: [{ id: '42', label: '圣刃' }]
+    })
+  })
+
+  it('clears the mention list after submitting so the next reply starts clean', async () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+
+    await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await wrapper.get('[data-testid="stub-pick"]').trigger('click')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+
+    await wrapper.get('[data-testid="comment-input"]').setValue('第二条')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+
+    expect(wrapper.emitted('comment-submit')?.[1]?.[0]).toEqual({ content: '第二条', mentions: [] })
+  })
+})

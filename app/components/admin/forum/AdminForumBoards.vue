@@ -1,0 +1,364 @@
+<script setup lang="ts">
+/**
+ * 论坛管理·版块：列表 + 新建/编辑表单（slug 创建后锁定；版块只停用不物理删）。
+ * 分类与阅读/发帖门槛（老站 plate_cat / allow_view / add_limit）都在同一张表单里改。
+ */
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from '#imports'
+import AdminDialog from '../AdminDialog.vue'
+import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
+import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { ApiError } from '../../../services/http'
+import {
+  createAdminForumBoard,
+  fetchAdminForumBoardCategories,
+  fetchAdminForumBoards,
+  updateAdminForumBoard,
+  type AdminForumBoard,
+  type AdminForumBoardCategory,
+  type AdminForumPostAccess,
+  type AdminForumViewAccess
+} from '../../../services/admin/forum'
+
+/** 与后端 V28 的 CHECK 约束一一对应 */
+const VIEW_ACCESS: readonly AdminForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'VIP']
+const POST_ACCESS: readonly AdminForumPostAccess[] = ['ALL', 'SIGNIN', 'VIP', 'MODERATOR']
+
+const { t } = useI18n()
+const feedback = useFeedback()
+
+const rows = ref<AdminForumBoard[]>([])
+const categories = ref<AdminForumBoardCategory[]>([])
+const pending = ref(false)
+const saving = ref(false)
+/** 表单态：null 关闭；'create' 新建；否则为编辑目标 */
+const editing = ref<'create' | AdminForumBoard | null>(null)
+/** 版主名单弹层的目标版块；null 关闭 */
+const managingModerators = ref<AdminForumBoard | null>(null)
+
+const form = reactive({
+  slug: '',
+  name: '',
+  description: '',
+  icon: '',
+  sort: 0,
+  status: 'ACTIVE' as 'ACTIVE' | 'HIDDEN',
+  /** 空串表示未分类；提交时转成 null */
+  categoryId: '',
+  viewAccess: 'PUBLIC' as AdminForumViewAccess,
+  postAccess: 'SIGNIN' as AdminForumPostAccess
+})
+
+/** 提交前把表单里的空串分类映射成后端的 null。 */
+function toPayload() {
+  return {
+    name: form.name,
+    description: form.description,
+    icon: form.icon,
+    sort: form.sort,
+    status: form.status,
+    categoryId: form.categoryId ? Number(form.categoryId) : null,
+    viewAccess: form.viewAccess,
+    postAccess: form.postAccess
+  }
+}
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'id', label: t('admin.forum.boards.columns.id'), width: '4rem' },
+  { key: 'board', label: t('admin.forum.boards.columns.board') },
+  { key: 'slug', label: t('admin.forum.boards.columns.slug'), width: '9rem' },
+  { key: 'category', label: t('admin.forum.boards.columns.category'), width: '8rem' },
+  { key: 'access', label: t('admin.forum.boards.columns.access'), width: '9rem' },
+  { key: 'sort', label: t('admin.forum.boards.columns.sort'), width: '5rem' },
+  { key: 'status', label: t('admin.forum.boards.columns.status'), width: '6rem' },
+  { key: 'stats', label: t('admin.forum.boards.columns.stats'), width: '15rem' },
+  { key: 'actions', label: t('admin.forum.boards.columns.actions'), align: 'right', width: '11rem' }
+])
+
+async function load() {
+  pending.value = true
+  try {
+    // 分类是版块表单的下拉数据源，两者一起取，避免打开弹层时才发第二个请求
+    const [boards, cats] = await Promise.all([fetchAdminForumBoards(), fetchAdminForumBoardCategories()])
+    rows.value = boards
+    categories.value = cats
+  } catch (error) {
+    handleError(error)
+  } finally {
+    pending.value = false
+  }
+}
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+function openCreate() {
+  editing.value = 'create'
+  Object.assign(form, {
+    slug: '', name: '', description: '', icon: '', sort: (rows.value.length + 1) * 10, status: 'ACTIVE',
+    categoryId: '', viewAccess: 'PUBLIC', postAccess: 'SIGNIN'
+  })
+}
+
+function openEdit(board: AdminForumBoard) {
+  editing.value = board
+  Object.assign(form, {
+    slug: board.slug,
+    name: board.name,
+    description: board.description,
+    icon: board.icon,
+    sort: board.sort,
+    status: board.status,
+    categoryId: board.categoryId ?? '',
+    viewAccess: board.viewAccess,
+    postAccess: board.postAccess
+  })
+}
+
+async function save() {
+  if (saving.value || !editing.value) return
+  saving.value = true
+  try {
+    if (editing.value === 'create') {
+      await createAdminForumBoard({ ...toPayload(), slug: form.slug })
+      feedback.success(t('admin.forum.boards.createSuccess'))
+    } else {
+      await updateAdminForumBoard(editing.value.id, toPayload())
+      feedback.success(t('admin.forum.boards.updateSuccess'))
+    }
+    editing.value = null
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function numberFromEvent(event: Event): number {
+  const value = Number(valueFromEvent(event))
+  return Number.isFinite(value) ? value : 0
+}
+
+onMounted(() => { void load() })
+</script>
+
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <div class="space-y-3">
+    <div class="flex justify-end">
+      <md-filled-button type="button" data-testid="admin-forum-board-create" @click="openCreate">
+        <UIcon slot="icon" name="i-lucide-plus" />
+        {{ t('admin.forum.boards.create') }}
+      </md-filled-button>
+    </div>
+
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t('admin.forum.boards.empty')"
+      data-testid="admin-forum-boards-table"
+    >
+      <template #cell-board="{ row }">
+        <div class="flex min-w-0 items-center gap-2">
+          <UIcon :name="(row as AdminForumBoard).icon || 'i-lucide-message-square'" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+          <div class="min-w-0">
+            <p class="truncate font-semibold">{{ (row as AdminForumBoard).name }}</p>
+            <p class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ (row as AdminForumBoard).description }}</p>
+          </div>
+        </div>
+      </template>
+      <template #cell-slug="{ row }">
+        <code class="text-xs">{{ (row as AdminForumBoard).slug }}</code>
+      </template>
+      <template #cell-category="{ row }">
+        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ (row as AdminForumBoard).categoryName || t('admin.forum.boards.uncategorized') }}
+        </span>
+      </template>
+      <!-- 只显示非默认门槛：全是默认值时列里留空比铺满"公开/登录"更好读 -->
+      <template #cell-access="{ row }">
+        <div class="flex flex-wrap gap-1">
+          <span
+            v-if="(row as AdminForumBoard).viewAccess !== 'PUBLIC'"
+            class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+          >
+            {{ t(`admin.forum.boards.viewAccess.${(row as AdminForumBoard).viewAccess}`) }}
+          </span>
+          <span
+            v-if="(row as AdminForumBoard).postAccess !== 'SIGNIN'"
+            class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          >
+            {{ t(`admin.forum.boards.postAccess.${(row as AdminForumBoard).postAccess}`) }}
+          </span>
+        </div>
+      </template>
+      <template #cell-status="{ row }">
+        <span
+          :class="[
+            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
+            (row as AdminForumBoard).status === 'ACTIVE'
+              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+          ]"
+        >
+          {{ t(`admin.forum.boards.status.${(row as AdminForumBoard).status}`) }}
+        </span>
+      </template>
+      <template #cell-stats="{ row }">
+        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.forum.boards.statsCell', {
+            topics: (row as AdminForumBoard).topicCount,
+            replies: (row as AdminForumBoard).replyCount,
+            follows: (row as AdminForumBoard).followCount
+          }) }}
+        </span>
+      </template>
+      <template #cell-actions="{ row }">
+        <md-text-button type="button" data-testid="admin-forum-board-edit" @click="openEdit(row as AdminForumBoard)">
+          {{ t('admin.forum.boards.edit') }}
+        </md-text-button>
+        <md-text-button
+          type="button"
+          data-testid="admin-forum-board-moderators"
+          @click="managingModerators = row as AdminForumBoard"
+        >
+          {{ t('admin.forum.moderators.action') }}
+        </md-text-button>
+      </template>
+    </DataTable>
+
+    <!-- 新建/编辑表单弹层 -->
+    <AdminDialog
+      :open="editing !== null"
+      data-testid="admin-forum-board-dialog"
+      icon="i-lucide-layout-list"
+      :title="editing === 'create' ? t('admin.forum.boards.form.createTitle') : t('admin.forum.boards.form.editTitle')"
+      @close="editing = null"
+    >
+      <div class="grid gap-4">
+          <md-outlined-text-field
+            class="w-full"
+            data-testid="admin-forum-board-slug"
+            :label="t('admin.forum.boards.form.slug')"
+            :value="form.slug"
+            :disabled="editing !== 'create'"
+            maxlength="64"
+            :supporting-text="t('admin.forum.boards.form.slugPlaceholder')"
+            @input="form.slug = valueFromEvent($event).trim()"
+          />
+          <md-outlined-text-field
+            class="w-full"
+            data-testid="admin-forum-board-name"
+            :label="t('admin.forum.boards.form.name')"
+            :value="form.name"
+            required
+            maxlength="64"
+            @input="form.name = valueFromEvent($event)"
+          />
+          <md-outlined-text-field
+            class="w-full"
+            :label="t('admin.forum.boards.form.description')"
+            :value="form.description"
+            maxlength="255"
+            @input="form.description = valueFromEvent($event)"
+          />
+          <div class="grid grid-cols-2 gap-4">
+            <md-outlined-text-field
+              class="w-full"
+              :label="t('admin.forum.boards.form.icon')"
+              :value="form.icon"
+              maxlength="128"
+              placeholder="i-lucide-coffee"
+              @input="form.icon = valueFromEvent($event).trim()"
+            />
+            <md-outlined-text-field
+              class="w-full"
+              type="number"
+              :label="t('admin.forum.boards.form.sort')"
+              :value="String(form.sort)"
+              min="0"
+              max="100000"
+              @input="form.sort = numberFromEvent($event)"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <md-outlined-select
+              class="w-full"
+              data-testid="admin-forum-board-category"
+              :label="t('admin.forum.boards.form.category')"
+              :value="form.categoryId"
+              @change="form.categoryId = valueFromEvent($event)"
+            >
+              <md-select-option value="">
+                <div slot="headline">{{ t('admin.forum.boards.uncategorized') }}</div>
+              </md-select-option>
+              <md-select-option v-for="option in categories" :key="option.id" :value="option.id">
+                <div slot="headline">{{ option.name }}</div>
+              </md-select-option>
+            </md-outlined-select>
+            <md-outlined-select
+              class="w-full"
+              :label="t('admin.forum.boards.form.status')"
+              :value="form.status"
+              @change="form.status = valueFromEvent($event) === 'HIDDEN' ? 'HIDDEN' : 'ACTIVE'"
+            >
+              <md-select-option v-for="option in (['ACTIVE', 'HIDDEN'] as const)" :key="option" :value="option">
+                <div slot="headline">{{ t(`admin.forum.boards.status.${option}`) }}</div>
+              </md-select-option>
+            </md-outlined-select>
+          </div>
+          <!-- 阅读门槛不达标的人连帖子都不列出来；发帖门槛只挡发帖 -->
+          <div class="grid grid-cols-2 gap-4">
+            <md-outlined-select
+              class="w-full"
+              data-testid="admin-forum-board-view-access"
+              :label="t('admin.forum.boards.form.viewAccess')"
+              :value="form.viewAccess"
+              @change="form.viewAccess = valueFromEvent($event) as AdminForumViewAccess"
+            >
+              <md-select-option v-for="option in VIEW_ACCESS" :key="option" :value="option">
+                <div slot="headline">{{ t(`admin.forum.boards.viewAccess.${option}`) }}</div>
+              </md-select-option>
+            </md-outlined-select>
+            <md-outlined-select
+              class="w-full"
+              data-testid="admin-forum-board-post-access"
+              :label="t('admin.forum.boards.form.postAccess')"
+              :value="form.postAccess"
+              @change="form.postAccess = valueFromEvent($event) as AdminForumPostAccess"
+            >
+              <md-select-option v-for="option in POST_ACCESS" :key="option" :value="option">
+                <div slot="headline">{{ t(`admin.forum.boards.postAccess.${option}`) }}</div>
+              </md-select-option>
+            </md-outlined-select>
+          </div>
+      </div>
+
+      <template #actions>
+        <md-text-button type="button" @click="editing = null">
+          {{ t('admin.forum.boards.form.cancel') }}
+        </md-text-button>
+        <md-filled-button
+          type="button"
+          data-testid="admin-forum-board-save"
+          :disabled="saving || !form.name.trim()"
+          @click="save"
+        >
+          {{ t('admin.forum.boards.form.save') }}
+        </md-filled-button>
+      </template>
+    </AdminDialog>
+
+    <AdminForumModeratorsDialog :board="managingModerators" @close="managingModerators = null" />
+  </div>
+</template>

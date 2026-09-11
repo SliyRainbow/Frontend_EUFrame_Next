@@ -13,12 +13,13 @@
  * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import type { ApiId } from '../../utils/id'
 
 /**
  * 后端角色枚举，与 euframe-user 模块的 User.role 字段对齐。
- * SUPER_ADMIN / ADMIN 是后台权限；其它角色都是普通用户视角。
+ * ADMIN / EDITOR 可进入管理后台；MERCHANT 使用独立商户中心。
  */
-export type AuthRole = 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'MERCHANT' | 'VIP' | 'USER' | string
+export type AuthRole = 'ADMIN' | 'EDITOR' | 'MERCHANT' | 'VIP' | 'USER' | string
 
 export interface AuthUserDTO {
   id: string
@@ -30,7 +31,7 @@ export interface AuthUserDTO {
   /** 登录用户名，用于在用户中心展示 */
   username: string
   /**
-   * 后端角色（USER / ADMIN / SUPER_ADMIN 等）。登录接口当前不下发，
+   * 后端角色（USER / EDITOR / MERCHANT / VIP / ADMIN）。登录接口当前不下发，
    * 由 fetchCurrentSession()（/api/users/me）补全；未知则空串。
    * 仅用于前端导航/守卫判断，权威决策仍以后端鉴权为准。
    */
@@ -57,14 +58,14 @@ export interface AuthSessionDTO {
 }
 
 interface LoginResponseDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   avatar: string | null
 }
 
 interface BackendUserDTO {
-  id: number | null
+  id: ApiId | null
   username: string | null
   nickname: string | null
   email: string | null

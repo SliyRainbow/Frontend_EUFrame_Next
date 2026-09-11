@@ -88,8 +88,19 @@ export interface ContentArticleDetail {
   updatedAt: string
   version: number
   tags: string[]
+  taxonomy: ArticleTaxonomyTerm[]
   cover: MediaSource | null
   author: ArticleAuthor | null
   stats: ArticleStats
   content: ArticleTypedContent
+}
+
+export interface ArticleTaxonomyTerm {
+  dimensionKey: string
+  dimensionNameZh: string
+  dimensionNameEn: string
+  termId: string
+  termKey: string
+  termNameZh: string
+  termNameEn: string
 }

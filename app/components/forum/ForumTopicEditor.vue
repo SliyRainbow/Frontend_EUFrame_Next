@@ -1,0 +1,641 @@
+<script setup lang="ts">
+/**
+ * 创作者中心的论坛发帖/编辑表单：版块 / 类型（讨论·提问）/ 标题 / 图片封面 /
+ * 话题（至多一个）/ 标签（至多五个）/ TipTap 富文本正文 / 阅读权限 / 投票。
+ * 外壳布局与 ContentEditorShell（视频/音乐编辑器）保持一致：
+ * 图标标题头 + surface 卡片 + 主列（标题/正文）+ 副列（设置）+ 吸底提交栏。
+ *
+ * 模式：
+ *   - 新建：发布 / 存草稿两个动作；发布成功跳详情，先审后发时提示等待审核。
+ *   - 编辑（传入 topicId）：草稿可改全部字段并可发布；已发布/待审/被驳回
+ *     只能改正文域字段（版块/类型/投票锁定），被驳回帖保存后自动重新送审。
+ */
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
+import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
+import { useForumBoards } from '../../composables/forum/useForumBoards'
+import { useFeedback } from '../../composables/ui/useFeedback'
+import {
+  createForumTopic,
+  fetchForumTopic,
+  publishForumTopic,
+  updateForumTopic,
+  type ForumTopicStatus,
+  type ForumTopicType,
+  type ForumViewAccess,
+  type ForumPollKind,
+  type UpdateForumTopicPayload
+} from '../../services/forum/forum'
+import { uploadFile } from '../../services/user/upload'
+import { ApiError } from '../../services/http'
+
+const props = defineProps<{
+  /** 编辑既有帖子；缺省为新建。 */
+  topicId?: string
+}>()
+
+const { t } = useI18n()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+const feedback = useFeedback()
+const { boards, load: loadBoards } = useForumBoards()
+
+const editing = computed(() => !!props.topicId)
+/** 编辑目标的当前状态；null 表示还没加载完 */
+const loadedStatus = ref<ForumTopicStatus | null>(null)
+const loadingTopic = ref(false)
+const isDraftTarget = computed(() => loadedStatus.value === 'DRAFT')
+/** 已发布/待审/被驳回：版块、类型与投票锁定，只能改正文域字段 */
+const structureLocked = computed(() => editing.value && loadedStatus.value !== null && !isDraftTarget.value)
+
+const board = ref('')
+const type = ref<ForumTopicType>('DISCUSSION')
+const title = ref('')
+const coverImage = ref('')
+const coverUploading = ref(false)
+const topicName = ref('')
+const tagInput = ref('')
+const tags = ref<string[]>([])
+const content = ref('')
+const viewAccess = ref<ForumViewAccess>('PUBLIC')
+const pollEnabled = ref(false)
+const pollKind = ref<ForumPollKind>('SINGLE')
+const pollDuration = ref(0)
+const pollOptions = ref<string[]>(['', ''])
+const submitting = ref(false)
+const formError = ref<string | null>(null)
+const coverFileInput = ref<HTMLInputElement | null>(null)
+
+const hasContent = computed(() => content.value.replace(/<[^>]*>/g, '').trim().length > 0)
+const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
+const VIEW_ACCESS_OPTIONS: ForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'REPLY', 'VIP']
+const POLL_KINDS: ForumPollKind[] = ['SINGLE', 'MULTIPLE', 'PK']
+const POLL_DURATIONS = [
+  { value: 0, labelKey: 'forum.editor.pollDurations.forever' },
+  { value: 1, labelKey: 'forum.editor.pollDurations.d1' },
+  { value: 7, labelKey: 'forum.editor.pollDurations.d7' },
+  { value: 30, labelKey: 'forum.editor.pollDurations.d30' }
+]
+
+function addPollOption() {
+  if (pollOptions.value.length < 8) pollOptions.value = [...pollOptions.value, '']
+}
+
+function removePollOption(index: number) {
+  if (pollOptions.value.length > 2) {
+    pollOptions.value = pollOptions.value.filter((_, i) => i !== index)
+  }
+}
+
+// PK 是固定两方对决
+watch(pollKind, (kind) => {
+  if (kind === 'PK' && pollOptions.value.length > 2) {
+    pollOptions.value = pollOptions.value.slice(0, 2)
+  }
+})
+
+onMounted(async () => {
+  await loadBoards()
+  if (props.topicId) {
+    loadingTopic.value = true
+    try {
+      const detail = await fetchForumTopic(props.topicId, { apiBase })
+      loadedStatus.value = detail.status
+      board.value = detail.boardSlug
+      type.value = detail.type
+      title.value = detail.title
+      coverImage.value = detail.coverImage
+      content.value = detail.contentHtml
+      viewAccess.value = detail.viewAccess
+      topicName.value = detail.labels.find(label => label.kind === 'TOPIC')?.name ?? ''
+      tags.value = detail.labels.filter(label => label.kind === 'TAG').map(label => label.name)
+      // 只有草稿的投票可编辑（发布后投票不可改，编辑页直接隐藏该区块）
+      if (detail.poll && detail.status === 'DRAFT') {
+        pollEnabled.value = true
+        pollKind.value = detail.poll.kind
+        pollOptions.value = detail.poll.options.map(option => option.label)
+      }
+    } catch (err) {
+      if (err instanceof ApiError) err.silent = true
+      formError.value = err instanceof Error ? err.message : t('forum.editor.loadFailed')
+    } finally {
+      loadingTopic.value = false
+    }
+  }
+  if (!board.value) board.value = boards.value[0]?.slug ?? ''
+})
+
+function addTag() {
+  const name = tagInput.value.trim()
+  tagInput.value = ''
+  if (!name || tags.value.includes(name)) return
+  if (name.length > 24) {
+    formError.value = t('forum.editor.tagsPlaceholder')
+    return
+  }
+  if (tags.value.length >= 5) return
+  tags.value = [...tags.value, name]
+}
+
+function removeTag(name: string) {
+  tags.value = tags.value.filter(tag => tag !== name)
+}
+
+async function onCoverPicked(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file || coverUploading.value) return
+  coverUploading.value = true
+  try {
+    coverImage.value = await uploadFile(file, { apiBase })
+  } catch (err) {
+    if (err instanceof ApiError) err.silent = true
+    feedback.error({ title: err instanceof Error ? err.message : t('forum.loadFailed') })
+  } finally {
+    coverUploading.value = false
+    if (coverFileInput.value) coverFileInput.value.value = ''
+  }
+}
+
+function validateForm(): boolean {
+  if (title.value.trim().length < 2) {
+    formError.value = t('forum.editor.titleTooShort')
+    return false
+  }
+  if (!hasContent.value) {
+    formError.value = t('forum.editor.contentRequired')
+    return false
+  }
+  return true
+}
+
+function buildPollSpec() {
+  if (!pollEnabled.value) return undefined
+  const options = pollOptions.value.map(option => option.trim()).filter(Boolean)
+  if (options.length < 2) return undefined
+  return { kind: pollKind.value, durationDays: pollDuration.value || undefined, options }
+}
+
+/** 编辑载荷：话题/标签整体重设；版块/类型/投票仅草稿可带。 */
+function buildUpdatePayload(): UpdateForumTopicPayload {
+  return {
+    board: isDraftTarget.value ? board.value : undefined,
+    type: isDraftTarget.value ? type.value : undefined,
+    title: title.value.trim(),
+    content: content.value,
+    coverImage: coverImage.value,
+    topic: topicName.value.trim() || undefined,
+    tags: tags.value,
+    viewAccess: viewAccess.value,
+    poll: isDraftTarget.value ? buildPollSpec() : undefined
+  }
+}
+
+/** 主按钮：新建=发布；草稿编辑=保存并发布；其余编辑=保存修改。 */
+async function submit() {
+  if (submitting.value || !validateForm()) return
+  submitting.value = true
+  formError.value = null
+  try {
+    if (!editing.value) {
+      const created = await createForumTopic({
+        board: board.value,
+        title: title.value.trim(),
+        content: content.value,
+        type: type.value,
+        coverImage: coverImage.value || undefined,
+        topic: topicName.value.trim() || undefined,
+        tags: tags.value,
+        viewAccess: viewAccess.value,
+        poll: buildPollSpec()
+      }, { apiBase })
+      feedback.success({
+        title: created.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
+      })
+      await navigateTo(`/community/topic/${created.id}`)
+      return
+    }
+
+    await updateForumTopic(props.topicId!, buildUpdatePayload(), { apiBase })
+    if (isDraftTarget.value) {
+      const published = await publishForumTopic(props.topicId!, { apiBase })
+      feedback.success({
+        title: published.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
+      })
+      await navigateTo(published.status === 'PUBLISHED' ? `/community/topic/${published.id}` : '/creator/topics')
+      return
+    }
+    feedback.success({ title: t('forum.editor.updateSuccess') })
+    await navigateTo(loadedStatus.value === 'PUBLISHED' ? `/community/topic/${props.topicId}` : '/creator/topics')
+  } catch (err) {
+    if (err instanceof ApiError) err.silent = true
+    formError.value = err instanceof Error ? err.message : t('forum.loadFailed')
+  } finally {
+    submitting.value = false
+  }
+}
+
+const savingDraft = ref(false)
+
+/** 存草稿：新建 → draft=true 落库进"我的帖子"；草稿编辑 → 保存后保持草稿。 */
+async function saveDraft() {
+  if (savingDraft.value || submitting.value || !validateForm()) return
+  savingDraft.value = true
+  formError.value = null
+  try {
+    if (!editing.value) {
+      await createForumTopic({
+        board: board.value,
+        title: title.value.trim(),
+        content: content.value,
+        type: type.value,
+        coverImage: coverImage.value || undefined,
+        topic: topicName.value.trim() || undefined,
+        tags: tags.value,
+        viewAccess: viewAccess.value,
+        poll: buildPollSpec(),
+        draft: true
+      }, { apiBase })
+    } else {
+      await updateForumTopic(props.topicId!, buildUpdatePayload(), { apiBase })
+    }
+    feedback.success({ title: t('forum.editor.draftSaved') })
+    await navigateTo('/creator/topics')
+  } catch (err) {
+    if (err instanceof ApiError) err.silent = true
+    formError.value = err instanceof Error ? err.message : t('forum.loadFailed')
+  } finally {
+    savingDraft.value = false
+  }
+}
+
+const submitLabel = computed(() => {
+  if (submitting.value) return t('forum.editor.submitting')
+  if (!editing.value || isDraftTarget.value) return t('forum.editor.submit')
+  return t('forum.editor.updateSubmit')
+})
+
+const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]'
+</script>
+
+<template>
+  <div data-testid="forum-topic-editor" class="mx-auto w-full max-w-[96rem] pb-2 text-[var(--md-sys-color-on-surface)]">
+    <div class="mb-5 flex min-h-14 items-center gap-3">
+      <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+        <UIcon name="i-lucide-messages-square" class="size-5" />
+      </span>
+      <div class="min-w-0">
+        <h1 class="truncate text-xl font-bold">{{ editing ? t('forum.editor.editHeading') : t('forum.editor.heading') }}</h1>
+        <p class="truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.types.FORUM.description') }}</p>
+      </div>
+    </div>
+
+    <p
+      v-if="loadingTopic"
+      data-testid="forum-editor-loading"
+      class="mb-4 flex items-center gap-2 rounded-lg bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+    >
+      <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" />
+      {{ t('messages.loading') }}
+    </p>
+
+    <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
+      <section class="space-y-5">
+        <header>
+          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('creator.editor.commonSection') }}</h2>
+          <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.requiredHint') }}</p>
+        </header>
+
+        <div class="forum-fields-layout">
+          <div class="forum-fields-primary">
+            <label class="forum-field-title block space-y-1.5">
+              <span class="text-sm font-medium">{{ t('creator.editor.title') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
+              <input
+                v-model="title"
+                data-testid="editor-title"
+                type="text"
+                maxlength="120"
+                :placeholder="t('forum.editor.titlePlaceholder')"
+                class="h-12 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-4 text-base font-medium outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+              >
+            </label>
+
+            <div class="forum-field-body space-y-1.5">
+              <span class="text-sm font-medium">{{ t('creator.editor.body') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
+              <ClientOnly>
+                <ContentRichTextEditor v-model="content" :max-length="300000" mentions test-id="editor-content" />
+                <template #fallback>
+                  <div data-testid="editor-content-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true">
+                    <span class="sr-only">{{ t('creator.editor.richText.loading') }}</span>
+                  </div>
+                </template>
+              </ClientOnly>
+            </div>
+          </div>
+
+          <aside class="forum-fields-secondary">
+            <div class="forum-field-board">
+              <UMdSelect
+                :model-value="board"
+                :options="boardOptions"
+                :label="t('forum.editor.board')"
+                :disabled="structureLocked"
+                test-id="editor-board"
+                @update:model-value="board = $event"
+              />
+            </div>
+
+            <div class="forum-field-type space-y-1.5">
+              <span class="text-sm font-medium">{{ t('forum.editor.type') }}</span>
+              <div class="flex h-11 gap-2">
+                <button
+                  v-for="option in (['DISCUSSION', 'QUESTION'] as const)"
+                  :key="option"
+                  type="button"
+                  :data-testid="`editor-type-${option.toLowerCase()}`"
+                  :disabled="structureLocked"
+                  :class="[
+                    'flex-1 rounded-lg text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                    type === option
+                      ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
+                      : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
+                  ]"
+                  @click="type = option"
+                >
+                  {{ option === 'QUESTION' ? t('forum.editor.typeQuestion') : t('forum.editor.typeDiscussion') }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 封面：仅图片（与老站的幻灯/视频封面不同，新系统刻意收窄） -->
+            <div class="forum-field-cover space-y-1.5">
+              <span class="text-sm font-medium">{{ t('forum.editor.cover') }}</span>
+              <input ref="coverFileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="sr-only" @change="onCoverPicked">
+
+              <div v-if="coverImage" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+                <img :src="coverImage" alt="" class="aspect-video w-full object-cover">
+                <div class="flex items-center justify-end gap-1 border-t border-[var(--md-sys-color-outline-variant)] px-2 py-1.5">
+                  <button
+                    type="button"
+                    data-testid="editor-cover-upload"
+                    :disabled="coverUploading"
+                    class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40"
+                    :title="t('forum.editor.coverUpload')"
+                    :aria-label="t('forum.editor.coverUpload')"
+                    @click="coverFileInput?.click()"
+                  >
+                    <UIcon name="i-lucide-upload" class="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]"
+                    :title="t('forum.editor.coverRemove')"
+                    :aria-label="t('forum.editor.coverRemove')"
+                    @click="coverImage = ''"
+                  >
+                    <UIcon name="i-lucide-trash-2" class="size-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div v-else class="grid min-h-32 place-items-center rounded-lg border border-dashed border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-4 text-center">
+                <div>
+                  <UIcon name="i-lucide-image-plus" class="mx-auto size-7 text-[var(--md-sys-color-on-surface-variant)]" />
+                  <div class="mt-3">
+                    <button
+                      type="button"
+                      data-testid="editor-cover-upload"
+                      :disabled="coverUploading"
+                      class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-40"
+                      @click="coverFileInput?.click()"
+                    >
+                      <UIcon name="i-lucide-upload" class="size-4" />
+                      {{ coverUploading ? t('forum.editor.coverUploading') : t('forum.editor.coverUpload') }}
+                    </button>
+                  </div>
+                  <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.coverHint') }}</p>
+                </div>
+              </div>
+            </div>
+
+            <label class="forum-field-topic block space-y-1.5">
+              <span class="text-sm font-medium">{{ t('forum.editor.topicLabel') }}</span>
+              <input
+                v-model="topicName"
+                data-testid="editor-topic"
+                type="text"
+                maxlength="24"
+                :placeholder="t('forum.editor.topicPlaceholder')"
+                :class="inputClass"
+              >
+            </label>
+
+            <div class="forum-field-tags space-y-2">
+              <label for="forum-editor-tag-input" class="text-sm font-medium">{{ t('forum.editor.tagsLabel') }}</label>
+              <div class="flex gap-2">
+                <input
+                  id="forum-editor-tag-input"
+                  v-model="tagInput"
+                  data-testid="editor-tag-input"
+                  type="text"
+                  maxlength="24"
+                  :disabled="tags.length >= 5"
+                  :placeholder="t('forum.editor.tagsPlaceholder')"
+                  class="h-11 min-w-0 flex-1 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)] disabled:opacity-50"
+                  @keydown.enter.prevent="addTag"
+                >
+                <button
+                  type="button"
+                  class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] disabled:opacity-50"
+                  :disabled="tags.length >= 5"
+                  :title="t('creator.editor.addTag')"
+                  :aria-label="t('creator.editor.addTag')"
+                  @click="addTag"
+                >
+                  <UIcon name="i-lucide-plus" class="size-4" />
+                </button>
+              </div>
+              <div v-if="tags.length" class="flex flex-wrap gap-2">
+                <span
+                  v-for="tag in tags"
+                  :key="tag"
+                  class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] px-3 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]"
+                >
+                  <span class="min-w-0 break-all">#{{ tag }}</span>
+                  <button type="button" class="grid size-5 shrink-0 place-items-center rounded-full" :aria-label="t('creator.editor.removeTag', { tag })" @click="removeTag(tag)">
+                    <UIcon name="i-lucide-x" class="size-3" />
+                  </button>
+                </span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
+
+      <section class="space-y-5">
+        <header>
+          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('forum.editor.settingsSection') }}</h2>
+          <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.settingsHint') }}</p>
+        </header>
+
+        <!-- 阅读权限 -->
+        <div class="space-y-1.5">
+          <span class="text-sm font-medium">{{ t('forum.editor.viewAccess') }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="option in VIEW_ACCESS_OPTIONS"
+              :key="option"
+              type="button"
+              :data-testid="`editor-access-${option.toLowerCase()}`"
+              :class="[
+                'h-9 rounded-full px-3.5 text-sm transition-colors',
+                viewAccess === option
+                  ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
+                  : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
+              ]"
+              @click="viewAccess = option"
+            >
+              {{ t(`forum.editor.viewAccessOptions.${option}`) }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 投票：发布后不可修改，编辑非草稿时整块隐藏 -->
+        <div v-if="!structureLocked" class="rounded-lg border border-[var(--md-sys-color-outline-variant)] p-3 sm:p-4">
+          <label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
+            <input v-model="pollEnabled" type="checkbox" data-testid="editor-poll-toggle" class="size-4 accent-[var(--md-sys-color-primary)]">
+            {{ t('forum.editor.pollLabel') }}
+          </label>
+          <div v-if="pollEnabled" class="mt-4 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-for="kind in POLL_KINDS"
+                :key="kind"
+                type="button"
+                :class="[
+                  'h-8 rounded-full px-3 text-xs transition-colors',
+                  pollKind === kind
+                    ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
+                    : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
+                ]"
+                @click="pollKind = kind"
+              >
+                {{ t(`forum.editor.pollKind.${kind}`) }}
+              </button>
+              <span class="ml-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.pollDuration') }}</span>
+              <select v-model.number="pollDuration" class="h-8 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2 text-xs outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]">
+                <option v-for="duration in POLL_DURATIONS" :key="duration.value" :value="duration.value">
+                  {{ t(duration.labelKey) }}
+                </option>
+              </select>
+            </div>
+            <div class="max-w-xl space-y-2">
+              <div v-for="(option, index) in pollOptions" :key="index" class="flex items-center gap-2">
+                <input
+                  v-model="pollOptions[index]"
+                  type="text"
+                  maxlength="64"
+                  :placeholder="t('forum.editor.pollOptionPlaceholder', { no: index + 1 })"
+                  :class="inputClass"
+                >
+                <button
+                  v-if="pollOptions.length > 2"
+                  type="button"
+                  class="grid size-9 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-error)]"
+                  :aria-label="t('forum.editor.coverRemove')"
+                  @click="removePollOption(index)"
+                >
+                  <UIcon name="i-lucide-x" class="size-4" />
+                </button>
+              </div>
+              <button
+                v-if="pollKind !== 'PK' && pollOptions.length < 8"
+                type="button"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                @click="addPollOption"
+              >
+                <UIcon name="i-lucide-plus" class="size-4" />
+                {{ t('forum.editor.pollAddOption') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="formError" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
+          <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
+          {{ formError }}
+        </p>
+      </section>
+    </main>
+
+    <footer data-testid="forum-editor-status-bar" class="sticky bottom-0 z-30 mt-6 min-h-16 border-t border-[var(--md-sys-color-surface-container-highest)] bg-[color:var(--md-sys-color-surface-container-lowest)]/95 px-3 py-3 [padding-bottom:max(.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-4">
+      <div class="flex min-h-10 flex-wrap items-center justify-between gap-3">
+        <span class="min-w-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.requiredHint') }}</span>
+        <div class="flex items-center gap-2">
+          <!-- 存草稿：新建或草稿编辑可用；已发布/待审/被驳回没有"退回草稿"语义 -->
+          <button
+            v-if="!structureLocked"
+            data-testid="editor-save-draft"
+            type="button"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] disabled:opacity-50"
+            :disabled="savingDraft || submitting || loadingTopic"
+            @click="saveDraft"
+          >
+            <UIcon :name="savingDraft ? 'i-lucide-loader-circle' : 'i-lucide-save'" class="size-4" :class="savingDraft ? 'animate-spin motion-reduce:animate-none' : ''" />
+            {{ savingDraft ? t('forum.editor.savingDraft') : t('forum.editor.saveDraft') }}
+          </button>
+          <button
+            data-testid="editor-submit"
+            type="button"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-50"
+            :disabled="submitting || savingDraft || loadingTopic"
+            @click="submit"
+          >
+            <UIcon :name="submitting ? 'i-lucide-loader-circle' : 'i-lucide-send'" class="size-4" :class="submitting ? 'animate-spin motion-reduce:animate-none' : ''" />
+            {{ submitLabel }}
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+/* 与 CommonFieldsForm 相同的响应式布局策略：
+   移动端按 order 单列排布（大块的正文编辑器放最后），lg 起主列 + 20rem 副列。 */
+.forum-fields-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.forum-fields-primary,
+.forum-fields-secondary {
+  display: contents;
+}
+
+.forum-field-title { order: 1; }
+.forum-field-board { order: 2; }
+.forum-field-type { order: 3; }
+.forum-field-cover { order: 4; }
+.forum-field-topic { order: 5; }
+.forum-field-tags { order: 6; }
+.forum-field-body { order: 7; }
+
+@media (min-width: 1024px) {
+  .forum-fields-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  .forum-fields-primary,
+  .forum-fields-secondary {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+  }
+}
+</style>

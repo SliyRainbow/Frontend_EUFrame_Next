@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
+import type { DraftMention } from '../../../composables/content/useMentionDraft'
+import MentionPicker from '../editor/MentionPicker.vue'
+import SmileyPicker from '../../common/SmileyPicker.vue'
+import SmileyText from '../../common/SmileyText.vue'
 import type { ArticleCommentView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
@@ -12,6 +17,22 @@ const props = defineProps<{
   likingIds: string[]
   replyingToId: string | null
   replyDraft: string
+  /** 论坛提问帖模式：楼主可采纳根评论为最佳答案（文章评论不传） */
+  acceptable?: boolean
+  /** 论坛模式：作者可删除自己的评论/回复（文章评论不传） */
+  deletable?: boolean
+  /** 论坛模式：登录用户可举报他人的评论/回复（文章评论不传） */
+  reportable?: boolean
+  /** 版主/管理员视角：删除按钮对他人评论也可见（判权以后端为准） */
+  moderating?: boolean
+  /** 回复框可 @ 人 */
+  mentionable?: boolean
+  /** 回复框多行（Enter 换行、Ctrl/⌘+Enter 发送） */
+  multiline?: boolean
+  /** 正在展开楼中楼的主楼 id 集合，展开期间按钮进入 busy 态 */
+  expandingIds?: string[]
+  /** 当前登录用户 id，用于判定"自己的评论"（删除/举报按钮互斥） */
+  currentUserId?: string
 }>()
 
 const emit = defineEmits<{
@@ -20,7 +41,32 @@ const emit = defineEmits<{
   (event: 'reply-toggle', rootCommentId: string): void
   (event: 'reply-submit', rootCommentId: string, replyToUserId: string): void
   (event: 'update:replyDraft', value: string): void
+  (event: 'accept', comment: ArticleCommentView): void
+  (event: 'delete', comment: ArticleCommentView): void
+  (event: 'report', comment: ArticleCommentView): void
+  /** 论坛版主：切换"精彩回复"标记 */
+  (event: 'highlight', comment: ArticleCommentView): void
+  /** 论坛：展开这条主楼下剩余的楼中楼 */
+  (event: 'expand-children', comment: ArticleCommentView): void
+  /** 回复框选了一个 @ 对象；文本插入与名单登记都由 CommentPanel 统一处理 */
+  (event: 'mention-select', user: DraftMention): void
 }>()
+
+const mentionPickerOpen = ref(false)
+
+function pickMention(user: DraftMention) {
+  mentionPickerOpen.value = false
+  emit('mention-select', user)
+}
+
+function isMine(target: ArticleCommentView): boolean {
+  return !!props.currentUserId && target.userId === props.currentUserId
+}
+
+/** 自己的评论随时可删；版主/管理员还能删他人的。 */
+function canDelete(target: ArticleCommentView): boolean {
+  return !!props.deletable && (isMine(target) || !!props.moderating)
+}
 
 const { t } = useI18n()
 const likingSet = computed(() => new Set(props.likingIds))
@@ -28,6 +74,12 @@ const replyDraftModel = computed({
   get: () => props.replyDraft,
   set: value => emit('update:replyDraft', value)
 })
+const { el: replyTextareaRef } = useAutoGrowTextarea(replyDraftModel)
+
+/** 楼中楼首屏只带前几条；总数更多时给"展开全部"入口。 */
+const hiddenChildCount = computed(() =>
+  Math.max(0, (props.comment.childCount ?? 0) - (props.comment.children?.length ?? 0)))
+const expandingChildren = computed(() => (props.expandingIds ?? []).includes(props.comment.id))
 
 function avatarUrl(raw: string | null | undefined): string {
   return safeImageUrl(raw)
@@ -59,8 +111,36 @@ function avatarUrl(raw: string | null | undefined): string {
           {{ comment.author }}
         </button>
         <span class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800">{{ t(`${prefix}.commentItem.levelBadge`) }}</span>
+        <span v-if="comment.floorNo != null" data-testid="comment-floor-badge" class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800">
+          {{ t(`${prefix}.commentItem.floorBadge`, { no: comment.floorNo }) }}
+        </span>
+        <span
+          v-if="comment.accepted"
+          data-testid="comment-accepted-badge"
+          class="inline-flex items-center gap-0.5 rounded bg-emerald-100 px-1 text-[0.625rem] font-medium text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-300"
+        >
+          <UIcon name="i-lucide-badge-check" class="size-2.5" />
+          {{ t(`${prefix}.commentItem.acceptedBadge`) }}
+        </span>
+        <span
+          v-if="comment.highlighted"
+          data-testid="comment-highlighted-badge"
+          class="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1 text-[0.625rem] font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300"
+        >
+          <UIcon name="i-lucide-sparkles" class="size-2.5" />
+          {{ t(`${prefix}.commentItem.highlightedBadge`) }}
+        </span>
       </div>
-      <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">{{ comment.content }}</p>
+      <!-- 富文本评论走服务端净化后的 HTML（保留贴图/代码块/格式）；纯文本老评论走 SmileyText -->
+      <!-- eslint-disable vue/no-v-html -- contentHtml is sanitized by the server before rendering. -->
+      <div
+        v-if="comment.contentHtml"
+        data-testid="comment-rich-content"
+        class="comment-rich mt-1 text-sm text-slate-700 dark:text-slate-200"
+        v-html="comment.contentHtml"
+      />
+      <!-- eslint-enable vue/no-v-html -->
+      <p v-else class="mt-1 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="comment.content" :mentions="comment.mentions" /></p>
       <div class="mt-2 flex items-center gap-4 text-xs">
         <span class="text-slate-400">{{ comment.postedAt }}</span>
         <button
@@ -82,26 +162,98 @@ function avatarUrl(raw: string | null | undefined): string {
         >
           {{ replyingToId === comment.id ? t(`${prefix}.comments.cancelReply`) : t(`${prefix}.comments.reply`) }}
         </button>
+        <button
+          v-if="acceptable && !comment.accepted"
+          type="button"
+          data-testid="comment-accept-button"
+          class="text-emerald-600 transition hover:text-emerald-700"
+          @click="emit('accept', comment)"
+        >
+          {{ t(`${prefix}.commentItem.accept`) }}
+        </button>
+        <!-- 精彩回复只有版主/管理员能标；楼中楼不参与（老站的精彩也只挑主楼） -->
+        <button
+          v-if="moderating && comment.floorNo != null"
+          type="button"
+          data-testid="comment-highlight-button"
+          :class="['transition', comment.highlighted ? 'text-amber-600 hover:text-amber-700' : 'text-slate-400 hover:text-amber-600']"
+          @click="emit('highlight', comment)"
+        >
+          {{ comment.highlighted ? t(`${prefix}.commentItem.unhighlight`) : t(`${prefix}.commentItem.highlight`) }}
+        </button>
+        <button
+          v-if="canDelete(comment)"
+          type="button"
+          data-testid="comment-delete-button"
+          class="text-slate-400 transition hover:text-red-500"
+          @click="emit('delete', comment)"
+        >
+          {{ t('forum.topic.replyDelete') }}
+        </button>
+        <button
+          v-else-if="reportable && !isMine(comment)"
+          type="button"
+          data-testid="comment-report-button"
+          class="text-slate-400 transition hover:text-orange-500"
+          @click="emit('report', comment)"
+        >
+          {{ t('report.action') }}
+        </button>
       </div>
 
-      <div v-if="replyingToId === comment.id" class="mt-2 flex gap-2">
+      <!-- 回复框与主评论框同构：输入在上，表情/@ 与提交同处下方工具条 -->
+      <div
+        v-if="replyingToId === comment.id"
+        data-testid="comment-reply-composer"
+        class="mt-2 rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-700 dark:bg-slate-950"
+      >
+        <!-- 多行模式下 Enter 是换行，发送走 Ctrl/⌘+Enter；单行模式保持 Enter 直接发送 -->
+        <textarea
+          v-if="multiline"
+          ref="replyTextareaRef"
+          v-model="replyDraftModel"
+          data-testid="comment-reply-input"
+          rows="1"
+          :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
+          class="w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-xs leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-100"
+          @keydown.enter.ctrl.exact.prevent="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+          @keydown.enter.meta.exact.prevent="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+        />
         <input
+          v-else
           v-model="replyDraftModel"
           data-testid="comment-reply-input"
           type="text"
           :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
-          class="min-w-0 flex-1 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none ring-1 ring-transparent focus:ring-blue-200 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-800"
+          class="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-100"
           @keyup.enter="comment.userId && emit('reply-submit', comment.id, comment.userId)"
         >
-        <button
-          type="button"
-          data-testid="comment-reply-submit"
-          :disabled="!replyDraft.trim()"
-          class="rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
-          @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
-        >
-          {{ t(`${prefix}.comments.submit`) }}
-        </button>
+        <div class="flex items-center gap-1 px-2 pb-1.5">
+          <SmileyPicker @select="replyDraftModel += $event" />
+          <div v-if="mentionable" class="relative">
+            <button
+              type="button"
+              data-testid="comment-reply-mention"
+              :title="t('creator.editor.richText.mention')"
+              :aria-label="t('creator.editor.richText.mention')"
+              :aria-expanded="mentionPickerOpen"
+              class="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+              @click="mentionPickerOpen = !mentionPickerOpen"
+            >
+              <UIcon name="i-lucide-at-sign" class="size-4" />
+            </button>
+            <MentionPicker :open="mentionPickerOpen" @select="pickMention" @close="mentionPickerOpen = false" />
+          </div>
+          <button
+            type="button"
+            data-testid="comment-reply-submit"
+            :disabled="!replyDraft.trim()"
+            class="ml-auto h-7 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+            @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+          >
+            {{ t(`${prefix}.comments.submit`) }}
+          </button>
+        </div>
       </div>
 
       <div v-if="comment.children?.length" class="mt-3 space-y-3 border-l-2 border-slate-100 pl-3 dark:border-slate-800">
@@ -126,29 +278,111 @@ function avatarUrl(raw: string | null | undefined): string {
                 <button type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.replyToUserId && emit('view-user', child.replyToUserId)">{{ child.replyToUser }}</button>
               </template>
             </div>
-            <p class="mt-0.5 text-sm text-slate-700 dark:text-slate-200">{{ child.content }}</p>
+            <!-- eslint-disable vue/no-v-html -- contentHtml is sanitized by the server before rendering. -->
+            <div
+              v-if="child.contentHtml"
+              class="comment-rich mt-0.5 text-sm text-slate-700 dark:text-slate-200"
+              v-html="child.contentHtml"
+            />
+            <!-- eslint-enable vue/no-v-html -->
+            <p v-else class="mt-0.5 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="child.content" :mentions="child.mentions" /></p>
             <div class="mt-1 flex items-center gap-3 text-xs">
               <span class="text-slate-400">{{ child.postedAt }}</span>
               <button type="button" :disabled="likingSet.has(child.id)" :class="['inline-flex items-center gap-1 transition disabled:opacity-60', child.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']" @click="emit('like', child)">
                 <UIcon name="i-lucide-thumbs-up" class="size-3" />
                 <span>{{ child.likes || t(`${prefix}.comments.like`) }}</span>
               </button>
+              <button
+                v-if="canDelete(child)"
+                type="button"
+                class="text-slate-400 transition hover:text-red-500"
+                @click="emit('delete', child)"
+              >
+                {{ t('forum.topic.replyDelete') }}
+              </button>
+              <button
+                v-else-if="reportable && !isMine(child)"
+                type="button"
+                class="text-slate-400 transition hover:text-orange-500"
+                @click="emit('report', child)"
+              >
+                {{ t('report.action') }}
+              </button>
             </div>
           </div>
         </article>
+
+        <!-- 楼中楼首屏只带前几条，剩下的按需拉：200 层的楼不该把整页响应撑爆 -->
+        <button
+          v-if="hiddenChildCount > 0"
+          type="button"
+          data-testid="comment-expand-children"
+          :disabled="expandingChildren"
+          class="inline-flex items-center gap-1 text-xs text-blue-600 transition hover:text-blue-700 disabled:opacity-60 dark:text-blue-400"
+          @click="emit('expand-children', comment)"
+        >
+          <UIcon
+            :name="expandingChildren ? 'i-lucide-loader-2' : 'i-lucide-chevron-down'"
+            :class="['size-3.5', expandingChildren && 'animate-spin']"
+          />
+          {{ t(`${prefix}.commentItem.expandChildren`, { count: hiddenChildCount }) }}
+        </button>
       </div>
     </div>
   </article>
 </template>
 
 <style scoped>
+/* 回复输入要透出编辑框容器的底色；main.css 的 :where(input,…) 未分层，
+   Tailwind 的 bg-transparent 抢不过它（详见 CommentPanel 里的同款说明）。 */
+[data-testid="comment-reply-input"] {
+  background-color: transparent;
+}
+
+/* 焦点环同样画在外层，避免容器边框 + input 自带 outline 的双层选框
+   （详见 CommentPanel 里的同款说明）。 */
+[data-testid="comment-reply-input"]:focus-visible {
+  outline: none;
+}
+
+[data-testid="comment-reply-composer"]:focus-within {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -1px;
+}
+
+/* 富文本回复的紧凑排版：段落间距收紧、图片限宽（后端 Jsoup 白名单已保证标签安全） */
+.comment-rich :deep(p) {
+  margin: 0.25rem 0;
+}
+.comment-rich :deep(img) {
+  max-width: min(100%, 20rem);
+  border-radius: 0.5rem;
+  margin: 0.375rem 0;
+}
+.comment-rich :deep(a) {
+  color: rgb(37 99 235);
+  text-decoration: underline;
+}
+/* @ 提及做成胶囊，与帖子正文（ArticleRichText）保持同一视觉 */
+.comment-rich :deep(a.rich-text-mention) {
+  padding: 0.05em 0.4em;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  text-decoration: none;
+  font-weight: 500;
+}
+.comment-rich :deep(a.rich-text-mention:hover) {
+  filter: brightness(0.96);
+}
+
 .comment-target-highlight {
   animation: comment-target-flash 1.8s ease-out 2;
 }
 
 @keyframes comment-target-flash {
-  0%, 100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
-  35% { background-color: rgb(219 234 254 / 0.9); box-shadow: 0 0 0 4px rgb(59 130 246 / 0.22); }
+  0%, 100% { background-color: transparent; }
+  35% { background-color: rgb(219 234 254 / 0.9); }
 }
 
 :global(.dark) .comment-target-highlight {
@@ -156,20 +390,18 @@ function avatarUrl(raw: string | null | undefined): string {
 }
 
 @keyframes comment-target-flash-dark {
-  0%, 100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
-  35% { background-color: rgb(30 58 138 / 0.42); box-shadow: 0 0 0 4px rgb(96 165 250 / 0.28); }
+  0%, 100% { background-color: transparent; }
+  35% { background-color: rgb(30 58 138 / 0.42); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .comment-target-highlight {
     animation-duration: 0.01ms;
     background-color: rgb(219 234 254 / 0.9);
-    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.28);
   }
 
   :global(.dark) .comment-target-highlight {
     background-color: rgb(30 58 138 / 0.42);
-    box-shadow: 0 0 0 3px rgb(96 165 250 / 0.3);
   }
 }
 </style>

@@ -29,10 +29,12 @@ function go(page: number) {
 }
 </script>
 
+<!-- Material Web buttons expose native named icon slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div
     v-if="totalPages > 0"
-    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-white px-4 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2.5 text-sm text-[var(--md-sys-color-on-surface-variant)]"
   >
     <div>
       {{ t('admin.common.pageInfo', {
@@ -42,24 +44,14 @@ function go(page: number) {
       }) }}
     </div>
     <div class="flex items-center gap-2">
-      <button
-        type="button"
-        class="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        :disabled="!canPrev"
-        @click="go(modelValue - 1)"
-      >
-        <UIcon name="i-lucide-chevron-left" class="size-3.5" />
+      <md-outlined-button :disabled="!canPrev" @click="go(modelValue - 1)">
+        <UIcon slot="icon" name="i-lucide-chevron-left" />
         {{ t('admin.common.prev') }}
-      </button>
-      <button
-        type="button"
-        class="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        :disabled="!canNext"
-        @click="go(modelValue + 1)"
-      >
+      </md-outlined-button>
+      <md-outlined-button trailing-icon :disabled="!canNext" @click="go(modelValue + 1)">
         {{ t('admin.common.next') }}
-        <UIcon name="i-lucide-chevron-right" class="size-3.5" />
-      </button>
+        <UIcon slot="icon" name="i-lucide-chevron-right" />
+      </md-outlined-button>
     </div>
   </div>
 </template>

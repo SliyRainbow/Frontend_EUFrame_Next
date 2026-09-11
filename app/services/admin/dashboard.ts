@@ -5,7 +5,7 @@
  *   GET /api/admin/dashboard/stats -> Result<DashboardStats>
  *     { totalUsers, totalContents, pendingReviews }
  *
- * 鉴权：HttpOnly cookie + 后端 @PreAuthorize ADMIN/SUPER_ADMIN。
+ * 鉴权：HttpOnly cookie + 后端 ADMIN/EDITOR 分级授权。
  * 失败一律抛 ApiError，由调用方 / 全局错误钩子兜底。
  */
 import { buildOptions, getDefaultFetcher, unwrap } from '../http'
@@ -15,6 +15,10 @@ export interface AdminDashboardStats {
   totalUsers: number
   totalContents: number
   pendingReviews: number
+  publishedContents: number
+  rejectedContents: number
+  draftContents: number
+  archivedContents: number
 }
 
 export async function fetchAdminDashboardStats(

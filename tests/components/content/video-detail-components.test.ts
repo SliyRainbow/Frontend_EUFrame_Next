@@ -51,9 +51,8 @@ describe('video detail visual density', () => {
   it('gives the player and interaction bar stronger content-page weight', () => {
     const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
 
-    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toEqual(
-      expect.arrayContaining(['rounded-[var(--md-sys-shape-extra-large)]', 'shadow-lg'])
-    )
+    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).toContain('rounded-[var(--md-sys-shape-extra-large)]')
+    expect(wrapper.get('[data-testid="video-player-panel"]').classes()).not.toContain('shadow-lg')
     // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
     expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')
@@ -323,6 +322,30 @@ describe('video detail visual density', () => {
     expect(wrapper.get('[data-action-key="favorite"] [name]').attributes('name')).toBe('i-mdi-star')
   })
 
+  it('drops filled like and favorite icon copies when toggles are deactivated', async () => {
+    const wrapper = mount(ArticleActionRail, {
+      attachTo: document.body,
+      global,
+      props: { actions, activeKeys: ['like', 'favorite'] }
+    })
+
+    await wrapper.setProps({ activeKeys: [] })
+
+    const falling = Array.from(document.body.querySelectorAll<HTMLElement>('[data-testid="article-action-falling-icon"]'))
+    expect(falling).toHaveLength(2)
+    expect(falling.map(icon => icon.dataset.actionKey)).toEqual(expect.arrayContaining(['like', 'favorite']))
+    for (const icon of falling) {
+      expect(Number.isFinite(Number(icon.dataset.forceX))).toBe(true)
+      expect(Number.isFinite(Number(icon.dataset.forceY))).toBe(true)
+    }
+    const byAction = new Map(falling.map(icon => [icon.dataset.actionKey, icon]))
+    expect(byAction.get('like')?.querySelector('[name]')?.getAttribute('name')).toBe('i-mdi-thumb-up')
+    expect(byAction.get('favorite')?.querySelector('[name]')?.getAttribute('name')).toBe('i-mdi-star')
+
+    wrapper.unmount()
+    expect(document.body.querySelectorAll('[data-testid="article-action-falling-icon"]')).toHaveLength(0)
+  })
+
   it('does not emit disabled or busy actions and exposes toggle aria state', async () => {
     const wrapper = mount(ArticleActionRail, {
       global,
@@ -350,11 +373,11 @@ describe('video detail visual density', () => {
     const wrapper = mount(AuthorCompactBar, { global, props: { author } })
 
     expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toEqual(
-      expect.arrayContaining(['lg:hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4'])
+      expect.arrayContaining(['lg:hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-3', 'sm:p-4'])
     )
     expect(wrapper.find('[data-testid="author-cover-image"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="author-compact-avatar"]').classes()).toContain('size-12')
-    expect(wrapper.get('[data-testid="author-compact-follow"]').classes()).toEqual(expect.arrayContaining(['h-9', 'px-4']))
+    expect(wrapper.get('[data-testid="author-compact-avatar"]').classes()).toContain('size-11')
+    expect(wrapper.get('[data-testid="author-compact-follow"]').classes()).toEqual(expect.arrayContaining(['h-8.5', 'px-4']))
     expect(wrapper.text()).toContain('Exist')
     expect(wrapper.text()).toContain('关注')
   })
@@ -494,7 +517,7 @@ describe('video detail avatar normalization', () => {
       }
     })
     expect(rejected.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
-    expect(rejected.get('[data-testid="comment-avatar-fallback"]').exists()).toBe(true)
+    expect(rejected.get('[data-testid="comment-avatar-fallback"]')).toBeTruthy()
   })
 })
 
@@ -533,7 +556,9 @@ describe('video detail media fallbacks', () => {
     // 而是显示 video-player-skeleton（动效灰底），效果上等同——这里只断言原 poster 不在场即可。
     expect(player.find('[data-testid="video-player-skeleton"]').exists()).toBe(true)
     expect(author.find('[data-testid="author-cover-image"]').exists()).toBe(false)
-    expect(author.get('[data-testid="author-cover-fallback"]').classes()).toContain('bg-slate-100')
+    expect(author.get('[data-testid="author-cover-fallback"]').classes()).toEqual(
+      expect.arrayContaining(['bg-slate-100', 'dark:bg-slate-900'])
+    )
     expect(author.find('[data-testid="author-avatar-image"]').exists()).toBe(false)
     // 头像 fallback 在 cover 渐变带之上，沿用 ring + bg-white 的"圆头像"语义，不再是灰底；
     // 断言改成校验它存在且带了 ring，避免与封面 fallback 的灰底混淆。

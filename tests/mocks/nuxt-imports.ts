@@ -1,4 +1,4 @@
-import { reactive, ref, unref } from 'vue'
+import { reactive, ref } from 'vue'
 import { vi } from 'vitest'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
@@ -91,6 +91,9 @@ export function useRoute() {
 export function useRouter() {
   return routerState
 }
+
+/** Nuxt navigateTo 桩：只记录调用，用例通过 navigateTo.mock.calls 断言跳转目标。 */
+export const navigateTo = vi.fn(async (_to: unknown, _options?: { replace?: boolean }) => undefined as unknown)
 
 /**
  * Nuxt useNuxtApp 桩件：仅提供 $i18n / runWithContext 这两个被业务代码消费的字段。
@@ -197,7 +200,7 @@ export function useAsyncData<T>(
   fetcher: (nuxtApp: ReturnType<typeof useNuxtApp>, context: { signal: AbortSignal }) => Promise<T>,
   options: AsyncDataOptions<T> = {}
 ) {
-  const resolvedKey = unref(key)
+  const resolvedKey = typeof key === 'string' ? key : key.value
   let dataRef = asyncDataStore.get(resolvedKey) as ReturnType<typeof ref<T>> | undefined
   if (!dataRef) {
     const initial = options.default ? options.default() : (undefined as unknown as T)
@@ -343,6 +346,7 @@ export function resetNuxtImportMocks() {
   routeState.query = {}
   routerState.push.mockReset()
   routerState.replace.mockReset()
+  navigateTo.mockClear()
   resetToastMocks()
   // 清 useAsyncData 的快照表与 payload / static：每个测试从冷启动开始，
   // 不带上一个用例残留的 SWR 缓存。与 stateStore 不同——SWR 数据是按 key 独立的请求结果，

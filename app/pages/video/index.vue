@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
-import { useI18n, useRuntimeConfig } from '#imports'
+import { useI18n, useRoute, useRuntimeConfig } from '#imports'
 import CardList from '../../components/content/common/CardList.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import VideoCard from '../../components/content/cards/VideoCard.vue'
 import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
 import VideoHeroSkeleton from '../../components/content/skeletons/VideoHeroSkeleton.vue'
 import InfiniteScrollSentinel from '../../components/content/common/InfiniteScrollSentinel.vue'
+import ContentCategoryHeader from '../../components/content/common/ContentCategoryHeader.vue'
+import HorizontalShelf from '../../components/content/common/HorizontalShelf.vue'
 import { useContentFeed } from '../../composables/content/useContentFeed'
+import { useContentCategory } from '../../composables/content/useContentCategory'
 import { useFeedRevalidation } from '../../composables/content/useFeedRevalidation'
 import { useSeo } from '../../composables/ui/useSeo'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { mapContentToVideoCard } from '../../features/content/presentation/content-feed-mappers'
 import type { VideoCardData } from '../../types/content'
 
@@ -22,18 +26,58 @@ function isSkeletonItem(item: ListItem): item is FeedSkeletonItem {
 
 const { t } = useI18n()
 const config = useRuntimeConfig()
-const feed = useContentFeed({
-  type: 'video',
-  sort: 'latest',
+const route = useRoute()
+
+function categoryFromQuery(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined
+}
+
+// reactive：改 options.category 会改 useContentFeed 的指纹，从而切换到该分类的独立数据槽。
+const feedOptions = reactive({
+  type: 'video' as const,
+  sort: 'latest' as const,
   size: 20,
   apiBase: config.public.apiBase,
   // 跨路由共享：从详情页返回时直接命中缓存的 items / cursor，不再触发骨架。
-  cacheKey: 'video-feed:latest'
+  cacheKey: 'video-feed:latest',
+  category: categoryFromQuery(route.query.category)
 })
+const feed = useContentFeed(feedOptions)
 useFeedRevalidation(feed)
 
+// 子分类导航已上移到全局侧栏（?category=key）；本页只负责按 query 过滤。
+const activeCategory = computed(() => (typeof route.query.category === 'string' ? route.query.category : ''))
+// 解析当前子分类，供页头面包屑/标题与分类态 SEO 使用（复用侧栏已缓存的分类目录）。
+const { name: categoryName, description: categoryDescription, section } = useContentCategory('VIDEO', activeCategory)
+
+// 分类态的「本分类热门」货架：独立数据槽（sort=popular + 同一 category），
+// immediate=false——非分类态不请求，进入/直达分类页时才补拉。
+const popularOptions = reactive({
+  type: 'video' as const,
+  sort: 'popular' as const,
+  size: 12,
+  apiBase: config.public.apiBase,
+  cacheKey: 'video-feed:popular',
+  category: categoryFromQuery(route.query.category),
+  immediate: false
+})
+const popularFeed = useContentFeed(popularOptions)
+useFeedRevalidation(popularFeed, { active: () => Boolean(activeCategory.value) })
+
+watch(() => route.query.category, (value) => {
+  const category = categoryFromQuery(value)
+  if (feedOptions.category === category) return
+  feedOptions.category = category
+  popularOptions.category = category
+  // 指纹变化只创建空数据槽，需显式加载新分类的首屏。
+  void feed.ensureLoaded()
+  if (category) void popularFeed.ensureLoaded()
+})
+
 useSeo({
-  title: () => t('seo.video.index.title'),
+  title: () => categoryName.value
+    ? t('taxonomy.seoTitle', { name: categoryName.value, section: t(section.labelKey) })
+    : t('seo.video.index.title'),
   description: () => t('seo.video.index.description')
 })
 const activeHeroIndex = ref(0)
@@ -43,6 +87,11 @@ const heroSideGridEntering = ref(false)
 let heroSideGridTargets: HTMLElement[] = []
 let heroSideGridRevealed = false
 const items = computed(() => feed.items.value.map(mapContentToVideoCard))
+const popularItems = computed(() => popularFeed.items.value.map(mapContentToVideoCard))
+// 热门货架只在分类态展示；加载失败或不足一排（<4）时整条隐藏，避免稀疏分类反而更显空。
+const showPopularShelf = computed(() => Boolean(activeCategory.value)
+  && !popularFeed.error.value
+  && (!popularFeed.loaded.value || popularItems.value.length >= 4))
 
 const listItems = computed<ListItem[]>(() => {
   const real: ListItem[] = items.value
@@ -136,6 +185,9 @@ watch(() => heroItems.value.length, () => {
 onMounted(() => {
   startHeroAutoplay()
   void revealHeroSideGrid()
+  // 直达/刷新分类落地页时主 feed 由 useAsyncData 自动初始化；
+  // 热门货架是 immediate=false，这里补一次首屏加载。
+  if (activeCategory.value) void popularFeed.ensureLoaded()
 })
 
 onBeforeUnmount(() => {
@@ -149,13 +201,43 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <h1 class="sr-only">{{ t('pages.video.title') }}</h1>
+    <ContentCategoryHeader
+      v-if="activeCategory"
+      :back-to="section.path"
+      :back-label="t(section.labelKey)"
+      :name="categoryName"
+      :description="categoryDescription"
+    />
+    <h1 v-if="!activeCategory" class="sr-only">{{ t('pages.video.title') }}</h1>
 
-    <section v-if="showContent" data-testid="video-hero" class="mt-3 grid gap-3 lg:grid-cols-[1.15fr_1.85fr]">
+    <!-- 分类态「本分类热门」横向货架：前三名带排名徽章，与下方最新网格形成 热门/最新 分层；
+         加载失败或不足一排时由 showPopularShelf 整条隐藏 -->
+    <HorizontalShelf
+      v-if="showPopularShelf"
+      data-testid="video-category-popular-shelf"
+      class="mt-4"
+      :title="t('taxonomy.popularInCategory')"
+      :loading="!popularFeed.loaded.value && !popularItems.length"
+    >
+      <template #skeleton>
+        <div class="flex gap-4 overflow-hidden" data-testid="video-category-popular-skeleton">
+          <div v-for="index in 6" :key="index" class="w-56 shrink-0 sm:w-64 xl:w-72">
+            <div class="ef-shimmer aspect-video rounded-xl" />
+            <div class="ef-shimmer mt-2 h-4 rounded" />
+            <div class="ef-shimmer mt-2 h-3 w-2/3 rounded" />
+          </div>
+        </div>
+      </template>
+      <div v-for="(item, index) in popularItems" :key="item.id" class="w-56 shrink-0 sm:w-64 xl:w-72">
+        <VideoCard :data="item" :rank="index < 3 ? index + 1 : 0" />
+      </div>
+    </HorizontalShelf>
+
+    <section v-if="showContent && !activeCategory" data-testid="video-hero" class="mt-3 grid gap-3 lg:grid-cols-[1.15fr_1.85fr]">
       <div
         v-if="activeHero"
         data-testid="video-hero-carousel"
-        class="group relative aspect-video min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
+        class="group relative aspect-video min-h-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
         @mouseenter="stopHeroAutoplay"
         @mouseleave="startHeroAutoplay"
       >
@@ -163,7 +245,7 @@ onBeforeUnmount(() => {
           v-if="activeHero.coverUrl"
           data-testid="video-hero-cover"
           class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
-          :src="activeHero.coverUrl"
+          :src="safeImageUrl(activeHero.coverUrl)"
           :alt="activeHero.title"
         >
         <div
@@ -207,15 +289,17 @@ onBeforeUnmount(() => {
     <!-- 骨架占位：首屏未拉到数据时显示 Hero + 卡片网格的整套骨架，
          避免 Hero 凭空冒出来造成版面抖动 -->
     <template v-if="showSkeleton">
-      <VideoHeroSkeleton />
+      <!-- 分类筛选态隐藏精选 hero，骨架也随之只保留网格，避免切换分类时 hero 骨架闪烁 -->
+      <VideoHeroSkeleton v-if="!activeCategory" />
       <section data-testid="video-list-skeleton" class="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <VideoCardSkeleton v-for="i in 12" :key="i" />
       </section>
     </template>
 
-    <EmptyState v-else-if="showEmpty" />
+    <EmptyState v-else-if="showEmpty" :message="activeCategory ? t('taxonomy.emptyInCategory') : undefined" />
 
-    <section v-if="showContent" class="mt-4">
+    <section v-if="showContent" :class="activeCategory ? 'mt-8' : 'mt-4'">
+      <h2 v-if="activeCategory" class="mb-4 text-xl font-bold text-slate-950">{{ t('taxonomy.latestInCategory') }}</h2>
       <CardList :items="listItems" variant="grid" animated grid-gap-class="gap-5">
         <template #default="{ item }">
           <VideoCardSkeleton v-if="isSkeletonItem(item)" />

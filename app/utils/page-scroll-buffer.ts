@@ -10,12 +10,13 @@
  *   page:finish 不是正确的时机：Nuxt 的 Suspense 在 out-in 下并不会等旧组件卸载才 resolve，
  *   page:finish 实际可能在旧组件还在 leave-active 时就触发了。
  *
- *   onBeforeEnter 是 Vue Transition 给的精确时机：旧组件已彻底 unmount，新组件挂载完成，
- *   且页面尚未交给用户继续交互。
+ *   onEnter 才是精确时机：旧组件已彻底 unmount，新页面元素已经插进 main（Vue 的 beforeEnter
+ *   在 hostInsert 之前，那时容器还是空的，正数 scrollTop 会被浏览器夹回 0），而 GSAP 淡入
+ *   尚未开始，位置调整不会被用户看到。
  *
  * 流程：
  *   1) scrollBehavior 收到目标位置时，写到 buffer 并 return false（跳过 vue-router 默认滚动）
- *   2) onBeforeEnter 读 buffer，把目标 scrollTop 应用到 main，并启动 ResizeObserver 校准
+ *   2) onEnter 读 buffer，把目标 scrollTop 应用到 main，并启动 ResizeObserver 校准
  *
  * SSR 安全：buffer 只在客户端读写。SSR 阶段不会调到 onBeforeEnter；scrollBehavior 也不会
  * 在 SSR 阶段被 vue-router 调用。
@@ -26,6 +27,8 @@ export interface PendingScroll {
   top: number | null
   /** 是否需要在 DOM 高度异步撑开期间持续追校（列表瀑布流返回的关键场景）。 */
   calibrate: boolean
+  /** 目标路由的 layout；恢复只能在这个 layout 自己的滚动壳内消费。 */
+  layout: string | false
 }
 
 let buffer: PendingScroll | null = null
@@ -38,4 +41,8 @@ export function takePendingScroll(): PendingScroll | null {
   const v = buffer
   buffer = null
   return v
+}
+
+export function peekPendingScroll(): PendingScroll | null {
+  return buffer
 }

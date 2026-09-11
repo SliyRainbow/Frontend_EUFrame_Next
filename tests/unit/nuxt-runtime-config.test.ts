@@ -3,7 +3,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       i18n?: {
         restructureDir?: string
         vueI18n?: string
@@ -15,26 +15,29 @@ describe('nuxt runtime configuration', () => {
     expect(nuxtConfig.i18n?.vueI18n).toBe('i18n.config.ts')
   })
 
-  it('keeps SPA route feedback lightweight while preserving the scroll hook', async () => {
+  it('coordinates page and layout transitions without stacking full-height shells', async () => {
+    vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
+    const { default: config } = await import('../../nuxt.config')
+    const nuxtConfig = config as unknown as {
+      app?: { layoutTransition?: { name?: string; mode?: string } }
+    }
     const { readFile } = await import('node:fs/promises')
     const { resolve } = await import('node:path')
     const source = await readFile(resolve(process.cwd(), 'app/app.vue'), 'utf8')
     const css = await readFile(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8')
 
-    expect(source).toContain("name: 'page'")
-    expect(source).toContain("mode: 'out-in' as const")
-    expect(source).toContain('onBeforeLeave: preparePageLeave')
-    expect(source).toContain('onLeave: animatePageLeave')
-    expect(source).toContain('onBeforeEnter: preparePageEnter')
-    expect(source).toContain('onEnter: animatePageEnter')
-    expect(source).toContain("ease: 'power2.inOut'")
-    expect(source).toContain('y: -5')
-    expect(source).toContain('y: 5')
+    expect(nuxtConfig.app?.layoutTransition).toEqual({ name: 'layout', mode: 'out-in' })
+    expect(source).toContain('isCrossLayoutNavigation(to, from)')
+    expect(source).toContain('crossingLayout.value ? false : sameLayoutPageTransition')
+    expect(source).toContain('createSameLayoutPageTransition')
+    expect(source).toContain('applyPendingLayoutScroll(scope ?? document, route.hash)')
     expect(source).toContain('<NuxtLoadingIndicator')
     expect(source).toContain('<NuxtPage :transition="pageTransition" />')
-    expect(css).toContain('.page-enter-active')
-    expect(css).toContain('.page-leave-active')
-    expect(css).toContain('transition: none')
+    expect(css).toContain('.layout-leave-active')
+    expect(css).toMatch(/\.layout-leave-active \{\s*transition: none;/)
+    expect(css).toMatch(/\.layout-enter-active[\s\S]*?200ms/)
+    expect(css).toContain('translateY(4px)')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.layout-enter-active/)
   })
 
   it('does not block client hydration on root-level asynchronous settings loading', async () => {
@@ -50,11 +53,17 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       runtimeConfig?: {
         public?: {
           apiBase?: string
           siteUrl?: string
+          uploadOrigins?: string[]
+        }
+      }
+      security?: {
+        headers?: {
+          contentSecurityPolicy?: Record<string, string[]>
         }
       }
       routeRules?: Record<string, { proxy?: string }>
@@ -66,10 +75,13 @@ describe('nuxt runtime configuration', () => {
     expect(nuxtConfig.runtimeConfig?.public?.siteUrl).toBe(
       process.env.NUXT_PUBLIC_SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://eqmemory.cn' : 'http://localhost:3000')
     )
+    expect(nuxtConfig.runtimeConfig?.public?.uploadOrigins).toEqual([])
+    expect(nuxtConfig.security?.headers?.contentSecurityPolicy?.['connect-src']).not.toContain('https:')
     // routeRules 是按业务前缀的白名单（不能用 /api/** 一刀切，
     // 否则 @nuxt/ui 的 /api/_nuxt_icon 会被误送到后端 → 500）。
-    expect(nuxtConfig.routeRules?.['/api/auth/**']?.proxy).toMatch(/localhost:8080.*\/api\/auth/)
-    expect(nuxtConfig.routeRules?.['/api/users/**']?.proxy).toMatch(/localhost:8080.*\/api\/users/)
+    const expectedApiProxyTarget = (process.env.NUXT_API_PROXY_TARGET?.trim() || 'http://localhost:8080').replace(/\/$/, '')
+    expect(nuxtConfig.routeRules?.['/api/auth/**']?.proxy).toBe(`${expectedApiProxyTarget}/api/auth/**`)
+    expect(nuxtConfig.routeRules?.['/api/users/**']?.proxy).toBe(`${expectedApiProxyTarget}/api/users/**`)
     // 反例：/api/** 不应当存在（一刀切的代理被有意去掉了）
     expect(nuxtConfig.routeRules?.['/api/**']).toBeUndefined()
   })
@@ -78,7 +90,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
-    const nuxtConfig = config as {
+    const nuxtConfig = config as unknown as {
       modules?: string[]
       security?: {
         nonce?: boolean

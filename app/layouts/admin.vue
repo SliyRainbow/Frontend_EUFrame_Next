@@ -10,17 +10,39 @@
  * 而不是在 layout 里全局注入；这是 Nuxt 官方推荐的"页面级元数据"模式，
  * 让守卫和页面声明在同一个文件、不需要再翻 layout 才能搞清访问条件。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import AppShell from '../components/layout/AppShell.vue'
-import { navigationGroupsForAdmin } from '../config/admin-navigation'
+import { ADMIN_REPORTS_BADGE_KEY, navigationGroupsForAdmin } from '../config/admin-navigation'
 import { useAuthSession } from '../composables/auth/useAuthSession'
+import { useAdminReportBadge } from '../composables/admin/useAdminReportBadge'
 
-const { isSuperAdmin } = useAuthSession()
-const visibleNavigationGroups = computed(() => navigationGroupsForAdmin(isSuperAdmin.value))
+const { isAdministrator } = useAuthSession()
+const visibleNavigationGroups = computed(() => navigationGroupsForAdmin(isAdministrator.value))
+
+// 举报待处置数只在管理端取；公开端 layout 不碰 admin 接口。
+const reportBadge = useAdminReportBadge()
+const navigationBadges = computed(() => ({ [ADMIN_REPORTS_BADGE_KEY]: reportBadge.openTotal.value }))
+
+function refreshOnFocus() {
+  void reportBadge.refreshIfStale()
+}
+
+onMounted(() => {
+  void reportBadge.ensureLoaded()
+  window.addEventListener('focus', refreshOnFocus)
+})
+
+onBeforeUnmount(() => window.removeEventListener('focus', refreshOnFocus))
 </script>
 
 <template>
-  <AppShell :navigation-groups="visibleNavigationGroups" brand-label-key="admin.brand" admin>
+  <AppShell
+    data-layout-scope="admin"
+    :navigation-groups="visibleNavigationGroups"
+    :navigation-badges="navigationBadges"
+    brand-label-key="admin.brand"
+    admin
+  >
     <slot />
   </AppShell>
 </template>

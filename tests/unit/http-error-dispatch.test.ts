@@ -94,6 +94,14 @@ describe('dispatchHttpError', () => {
     ])
   })
 
+  it('40331: leaves the content rating gate to the detail page', () => {
+    const { deps, calls, goToAuthPage, logout } = makeDeps(false)
+    dispatchHttpError(err(40331, 'content rating restricted'), deps)
+    expect(calls).toEqual([])
+    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(logout).not.toHaveBeenCalled()
+  })
+
   it('429: warning toast keeps backend message when present', () => {
     const { deps, calls } = makeDeps(true)
     dispatchHttpError(err(429, '操作过于频繁'), deps)

@@ -130,7 +130,7 @@ function viewProfile() {
           </button>
           <div
             v-if="bannerMenuOpen"
-            class="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-md border border-slate-100 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
+            class="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-md border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900"
             @mousedown.prevent
           >
             <button

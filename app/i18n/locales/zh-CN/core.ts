@@ -10,6 +10,16 @@ export default {
   },
   common: {
     menu: '更多操作',
+    smilies: {
+      picker: '表情',
+      preview: '[表情]'
+    },
+    // 评论/回复编辑框的通用工具按钮：论坛与各类作品评论区共用一套，不按内容类型分文案
+    commentEditor: {
+      attachImage: '插入图片',
+      removeImage: '移除这张图片',
+      insertCode: '插入代码块'
+    },
     close: '关闭',
     cancel: '取消',
     save: '保存',
@@ -152,5 +162,30 @@ export default {
       registered: '注册成功，欢迎加入',
       passwordResetSent: '重置邮件已发送，请查收'
     }
+  }
+,
+  /** 举报：作品/帖子/回复/评论/用户共用同一套文案。 */
+  report: {
+    action: '举报',
+    title: '举报',
+    reasonLabel: '举报原因',
+    reasons: {
+      SPAM: '垃圾广告',
+      ABUSE: '辱骂攻击',
+      ILLEGAL: '违法违规',
+      PORN: '色情低俗',
+      OTHER: '其他'
+    },
+    targets: {
+      ARTICLE: '作品',
+      TOPIC: '帖子',
+      REPLY: '回复',
+      COMMENT: '评论',
+      USER: '用户'
+    },
+    detailPlaceholder: '补充说明（选填，最多 500 字）',
+    submit: '提交举报',
+    cancel: '取消',
+    success: '举报已提交，感谢反馈'
   }
 }

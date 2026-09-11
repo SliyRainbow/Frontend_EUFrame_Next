@@ -21,7 +21,7 @@ import {
   setArticleLike
 } from '../../features/content/api/article-actions'
 import { mapContentArticleToVideoDetail } from '../../features/content/presentation/content-video-detail'
-import { isArticleNotFoundError } from '../../features/content/api/article-detail'
+import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
 import { escapeDanmakuForRender } from '../../utils/sanitizeDanmaku'
 
 export function useVideoDetailPage() {
@@ -72,7 +72,7 @@ export function useVideoDetailPage() {
   const asyncDataKey = computed(() => `video-detail:${articleId.value}`)
   const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
     asyncDataKey,
-    async (_nuxtApp, context) => {
+      async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
       try {
         return await fetchPageBase(articleId.value, {
           apiBase: apiBase.value,
@@ -81,6 +81,9 @@ export function useVideoDetailPage() {
         })
       } catch (err) {
         if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: '视频资源不存在' })
+        // 分级受限要转成带 data.code 的 NuxtError：SSR 序列化只保留 statusCode/message/data，
+        // 原始 ApiError 的业务码过不了 hydration，客户端就渲染不出引导界面。
+        if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload('该内容受内容分级限制'))
         throw err
       }
     },
@@ -123,6 +126,7 @@ export function useVideoDetailPage() {
     })
   }
   const error = computed(() => clientError.value ?? initialError.value)
+  const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
   const pageMounted = ref(false)
   async function retryDetail() {
     if (initialError.value) await refreshInitialDetail()
@@ -258,8 +262,10 @@ export function useVideoDetailPage() {
     loadingMore: commentLoadingMore,
     likingIds: commentLikingIds,
     totalCount: commentTotalCount,
+    sort: commentSort,
     submit: handleCommentSubmit,
     loadMore: handleLoadMoreComments,
+    changeSort: handleCommentSortChange,
     toggleLike: handleCommentLike
   } = useArticleComments({
     articleId,
@@ -337,6 +343,7 @@ export function useVideoDetailPage() {
     handlePageAction,
     showErrorState,
     errorMessage,
+    isRatingRestricted,
     retryDetail,
     hasTitle,
     titleLikeCount,
@@ -366,9 +373,11 @@ export function useVideoDetailPage() {
     targetCommentId,
     commentLikingIds,
     commentsPending,
+    commentSort,
     handleCommentSubmit,
     handleCommentLike,
     handleLoadMoreComments,
+    handleCommentSortChange,
     handleViewUser,
     hasPromotion
   }

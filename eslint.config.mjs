@@ -3,6 +3,7 @@ import withNuxt from './.nuxt/eslint.config.mjs'
 export default withNuxt({
   ignores: [
     '.nuxt/**',
+    '.euframe-cache/**',
     '.output/**',
     'coverage/**',
     'public/**'

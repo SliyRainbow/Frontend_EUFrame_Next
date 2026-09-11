@@ -49,6 +49,68 @@ describe('useArticleComments', () => {
     expect(onSubmitSuccess).toHaveBeenCalledTimes(2)
   })
 
+  it('forwards picked @ mentions as ids so the backend can notify them', async () => {
+    const values = ref<ArticleCommentView[]>([])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const post = vi.fn().mockResolvedValue(comment('posted'))
+    const state = useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      services: { post }
+    })
+
+    await state.submit({ content: '@圣刃 在吗', mentions: [{ id: '42', label: '圣刃' }] })
+    // 正文里的 @ 还原成 span[data-mention]，ids 另外单独带一份给通知用
+    expect(post).toHaveBeenCalledWith('article-1', expect.objectContaining({
+      content: '<p><span data-mention="42">@圣刃</span> 在吗</p>',
+      mentionUserIds: ['42']
+    }), expect.anything())
+
+    // 没 @ 人时也要给出空数组，避免后端把 undefined 当成"沿用上一次"
+    await state.submit({ content: '普通评论' })
+    expect(post).toHaveBeenLastCalledWith('article-1', expect.objectContaining({
+      mentionUserIds: []
+    }), expect.anything())
+  })
+
+  it('submits code fences and attached images as rich content, matching the forum reply area', async () => {
+    const values = ref<ArticleCommentView[]>([])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const post = vi.fn().mockResolvedValue(comment('posted'))
+    const state = useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      services: { post }
+    })
+
+    await state.submit({ content: '看这段\n```js\nconst a = 1 < 2\n```', images: ['/api/uploads/a.png'] })
+    expect(post).toHaveBeenCalledWith('article-1', expect.objectContaining({
+      content: '<p>看这段</p><pre><code>const a = 1 &lt; 2</code></pre><p><img src="/api/uploads/a.png" alt=""></p>'
+    }), expect.anything())
+
+    // 只贴图不写字也要能发出去
+    await state.submit({ content: '  ', images: ['/api/uploads/b.png'] })
+    expect(post).toHaveBeenLastCalledWith('article-1', expect.objectContaining({
+      content: '<p><img src="/api/uploads/b.png" alt=""></p>'
+    }), expect.anything())
+
+    // 既没正文也没贴图时不发请求
+    await state.submit({ content: '   ' })
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
   it('optimistically likes nested comments, rolls back failures, and preserves unrelated roots', async () => {
     let rejectLike!: (error: Error) => void
     const untouched = comment('untouched')

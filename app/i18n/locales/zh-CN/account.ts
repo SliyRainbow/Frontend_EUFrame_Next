@@ -15,7 +15,8 @@ export default {
       profile: '资料设置',
       security: '账号安全',
       growth: '我的等级',
-      wallet: '我的资产'
+      wallet: '我的资产',
+      favorites: '帖子收藏'
     },
     hero: {
       uidLabel: 'UID: {uid}',

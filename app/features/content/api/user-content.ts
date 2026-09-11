@@ -19,19 +19,40 @@
  *   { id, content, createTime, articleId, articleTitle, articleType, articleCover? }
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import { mapSearchContentToFeedItem, type SearchContentItem } from '../../../services/search/search'
 import type { ContentFeedItem } from '../model/content-feed'
+import { normalizeId, type ApiId } from '../../../utils/id'
 
 export type UserContentItem = ContentFeedItem
 
 export interface UserCommentVO {
-  id: number
+  id: string
   content: string
   createTime: string
-  articleId: number
+  articleId: string
   articleTitle: string
   articleType: string
   articleCover?: string | null
+}
+
+type UserCommentApiDTO = Omit<UserCommentVO, 'id' | 'articleId' | 'articleCover'> & {
+  id: ApiId
+  articleId: ApiId
+  articleCover?: string | null
+}
+
+function mapUserComment(value: UserCommentApiDTO): UserCommentVO {
+  return {
+    ...value,
+    id: normalizeId(value.id, 'comment id'),
+    articleId: normalizeId(value.articleId, 'comment article id'),
+    articleCover: safeImageUrl(value.articleCover)
+  }
+}
+
+function mapCommentPage(page: SpringPage<UserCommentApiDTO>): SpringPage<UserCommentVO> {
+  return { ...page, content: (page.content ?? []).map(mapUserComment) }
 }
 
 export interface UserContentRequest {
@@ -56,7 +77,7 @@ function mapPage(page: SpringPage<SearchContentItem>): SpringPage<UserContentIte
 
 /** 用户发布的文章列表（作品 / 帖子共用，靠 type 区分） */
 export async function fetchUserArticles(
-  userId: number | string,
+  userId: ApiId,
   request: UserContentRequest = {},
   options: UserContentServiceOptions = {}
 ): Promise<SpringPage<UserContentItem>> {
@@ -66,7 +87,7 @@ export async function fetchUserArticles(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     fetcher<SpringPage<SearchContentItem>>(
-      `/api/content/authors/${encodeURIComponent(String(userId))}/articles`,
+      `/api/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page, size, type: request.type }
@@ -79,14 +100,14 @@ export async function fetchUserArticles(
 
 /** 用户收藏的文章列表 */
 export async function fetchUserFavorites(
-  userId: number | string,
+  userId: ApiId,
   request: UserContentRequest = {},
   options: UserContentServiceOptions = {}
 ): Promise<SpringPage<UserContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     fetcher<SpringPage<SearchContentItem>>(
-      `/api/collections/users/${encodeURIComponent(String(userId))}/articles`,
+      `/api/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }
@@ -99,19 +120,19 @@ export async function fetchUserFavorites(
 
 /** 用户发布的评论列表，每条带关联文章信息 */
 export async function fetchUserComments(
-  userId: number | string,
+  userId: ApiId,
   request: UserContentRequest = {},
   options: UserContentServiceOptions = {}
 ): Promise<SpringPage<UserCommentVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<UserCommentVO>>(
-      `/api/interaction/users/${encodeURIComponent(String(userId))}/comments`,
+    fetcher<SpringPage<UserCommentApiDTO>>(
+      `/api/interaction/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/comments`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }
       })
     ),
     '用户评论加载失败'
-  )
+  ).then(mapCommentPage)
 }

@@ -1,4 +1,4 @@
-export type RecommendableContentType = 'VIDEO' | 'MUSIC'
+export type RecommendableContentType = 'VIDEO' | 'MUSIC' | 'GALLERY'
 
 export interface ContentRecommendationItem {
   id: string

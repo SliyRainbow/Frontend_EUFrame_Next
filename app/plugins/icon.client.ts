@@ -1,9 +1,15 @@
-import { addCollection } from '@iconify/vue'
+import type { IconifyIcon, IconifyJSON } from '@iconify/types'
+import { icons as lucideIcons } from '@iconify-json/lucide'
+import { addCollection, getIcon } from '@iconify/vue'
+import { defineNuxtPlugin } from '#imports'
 import { mdiIcons } from '../utils/mdi-icons'
 
+// Both collections are bundled with the application. UIcon resolves icon data from
+// this registry directly, so rendering never falls through to the Iconify API.
+addCollection(lucideIcons)
 addCollection(mdiIcons)
 
-const aliases: Record<string, string> = {
+const legacyMdiAliases: Record<string, string> = {
   'alert-circle': 'alert-circle-outline',
   'alert-triangle': 'alert-outline',
   'align-vertical-justify-end': 'format-vertical-align-bottom',
@@ -103,9 +109,36 @@ const aliases: Record<string, string> = {
   'zoom-in': 'magnify-plus-outline'
 }
 
-export function resolveMdiIcon(name: string): string {
-  const requested = name.replace(/^i-(?:lucide|mdi)-/, '')
-  return `mdi:${aliases[requested] ?? requested}`
+function includesIcon(collection: IconifyJSON, name: string): boolean {
+  return Boolean(collection.icons[name] || collection.aliases?.[name])
+}
+
+function parseIconName(name: string): { prefix?: 'lucide' | 'mdi'; icon: string } {
+  const value = name.trim()
+  const colonName = /^(lucide|mdi):(.+)$/.exec(value)
+  if (colonName) return { prefix: colonName[1] as 'lucide' | 'mdi', icon: colonName[2]! }
+
+  const className = /^i-(lucide|mdi)-(.+)$/.exec(value)
+  if (className) return { prefix: className[1] as 'lucide' | 'mdi', icon: className[2]! }
+
+  return { icon: value.replace(/^i-/, '') }
+}
+
+export function resolveLocalIconName(name: string): string {
+  const { prefix, icon } = parseIconName(name)
+
+  if (prefix !== 'mdi' && includesIcon(lucideIcons, icon)) return `lucide:${icon}`
+  if (prefix === 'mdi' && includesIcon(mdiIcons, icon)) return `mdi:${icon}`
+
+  const legacyName = legacyMdiAliases[icon]
+  if (legacyName && includesIcon(mdiIcons, legacyName)) return `mdi:${legacyName}`
+  if (includesIcon(mdiIcons, icon)) return `mdi:${icon}`
+
+  return 'lucide:circle-help'
+}
+
+export function resolveLocalIcon(name: string): IconifyIcon {
+  return getIcon(resolveLocalIconName(name)) ?? getIcon('lucide:circle-help') as IconifyIcon
 }
 
 export default defineNuxtPlugin(() => {})

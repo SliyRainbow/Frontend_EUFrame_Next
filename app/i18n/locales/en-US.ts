@@ -5,6 +5,7 @@ import core from './en-US/core'
 import layout from './en-US/layout'
 import account from './en-US/account'
 import content from './en-US/content'
+import forum from './en-US/forum'
 import seo from './en-US/seo'
 import admin from './en-US/admin'
 
@@ -13,6 +14,7 @@ export default {
   ...layout,
   ...account,
   ...content,
+  ...forum,
   ...seo,
   ...admin
 }

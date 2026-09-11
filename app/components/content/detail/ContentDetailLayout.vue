@@ -4,24 +4,41 @@ withDefaults(defineProps<{
   mainTestId?: string
   sidebarTestId?: string
   sidebarClass?: string
+  /** 详情不可见时隐藏两侧工具栏，并把引导内容置于主区域中央。 */
+  focusMode?: boolean
 }>(), {
   mainTestId: undefined,
   sidebarTestId: undefined,
-  sidebarClass: ''
+  sidebarClass: '',
+  focusMode: false
 })
 </script>
 
 <template>
-  <div :data-testid="pageTestId" class="grid gap-6 pb-28 lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem] lg:pb-0">
-    <aside class="order-2 lg:order-1">
+  <div
+    :data-testid="pageTestId"
+    :class="[
+      'grid gap-6 pb-28 lg:pb-0',
+      focusMode ? 'grid-cols-1' : 'lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'
+    ]"
+  >
+    <aside v-if="!focusMode" class="order-2 lg:order-1">
       <slot name="actions" />
     </aside>
 
-    <main :data-testid="mainTestId" class="order-1 min-w-0 space-y-5 lg:order-2">
+    <main
+      :data-testid="mainTestId"
+      :class="[
+        'order-1 min-w-0 lg:order-2',
+        focusMode
+          ? 'flex min-h-[60vh] w-full items-center justify-center'
+          : 'space-y-5'
+      ]"
+    >
       <slot />
     </main>
 
-    <aside :data-testid="sidebarTestId" :class="['order-3 space-y-5 lg:pt-10', sidebarClass]">
+    <aside v-if="!focusMode" :data-testid="sidebarTestId" :class="['order-3 space-y-5 lg:pt-10', sidebarClass]">
       <slot name="sidebar" />
     </aside>
   </div>

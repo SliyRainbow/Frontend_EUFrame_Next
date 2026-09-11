@@ -38,10 +38,16 @@ describe('UserContentCard', () => {
     expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(false)
   })
 
-  it('routes game cards to the games channel instead of a video detail', () => {
+  it('routes game cards to their game detail', () => {
     const wrapper = mount(UserContentCard, { props: { content: content('GAME') }, global })
-    expect(wrapper.get('a').attributes('href')).toBe('/games')
+    expect(wrapper.get('a').attributes('href')).toBe('/games/9')
     expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(false)
+  })
+
+  it('routes gallery cards to their gallery detail without nested links', () => {
+    const wrapper = mount(UserContentCard, { props: { content: content('GALLERY') }, global })
+    expect(wrapper.get('[data-testid="gallery-card"]').attributes('href')).toBe('/gallery/9')
+    expect(wrapper.findAll('a')).toHaveLength(1)
   })
 })

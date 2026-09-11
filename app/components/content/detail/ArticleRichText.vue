@@ -9,8 +9,11 @@ const props = withDefaults(defineProps<{
   html: string | null | undefined
   /** 强制纯文本模式——给 SEO meta、列表预览这种不允许富文本的场景用。 */
   plain?: boolean
+  /** Reading mode adds long-form typography without creating another HTML boundary. */
+  variant?: 'default' | 'reading'
 }>(), {
-  plain: false
+  plain: false,
+  variant: 'default'
 })
 
 const safeHtml = computed(() => sanitizeRichText(props.html, { asPlainText: props.plain }))
@@ -28,7 +31,7 @@ const isEmpty = computed(() => !safeHtml.value.trim())
   <div
     v-else
     data-testid="article-rich-text"
-    class="article-rich-text leading-relaxed"
+    :class="['article-rich-text leading-relaxed', variant === 'reading' ? 'article-rich-text--reading' : '']"
     v-html="safeHtml"
   />
 </template>
@@ -42,6 +45,18 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 }
 .article-rich-text :deep(a:hover) {
   color: var(--md-sys-color-primary);
+}
+/* @ 提及：做成不带下划线的胶囊，和正文里的普通外链区分开 */
+.article-rich-text :deep(a.rich-text-mention) {
+  padding: 0.05em 0.4em;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  text-decoration: none;
+  font-weight: 500;
+}
+.article-rich-text :deep(a.rich-text-mention:hover) {
+  filter: brightness(0.96);
 }
 .article-rich-text :deep(strong),
 .article-rich-text :deep(b) {
@@ -72,5 +87,35 @@ const isEmpty = computed(() => !safeHtml.value.trim())
   background: var(--md-sys-color-surface-container-low);
   border-radius: 0.25rem;
   font-size: 0.9em;
+}
+.article-rich-text--reading {
+  color: var(--md-sys-color-on-surface);
+  font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  line-height: 1.95;
+}
+.article-rich-text--reading :deep(p) {
+  margin: 0 0 1.35em;
+}
+.article-rich-text--reading :deep(h1),
+.article-rich-text--reading :deep(h2),
+.article-rich-text--reading :deep(h3) {
+  margin: 1.8em 0 0.75em;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.article-rich-text--reading :deep(h1) { font-size: 1.65em; }
+.article-rich-text--reading :deep(h2) { font-size: 1.4em; }
+.article-rich-text--reading :deep(h3) { font-size: 1.2em; }
+.article-rich-text--reading :deep(blockquote) {
+  margin: 1.5em 0;
+  padding: 0.75em 1em;
+  border-left: 3px solid var(--md-sys-color-primary);
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: 0 var(--md-sys-shape-medium) var(--md-sys-shape-medium) 0;
+}
+.article-rich-text--reading :deep(img) {
+  margin: 2rem auto;
+  border-radius: var(--md-sys-shape-large);
 }
 </style>

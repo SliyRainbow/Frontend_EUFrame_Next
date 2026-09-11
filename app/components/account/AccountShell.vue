@@ -11,9 +11,10 @@
 import { computed } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import AccountHero from './AccountHero.vue'
-import AccountMenu, { type AccountMenuItem, type AccountTab } from './AccountMenu.vue'
+import AccountMenu from './AccountMenu.vue'
 import AccountStatsCard from './AccountStatsCard.vue'
 import AccountWalletCard from './AccountWalletCard.vue'
+import { accountTabLabelKey, resolveAccountTab, type AccountMenuItem } from '../../config/account-navigation'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 
 const { t } = useI18n()
@@ -21,13 +22,7 @@ const route = useRoute()
 const router = useRouter()
 const { profile } = useCurrentUserProfile({ autoLoad: true })
 
-const activeKey = computed<AccountTab>(() => {
-  const seg = route.path.split('/')[2] ?? ''
-  if (seg === 'profile' || seg === 'security' || seg === 'growth' || seg === 'wallet') {
-    return seg
-  }
-  return 'wallet'
-})
+const activeKey = computed(() => resolveAccountTab(route.path))
 
 /** 移动端 hub 路由判定：路径正好是 /account（结尾可带 /） */
 const isAccountHub = computed(() => {
@@ -38,15 +33,7 @@ const isAccountHub = computed(() => {
 /** 进入子页向左滑入，回 hub 向右滑入 */
 const transitionName = computed(() => isAccountHub.value ? 'page-slide-back' : 'page-slide-forward')
 
-const activeMenuLabelKey = computed(() => {
-  switch (activeKey.value) {
-    case 'profile':  return 'account.menu.profile'
-    case 'security': return 'account.menu.security'
-    case 'growth':   return 'account.menu.growth'
-    case 'wallet':   return 'account.menu.wallet'
-    default:         return 'account.title'
-  }
-})
+const activeMenuLabelKey = computed(() => accountTabLabelKey(activeKey.value))
 
 function navigate(item: AccountMenuItem) {
   if (router.currentRoute.value.path === item.to) return

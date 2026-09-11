@@ -28,4 +28,47 @@ describe('useAudioPlayer', () => {
       pause: expect.any(Function)
     }))
   })
+
+  it('resumes playback without reloading audio src and resetting progress when toggling from paused state', async () => {
+    let mockPaused = true
+    const mockCurrentTime = 42
+    const mockAdapter = {
+      src: 'https://cdn.example.com/audio.mp3',
+      currentTime: mockCurrentTime,
+      duration: 180,
+      volume: 1,
+      muted: false,
+      loop: false,
+      get paused() { return mockPaused },
+      set paused(val) { mockPaused = val },
+      play: vi.fn(async () => { mockPaused = false }),
+      pause: vi.fn(() => { mockPaused = true }),
+      load: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    }
+    const track = {
+      id: 't1',
+      title: 'Track 1',
+      sourceUrl: 'https://cdn.example.com/audio.mp3',
+      duration: '03:00',
+      fileName: 'audio.mp3',
+      mimeType: 'audio/mpeg'
+    }
+    let controller: AudioPlayerController | null = null
+    const Harness = defineComponent({
+      setup() {
+        controller = useAudioPlayer(() => [track], () => mockAdapter as never)
+        return () => h('div')
+      }
+    })
+    mount(Harness)
+    expect(controller).not.toBeNull()
+
+    // Resume from paused
+    await controller!.toggle()
+    expect(mockAdapter.play).toHaveBeenCalled()
+    // load should not have been triggered again because source matches
+    expect(mockAdapter.load).not.toHaveBeenCalled()
+  })
 })

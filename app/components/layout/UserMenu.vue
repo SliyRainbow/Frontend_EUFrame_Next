@@ -72,6 +72,11 @@ function goAccount() {
   void router.push('/account/wallet')
 }
 
+const localeOptions: { value: LocaleCode; label: string }[] = [
+  { value: 'zh-CN', label: '中文' },
+  { value: 'en-US', label: 'EN' }
+]
+
 const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
   { value: 'light', icon: 'i-lucide-sun', labelKey: 'userMenu.light' },
   { value: 'dark', icon: 'i-lucide-moon', labelKey: 'userMenu.dark' },
@@ -98,90 +103,94 @@ async function signOut() {
         :id="panelId"
         data-testid="user-menu-panel"
         :class="[
-          'absolute bottom-16 z-[70] w-60 rounded-xl bg-[var(--md-sys-color-surface-container-high)] p-2 text-[var(--md-sys-color-on-surface)]',
-          collapsed ? 'left-full ml-2' : 'left-3'
+          'user-menu-panel absolute bottom-[calc(100%+0.5rem)] z-[70] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)] p-2 text-[var(--md-sys-color-on-surface)]',
+          // 展开态：左右钉在容器内边距上，面板与触发按钮同宽对齐，不超出侧栏；
+          // 折叠态：从图标栏右侧飞出（left-full），固定宽度。
+          collapsed ? 'left-full ml-2 w-60' : 'left-3 right-3'
         ]"
       >
-      <!-- 未登录：登录/注册入口 -->
-      <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
-        <button
-          data-testid="user-menu-login"
-          type="button"
-          class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-800"
-          @click="showAuth('login')"
-        >
-          <UIcon name="i-lucide-log-in" class="size-4" />
-          {{ t('userMenu.signInRegister') }}
-        </button>
-      </div>
-
-      <!-- 已登录：个人中心入口 -->
-      <button
-        v-if="isAuthenticated"
-        data-testid="user-menu-account"
-        type="button"
-        class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
-        @click="goAccount"
-      >
-        <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
-        {{ t('userMenu.profile') }}
-      </button>
-
-      <!-- 语言切换：分段控件（无 label，自解释） -->
-      <div class="border-t border-slate-100 pt-2 dark:border-slate-800">
-        <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+        <!-- 未登录：登录/注册入口 -->
+        <div v-if="!isAuthenticated" class="mb-1 border-b border-slate-100 pb-2 dark:border-slate-800">
           <button
-            v-for="opt in [{ value: 'zh-CN' as LocaleCode, label: '中文' }, { value: 'en-US' as LocaleCode, label: 'EN' }]"
-            :key="opt.value"
-            :data-testid="`locale-${opt.value}`"
+            data-testid="user-menu-login"
             type="button"
-            :class="[
-              'h-7 rounded-md text-xs font-semibold transition',
-              locale === opt.value
-                ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-300'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-            ]"
-            @click="emit('changeLocale', opt.value)"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-800"
+            @click="showAuth('login')"
           >
-            {{ opt.label }}
+            <UIcon name="i-lucide-log-in" class="size-4" />
+            {{ t('userMenu.signInRegister') }}
           </button>
         </div>
-      </div>
 
-      <!-- 主题切换：图标分段控件（无 label） -->
-      <div class="mt-1.5">
-        <div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+        <!-- 已登录：个人中心入口 -->
+        <button
+          v-if="isAuthenticated"
+          data-testid="user-menu-account"
+          type="button"
+          class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+          @click="goAccount"
+        >
+          <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
+          {{ t('userMenu.profile') }}
+        </button>
+
+        <!-- 语言切换：分段控件（无 label，自解释） -->
+        <div class="border-t border-slate-100 pt-2 dark:border-slate-800">
+          <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="group" aria-label="语言">
+            <button
+              v-for="opt in localeOptions"
+              :key="opt.value"
+              :data-testid="`locale-${opt.value}`"
+              type="button"
+              :class="[
+                'h-7 rounded-md text-xs font-semibold transition',
+                locale === opt.value
+                  ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-300'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              ]"
+              @click="emit('changeLocale', opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 主题切换：图标分段控件（grid 三等分，任意语言下都单行） -->
+        <div class="mt-1.5">
+          <div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="group" aria-label="主题">
+            <button
+              v-for="opt in themeOptions"
+              :key="opt.value"
+              :data-testid="`theme-${opt.value}`"
+              type="button"
+              :title="t(opt.labelKey)"
+              :aria-label="t(opt.labelKey)"
+              :aria-pressed="theme === opt.value"
+              :class="[
+                'flex h-7 items-center justify-center rounded-md transition',
+                theme === opt.value
+                  ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-300'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              ]"
+              @click="emit('changeTheme', opt.value)"
+            >
+              <UIcon :name="opt.icon" class="size-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <!-- 已登录：登出 -->
+        <div v-if="isAuthenticated" class="mt-2 border-t border-slate-100 pt-1 dark:border-slate-800">
           <button
-            v-for="opt in themeOptions"
-            :key="opt.value"
-            :data-testid="`theme-${opt.value}`"
+            data-testid="user-menu-logout"
             type="button"
-            :title="t(opt.labelKey)"
-            :class="[
-              'flex h-7 items-center justify-center rounded-md transition',
-              theme === opt.value
-                ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-300'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-            ]"
-            @click="emit('changeTheme', opt.value)"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+            @click="signOut"
           >
-            <UIcon :name="opt.icon" class="size-3.5" />
+            <UIcon name="i-lucide-log-out" class="size-4" />
+            {{ t('userMenu.logout') }}
           </button>
         </div>
-      </div>
-
-      <!-- 已登录：登出 -->
-      <div v-if="isAuthenticated" class="mt-2 border-t border-slate-100 pt-1 dark:border-slate-800">
-        <button
-          data-testid="user-menu-logout"
-          type="button"
-          class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-          @click="signOut"
-        >
-          <UIcon name="i-lucide-log-out" class="size-4" />
-          {{ t('userMenu.logout') }}
-        </button>
-      </div>
       </div>
     </Transition>
 
@@ -190,8 +199,10 @@ async function signOut() {
       ref="triggerRef"
       data-testid="user-menu-trigger"
       type="button"
+      class="user-menu-trigger w-full"
+      :data-collapsed="String(collapsed)"
       :class="[
-        'flex h-12 w-full items-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors duration-300 ease-out hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
+        'flex h-12 items-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors duration-300 ease-out hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
         collapsed ? 'justify-center px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
@@ -235,6 +246,10 @@ async function signOut() {
 </template>
 
 <style scoped>
+.user-menu-panel {
+  box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
 .user-detail-enter-active,
 .user-detail-leave-active {
   transition: opacity 160ms ease, transform 160ms ease;

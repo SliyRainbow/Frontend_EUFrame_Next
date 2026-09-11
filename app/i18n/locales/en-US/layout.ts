@@ -24,8 +24,10 @@ export default {
     adminSearchPlaceholder: 'Search settings...',
     adminSearchEmpty: 'No matching settings',
     checkIn: 'Check in',
-    upload: 'Upload',
-    notifications: 'Notifications'
+    upload: 'Create',
+    notifications: 'Notifications',
+    returnHome: 'Back to site',
+    newWork: 'New work'
   },
   userMenu: {
     account: 'User menu',
@@ -64,7 +66,29 @@ export default {
     back: 'Back to conversations',
     stubComing: 'Coming soon',
     guestHint: 'Sign in to see private messages from your friends',
-    guestLogin: 'Sign in'
+    guestLogin: 'Sign in',
+    notifications: {
+      markAll: 'Mark all read',
+      empty: 'No notifications yet',
+      loadMore: 'Load more',
+      types: {
+        FORUM_REPLY: 'replied to your topic',
+        FORUM_REPLY_CHILD: 'replied to you',
+        FORUM_ACCEPT: 'accepted your answer',
+        FORUM_TOPIC_APPROVED: 'Your topic was approved',
+        FORUM_TOPIC_REJECTED: 'Your topic was rejected',
+        FORUM_REPLY_LIKE: 'liked your reply',
+        FORUM_MENTION: 'mentioned you in a topic',
+        FORUM_TOPIC_SCORED: 'rated your topic',
+        FORUM_TOPIC_FEATURED: 'Your topic was featured',
+        FORUM_TOPIC_MOVED: 'Your topic was moved to another board',
+        FORUM_REPLY_HIGHLIGHTED: 'Your reply was featured',
+        ARTICLE_COMMENT_MENTION: 'mentioned you in a comment',
+        fallback: 'sent you a notification'
+      },
+      system: 'System',
+      rejectReason: 'Reason: {reason}'
+    }
   },
   search: {
     title: 'Search results',
@@ -81,6 +105,7 @@ export default {
       video: 'Video',
       music: 'Music',
       gallery: 'Gallery',
+      topic: 'Topics',
       user: 'Users'
     }
   },
@@ -100,5 +125,13 @@ export default {
     weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     cycleRewardsTitle: 'Cycle rewards',
     dayLabel: 'Day {day}'
+  },
+  musicPlayer: {
+    region: 'Music player',
+    nowPlaying: 'Now playing',
+    expand: 'Expand player',
+    close: 'Collapse player',
+    stopAndClose: 'Stop playback and close',
+    openDetail: 'Open details of "{title}"'
   }
 }

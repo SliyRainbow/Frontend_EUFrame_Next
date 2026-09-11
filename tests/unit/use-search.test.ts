@@ -8,7 +8,9 @@ import type {
   SearchOverview,
   SearchPage,
   SearchContentItem,
-  SearchUser
+  SearchTopicItem,
+  SearchUser,
+  SearchResultRequest
 } from '../../app/services/search/search'
 
 function makeOverview(): SearchOverview {
@@ -16,15 +18,29 @@ function makeOverview(): SearchOverview {
     videos: [],
     musics: [],
     galleries: [],
+    topics: [],
     users: [],
     videoCount: 0,
     musicCount: 0,
     galleryCount: 0,
+    topicCount: 0,
     userCount: 0
   }
 }
 
 function makeContentPage(items: SearchContentItem[]): SearchPage<SearchContentItem> {
+  return {
+    content: items,
+    totalElements: items.length,
+    totalPages: 1,
+    number: 0,
+    size: items.length,
+    first: true,
+    last: true
+  }
+}
+
+function makeTopicPage(items: SearchTopicItem[]): SearchPage<SearchTopicItem> {
   return {
     content: items,
     totalElements: items.length,
@@ -122,8 +138,10 @@ describe('useSearchResults', () => {
   it('loads overview and stores result on the overview ref', async () => {
     const overview = makeOverview()
     overview.videos = [{
-      id: 1,
-      authorId: 1,
+      id: '1',
+      authorId: '1',
+      authorNickname: null,
+      authorAvatar: null,
       title: 'sample',
       summary: null,
       coverUrl: null,
@@ -148,12 +166,29 @@ describe('useSearchResults', () => {
     expect(search.pending.value).toBe(false)
   })
 
-  it('separates content and user pages depending on type', async () => {
-    const fetchResultImpl = vi.fn(async (req: { type: string }) => {
-      if (req.type === 'USER') return makeUserPage([{ id: 1, nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
+  it('separates content, topic and user pages depending on type', async () => {
+    const fetchResultImpl = vi.fn(async (req: SearchResultRequest) => {
+      if (req.type === 'USER') return makeUserPage([{ id: '1', nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
+      if (req.type === 'TOPIC') return makeTopicPage([{
+        id: '1',
+        boardSlug: 'general',
+        boardName: '聊天灌水',
+        title: 'sample topic',
+        excerpt: 'sample excerpt',
+        authorId: '1',
+        authorNickname: null,
+        authorAvatar: null,
+        viewCount: 1,
+        replyCount: 1,
+        
+        lastReplyAt: '2026-05-02T12:00:00',
+        createdAt: '2026-05-01T12:00:00'
+      }]) as never
       return makeContentPage([{
-        id: 1,
-        authorId: 1,
+        id: '1',
+        authorId: '1',
+        authorNickname: null,
+        authorAvatar: null,
         title: 'sample',
         summary: null,
         coverUrl: null,
@@ -174,17 +209,25 @@ describe('useSearchResults', () => {
 
     await search.loadByType({ keyword: 'rain', type: 'VIDEO', page: 1, size: 20 })
     expect(search.contentPage.value?.content).toHaveLength(1)
+    expect(search.topicPage.value).toBeNull()
+    expect(search.userPage.value).toBeNull()
+
+    await search.loadByType({ keyword: 'rain', type: 'TOPIC', page: 1, size: 20 })
+    expect(search.topicPage.value?.content).toHaveLength(1)
+    expect(search.contentPage.value).toBeNull()
     expect(search.userPage.value).toBeNull()
 
     await search.loadByType({ keyword: 'rain', type: 'USER', page: 1, size: 20 })
     expect(search.userPage.value?.content).toHaveLength(1)
     expect(search.contentPage.value).toBeNull()
+    expect(search.topicPage.value).toBeNull()
   })
 
   it('SEARCH_TAB_TYPE_MAP exposes uppercase backend types', () => {
     expect(SEARCH_TAB_TYPE_MAP.video).toBe('VIDEO')
     expect(SEARCH_TAB_TYPE_MAP.music).toBe('MUSIC')
     expect(SEARCH_TAB_TYPE_MAP.gallery).toBe('GALLERY')
+    expect(SEARCH_TAB_TYPE_MAP.topic).toBe('TOPIC')
     expect(SEARCH_TAB_TYPE_MAP.user).toBe('USER')
   })
 

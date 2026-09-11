@@ -83,7 +83,7 @@ const gapClass = computed(() => props.size === 'lg' ? 'gap-2' : 'gap-1.5')
           cell.day === null
             ? 'invisible'
             : cell.signed
-              ? 'is-checked bg-blue-600 text-white shadow-sm dark:bg-blue-500'
+              ? 'is-checked bg-blue-600 text-white dark:bg-blue-500'
               : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',
           cell.isToday && !cell.signed
             ? 'ring-2 ring-blue-500 ring-offset-1 ring-offset-white dark:ring-offset-slate-950'

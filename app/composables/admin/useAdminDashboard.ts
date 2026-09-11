@@ -5,6 +5,8 @@
 import { computed } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
 import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../services/admin/dashboard'
+import { fetchAdminPendingContent, type AdminContentItem } from '../../services/admin/content'
+import { fetchAdminUsers, type AdminUserView } from '../../services/admin/users'
 import { toErrorMessage } from '../../utils/error-message'
 
 export function useAdminDashboard() {
@@ -12,6 +14,9 @@ export function useAdminDashboard() {
   const apiBase = config.public.apiBase as string | undefined
 
   const stats = useState<AdminDashboardStats | null>('admin-dashboard-stats', () => null)
+  const pendingContents = useState<AdminContentItem[]>('admin-dashboard-pending-contents', () => [])
+  const recentUsers = useState<AdminUserView[]>('admin-dashboard-recent-users', () => [])
+  const lastUpdated = useState<string | null>('admin-dashboard-last-updated', () => null)
   const pending = useState<boolean>('admin-dashboard-pending', () => false)
   const error = useState<string | null>('admin-dashboard-error', () => null)
 
@@ -19,7 +24,18 @@ export function useAdminDashboard() {
     pending.value = true
     error.value = null
     try {
-      stats.value = await fetchAdminDashboardStats({ apiBase })
+      const [statsResult, pendingResult, usersResult] = await Promise.allSettled([
+        fetchAdminDashboardStats({ apiBase }),
+        fetchAdminPendingContent({ page: 1, size: 5 }, { apiBase }),
+        fetchAdminUsers({ page: 1, size: 5 }, { apiBase })
+      ])
+      // KPI 是仪表盘的最低可用契约；待办和最新用户属于增强区块。
+      // 单个增强接口故障不应让整个仪表盘空白。
+      if (statsResult.status === 'rejected') throw statsResult.reason
+      stats.value = statsResult.value
+      pendingContents.value = pendingResult.status === 'fulfilled' ? (pendingResult.value.content ?? []) : []
+      recentUsers.value = usersResult.status === 'fulfilled' ? (usersResult.value.content ?? []) : []
+      lastUpdated.value = new Date().toISOString()
     } catch (err) {
       error.value = toErrorMessage(err, '仪表盘加载失败')
       throw err
@@ -30,6 +46,9 @@ export function useAdminDashboard() {
 
   return {
     stats: computed(() => stats.value),
+    pendingContents: computed(() => pendingContents.value),
+    recentUsers: computed(() => recentUsers.value),
+    lastUpdated: computed(() => lastUpdated.value),
     pending: computed(() => pending.value),
     error: computed(() => error.value),
     load

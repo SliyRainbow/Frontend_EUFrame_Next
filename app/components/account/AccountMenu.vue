@@ -1,25 +1,11 @@
 <script setup lang="ts">
 /**
  * 账户中心左栏菜单。
+ * 菜单项来自 [account-navigation](../../config/account-navigation.ts)（唯一事实源）；
  * 高亮项由父组件按当前路由计算后传入；点击通过 emit 抛出，让父组件决定如何跳转。
  */
 import { useI18n } from '#imports'
-
-export type AccountTab = 'profile' | 'security' | 'growth' | 'wallet'
-
-export interface AccountMenuItem {
-  key: AccountTab
-  to: string
-  labelKey: string
-  icon: string
-}
-
-const MENU_ITEMS: AccountMenuItem[] = [
-  { key: 'wallet',   to: '/account/wallet',   labelKey: 'account.menu.wallet',   icon: 'i-lucide-shield' },
-  { key: 'profile',  to: '/account/profile',  labelKey: 'account.menu.profile',  icon: 'i-lucide-user' },
-  { key: 'security', to: '/account/security', labelKey: 'account.menu.security', icon: 'i-lucide-lock' },
-  { key: 'growth',   to: '/account/growth',   labelKey: 'account.menu.growth',   icon: 'i-lucide-medal' }
-]
+import { ACCOUNT_MENU_ITEMS, type AccountMenuItem, type AccountTab } from '../../config/account-navigation'
 
 defineProps<{
   active: AccountTab
@@ -35,10 +21,10 @@ const { t } = useI18n()
 <template>
   <nav
     data-testid="account-menu"
-    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
   >
     <button
-      v-for="item in MENU_ITEMS"
+      v-for="item in ACCOUNT_MENU_ITEMS"
       :key="item.key"
       type="button"
       :class="[

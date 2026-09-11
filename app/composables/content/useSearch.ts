@@ -9,6 +9,7 @@ import {
   type SearchContentItem,
   type SearchResultRequest,
   type SearchResultType,
+  type SearchTopicItem,
   type SearchUser
 } from '../../services/search/search'
 
@@ -16,10 +17,12 @@ const EMPTY_OVERVIEW: SearchOverview = {
   videos: [],
   musics: [],
   galleries: [],
+  topics: [],
   users: [],
   videoCount: 0,
   musicCount: 0,
   galleryCount: 0,
+  topicCount: 0,
   userCount: 0
 }
 
@@ -119,6 +122,7 @@ export interface UseSearchResultsOptions {
 export function useSearchResults(options: UseSearchResultsOptions = {}) {
   const overview = ref<SearchOverview>({ ...EMPTY_OVERVIEW })
   const contentPage = ref<SearchPage<SearchContentItem> | null>(null)
+  const topicPage = ref<SearchPage<SearchTopicItem> | null>(null)
   const userPage = ref<SearchPage<SearchUser> | null>(null)
   const pending = ref(false)
   const error = shallowRef<unknown>(null)
@@ -156,16 +160,25 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
         if (seq !== resultSeq) return
         userPage.value = data
         contentPage.value = null
+        topicPage.value = null
+      } else if (request.type === 'TOPIC') {
+        const data = await resultImpl<SearchTopicItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher })
+        if (seq !== resultSeq) return
+        topicPage.value = data
+        contentPage.value = null
+        userPage.value = null
       } else {
         const data = await resultImpl<SearchContentItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher })
         if (seq !== resultSeq) return
         contentPage.value = data
+        topicPage.value = null
         userPage.value = null
       }
     } catch (err) {
       if (seq !== resultSeq) return
       error.value = err
       contentPage.value = null
+      topicPage.value = null
       userPage.value = null
     } finally {
       if (seq === resultSeq) pending.value = false
@@ -177,6 +190,7 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
     resultSeq += 1
     overview.value = { ...EMPTY_OVERVIEW }
     contentPage.value = null
+    topicPage.value = null
     userPage.value = null
     pending.value = false
     error.value = null
@@ -185,6 +199,7 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   return {
     overview,
     contentPage,
+    topicPage,
     userPage,
     pending,
     error,
@@ -194,11 +209,12 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   }
 }
 
-export type SearchTabKey = 'all' | 'video' | 'music' | 'gallery' | 'user'
+export type SearchTabKey = 'all' | 'video' | 'music' | 'gallery' | 'topic' | 'user'
 
 export const SEARCH_TAB_TYPE_MAP: Record<Exclude<SearchTabKey, 'all'>, SearchResultType> = {
   video: 'VIDEO',
   music: 'MUSIC',
   gallery: 'GALLERY',
+  topic: 'TOPIC',
   user: 'USER'
 }

@@ -12,9 +12,11 @@
  *   ProfileForm / PasswordForm 各自提交各自的字段子集。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { normalizeId, type ApiId } from '../../utils/id'
 
 export interface UserProfileVO {
-  id: number
+  id: string
   nickname: string
   avatar: string | null
   banner: string | null
@@ -63,6 +65,22 @@ export interface UserProfileVO {
   favoriteCount?: number
 }
 
+/** Raw API shape. IDs and image URLs are normalized before crossing the service boundary. */
+export type UserProfileApiDTO = Omit<UserProfileVO, 'id' | 'avatar' | 'banner'> & {
+  id: ApiId
+  avatar: string | null | undefined
+  banner: string | null | undefined
+}
+
+export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
+  return {
+    ...value,
+    id: normalizeId(value.id, 'user id'),
+    avatar: safeImageUrl(value.avatar),
+    banner: safeImageUrl(value.banner)
+  }
+}
+
 export interface UserUpdatePayload {
   nickname?: string
   avatar?: string
@@ -91,20 +109,20 @@ export async function fetchCurrentUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileVO>('/api/users/me', buildOptions({ apiBase: options.apiBase, token: options.token })),
+    fetcher<UserProfileApiDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase, token: options.token })),
     '当前用户资料加载失败'
-  )
+  ).then(mapUserProfile)
 }
 
 export async function fetchUserProfile(
-  id: number | string,
+  id: ApiId,
   options: ProfileServiceOptions = {}
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileVO>(`/api/users/${id}`, buildOptions({ apiBase: options.apiBase, token: options.token })),
+    fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token })),
     '用户资料加载失败'
-  )
+  ).then(mapUserProfile)
 }
 
 export async function updateUserProfile(
@@ -113,10 +131,10 @@ export async function updateUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileVO>(
+    fetcher<UserProfileApiDTO>(
       '/api/users/me/update',
       buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST', body: payload })
     ),
     '资料更新失败'
-  )
+  ).then(mapUserProfile)
 }

@@ -1,6 +1,7 @@
 import type { ContentArticleDetail } from '../model/content-article'
 import type { VideoDanmakuDTO, VideoDetailDTO } from '../model/video-detail'
 import { buildContentActions, formatContentCount, formatContentDate, formatMediaDuration, mapContentAuthor } from './content-detail-presentation'
+import { buildDownloadManifest } from './content-download-manifest'
 
 export function mapContentArticleToVideoDetail(
   article: ContentArticleDetail,
@@ -17,6 +18,7 @@ export function mapContentArticleToVideoDetail(
     active: index === 0,
     sourceUrl: episode.source.url
   }))
+  const downloadGroups = buildDownloadManifest(article)
   return {
     id: article.id,
     type: 'VIDEO',
@@ -28,6 +30,7 @@ export function mapContentArticleToVideoDetail(
     collected: false,
     description: article.bodyHtml || article.summary,
     tags: [...article.tags],
+    taxonomy: [...article.taxonomy],
     player: {
       provider: 'artplayer',
       sourceUrl: first?.source.url ?? '',
@@ -36,11 +39,12 @@ export function mapContentArticleToVideoDetail(
       danmakuCount: danmaku.length
     },
     author: mapContentAuthor(article),
-    actions: buildContentActions(article),
+    actions: buildContentActions(article, downloadGroups.length > 0),
     episodes,
     recommendations: [],
     comments: [],
     danmaku,
-    promotionImageUrl: ''
+    promotionImageUrl: '',
+    downloadGroups
   }
 }

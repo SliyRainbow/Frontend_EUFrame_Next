@@ -27,81 +27,86 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
-const followLabel = computed(() => props.author.followed ? t(`${prefix.value}.author.followed`) : t(`${prefix.value}.author.follow`))
+const followLabel = computed(() => props.author.followed ? (t(`${prefix.value}.author.followed`) || '已关注') : (t(`${prefix.value}.author.follow`) || '关注'))
 const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 </script>
 
 <template>
-  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+  <section data-testid="author-compact-bar" class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 sm:p-4 dark:border-slate-800 dark:bg-slate-900 shadow-xs lg:hidden">
     <template v-if="loading">
       <div data-testid="author-compact-skeleton" class="contents" aria-hidden="true">
-        <div class="size-12 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
+        <div class="size-11 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
         <div class="min-w-0 flex-1 space-y-2">
           <div class="h-4 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
           <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         </div>
-        <div class="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
-        <div class="h-9 w-16 shrink-0 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+        <div class="h-8.5 w-8.5 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
+        <div class="h-8.5 w-16 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
       </div>
     </template>
     <template v-else>
-    <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left" :aria-label="author.nickname" @click="emit('view-author')">
-      <img v-if="avatarUrl" data-testid="author-compact-avatar" class="size-12 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="author.nickname">
-      <div v-else data-testid="author-compact-avatar" class="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-        <UIcon name="i-lucide-user" class="size-5" />
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5">
-          <h2 class="truncate text-base font-bold text-slate-900 transition hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-300">{{ author.nickname }}</h2>
-          <LevelBadge :level="author.level" size="sm" />
+      <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
+        <img v-if="avatarUrl" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname">
+        <div v-else data-testid="author-compact-avatar" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 shadow-xs">
+          <UIcon name="i-lucide-user" class="size-5" />
         </div>
-        <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{{ author.bio }}</p>
-      </div>
-    </button>
-    <button
-      v-if="isSelf"
-      data-testid="author-compact-user-center"
-      type="button"
-      class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-100 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-300"
-      :aria-label="t(`${prefix}.author.userCenter`)"
-      @click="emit('view-user-center')"
-    >
-      <UIcon name="i-lucide-user-cog" class="size-4" />
-    </button>
-    <button
-      v-else
-      data-testid="author-compact-message"
-      type="button"
-      class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-100 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-300"
-      :aria-label="t(`${prefix}.author.directMessage`)"
-      @click="emit('direct-message')"
-    >
-      <UIcon name="i-lucide-mail" class="size-4" />
-    </button>
-    <button
-      v-if="isSelf"
-      data-testid="author-compact-compose"
-      type="button"
-      disabled
-      aria-disabled="true"
-      class="h-9 shrink-0 cursor-not-allowed rounded-lg bg-slate-100 px-4 text-sm font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-    >
-      {{ t(`${prefix}.author.composeArticle`) }}
-    </button>
-    <button
-      v-else
-      data-testid="author-compact-follow"
-      type="button"
-      :disabled="followBusy"
-      :aria-pressed="author.followed ? 'true' : 'false'"
-      class="h-9 shrink-0 rounded-lg px-4 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed"
-      :class="author.followed
-        ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-        : 'bg-blue-500 text-white hover:bg-blue-400'"
-      @click="emit('follow-toggle')"
-    >
-      {{ followLabel }}
-    </button>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <h2 class="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">{{ author.nickname }}</h2>
+            <LevelBadge :level="author.level" size="sm" />
+          </div>
+          <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ author.bio || '暂无个人签名' }}</p>
+        </div>
+      </button>
+
+      <button
+        v-if="isSelf"
+        data-testid="author-compact-user-center"
+        type="button"
+        class="grid size-8.5 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        :aria-label="t(`${prefix}.author.userCenter`)"
+        @click="emit('view-user-center')"
+      >
+        <UIcon name="i-lucide-settings" class="size-3.5" />
+      </button>
+
+      <button
+        v-else
+        data-testid="author-compact-message"
+        type="button"
+        class="grid size-8.5 shrink-0 place-items-center rounded-full border border-slate-200/90 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+        :aria-label="t(`${prefix}.author.directMessage`)"
+        @click="emit('direct-message')"
+      >
+        <UIcon name="i-lucide-mail" class="size-3.5" />
+      </button>
+
+      <button
+        v-if="isSelf"
+        data-testid="author-compact-compose"
+        type="button"
+        disabled
+        aria-disabled="true"
+        class="h-8.5 shrink-0 cursor-not-allowed rounded-full bg-slate-100 px-3.5 text-xs font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+      >
+        {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
+      </button>
+
+      <button
+        v-else
+        data-testid="author-compact-follow"
+        type="button"
+        :disabled="followBusy"
+        :aria-pressed="author.followed ? 'true' : 'false'"
+        class="h-8.5 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-200 active:scale-95 disabled:cursor-not-allowed shadow-xs"
+        :class="author.followed
+          ? 'border border-slate-200/80 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700'
+          : 'bg-blue-600 text-white hover:bg-blue-500 hover:shadow-blue-500/25 shadow-sm'"
+        @click="emit('follow-toggle')"
+      >
+        <UIcon :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-3.5" />
+        <span>{{ followLabel }}</span>
+      </button>
     </template>
   </section>
 </template>

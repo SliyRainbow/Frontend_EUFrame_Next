@@ -11,7 +11,8 @@ export default {
       profile: 'Profile',
       security: 'Security',
       growth: 'My level',
-      wallet: 'My assets'
+      wallet: 'My assets',
+      favorites: 'Saved topics'
     },
     hero: {
       uidLabel: 'UID: {uid}',

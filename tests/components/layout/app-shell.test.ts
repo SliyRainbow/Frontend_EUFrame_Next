@@ -31,7 +31,17 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="auth-dialog-host"]').exists()).toBe(false)
   })
 
-  it('snaps shell columns without a desktop grid-width transition and handles rapid toggles', async () => {
+  it('passes creator mode into the shared topbar without changing shell regions', () => {
+    const wrapper = mount(AppShell, { props: { mode: 'creator' }, global })
+
+    expect(wrapper.find('[data-testid="creator-return-home"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-new-work"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="app-footer"]').exists()).toBe(true)
+  })
+
+  it('binds sidebar width to the collapsed state and handles rapid toggles', async () => {
     const wrapper = mount(AppShell, {
       global
     })
@@ -48,10 +58,15 @@ describe('AppShell', () => {
 
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
     expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
+    // 宽度变量必须与折叠状态一致：静态 style 会在重渲染时把 GSAP 写入的
+    // 折叠宽度覆盖回展开值（文章详情页侧栏异常展开的根因），所以必须走绑定。
+    expect(shell.attributes('style')).toContain('--sidebar-width: 5.25rem')
 
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
+    expect(shell.attributes('style')).toContain('--sidebar-width: 16.5rem')
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')
     expect(shell.attributes('data-sidebar-collapsed')).toBe('true')
+    expect(shell.attributes('style')).toContain('--sidebar-width: 5.25rem')
   })
 
   it('locks shell to viewport height so long content scrolls inside main without pushing the sidebar user menu off-screen', () => {
@@ -94,6 +109,11 @@ describe('AppShell', () => {
 
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('true')
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').classes()).toContain('translate-x-0')
-    expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="mobile-sidebar-backdrop"]').classes()).toEqual(expect.arrayContaining(['bg-slate-950/40', 'dark:bg-black/60']))
+
+    await wrapper.get('[data-testid="mobile-sidebar-drawer"] [data-nav-key="video"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('false')
+    expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ function article(): ContentArticleDetail {
   return {
     id: '9007199254740997', authorId: '9007199254740998', type: 'MUSIC', status: 'PUBLISHED', visibility: 'PUBLIC',
     slug: 'album', title: 'Structured Album', summary: 'Summary', bodyHtml: '<p>Article body</p>', rating: 'GENERAL',
-    publishedAt: '2026-07-19T01:02:03Z', updatedAt: '2026-07-19T01:02:03Z', version: 1, tags: ['ost'],
+    publishedAt: '2026-07-19T01:02:03Z', updatedAt: '2026-07-19T01:02:03Z', version: 1, tags: ['ost'], taxonomy: [],
     cover: media('cover', 'https://cdn.example/album.webp', 'image/webp'),
     author: { id: '9007199254740998', displayName: 'Composer', avatarUrl: 'https://cdn.example/avatar.webp' },
     stats: { views: 12000, likes: 8, comments: 3, favorites: 2 },

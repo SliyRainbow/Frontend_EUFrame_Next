@@ -1,6 +1,8 @@
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { MusicLyricsSource } from '../../../types/music'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../api/article-detail'
+import type { ArticleTaxonomyTerm } from './content-article'
+import type { DownloadResourceGroup } from './content-download'
 
 export interface MusicMediaSource {
   id: string
@@ -27,6 +29,7 @@ export interface MusicDetailDTO {
   collected: boolean
   description: string
   tags: string[]
+  taxonomy?: ArticleTaxonomyTerm[]
   coverUrl: string
   audioSources: MusicMediaSource[]
   author: ArticleAuthorView
@@ -35,6 +38,7 @@ export interface MusicDetailDTO {
   recommendations: ContentRecommendationItem[]
   lyrics: MusicLyricsSource | null
   lyricsByTrackId: Record<string, MusicLyricsSource>
+  downloadGroups?: DownloadResourceGroup[]
 }
 
 export function createEmptyMusicDetail(id: string): MusicDetailDTO {

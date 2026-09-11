@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
@@ -14,9 +14,15 @@ const { unreadTotal, hasUnread, refreshUnreadTotal } = useMessageCenter()
 const siteSettings = useSiteSettings()
 
 const props = defineProps<{
+  /** Explicit topbar mode. The legacy admin prop remains supported. */
+  mode?: 'public' | 'creator' | 'admin'
   /** 管理端顶栏：搜索切到设置项，并隐藏签到 / 上传。 */
   admin?: boolean
 }>()
+
+const mode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'))
+const isAdmin = computed(() => mode.value === 'admin')
+const isCreator = computed(() => mode.value === 'creator')
 
 const emit = defineEmits<{
   toggleMobileSidebar: []
@@ -30,6 +36,10 @@ function openMobileSearch() {
 
 function goMessages() {
   void router.push('/messages')
+}
+
+function goCreator() {
+  void router.push('/creator')
 }
 
 // 兜底轮询：当 STOMP 暂时连不上 / 重连还在排队时，靠 REST 把角标拉回来。
@@ -60,30 +70,30 @@ onBeforeUnmount(stopPolling)
     <md-icon-button
       data-testid="topbar-mobile-menu"
       type="button"
-      class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+      class="shrink-0 lg:hidden"
       :aria-label="t('common.menu')"
       @click="emit('toggleMobileSidebar')"
     >
       <UIcon name="i-lucide-menu" class="size-5" />
     </md-icon-button>
-    <TopbarSearch v-if="props.admin || siteSettings.isModuleEnabled('search')" ref="searchRef" :admin="props.admin" />
+    <TopbarSearch v-if="!isCreator && (isAdmin || siteSettings.isModuleEnabled('search'))" ref="searchRef" :admin="isAdmin" />
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
       <md-icon-button
-        v-if="props.admin || siteSettings.isModuleEnabled('search')"
+        v-if="!isCreator && (isAdmin || siteSettings.isModuleEnabled('search'))"
         data-testid="topbar-mobile-search"
         type="button"
-        class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 sm:hidden"
+        class="shrink-0 sm:hidden"
         :aria-label="t('topbar.searchPlaceholder')"
         @click="openMobileSearch"
       >
         <UIcon name="i-lucide-search" class="size-5" />
       </md-icon-button>
-      <CheckInPopover v-if="!props.admin" />
+      <CheckInPopover v-if="mode === 'public'" />
       <md-icon-button
         data-testid="notification-button"
         type="button"
-        class="relative hidden size-10 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 sm:grid"
+        class="relative hidden sm:inline-flex"
         :aria-label="t('topbar.notifications')"
         @click="goMessages"
       >
@@ -96,7 +106,8 @@ onBeforeUnmount(stopPolling)
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
       </md-icon-button>
-      <md-filled-button v-if="!props.admin" data-testid="upload-button" type="button" class="h-10 shrink-0 px-4 text-[0.9375rem] sm:px-5">
+      <md-filled-button v-if="mode === 'public'" data-testid="upload-button" type="button" :aria-label="t('topbar.upload')" class="shrink-0" @click="goCreator">
+        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
         <UIcon slot="icon" name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
       </md-filled-button>

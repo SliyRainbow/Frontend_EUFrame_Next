@@ -138,6 +138,8 @@
   --md-sys-color-surface: #fef7ff;
   --md-sys-color-on-surface: #1d1b20;
   --md-sys-color-on-surface-variant: #49454f;
+  --md-sys-color-outline: #79747e;
+  --md-sys-color-outline-variant: #cac4d0;
   --md-sys-color-surface-container-lowest: #ffffff;
   --md-sys-color-surface-container-low: #f7f2fa;
   --md-sys-color-surface-container: #f3edf7;
@@ -148,6 +150,7 @@
   --md-sys-color-inverse-surface: #322f35;
   --md-sys-color-inverse-on-surface: #f5eff7;
   --md-sys-color-inverse-primary: #d0bcff;
+  --md-sys-color-shadow: transparent;
   --md-sys-color-scrim: #000000;
   --md-custom-color-success: #356a3f;
   --md-custom-color-on-success: #ffffff;
@@ -185,6 +188,8 @@
   --md-sys-color-surface: #141218;
   --md-sys-color-on-surface: #e6e0e9;
   --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-outline: #938f99;
+  --md-sys-color-outline-variant: #49454f;
   --md-sys-color-surface-container-lowest: #0f0d13;
   --md-sys-color-surface-container-low: #1d1b20;
   --md-sys-color-surface-container: #211f26;
@@ -233,6 +238,13 @@ html {
 .dark .dark\:bg-red-950\/40 { background-color: var(--md-sys-color-error-container) !important; }
 .dark .dark\:text-red-300 { color: var(--md-sys-color-error) !important; }
 
+/* slate-800/gray-800 在调色板里映射为容器背景色（surface-container-highest），
+   但代码里存在把它当作前景文字色的用法（text-slate-800）——浅色模式下会渲染成
+   近白色而不可读。与上面的 dark: 补丁同理，按用途拆分角色：文字用法一律回到
+   on-surface。 */
+.text-slate-800,
+.text-gray-800 { color: var(--md-sys-color-on-surface); }
+
 body {
   margin: 0;
   background: var(--md-sys-color-surface);
@@ -240,15 +252,15 @@ body {
   font-family: "Roboto Flex", Roboto, "Noto Sans SC", system-ui, sans-serif;
 }
 
-/* Flat page surfaces: remove decorative borders everywhere. Focus-visible
-   indicators below remain available for keyboard users. */
+/* Flat surfaces remain the default, but component borders/dividers and focus
+   rings must survive. Do not globally zero border-width or box-shadow: doing so
+   removes MD3 field states and keyboard focus indicators. */
 *, *::before, *::after {
-  border-width: 0 !important;
-  border-style: none !important;
+  text-shadow: none !important;
 }
 
 :where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
-:where(button, a):focus-visible {
+:where(button, a, input, select, textarea, [role="button"], [role="combobox"]):focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
@@ -264,6 +276,18 @@ body {
   color: var(--md-sys-color-on-surface);
 }
 :where(input, textarea)::placeholder { color: var(--md-sys-color-on-surface-variant); }
+
+/* Auth fields are single visual controls: the input stays transparent so its
+   icon and trailing action share the shell background, including autofill. */
+.auth-field-shell { --auth-field-background: var(--md-sys-color-surface); }
+.auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
+.dark .auth-field-shell { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
+.dark .auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-low); }
+.auth-field-shell > .auth-field-input { background-color: transparent; }
+.auth-field-shell > .auth-field-input:is(:-webkit-autofill, :autofill) {
+  caret-color: var(--md-sys-color-on-surface);
+  -webkit-text-fill-color: var(--md-sys-color-on-surface);
+}
 [data-testid="app-topbar"] {
   height: 72px !important;
   background: var(--md-sys-color-surface) !important;
@@ -325,12 +349,14 @@ body {
 }
 [data-testid="app-sidebar"] nav a:hover,
 [data-testid="app-sidebar"] nav button:hover { background: var(--md-sys-color-surface-container-high) !important; }
-[data-testid="app-sidebar"] nav a.router-link-active {
+[data-testid="app-sidebar"] nav a.router-link-active:not([data-active]),
+[data-testid="app-sidebar"] nav a[data-active="true"] {
   background-color: var(--md-sys-color-secondary-container) !important;
   font-weight: 700;
 }
 [data-testid="app-sidebar"] nav button[data-active="true"],
-[data-testid="app-sidebar"] nav a.router-link-active:hover,
+[data-testid="app-sidebar"] nav a[data-active="true"]:hover,
+[data-testid="app-sidebar"] nav a.router-link-active:not([data-active]):hover,
 [data-testid="app-sidebar"] nav button[data-active="true"]:hover {
   background-color: var(--md-sys-color-secondary-container) !important;
 }
@@ -370,6 +396,17 @@ body {
 [data-testid="upload-button"] {
   background: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-on-primary) !important;
+}
+/* The upload action is icon-only while the label is hidden on phone widths.
+   Material's text-button defaults leave a 24px trailing inset for a leading
+   icon, which shifts the icon left when there is no visible label. */
+@media (max-width: 767px) {
+  [data-testid="upload-button"] {
+    --md-filled-button-leading-space: 16px;
+    --md-filled-button-trailing-space: 16px;
+    --md-filled-button-with-leading-icon-leading-space: 16px;
+    --md-filled-button-with-leading-icon-trailing-space: 16px;
+  }
 }
 [data-testid="notification-badge"] { background: var(--md-sys-color-error) !important; }
 
@@ -425,7 +462,9 @@ body {
   --game-card-media-inset: var(--feed-card-media-inset);
 }
 [data-testid="home-feed-card"] [data-testid="video-card-content"],
-[data-testid="video-card"] [data-testid="video-card-content"],
+[data-testid="video-card"] [data-testid="video-card-content"] {
+  padding: .5rem 1rem 1rem;
+}
 [data-testid="home-feed-card"] [data-testid="music-mini-card-content"] {
   padding: 0 12px 12px;
 }
@@ -439,10 +478,64 @@ body {
   opacity: 0;
 }
 
+/* Tailwind Preflight resets padding on custom-element hosts. Roll back only
+   that base-layer reset and let Material Web's own :host styles win again. */
+@layer base {
+  md-filled-button,
+  md-filled-tonal-button,
+  md-elevated-button,
+  md-outlined-button,
+  md-text-button {
+    padding: revert-layer;
+  }
+
+  /* Before Material Web custom elements finish registering on the client,
+     provide baseline layout constraints to prevent SSR hydration FOUC/wrapping. */
+  md-filled-button:not(:defined),
+  md-filled-tonal-button:not(:defined),
+  md-elevated-button:not(:defined),
+  md-outlined-button:not(:defined),
+  md-text-button:not(:defined) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    min-width: 40px;
+    padding: 0 16px;
+    border-radius: var(--md-sys-shape-full, 9999px);
+    box-sizing: border-box;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    vertical-align: middle;
+    gap: 8px;
+  }
+
+  md-filled-button:not(:defined) {
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+  }
+
+  md-icon-button:not(:defined) {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--md-sys-shape-full, 9999px);
+    box-sizing: border-box;
+  }
+}
+
 md-filled-button {
   --md-filled-button-container-color: var(--md-sys-color-primary);
   --md-filled-button-label-text-color: var(--md-sys-color-on-primary);
   --md-filled-button-container-shape: var(--md-sys-shape-full);
+  --md-filled-button-container-elevation: 0;
+  --md-filled-button-hover-container-elevation: 0;
+  --md-filled-button-focus-container-elevation: 0;
+  --md-filled-button-pressed-container-elevation: 0;
+  --md-filled-button-disabled-container-elevation: 0;
 }
 md-icon-button {
   --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
@@ -505,6 +598,25 @@ md-icon-button {
   min-height: 100vh;
 }
 
+.layout-leave-active {
+  transition: none;
+}
+
+.layout-enter-active {
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.layout-enter-from {
+  opacity: .84;
+  transform: translateY(4px);
+}
+
+.layout-enter-to,
+.layout-leave-to {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .page-enter-active,
 .page-leave-active {
   transition: opacity 340ms cubic-bezier(0.4, 0, 0.2, 1), transform 340ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -526,6 +638,16 @@ md-icon-button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .layout-enter-active,
+  .layout-leave-active {
+    transition: none;
+  }
+  .layout-enter-from,
+  .layout-enter-to,
+  .layout-leave-to {
+    opacity: 1;
+    transform: none;
+  }
   .page-enter-active,
   .page-leave-active {
     transition: none;
@@ -554,4 +676,32 @@ md-icon-button {
 .page-slide-back-leave-to {
   opacity: 0;
   transform: translateX(24px);
+}
+
+/*
+ * 搜索框统一外观（后台顶栏搜索 + 列表工具条搜索共用）。
+ *
+ * MD3 文本框默认是 56px 高、带浮动标签、底部一条 active indicator 的**表单控件**外观，
+ * 放在"搜一下"的位置又高又重，和公开站那个 40px 圆角容器的搜索框完全不是一路。
+ * 这里只改 token（不动结构、不加选择器权重），把 md-filled-text-field 变成
+ * 与公开站一致的药丸搜索条：容器色 + 无下划线 + 左图标。
+ */
+.md-search-field {
+  --md-filled-text-field-container-color: var(--md-sys-color-surface-container-highest);
+  --md-filled-text-field-container-shape: var(--md-sys-shape-full);
+  --md-filled-text-field-active-indicator-height: 0px;
+  --md-filled-text-field-hover-active-indicator-height: 0px;
+  --md-filled-text-field-focus-active-indicator-height: 0px;
+  --md-filled-text-field-disabled-active-indicator-height: 0px;
+  --md-filled-text-field-top-space: 8px;
+  --md-filled-text-field-bottom-space: 8px;
+  --md-filled-text-field-leading-space: 16px;
+  --md-filled-text-field-trailing-space: 16px;
+  --md-filled-text-field-with-leading-icon-leading-space: 16px;
+  --md-filled-text-field-with-trailing-icon-trailing-space: 6px;
+  --md-filled-text-field-input-text-size: 0.9375rem;
+  --md-filled-text-field-leading-icon-size: 20px;
+  --md-filled-text-field-leading-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-filled-text-field-focus-leading-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-filled-text-field-input-text-placeholder-color: var(--md-sys-color-on-surface-variant);
 }

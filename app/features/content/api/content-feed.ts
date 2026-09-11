@@ -74,7 +74,8 @@ export async function fetchContentFeed(
     type: params.type,
     sort: params.sort,
     cursor: params.cursor,
-    size: params.size
+    size: params.size,
+    category: params.category
   }).filter(([, value]) => value !== undefined))
   const options: ContentFeedFetchOptions = params.apiBase
     ? { baseURL: params.apiBase, query }

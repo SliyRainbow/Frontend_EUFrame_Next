@@ -1,7 +1,14 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { navigateTo } from '#imports'
 import PageHeader from '../components/content/common/PageHeader.vue'
+import SmileyPicker from '../components/common/SmileyPicker.vue'
+import SmileyText from '../components/common/SmileyText.vue'
 import { useMessagesPage } from '../composables/messaging/useMessagesPage'
+import { useNotifications } from '../composables/messaging/useNotifications'
 import { safeImageUrl } from '../composables/ui/useSafeUrl'
+import { collapseSmilies } from '../utils/smilies'
+import type { NotificationItem } from '../services/message/notification-service'
 
 const {
   t,
@@ -22,6 +29,48 @@ const {
   backToList,
   onSubmit
 } = useMessagesPage()
+
+// 互动通知：首次切到"互动"tab 才加载
+const notifications = useNotifications()
+watch([activeTab, isAuthenticated], ([tab, authed]) => {
+  if (tab === 'interactions' && authed) void notifications.load()
+}, { immediate: true })
+
+/** 审核结果类通知没有 actor，用系统文案；其余是"{actor} {动作}"。 */
+function notificationText(item: NotificationItem): string {
+  const key = `messages.notifications.types.${item.type}`
+  const label = t(key)
+  return label === key ? t('messages.notifications.types.fallback') : label
+}
+
+function isSystemNotification(item: NotificationItem): boolean {
+  return item.actorId == null
+}
+
+/** 作品详情页按类型分路由；路由表属于前端，后端只回 articleType。 */
+const ARTICLE_ROUTE_BY_TYPE: Record<string, string> = {
+  VIDEO: '/video',
+  MUSIC: '/music',
+  GALLERY: '/gallery',
+  GAME: '/games',
+  LITERATURE: '/literature'
+}
+
+async function openNotification(item: NotificationItem) {
+  void notifications.markRead(item)
+  if (!item.targetId) return
+  if (item.targetType === 'TOPIC') {
+    await navigateTo(`/community/topic/${item.targetId}`)
+    return
+  }
+  if (item.targetType === 'ARTICLE') {
+    const base = ARTICLE_ROUTE_BY_TYPE[item.payload?.articleType ?? '']
+    if (!base) return
+    // 带上评论锚点，落地后 CommentPanel 会自动翻页定位到那条评论
+    const commentId = item.payload?.commentId
+    await navigateTo(`${base}/${item.targetId}${commentId ? `?comment=${commentId}` : ''}`)
+  }
+}
 </script>
 
 <template>
@@ -35,7 +84,7 @@ const {
     <div
       v-if="!isAuthenticated"
       data-testid="messages-guest"
-      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
       <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>
@@ -75,6 +124,13 @@ const {
           >
             <UIcon :name="tab.icon" class="size-4" />
             {{ t(tab.labelKey) }}
+            <span
+              v-if="tab.key === 'interactions' && notifications.unreadCount.value > 0"
+              data-testid="messages-tab-interactions-unread"
+              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+            >
+              {{ notifications.unreadCount.value > 99 ? '99+' : notifications.unreadCount.value }}
+            </span>
           </button>
         </div>
 
@@ -116,7 +172,7 @@ const {
                   <span class="shrink-0 text-[11px] text-slate-400">{{ formatTime(conv.time) }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-xs text-slate-500 dark:text-slate-400">{{ conv.lastMessage }}</span>
+                  <span class="truncate text-xs text-slate-500 dark:text-slate-400">{{ collapseSmilies(conv.lastMessage, t('common.smilies.preview')) }}</span>
                   <span
                     v-if="conv.unreadCount > 0"
                     :data-testid="`messages-conversation-unread-${conv.otherUserId}`"
@@ -129,11 +185,87 @@ const {
             </li>
           </ul>
 
+          <!-- 互动通知：回帖 / 采纳 / 审核结果 -->
+          <div v-else-if="activeTab === 'interactions'" data-testid="messages-notifications">
+            <div
+              v-if="notifications.items.value.length > 0"
+              class="flex items-center justify-end border-b border-slate-100 px-3 py-1.5 dark:border-slate-800"
+            >
+              <button
+                type="button"
+                data-testid="notifications-mark-all"
+                class="text-[11px] font-semibold text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-300"
+                :disabled="notifications.unreadCount.value === 0"
+                @click="notifications.markAll()"
+              >
+                {{ t('messages.notifications.markAll') }}
+              </button>
+            </div>
+            <p v-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+              {{ t('messages.loading') }}
+            </p>
+            <p v-else-if="notifications.items.value.length === 0" data-testid="notifications-empty" class="px-4 py-10 text-center text-xs text-slate-400">
+              {{ t('messages.notifications.empty') }}
+            </p>
+            <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
+              <li
+                v-for="item in notifications.items.value"
+                :key="item.id"
+                :data-testid="`notification-${item.id}`"
+                class="flex cursor-pointer items-start gap-3 px-3 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                @click="openNotification(item)"
+              >
+                <img
+                  v-if="safeImageUrl(item.actorAvatar)"
+                  :src="safeImageUrl(item.actorAvatar)"
+                  :alt="item.actorName ?? ''"
+                  class="size-9 shrink-0 rounded-full object-cover"
+                >
+                <span
+                  v-else
+                  class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                >
+                  <UIcon :name="isSystemNotification(item) ? 'i-lucide-shield-check' : 'i-lucide-user'" class="size-4" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs text-slate-700 dark:text-slate-200">
+                    <span v-if="!isSystemNotification(item)" class="font-semibold">{{ item.actorName ?? t('messages.notifications.system') }}</span>
+                    <span v-else class="font-semibold">{{ t('messages.notifications.system') }}</span>
+                    {{ notificationText(item) }}
+                  </p>
+                  <p v-if="item.payload.topicTitle" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                    《{{ item.payload.topicTitle }}》
+                  </p>
+                  <p v-if="item.payload.excerpt" class="mt-0.5 truncate text-[11px] text-slate-400">
+                    {{ item.payload.excerpt }}
+                  </p>
+                  <p v-if="item.type === 'FORUM_TOPIC_REJECTED' && item.payload.reason" class="mt-0.5 text-[11px] text-orange-500">
+                    {{ t('messages.notifications.rejectReason', { reason: item.payload.reason }) }}
+                  </p>
+                  <p class="mt-1 text-[11px] text-slate-400">{{ formatTime(item.createdAt) }}</p>
+                </div>
+                <span
+                  v-if="!item.read"
+                  :data-testid="`notification-unread-${item.id}`"
+                  class="mt-1.5 size-2 shrink-0 rounded-full bg-red-500"
+                />
+              </li>
+            </ul>
+            <div v-if="notifications.hasMore.value" class="px-4 py-3 text-center">
+              <button
+                type="button"
+                data-testid="notifications-load-more"
+                class="text-xs font-semibold text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-300"
+                :disabled="notifications.loadingMore.value"
+                @click="notifications.loadMore()"
+              >
+                {{ t('messages.notifications.loadMore') }}
+              </button>
+            </div>
+          </div>
+
           <div v-else data-testid="messages-stub-panel" class="px-4 py-12 text-center">
-            <UIcon
-              :name="activeTab === 'system' ? 'i-lucide-megaphone' : 'i-lucide-heart'"
-              class="mx-auto size-8 text-slate-300 dark:text-slate-600"
-            />
+            <UIcon name="i-lucide-megaphone" class="mx-auto size-8 text-slate-300 dark:text-slate-600" />
             <p class="mt-3 text-xs text-slate-400">{{ t('messages.stubComing') }}</p>
           </div>
         </div>
@@ -219,14 +351,14 @@ const {
             >
               <div
                 :class="[
-                  'max-w-[75%] rounded-2xl px-3 py-2 text-sm shadow-sm transition-opacity duration-300',
+                  'max-w-[75%] rounded-2xl px-3 py-2 text-sm transition-opacity duration-300',
                   msg.senderId === myId
                     ? 'bg-blue-600 text-white'
                     : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-200',
                   msg.pending ? 'opacity-70' : 'opacity-100'
                 ]"
               >
-                <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                <p class="whitespace-pre-wrap break-words"><SmileyText :text="msg.content" /></p>
                 <p
                   :class="[
                     'mt-1 flex items-center gap-1 text-[10px]',
@@ -272,6 +404,8 @@ const {
             class="h-10 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
             :disabled="!center.connected.value"
           >
+          <!-- 聊天底栏的表情按钮贴在发送键左边，面板要向左展开才不会越过输入框右缘 -->
+          <SmileyPicker placement="top" align="end" :disabled="!center.connected.value" @select="draft += $event" />
           <button
             data-testid="messages-chat-send"
             type="submit"

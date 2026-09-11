@@ -23,6 +23,7 @@ import {
   type AdminSignInConfig,
   type AdminTaskRule
 } from '../../services/admin/growth'
+import type { ApiId } from '../../utils/id'
 
 export function useAdminGrowth() {
   const config = useRuntimeConfig()
@@ -82,7 +83,7 @@ export function useAdminGrowth() {
     await loadSignIn()
   }
 
-  async function adjustUser(userId: number, payload: AdminGrowthAdjustPayload) {
+  async function adjustUser(userId: ApiId, payload: AdminGrowthAdjustPayload) {
     await adjustAdminUserGrowth(userId, payload, { apiBase })
   }
 
