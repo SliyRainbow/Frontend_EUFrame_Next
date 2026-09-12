@@ -18,7 +18,9 @@ export default {
       games: '游戏',
       discussions: '社区讨论',
       market: '周边商城'
-    }
+    },
+    /** 二级菜单收展按钮的无障碍标签；{name} 是一级项名称，如「视频」。 */
+    toggleSubmenu: '展开或收起 {name} 的子分类'
   },
   topbar: {
     searchPlaceholder: '搜索资源、用户或内容...',

@@ -17,7 +17,9 @@ export default {
       games: 'Games',
       discussions: 'Discussions',
       market: 'Market'
-    }
+    },
+    /** Accessible label for the submenu disclosure button; {name} is the parent item. */
+    toggleSubmenu: 'Expand or collapse {name} subcategories'
   },
   topbar: {
     searchPlaceholder: 'Search resources, users, or content...',

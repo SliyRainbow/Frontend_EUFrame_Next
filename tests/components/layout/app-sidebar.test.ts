@@ -477,4 +477,90 @@ describe('UserMenu', () => {
     expect(wrapper.get('[data-testid="user-menu-login"]').text()).toContain('Sign in / Register')
     expect(wrapper.find('[data-testid="user-menu-register"]').exists()).toBe(false)
   })
+
+  /**
+   * 带二级菜单的一级项。
+   *
+   * 内容分区的子分类由 useContentTaxonomyNav 在运行期注入，一旦后端配了分类，
+   * 「视频」等项就会带上 children。此前整行是一个 <button>，点击只展开子菜单、
+   * 不再跳转 /video —— 而侧栏折叠时同一个项仍是直达链接，两种状态语义不一致。
+   * 现在标签是链接、箭头是独立按钮，下面几条锁住这个契约。
+   */
+  describe('一级项带子分类时', () => {
+    const groupsWithChildren = [{
+      key: 'explore',
+      labelKey: 'nav.groups.explore',
+      items: [{
+        key: 'video',
+        to: '/video',
+        icon: 'i-lucide-video',
+        labelKey: 'nav.items.video',
+        children: [
+          { key: 'video-cat-all', to: '/video', absentQuery: ['category'], labelKey: 'taxonomy.allCategories' },
+          { key: 'video-cat-anime', to: '/video?category=anime', activeQuery: { category: 'anime' }, label: '动画' }
+        ]
+      }]
+    }]
+
+    it('标签保持直达链接，点击进入分区首页（等价于「全部」）', async () => {
+      const wrapper = mount(AppSidebar, {
+        props: { collapsed: false, groups: groupsWithChildren },
+        global
+      })
+
+      const parent = wrapper.get('[data-nav-key="video"]')
+      expect(parent.element.tagName).toBe('A')
+      expect(parent.attributes('href')).toBe('/video')
+
+      await parent.trigger('click')
+      // 移动端抽屉靠这个事件关闭，父项跳转时同样要发
+      expect(wrapper.emitted('navigate')).toHaveLength(1)
+    })
+
+    it('箭头是独立按钮，只负责收展且不改变路由', async () => {
+      const wrapper = mount(AppSidebar, {
+        props: { collapsed: false, groups: groupsWithChildren },
+        global
+      })
+
+      const toggle = wrapper.get('[data-nav-toggle="video"]')
+      expect(toggle.element.tagName).toBe('BUTTON')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      // aria-controls 必须指向真实存在的子菜单容器，否则读屏软件找不到被控制的区域
+      expect(toggle.attributes('aria-controls')).toBe('sidebar-submenu-video')
+      expect(toggle.attributes('aria-label')).toContain('视频')
+      expect(wrapper.get('#sidebar-submenu-video').attributes('data-nav-submenu')).toBe('video')
+
+      await toggle.trigger('click')
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('true')
+
+      await toggle.trigger('click')
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('false')
+      // 收展纯属视图状态，不应触发导航
+      expect(wrapper.emitted('navigate')).toBeUndefined()
+    })
+
+    it('进入分区后自动展开子菜单', () => {
+      setMockRoute({ path: '/video' })
+      const wrapper = mount(AppSidebar, {
+        props: { collapsed: false, groups: groupsWithChildren },
+        global
+      })
+
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get('[data-nav-key="video"]').attributes('data-active')).toBe('true')
+    })
+
+    it('折叠态退化为图标直达链接，不渲染子菜单与箭头', () => {
+      const wrapper = mount(AppSidebar, {
+        props: { collapsed: true, groups: groupsWithChildren },
+        global
+      })
+
+      expect(wrapper.get('[data-nav-key="video"]').element.tagName).toBe('A')
+      expect(wrapper.get('[data-nav-key="video"]').attributes('href')).toBe('/video')
+      expect(wrapper.find('[data-nav-toggle="video"]').exists()).toBe(false)
+      expect(wrapper.find('[data-nav-submenu="video"]').exists()).toBe(false)
+    })
+  })
 })

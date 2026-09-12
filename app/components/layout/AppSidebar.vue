@@ -122,6 +122,11 @@ function toggleItem(item: NavigationItem) {
   else openKeys.add(item.key)
 }
 
+/** 供箭头按钮的 aria-controls 指向对应的子菜单容器。 */
+function submenuId(item: NavigationItem): string {
+  return `sidebar-submenu-${item.key}`
+}
+
 // 路由变化时自动展开命中的父项（首次立即执行），保证刷新 / 直达子路由也处于展开态。
 watch(
   () => route.path,
@@ -202,43 +207,65 @@ function changeTheme(value: ThemeMode) {
           </div>
         </Transition>
         <template v-for="item in group.items" :key="item.key">
-          <!-- 有二级菜单且侧栏展开：父项为可折叠头 + 缩进的子项列表 -->
+          <!--
+            有二级菜单且侧栏展开：一行拆成两个点击区。
+
+            标签区是直达链接，点击进入分区首页（等价于子菜单里的「全部分类」），
+            省掉「先展开再点全部」这一步；右侧箭头是独立按钮，只负责收展。
+            整行做成一个按钮会让父项失去直达能力，而折叠态（下面的 v-else 分支）
+            却仍是链接——同一入口在两种状态下语义不一致。
+
+            进入分区后由 route.path 的 watch 自动展开子菜单，因此链接本身不需要
+            再手动开合。
+          -->
           <div v-if="hasChildren(item) && !collapsed" class="mb-1.5">
-            <button
-              type="button"
-              :data-nav-key="item.key"
-              :data-active="isParentActive(item) ? 'true' : 'false'"
-              :aria-expanded="openKeys.has(item.key)"
-              :class="[
-                'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
-                isParentActive(item)
-                  ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
-                  : 'text-slate-600 dark:text-slate-300'
-              ]"
-              @click="toggleItem(item)"
-            >
-              <UIcon
-                data-testid="sidebar-icon"
-                :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
-                :name="sidebarIcon(item, isParentActive(item))"
-                class="size-5 shrink-0"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
-              <span
-                v-if="badgeCount(item) > 0"
-                :data-nav-badge="item.key"
-                class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white"
+            <div class="flex items-center gap-1">
+              <NuxtLink
+                :to="item.to"
+                :data-nav-key="item.key"
+                :data-active="isParentActive(item) ? 'true' : 'false'"
+                :class="[
+                  'flex h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                  isParentActive(item)
+                    ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
+                    : 'text-slate-600 dark:text-slate-300'
+                ]"
+                @click="emit('navigate')"
               >
-                {{ badgeLabel(badgeCount(item)) }}
-              </span>
-              <UIcon
-                name="i-lucide-chevron-down"
-                :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
-              />
-            </button>
+                <UIcon
+                  data-testid="sidebar-icon"
+                  :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+                  :name="sidebarIcon(item, isParentActive(item))"
+                  class="size-5 shrink-0"
+                />
+                <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+                <span
+                  v-if="badgeCount(item) > 0"
+                  :data-nav-badge="item.key"
+                  class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white"
+                >
+                  {{ badgeLabel(badgeCount(item)) }}
+                </span>
+              </NuxtLink>
+              <button
+                type="button"
+                :data-nav-toggle="item.key"
+                :aria-expanded="openKeys.has(item.key)"
+                :aria-controls="submenuId(item)"
+                :aria-label="t('nav.toggleSubmenu', { name: t(item.labelKey) })"
+                class="grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                @click="toggleItem(item)"
+              >
+                <UIcon
+                  name="i-lucide-chevron-down"
+                  :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
+                />
+              </button>
+            </div>
             <Transition name="sidebar-submenu">
               <div
                 v-show="openKeys.has(item.key)"
+                :id="submenuId(item)"
                 :data-nav-submenu="item.key"
                 class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
               >
