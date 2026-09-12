@@ -9,6 +9,7 @@ import AdminDialog from '../AdminDialog.vue'
 import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
 import {
   createAdminForumBoard,
@@ -27,6 +28,7 @@ const POST_ACCESS: readonly AdminForumPostAccess[] = ['ALL', 'SIGNIN', 'VIP', 'M
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const { isAdministrator } = useAuthSession()
 
 const rows = ref<AdminForumBoard[]>([])
 const categories = ref<AdminForumBoardCategory[]>([])
@@ -58,7 +60,7 @@ function toPayload() {
     icon: form.icon,
     sort: form.sort,
     status: form.status,
-    categoryId: form.categoryId ? Number(form.categoryId) : null,
+    categoryId: form.categoryId || null,
     viewAccess: form.viewAccess,
     postAccess: form.postAccess
   }
@@ -228,6 +230,7 @@ onMounted(() => { void load() })
           {{ t('admin.forum.boards.edit') }}
         </md-text-button>
         <md-text-button
+          v-if="isAdministrator"
           type="button"
           data-testid="admin-forum-board-moderators"
           @click="managingModerators = row as AdminForumBoard"
@@ -359,6 +362,6 @@ onMounted(() => { void load() })
       </template>
     </AdminDialog>
 
-    <AdminForumModeratorsDialog :board="managingModerators" @close="managingModerators = null" />
+    <AdminForumModeratorsDialog v-if="isAdministrator" :board="managingModerators" @close="managingModerators = null" />
   </div>
 </template>

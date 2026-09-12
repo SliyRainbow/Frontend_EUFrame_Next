@@ -3,6 +3,9 @@ export type ApiId = string | number
 
 export function normalizeId(value: ApiId | null | undefined, field = 'id'): string {
   if (value === null || value === undefined) throw new Error(`${field} is required`)
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) {
+    throw new Error(`${field} must be an exact integer or a string`)
+  }
   const normalized = String(value).trim()
   if (!normalized) throw new Error(`${field} is required`)
   return normalized

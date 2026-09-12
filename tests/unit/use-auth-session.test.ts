@@ -203,7 +203,7 @@ describe('useAuthSession', () => {
   })
 
   it('fetchSession returns null on session expiry without throwing', async () => {
-    getStubs().fetchCurrentSession.mockRejectedValueOnce(new Error('boom'))
+    getStubs().fetchCurrentSession.mockResolvedValueOnce(null)
 
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
@@ -211,6 +211,19 @@ describe('useAuthSession', () => {
     const result = await session.fetchSession()
 
     expect(result).toBeNull()
+    expect(session.currentUser.value).toBeNull()
+  })
+
+  it('does not let a delayed session response restore a logged-out user', async () => {
+    let complete!: (value: AuthUserDTO | null) => void
+    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+    const pending = session.fetchSession()
+    await session.logout()
+    complete(makeUser({ id: '99' }))
+    await expect(pending).resolves.toBeNull()
     expect(session.currentUser.value).toBeNull()
   })
 

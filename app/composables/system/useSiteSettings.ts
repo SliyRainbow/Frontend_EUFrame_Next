@@ -10,7 +10,7 @@
  * 保证即便后端未配置 / 暂时不可达，前台也不致白屏或误隐藏模块。
  */
 import { computed } from 'vue'
-import { useRuntimeConfig, useState } from '#imports'
+import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
 import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../services/system/site-settings'
 import { toErrorMessage } from '../../utils/error-message'
@@ -169,6 +169,7 @@ export function onSiteSettingsChanged(listener: () => void): () => void {
 }
 
 export function useSiteSettings() {
+  const stateKey = useNuxtApp()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
@@ -185,7 +186,6 @@ export function useSiteSettings() {
   // 多个组件可能同时 ensureLoaded/refresh。共享同一 promise，避免 pending 时调用者提前返回，
   // 让 SSR 顶层 await 真正等待正在进行的请求。
   async function load() {
-    const stateKey = settings as unknown as object
     const existing = activeRequests.get(stateKey)
     if (existing) return existing
     const request = (async () => {

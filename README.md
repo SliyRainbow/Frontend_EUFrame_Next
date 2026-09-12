@@ -53,8 +53,10 @@ npm run build       # Nuxt 生产构建
 npm run test:e2e    # Playwright
 ```
 
-当前基线：**898 个单元测试通过**，typecheck 与 lint 均无告警。CI（`.github/workflows/quality.yml`）
+当前基线：**929 个单元测试通过**，typecheck 与 lint 均无告警。CI（`.github/workflows/quality.yml`）
 在每次 push 与 PR 上依次执行 lint → typecheck → 单测 → 构建 → E2E。
+
+2026-09-13 本地完整 E2E 为 18/18 通过（单 worker，含 4 个依赖真实后端的场景）；CI 默认仍需显式启用 `EUFRAME_E2E_LIVE_BACKEND` 才运行这 4 个场景。构建依赖弃用/体积告警不包含在 lint 结果中。
 
 `scripts/run-nuxt-task.mjs` 为 build / generate / typecheck 分配独立的 `.euframe-cache` 构建目录，
 因此这些命令**不会覆盖正在运行的 `npm run dev` 的 `.nuxt` 目录**。
@@ -106,9 +108,9 @@ tests/            unit / components / pages / e2e
 Nitro 的 `routeRules.proxy` 是普通 HTTP 反向代理，不处理 `Upgrade` 头。
 WS 走 `NUXT_PUBLIC_WS_BASE`，鉴权用 `/api/auth/ws-ticket` 换取的 5 分钟短期票据。
 
-**5. 跨 SSR 请求的状态用 `useState`，不要用模块级 `ref`**
+**5. SSR 请求内的展示状态用 `useState`，不要用模块级 `ref`**
 Nitro 是单进程多请求，模块作用域的响应式变量会在不同用户的 SSR 请求之间泄漏。
-只有确定仅在客户端运行的状态才可以放进 `app/runtime/*.client.ts`。
+需要在同一 Nuxt 应用内合并请求或缓存时，以 `useNuxtApp()` 实例作为 WeakMap 归属，并把会话键纳入有效性；不要用 `useState` 返回的 ref 对象做身份键。退出登录或切换账号时，未完成请求必须失效。只有确定仅在客户端运行的状态才可以放进 `app/runtime/*.client.ts`。
 
 **6. 滚动由 AppShell 内部容器接管**
 路由 `scrollBehavior` 返回 `false`，滚动位置由 `utils/page-scroll-buffer.ts` 与

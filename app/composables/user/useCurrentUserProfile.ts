@@ -1,5 +1,5 @@
 /**
- * 当前用户完整资料：模块级共享单例。
+ * 当前用户完整资料：Nuxt 请求内共享，身份变化时失效。
  *
  * 与 useAuthSession 的分工：
  * - useAuthSession 持有轻量 user（id/nickname/email/avatar），全局多处使用。
@@ -13,7 +13,7 @@
  *
  * SWR（stale-while-revalidate）缓存：
  * - 把上次成功拉到的 profile 写到 sessionStorage（session 级，关闭浏览器即清）。
- * - 不进 localStorage 因为内含余额/积分等敏感信息。
+ * - 只持久化下方字段白名单；每次使用前核对当前用户 ID。
  * - 客户端 nav 时优先用缓存渲染，同时后台 refresh，避免"刷新一下我的余额变 0 又变回来"。
  *
  * 鉴权方式：HttpOnly cookie。`load()` 不再要 token——service 层自动走 cookie。
@@ -22,7 +22,7 @@ import { useRuntimeConfig, useState } from '#imports'
 import { toErrorMessage } from '../../utils/error-message'
 import { onMounted, watch } from 'vue'
 import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../services/user/profile'
-import { registerLogoutHook, useAuthSession } from '../auth/useAuthSession'
+import { useAuthSession } from '../auth/useAuthSession'
 
 /**
  * sessionStorage key。session 级而不是 local 级是有意：localStorage 跨标签共享、永久存在，
@@ -90,7 +90,7 @@ function writeCache(value: UserProfileVO | null) {
   try {
     if (value) {
       // 仅写入"展示性字段"。敏感字段（余额/积分/邮箱/手机号/QQ ID）不入 sessionStorage，
-      // 杜绝 XSS 下被 attacker.js 读走。这些字段的最新值仍存在内存里 useState 中，
+      // 这减少持久化范围，不能消除 XSS 对页面内存的访问。最新敏感字段仅在 useState 中，
       // 切换页面 / SPA 跳转时若需要展示，由 fetchCurrentUserProfile 主动 revalidate。
       window.sessionStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(toCacheView(value)))
     } else {
@@ -101,66 +101,59 @@ function writeCache(value: UserProfileVO | null) {
   }
 }
 
-/**
- * 注册一次模块级 logout hook：清空 useState + 缓存。
- * 注意：因为 useState 是 per-request 的，这里取不到 ref；用 sessionStorage + window 上的占位标记。
- * 真正的清空在 useCurrentUserProfile() 调用方的 `logout()` 之后由 watch(isAuthenticated) 处理。
- */
-registerLogoutHook(() => {
-  writeCache(null)
-})
-
 export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
-  const { isAuthenticated } = useAuthSession()
-  const config = useRuntimeConfig()
-  const apiBase = config.public.apiBase as string | undefined
-
-  // useState：per-request 隔离 + SSR payload 自动 hydrate 到客户端。
+  const { currentUser, sessionKey, isAuthenticated } = useAuthSession()
+  const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const profile = useState<UserProfileVO | null>('current-user-profile', () => null)
   const pending = useState<boolean>('current-user-profile-pending', () => false)
   const error = useState<string | null>('current-user-profile-error', () => null)
-
-  // 客户端首次拿不到 profile（SSR 没注水或 SPA 切换）时，从 sessionStorage 兜底，
-  // 至少不让 UI 闪空。然后后台再 revalidate。
-  if (typeof window !== 'undefined' && profile.value === null) {
-    const cached = readCache()
-    if (cached) profile.value = cached
-  }
+  const owner = useState<string>('current-user-profile-session', () => sessionKey.value)
+  const version = useState<number>('current-user-profile-version', () => 0)
 
   function reset() {
+    version.value += 1
+    owner.value = sessionKey.value
     profile.value = null
     pending.value = false
     error.value = null
     writeCache(null)
   }
 
-  async function load(force = false) {
+  if (owner.value !== sessionKey.value || (profile.value && profile.value.id !== currentUser.value?.id)) reset()
+  if (typeof window !== 'undefined' && profile.value === null) {
+    const cached = readCache()
+    if (isAuthenticated.value && cached?.id === currentUser.value?.id) profile.value = cached
+    else writeCache(null)
+  }
+  // Covers account/role replacement and logout even when autoLoad is disabled.
+  watch(sessionKey, reset, { flush: 'sync' })
+
+  async function load(force = false): Promise<UserProfileVO | null> {
     if (!isAuthenticated.value) {
       reset()
       return null
     }
-    // 已经有数据且不强制 → 直接返回缓存值，不打扰服务端（典型 SWR：stale 数据先用着）
     if (profile.value && !force) return profile.value
+    const expected = sessionKey.value
+    const requestVersion = ++version.value
     pending.value = true
     error.value = null
     try {
       const fresh = await fetchCurrentUserProfile({ apiBase })
+      if (expected !== sessionKey.value || requestVersion !== version.value) return null
+      if (fresh.id !== currentUser.value?.id) throw new Error('User profile identity mismatch')
       profile.value = fresh
       writeCache(fresh)
       return fresh
-    } catch (err) {
-      error.value = toErrorMessage(err, '用户资料加载失败')
-      throw err
+    } catch (reason) {
+      if (expected !== sessionKey.value || requestVersion !== version.value) return null
+      error.value = toErrorMessage(reason, '用户资料加载失败')
+      throw reason
     } finally {
-      pending.value = false
+      if (requestVersion === version.value) pending.value = false
     }
   }
 
-  /**
-   * SWR 加载：立即返回缓存（stale），同时后台 revalidate。
-   * UI 调用方典型用法：onMounted 调一次，永远不必等 await——profile.value 先有值，
-   * fetch 完成后自动更新视图。
-   */
   function loadStaleWhileRevalidate(): UserProfileVO | null {
     void load(true).catch(() => undefined)
     return profile.value
@@ -168,40 +161,31 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
 
   async function update(payload: UserUpdatePayload) {
     if (!isAuthenticated.value) throw new Error('未登录')
+    const expected = sessionKey.value
+    const requestVersion = ++version.value
     pending.value = true
     error.value = null
     try {
       const updated = await updateUserProfile(payload, { apiBase })
+      if (expected !== sessionKey.value || requestVersion !== version.value) throw new Error('User profile session changed')
+      if (updated.id !== currentUser.value?.id) throw new Error('User profile identity mismatch')
       profile.value = updated
       writeCache(updated)
       return updated
-    } catch (err) {
-      error.value = toErrorMessage(err, '用户资料更新失败')
-      throw err
+    } catch (reason) {
+      if (expected === sessionKey.value && requestVersion === version.value) {
+        error.value = toErrorMessage(reason, '用户资料更新失败')
+      }
+      throw reason
     } finally {
-      pending.value = false
+      if (requestVersion === version.value) pending.value = false
     }
   }
 
   if (options.autoLoad) {
-    onMounted(() => {
-      if (isAuthenticated.value) void load()
-    })
-    watch(isAuthenticated, (authed) => {
-      if (authed) void load()
-      else reset()
-    })
+    onMounted(() => { if (isAuthenticated.value) void load().catch(() => undefined) })
+    watch(sessionKey, () => { if (isAuthenticated.value) void load().catch(() => undefined) })
   }
 
-  return {
-    profile,
-    pending,
-    error,
-    load,
-    refresh: () => load(true),
-    revalidate: loadStaleWhileRevalidate,
-    update,
-    /** 通常在登出 watcher 里调用；此处也会清掉 sessionStorage */
-    clear: reset
-  }
+  return { profile, pending, error, load, refresh: () => load(true), revalidate: loadStaleWhileRevalidate, update, clear: reset }
 }

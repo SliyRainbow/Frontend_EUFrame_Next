@@ -89,7 +89,7 @@ export interface BoardUpsertPayload {
   sort: number
   status?: 'ACTIVE' | 'HIDDEN'
   /** null 表示移出分类；缺省不改（后端按补丁语义处理为"未分类"） */
-  categoryId?: number | null
+  categoryId?: string | null
   viewAccess?: AdminForumViewAccess
   postAccess?: AdminForumPostAccess
 }
@@ -339,7 +339,7 @@ function moderatorAction(
       buildOptions({
         apiBase: options.apiBase,
         method: 'POST',
-        body: { userId: Number(normalizeId(userId, 'user id')) }
+        body: { userId: normalizeId(userId, 'user id') }
       })
     ),
     '版主任免失败'

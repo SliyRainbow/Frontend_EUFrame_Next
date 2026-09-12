@@ -12,7 +12,7 @@
  * 数据传输与错误处理统一走 [services/http](../http.ts)：fetcher 注入、buildOptions、unwrap。
  * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
 import type { ApiId } from '../../utils/id'
 
 /**
@@ -130,7 +130,7 @@ export async function requestPasswordReset(_payload: PasswordResetRequestDTO, _o
 
 /**
  * 调 /api/users/me 拉当前会话用户。cookie 由浏览器自动带（credentials: 'include'）。
- * 401 / 网络错误一律转成 null——上层据此渲染未登录态。
+ * 仅此会话端点的 401/403 转成 null；网络和 5xx 故障向上传递，不能视为会话过期。
  */
 export async function fetchCurrentSession(options: AuthServiceOptions = {}): Promise<AuthUserDTO | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -152,8 +152,9 @@ export async function fetchCurrentSession(options: AuthServiceOptions = {}): Pro
       avatarUrl: data.avatar ?? '',
       role: data.role ?? ''
     }
-  } catch {
-    return null
+  } catch (reason) {
+    if (reason instanceof ApiError && (reason.code === 401 || reason.code === 403)) return null
+    throw reason
   }
 }
 
