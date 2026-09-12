@@ -8,13 +8,51 @@ describe('正式内容 episode danmaku', () => {
   it('loads history by episode id rather than article id', async () => {
     const fetcher = vi.fn(async () => ({
       code: 200,
-      data: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }]
+      data: {
+        items: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }],
+        nextCursor: null,
+        hasMore: false
+      }
     }))
 
     const result = await fetchVideoEpisodeDanmaku('11', { fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher'] })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/danmaku', expect.any(Object))
+    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/danmaku', expect.objectContaining({
+      query: { limit: 500 }
+    }))
     expect(result[0]).toEqual({ text: 'hi', time: 1.25, color: '#FF0000', mode: 0 })
+  })
+
+  it('follows the bounded cursor contract when history spans multiple pages', async () => {
+    const fetcher = vi.fn(async (_url, options) => {
+      const cursor = options?.query?.cursor
+      if (!cursor) {
+        return {
+          code: 200,
+          data: {
+            items: [{ messageId: 'm1', episodeId: '11', userId: null, text: 'one', time: 1, color: '#ffffff', mode: 0 }],
+            nextCursor: 'cursor-1',
+            hasMore: true
+          }
+        }
+      }
+      return {
+        code: 200,
+        data: {
+          items: [{ messageId: 'm2', episodeId: '11', userId: null, text: 'two', time: 2, color: '#ffffff', mode: 0 }],
+          nextCursor: null,
+          hasMore: false
+        }
+      }
+    })
+
+    const result = await fetchVideoEpisodeDanmaku('11', {
+      fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher']
+    })
+
+    expect(result.map(item => item.text)).toEqual(['one', 'two'])
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls[1]?.[1]?.query).toMatchObject({ cursor: 'cursor-1', limit: 500 })
   })
 
   it('maps multiple episodes and selects the first episode as player source', () => {

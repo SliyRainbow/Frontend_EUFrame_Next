@@ -178,7 +178,11 @@ test('content detail loads the player and preserves exact IDs', async ({ page })
     size: 1
   }))
   await page.route(`**/api/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
-  await page.route('**/api/content/video-episodes/*/danmaku', route => fulfillApi(route, []))
+  await page.route('**/api/content/video-episodes/*/danmaku', route => fulfillApi(route, {
+    items: [],
+    nextCursor: null,
+    hasMore: false
+  }))
   await page.route('**/api/interaction/articles/*/status', route => fulfillApi(route, { liked: false }))
   await page.route('**/api/collections/articles/*/status', route => fulfillApi(route, { collected: false }))
   await page.route('**/api/interaction/articles/*/comments**', route => fulfillApi(route, { items: [], nextCursor: null, hasMore: false }))
