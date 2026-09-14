@@ -1,4 +1,4 @@
-import { computed, isRef, ref, watch, type Ref } from 'vue'
+import type { Ref } from 'vue'
 import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../features/content/model/gallery-detail'
 import type { FetchArticleDetailOptions, ArticleCommentView } from '../../features/content/api/article-detail'
 import type { ContentRecommendationItem } from '../../types/content'
@@ -6,6 +6,7 @@ import { fetchContentArticle } from '../../features/content/api/content-article'
 import { fetchArticleComments } from '../../features/content/api/article-actions'
 import { fetchArticleRecommendations } from '../../features/content/api/article-recommendations'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/content-gallery-detail'
+import { useContentDetail } from './useContentDetail'
 
 async function fetchCanonicalGalleryDetail(id: string, options: FetchArticleDetailOptions = {}) {
   return mapContentArticleToGalleryDetail(await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal }))
@@ -29,115 +30,46 @@ export interface UseGalleryDetailOptions extends Omit<FetchArticleDetailOptions,
   autoLoadOnIdChange?: boolean
 }
 
+/** 图集详情：共享骨架（useContentDetail）+ 图集自己的取数与延迟分区（评论、推荐）。 */
 export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDetailOptions = {}) {
-  const currentId = computed(() => typeof id === 'string' ? id : id.value)
-  const initialDetail = computed(() => isRef(options.initialDetail) ? options.initialDetail.value : options.initialDetail)
-  const detail = ref<GalleryDetailDTO>(initialDetail.value ?? createEmptyGalleryDetail(currentId.value))
-  const pending = ref(false), commentsPending = ref(false), recommendationsPending = ref(false), error = ref<unknown>(null), loaded = ref(Boolean(initialDetail.value))
-  let generation = 0, deferredGeneration = -1, activeId: string | null = null, activeRequest: Promise<void> | null = null
-  const requestOptions: FetchArticleDetailOptions = { apiBase: options.apiBase, authToken: options.authToken }
   const baseFetcher = options.fetcher ?? fetchCanonicalGalleryDetail
   const commentsFetcher = options.commentsFetcher ?? fetchCanonicalGalleryComments
   const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGalleryRecommendations
 
-  function resetDeferred() {
-    deferredGeneration = -1
-    commentsPending.value = false
-    recommendationsPending.value = false
-  }
-
-  function loadDeferred() {
-    const requestedId = currentId.value, requestGeneration = generation
-    if (!loaded.value || !requestedId || deferredGeneration === requestGeneration) return Promise.resolve()
-    deferredGeneration = requestGeneration
-    commentsPending.value = true
-    recommendationsPending.value = true
-
-    const commentsPromise = commentsFetcher(requestedId, requestOptions)
-      .then((comments) => {
-        if (requestGeneration === generation && requestedId === currentId.value) {
-          detail.value = { ...detail.value, comments }
-        }
-      })
-      .catch((err) => {
-        if (typeof console !== 'undefined') console.warn('[useGalleryDetail] 评论加载失败：', err)
-      })
-      .finally(() => {
-        if (requestGeneration === generation && requestedId === currentId.value) {
-          commentsPending.value = false
-        }
-      })
-
-    const recommendationsPromise = recommendationsFetcher(requestedId, requestOptions)
-      .then((recommendations) => {
-        if (requestGeneration === generation && requestedId === currentId.value) {
-          detail.value = { ...detail.value, recommendations }
-        }
-      })
-      .catch((err) => {
-        if (typeof console !== 'undefined') console.warn('[useGalleryDetail] 推荐加载失败：', err)
-      })
-      .finally(() => {
-        if (requestGeneration === generation && requestedId === currentId.value) {
-          recommendationsPending.value = false
-        }
-      })
-
-    return Promise.all([commentsPromise, recommendationsPromise]).then(() => undefined)
-  }
-
-  function load() {
-    const requestedId = currentId.value
-    if (activeRequest && activeId === requestedId) return activeRequest
-    const requestGeneration = ++generation
-    resetDeferred()
-    pending.value = true
-    error.value = null
-    activeId = requestedId
-    let request!: Promise<void>
-    // eslint-disable-next-line prefer-const -- request clears itself in finally
-    request = (async () => {
-      try {
-        const result = await baseFetcher(requestedId, requestOptions)
-        if (requestGeneration !== generation || requestedId !== currentId.value) return
-        detail.value = { ...result, comments: [], recommendations: [] }
-        loaded.value = true
-      } catch (err) {
-        if (requestGeneration === generation && requestedId === currentId.value) error.value = err
-      } finally {
-        if (requestGeneration === generation) pending.value = false
-        if (activeRequest === request) {
-          activeRequest = null
-          activeId = null
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } =
+    useContentDetail<GalleryDetailDTO, FetchArticleDetailOptions>(id, {
+      fetcher: baseFetcher,
+      createEmpty: createEmptyGalleryDetail,
+      requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
+      initialDetail: options.initialDetail,
+      autoLoadOnIdChange: options.autoLoadOnIdChange,
+      mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
+      deferredSections: {
+        comments: {
+          fetcher: commentsFetcher,
+          apply(detail, comments: ArticleCommentView[]) {
+            return { ...detail, comments }
+          },
+          warnLabel: '评论'
+        },
+        recommendations: {
+          fetcher: recommendationsFetcher,
+          apply(detail, recommendations: ContentRecommendationItem[]) {
+            return { ...detail, recommendations }
+          },
+          warnLabel: '推荐'
         }
       }
-    })()
-    activeRequest = request
-    return request
+    })
+
+  return {
+    detail,
+    pending,
+    commentsPending: deferredPending.comments!,
+    recommendationsPending: deferredPending.recommendations!,
+    error,
+    loaded,
+    load,
+    loadDeferred
   }
-
-  watch(initialDetail, (next) => {
-    if (!next || next.id !== currentId.value) return
-    generation++
-    resetDeferred()
-    detail.value = next
-    pending.value = false
-    error.value = null
-    loaded.value = true
-  }, { immediate: true, flush: 'sync' })
-
-  watch(currentId, (next, previous) => {
-    if (next === previous) return
-    generation++
-    resetDeferred()
-    const injected = initialDetail.value
-    const matches = Boolean(injected) && injected?.id === next
-    detail.value = matches ? (injected as GalleryDetailDTO) : createEmptyGalleryDetail(next)
-    pending.value = false
-    error.value = null
-    loaded.value = matches
-    if (!matches && options.autoLoadOnIdChange !== false) void load()
-  })
-
-  return { detail, pending, commentsPending, recommendationsPending, error, loaded, load, loadDeferred }
 }

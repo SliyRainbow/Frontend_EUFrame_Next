@@ -1,13 +1,32 @@
 import { computed, isRef, ref, watch, type Ref } from 'vue'
 
+/**
+ * 详情的延迟加载分区（评论、推荐等首屏之后再取的数据）。
+ * apply 用方法签名声明是为了让各域以具体分区类型实现时保持可赋值（方法双变）。
+ */
+export interface ContentDetailDeferredSection<T, S, O extends object> {
+  fetcher(id: string, options?: O): Promise<S>
+  apply(detail: T, section: S): T
+  /** 失败告警文案里的分区名，缺省用注册键。 */
+  warnLabel?: string
+}
+
 export interface UseContentDetailOptions<T, O extends object> {
   fetcher: (id: string, options?: O) => Promise<T>
   createEmpty: (id: string) => T
   requestOptions?: O
   initialDetail?: T | Ref<T | null | undefined>
   autoLoadOnIdChange?: boolean
+  /** 基础详情落地前的映射（例如清空延迟分区，防止上一篇的分区数据拼回新详情）。 */
+  mapLoadedDetail?: (loaded: T) => T
+  /** 延迟加载分区注册表；loadDeferred 并行拉取，各自有独立 pending 与失败告警。 */
+  deferredSections?: Record<string, ContentDetailDeferredSection<T, unknown, O>>
 }
 
+/**
+ * 五类作品详情页共用的加载骨架：代次防竞态、同 id 请求去重、SSR 注入详情同步、
+ * id 变化重置。类型特有展示与延迟分区由各域 composable 以参数注入（F1）。
+ */
 export function useContentDetail<T, O extends object = Record<string, unknown>>(id: string | Ref<string>, options: UseContentDetailOptions<T, O>) {
   const currentId = computed(() => typeof id === 'string' ? id : id.value)
   const initialDetail = computed(() => isRef(options.initialDetail) ? options.initialDetail.value : options.initialDetail)
@@ -15,15 +34,24 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
   const pending = ref(false)
   const error = ref<unknown>(null)
   const loaded = ref(Boolean(initialDetail.value))
+  const deferredPending: Record<string, Ref<boolean>> = {}
+  for (const key of Object.keys(options.deferredSections ?? {})) deferredPending[key] = ref(false)
   let requestGeneration = 0
+  let deferredGeneration = -1
   let activeRequest: Promise<void> | null = null
   let activeRequestId: string | null = null
+
+  function resetDeferred() {
+    deferredGeneration = -1
+    for (const key of Object.keys(deferredPending)) deferredPending[key]!.value = false
+  }
 
   function load() {
     const requestedId = currentId.value
     if (activeRequest && activeRequestId === requestedId) return activeRequest
 
     const generation = ++requestGeneration
+    resetDeferred()
     pending.value = true
     error.value = null
     activeRequestId = requestedId
@@ -33,7 +61,7 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
       try {
         const result = await options.fetcher(requestedId, options.requestOptions)
         if (generation !== requestGeneration || requestedId !== currentId.value) return
-        detail.value = result
+        detail.value = options.mapLoadedDetail ? options.mapLoadedDetail(result) : result
         loaded.value = true
       } catch (err) {
         if (generation !== requestGeneration || requestedId !== currentId.value) return
@@ -50,18 +78,46 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     return request
   }
 
+  function loadDeferred() {
+    const requestedId = currentId.value
+    const generation = requestGeneration
+    if (!loaded.value || !requestedId || deferredGeneration === generation) return Promise.resolve()
+    deferredGeneration = generation
+
+    const tasks = Object.entries(options.deferredSections ?? {}).map(([key, section]) => {
+      deferredPending[key]!.value = true
+      return section.fetcher(requestedId, options.requestOptions)
+        .then((result) => {
+          if (generation === requestGeneration && requestedId === currentId.value) {
+            detail.value = section.apply(detail.value, result)
+          }
+        })
+        .catch((err) => {
+          if (typeof console !== 'undefined') console.warn(`[useContentDetail] ${section.warnLabel ?? key}加载失败：`, err)
+        })
+        .finally(() => {
+          if (generation === requestGeneration && requestedId === currentId.value) {
+            deferredPending[key]!.value = false
+          }
+        })
+    })
+    return Promise.all(tasks).then(() => undefined)
+  }
+
   watch(initialDetail, (next) => {
     if (!next || String((next as { id?: unknown }).id ?? '') !== currentId.value) return
     requestGeneration++
+    resetDeferred()
     detail.value = next
     error.value = null
     loaded.value = true
     pending.value = false
-  })
+  }, { immediate: true, flush: 'sync' })
 
   watch(currentId, (next, previous) => {
     if (next === previous) return
     requestGeneration++
+    resetDeferred()
     const injected = initialDetail.value
     const matches = Boolean(injected) && String((injected as { id?: unknown }).id ?? '') === next
     detail.value = matches ? injected as T : options.createEmpty(next)
@@ -71,5 +127,5 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     if (!matches && options.autoLoadOnIdChange !== false) void load()
   })
 
-  return { detail, pending, error, loaded, load }
+  return { detail, pending, error, loaded, load, loadDeferred, deferredPending }
 }

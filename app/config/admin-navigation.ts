@@ -76,6 +76,9 @@ export function navigationGroupsForAdmin(isAdministrator: boolean): NavigationGr
     '/admin/content',
     '/admin/content/taxonomy',
     '/admin/forum',
+    // 举报中心后端就是 EDITOR 级（/api/admin/reports/** 与 AdminReportController），
+    // 导航不放行的话审核员处理举报只能靠手敲 URL。
+    '/admin/reports',
     '/admin/system/announcement'
   ])
   return adminNavigationGroups
