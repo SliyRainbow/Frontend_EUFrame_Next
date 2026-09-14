@@ -136,9 +136,9 @@ export async function fetchCurrentSession(options: AuthServiceOptions = {}): Pro
   const fetcher = options.fetcher ?? getDefaultFetcher()
   try {
     // 直接走 unwrap 抛 ApiError 让全局错误钩子能感知；这里捕获后转 null 是因为
-    // "未登录"是合法状态，不是错误。
+    // "未登录"是合法状态，不是错误。工厂形态让 40101 有机会先经刷新恢复再判会话。
     const data = await unwrap(
-      fetcher<BackendUserDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase })),
+      () => fetcher<BackendUserDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase })),
       '会话校验失败'
     )
     if (!data || data.id == null) return null
@@ -153,7 +153,7 @@ export async function fetchCurrentSession(options: AuthServiceOptions = {}): Pro
       role: data.role ?? ''
     }
   } catch (reason) {
-    if (reason instanceof ApiError && (reason.code === 401 || reason.code === 403)) return null
+    if (reason instanceof ApiError && (reason.code === 401 || reason.code === 403 || reason.code === 40101)) return null
     throw reason
   }
 }
@@ -172,6 +172,30 @@ export async function logoutSession(options: AuthServiceOptions = {}): Promise<v
   } catch {
     // 静默：cookie 即便没清成功，前端也已经把内存 user 清了
   }
+}
+
+/** access 过期但可刷新的信号码（B6）。后端 RefreshSessionService.ACCESS_EXPIRED_CODE 对齐。 */
+export const ACCESS_EXPIRED_CODE = 40101
+/** 刷新令牌被拒绝：无效/已撤销/盗用后 family 撤销，必须丢弃会话重新登录。 */
+export const REFRESH_REJECTED_CODE = 40102
+
+export type RefreshResult = 'refreshed' | 'rejected'
+
+/**
+ * 调 POST /api/auth/refresh：用 HttpOnly 刷新 cookie 换新 access（B6）。
+ * 两个刷新 cookie（euframe_refresh）与新 access cookie 都由后端在本响应写回。
+ *
+ * - refreshed：新令牌已就位，调用方应重放原请求一次。
+ * - rejected：刷新令牌无效或盗用被撤销，调用方必须走登出/重新登录。
+ * 网络失败向上抛 ApiError——基础设施故障不能误判为会话失效。
+ */
+export async function refreshSession(options: AuthServiceOptions = {}): Promise<RefreshResult> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const data = await unwrap(
+    fetcher<{ refreshed?: boolean }>('/api/auth/refresh', buildOptions({ apiBase: options.apiBase, method: 'POST' })),
+    '会话刷新失败'
+  )
+  return data?.refreshed === false ? 'rejected' : 'refreshed'
 }
 
 /**

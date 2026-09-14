@@ -30,6 +30,27 @@ export interface ErrorDispatchDeps {
 export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): void {
   const { feedback, isAuthenticated, logout, goToAuthPage, t } = deps
 
+  // 40101（B6）：access 过期信号。刷新协调器负责"单飞刷新 + 重放"，
+  // 走到这里说明刷新未能完成（如 SSR / 未注册）；与 401 同样处理但不算会话失效。
+  if (error.code === 40101) {
+    if (!error.silent) feedback.warning({ title: t('feedback.loginExpired') })
+    return
+  }
+  // 40102（B6）：刷新令牌被拒（无效/已撤销/盗用后 family 撤销）。
+  // 会话已不可恢复：清空本地会话并引导重新登录。
+  if (error.code === 40102) {
+    if (isAuthenticated.value) {
+      logout()
+      if (!error.silent) {
+        feedback.warning({ title: t('feedback.loginExpired') })
+        void goToAuthPage('login')
+      }
+    } else if (!error.silent) {
+      feedback.warning({ title: t('feedback.loginRequired') })
+    }
+    return
+  }
+
   // 401：登录态过期 / 未登录请求受限。
   // 已登录态先清除 session（防止后续接口继续踩 401），再决定要不要弹 UI；
   // silent 标志由调用方在 catch 里设置——通常是登录弹窗自身已经显示了内联错误。

@@ -2,7 +2,7 @@
  * services/http.ts 单测：unwrap 解包 + ApiError + 全局错误钩子注册器。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, registerHttpErrorHook, unwrap, type ApiResult } from '../../app/services/http'
+import { ApiError, registerHttpErrorHook, registerRequestReplayer, unwrap, type ApiResult } from '../../app/services/http'
 
 describe('unwrap', () => {
   it('returns data when result.code is 200', async () => {
@@ -134,5 +134,59 @@ describe('ApiError', () => {
 
   it('keeps response null when not provided', () => {
     expect(new ApiError(500, 'oops').response).toBeNull()
+  })
+})
+
+describe('unwrap request-factory form (B6 refresh replay)', () => {
+  const cleanups: Array<() => void> = []
+  afterEach(() => {
+    while (cleanups.length) cleanups.pop()!()
+  })
+
+  it('replays through the registered replayer when the first call returns 40101', async () => {
+    const off = registerRequestReplayer(async <T>(request: () => Promise<T>) => request())
+    cleanups.push(off)
+
+    let calls = 0
+    const factory = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
+        : Promise.resolve({ code: 200, message: 'ok', data: 'replayed' })
+    }
+
+    await expect(unwrap(factory, 'fallback')).resolves.toBe('replayed')
+    expect(calls).toBe(2)
+  })
+
+  it('does not notify error hooks when 40101 is recovered by a successful replay', async () => {
+    const off = registerRequestReplayer(async <T>(request: () => Promise<T>) => request())
+    cleanups.push(off)
+    const hook = vi.fn()
+    const offHook = registerHttpErrorHook(hook)
+    cleanups.push(offHook)
+
+    let calls = 0
+    const factory = () => calls++ === 0
+      ? Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
+      : Promise.resolve({ code: 200, message: 'ok', data: 'ok' })
+
+    await expect(unwrap(factory, 'fallback')).resolves.toBe('ok')
+    expect(hook).not.toHaveBeenCalled()
+  })
+
+  it('surfaces 40101 without replay when no replayer is registered', async () => {
+    const factory = () => Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
+    const err = await unwrap(factory, 'fallback').catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).code).toBe(40101)
+  })
+
+  it('keeps legacy promise form working (no replay attempt)', async () => {
+    const off = registerRequestReplayer(vi.fn())
+    cleanups.push(off)
+    const promise: Promise<ApiResult<unknown>> = Promise.resolve({ code: 40101, message: '过期', data: null })
+    const err = await unwrap(promise, 'fallback').catch((e) => e)
+    expect((err as ApiError).code).toBe(40101)
   })
 })

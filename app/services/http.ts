@@ -77,7 +77,72 @@ function notifyErrorHooks(error: ApiError) {
   }
 }
 
-export async function unwrap<T>(promise: Promise<ApiResult<T>>, fallbackMessage: string): Promise<T> {
+/**
+ * 可注册的会话刷新执行器（B6）。由客户端插件注入：收到 40101（access 过期）时，
+ * unwrap 先尝试刷新并重放原请求一次；未注册（SSR / 测试）时 40101 按普通错误处理。
+ * 注册函数与 errorHooks 同构，避免 http 层反向依赖 auth 服务。
+ */
+export type RequestReplayer = <T>(request: () => Promise<T>) => Promise<T>
+let requestReplayer: RequestReplayer | null = null
+
+export function registerRequestReplayer(replayer: RequestReplayer): () => void {
+  requestReplayer = replayer
+  return () => { requestReplayer = null }
+}
+
+/** 供 unwrap 内部判断：错误是否值得交给刷新执行器（40101 = access 过期可刷新）。 */
+function isAccessExpired(error: ApiError): boolean {
+  return error.code === 40101
+}
+
+/**
+ * 解包 Result 信封。
+ *
+ * 传入请求工厂（`() => fetcher(...)`）时启用 40101 自动恢复（B6）：access 过期
+ * 先单飞刷新再重放一次；传 promise（旧用法）不重放，调用方自行处理 40101。
+ * 新代码一律传工厂。
+ */
+export async function unwrap<T>(
+  request: Promise<ApiResult<T>> | (() => Promise<ApiResult<T>>),
+  fallbackMessage: string
+): Promise<T> {
+  if (typeof request === 'function') {
+    return unwrapWithReplay(request, fallbackMessage)
+  }
+  return unwrapOnce(request, fallbackMessage)
+}
+
+async function unwrapWithReplay<T>(
+  request: () => Promise<ApiResult<T>>,
+  fallbackMessage: string
+): Promise<T> {
+  let firstError: unknown
+  try {
+    // 第一次尝试对 40101 静默：若刷新后重放成功，这个错误不该触发全局 401 登出钩子。
+    return await unwrapOnce(request(), fallbackMessage, { silent: true })
+  } catch (reason) {
+    firstError = reason
+    if (!(reason instanceof ApiError) || !isAccessExpired(reason) || !requestReplayer) {
+      // 非 40101 或无刷新能力（SSR/未注册）：第一次是静默的，这里补一次常规通知。
+      if (reason instanceof ApiError) queueMicrotask(() => notifyErrorHooks(reason))
+      throw reason
+    }
+  }
+  try {
+    // 单飞刷新 + 重放一次；重放结果就是本次调用的最终结果。
+    return await requestReplayer(async () => unwrapOnce(request(), fallbackMessage))
+  } catch (replayError) {
+    // 重放仍失败（刷新被拒 / 再 40101 / 其他错误）：此刻才向全局钩子公开 40101。
+    queueMicrotask(() => notifyErrorHooks(firstError as ApiError))
+    throw replayError
+  }
+}
+
+async function unwrapOnce<T>(
+  promise: Promise<ApiResult<T>>,
+  fallbackMessage: string,
+  options: { silent?: boolean } = {}
+): Promise<T> {
   let result: ApiResult<T>
   try {
     result = await promise
@@ -98,12 +163,13 @@ export async function unwrap<T>(promise: Promise<ApiResult<T>>, fallbackMessage:
     // 微任务里通知钩子，让 throw 先把控制权交给调用方的 catch；
     // 调用方 (例如登录表单) 在 catch 里设置 err.silent = true 后，
     // 钩子再读 silent 时已经能看到——避免内联文案 + 全局 toast 双重提示。
-    queueMicrotask(() => notifyErrorHooks(apiErr))
+    // silent 选项供 unwrapWithReplay 使用：待重放的 40101 不该提前触发全局登出。
+    if (!options.silent) queueMicrotask(() => notifyErrorHooks(apiErr))
     throw apiErr
   }
   if (result.code !== 200) {
     const apiErr = new ApiError(result.code, result.message || fallbackMessage, result)
-    queueMicrotask(() => notifyErrorHooks(apiErr))
+    if (!options.silent) queueMicrotask(() => notifyErrorHooks(apiErr))
     throw apiErr
   }
   return result.data
