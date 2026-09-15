@@ -105,3 +105,13 @@ describe('createRefreshCoordinator', () => {
     expect(coordinator.isRefreshRejected(new Error('plain'))).toBe(false)
   })
 })
+
+describe('boot refresh decision (B6 session hint)', () => {
+  it('attempts recovery only with a hint cookie and no current user', async () => {
+    const { shouldAttemptBootRefresh } = await import('../../app/services/auth/boot-refresh')
+    expect(shouldAttemptBootRefresh(true, null)).toBe(true)
+    expect(shouldAttemptBootRefresh(true, undefined)).toBe(true)
+    expect(shouldAttemptBootRefresh(false, null)).toBe(false)
+    expect(shouldAttemptBootRefresh(true, { id: '7' })).toBe(false)
+  })
+})
