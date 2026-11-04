@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import MiniPlayerBar from './MiniPlayerBar.vue'
+import ThemeEditorPanel from '../theme/ThemeEditorPanel.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
+import { useThemeEditor } from '../../composables/theme/useThemeEditor'
+import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 
 /**
@@ -23,7 +26,7 @@ const props = defineProps<{
   /** 侧栏待办角标计数（`NavigationItem.badgeKey` → 数量），由各 layout 注入。 */
   navigationBadges?: Record<string, number>
   /** Shell mode controls the topbar without changing shared shell behavior. */
-  mode?: 'public' | 'creator' | 'admin'
+  mode?: 'public' | 'creator' | 'admin' | 'merchant'
   /** 管理端外壳：顶栏切到「设置项搜索」并隐藏签到 / 上传等前台动作。 */
   admin?: boolean
 }>()
@@ -32,6 +35,12 @@ const shellMode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+
+// 前台侧栏进站时收不收起，听用户主题的；之后手动开合只在这次浏览里算数，主题改了（编辑时）就跟着改
+const theme = useUserTheme()
+if (shellMode.value === 'public') {
+  watch(() => theme.settings.value.sidebar.collapsed, (collapsed) => { isCollapsed.value = collapsed }, { immediate: true })
+}
 
 const SIDEBAR_EXPANDED_WIDTH = '16.5rem'
 const SIDEBAR_COLLAPSED_WIDTH = '5.25rem'
@@ -107,6 +116,9 @@ onMounted(() => {
   void siteSettings.ensureLoaded()
 })
 
+// 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起，关了编辑器不再看见它挡在那儿
+watch(useThemeEditor().open, (open) => { if (open) closeMobileSidebar() })
+
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
 }
@@ -169,6 +181,8 @@ function closeMobileSidebar() {
       <!-- 全局迷你播放条：文档流内常驻视口底部；音频本体在 runtime 单例，不随 shell 卸载停止 -->
       <ClientOnly>
         <MiniPlayerBar />
+        <!-- 主题编辑器：常驻外壳，换页不关，改的时候整站实时跟着变 -->
+        <ThemeEditorPanel />
       </ClientOnly>
       <AppFooter />
     </div>

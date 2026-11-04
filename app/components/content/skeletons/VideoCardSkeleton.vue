@@ -9,7 +9,7 @@ withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
 </script>
 
 <template>
-  <div data-testid="video-card-skeleton" class="flex flex-col gap-2 rounded-[var(--md-sys-shape-extra-large)]" aria-hidden="true">
+  <div data-testid="video-card-skeleton" class="flex flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]" aria-hidden="true">
     <template v-if="plain">
       <div data-testid="video-card-skeleton-media" class="ef-shimmer aspect-video w-full rounded-[var(--md-sys-shape-extra-large)]" />
       <div class="flex flex-1 flex-col gap-2 px-3 pb-3">

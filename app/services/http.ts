@@ -15,6 +15,7 @@
 export interface ApiResult<T> {
   code: number
   message?: string
+  messageKey?: string
   data: T
 }
 
@@ -42,19 +43,34 @@ export function getDefaultFetcher(): Fetcher {
 /**
  * 标准化业务错误。携带 HTTP/业务 code + 原始响应，方便上层做精细处理。
  *
- * silent 标记：调用方在 catch 里 form 内联展示了错误后，可设置 err.silent = true
- * 阻止全局 http-errors 插件再弹一个重复的 toast。默认 false 让全局 toast 兜底。
+ * silent 标记：为 true 时全局 http-errors 插件不弹提示、不跳登录页，但会话失效时照样清掉本地登录态。
+ * 默认 false，让全局提示兜底。两种设法：
+ * - 用户没有主动发起、失败也是正常结果的请求（探测会话、浏览记录、点击上报、预取），
+ *   在发请求的地方声明：`unwrap(request, key, { silent: true })`，错误生来就带着它；
+ * - 用户操作的请求、调用方把错误显示在表单或页面里的，在 catch 里同步设置 err.silent = true
+ *   （设置之前不要 await）：钩子在下一个宏任务读它，见 notifyErrorHooksLater。
  */
 export class ApiError extends Error {
   readonly code: number
   readonly response: ApiResult<unknown> | null
+  /**
+   * 展示用的 i18n key：优先用后端下发的，其次是调用方传入的兜底 key。
+   * 传输层不持有用户可见文案，`message` 只在后端给了具体文案时才有展示价值。
+   */
+  readonly messageKey?: string
   silent: boolean
 
-  constructor(code: number, message: string, response: ApiResult<unknown> | null = null) {
+  constructor(
+    code: number,
+    message: string,
+    response: ApiResult<unknown> | null = null,
+    fallbackKey?: string
+  ) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.response = response
+    this.messageKey = response?.messageKey ?? fallbackKey
     this.silent = false
   }
 }
@@ -78,6 +94,23 @@ function notifyErrorHooks(error: ApiError) {
 }
 
 /**
+ * 推迟到下一个宏任务再通知，好让调用方先在 catch 里设置 silent。
+ *
+ * 不能用微任务：拒绝要穿过调用链上每一层 async 函数才到得了调用方的 catch，每穿一层都要排几个微任务，
+ * 先排上的通知总是先跑——silent 就形同虚设（登录表单内联报「密码错误」，全局还弹一个「请先登录」）。
+ * 宏任务要等这一轮微任务全部跑完，隔几层都赶得上。没注册钩子（SSR）时不排定时器。
+ *
+ * 一次失败只通知一次：等同一次刷新的几个请求拿到的是同一个错误（刷新本身失败时），不该提示几遍。
+ */
+const notifiedErrors = new WeakSet<ApiError>()
+
+function notifyErrorHooksLater(error: ApiError) {
+  if (errorHooks.size === 0 || notifiedErrors.has(error)) return
+  notifiedErrors.add(error)
+  setTimeout(() => notifyErrorHooks(error), 0)
+}
+
+/**
  * 可注册的会话刷新执行器（B6）。由客户端插件注入：收到 40101（access 过期）时，
  * unwrap 先尝试刷新并重放原请求一次；未注册（SSR / 测试）时 40101 按普通错误处理。
  * 注册函数与 errorHooks 同构，避免 http 层反向依赖 auth 服务。
@@ -90,9 +123,12 @@ export function registerRequestReplayer(replayer: RequestReplayer): () => void {
   return () => { requestReplayer = null }
 }
 
-/** 供 unwrap 内部判断：错误是否值得交给刷新执行器（40101 = access 过期可刷新）。 */
-function isAccessExpired(error: ApiError): boolean {
-  return error.code === 40101
+export interface UnwrapOptions {
+  /**
+   * 失败不弹全局提示（见 ApiError.silent）：用户没有主动发起、失败也是正常结果的请求在这里声明，
+   * 不必等到 catch 里补标。全局钩子照样收到错误，会话失效时仍会清掉本地登录态。
+   */
+  silent?: boolean
 }
 
 /**
@@ -101,47 +137,52 @@ function isAccessExpired(error: ApiError): boolean {
  * 传入请求工厂（`() => fetcher(...)`）时启用 40101 自动恢复（B6）：access 过期
  * 先单飞刷新再重放一次；传 promise（旧用法）不重放，调用方自行处理 40101。
  * 新代码一律传工厂。
+ *
+ * @param fallbackKey 后端未给出文案时使用的 i18n key（`api.<domain>.<fn>`）。
+ *   传 key 而不是文案：传输层不得持有用户可见字面量，展示语言由 UI 层决定。
  */
 export async function unwrap<T>(
   request: Promise<ApiResult<T>> | (() => Promise<ApiResult<T>>),
-  fallbackMessage: string
+  fallbackKey: string,
+  options: UnwrapOptions = {}
 ): Promise<T> {
   if (typeof request === 'function') {
-    return unwrapWithReplay(request, fallbackMessage)
+    return unwrapWithReplay(request, fallbackKey, options)
   }
-  return unwrapOnce(request, fallbackMessage)
+  return unwrapOnce(request, fallbackKey, options)
 }
 
 async function unwrapWithReplay<T>(
   request: () => Promise<ApiResult<T>>,
-  fallbackMessage: string
+  fallbackKey: string,
+  options: UnwrapOptions
 ): Promise<T> {
-  let firstError: unknown
+  // 待重放的 40101 不该提前触发全局登出：每次尝试都不通知，由最后结束请求的那个错误通知一次。
+  const execute = () => unwrapOnce(request(), fallbackKey, { ...options, notify: false })
   try {
-    // 第一次尝试对 40101 静默：若刷新后重放成功，这个错误不该触发全局 401 登出钩子。
-    return await unwrapOnce(request(), fallbackMessage, { silent: true })
+    // The coordinator owns the first attempt, refresh and single retry. Wrapping
+    // an already failed attempt here would execute the business request three times.
+    return await (requestReplayer ? requestReplayer(execute) : execute())
   } catch (reason) {
-    firstError = reason
-    if (!(reason instanceof ApiError) || !isAccessExpired(reason) || !requestReplayer) {
-      // 非 40101 或无刷新能力（SSR/未注册）：第一次是静默的，这里补一次常规通知。
-      if (reason instanceof ApiError) queueMicrotask(() => notifyErrorHooks(reason))
-      throw reason
-    }
+    if (!(reason instanceof ApiError)) throw reason
+    // 结束请求的也可能是刷新本身的错误（比如刷新时后端不可用）。它由等这次刷新的几个请求共用：
+    // 声明了 silent 的请求另拿一份，不去改别人的——同时在等的用户操作照样要提示。
+    const error = options.silent && !reason.silent ? silentCopy(reason) : reason
+    notifyErrorHooksLater(error)
+    throw error
   }
-  try {
-    // 单飞刷新 + 重放一次；重放结果就是本次调用的最终结果。
-    return await requestReplayer(async () => unwrapOnce(request(), fallbackMessage))
-  } catch (replayError) {
-    // 重放仍失败（刷新被拒 / 再 40101 / 其他错误）：此刻才向全局钩子公开 40101。
-    queueMicrotask(() => notifyErrorHooks(firstError as ApiError))
-    throw replayError
-  }
+}
+
+function silentCopy(error: ApiError): ApiError {
+  const copy = new ApiError(error.code, error.message, error.response, error.messageKey)
+  copy.silent = true
+  return copy
 }
 
 async function unwrapOnce<T>(
   promise: Promise<ApiResult<T>>,
-  fallbackMessage: string,
-  options: { silent?: boolean } = {}
+  fallbackKey: string,
+  options: UnwrapOptions & { notify?: boolean } = {}
 ): Promise<T> {
   let result: ApiResult<T>
   try {
@@ -154,25 +195,23 @@ async function unwrapOnce<T>(
     const body = (err as { data?: ApiResult<unknown> | null })?.data
     const bodyCode = body && typeof body.code === 'number' ? body.code : undefined
     const message = (body && typeof body.message === 'string' && body.message)
-      || (err instanceof Error ? err.message : fallbackMessage)
+      || (err instanceof Error ? err.message : fallbackKey)
     const code = bodyCode
       ?? (err as { statusCode?: number; status?: number })?.statusCode
       ?? (err as { statusCode?: number; status?: number })?.status
       ?? 0
-    const apiErr = new ApiError(code, message, body ?? null)
-    // 微任务里通知钩子，让 throw 先把控制权交给调用方的 catch；
-    // 调用方 (例如登录表单) 在 catch 里设置 err.silent = true 后，
-    // 钩子再读 silent 时已经能看到——避免内联文案 + 全局 toast 双重提示。
-    // silent 选项供 unwrapWithReplay 使用：待重放的 40101 不该提前触发全局登出。
-    if (!options.silent) queueMicrotask(() => notifyErrorHooks(apiErr))
-    throw apiErr
+    throw failed(new ApiError(code, message, body ?? null, fallbackKey), options)
   }
   if (result.code !== 200) {
-    const apiErr = new ApiError(result.code, result.message || fallbackMessage, result)
-    if (!options.silent) queueMicrotask(() => notifyErrorHooks(apiErr))
-    throw apiErr
+    throw failed(new ApiError(result.code, result.message || fallbackKey, result, fallbackKey), options)
   }
   return result.data
+}
+
+function failed(error: ApiError, options: UnwrapOptions & { notify?: boolean }): ApiError {
+  if (options.silent) error.silent = true
+  if (options.notify !== false) notifyErrorHooksLater(error)
+  return error
 }
 
 export interface BuildOptionsArgs {

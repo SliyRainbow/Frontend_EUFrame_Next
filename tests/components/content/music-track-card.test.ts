@@ -15,7 +15,12 @@ const sample = {
   artist: '林夕',
   album: '同名专辑',
   duration: '03:42',
-  coverHue: 180
+  coverHue: 180,
+  summary: '',
+  tags: [],
+  date: '',
+  views: '0',
+  likes: '0'
 }
 
 describe('MusicTrackCard', () => {

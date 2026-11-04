@@ -11,6 +11,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { UserUpdatePayload } from '../../services/user/profile'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 definePageMeta({})
 
@@ -118,7 +119,7 @@ async function onSave() {
     if (err && typeof err === 'object' && 'silent' in err) {
       ;(err as { silent: boolean }).silent = true
     }
-    saveError.value = err instanceof Error ? err.message : t('account.profile.errors.saveFailed')
+    saveError.value = resolveErrorMessage(err, t, 'account.profile.errors.saveFailed')
   } finally {
     saving.value = false
   }

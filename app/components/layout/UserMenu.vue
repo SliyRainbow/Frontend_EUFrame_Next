@@ -4,6 +4,7 @@ import { useI18n, useRouter } from '#imports'
 import type { LocaleCode, ThemeMode } from '../../types/layout'
 import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
@@ -29,6 +30,7 @@ const { currentUser, isAuthenticated, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
+const themeEditor = useThemeEditor()
 
 /**
  * 头像 URL：优先用 useCurrentUserProfile 的完整资料里的 avatar
@@ -65,6 +67,11 @@ onBeforeUnmount(() => {
 // A desktop collapse transition changes the flyout's positioning context; close it deterministically.
 watch(() => props.collapsed, () => closeMenu())
 
+function editTheme() {
+  open.value = false
+  void themeEditor.start()
+}
+
 function goAccount() {
   open.value = false
   // 用户中心默认页指向"我的资产"（钱包），跟桌面端 AccountShell 的默认重定向对齐。
@@ -90,8 +97,7 @@ function showAuth(mode: 'login' | 'register') {
 
 async function signOut() {
   open.value = false
-  await logout()
-  feedback.success(t('feedback.actions.loggedOut'))
+  if (await logout()) feedback.success(t('feedback.actions.loggedOut'))
 }
 </script>
 
@@ -132,6 +138,18 @@ async function signOut() {
         >
           <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
           {{ t('userMenu.profile') }}
+        </button>
+
+        <!-- 已登录：自定义主题（在当前页面上打开编辑器，改的时候整站实时跟着变） -->
+        <button
+          v-if="isAuthenticated"
+          data-testid="user-menu-theme"
+          type="button"
+          class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+          @click="editTheme"
+        >
+          <UIcon name="i-lucide-palette" class="size-4 text-blue-600 dark:text-blue-300" />
+          {{ t('userMenu.customizeTheme') }}
         </button>
 
         <!-- 语言切换：分段控件（无 label，自解释） -->

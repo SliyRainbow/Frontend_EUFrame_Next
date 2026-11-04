@@ -1,6 +1,7 @@
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { MusicLyricsSource } from '../../../types/music'
-import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../api/article-detail'
+import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
+import { createPlaceholderContentActions } from './article-view'
 import type { ArticleTaxonomyTerm } from './content-article'
 import type { DownloadResourceGroup } from './content-download'
 
@@ -46,6 +47,6 @@ export function createEmptyMusicDetail(id: string): MusicDetailDTO {
     id, type: 'MUSIC', title: '', artist: '', album: '', publishedAt: '', views: '', likes: '',
     liked: false, collected: false, description: '', tags: [], coverUrl: '', audioSources: [],
     author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
-    actions: [], comments: [], recommendations: [], lyrics: null, lyricsByTrackId: {}
+    actions: createPlaceholderContentActions(), comments: [], recommendations: [], lyrics: null, lyricsByTrackId: {}
   }
 }

@@ -10,6 +10,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { UserProfileVO } from '../../services/user/profile'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 const props = defineProps<{
   profile: UserProfileVO | null
@@ -86,7 +87,7 @@ async function onCropped(blob: Blob) {
     if (err && typeof err === 'object' && 'silent' in err) {
       ;(err as { silent: boolean }).silent = true
     }
-    uploadError.value = err instanceof Error ? err.message : t('account.profile.errors.uploadFailed')
+    uploadError.value = resolveErrorMessage(err, t, 'account.profile.errors.uploadFailed')
   } finally {
     pickedFile.value = null
     uploadingMode.value = null

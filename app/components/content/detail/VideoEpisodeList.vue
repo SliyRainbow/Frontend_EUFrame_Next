@@ -22,17 +22,19 @@ function toggleViewMode() {
 </script>
 
 <template>
-  <section data-testid="video-episode-list" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <div class="mb-4 flex items-center justify-between">
-      <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('video.detail.episodes.title') }} <span class="text-slate-400">({{ episodes.length }})</span></h2>
+  <section data-testid="video-episode-list" :data-view-mode="viewMode" class="rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-5">
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 class="min-w-0 text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('video.detail.episodes.title') }} <span class="text-[var(--md-sys-color-on-surface-variant)]">({{ episodes.length }})</span></h2>
       <button
         data-testid="video-episode-view-toggle"
         type="button"
         :title="viewMode === 'list' ? t('video.detail.episodes.toGrid') : t('video.detail.episodes.toList')"
-        class="grid size-7 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+        :aria-label="viewMode === 'list' ? t('video.detail.episodes.toGrid') : t('video.detail.episodes.toList')"
+        :aria-pressed="viewMode === 'grid'"
+        class="episode-view-toggle grid size-11 shrink-0 place-items-center rounded-full transition"
         @click="toggleViewMode"
       >
-        <UIcon :name="viewMode === 'list' ? 'i-lucide-layout-grid' : 'i-lucide-list'" class="size-4" />
+        <UIcon :name="viewMode === 'list' ? 'i-lucide-layout-grid' : 'i-lucide-list'" class="size-5" />
       </button>
     </div>
 
@@ -43,8 +45,8 @@ function toggleViewMode() {
         :key="episode.id"
         data-testid="video-episode-item"
         type="button"
-        class="flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm transition"
-        :class="episode.active ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'"
+        :aria-current="episode.active ? 'true' : undefined"
+        class="episode-button flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm transition"
         @click="emit('episode-select', episode)"
       >
         <!-- 正在播放：用动态音频波形替代序号 -->
@@ -58,22 +60,21 @@ function toggleViewMode() {
         </span>
         <span v-else class="w-4 text-center text-xs">{{ index + 1 }}</span>
         <span class="min-w-0 flex-1 truncate font-medium">{{ episode.title }}</span>
-        <span class="text-slate-400">{{ episode.duration }}</span>
+        <span v-if="episode.duration" class="text-slate-400">{{ episode.duration }}</span>
       </button>
     </div>
 
     <!-- 网格模式 -->
-    <div v-else class="grid grid-cols-5 gap-2">
+    <div v-else class="episode-grid grid gap-2">
       <button
         v-for="(episode, index) in episodes"
         :key="episode.id"
         data-testid="video-episode-grid-item"
         type="button"
         :title="episode.title"
-        class="relative flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-semibold transition"
-        :class="episode.active
-          ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
-          : 'bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'"
+        :aria-label="`${index + 1}. ${episode.title}`"
+        :aria-current="episode.active ? 'true' : undefined"
+        class="episode-button relative flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-semibold transition"
         @click="emit('episode-select', episode)"
       >
         <span>{{ index + 1 }}</span>
@@ -88,6 +89,17 @@ function toggleViewMode() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.episode-grid { grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); }
+.episode-button, .episode-view-toggle { color: var(--md-sys-color-on-surface-variant); }
+.episode-button:hover, .episode-view-toggle:hover { background: var(--md-sys-color-surface-container-high); }
+.episode-button[aria-current="true"], .episode-view-toggle[aria-pressed="true"] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.episode-button:focus-visible, .episode-view-toggle:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+</style>
 
 <style>
 /*

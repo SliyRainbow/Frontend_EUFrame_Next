@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
-import type { AuthSessionDTO, AuthUserDTO, LoginRequestDTO, PasswordResetRequestDTO, RegisterRequestDTO } from '../../services/auth/auth-service'
-import { fetchCurrentSession, fetchWebSocketTicket, loginWithPassword, logoutSession, registerAccount, requestPasswordReset } from '../../services/auth/auth-service'
+import type { AuthSessionDTO, AuthUserDTO, LoginRequestDTO, RegisterRequestDTO } from '../../services/auth/auth-service'
+import { fetchCurrentSession, fetchWebSocketTicket, loginWithPassword, logoutSession, registerAccount } from '../../services/auth/auth-service'
+import { publishSessionChange } from '../../services/auth/session-events'
 
 /** Cookie-backed session; state and cleanup hooks belong to the current Nuxt request/application. */
 export const AUTH_SESSION_STORAGE_KEY = 'euframe_auth_session'
@@ -68,6 +69,12 @@ export function useAuthSession() {
     }
   }
 
+  async function synchronizeSession(): Promise<AuthUserDTO | null> {
+    // Invalidate outstanding per-account reads before accepting an external cookie change.
+    revision.value += 1
+    return fetchSession()
+  }
+
   async function refreshUserFromServer() {
     const expected = sessionKey.value
     try {
@@ -87,6 +94,7 @@ export function useAuthSession() {
     replaceUser(session.user)
     authToken.value = null
     if (!await refreshUserFromServer()) throw new Error('Authentication session changed')
+    publishSessionChange()
     return session.user
   }
 
@@ -98,18 +106,22 @@ export function useAuthSession() {
     return establishSession(() => registerAccount(payload, { apiBase }))
   }
 
-  function resetPassword(payload: PasswordResetRequestDTO) {
-    return requestPasswordReset(payload, { apiBase })
-  }
-
-  async function logout() {
-    // Invalidate pending reads immediately, before waiting for the cookie-clearing request.
+  function invalidateSession() {
     revision.value += 1
     currentUser.value = null
     authToken.value = null
     cleanupLegacyStorage()
     notifySessionHooks(hooks)
-    try { await logoutSession({ apiBase }) } catch { /* Local cleanup is already complete. */ }
+  }
+
+  async function logout() {
+    // Invalidate pending reads immediately, before waiting for the cookie-clearing request.
+    invalidateSession()
+    try {
+      await logoutSession({ apiBase })
+      publishSessionChange()
+      return true
+    } catch { return false }
   }
 
   async function ensureWebSocketTicket(): Promise<string | null> {
@@ -124,7 +136,7 @@ export function useAuthSession() {
   return {
     currentUser, authToken, sessionKey, isAuthenticated, isBackoffice, isAdmin,
     isAdministrator: isAdmin, fetchSession, ensureWebSocketTicket,
-    login, register, resetPassword, logout,
+    login, register, logout, synchronizeSession, invalidateSession,
     /** @deprecated Session state is hydrated by Nuxt. */
     hydrate: () => {}
   }

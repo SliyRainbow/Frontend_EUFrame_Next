@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
-import { toggleUserFollow } from '../../features/identity/api/follow-user'
+import { setFollowing } from '../../services/user/follow'
 import type { ArticleAuthorView } from '../../features/content/api/article-detail'
 import { fetchUserProfile } from '../../services/user/profile'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
@@ -32,7 +32,7 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
     const previous = detail.value.author.followed
     detail.value.author.followed = !previous
     try {
-      const result = await toggleUserFollow(authorId, { apiBase: apiBase.value })
+      const result = await setFollowing(authorId, !previous, { apiBase: apiBase.value })
       detail.value.author.followed = result.followed
       feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
     } catch (error) {

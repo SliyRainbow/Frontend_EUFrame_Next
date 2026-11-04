@@ -1,71 +1,21 @@
-import { adminNavigationGroups, navigationGroupsForAdmin } from '../../app/config/admin-navigation'
 import {
   adminSettingsCatalog,
+  adminSettingsFor,
   fieldsForAdminSettingsEntry,
   resolveAdminSettingsEntry
 } from '../../app/config/admin-settings-catalog'
 import { systemSettingsSchema } from '../../app/config/system-settings-schema'
 
-function keys(groupIndex: number) {
-  return adminNavigationGroups[groupIndex]?.items.map((item) => item.key)
-}
-
-describe('admin information architecture', () => {
-  it('limits reviewers to dashboard, users, content review and announcements', () => {
-    const groups = navigationGroupsForAdmin(false)
-    const routes = groups.flatMap((group) => group.items.map((item) => String(item.to)))
-
-    expect(routes).toEqual(expect.arrayContaining([
-      '/admin',
-      '/admin/users',
-      '/admin/content',
-      '/admin/system/announcement'
-    ]))
-    expect(routes).not.toEqual(expect.arrayContaining([
-      '/admin/system/storage',
-      '/admin/system/mail',
-      '/admin/system/third-party-login',
-      '/admin/system/maintenance'
-    ]))
-    expect(routes).not.toContain('/admin/growth')
-    expect(routes).not.toContain('/admin/system/site-basics')
-    expect(routes).not.toContain('/admin/system/content-policy')
-  })
-
-  it('keeps the full navigation for administrators', () => {
-    expect(navigationGroupsForAdmin(true)).toBe(adminNavigationGroups)
-  })
-  it('defines the approved five sidebar groups and entries', () => {
-    expect(adminNavigationGroups.map((group) => group.key)).toEqual([
-      'admin-overview',
-      'admin-operations',
-      'admin-rules-incentives',
-      'admin-site-configuration',
-      'admin-platform'
-    ])
-    expect(keys(0)).toEqual(['admin-dashboard'])
-    expect(keys(1)).toEqual(['admin-users', 'admin-content', 'admin-content-taxonomy', 'admin-forum', 'admin-reports', 'admin-setting-announcement'])
-    expect(keys(2)).toEqual([
-      'admin-setting-user-policy',
-      'admin-setting-content-policy',
-      'admin-setting-download-policy',
-      'admin-setting-community-policy',
-      'admin-growth',
-      'admin-setting-mall-policy'
-    ])
-    expect(keys(3)).toEqual(['admin-setting-site-basics', 'admin-setting-feature-modules'])
-    expect(keys(4)).toEqual([
-      'admin-setting-storage',
-      'admin-setting-mail',
-      'admin-setting-third-party-login',
-      'admin-setting-maintenance'
-    ])
+describe('admin settings visibility', () => {
+  it('编辑只能改公告，与后端 AdminSystemController 放行的一致', () => {
+    expect(adminSettingsFor(false).map((entry) => entry.id)).toEqual(['announcement'])
+    expect(adminSettingsFor(true)).toEqual(adminSettingsCatalog)
   })
 })
 
 describe('admin settings catalog', () => {
   it('is independent from schema ordering and preserves backend config keys', () => {
-    expect(adminSettingsCatalog).toHaveLength(12)
+    expect(adminSettingsCatalog).toHaveLength(14)
     expect(adminSettingsCatalog.map((entry) => entry.configKey)).toEqual(expect.arrayContaining(
       systemSettingsSchema.map((section) => section.key)
     ))
@@ -105,5 +55,16 @@ describe('admin settings catalog', () => {
       'maintenanceMode',
       'maintenanceNotice'
     ])
+  })
+
+  it('registers the epay section with the key field marked sensitive', () => {
+    const payment = resolveAdminSettingsEntry('mall-payment')!
+
+    expect(payment.configKey).toBe('mall_payment')
+    expect(payment.route).toBe('/admin/system/mall-payment')
+    const fields = fieldsForAdminSettingsEntry(payment)
+    expect(fields.map((field) => field.key)).toEqual(['epayEnabled', 'epayGateway', 'epayPid', 'epayKey'])
+    // 商户密钥只写不读：与邮件密码同一套 sensitive 语义
+    expect(fields.find((field) => field.key === 'epayKey')?.sensitive).toBe(true)
   })
 })

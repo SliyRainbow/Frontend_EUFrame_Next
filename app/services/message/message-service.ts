@@ -78,14 +78,16 @@ export interface MessageServiceOptions {
   fetcher?: Fetcher
 }
 
-export async function fetchConversations(options: MessageServiceOptions): Promise<ConversationDTO[]> {
+export const CONVERSATION_PAGE_SIZE = 100
+
+export async function fetchConversations(options: MessageServiceOptions, page = 0): Promise<ConversationDTO[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const conversations = await unwrap(
-    fetcher<ApiConversationDTO[]>(
+    () => fetcher<ApiConversationDTO[]>(
       '/api/messages/conversations',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, query: { page, size: CONVERSATION_PAGE_SIZE } })
     ),
-    '会话列表加载失败'
+    'api.message.fetchConversations'
   )
   return (conversations ?? []).map(mapConversation)
 }
@@ -93,11 +95,11 @@ export async function fetchConversations(options: MessageServiceOptions): Promis
 export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    fetcher<{ total: number }>(
+    () => fetcher<{ total: number }>(
       '/api/messages/unread-total',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '未读消息数加载失败'
+    'api.message.fetchUnreadTotal'
   )
   return Number(data?.total) || 0
 }
@@ -114,7 +116,7 @@ export async function fetchHistory(
 ): Promise<HistoryPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    fetcher<Omit<HistoryPage, 'list'> & { list: ApiChatMessageDTO[] }>(
+    () => fetcher<Omit<HistoryPage, 'list'> & { list: ApiChatMessageDTO[] }>(
       '/api/messages/history',
       buildOptions({
         apiBase: options.apiBase,
@@ -125,7 +127,7 @@ export async function fetchHistory(
         }
       })
     ),
-    '历史消息加载失败'
+    'api.message.fetchHistory'
   )
   return { ...page, list: (page.list ?? []).map(mapChatMessage) }
 }
@@ -136,11 +138,11 @@ export async function markConversationAsRead(
 ): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    fetcher<{ updated: number }>(
+    () => fetcher<{ updated: number }>(
       `/api/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}/read`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '标记已读失败'
+    'api.message.markConversationAsRead'
   )
   return Number(data?.updated) || 0
 }

@@ -24,8 +24,10 @@ describe('content detail route resolver', () => {
     expect(resolveCreatorWorkRoute({ id: 8, type: 'LITERATURE', status: 'PUBLISHED' })).toBe('/literature/8')
     expect(resolveCreatorWorkRoute({ id: 3, type: 'VIDEO', status: 'DRAFT' })).toBe('/creator/3')
     expect(resolveCreatorWorkRoute({ id: 4, type: 'MUSIC', status: 'REJECTED' })).toBe('/creator/4')
-    expect(resolveCreatorWorkRoute({ id: 5, type: 'VIDEO', status: 'IN_REVIEW' })).toBeNull()
-    expect(resolveCreatorWorkRoute({ id: 6, type: 'MUSIC', status: 'ARCHIVED' })).toBeNull()
+    expect(resolveCreatorWorkRoute({ id: 5, type: 'VIDEO', status: 'IN_REVIEW' })).toBe('/creator/5')
+    expect(resolveCreatorWorkRoute({ id: 6, type: 'MUSIC', status: 'ARCHIVED' })).toBe('/creator/6')
+    // 已发布但有修订稿：去编辑器处理修订稿
+    expect(resolveCreatorWorkRoute({ id: 10, type: 'VIDEO', status: 'PUBLISHED', revisionStatus: 'REJECTED' })).toBe('/creator/10')
     expect(resolveCreatorWorkRoute({ id: 7, type: 'GAME', status: 'PUBLISHED' })).toBe('/games/7')
     expect(resolveCreatorWorkRoute({ id: 9, type: 'GALLERY', status: 'PUBLISHED' })).toBe('/gallery/9')
   })

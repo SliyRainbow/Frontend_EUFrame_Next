@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from '#imports'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import Pagination from '../Pagination.vue'
@@ -333,7 +333,7 @@ defineExpose({ reload: () => load(page.value) })
     />
 
     <!-- 驳回原因弹层 -->
-    <AdminDialog
+    <ModalDialog
       :open="rejecting !== null"
       data-testid="admin-forum-reject-dialog"
       icon="i-lucide-circle-x"
@@ -368,7 +368,7 @@ defineExpose({ reload: () => load(page.value) })
           {{ t('admin.forum.topics.actions.reject') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
   </div>
 </template>
 

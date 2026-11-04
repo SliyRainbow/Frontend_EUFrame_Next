@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { useRuntimeConfig } from '#imports'
 import {
   fetchConversations,
+  CONVERSATION_PAGE_SIZE,
   fetchHistory,
   fetchUnreadTotal,
   markConversationAsRead,
@@ -118,7 +119,10 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     try { runtime.readBulkSub?.unsubscribe() } catch { /* noop */ }
     runtime.messagesSub = client.subscribeMessages(message => handleIncomingMessage(message, id, client))
     runtime.readSub = client.subscribeRead(messageId => store.markMessageRead(messageId))
-    runtime.readBulkSub = client.subscribeReadBulk(messageIds => store.markMessagesRead(messageIds))
+    runtime.readBulkSub = client.subscribeReadBulk((messageIds, receipt) => {
+      if (receipt) store.markConversationReadThrough(receipt.readerId, receipt.readThroughId)
+      else store.markMessagesRead(messageIds)
+    })
   }
 
   async function connect() {
@@ -165,18 +169,29 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     try { await client.disconnect() } catch { /* disconnect must not block logout */ }
   }
 
-  async function loadConversations() {
+  async function loadConversations(append = false) {
+    if (append && (store.pending || !store.hasMoreConversations)) return
     const accountId = currentAccountId()
     if (!accountId) {
       store.resetForAccount()
       return
     }
     const epoch = runtime.accountEpoch
+    const requestToken = ++runtime.conversationLoadToken
+    const page = append ? store.conversationPage + 1 : 0
     store.pending = true
     store.error = null
     try {
-      const fresh = await fetchConversations(buildServiceOptions())
-      if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()) return
+      const fresh = await fetchConversations(buildServiceOptions(), page)
+      if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()
+          || requestToken !== runtime.conversationLoadToken) return
+      store.conversationPage = page
+      store.hasMoreConversations = fresh.length === CONVERSATION_PAGE_SIZE
+      if (append) {
+        const existing = new Set(store.conversations.map(item => item.otherUserId))
+        store.conversations.push(...fresh.filter(item => !existing.has(item.otherUserId)))
+        return
+      }
       const activeId = store.activeOtherUserId
       if (activeId !== null && !fresh.some(c => c.otherUserId === activeId)) {
         const placeholder = store.conversations.find(c => c.otherUserId === activeId)
@@ -187,9 +202,11 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       }
       store.conversations = fresh
     } catch (error) {
-      if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.error = error
+      if (epoch === runtime.accountEpoch && accountId === currentAccountId()
+          && requestToken === runtime.conversationLoadToken) store.error = error
     } finally {
-      if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.pending = false
+      if (epoch === runtime.accountEpoch && accountId === currentAccountId()
+          && requestToken === runtime.conversationLoadToken) store.pending = false
     }
   }
 

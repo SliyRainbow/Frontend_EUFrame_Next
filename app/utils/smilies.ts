@@ -35,7 +35,7 @@ const LEGACY_ALIASES: Record<string, string> = {
 
 /** 代码引用 → 实际渲染的分类/文件：精确命中 → 跨分类文件名兜底 → 丢失文件别名；null = 保持原文。 */
 function resolveSmiley(category: string, file: string): { category: string, file: string } | null {
-  if (CATALOG.get(category)?.has(file)) return { category, file }
+  if (isKnownSmiley(category, file)) return { category, file }
   const byFile = FILE_INDEX.get(file)
   if (byFile) return { category: byFile, file }
   const alias = LEGACY_ALIASES[file]

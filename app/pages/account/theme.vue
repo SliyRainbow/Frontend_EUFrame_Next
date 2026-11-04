@@ -1,0 +1,183 @@
+<script setup lang="ts">
+/**
+ * 我的主题：一个只给自己看的整站外观——配色、字体、背景，以及侧栏、顶栏和首页怎么排。
+ * 别人看自己的主页，仍是站点默认的样子。
+ *
+ * 编辑在右边的抽屉里进行，整站实时跟着变；这一页看现在用的是什么，暂停或继续使用，导出成文件备份，
+ * 从文件导入（进编辑器，保存才生效），或者删掉、回到站点默认。
+ */
+import { onMounted, ref, watch } from 'vue'
+import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
+import ModalDialog from '../../components/ui/ModalDialog.vue'
+import ThemeSummaryCard from '../../components/theme/ThemeSummaryCard.vue'
+import { useThemeEditor } from '../../composables/theme/useThemeEditor'
+import { useFeedback } from '../../composables/ui/useFeedback'
+import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
+import { useSeo } from '../../composables/ui/useSeo'
+import { fetchMyTheme, resetMyTheme, saveMyTheme, type MyTheme } from '../../features/theme/api/theme'
+import { parseThemeFile, THEME_FILE_MAX_BYTES, THEME_FILE_NAME, themeFileOf } from '../../features/theme/model/theme-file'
+
+definePageMeta({ middleware: 'auth' })
+
+const { t } = useI18n()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+const feedback = useFeedback()
+const profile = useCurrentUserProfile()
+const editor = useThemeEditor()
+
+useSeo({ title: () => t('theme.page.title'), robots: 'noindex,nofollow' })
+
+const mine = ref<MyTheme | null>(null)
+const loaded = ref(false)
+const failed = ref(false)
+const busy = ref(false)
+const confirmingReset = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+async function load() {
+  failed.value = false
+  try {
+    mine.value = await fetchMyTheme({ apiBase })
+    loaded.value = true
+  } catch {
+    failed.value = true
+  }
+}
+
+/** 暂停：设置留着，整站回到站点默认；继续：再用起来。 */
+async function setEnabled(enabled: boolean) {
+  if (!mine.value || busy.value) return
+  busy.value = true
+  try {
+    mine.value = await saveMyTheme({ enabled, settings: mine.value.settings }, { apiBase })
+    profile.setTheme(enabled ? mine.value.settings : null)
+    feedback.success(t(enabled ? 'theme.page.resumed' : 'theme.page.paused'))
+  } catch {
+    // 全局错误钩子已提示
+  } finally {
+    busy.value = false
+  }
+}
+
+async function reset() {
+  confirmingReset.value = false
+  if (busy.value) return
+  busy.value = true
+  try {
+    await resetMyTheme({ apiBase })
+    mine.value = null
+    profile.setTheme(null)
+    feedback.success(t('theme.page.removed'))
+  } catch {
+    // 全局错误钩子已提示
+  } finally {
+    busy.value = false
+  }
+}
+
+function exportFile() {
+  if (!mine.value) return
+  const url = URL.createObjectURL(new Blob([themeFileOf(mine.value.settings)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = THEME_FILE_NAME
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+async function importFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const settings = file.size <= THEME_FILE_MAX_BYTES ? parseThemeFile(await file.text()) : null
+  if (!settings) {
+    feedback.error(t('theme.page.importInvalid'))
+    return
+  }
+  if (await editor.start(settings)) feedback.info(t('theme.page.imported'))
+}
+
+onMounted(() => { void load() })
+// 编辑器保存或放弃之后（抽屉关上）重新拿一遍，卡片上是刚存下的样子
+watch(editor.open, (open) => { if (!open) void load() })
+</script>
+
+<template>
+  <section data-testid="account-theme-page" class="space-y-5">
+    <header class="space-y-1.5">
+      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.title') }}</h1>
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.description') }}</p>
+    </header>
+
+    <input ref="fileInput" data-testid="account-theme-import-file" type="file" accept="application/json,.json" class="hidden" @change="importFile">
+
+    <div v-if="failed && !loaded" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('theme.page.loadFailed') }}
+      <md-text-button @click="load()">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!loaded" class="ef-shimmer h-56 rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
+
+    <div
+      v-else-if="!mine"
+      data-testid="account-theme-empty"
+      class="flex flex-col items-start gap-3 rounded-[var(--md-sys-shape-large)] border border-dashed border-[var(--md-sys-color-outline-variant)] p-6"
+    >
+      <p class="text-sm text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.empty') }}</p>
+      <div class="flex flex-wrap gap-2">
+        <md-filled-button data-testid="account-theme-create" :disabled="editor.busy.value || undefined" @click="editor.start()">
+          {{ t('theme.page.create') }}
+        </md-filled-button>
+        <md-outlined-button data-testid="account-theme-import" @click="fileInput?.click()">{{ t('theme.page.import') }}</md-outlined-button>
+      </div>
+    </div>
+
+    <template v-else>
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          data-testid="account-theme-status"
+          :class="[
+            'rounded-full px-3 py-1 text-xs font-semibold',
+            mine.enabled
+              ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+              : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
+          ]"
+        >{{ t(mine.enabled ? 'theme.page.inUse' : 'theme.page.pausedState') }}</span>
+        <span v-if="!mine.enabled" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.pausedHint') }}</span>
+      </div>
+
+      <ThemeSummaryCard :settings="mine.settings" />
+
+      <div class="flex flex-wrap gap-2">
+        <md-filled-button data-testid="account-theme-edit" :disabled="editor.busy.value || undefined" @click="editor.start()">
+          {{ t('theme.page.edit') }}
+        </md-filled-button>
+        <md-outlined-button
+          data-testid="account-theme-toggle"
+          :disabled="busy || undefined"
+          @click="setEnabled(!mine.enabled)"
+        >
+          {{ t(mine.enabled ? 'theme.page.pause' : 'theme.page.resume') }}
+        </md-outlined-button>
+        <md-text-button data-testid="account-theme-export" @click="exportFile">{{ t('theme.page.export') }}</md-text-button>
+        <md-text-button data-testid="account-theme-import" @click="fileInput?.click()">{{ t('theme.page.import') }}</md-text-button>
+        <md-text-button data-testid="account-theme-remove" :disabled="busy || undefined" @click="confirmingReset = true">
+          {{ t('theme.page.remove') }}
+        </md-text-button>
+      </div>
+    </template>
+
+    <aside class="space-y-1 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.safetyTitle') }}</p>
+      <p>{{ t('theme.page.safety') }}</p>
+    </aside>
+
+    <ModalDialog :open="confirmingReset" data-testid="account-theme-remove-dialog" icon="i-lucide-trash-2" :title="t('theme.page.removeTitle')" @close="confirmingReset = false">
+      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.removeMessage') }}</p>
+      <template #actions>
+        <md-text-button @click="confirmingReset = false">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button data-testid="account-theme-remove-confirm" @click="reset">{{ t('theme.page.remove') }}</md-filled-button>
+      </template>
+    </ModalDialog>
+  </section>
+</template>

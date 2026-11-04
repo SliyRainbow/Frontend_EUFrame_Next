@@ -5,7 +5,8 @@
 import { computed } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
 import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../services/admin/dashboard'
-import { fetchAdminPendingContent, type AdminContentItem } from '../../services/admin/content'
+import { fetchReviewQueue } from '../../features/content/api/content-review'
+import type { ReviewQueueItem } from '../../features/content/model/content-review'
 import { fetchAdminUsers, type AdminUserView } from '../../services/admin/users'
 import { toErrorMessage } from '../../utils/error-message'
 
@@ -14,7 +15,7 @@ export function useAdminDashboard() {
   const apiBase = config.public.apiBase as string | undefined
 
   const stats = useState<AdminDashboardStats | null>('admin-dashboard-stats', () => null)
-  const pendingContents = useState<AdminContentItem[]>('admin-dashboard-pending-contents', () => [])
+  const pendingContents = useState<ReviewQueueItem[]>('admin-dashboard-pending-contents', () => [])
   const recentUsers = useState<AdminUserView[]>('admin-dashboard-recent-users', () => [])
   const lastUpdated = useState<string | null>('admin-dashboard-last-updated', () => null)
   const pending = useState<boolean>('admin-dashboard-pending', () => false)
@@ -26,7 +27,7 @@ export function useAdminDashboard() {
     try {
       const [statsResult, pendingResult, usersResult] = await Promise.allSettled([
         fetchAdminDashboardStats({ apiBase }),
-        fetchAdminPendingContent({ page: 1, size: 5 }, { apiBase }),
+        fetchReviewQueue({ page: 1, size: 5 }, { apiBase }),
         fetchAdminUsers({ page: 1, size: 5 }, { apiBase })
       ])
       // KPI 是仪表盘的最低可用契约；待办和最新用户属于增强区块。

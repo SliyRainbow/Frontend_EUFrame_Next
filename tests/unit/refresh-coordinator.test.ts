@@ -22,6 +22,47 @@ function makeDeps(refreshImpl: () => Promise<'refreshed' | 'rejected'>) {
 }
 
 describe('createRefreshCoordinator', () => {
+  it('two tabs serialize rotation and the waiting tab reuses the shared cookies', async () => {
+    let tail: Promise<unknown> = Promise.resolve()
+    const exclusive = <T>(operation: () => Promise<T>): Promise<T> => {
+      const next = tail.then(operation)
+      tail = next.catch(() => undefined)
+      return next
+    }
+    let active = false
+    const refresh = vi.fn(async () => { active = true; return 'refreshed' as const })
+    const deps = { refresh, exclusive, isSessionCurrent: async () => active, onSessionInvalid: vi.fn() }
+    const first = createRefreshCoordinator({}, deps)
+    const second = createRefreshCoordinator({}, deps)
+    try {
+      await Promise.all([first.refreshOnce(), second.refreshOnce()])
+      expect(refresh).toHaveBeenCalledTimes(1)
+    } finally { first.close(); second.close() }
+  })
+
+  it('does not replay an old write after logout or account change', async () => {
+    let key = 'before'
+    const coordinator = createRefreshCoordinator({}, {
+      refresh: async () => { key = 'after'; return 'refreshed' },
+      sessionKey: () => key, onSessionInvalid: vi.fn()
+    })
+    const request = vi.fn(async () => { throw expiredError() })
+    try {
+      await expect(coordinator.withRefresh(request)).rejects.toMatchObject({ name: 'AbortError' })
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally { coordinator.close() }
+  })
+
+  it('handles a thrown HTTP 40102 like a terminal rejection', async () => {
+    const onSessionInvalid = vi.fn()
+    const coordinator = createRefreshCoordinator({}, {
+      refresh: async () => { throw rejectedError() }, onSessionInvalid
+    })
+    try {
+      await expect(coordinator.refreshOnce()).rejects.toMatchObject({ code: 40102 })
+      expect(onSessionInvalid).toHaveBeenCalledTimes(1)
+    } finally { coordinator.close() }
+  })
   it('refreshes once and replays the original request exactly once on 40101', async () => {
     const { deps } = makeDeps(() => Promise.resolve('refreshed'))
     const scope: RefreshScope = {}
@@ -113,5 +154,29 @@ describe('boot refresh decision (B6 session hint)', () => {
     expect(shouldAttemptBootRefresh(true, undefined)).toBe(true)
     expect(shouldAttemptBootRefresh(false, null)).toBe(false)
     expect(shouldAttemptBootRefresh(true, { id: '7' })).toBe(false)
+  })
+
+  it('asks the backend for the session during server rendering only when the access cookie came along', async () => {
+    const { carriesAccessCookie } = await import('../../app/services/auth/boot-refresh')
+    expect(carriesAccessCookie(undefined)).toBe(false)
+    // 游客也可能带着主题、语言之类的 cookie
+    expect(carriesAccessCookie('euframe_theme=dark; i18n_redirected=zh-CN')).toBe(false)
+    // 访问令牌过期被浏览器丢了，只剩提示：服务端刷新不了，交给浏览器启动后恢复
+    expect(carriesAccessCookie('euframe_session_hint=1')).toBe(false)
+    expect(carriesAccessCookie('euframe_token=')).toBe(false)
+    expect(carriesAccessCookie('euframe_theme=dark; euframe_token=abc.def.ghi')).toBe(true)
+    expect(carriesAccessCookie('euframe_token=abc.def.ghi')).toBe(true)
+  })
+
+  it('checks the session after a tab switch only when there is a session to check', async () => {
+    const { shouldSynchronizeSession } = await import('../../app/services/auth/boot-refresh')
+    // 游客：没有用户、浏览器里也没有提示 cookie，不去问服务器
+    expect(shouldSynchronizeSession(false, null)).toBe(false)
+    expect(shouldSynchronizeSession(false, undefined)).toBe(false)
+    // 别的标签页登录了：提示 cookie 已经写下
+    expect(shouldSynchronizeSession(true, null)).toBe(true)
+    // 这个标签页登录着：可能已在别处退出，要核对
+    expect(shouldSynchronizeSession(false, { id: '7' })).toBe(true)
+    expect(shouldSynchronizeSession(true, { id: '7' })).toBe(true)
   })
 })

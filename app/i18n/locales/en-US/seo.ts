@@ -59,6 +59,7 @@ export default {
     },
     market: {
       title: 'Market',
+      searchTitle: 'Products matching “{keyword}”',
       description: 'Bring a piece of Equestria home. Curated merch from official and fan creators — pins, figures, art books, apparel, and limited collabs. Carry your love for the show from screen to everyday life.'
     },
     user: {

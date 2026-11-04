@@ -1,37 +1,56 @@
+/**
+ * 歌词：没有歌词写「纯音乐」；静态歌词按纯文本逐行显示；同步歌词高亮当前一句、点一句跳过去；
+ * 手动滚动后暂停跟随，点「回到当前歌词」恢复。
+ */
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
-import MusicLyricsPanel from '../../../app/components/content/detail/MusicLyricsPanel.vue'
+import { resetNuxtImportMocks } from '#imports'
+import MusicLyricsPanel from '../../../app/components/content/music/MusicLyricsPanel.vue'
 
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
+const global = { stubs: { UIcon: true } }
+const LRC = '[00:01.00]晨光落在屋檐\n[00:04.00]风把故事翻页\n[00:08.00]友谊是不灭的灯'
 
 describe('MusicLyricsPanel', () => {
-  it('shows the instrumental message without lyrics', () => {
+  beforeEach(() => resetNuxtImportMocks())
+  afterEach(() => vi.useRealTimers())
+
+  it('says the track is instrumental when there are no lyrics', () => {
     const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: null, currentTime: 0 }, global })
-    expect(wrapper.get('[data-testid="music-lyrics-empty"]').text()).toContain('纯音乐，请欣赏')
+    expect(wrapper.get('[data-testid="music-lyrics-empty"]').text()).toBe('纯音乐，请欣赏')
   })
 
-  it('renders plain lyrics as text instead of HTML', () => {
-    const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: { format: 'plain', content: 'Line 1\n<script>alert(1)</script>' }, currentTime: 0 }, global })
-    expect(wrapper.findAll('[data-testid="music-lyrics-scroller"] button')).toHaveLength(2)
-    expect(wrapper.find('script').exists()).toBe(false)
-    expect(wrapper.text()).toContain('<script>alert(1)</script>')
+  it('shows static lyrics line by line as plain text', () => {
+    const wrapper = mount(MusicLyricsPanel, {
+      props: { trackId: 'a', source: { format: 'plain', content: '<b>第一行</b>\n第二行' }, currentTime: 0 },
+      global
+    })
+    const lines = wrapper.get('[data-testid="music-lyrics-scroller"]').findAll('p')
+    expect(lines.map(line => line.text())).toEqual(['<b>第一行</b>', '第二行'])
+    expect(wrapper.find('b').exists()).toBe(false)
+    expect(wrapper.find('button').exists()).toBe(false)
   })
 
-  it('highlights synced lyrics and seeks when a timed line is clicked', async () => {
-    const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: { format: 'lrc', content: '[00:01]A\n[00:03]B' }, currentTime: 3.2 }, global })
+  it('highlights the line being sung and jumps to a line when it is clicked', async () => {
+    const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: { format: 'lrc', content: LRC }, currentTime: 5 }, global })
+
     const lines = wrapper.findAll('[data-testid="music-lyrics-scroller"] button')
     expect(lines[1]!.attributes('aria-current')).toBe('true')
-    await lines[0]!.trigger('click')
-    expect(wrapper.emitted('seek')?.[0]).toEqual([1])
+    expect(lines[1]!.classes()).toContain('is-active')
+    await lines[2]!.trigger('click')
+    expect(wrapper.emitted('seek')).toEqual([[8]])
   })
 
-  it('supports accessible collapse and preview', async () => {
-    const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: { format: 'plain', content: 'Line 1\nLine 2' }, currentTime: 0 }, global })
-    const toggle = wrapper.get('[data-testid="music-lyrics-toggle"]')
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    await toggle.trigger('click')
-    await nextTick()
-    expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.get('[data-testid="music-lyrics-preview"]').text()).toBe('Line 1')
+  it('stops following after a manual scroll until asked to go back to the current line', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(MusicLyricsPanel, { props: { trackId: 'a', source: { format: 'lrc', content: LRC }, currentTime: 2 }, global })
+    expect(wrapper.find('[data-testid="music-lyrics-back-current"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="music-lyrics-scroller"]').trigger('wheel')
+    vi.advanceTimersByTime(200)
+    await wrapper.vm.$nextTick()
+    const back = wrapper.get('[data-testid="music-lyrics-back-current"]')
+    expect(back.text()).toBe('回到当前歌词')
+
+    await back.trigger('click')
+    expect(wrapper.find('[data-testid="music-lyrics-back-current"]').exists()).toBe(false)
   })
 })

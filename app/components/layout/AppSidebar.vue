@@ -93,15 +93,24 @@ function hasChildren(item: NavigationItem): boolean {
   return !!item.children && item.children.length > 0
 }
 
-/** 当前路由是否落在该父项（含其任一子项）之下。 */
+/**
+ * 当前路由是否落在该父项（含其任一子项）之下。
+ * 子项不一定在父项路径之下：一组设置的父项直达第一项，其余几项与它是平级路径。
+ */
 function isParentActive(item: NavigationItem): boolean {
-  return route.path === item.to || route.path.startsWith(`${item.to}/`)
+  if (route.path === item.to || route.path.startsWith(`${item.to}/`)) return true
+  return item.children?.some(child => child.to.split('?')[0] === route.path) ?? false
 }
 
 function routeQueryValue(key: string): string | undefined {
   const value = route.query[key]
   const resolved = Array.isArray(value) ? value[0] : value
   return resolved ?? undefined
+}
+
+/** 一级项的文案：用户起的名字（主题里的快捷入口）原样显示，其余走 i18n 键。 */
+function itemLabel(item: NavigationItem): string {
+  return item.label ?? t(item.labelKey)
 }
 
 /** 动态子项（子分类）用已解析的 label；静态子项用 i18n 键。 */
@@ -238,7 +247,7 @@ function changeTheme(value: ThemeMode) {
                   :name="sidebarIcon(item, isParentActive(item))"
                   class="size-5 shrink-0"
                 />
-                <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+                <span class="min-w-0 flex-1 truncate">{{ itemLabel(item) }}</span>
                 <span
                   v-if="badgeCount(item) > 0"
                   :data-nav-badge="item.key"
@@ -252,7 +261,7 @@ function changeTheme(value: ThemeMode) {
                 :data-nav-toggle="item.key"
                 :aria-expanded="openKeys.has(item.key)"
                 :aria-controls="submenuId(item)"
-                :aria-label="t('nav.toggleSubmenu', { name: t(item.labelKey) })"
+                :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
                 class="grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
                 @click="toggleItem(item)"
               >
@@ -293,7 +302,7 @@ function changeTheme(value: ThemeMode) {
             v-else
             :to="item.to"
             :data-nav-key="item.key"
-            :aria-label="t(item.labelKey)"
+            :aria-label="itemLabel(item)"
             :class="[
               'relative mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
               collapsed ? 'justify-center px-0' : 'gap-3 px-3'
@@ -308,7 +317,7 @@ function changeTheme(value: ThemeMode) {
               class="size-5 shrink-0"
             />
             <Transition name="sidebar-detail">
-              <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+              <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ itemLabel(item) }}</span>
             </Transition>
             <!-- 折叠态只剩图标，放不下数字，退化成一个红点表示"这里有待办" -->
             <span

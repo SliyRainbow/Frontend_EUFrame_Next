@@ -23,7 +23,7 @@
 
 ## 不要放这里的
 
-- 业务上传的图片（用户头像、视频封面）→ 走 `/api/uploads` 上传到 OSS/MinIO
+- 业务上传的图片（用户头像、视频封面）→ 走统一上传管线，存进后台配置的存储位置，页面里用 `/api/content/media-assets/{id}/content`
 - 设计稿/原型图 → 已经放在 `public/prototype/`（仅设计参考，**不在生产构建中渲染**）
 
 ## 改动 OG default 图后的发布提醒

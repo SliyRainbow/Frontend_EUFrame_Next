@@ -7,8 +7,8 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
 </script>
 
 <template>
-  <article
-    class="mb-3 break-inside-avoid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900"
+  <div
+    class="mb-3 break-inside-avoid overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]"
     aria-hidden="true"
   >
     <div
@@ -34,5 +34,5 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
         <div class="ef-shimmer h-2.5 w-8 rounded-full" />
       </div>
     </div>
-  </article>
+  </div>
 </template>

@@ -10,7 +10,9 @@ const props = withDefaults(defineProps<VideoPlayerPanelProps>(), {
   danmaku: () => [] as VideoDanmakuDTO[],
   watching: 0,
   canSendDanmaku: true,
-  registrationAllowed: true
+  registrationAllowed: true,
+  preview: false,
+  maxHeight: ''
 })
 const emit = defineEmits<VideoPlayerPanelEmit>()
 
@@ -43,9 +45,9 @@ defineExpose({
 </script>
 
 <template>
-  <section data-testid="video-player-panel" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
-    <div data-testid="artplayer-container" class="relative isolate aspect-video overflow-hidden bg-slate-950 text-white">
-      <div ref="artplayerHost" data-testid="artplayer-host" :data-guest="canSendDanmaku ? null : 'true'" class="absolute inset-0 h-full w-full" :class="playerReady ? '' : 'pointer-events-none opacity-0'" />
+  <section data-testid="video-player-panel" class="video-player-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+    <div data-testid="artplayer-container" class="relative isolate aspect-video w-full overflow-hidden bg-slate-950 text-white" :style="maxHeight ? { maxHeight } : undefined">
+      <div ref="artplayerHost" data-testid="artplayer-host" class="absolute inset-0 h-full w-full" :class="playerReady ? '' : 'pointer-events-none opacity-0'" />
       <!-- 播放器加载前的骨架占位：纯灰色 animate-pulse，跟详情页其它区域风格一致。
            不再渲染海报 + 假播放按钮 + 假控件条——避免被误以为是真播放器。 -->
       <div
@@ -55,16 +57,18 @@ defineExpose({
         aria-hidden="true"
       />
     </div>
-    <div data-testid="danmaku-input-bar" class="flex items-center gap-3 border-t border-slate-100 bg-white px-5 py-4 text-sm dark:border-slate-800 dark:bg-slate-800">
-      <span data-testid="watching-count" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-        <UIcon name="i-mdi-account-multiple" class="size-4" />
-        {{ watching }} {{ t('video.detail.watchingSuffix') }}
-      </span>
-      <span data-testid="danmaku-count" class="text-xs text-slate-400">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
+    <div v-if="!preview" data-testid="danmaku-input-bar" class="danmaku-bar text-sm">
+      <div class="danmaku-status">
+        <span data-testid="watching-count" class="inline-flex items-center gap-1.5">
+          <UIcon name="i-mdi-account-multiple" class="size-4" />
+          {{ watching }} {{ t('video.detail.watchingSuffix') }}
+        </span>
+        <span data-testid="danmaku-count">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
+      </div>
 
       <!-- 已登录：B 站风格胶囊输入栏 —— [A | input | 发射] 一体式 -->
       <template v-if="canSendDanmaku">
-        <div ref="styleAnchorRef" class="danmaku-surface relative flex min-w-0 flex-1 items-center rounded-full bg-white ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-800" :class="!danmakuVisible && 'opacity-60'">
+        <div ref="styleAnchorRef" class="danmaku-surface danmaku-composer relative" :class="!danmakuVisible && 'opacity-60'">
           <!-- 样式触发按钮：内嵌在胶囊左侧 -->
           <button
             data-testid="danmaku-style-toggle"
@@ -73,7 +77,7 @@ defineExpose({
             :aria-expanded="stylePanelOpen"
             aria-haspopup="dialog"
             :title="!danmakuVisible ? t('video.detail.styleToggleTitleOff') : t('video.detail.styleToggleTitle', { mode: DANMAKU_MODES.find((m) => m.value === danmakuMode)?.label ?? t('video.detail.modes.scroll') })"
-            class="flex-shrink-0 grid size-9 place-items-center rounded-full ml-1 transition hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:pointer-events-none"
+            class="danmaku-style-toggle grid size-11 shrink-0 place-items-center rounded-full transition disabled:pointer-events-none disabled:opacity-50"
             :style="{ color: danmakuColor === '#FFFFFF' ? undefined : danmakuColor }"
             @click="toggleStylePanel"
           >
@@ -85,7 +89,8 @@ defineExpose({
             v-model="draft"
             data-testid="danmaku-input"
             :disabled="!danmakuVisible"
-            class="danmaku-surface min-w-0 flex-1 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:bg-slate-950 dark:text-slate-100"
+            class="danmaku-input min-w-0 flex-1 bg-transparent px-2 py-2.5 text-sm outline-none disabled:cursor-not-allowed"
+            :aria-label="t('video.detail.danmakuPlaceholder')"
             :placeholder="danmakuVisible ? t('video.detail.danmakuPlaceholder') : t('video.detail.danmakuPlaceholderOff')"
             :style="{ color: danmakuVisible && danmakuColor !== '#FFFFFF' ? danmakuColor : undefined }"
             @keyup.enter="submitDanmaku"
@@ -97,7 +102,7 @@ defineExpose({
             data-testid="danmaku-send-button"
             type="button"
             :disabled="!danmakuVisible"
-            class="flex-shrink-0 rounded-full bg-blue-500 px-4 py-1.5 mr-1 text-xs font-semibold text-white transition hover:bg-blue-400 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+            class="danmaku-send"
             @click="submitDanmaku"
           >
             {{ t('video.detail.send') }}
@@ -108,7 +113,7 @@ defineExpose({
             v-if="stylePanelOpen"
             data-testid="danmaku-style-panel"
             role="dialog"
-          class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
+            class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3"
           >
             <div>
               <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleModeLabel') }}</div>
@@ -119,10 +124,7 @@ defineExpose({
                   :data-testid="`danmaku-mode-${opt.value}`"
                   type="button"
                   :aria-pressed="danmakuMode === opt.value"
-                  class="flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition"
-                  :class="danmakuMode === opt.value
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'"
+                  class="danmaku-mode flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition"
                   @click="setDanmakuMode(opt.value)"
                 >
                   <UIcon :name="opt.icon" class="size-4" />
@@ -153,38 +155,36 @@ defineExpose({
         </div>
       </template>
 
-      <!-- 未登录：直接禁用输入框、按钮变灰，并把占位文案换成"请先登录或注册"——
-           对齐 B 站，避免游客打完字才发现发不出去 -->
+      <!-- 游客看到完整的登录引导；发送操作同样进入登录，不提交弹幕。 -->
       <template v-else>
-        <div
-          data-testid="danmaku-input-guest"
-          class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm text-slate-500 ring-1 ring-slate-100 dark:bg-slate-950 dark:text-slate-400 dark:ring-slate-800"
-        >
-          <span>{{ t('video.detail.danmakuPlaceholderGuestPrefix') }}</span>
+        <div class="danmaku-surface danmaku-composer">
+          <div data-testid="danmaku-input-guest" class="danmaku-guest-prompt">
+            <span>{{ t('video.detail.danmakuPlaceholderGuestPrefix') }}</span>
+            <button
+              data-testid="danmaku-input-login-link"
+              type="button"
+              class="danmaku-auth-link"
+              @click="requestAuth('login')"
+            >{{ t('video.detail.loginLink') }}</button>
+            <span v-if="registrationAllowed">{{ t('video.detail.danmakuPlaceholderGuestSuffix') }}</span>
+            <button
+              v-if="registrationAllowed"
+              data-testid="danmaku-input-register-link"
+              type="button"
+              class="danmaku-auth-link"
+              @click="requestAuth('register')"
+            >{{ t('video.detail.registerLink') }}</button>
+          </div>
           <button
-            data-testid="danmaku-input-login-link"
+            data-testid="danmaku-send-button"
             type="button"
-            class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
+            :aria-label="t('video.detail.sendGuestNotice')"
+            class="danmaku-send danmaku-send--guest"
             @click="requestAuth('login')"
-          >{{ t('video.detail.loginLink') }}</button>
-          <span>{{ t('video.detail.danmakuPlaceholderGuestSuffix') }}</span>
-          <button
-            v-if="registrationAllowed"
-            data-testid="danmaku-input-register-link"
-            type="button"
-            class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
-            @click="requestAuth('register')"
-          >{{ t('video.detail.registerLink') }}</button>
+          >
+            {{ t('video.detail.sendGuest') }}
+          </button>
         </div>
-        <button
-          data-testid="danmaku-send-button"
-          type="button"
-          aria-disabled="true"
-          class="cursor-not-allowed rounded-full bg-slate-200 px-5 py-2.5 font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-          @click="requestAuth('login')"
-        >
-          {{ t('video.detail.sendGuest') }}
-        </button>
       </template>
     </div>
   </section>
@@ -205,26 +205,108 @@ defineExpose({
 }
 
 /*
- * 游客（未登录）模式下，全屏发射器整体置灰 + 输入框禁用 + 鼠标变成 not-allowed。
- * 输入框被 readonly 掉以后用户仍可以聚焦，但敲键盘不会改变文本；提交动作（回车 / 发射按钮）
- * 会触发插件的 beforeEmit 钩子，我们在那里返回 false 拦截弹幕注入并唤起登录对话框。
- * data-guest 属性由 Vue 在游客状态下添加到 artplayer 容器上，见 :data-guest 绑定。
+ * 游客（未登录）时全屏发射器整体置灰。
+ *
+ * 标记加在 artplayer 的播放器元素（.art-video-player）上，即 :data-guest 绑定；样式必须挂在它下面，
+ * 不能挂在外层容器上——网页全屏时 artplayer 会把播放器元素挪到 body 里，外层容器不再是它的祖先。
+ *
+ * 插件真实的类名是 .apd-emitter / .apd-input / .apd-send；输入框本身由 useVideoPlayerPanel
+ * 的 applyEmitterGuestState 置为 readonly 并把占位文案换成「请先登录或注册」，这里只管外观。
  */
 .art-video-player[data-guest='true'] .apd-emitter {
   opacity: 0.55;
 }
-.art-video-player[data-guest='true'] .apd-emitter input,
-.art-video-player[data-guest='true'] .apd-emitter .apd-emitter-input {
+.art-video-player[data-guest='true'] .apd-input,
+.art-video-player[data-guest='true'] .apd-send {
   cursor: not-allowed;
-}
-.art-video-player[data-guest='true'] .apd-emitter .apd-emitter-send {
-  cursor: not-allowed;
-  pointer-events: auto;
 }
 </style>
 
-<style>
-.danmaku-surface {
-  background-color: var(--md-sys-color-surface-container-lowest) !important;
+<style scoped>
+.video-player-panel { container: video-player / inline-size; }
+.danmaku-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+}
+.danmaku-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.danmaku-composer {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 1.5rem;
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+.danmaku-composer:focus-within {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
+}
+.danmaku-input { background: transparent; color: var(--md-sys-color-on-surface); }
+.danmaku-input:focus { outline: none; }
+.danmaku-input::placeholder { color: var(--md-sys-color-on-surface-variant); }
+.danmaku-guest-prompt {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.5;
+}
+.danmaku-guest-prompt > * { white-space: nowrap; }
+.danmaku-auth-link {
+  padding-block: 0.375rem;
+  color: var(--md-sys-color-primary);
+  font-weight: 600;
+}
+.danmaku-auth-link:hover { text-decoration: underline; }
+.danmaku-send {
+  flex-shrink: 0;
+  min-width: 4rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.danmaku-send:hover { background: color-mix(in srgb, var(--md-sys-color-on-primary) 8%, var(--md-sys-color-primary)); }
+.danmaku-send--guest, .danmaku-send:disabled {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.danmaku-send--guest:hover { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.danmaku-send:disabled { cursor: not-allowed; }
+.danmaku-style-toggle:hover { background: var(--md-sys-color-surface-container-highest); }
+.danmaku-mode { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
+.danmaku-mode[aria-pressed="true"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.danmaku-send:focus-visible, .danmaku-auth-link:focus-visible, .danmaku-style-toggle:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+@container video-player (min-width: 40rem) {
+  .danmaku-bar { grid-template-columns: auto minmax(0, 1fr); }
 }
 </style>

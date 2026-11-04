@@ -34,15 +34,23 @@ const props = withDefaults(defineProps<{
    * 里会切断 columns 上下文，造成"参差底 → 整片骨架"的明显空缝。
    */
   silentLoading?: boolean
+  /**
+   * false 时停止自动翻页，改渲染显式"继续加载"按钮。
+   * 用于列表已累积到窗口上限的场景：继续无限滚动会让 DOM 与内存无界增长，
+   * 但内容不能因此不可达，所以把决定权交回用户。
+   */
+  autoLoad?: boolean
 }>(), {
   loadingMore: false,
   rootMarginPx: 200,
   cooldownMs: 800,
-  silentLoading: false
+  silentLoading: false,
+  autoLoad: true
 })
 
 const emit = defineEmits<{
   (e: 'load-more'): void
+  (e: 'continue'): void
 }>()
 
 const { t } = useI18n()
@@ -73,6 +81,7 @@ let lastIntersecting = false
 function setupObserver() {
   if (typeof window === 'undefined') return
   if (!sentinelRef.value) return
+  if (!props.autoLoad) return
   if (typeof IntersectionObserver === 'undefined') return
   observer?.disconnect()
   armed = true
@@ -113,6 +122,12 @@ watch(sentinelRef, (el) => {
   else teardownObserver()
 })
 
+// 窗口上限解除（或重新设上）时切换观察状态，不必重建组件。
+watch(() => props.autoLoad, (enabled) => {
+  if (enabled) setupObserver()
+  else teardownObserver()
+})
+
 // loadingMore 走完一整轮（true → false）= 父组件本批数据加载结束。
 // 解锁 awaitingFinish，让哨兵下次离开视口能重新装填。
 // 单独 watch loadingMore 而不是在 emit 后 setTimeout，是因为加载耗时不可知（受网络
@@ -140,6 +155,19 @@ onBeforeUnmount(teardownObserver)
         aria-hidden="true"
         class="h-px w-full"
       />
+      <!-- 已到自动加载窗口上限：内容仍可达，但要用户显式继续 -->
+      <div
+        v-if="!autoLoad && !loadingMore"
+        data-testid="infinite-scroll-continue"
+        class="mt-4 flex flex-col items-center gap-1 py-2 text-sm text-slate-400 dark:text-slate-500"
+      >
+        <button
+          type="button"
+          class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-300"
+          @click="emit('continue')"
+        >{{ t('common.continueLoading') }}</button>
+        <span class="text-xs">{{ t('common.autoLoadPaused') }}</span>
+      </div>
       <!-- 骨架卡片占位：父组件传入 #loading 时使用，与首屏骨架视觉风格一致。
            只有 loadingMore 才挂——避免预渲染骨架"提前暴露"下一页虚位。
            silentLoading=true 时跳过整个内联占位，loading 由父组件就地渲染（首页瀑布流场景）。 -->

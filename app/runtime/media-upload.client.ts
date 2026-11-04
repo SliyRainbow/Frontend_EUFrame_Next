@@ -1,3 +1,5 @@
+import { savePendingMediaUpload, removePendingMediaUpload } from './media-upload-recovery.client'
+import { parseUploadedMediaPart } from '../features/content/model/media-upload-recovery'
 import { ApiError, type Fetcher } from '../services/http'
 import {
   abortMediaUploadSession,
@@ -15,17 +17,18 @@ import {
   type CompletionResult,
   type CreateMediaUploadSessionInput,
   type MediaFileFingerprint,
+  type MediaUploadPurpose,
   type MediaUploadRecoveryRecord,
   type MediaUploadTaskStatus,
   type PartAuthorization,
   type UploadedPart,
   type UploadSession
 } from '../features/content/model/media-upload'
+import { MediaUploadProgress } from '../features/content/model/media-upload-progress'
+export { findPendingMediaUploads, savePendingMediaUpload, removePendingMediaUpload } from './media-upload-recovery.client'
 
-const STORAGE_PREFIX = 'euframe:media-upload:v1:'
 const MAX_PART_ATTEMPTS = 3
 const DEFAULT_CONCURRENCY_CAP = 6
-const SPEED_WINDOW_MS = 3_000
 const DEFAULT_POLL_INTERVAL_MS = 1_000
 const DEFAULT_POLL_TIMEOUT_MS = 30_000
 
@@ -72,6 +75,8 @@ export interface UploadTaskCallbacks {
 
 export interface UploadTaskOptions extends UploadTaskCallbacks {
   mediaKind: string
+  /** 站内小图（头像、配图……）传公开或私有；不传就是作品素材 */
+  purpose?: MediaUploadPurpose
   apiBase?: string
   fetcher?: Fetcher
   api?: Partial<MediaUploadApi>
@@ -85,11 +90,6 @@ export interface UploadTaskOptions extends UploadTaskCallbacks {
   sleep?: (milliseconds: number) => Promise<void>
   idempotencyKey?: string
   recovery?: MediaUploadRecoveryRecord
-}
-
-interface SpeedSample {
-  time: number
-  bytes: number
 }
 
 function defaultApi(): MediaUploadApi {
@@ -112,6 +112,9 @@ function browserStorage(): Storage | null {
 }
 
 function browserXhrFactory(): MediaUploadXhr {
+  // XMLHttpRequest 的 upload 是只读的 XMLHttpRequestUpload，和本地最小契约不可结构赋值；
+  // MediaUploadXhr 存在的意义就是让单测注入假实现，这里是唯一的浏览器 API 边界。
+  // eslint-disable-next-line no-restricted-syntax -- 浏览器 API 类型边界，见上
   return new XMLHttpRequest() as unknown as MediaUploadXhr
 }
 
@@ -146,84 +149,6 @@ function safeError(message: string, cause?: unknown): Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function parseRecoveryRecord(value: unknown): MediaUploadRecoveryRecord | null {
-  if (!isRecord(value) || !isRecord(value.fingerprint) || !isRecord(value.layout)) return null
-  const { fingerprint, layout } = value
-  if (
-    typeof value.sessionId !== 'string'
-    || !['DIRECT_MULTIPART', 'PROXY_MULTIPART', 'MANAGED_MULTIPART'].includes(String(value.strategy))
-    || typeof value.expiresAt !== 'string'
-    || typeof fingerprint.name !== 'string'
-    || typeof fingerprint.size !== 'number'
-    || typeof fingerprint.lastModified !== 'number'
-    || typeof layout.uploadMethod !== 'string'
-    || typeof layout.partSize !== 'number'
-    || typeof layout.totalParts !== 'number'
-    || typeof layout.maxConcurrency !== 'number'
-    || typeof layout.expectedSize !== 'number'
-  ) return null
-
-  return value as unknown as MediaUploadRecoveryRecord
-}
-
-function storageKey(sessionId: string): string {
-  return `${STORAGE_PREFIX}${sessionId}`
-}
-
-export function savePendingMediaUpload(
-  record: MediaUploadRecoveryRecord,
-  storage: Storage | null = browserStorage()
-): void {
-  if (!storage) return
-  try {
-    storage.setItem(storageKey(record.sessionId), JSON.stringify(record))
-  } catch {
-    // Storage can be unavailable in private mode. Uploading still works without recovery.
-  }
-}
-
-export function removePendingMediaUpload(
-  sessionId: string,
-  storage: Storage | null = browserStorage()
-): void {
-  if (!storage) return
-  try {
-    storage.removeItem(storageKey(sessionId))
-  } catch {
-    // Ignore unavailable browser storage.
-  }
-}
-
-export function findPendingMediaUploads(
-  storage: Storage | null = browserStorage(),
-  now = Date.now()
-): MediaUploadRecoveryRecord[] {
-  if (!storage) return []
-  const records: MediaUploadRecoveryRecord[] = []
-  try {
-    for (let index = storage.length - 1; index >= 0; index -= 1) {
-      const key = storage.key(index)
-      if (!key?.startsWith(STORAGE_PREFIX)) continue
-      let record: MediaUploadRecoveryRecord | null = null
-      try {
-        const raw = storage.getItem(key)
-        record = raw ? parseRecoveryRecord(JSON.parse(raw)) : null
-      } catch {
-        record = null
-      }
-      const expiry = record ? Date.parse(record.expiresAt) : Number.NaN
-      if (!record || !Number.isFinite(expiry) || expiry <= now) {
-        storage.removeItem(key)
-        continue
-      }
-      records.push(record)
-    }
-  } catch {
-    return []
-  }
-  return records.sort((left, right) => Date.parse(left.expiresAt) - Date.parse(right.expiresAt))
 }
 
 export function calculateMediaPartRange(
@@ -261,17 +186,18 @@ function parseProxyPart(responseText: string): UploadedPart {
   if (!isRecord(parsed) || parsed.code !== 200 || !isRecord(parsed.data)) {
     throw safeError('Upload server rejected the part')
   }
-  const part = parsed.data
-  if (typeof part.partNumber !== 'number' || typeof part.byteSize !== 'number') {
+  const part = parseUploadedMediaPart(parsed.data)
+  if (!part) {
     throw safeError('Upload server returned an invalid part')
   }
-  return part as unknown as UploadedPart
+  return part
 }
 
 export class UploadTask {
   readonly id: string
   readonly file: File
   readonly mediaKind: string
+  readonly purpose?: MediaUploadPurpose
   readonly fingerprint: MediaFileFingerprint
   status: MediaUploadTaskStatus = 'idle'
   progress = 0
@@ -302,22 +228,24 @@ export class UploadTask {
   private initializationController: AbortController | null = null
   private abortSessionPromise: Promise<void> | null = null
   private canceled = false
+  private disposed = false
   private paused = false
   private pauseWaiters = new Set<() => void>()
   private activeXhrs = new Set<MediaUploadXhr>()
-  private partProgress = new Map<number, number>()
-  private speedSamples: SpeedSample[] = []
+  private readonly progressTracker: MediaUploadProgress
   private workerFailure = false
 
   constructor(file: File, options: UploadTaskOptions) {
     this.file = file
     this.mediaKind = options.mediaKind
+    this.purpose = options.purpose
     this.fingerprint = fingerprintMediaFile(file)
     this.id = `${this.fingerprint.name}:${this.fingerprint.size}:${this.fingerprint.lastModified}`
     this.apiBase = options.apiBase
     this.fetcher = options.fetcher
     this.api = { ...defaultApi(), ...options.api }
     this.xhrFactory = options.xhrFactory ?? browserXhrFactory
+    this.progressTracker = new MediaUploadProgress(file.size, () => this.now())
     this.storage = options.storage === undefined ? browserStorage() : options.storage
     this.concurrencyCap = Math.max(1, Math.min(
       Math.floor(options.concurrencyCap ?? DEFAULT_CONCURRENCY_CAP),
@@ -363,10 +291,22 @@ export class UploadTask {
     this.paused = true
     this.status = 'paused'
     this.abortActiveXhrs()
-    this.partProgress.clear()
+    this.progressTracker.reset()
     this.speed = 0
-    this.speedSamples = []
     this.updateProgress(false)
+  }
+
+  /** Stop local transport on scope/account disposal; durable server work owns remote recovery. */
+  dispose(): void {
+    this.disposed = true
+    this.canceled = true
+    this.paused = false
+    this.initializationController?.abort()
+    this.abortActiveXhrs()
+    for (const resolve of this.pauseWaiters) resolve()
+    this.pauseWaiters.clear()
+    if (this.status !== 'completed' && this.status !== 'canceled') this.status = 'paused'
+    this.speed = 0
   }
 
   resume(): void {
@@ -416,6 +356,10 @@ export class UploadTask {
           mimeType: this.file.type,
           byteSize: this.file.size
         })
+        return
+      }
+      if (session.status === 'COMPLETING') {
+        await this.finishUpload(true)
         return
       }
       await this.uploadMultipart()
@@ -468,7 +412,8 @@ export class UploadTask {
       mediaKind: this.mediaKind,
       originalFilename: this.file.name,
       mimeType: this.file.type || 'application/octet-stream',
-      byteSize: this.file.size
+      byteSize: this.file.size,
+      ...(this.purpose ? { purpose: this.purpose } : {})
     }
     const promise = this.api.create(
       input,
@@ -484,7 +429,7 @@ export class UploadTask {
         throw new Error('Upload session size does not match the selected file')
       }
       if (this.canceled) {
-        await this.abortRemoteSession().catch(() => undefined)
+        if (!this.disposed) await this.abortRemoteSession().catch(() => undefined)
         throw abortError()
       }
       this.persistRecovery()
@@ -518,7 +463,7 @@ export class UploadTask {
 
     if (this.canceled) throw abortError()
     this.parts.clear()
-    this.partProgress.clear()
+    this.progressTracker.reset()
     for (const part of providerParts) {
       if (!Number.isInteger(part.partNumber) || part.partNumber < 1 || part.partNumber > session.totalParts) continue
       this.parts.set(part.partNumber, part)
@@ -619,7 +564,7 @@ export class UploadTask {
       partNumber,
       byteSize: blob.size
     })
-    this.partProgress.delete(partNumber)
+    this.progressTracker.clearPart(partNumber)
     this.recalculateCompletedBytes()
     this.updateProgress(true)
   }
@@ -659,11 +604,11 @@ export class UploadTask {
 
       const cleanup = () => {
         this.activeXhrs.delete(xhr)
-        this.partProgress.delete(input.partNumber)
+        this.progressTracker.clearPart(input.partNumber)
       }
       xhr.upload.onprogress = event => {
         const loaded = Math.min(Math.max(0, event.loaded), input.blob.size)
-        this.partProgress.set(input.partNumber, loaded)
+        this.progressTracker.setPartLoaded(input.partNumber, loaded)
         this.updateProgress(true)
       }
       xhr.onload = () => {
@@ -695,13 +640,15 @@ export class UploadTask {
     })
   }
 
-  private async finishUpload(): Promise<void> {
+  private async finishUpload(resuming = false): Promise<void> {
     const session = this.session
     if (!session) throw new Error('Upload session is unavailable')
     this.status = 'completing'
     this.speed = 0
     this.notify()
-    const completion = await this.api.complete(session.sessionId, this.apiOptions())
+    const completion: CompletionResult = resuming
+      ? { sessionId: session.sessionId, status: 'COMPLETING', mimeType: this.file.type, byteSize: this.file.size }
+      : await this.api.complete(session.sessionId, this.apiOptions())
     if (this.canceled) throw abortError()
     if (completion.status === 'COMPLETED') {
       this.markCompleted(completion)
@@ -738,6 +685,7 @@ export class UploadTask {
     this.completion = completion
     this.status = 'completed'
     this.uploadedBytes = this.file.size
+    this.progressTracker.complete()
     this.progress = 1
     this.speed = 0
     this.clearRecovery()
@@ -757,25 +705,17 @@ export class UploadTask {
       }
     }
     this.uploadedBytes = Math.min(completed, this.file.size)
+    this.progressTracker.setCompletedBytes(this.uploadedBytes)
   }
 
   private updateProgress(trackSpeed: boolean): void {
-    let inFlight = 0
-    for (const loaded of this.partProgress.values()) inFlight += loaded
-    const total = Math.min(this.file.size, this.uploadedBytes + inFlight)
-    this.progress = this.file.size === 0 ? (this.status === 'completed' ? 1 : 0) : total / this.file.size
-    if (trackSpeed) this.trackSpeed(total)
+    this.progressTracker.recalculate(trackSpeed)
+    // 空文件没有任何分片可传，只有真正完成时才算 100%
+    this.progress = this.file.size === 0
+      ? (this.status === 'completed' ? 1 : 0)
+      : this.progressTracker.progress
+    this.speed = this.progressTracker.speed
     this.notify()
-  }
-
-  private trackSpeed(bytes: number): void {
-    const time = this.now()
-    this.speedSamples.push({ time, bytes })
-    this.speedSamples = this.speedSamples.filter(sample => time - sample.time <= SPEED_WINDOW_MS)
-    const first = this.speedSamples[0]
-    const last = this.speedSamples.at(-1)
-    if (!first || !last || last.time <= first.time) return
-    this.speed = Math.max(0, (last.bytes - first.bytes) / ((last.time - first.time) / 1_000))
   }
 
   private waitWhilePaused(): Promise<void> {

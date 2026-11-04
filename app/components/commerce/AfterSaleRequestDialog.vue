@@ -1,0 +1,187 @@
+<script setup lang="ts">
+/**
+ * 申请售后：选怎么处理（仅退款 / 退货退款）、写原因，并且在提交之前就说清楚钱怎么退、退多少。
+ *
+ * <p>只列这张单现在允许的类型（由页面按 model 的 afterSaleTypesFor 算好传进来）：没发货的单
+ * 只有仅退款，就不画一个点不了的「退货退款」。两种都能选时不预选——选哪种决定买家要不要把货寄回，
+ * 该由他自己点；只有一种时直接选上。</p>
+ *
+ * <p>退款说明与后端同一口径：整单退、原路退回（积分退积分、余额退余额、在线支付退回原付款账户）。
+ * 误点遮罩关掉时写了一半的原因留着，再打开还在；提交成功才清空。</p>
+ */
+import { computed, ref, watch } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { useFeedback } from '../../composables/ui/useFeedback'
+import { isAfterSaleConflict, requestAfterSale } from '../../features/commerce/api/after-sale'
+import {
+  AFTER_SALE_TEXT_MAX_LENGTH,
+  MAX_AFTER_SALE_REQUESTS_PER_ORDER,
+  type AfterSale,
+  type AfterSaleType
+} from '../../features/commerce/model/after-sale'
+import type { Order } from '../../features/commerce/model/order'
+import { orderRefundValue, refundExplanation } from '../../features/commerce/presentation/after-sale'
+
+const props = defineProps<{
+  open: boolean
+  order: Order
+  /** 这张单现在允许的类型，页面按 afterSaleTypesFor 算好；为空时对话框不该被打开。 */
+  types: AfterSaleType[]
+  /** 这张单还能申请几次（含这一次）。 */
+  remaining: number
+}>()
+
+const emit = defineEmits<{
+  close: []
+  submitted: [afterSale: AfterSale]
+  /** 后端说页面过时了（已有进行中的、次数用完、过了期限……）：页面重拉订单与售后。 */
+  stale: []
+}>()
+
+const { t } = useI18n()
+const feedback = useFeedback()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+
+const type = ref<AfterSaleType | null>(null)
+const reason = ref('')
+const submitting = ref(false)
+
+/** 允许的类型变了（或第一次打开）：只有一种就选上，选中的那种不再允许就清掉。 */
+watch(() => [props.open, props.types] as const, ([open, types]) => {
+  if (!open) return
+  if (types.length === 1) type.value = types[0]!
+  else if (type.value !== null && !types.includes(type.value)) type.value = null
+}, { immediate: true })
+
+const reasonLength = computed(() => reason.value.trim().length)
+const canSubmit = computed(() => type.value !== null
+  && props.types.includes(type.value)
+  && reasonLength.value > 0
+  && reasonLength.value <= AFTER_SALE_TEXT_MAX_LENGTH
+  && !submitting.value)
+
+const refundText = computed(() => props.order.paymentMethod
+  ? refundExplanation(props.order.paymentMethod, orderRefundValue(props.order), t)
+  : null)
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function typeKey(value: AfterSaleType): string {
+  return value.toLowerCase()
+}
+
+async function submit() {
+  const chosen = type.value
+  if (!chosen || !canSubmit.value) return
+  submitting.value = true
+  try {
+    const afterSale = await requestAfterSale({
+      orderId: props.order.id,
+      type: chosen,
+      reason: reason.value.trim()
+    }, { apiBase })
+    reason.value = ''
+    feedback.success(t('pages.afterSales.request.submitted'))
+    emit('submitted', afterSale)
+  } catch (error) {
+    // 后端的说法（这张单已有进行中的售后、次数用完……）由全局错误钩子提示；草稿留着。
+    // 409 说明页面是按旧状态画的，让页面重拉，按钮才会跟着变
+    if (isAfterSaleConflict(error)) emit('stale')
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <ModalDialog
+    :open="open"
+    :title="t('pages.afterSales.request.title')"
+    icon="i-lucide-undo-2"
+    max-width="34rem"
+    data-testid="after-sale-request-dialog"
+    @close="emit('close')"
+  >
+    <div class="space-y-5">
+      <section class="space-y-2">
+        <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.request.typeLabel') }}</h3>
+        <div role="radiogroup" :aria-label="t('pages.afterSales.request.typeLabel')" class="space-y-1.5">
+          <label
+            v-for="option in types"
+            :key="option"
+            :data-testid="`after-sale-request-type-${typeKey(option)}`"
+            :class="[
+              'flex cursor-pointer items-start gap-3 rounded-[var(--md-sys-shape-medium)] border px-3 py-2.5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]',
+              option === type
+                ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)]'
+                : 'border-[var(--md-sys-color-outline-variant)]'
+            ]"
+          >
+            <md-radio
+              name="after-sale-request-type"
+              class="mt-0.5 shrink-0"
+              :aria-label="t(`pages.afterSales.type.${typeKey(option)}`)"
+              :checked="option === type || undefined"
+              @change="type = option"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ t(`pages.afterSales.type.${typeKey(option)}`) }}
+              </span>
+              <span class="mt-0.5 block text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`pages.afterSales.typeHint.${typeKey(option)}`) }}
+              </span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="space-y-1">
+        <md-outlined-text-field
+          class="w-full"
+          type="textarea"
+          rows="4"
+          required
+          data-testid="after-sale-request-reason"
+          :label="t('pages.afterSales.request.reason')"
+          :placeholder="t('pages.afterSales.request.reasonPlaceholder')"
+          :value="reason"
+          :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+          @input="reason = valueFromEvent($event)"
+        />
+        <p data-testid="after-sale-request-reason-count" class="text-right text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.afterSales.request.reasonCount', { count: reasonLength, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
+        </p>
+      </div>
+
+      <section
+        v-if="refundText"
+        data-testid="after-sale-request-refund"
+        class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-sm"
+      >
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.request.refundTitle') }}</h3>
+        <p class="text-[var(--md-sys-color-on-surface)]">{{ refundText }}</p>
+        <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.wholeOrder') }}</p>
+      </section>
+
+      <p data-testid="after-sale-request-remaining" class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.afterSales.request.remaining', { max: MAX_AFTER_SALE_REQUESTS_PER_ORDER, count: remaining }) }}
+      </p>
+    </div>
+
+    <template #actions>
+      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
+      <md-filled-button
+        data-testid="after-sale-request-submit"
+        :disabled="!canSubmit || undefined"
+        @click="submit"
+      >
+        {{ submitting ? t('pages.afterSales.request.submitting') : t('pages.afterSales.request.submit') }}
+      </md-filled-button>
+    </template>
+  </ModalDialog>
+</template>

@@ -2,10 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import MusicPage from '../../app/pages/music/index.vue'
 import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import type { ContentTaxonomyCatalog } from '../../app/services/content/taxonomy'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
 
 function state(items: ContentFeedItem[]) {
-  return { items: { value: items }, pending: { value: false }, error: { value: null as unknown }, nextCursor: { value: null }, hasMore: { value: false }, loaded: { value: true }, loadingMore: { value: false }, refreshing: { value: false }, loadInitial: vi.fn(), ensureLoaded: vi.fn(), softRefresh: vi.fn(), loadMore: vi.fn() }
+  return { items: { value: items }, pending: { value: false }, error: { value: null as unknown }, nextCursor: { value: null }, hasMore: { value: false }, loaded: { value: true }, loadingMore: { value: false }, refreshing: { value: false }, loadInitial: vi.fn(), ensureLoaded: vi.fn(), softRefresh: vi.fn(), loadMore: vi.fn(), autoLoadExhausted: { value: false }, continueAutoLoad: vi.fn() }
 }
 const feeds = vi.hoisted(() => ({ popular: null as ReturnType<typeof state> | null, latest: null as ReturnType<typeof state> | null, categoryPopular: null as ReturnType<typeof state> | null }))
 const randomMock = vi.hoisted(() => vi.fn<() => Promise<ContentFeedItem[]>>())
@@ -17,7 +17,7 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({ useContentFeed:
   return feeds.latest
 } }))
 vi.mock('../../app/features/content/api/content-discovery', () => ({ fetchDiscoveryContent: randomMock }))
-vi.mock('../../app/services/content/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 function catalog(): ContentTaxonomyCatalog {
   return {
     dimensions: [{

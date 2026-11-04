@@ -28,7 +28,8 @@ function mapTrack(track: MusicTrack): MusicMediaSource {
     id: track.id,
     title: track.title,
     sourceUrl: track.source.url,
-    duration: formatMediaDuration(track.source.durationMs),
+    // 老站迁来的曲目没记时长：留空不显示，免得写成 00:00
+    duration: track.source.durationMs ? formatMediaDuration(track.source.durationMs) : '',
     fileName: '',
     mimeType: track.source.mimeType,
     downloadUrl: track.source.url
@@ -47,8 +48,8 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
   }))
   const firstTrack = tracks[0]
   const firstLyrics = firstTrack ? lyricsByTrackId[firstTrack.id] ?? null : null
-  const artist = article.content.albumArtist.trim() || firstTrack?.artist.trim() || '未知音乐人'
-  const album = article.content.albumTitle.trim() || article.summary.trim() || '单曲'
+  const artist = article.content.albumArtist.trim() || firstTrack?.artist.trim() || ''
+  const album = article.content.albumTitle.trim()
   return {
     id: article.id,
     type: 'MUSIC',

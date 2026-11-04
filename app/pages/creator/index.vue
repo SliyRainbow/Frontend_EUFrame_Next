@@ -5,6 +5,7 @@ import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
 import { useCreatorDashboard } from '../../composables/content/useCreatorDashboard'
 import { useSeo } from '../../composables/ui/useSeo'
 import { resolveCreatorWorkRoute } from '../../features/content/presentation/article-detail-route'
+import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/content-type-icons'
 import type { CreatorWorkItem, CreatorWorkStatus } from '../../features/content/api/content-creator-dashboard'
 
 
@@ -56,7 +57,7 @@ function statusClass(status: CreatorWorkStatus): string {
 }
 
 function workIcon(item: CreatorWorkItem): string {
-  return item.type === 'MUSIC' ? 'i-lucide-music-2' : 'i-lucide-video'
+  return CONTENT_TYPE_ICONS[item.type]
 }
 
 function openWork(item: CreatorWorkItem) {
@@ -165,7 +166,9 @@ onMounted(() => { void reload() })
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
               <button v-for="item in dashboard.pendingItems" :key="item.id" type="button" class="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openWork(item)">
                 <div class="flex items-center gap-2">
-                  <span :class="['shrink-0 rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span>
+                  <!-- 已发布作品待处理的是它的修订稿：标出修订稿的处境 -->
+                  <span v-if="item.revisionStatus" :class="['shrink-0 rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.revisionStatus === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW')]">{{ t(`creator.revisionStatus.${item.revisionStatus}`) }}</span>
+                  <span v-else :class="['shrink-0 rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span>
                   <span class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</span>
                   <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-slate-400" />
                 </div>

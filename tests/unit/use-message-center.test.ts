@@ -134,6 +134,19 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
 }
 
 describe('useMessageCenter', () => {
+  it('loads conversations beyond the first 100 without dropping the existing page', async () => {
+    setSession('tok')
+    const first = Array.from({ length: 100 }, (_, i) => makeConversation({ otherUserId: String(i + 100) }))
+    const fetcher = vi.fn().mockResolvedValueOnce({ code: 200, data: first })
+      .mockResolvedValueOnce({ code: 200, data: [makeConversation({ otherUserId: '999' })] })
+    const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    await center.loadConversations()
+    expect(center.hasMoreConversations.value).toBe(true)
+    await center.loadConversations(true)
+    expect(center.conversations.value).toHaveLength(101)
+    expect(center.hasMoreConversations.value).toBe(false)
+    expect(fetcher.mock.calls[1]?.[1].query).toEqual({ page: 1, size: 100 })
+  })
   beforeEach(() => {
     setActivePinia(createPinia())
     setSession(null)

@@ -24,6 +24,7 @@
  */
 import type { ChatMessageDTO } from './message-service'
 import type { RawStompClientLike } from '../stomp-types'
+import { bearerHeader, createRawStompClient } from '../stomp-client'
 import { isValidId, normalizeId, type ApiId } from '../../utils/id'
 
 export interface MessageSocketSendPayload {
@@ -51,6 +52,8 @@ export interface MessageSocketSubscriptionHandle {
   unsubscribe(): void
 }
 
+export interface ConversationReadReceipt { readerId: string; readThroughId: string }
+
 export interface MessageSocketClient {
   connect(): Promise<void>
   disconnect(): Promise<void>
@@ -62,7 +65,7 @@ export interface MessageSocketClient {
   /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
   subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方批量已读（body 为消息 id 数组）时触发 */
-  subscribeReadBulk(handler: (messageIds: string[]) => void): MessageSocketSubscriptionHandle
+  subscribeReadBulk(handler: (messageIds: string[], receipt?: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle
   sendMessage(payload: MessageSocketSendPayload): void
   ack(messageId: ApiId): void
 }
@@ -106,30 +109,14 @@ const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   if (typeof window === 'undefined') {
     throw new Error('MessageSocket 仅在浏览器端可用')
   }
-  const [{ Client }, SockJSModule] = await Promise.all([
-    import('@stomp/stompjs'),
-    import('sockjs-client')
-  ])
-  const SockJS = (SockJSModule as { default?: unknown }).default ?? SockJSModule
-
-  const sockJsUrl = resolveSockJsUrl(options)
   const connectHeaders: Record<string, string> = {}
-  if (options.authToken) {
-    const token = options.authToken.startsWith('Bearer ')
-      ? options.authToken
-      : `Bearer ${options.authToken}`
-    connectHeaders.Authorization = token
-  }
+  if (options.authToken) connectHeaders.Authorization = bearerHeader(options.authToken)
 
-  const client = new Client({
-    webSocketFactory: () => new (SockJS as new (url: string) => unknown)(sockJsUrl) as never,
+  return createRawStompClient({
+    sockJsUrl: resolveSockJsUrl(options),
     connectHeaders,
-    reconnectDelay: options.reconnectDelay ?? 5000,
-    heartbeatIncoming: 10000,
-    heartbeatOutgoing: 10000,
-    debug: () => undefined
+    reconnectDelayMs: options.reconnectDelay
   })
-  return client as unknown as RawStompClientLike
 }
 
 export function createMessageSocketClient(options: MessageSocketOptions = {}): MessageSocketClient {
@@ -271,12 +258,19 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
-  function subscribeReadBulk(handler: (messageIds: string[]) => void): MessageSocketSubscriptionHandle {
+  function subscribeReadBulk(handler: (messageIds: string[], receipt?: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅批量已读回执')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read-bulk', (frame) => {
       const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
+      if (payload && typeof payload === 'object' && 'readerId' in payload && 'readThroughId' in payload) {
+        try {
+          handler([], { readerId: normalizeId(payload.readerId as ApiId, 'reader id'),
+            readThroughId: normalizeId(payload.readThroughId as ApiId, 'read through id') })
+        } catch { /* malformed receipt */ }
+        return
+      }
       if (!Array.isArray(payload)) return
       const ids: string[] = []
       for (const v of payload) {

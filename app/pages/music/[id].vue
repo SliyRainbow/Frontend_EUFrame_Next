@@ -23,7 +23,7 @@ import {
   setArticleLike
 } from '../../features/content/api/article-actions'
 import { mapContentArticleToMusicDetail } from '../../features/content/presentation/content-music-detail'
-import MusicDetailMediaStage from '../../components/content/detail/MusicDetailMediaStage.vue'
+import MusicPlayer from '../../components/content/music/MusicPlayer.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
@@ -35,7 +35,11 @@ import ContentRecommendationList from '../../components/content/detail/ContentRe
 import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
+import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
+import ContentTagList from '../../components/content/detail/ContentTagList.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
+import { useContentDetailFailureNotice } from '../../composables/content/useContentDetailFailureNotice'
+import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 
 const { t, locale } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 function categoryLabel(term: { termNameZh: string; termNameEn: string }): string {
@@ -58,7 +62,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
   return mapContentArticleToMusicDetail(await fetchContentArticle(articleId, {
     baseURL: options.apiBase,
     signal: options.signal,
-    fetcher: options.fetcher as never
+    fetcher: options.fetcher
   }))
 }
 const asyncDataKey = computed(() => `music-detail:${id.value}`)
@@ -79,7 +83,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
   },
   { dedupe: 'cancel' }
 )
-const { detail, loaded, commentsPending, recommendationsPending, error: clientError, load, loadDeferred } = useMusicDetail(id, {
+const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useMusicDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
   fetcher: fetchPageBase,
@@ -114,20 +118,26 @@ if (import.meta.server) {
 }
 const error = computed(() => clientError.value ?? initialError.value)
 const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
+useContentDetailFailureNotice(initialError, 'music.detail')
 const pageMounted = ref(false)
-async function retryDetail() {
-  if (initialError.value) await refreshInitialDetail()
-  else await load()
-  if (loaded.value) await loadDeferred()
-}
 // 全局播放器：离开本页继续播放（迷你条常驻）。进入/刷新详情页时把当前
 // 作品的队列预装载进全局队列，面板上的播放按钮直接接管全局播放。
 const musicRuntime = useMusicPlayer()
 const player = musicRuntime.player
+// 放着这首切到别的标签页接着听，也算在听
+useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null, {
+  playing: () => player.playing.value && musicRuntime.meta.value?.articleId === detail.value.id
+})
 
 function ensurePageQueue() {
   if (!loaded.value || !detail.value.audioSources.length) return
   musicRuntime.ensureQueue(detail.value)
+}
+
+/** 全屏播放这部作品：全站播放器放着别的作品时先换成这部（不自动开始放） */
+function openFullPlayer() {
+  ensurePageQueue()
+  musicRuntime.immersiveOpen.value = true
 }
 
 const pagePlayer = computed<AudioPlayerController>(() => ({
@@ -146,10 +156,15 @@ const pagePlayer = computed<AudioPlayerController>(() => ({
   }
 }))
 
-const showSkeleton = computed(() => !loaded.value && !error.value)
+// 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
+// 这样五类详情页在失败时的结构完全一致。
+const showSkeleton = computed(() => !loaded.value)
 const hasTitle = computed(() => detail.value.title.trim().length > 0)
-const errorMessage = computed(() => error.value instanceof Error ? error.value.message : t('music.detail.loadFailed'))
-const activeLyrics = computed(() => detail.value.lyricsByTrackId[player.activeId.value] ?? detail.value.lyrics)
+// 正在放本作品的哪一首就显示哪一首的歌词，那一首没有就不显示；全局播放器放着别的作品时，面板显示本作品第一首
+const activeLyrics = computed(() => {
+  const playingHere = detail.value.audioSources.some(track => track.id === player.activeId.value)
+  return playingHere ? detail.value.lyricsByTrackId[player.activeId.value] ?? null : detail.value.lyrics
+})
 const commentHasMore = ref(true)
 const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
 const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, initialize: initializeActions, refresh: refreshActions, handleAction } = useArticleActions({
@@ -231,21 +246,28 @@ const contentDownload = useContentDownload()
 
         <ContentRatingGate v-if="isRatingRestricted" />
         <template v-else>
-      <div v-if="error" data-testid="music-detail-error" role="alert" class="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200"><p class="font-semibold">{{ errorMessage }}</p><button type="button" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500" @click="retryDetail">{{ t('music.detail.retry') }}</button></div>
-        <header v-else-if="hasTitle" class="space-y-3">
-          <h1 data-testid="music-detail-title" class="line-clamp-2 text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ detail.title }}</h1>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span class="rounded bg-blue-50 px-2.5 py-1 text-[0.6875rem] font-bold text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">MUSIC</span>
-            <span v-if="detail.publishedAt">{{ detail.publishedAt }}</span>
-            <span v-if="detail.views" class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ detail.views }}</span>
-            <span v-if="titleLikeCount" class="inline-flex items-center gap-1"><UIcon name="i-lucide-thumbs-up" class="size-4" />{{ titleLikeCount }}</span>
-          </div>
-        </header>
-        <header v-else-if="showSkeleton" data-testid="music-detail-title-skeleton" class="space-y-3" aria-hidden="true">
-          <div class="h-7 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-          <div class="flex gap-2"><div class="h-4 w-12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-16 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div>
-        </header>
-        <MusicDetailMediaStage :article-id="detail.id" :title="detail.title" :artist="detail.artist" :album="detail.album" :cover-url="detail.coverUrl" :audio-sources="detail.audioSources" :lyrics-source="activeLyrics" :player="pagePlayer" :loading="showSkeleton" />
+        <ContentDetailHeader
+          v-if="hasTitle || showSkeleton"
+          test-id-prefix="music-detail"
+          :type="detail.type"
+          :loading="!hasTitle"
+          :title="detail.title"
+          :published-at="detail.publishedAt"
+          :views="detail.views"
+          :likes="titleLikeCount"
+        />
+        <MusicPlayer
+          :title="detail.title"
+          :artist="detail.artist"
+          :album="detail.album"
+          :cover-url="detail.coverUrl"
+          :tracks="detail.audioSources"
+          :lyrics-source="activeLyrics"
+          :player="pagePlayer"
+          :loading="showSkeleton"
+          expandable
+          @expand="openFullPlayer"
+        />
         <AuthorCompactBar
           v-if="showSkeleton || detail.author.id"
           class="lg:hidden"
@@ -262,9 +284,8 @@ const contentDownload = useContentDownload()
         />
         <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
           <div v-if="showSkeleton" data-testid="music-detail-description-skeleton" class="space-y-2.5" aria-hidden="true"><div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-11/12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div>
-          <template v-else><ArticleRichText v-if="detail.description" :html="detail.description" /><p v-else class="text-slate-400 dark:text-slate-500">{{ t('music.detail.emptyDescription') }}</p><div v-if="detail.taxonomy?.length" class="mt-5 flex flex-wrap gap-2" data-testid="music-detail-taxonomy"><NuxtLink v-for="term in detail.taxonomy" :key="term.termId" :to="{ path: '/music/explore/latest', query: { category: term.termKey } }" class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90">{{ categoryLabel(term) }}</NuxtLink></div><div v-if="detail.tags.length" class="mt-5 flex flex-wrap gap-2"><span v-for="tag in detail.tags" :key="tag" class="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{{ tag }}</span></div></template>
+          <template v-else><ArticleRichText v-if="detail.description" :html="detail.description" /><p v-else class="text-slate-400 dark:text-slate-500">{{ t('music.detail.emptyDescription') }}</p><div v-if="detail.taxonomy?.length" class="mt-5 flex flex-wrap gap-2" data-testid="music-detail-taxonomy"><NuxtLink v-for="term in detail.taxonomy" :key="term.termId" :to="{ path: '/music/explore/latest', query: { category: term.termKey } }" class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90">{{ categoryLabel(term) }}</NuxtLink></div><ContentTagList v-if="detail.tags.length" class="mt-5" :tags="detail.tags" /></template>
         </section>
-        <ContentRecommendationList class="lg:hidden" :items="detail.recommendations" layout="horizontal" :loading="showSkeleton || recommendationsPending" />
         <CommentPanel
           reportable
           mentionable

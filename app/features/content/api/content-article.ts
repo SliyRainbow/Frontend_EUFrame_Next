@@ -1,13 +1,15 @@
-import { safeImageUrl, safeMediaUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl, safeMediaUrl } from '../../../utils/safe-url'
 import { unwrap, type ApiResult } from '../../../services/http'
-import type { ArticleTypedContent, ContentArticleDetail, ContentArticleType, MediaSource } from '../model/content-article'
+import type { ArticleTypedContent, ContentArticleDetail, ContentArticleType, GamePackage, MediaSource } from '../model/content-article'
+import { isGameArchitecture, isGamePlatform, type GameArchitecture, type GamePlatform } from '../model/game'
 
 type ApiId = string | number
 
+/** 媒体引用。完整详情（作者编辑、审核员审稿）里取不到的文件只剩 id：地址与类型为 null */
 export interface ApiMediaSource {
   id: ApiId
-  url: string
-  mimeType: string
+  url: string | null
+  mimeType: string | null
   byteSize: number
   durationMs: number | null
   width: number | null
@@ -46,9 +48,25 @@ interface ApiMusicContent {
 }
 
 type ApiTypedContent = ApiVideoContent | ApiMusicContent
-  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number }
+  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number; chapters?: Array<{ id: ApiId | null; title: string; position: number; wordCount: number; publishedAt: string | null; bodyHtml?: string | null }> }
   | { kind: 'GALLERY'; layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'; images: Array<{ id: ApiId; position: number; title: string | null; caption: string | null; altText: string | null; source: ApiMediaSource; thumbnail: ApiMediaSource | null }> }
-  | { kind: 'GAME'; developer: string | null; engine: string | null; releaseDate: string | null; packages: Array<{ id: ApiId; platform: string; architecture: string; versionName: string | null; position: number; source: ApiMediaSource }> }
+  | ApiGameContent
+
+interface ApiGameContent {
+  kind: 'GAME'
+  developer: string | null
+  engine: string | null
+  releaseDate: string | null
+  releases: Array<{
+    id: ApiId
+    versionName: string | null
+    releaseDate: string | null
+    notes: string | null
+    position: number
+    packages: Array<{ id: ApiId; label: string | null; fileName: string | null; platform: string; architecture: string; position: number; source: ApiMediaSource }>
+    links: Array<{ id: ApiId; label: string; platform: string; host: string | null; position: number; url: string | null; extractionCode: string | null }>
+  }>
+}
 
 export interface ApiContentArticleDetail {
   id: ApiId
@@ -86,6 +104,15 @@ export interface ContentArticleFetchOptions {
   fetcher?: <T>(url: string, options?: { baseURL?: string; signal?: AbortSignal; credentials?: 'include' }) => Promise<ApiResult<T>>
 }
 
+/**
+ * 作者与审核员看的完整详情（编辑器、审核台）与读者详情同一结构，但要宽容两种情况：
+ * 修订稿里新加的子项还没有 id（映射为空串），引用的文件取不到时只剩 id（地址为空串），由界面提示。
+ * 读者详情不开这个选项：主媒体缺失说明数据坏了，照旧报错。
+ */
+export interface ContentArticleMappingOptions {
+  complete?: boolean
+}
+
 function id(value: ApiId): string {
   const normalized = String(value)
   if (!normalized) throw new Error('内容 ID 不能为空')
@@ -98,7 +125,7 @@ function media(source: ApiMediaSource | null, image = false): MediaSource | null
   return {
     id: id(source.id),
     url,
-    mimeType: source.mimeType,
+    mimeType: source.mimeType ?? '',
     byteSize: Math.max(0, source.byteSize),
     durationMs: source.durationMs,
     width: source.width,
@@ -106,13 +133,14 @@ function media(source: ApiMediaSource | null, image = false): MediaSource | null
   }
 }
 
-function requiredMedia(source: ApiMediaSource, image = false): MediaSource {
-  const value = media(source, image)
-  if (!value?.url) throw new Error('内容媒体地址无效')
-  return value
-}
-
-function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
+function mapTypedContent(content: ApiTypedContent, complete: boolean): ArticleTypedContent {
+  /** 子项 id：完整详情里修订稿新加的子项还没有 id */
+  const childId = (value: ApiId | null): string => value == null && complete ? '' : id(value as ApiId)
+  const requiredMedia = (source: ApiMediaSource, image = false): MediaSource => {
+    const value = media(source, image)
+    if (value && (value.url || complete)) return value
+    throw new Error('内容媒体地址无效')
+  }
   switch (content.kind) {
     case 'VIDEO':
       return {
@@ -120,7 +148,7 @@ function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
         episodes: [...content.episodes]
           .sort((left, right) => left.position - right.position)
           .map(episode => ({
-            id: id(episode.id),
+            id: childId(episode.id),
             title: episode.title,
             position: episode.position,
             preview: episode.preview,
@@ -129,7 +157,7 @@ function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
             subtitles: [...episode.subtitles]
               .sort((left, right) => left.position - right.position)
               .map(subtitle => ({
-                id: id(subtitle.id),
+                id: childId(subtitle.id),
                 languageTag: subtitle.languageTag,
                 label: subtitle.label ?? subtitle.languageTag,
                 format: subtitle.format,
@@ -147,7 +175,7 @@ function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
         tracks: [...content.tracks]
           .sort((left, right) => left.position - right.position)
           .map(track => ({
-            id: id(track.id),
+            id: childId(track.id),
             title: track.title,
             artist: track.artist ?? content.albumArtist ?? '',
             discNumber: track.discNumber,
@@ -156,7 +184,7 @@ function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
             source: requiredMedia(track.source),
             cover: media(track.cover, true),
             lyrics: track.lyrics.map(lyrics => ({
-              id: id(lyrics.id),
+              id: childId(lyrics.id),
               languageTag: lyrics.languageTag,
               format: lyrics.format,
               contentText: lyrics.contentText,
@@ -167,27 +195,70 @@ function mapTypedContent(content: ApiTypedContent): ArticleTypedContent {
           }))
       }
     case 'LITERATURE':
-      return { kind: 'LITERATURE', wordCount: content.wordCount, readingMinutes: content.readingMinutes }
+      return {
+        kind: 'LITERATURE',
+        wordCount: content.wordCount,
+        readingMinutes: content.readingMinutes,
+        chapters: byPosition(content.chapters ?? []).map(chapter => ({
+          id: childId(chapter.id), title: chapter.title, position: chapter.position, wordCount: chapter.wordCount, publishedAt: chapter.publishedAt ?? null,
+          ...(chapter.bodyHtml == null ? {} : { bodyHtml: chapter.bodyHtml })
+        }))
+      }
     case 'GALLERY':
       return {
         kind: 'GALLERY',
         layoutStyle: content.layoutStyle,
         images: [...content.images].sort((left, right) => left.position - right.position).map(image => ({
-          id: id(image.id), position: image.position, title: image.title ?? '', caption: image.caption ?? '', altText: image.altText ?? '',
+          id: childId(image.id), position: image.position, title: image.title ?? '', caption: image.caption ?? '', altText: image.altText ?? '',
           source: requiredMedia(image.source, true), thumbnail: media(image.thumbnail, true)
         }))
       }
     case 'GAME':
-      return {
-        kind: 'GAME', developer: content.developer ?? '', engine: content.engine ?? '', releaseDate: content.releaseDate,
-        packages: [...content.packages].sort((left, right) => left.position - right.position).map(item => ({
-          id: id(item.id), platform: item.platform, architecture: item.architecture, versionName: item.versionName ?? '', position: item.position, source: requiredMedia(item.source)
-        }))
-      }
+      return mapGameContent(content, childId, complete)
   }
 }
 
-export function mapApiContentArticle(payload: ApiContentArticleDetail): ContentArticleDetail {
+function byPosition<T extends { position: number }>(items: readonly T[]): T[] {
+  return [...items].sort((left, right) => left.position - right.position)
+}
+
+function gamePlatform(value: string): GamePlatform {
+  return isGamePlatform(value) ? value : 'OTHER'
+}
+
+function gameArchitecture(value: string): GameArchitecture {
+  return isGameArchitecture(value) ? value : 'ANY'
+}
+
+/**
+ * 单个资源文件地址不合规时读者详情只跳过它：下载区少一个文件，好过整页详情打不开。
+ * 完整详情照样留着它（地址为空串），作者与审核员看得到是哪一个出了问题。
+ */
+function mapGameContent(
+  content: ApiGameContent, childId: (value: ApiId | null) => string, complete: boolean
+): Extract<ArticleTypedContent, { kind: 'GAME' }> {
+  return {
+    kind: 'GAME', developer: content.developer ?? '', engine: content.engine ?? '', releaseDate: content.releaseDate,
+    releases: byPosition(content.releases).map(release => ({
+      id: childId(release.id), versionName: release.versionName ?? '', releaseDate: release.releaseDate,
+      notes: release.notes ?? '', position: release.position,
+      packages: byPosition(release.packages).flatMap((item): GamePackage[] => {
+        const source = media(item.source)
+        return source && (source.url || complete)
+          ? [{ id: childId(item.id), label: item.label ?? '', fileName: item.fileName ?? '', platform: gamePlatform(item.platform), architecture: gameArchitecture(item.architecture), position: item.position, source }]
+          : []
+      }),
+      links: byPosition(release.links).map(link => ({
+        id: childId(link.id), label: link.label, platform: gamePlatform(link.platform), host: link.host ?? '',
+        position: link.position, url: link.url, extractionCode: link.extractionCode
+      }))
+    }))
+  }
+}
+
+export function mapApiContentArticle(
+  payload: ApiContentArticleDetail, options: ContentArticleMappingOptions = {}
+): ContentArticleDetail {
   if (payload.type !== payload.content.kind) throw new Error('文章类型与内容结构不一致')
   return {
     id: id(payload.id), authorId: id(payload.authorId), type: payload.type, status: payload.status, visibility: payload.visibility,
@@ -196,17 +267,17 @@ export function mapApiContentArticle(payload: ApiContentArticleDetail): ContentA
     taxonomy: (payload.taxonomy ?? []).map(term => ({ ...term, termId: id(term.termId) })),
     cover: media(payload.cover, true),
     author: payload.author ? { id: id(payload.author.id), displayName: payload.author.displayName, avatarUrl: safeImageUrl(payload.author.avatarUrl) } : null,
-    stats: { ...payload.stats }, content: mapTypedContent(payload.content)
+    stats: { ...payload.stats }, content: mapTypedContent(payload.content, options.complete === true)
   }
 }
 
 export async function fetchContentArticle(articleId: string, options: ContentArticleFetchOptions = {}): Promise<ContentArticleDetail> {
   const fetcher = options.fetcher ?? (globalThis as { $fetch?: ContentArticleFetchOptions['fetcher'] }).$fetch
   if (!fetcher) throw new Error('Nuxt $fetch is not available')
-  const payload = await unwrap(fetcher<ApiContentArticleDetail>(`/api/content/articles/${encodeURIComponent(articleId)}`, {
+  const payload = await unwrap(() => fetcher<ApiContentArticleDetail>(`/api/content/articles/${encodeURIComponent(articleId)}`, {
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
     credentials: 'include'
-  }), '内容详情加载失败')
+  }), 'api.content.fetchContentArticle')
   return mapApiContentArticle(payload)
 }

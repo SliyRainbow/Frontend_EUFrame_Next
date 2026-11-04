@@ -8,15 +8,19 @@
  *
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ProfileHero from '../../components/shared/ProfileHero.vue'
 import ReportDialog from '../../components/common/ReportDialog.vue'
 import SmileyText from '../../components/common/SmileyText.vue'
-import UserContentCard from '../../components/content/cards/UserContentCard.vue'
+import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
+import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
 import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
+import ProductCard from '../../components/commerce/ProductCard.vue'
+import ProductCardSkeleton from '../../components/commerce/ProductCardSkeleton.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
-import VideoCardSkeleton from '../../components/content/skeletons/VideoCardSkeleton.vue'
+import MixedContentCardSkeleton from '../../components/content/skeletons/MixedContentCardSkeleton.vue'
+import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
 import UserCardSkeleton from '../../components/content/skeletons/UserCardSkeleton.vue'
 import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
@@ -25,12 +29,14 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
-import { useUserContent, type UserContentTabKey } from '../../composables/user/useUserContent'
+import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
+import { totalFavoriteCount } from '../../services/user/profile'
 import type { UserContentItem } from '../../features/content/api/user-content'
 import type { ForumTopicSummary } from '../../services/forum/forum'
+import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
 definePageMeta({
   layout: 'default'
@@ -45,10 +51,16 @@ const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
 const { profile, pending, error, setFollowed } = usePublicProfile(userId)
-const { toggle: toggleFollow, pending: followBusy } = useFollow()
+const { setFollowing, pending: followBusy } = useFollow()
 const report = useReportDialog()
 
 const isSelf = computed(() => Boolean(currentUser.value && profile.value && String(currentUser.value.id) === String(profile.value.id)))
+/**
+ * 封禁账号与系统占位账号没有公开主页：后端只给名字、头像与等级，这里简介处换成说明，
+ * 不给关注、私信、举报，也不展示内容 tab（封禁账号的作品、帖子、评论本来就已屏蔽）。
+ */
+const standing = computed(() => profile.value?.standing ?? 'ACTIVE')
+const restricted = computed(() => standing.value !== 'ACTIVE')
 
 useSeo({
   title: () => profile.value?.nickname ?? '',
@@ -60,7 +72,8 @@ useSeo({
       : t('seo.user.descriptionFallback', { nickname: p.nickname })
   },
   image: () => profile.value?.avatar ?? null,
-  ogType: 'profile'
+  ogType: 'profile',
+  robots: () => restricted.value ? 'noindex,follow' : undefined
 })
 
 interface TabDef {
@@ -75,14 +88,67 @@ const tabs: TabDef[] = [
   { key: 'comments',  labelKey: 'userHome.tabs.comments',  icon: 'i-lucide-message-square' },
   { key: 'followers', labelKey: 'userHome.tabs.followers', icon: 'i-lucide-users' }
 ]
-const activeTab = ref<UserContentTabKey>('works')
+/**
+ * 当前 tab 由 URL 的 ?tab= 决定，而不是组件内部 ref。
+ *
+ * 这样账户中心的统计格子才能直接链过来（点"动态"落到动态栏目），
+ * 顺带让 tab 可被分享、可被前进/后退还原。写回用 replace 而不是 push：
+ * 来回点几下 tab 不该在历史里堆一串记录，否则用户按返回得点很多次才回得去。
+ */
+const TAB_KEYS: readonly UserContentTabKey[] = tabs.map(tab => tab.key)
+
+function queryValue(value: unknown): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' && raw ? raw : undefined
+}
+
+/** 未知 tab 值一律回落到作品，不给伪造的 query 留渲染分支 */
+const activeTab = computed<UserContentTabKey>(() => {
+  const raw = queryValue(route.query.tab) as UserContentTabKey | undefined
+  return raw && TAB_KEYS.includes(raw) ? raw : 'works'
+})
+
+function selectTab(key: UserContentTabKey) {
+  if (key === activeTab.value) return
+  const query = { ...route.query }
+  // 默认 tab 不写进 URL，保持 /user/7 这样的干净地址
+  if (key === 'works') delete query.tab
+  else query.tab = key
+  void router.replace({ query })
+}
 
 const content = useUserContent()
 
 /**
+ * 收藏 tab 的分组。
+ *
+ * 帖子收藏与商品收藏的后端接口都只认登录态、不接受 userId，所以这两组只在
+ * 自己主页上出现；别人来看只有走公开接口的作品收藏。商品收藏本质是心愿单，
+ * 这个边界是有意的。
+ */
+const FAVORITE_KINDS: readonly FavoriteKind[] = ['articles', 'topics', 'products']
+
+const favoriteKind = computed<FavoriteKind>(() => {
+  if (!isSelf.value) return 'articles'
+  const raw = queryValue(route.query.kind) as FavoriteKind | undefined
+  return raw && FAVORITE_KINDS.includes(raw) ? raw : 'articles'
+})
+
+function selectFavoriteKind(kind: FavoriteKind) {
+  if (kind === favoriteKind.value) return
+  const query = { ...route.query }
+  if (kind === 'articles') delete query.kind
+  else query.kind = kind
+  void router.replace({ query })
+}
+
+/**
  * Tab 后挂的数字 badge：来自 profile 上的字段。
- * 收藏/评论用 commentCount/favoriteCount；粉丝用 followerCount。
- * 作品计数来自 Content 模块，不包含未来 Forum 模块中的帖子。
+ * 作品计数来自 Content 模块，不包含 Forum 模块中的帖子。
+ *
+ * 收藏这一格刻意分两种口径：自己看是三类总和（与账户中心那格一致，点进来能全看到），
+ * 别人看只算作品收藏——徽标得和访客真能打开的内容对得上，
+ * 也不必把某人收藏了多少商品广播给陌生人。
  */
 function tabCount(key: UserContentTabKey): number {
   const p = profile.value
@@ -90,7 +156,7 @@ function tabCount(key: UserContentTabKey): number {
   switch (key) {
     case 'works':     return Math.max(0, p.contentCount ?? 0)
     case 'posts':     return p.postCount ?? 0
-    case 'favorites': return p.favoriteCount ?? 0
+    case 'favorites': return isSelf.value ? totalFavoriteCount(p) : (p.favoriteCount ?? 0)
     case 'comments':  return p.commentCount ?? 0
     case 'followers': return p.followerCount ?? 0
   }
@@ -99,23 +165,43 @@ function tabCount(key: UserContentTabKey): number {
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
 watch(userId, (id) => {
   content.reset()
-  activeTab.value = 'works'
-  if (id) void loadTab('works', id)
+  if (id) void loadTab(activeTab.value, id)
 }, { immediate: true })
 
-/** 切 tab 时按需加载——已加载过的 slot 内部会短路，不会重发 */
-watch(activeTab, (key) => {
+/** profile 到位之前无法判断是不是本人，收藏分组要等它 */
+const profileResolved = computed(() => Boolean(profile.value))
+
+/**
+ * 切 tab / 切收藏分组时按需加载——已加载过的 slot 内部会短路，不会重发。
+ * 也监听 profileResolved：profile 是异步到的，它落地的那一刻 isSelf 才算数，
+ * 收藏分组要到那时才能确定该取哪一份。
+ */
+watch([activeTab, favoriteKind, profileResolved], () => {
   const id = userId.value
-  if (id) void loadTab(key, id)
+  if (id) void loadTab(activeTab.value, id)
 })
 
 async function loadTab(key: UserContentTabKey, id: number | string) {
+  // 资料已到而且没有公开主页：内容 tab 不展示，也就不取
+  if (restricted.value) return
   switch (key) {
     case 'works':     return content.loadWorks(id)
     case 'posts':     return content.loadPosts(id)
-    case 'favorites': return content.loadFavorites(id)
+    case 'favorites': return loadFavoriteKind(id)
     case 'comments':  return content.loadComments(id)
     case 'followers': return content.loadFollowers(id)
+  }
+}
+
+async function loadFavoriteKind(id: number | string) {
+  // URL 指名了分组、但 profile 还没到：此刻 favoriteKind 必然还回落在 articles
+  // （isSelf 尚不可知），照它去取就是一次注定被丢弃的请求。
+  // profileResolved 变化时 watch 会再来一次，那时才分得清该取哪一份。
+  if (!profile.value && queryValue(route.query.kind)) return
+  switch (favoriteKind.value) {
+    case 'topics':   return content.loadFavoriteTopics()
+    case 'products': return content.loadFavoriteProducts()
+    default:         return content.loadFavorites(id)
   }
 }
 
@@ -125,23 +211,69 @@ async function loadMoreActive() {
   switch (activeTab.value) {
     case 'works':     return content.loadMoreWorks(id)
     case 'posts':     return content.loadMorePosts(id)
-    case 'favorites': return content.loadMoreFavorites(id)
+    case 'favorites': return loadMoreFavoriteKind(id)
     case 'comments':  return content.loadMoreComments(id)
     case 'followers': return content.loadMoreFollowers(id)
   }
 }
+
+async function loadMoreFavoriteKind(id: number | string) {
+  switch (favoriteKind.value) {
+    case 'topics':   return content.loadMoreFavoriteTopics()
+    case 'products': return content.loadMoreFavoriteProducts()
+    default:         return content.loadMoreFavorites(id)
+  }
+}
+
+/** 收藏 tab 当前分组对应的槽，其余 tab 一一对应 */
+const favoriteSlot = computed(() => {
+  switch (favoriteKind.value) {
+    case 'topics':   return content.favoriteTopics
+    case 'products': return content.favoriteProducts
+    default:         return content.favorites
+  }
+})
 
 /** 当前 tab 的状态切片，模板里读这个判定 loading/empty/list 三态 */
 const activeSlot = computed(() => {
   switch (activeTab.value) {
     case 'works':     return content.works
     case 'posts':     return content.posts
-    case 'favorites': return content.favorites
+    case 'favorites': return favoriteSlot.value
     case 'comments':  return content.comments
     case 'followers': return content.followers
     default: return content.works
   }
 })
+
+/**
+ * 面板渲染哪种列表形态。收藏 tab 会随分组在文章卡/帖子行/商品卡之间切换，
+ * 模板判这个而不是判 activeTab，省掉一串 `activeTab === 'x' && kind === 'y'` 的复合条件。
+ */
+type PanelKind = 'content' | 'topics' | 'products' | 'comments' | 'followers'
+
+const panelKind = computed<PanelKind>(() => {
+  switch (activeTab.value) {
+    case 'posts':     return 'topics'
+    case 'comments':  return 'comments'
+    case 'followers': return 'followers'
+    case 'favorites': return favoriteKind.value === 'articles' ? 'content' : favoriteKind.value
+    default:          return 'content'
+  }
+})
+
+/**
+ * 作品/收藏的瀑布流列数，按**面板容器宽度**分档（MasonryGrid 量的是容器，不是视口）。
+ *
+ * 必须与模板里骨架的 `@xl:columns-3 @4xl:columns-4` 同档：Tailwind 的 @xl = 36rem = 576px、
+ * @4xl = 56rem = 896px。两边对不上，骨架换成真实内容那一下列数会跳。
+ * 面板最宽约 1120px，所以不能用 MasonryGrid 的默认档（容器 ≥1280 才 4 列）。
+ */
+const CONTENT_COLUMNS = [
+  { minWidth: 896, columns: 4 },
+  { minWidth: 576, columns: 3 },
+  { minWidth: 0, columns: 2 }
+]
 
 const showTabSkeleton = computed(() => activeSlot.value.pending.value && !activeSlot.value.loaded.value)
 const showTabEmpty    = computed(() => activeSlot.value.loaded.value && activeSlot.value.items.value.length === 0)
@@ -150,20 +282,29 @@ const hasMoreActive = computed(() => {
   switch (activeTab.value) {
     case 'works':     return content.hasMoreWorks()
     case 'posts':     return content.hasMorePosts()
-    case 'favorites': return content.hasMoreFavorites()
+    case 'favorites': return hasMoreFavoriteKind()
     case 'comments':  return content.hasMoreComments()
     case 'followers': return content.hasMoreFollowers()
     default: return false
   }
 })
 
+function hasMoreFavoriteKind(): boolean {
+  switch (favoriteKind.value) {
+    case 'topics':   return content.hasMoreFavoriteTopics()
+    case 'products': return content.hasMoreFavoriteProducts()
+    default:         return content.hasMoreFavorites()
+  }
+}
+
 function commentRoute(articleType: string, articleId: string | number, commentId: string | number) {
   const path = resolveArticleDetailRoute(articleType, articleId)
   return path ? { path, query: { comment: String(commentId) }, hash: `#comment-${commentId}` } : null
 }
 
+/** 按按钮上显示的状态说要哪一种；先改过去，失败改回（提示由全局 http 钩子负责） */
 async function onFollowToggle() {
-  if (!profile.value) return
+  if (!profile.value || followBusy.value) return
   if (!isAuthenticated.value) {
     void goToAuthPage('login')
     return
@@ -171,7 +312,7 @@ async function onFollowToggle() {
   const before = profile.value.followed ?? false
   setFollowed(!before)
   try {
-    const result = await toggleFollow(profile.value.id)
+    const result = await setFollowing(profile.value.id, !before)
     setFollowed(result.followed)
     feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
   } catch {
@@ -212,8 +353,11 @@ function onMessage() {
     </div>
 
     <template v-else-if="profile">
-      <ProfileHero :profile="profile">
-        <template #aside-actions>
+      <ProfileHero
+        :profile="profile"
+        :empty-bio-key="restricted ? `userHome.restricted.${standing.toLowerCase()}` : undefined"
+      >
+        <template v-if="!restricted" #aside-actions>
           <div class="flex flex-wrap items-center gap-2">
             <button
               v-if="isSelf"
@@ -227,6 +371,7 @@ function onMessage() {
             <template v-else>
               <button
                 type="button"
+                data-testid="user-home-follow"
                 :disabled="followBusy"
                 :aria-pressed="profile.followed ? 'true' : 'false'"
                 class="inline-flex h-9 items-center gap-1.5 rounded-md border px-4 text-sm font-semibold transition disabled:cursor-not-allowed"
@@ -261,7 +406,7 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <section v-if="!restricted" data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"
@@ -273,7 +418,8 @@ function onMessage() {
                 ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-300'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             ]"
-            @click="activeTab = tab.key"
+            :data-testid="`user-home-tab-${tab.key}`"
+            @click="selectTab(tab.key)"
           >
             <UIcon :name="tab.icon" class="size-4" />
             {{ t(tab.labelKey) }}
@@ -290,35 +436,76 @@ function onMessage() {
           </button>
         </nav>
 
-        <div :key="activeTab" class="user-tab-panel p-4">
+        <!--
+          收藏分组只在自己主页上出现：收藏的帖子与商品都是私有数据，
+          接口也只认登录态，别人来看这里就只有公开的作品收藏，不必多一排空壳按钮。
+        -->
+        <div
+          v-if="activeTab === 'favorites' && isSelf"
+          data-testid="user-home-favorite-kinds"
+          class="flex gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800"
+        >
+          <button
+            v-for="kind in FAVORITE_KINDS"
+            :key="kind"
+            type="button"
+            :data-testid="`user-home-favorite-kind-${kind}`"
+            :aria-pressed="favoriteKind === kind ? 'true' : 'false'"
+            :class="[
+              'inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold transition',
+              favoriteKind === kind
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
+                : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-800'
+            ]"
+            @click="selectFavoriteKind(kind)"
+          >
+            {{ t(`userHome.favoriteKinds.${kind}`) }}
+          </button>
+        </div>
+
+        <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
+        <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4">
           <template v-if="showTabSkeleton">
-            <div v-if="activeTab === 'comments'" class="space-y-3">
+            <div v-if="panelKind === 'comments'" class="space-y-3">
               <CommentItemSkeleton v-for="i in 4" :key="i" />
             </div>
-            <div v-else-if="activeTab === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div v-else-if="panelKind === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <UserCardSkeleton v-for="i in 6" :key="i" />
             </div>
-            <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <VideoCardSkeleton v-for="i in 8" :key="i" />
+            <div v-else-if="panelKind === 'products'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <ProductCardSkeleton v-for="i in 8" :key="i" />
+            </div>
+            <div v-else-if="panelKind === 'topics'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
+              <ForumTopicItemSkeleton v-for="i in 5" :key="i" />
+            </div>
+            <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
+            <div v-else class="columns-2 gap-4 @xl:columns-3 @4xl:columns-4">
+              <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
             </div>
           </template>
 
           <EmptyState v-else-if="showTabEmpty" />
 
           <template v-else>
-            <div
-              v-if="activeTab === 'works' || activeTab === 'favorites'"
-              class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+            <!--
+              作品/收藏是异构列表（视频、文学、游戏、图集、音乐混在一起），各分区卡片高度天生不同，
+              必须走瀑布流。等高的 CSS grid 会把同一行拉成一样高——横版文学卡被撑出大片空白，
+              视频/游戏卡的 h-full 也跟着被拉长。gap 与首页信息流一致。
+            -->
+            <MasonryGrid
+              v-if="panelKind === 'content'"
+              :items="(activeSlot.items.value as UserContentItem[])"
+              :gap="16"
+              :column-breakpoints="CONTENT_COLUMNS"
+              data-testid="user-home-content-masonry"
             >
-              <UserContentCard
-                v-for="r in (activeSlot.items.value as UserContentItem[])"
-                :key="r.id"
-                :content="r"
-              />
-            </div>
+              <template #default="{ item }">
+                <MixedContentCard :item="item" />
+              </template>
+            </MasonryGrid>
 
-            <!-- 帖子 tab：论坛帖行组件，点击直达帖子详情 -->
-            <div v-else-if="activeTab === 'posts'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
+            <!-- 帖子行组件，点击直达帖子详情；发布的帖子与收藏的帖子共用 -->
+            <div v-else-if="panelKind === 'topics'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
               <ForumTopicItem
                 v-for="r in (activeSlot.items.value as ForumTopicSummary[])"
                 :key="r.id"
@@ -326,17 +513,29 @@ function onMessage() {
               />
             </div>
 
-            <ul v-else-if="activeTab === 'comments'" class="space-y-3">
+            <!-- 收藏的商品：复用店面的商品卡，下架商品后端已经滤掉 -->
+            <div v-else-if="panelKind === 'products'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <ProductCard
+                v-for="r in (activeSlot.items.value as StorefrontProduct[])"
+                :key="r.id"
+                :data="r"
+              />
+            </div>
+
+            <ul v-else-if="panelKind === 'comments'" class="space-y-3">
               <li
                 v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
                 :key="c.id"
                 class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
               >
-                <component
-                  :is="commentRoute(c.articleType, c.articleId, c.id) ? 'NuxtLink' : 'div'"
-                  :to="commentRoute(c.articleType, c.articleId, c.id) ?? undefined"
-                  class="flex gap-3"
-                >
+                <div data-testid="user-comment-item" class="relative flex gap-3">
+                  <NuxtLink
+                    v-if="commentRoute(c.articleType, c.articleId, c.id)"
+                    :to="commentRoute(c.articleType, c.articleId, c.id)!"
+                    data-testid="user-comment-link"
+                    class="absolute inset-0 rounded-md"
+                    :aria-label="c.articleTitle"
+                  />
                   <div class="min-w-0 flex-1 space-y-1.5">
                     <p class="line-clamp-3 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="c.content" /></p>
                     <p class="text-xs text-slate-400">
@@ -349,11 +548,11 @@ function onMessage() {
                     :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"
                   >
-                </component>
+                </div>
               </li>
             </ul>
 
-            <ul v-else-if="activeTab === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ul v-else-if="panelKind === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <li
                 v-for="u in (activeSlot.items.value as import('../../services/user/profile').UserProfileVO[])"
                 :key="u.id"

@@ -7,11 +7,6 @@ import { Node, mergeAttributes } from '@tiptap/core'
  * 做成 inline atom 而不是 mark：提及是一个整体，退格应当整块删掉，
  * 也避免用户把光标插进去把昵称改成别人的名字（id 与显示名会对不上）。
  */
-export interface MentionAttributes {
-  id: string
-  label: string
-}
-
 export const MentionNode = Node.create({
   name: 'mention',
   group: 'inline',

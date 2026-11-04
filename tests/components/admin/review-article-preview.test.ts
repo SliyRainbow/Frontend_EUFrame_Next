@@ -1,0 +1,155 @@
+/**
+ * 审核台左栏：只放读者将来看到的作品本身。视频、音乐的门面是前台的播放器（视频带字幕、音乐带滚动歌词），
+ * 其它类型是完整的封面；标题、简介、标签与分集在右栏，左栏不再各自列一份。
+ * 门面放在底色上，白底卡片只装内容（图集、游戏文件、小说章节与正文）。
+ */
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import ReviewArticlePreview from '../../../app/components/admin/review/ReviewArticlePreview.vue'
+import type {
+  ArticleTypedContent,
+  ContentArticleDetail,
+  MediaSource,
+  MusicTrack,
+  VideoEpisode
+} from '../../../app/features/content/model/content-article'
+
+// 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
+enableAutoUnmount(afterEach)
+
+// 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
+vi.mock('../../../app/utils/media-file', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../app/utils/media-file')>(),
+  loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
+}))
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+  }
+}
+
+interface MockArtplayer {
+  url: string
+  option: { subtitle?: { url?: string } }
+  subtitle: { switch: ReturnType<typeof vi.fn> }
+  switchUrl: ReturnType<typeof vi.fn>
+}
+const lastPlayer = () => (globalThis as Record<string, unknown>).__lastMockArtplayer as MockArtplayer
+
+function media(id: string, url: string, mimeType = 'application/octet-stream'): MediaSource {
+  return { id, url, mimeType, byteSize: 1, durationMs: null, width: null, height: null }
+}
+
+function article(content: ArticleTypedContent, overrides: Partial<ContentArticleDetail> = {}): ContentArticleDetail {
+  return {
+    id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', slug: null, title: '送审作品', summary: '简介',
+    bodyHtml: '<p>正文</p>', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 1, tags: ['标签'], taxonomy: [],
+    cover: media('cover', '/cover.jpg', 'image/jpeg'), author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
+    content, ...overrides
+  }
+}
+
+function episode(index: number, overrides: Partial<VideoEpisode> = {}): VideoEpisode {
+  return {
+    id: `e${index}`, title: `第 ${index} 集`, position: index, preview: false, poster: null,
+    source: media(`v${index}`, `/video/${index}.mp4`, 'video/mp4'),
+    subtitles: [{ id: `s${index}`, languageTag: 'zh-CN', label: '中文', format: 'ASS', defaultSubtitle: false, source: media(`sub${index}`, `/subs/${index}.ass`) }],
+    ...overrides
+  }
+}
+
+function track(index: number, lyrics: string | null): MusicTrack {
+  return {
+    id: `t${index}`, title: `第 ${index} 首`, artist: '歌手', discNumber: 1, trackNumber: index, position: index,
+    source: media(`a${index}`, `/audio/${index}.mp3`, 'audio/mpeg'), cover: null,
+    lyrics: lyrics ? [{ id: `l${index}`, languageTag: 'zh-CN', format: 'PLAIN', contentText: lyrics, source: null, offsetMs: 0, defaultLyrics: true }] : []
+  }
+}
+
+describe('ReviewArticlePreview', () => {
+  it('plays the chosen episode in the site player with its subtitles, full width and never taller than the screen', async () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'VIDEO', episodes: [episode(1), episode(2)] }), episode: 0 },
+      global
+    })
+    await flushPromises()
+
+    // 审核台的预览不带弹幕输入栏；标题、标签和分集在右栏，左栏不重复
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="danmaku-input-bar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="review-article-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-episode-list"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="artplayer-container"]').attributes('style')).toContain('max-height')
+    const art = lastPlayer()
+    expect(art.url).toBe('/video/1.mp4')
+    expect(art.option.subtitle?.url).toBe('blob:/subs/1.ass')
+
+    // 右栏选了第二集：同一个播放器换片源与字幕，并把播放器带回视野
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await wrapper.setProps({ episode: 1 })
+    await flushPromises()
+    expect(art.switchUrl).toHaveBeenCalledWith('/video/2.mp4')
+    expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:/subs/2.ass', expect.objectContaining({ type: 'ass' }))
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }))
+    scrollIntoView.mockRestore()
+  })
+
+  it('says which file is missing instead of a blank player', () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'VIDEO', episodes: [episode(1, { source: media('v1', '') })] }) },
+      global
+    })
+
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('文件 #v1 已不可用')
+  })
+
+  it('plays music in the site player and leaves track switching to its own queue', async () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'MUSIC', albumTitle: '专辑', albumArtist: '歌手', releaseDate: null, tracks: [track(1, '第一首的歌词'), track(2, null)] }) },
+      global
+    })
+
+    expect(wrapper.find('[data-testid="music-player"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).toContain('第一首的歌词')
+    // 不再在内容区另列一份曲目
+    expect(wrapper.findAll('[data-testid^="review-music-track"]')).toHaveLength(0)
+
+    const queueToggle = wrapper.get('[data-testid="music-queue-toggle"]')
+    ;(queueToggle.element as HTMLElement & { selected: boolean }).selected = true
+    await queueToggle.trigger('change')
+    await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
+    await flushPromises()
+    // 第二首没有歌词：不拿第一首的顶上，也不留空的歌词区
+    expect(wrapper.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
+  })
+
+  it('shows the whole cover on top for works that are not played', () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'GAME', developer: '', engine: '', releaseDate: null, releases: [] }) },
+      global
+    })
+
+    expect(wrapper.get('[data-testid="review-cover"] img').attributes('src')).toBe('/cover.jpg')
+    expect(wrapper.find('[data-testid="review-article-title"]').exists()).toBe(false)
+    // 封面在卡片外面，卡片里是游戏文件与正文
+    const card = wrapper.get('[data-testid="review-article-card"]')
+    expect(card.find('[data-testid="review-cover"]').exists()).toBe(false)
+    expect(card.find('[data-testid="review-game-preview"]').exists()).toBe(true)
+    expect(card.find('[data-testid="review-article-body"]').exists()).toBe(true)
+  })
+
+  it('keeps the player off the content card, which only holds the body', async () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'VIDEO', episodes: [episode(1)] }) },
+      global
+    })
+    await flushPromises()
+
+    const card = wrapper.get('[data-testid="review-article-card"]')
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
+    expect(card.find('[data-testid="video-player-panel"]').exists()).toBe(false)
+    expect(card.get('[data-testid="review-article-body"]').text()).toContain('正文')
+  })
+})

@@ -8,6 +8,7 @@ import {
   type MediaAssetSummary
 } from '../../../features/content/model/media-asset'
 import { useMediaUpload, type MediaUploadTaskView } from '../../../composables/content/useMediaUpload'
+import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from './MediaAssetPreview.vue'
 
@@ -25,6 +26,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  /** 用户新选定了一个资源（上传完成或从资源库选）；游戏据文件名预填平台与架构 */
+  'asset-picked': [asset: { id: string, originalFilename: string }]
 }>()
 
 const { t } = useI18n()
@@ -32,18 +35,17 @@ const config = useRuntimeConfig()
 const input = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
 const selectedAsset = shallowRef<MediaAssetSummary | null>(null)
+/** 选的文件不合上传设置时的原因（格式或大小），就地告诉作者 */
+const rejection = ref('')
 const restoring = ref(false)
 const restoreFailed = ref(false)
 const { tasks, pending, createTask, recover } = useMediaUpload()
 const currentTaskId = ref<string | null>(null)
 const current = computed(() => tasks.value.find(task => task.id === currentTaskId.value) ?? null)
-const acceptedTypes = computed(() => ({
-  image: 'image/jpeg,image/png,image/gif,image/webp',
-  video: 'video/mp4,video/webm,video/ogg,video/quicktime',
-  audio: 'audio/mpeg,audio/mp4,audio/flac,audio/ogg,audio/wav,audio/x-wav,audio/aac',
-  subtitle: '.vtt,.srt,.ttml,text/plain',
-  lyrics: '.lrc,.ttml,text/plain'
-}[props.kind]))
+// 文件框的种类与上传设置的类别同名（image、video…）
+const policy = useUploadPolicy()
+const acceptedTypes = computed(() => policy.accept(props.kind))
+const uploadClosed = computed(() => policy.closed(props.kind))
 const mediaKind = computed(() => MEDIA_ASSET_KIND_BY_FIELD[props.kind])
 const uploadBusy = computed(() => Boolean(current.value && ['initializing', 'uploading', 'completing', 'canceling'].includes(current.value.status)))
 let restoreGeneration = 0
@@ -98,14 +100,20 @@ async function completeTask(task: MediaUploadTaskView): Promise<void> {
   const optimistic = optimisticAsset(task, assetId)
   selectedAsset.value = optimistic
   emit('update:modelValue', assetId)
+  emit('asset-picked', { id: assetId, originalFilename: task.fileName })
   await restoreAsset(assetId, optimistic)
 }
 
 async function selected(event: Event): Promise<void> {
   const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
+  const chosen = target.files?.[0]
   target.value = ''
-  if (!file) return
+  rejection.value = ''
+  if (!chosen) return
+  // 选文件框的 accept 只是提示，「所有文件」里仍可能选到别的；类型由服务端按扩展名确定
+  rejection.value = policy.problem(chosen, props.kind)
+  if (rejection.value) return
+  const file = chosen
 
   const recoverable = pending.value.find(record =>
     record.fingerprint.name === file.name
@@ -138,6 +146,7 @@ function selectFromLibrary(asset: MediaAssetSummary): void {
   restoreFailed.value = false
   currentTaskId.value = null
   emit('update:modelValue', asset.id)
+  emit('asset-picked', { id: asset.id, originalFilename: asset.originalFilename })
 }
 
 function remove(): void {
@@ -171,7 +180,7 @@ watch(() => props.modelValue, (assetId) => {
     <div v-if="selectedAsset" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
       <MediaAssetPreview :asset="selectedAsset" />
       <div class="flex items-center justify-end gap-1 border-t border-[var(--md-sys-color-outline-variant)] px-2 py-1.5">
-        <button type="button" data-testid="media-asset-replace-upload" :disabled="uploadBusy" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :title="t('creator.mediaAsset.replaceUpload')" :aria-label="t('creator.mediaAsset.replaceUpload')" @click="chooseFile">
+        <button type="button" data-testid="media-asset-replace-upload" :disabled="uploadBusy || uploadClosed" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :title="t('creator.mediaAsset.replaceUpload')" :aria-label="t('creator.mediaAsset.replaceUpload')" @click="chooseFile">
           <UIcon name="i-lucide-upload" class="size-4" />
         </button>
         <button type="button" data-testid="media-asset-replace-library" :disabled="uploadBusy" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :title="t('creator.mediaAsset.replaceLibrary')" :aria-label="t('creator.mediaAsset.replaceLibrary')" @click="openLibrary">
@@ -190,10 +199,11 @@ watch(() => props.modelValue, (assetId) => {
 
     <div v-else class="grid min-h-32 place-items-center rounded-lg border border-dashed border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-4 text-center">
       <div>
-        <UIcon :name="kind === 'image' ? 'i-lucide-image-plus' : kind === 'video' ? 'i-lucide-file-video' : kind === 'audio' ? 'i-lucide-file-audio' : 'i-lucide-file-plus'" class="mx-auto size-7 text-[var(--md-sys-color-on-surface-variant)]" />
+        <UIcon :name="kind === 'image' ? 'i-lucide-image-plus' : kind === 'video' ? 'i-lucide-file-video' : kind === 'audio' ? 'i-lucide-file-audio' : kind === 'archive' ? 'i-lucide-file-archive' : 'i-lucide-file-plus'" class="mx-auto size-7 text-[var(--md-sys-color-on-surface-variant)]" />
         <p v-if="restoreFailed" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ t('creator.mediaAsset.restoreFailed') }}</p>
+        <p v-if="rejection" role="alert" data-testid="media-asset-rejection" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ rejection }}</p>
         <div class="mt-3 flex flex-wrap justify-center gap-2">
-          <button type="button" data-testid="media-asset-upload" :disabled="uploadBusy" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-40" @click="chooseFile">
+          <button type="button" data-testid="media-asset-upload" :disabled="uploadBusy || uploadClosed" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-40" @click="chooseFile">
             <UIcon name="i-lucide-upload" class="size-4" />
             {{ t('creator.mediaAsset.upload') }}
           </button>
@@ -202,6 +212,7 @@ watch(() => props.modelValue, (assetId) => {
             {{ t('creator.mediaAsset.chooseLibrary') }}
           </button>
         </div>
+        <p data-testid="media-asset-rules" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
       </div>
     </div>
 
@@ -212,10 +223,10 @@ watch(() => props.modelValue, (assetId) => {
       <div class="flex min-h-8 items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
         <span class="min-w-0 truncate">{{ current.fileName }} · {{ Math.round(current.progress * 100) }}%</span>
         <div class="flex shrink-0 items-center gap-1">
-          <button v-if="current.status === 'uploading'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('content.uploader.actions.pause')" :aria-label="t('content.uploader.actions.pause')" @click="current.task.pause()"><UIcon name="i-lucide-pause" class="size-3.5" /></button>
-          <button v-if="current.status === 'paused'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('content.uploader.actions.resume')" :aria-label="t('content.uploader.actions.resume')" @click="current.task.resume()"><UIcon name="i-lucide-play" class="size-3.5" /></button>
-          <button v-if="current.status === 'failed'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('content.uploader.actions.retry')" :aria-label="t('content.uploader.actions.retry')" @click="retry(current)"><UIcon name="i-lucide-refresh-cw" class="size-3.5" /></button>
-          <button v-if="!['completed', 'canceled'].includes(current.status)" type="button" class="grid size-8 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('content.uploader.actions.cancel')" :aria-label="t('content.uploader.actions.cancel')" @click="current.task.cancel()"><UIcon name="i-lucide-x" class="size-3.5" /></button>
+          <button v-if="current.status === 'uploading'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.pause')" :aria-label="t('uploader.actions.pause')" @click="current.task.pause()"><UIcon name="i-lucide-pause" class="size-3.5" /></button>
+          <button v-if="current.status === 'paused'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.resume')" :aria-label="t('uploader.actions.resume')" @click="current.task.resume()"><UIcon name="i-lucide-play" class="size-3.5" /></button>
+          <button v-if="current.status === 'failed'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.retry')" :aria-label="t('uploader.actions.retry')" @click="retry(current)"><UIcon name="i-lucide-refresh-cw" class="size-3.5" /></button>
+          <button v-if="!['completed', 'canceled'].includes(current.status)" type="button" class="grid size-8 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('uploader.actions.cancel')" :aria-label="t('uploader.actions.cancel')" @click="current.task.cancel()"><UIcon name="i-lucide-x" class="size-3.5" /></button>
         </div>
       </div>
       <p v-if="current.error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ current.error.message }}</p>

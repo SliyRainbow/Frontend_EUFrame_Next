@@ -58,7 +58,7 @@ export async function fetchWalletHistory(
 ): Promise<SpringPage<WalletTransactionVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<WalletTransactionApiDTO>>(
+    () => fetcher<SpringPage<WalletTransactionApiDTO>>(
       '/api/users/me/wallet/history',
       buildOptions({
         apiBase: options.apiBase,
@@ -66,6 +66,6 @@ export async function fetchWalletHistory(
         query: { page: request.page, size: request.size, type: request.type }
       })
     ),
-    '钱包流水加载失败'
+    'api.user.fetchWalletHistory'
   ).then(mapWalletPage)
 }

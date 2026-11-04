@@ -4,3 +4,36 @@ export function toErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'string' && error.trim()) return error
   return fallback
 }
+
+export type MessageTranslator = (key: string, values?: Record<string, unknown>) => string
+
+/** 传输层只携带 messageKey，任何带 key 的错误都长这样。 */
+interface KeyedError {
+  messageKey?: string
+  response?: { message?: unknown } | null
+}
+
+/**
+ * 解析要展示给用户的错误文案，优先级：
+ *   1. 后端下发的具体文案（已经是本地化过的业务描述）
+ *   2. 翻译 `messageKey`（后端下发的，或调用 unwrap 时传入的兜底 key）
+ *   3. 调用方的通用兜底 key
+ *
+ * 传输层不持有用户可见字面量，所以展示语言在这里才确定。
+ * 注意：不要用返回值判断业务状态，判定依据只有 HTTP 状态码与业务码。
+ */
+export function resolveErrorMessage(error: unknown, t: MessageTranslator, fallbackKey: string): string {
+  const key = (error as KeyedError | null)?.messageKey
+  const raw = error instanceof Error ? error.message.trim() : ''
+  const serverMessage = (error as KeyedError | null)?.response?.message
+  if (typeof serverMessage === 'string' && serverMessage.trim() && serverMessage.trim() !== key) return serverMessage.trim()
+  // message 等于 key 表示后端没给文案，unwrap 只是把 key 放进了 Error.message
+  // A fetch/network Error.message is not a localized backend message and may contain URLs.
+  if (!key && raw) return raw
+  for (const candidate of [key, fallbackKey]) {
+    if (!candidate) continue
+    const translated = t(candidate)
+    if (translated && translated !== candidate) return translated
+  }
+  return t(fallbackKey)
+}

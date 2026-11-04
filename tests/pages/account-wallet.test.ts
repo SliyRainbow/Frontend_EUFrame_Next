@@ -1,0 +1,309 @@
+/**
+ * 钱包页：余额充值。
+ *
+ * 钉住：充值对话框的金额校验（>0、最多两位小数）、创建充值单后跳易支付、
+ * 回跳落地（?recharged=1&payNo=…）自动 sync 并按结果刷新余额与流水、清 query。
+ */
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { ref } from 'vue'
+import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import WalletPage from '../../app/pages/account/wallet.vue'
+
+const walletApi = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
+vi.mock('../../app/services/user/wallet', () => walletApi)
+
+const rechargeApi = vi.hoisted(() => ({
+  createWalletRecharge: vi.fn(),
+  syncWalletRecharge: vi.fn()
+}))
+vi.mock('../../app/features/commerce/api/wallet-recharge', () => rechargeApi)
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+enableAutoUnmount(afterEach)
+
+const authState = { isAuthenticated: ref(true), sessionKey: ref('session-1'), currentUser: ref<{ id: string } | null>({ id: '1' }) }
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => authState
+}))
+
+const profileState = { profile: ref<{ balance: string } | null>(null), refresh: vi.fn(async () => null) }
+vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
+  useCurrentUserProfile: () => profileState
+}))
+
+// ModalDialog 内容是 Teleport 出去的；打桩后才能在 wrapper 里查到
+const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }
+
+function emptyPage() {
+  return { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20, first: true, last: true, empty: true }
+}
+
+function setAmount(wrapper: ReturnType<typeof mount>, value: string) {
+  const field = wrapper.get('[data-testid="account-wallet-recharge-amount"]')
+  ;(field.element as HTMLElement & { value: string }).value = value
+  return field.trigger('input')
+}
+
+describe('AccountWalletPage recharge', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    authState.isAuthenticated.value = true
+    authState.sessionKey.value = 'session-1'
+    authState.currentUser.value = { id: '1' }
+    walletApi.fetchWalletHistory.mockReset()
+    walletApi.fetchWalletHistory.mockResolvedValue(emptyPage())
+    rechargeApi.createWalletRecharge.mockReset()
+    rechargeApi.syncWalletRecharge.mockReset()
+    profileState.profile.value = { balance: '100.00' }
+    profileState.refresh.mockReset().mockResolvedValue(null)
+    for (const spy of Object.values(feedback)) spy.mockClear()
+    setMockRoute({ path: '/account/wallet', query: {} })
+  })
+
+  it('validates the amount before creating the recharge, then redirects to epay', async () => {
+    rechargeApi.createWalletRecharge.mockResolvedValue({
+      payNo: 'P1001',
+      payUrl: 'https://order.eqmemory.cn/submit.php?out_trade_no=P1001&sign=abc',
+      amount: '0.10'
+    })
+    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="account-wallet-recharge"]').trigger('click')
+    // 每次输入后重新查询按钮：对话框内容重渲染后，早先捕获的节点引用会过期
+    const confirmDisabled = () => wrapper.get('[data-testid="account-wallet-recharge-confirm"]').attributes('disabled')
+    // 空、0、三位小数都不给过（分是最小单位）
+    expect(confirmDisabled()).toBeDefined()
+    await setAmount(wrapper, '0')
+    expect(confirmDisabled()).toBeDefined()
+    await setAmount(wrapper, '1.005')
+    expect(confirmDisabled()).toBeDefined()
+
+    await setAmount(wrapper, '0.10')
+    expect(confirmDisabled()).toBeUndefined()
+    await wrapper.get('[data-testid="account-wallet-recharge-confirm"]').trigger('click')
+    await flushPromises()
+
+    // 金额字符串原样上送，不过 number
+    expect(rechargeApi.createWalletRecharge).toHaveBeenCalledWith('0.10', expect.anything())
+    expect(assignSpy).toHaveBeenCalledWith('https://order.eqmemory.cn/submit.php?out_trade_no=P1001&sign=abc')
+    assignSpy.mockRestore()
+  })
+
+  it('syncs the recharge on the return landing, refreshes balance and history, and cleans the query', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'P1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({
+      payNo: 'P1001',
+      status: 'PAID',
+      amount: '0.10',
+      paidAt: '2026-09-21T08:05:00Z'
+    })
+    const router = useRouter()
+
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledWith('P1001', expect.anything())
+    // 成功确认并刷新余额后才清理回跳参数。
+    expect(router.replace).toHaveBeenCalledWith({ query: {} })
+    expect(feedback.success).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-testid="account-wallet-recharge-success"]').text()).toContain('充值成功')
+    expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.10')
+    expect(feedback.success).toHaveBeenCalledWith({ title: '充值成功', description: '¥0.10 已到账' })
+    // 余额与流水都变了：强制刷新，别展示缓存里的旧余额
+    expect(profileState.refresh).toHaveBeenCalledOnce()
+    // 进页一次 + 充值成功后重拉一次
+    expect(walletApi.fetchWalletHistory).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a pending toast when the recharge is still unconfirmed', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'P1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({
+      payNo: 'P1001',
+      status: 'CREATED',
+      amount: '0.10',
+      paidAt: null
+    })
+
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(feedback.info).toHaveBeenCalledOnce()
+    expect(profileState.refresh).not.toHaveBeenCalled()
+    expect(useRouter().replace).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-retry"]').exists()).toBe(true)
+  })
+
+  it('keeps the payment reference after a query failure and retries the same recharge', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge.mockRejectedValueOnce(new Error('gateway unavailable'))
+      .mockResolvedValueOnce({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: '2026-09-21T08:05:00Z' })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(useRouter().replace).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="account-wallet-recharge-status"]').text()).toContain('暂时无法确认充值结果')
+    await wrapper.get('[data-testid="account-wallet-recharge-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenNthCalledWith(2, 'R1001', expect.anything())
+    expect(profileState.refresh).toHaveBeenCalledOnce()
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
+    expect(rechargeApi.createWalletRecharge).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-status"]').exists()).toBe(false)
+  })
+
+  it('discards a late recharge response after leaving the page', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    let resolve!: (value: unknown) => void
+    rechargeApi.syncWalletRecharge.mockReturnValue(new Promise(done => { resolve = done }))
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    wrapper.unmount()
+    resolve({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: '2026-09-21T08:05:00Z' })
+    await flushPromises()
+
+    expect(profileState.refresh).not.toHaveBeenCalled()
+    expect(useRouter().replace).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+  })
+
+  it('ignores the landing params when payNo is missing', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1' } })
+
+    mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(rechargeApi.syncWalletRecharge).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    '?recharged=1&amp;payNo=R20260921152304b026a3d4&out_trade_no=R20260921152304b026a3d4&trade_status=TRADE_SUCCESS&money=999',
+    '?recharged=1&amp;payNo=R20260921152304b026a3d4',
+    '?out_trade_no=R20260921152304b026a3d4&trade_status=TRADE_SUCCESS',
+    '?payNo=R20260921152304b026a3d4'
+  ])('confirms the recharge from the return reference in %s', async (query) => {
+    // URLSearchParams reproduces a real browser: &amp;payNo becomes the key amp;payNo.
+    setMockRoute({ path: '/account/wallet', query: Object.fromEntries(new URLSearchParams(query)) })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R20260921152304b026a3d4', status: 'PAID', amount: '0.01', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledOnce()
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledWith('R20260921152304b026a3d4', expect.anything())
+    expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.01')
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
+    wrapper.unmount()
+  })
+
+  it('does not treat a successful return parameter as payment proof', async () => {
+    setMockRoute({ path: '/account/wallet', query: { 'amp;payNo': 'R1001', trade_status: 'TRADE_SUCCESS' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'CREATED', amount: '0.10', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-success"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-wallet-recharge-retry"]').exists()).toBe(true)
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('confirms a delayed payment automatically and stops once paid', async () => {
+    vi.useFakeTimers()
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge
+      .mockResolvedValueOnce({ payNo: 'R1001', status: 'CREATED', amount: '0.01', paidAt: null })
+      .mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.01', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1500)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-success"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledTimes(2)
+  })
+
+  it('bounds automatic queries and keeps manual confirmation available', async () => {
+    vi.useFakeTimers()
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'CREATED', amount: '0.01', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledTimes(4)
+    expect(wrapper.find('[data-testid="account-wallet-recharge-retry"]').exists()).toBe(true)
+    expect(useRouter().replace).not.toHaveBeenCalled()
+  })
+
+  it('resumes return confirmation after session revalidation without showing a late response', async () => {
+    setMockRoute({ path: '/account/wallet', query: { 'amp;payNo': 'R1001' } })
+    let finishOld!: (value: unknown) => void
+    rechargeApi.syncWalletRecharge
+      .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))
+      .mockResolvedValueOnce({ payNo: 'R1001', status: 'PAID', amount: '0.01', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    authState.sessionKey.value = 'session-2'
+    await flushPromises()
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledTimes(2)
+    finishOld({ payNo: 'R1001', status: 'CREATED', amount: '0.01', paidAt: null })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.01')
+    expect(feedback.success).toHaveBeenCalledOnce()
+  })
+
+  it('clears the receipt when the account changes and cancels pending automatic queries on unmount', async () => {
+    vi.useFakeTimers()
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'CREATED', amount: '0.01', paidAt: null })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    authState.isAuthenticated.value = false
+    authState.currentUser.value = null
+    authState.sessionKey.value = 'logged-out'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-status"]').exists()).toBe(false)
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledOnce()
+  })
+
+  it('shows the confirmed receipt immediately while refreshing the balance', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: null })
+    let completeRefresh!: () => void
+    profileState.refresh.mockImplementationOnce(() => new Promise(resolve => { completeRefresh = () => resolve(null) }))
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="account-wallet-recharge-success"]').text()).toContain('正在更新余额')
+    expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.10')
+    expect(feedback.success).toHaveBeenCalledOnce()
+    completeRefresh()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-success"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="recharge-receipt-dismiss"]').trigger('click')
+    expect(wrapper.find('[data-testid="account-wallet-recharge-success"]').exists()).toBe(false)
+  })
+
+  it('keeps a successful receipt when refreshing the profile fails, and retries only the refresh', async () => {
+    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: null })
+    profileState.refresh.mockRejectedValueOnce(new Error('profile unavailable'))
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="recharge-receipt-refresh-error"]').text()).toContain('充值已到账')
+    expect(wrapper.find('[data-testid="account-wallet-recharge-retry"]').exists()).toBe(false)
+    expect(feedback.error).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="recharge-receipt-refresh"]').trigger('click')
+    await flushPromises()
+
+    expect(profileState.refresh).toHaveBeenCalledTimes(2)
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledOnce()
+    expect(wrapper.find('[data-testid="recharge-receipt-refresh-error"]').exists()).toBe(false)
+  })
+})

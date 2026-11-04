@@ -30,12 +30,12 @@ export async function fetchDownloadUrl(
 ): Promise<DownloadGrant> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    (fetcher<DownloadGrant>(
+    () => (fetcher<DownloadGrant>(
       `/api/content/media-assets/${encodeURIComponent(assetId)}/download-url`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ) as Promise<unknown>).then((raw): ApiResult<DownloadGrant> =>
       isApiResult<DownloadGrant>(raw) ? raw : { code: 200, data: raw as DownloadGrant }
     ),
-    '获取下载链接失败'
+    'api.content.fetchDownloadUrl'
   )
 }

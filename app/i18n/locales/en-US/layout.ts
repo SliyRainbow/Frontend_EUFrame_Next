@@ -23,11 +23,14 @@ export default {
   },
   topbar: {
     searchPlaceholder: 'Search resources, users, or content...',
+    // Inside the market this box searches products, so say so
+    mallSearchPlaceholder: 'Search products...',
     adminSearchPlaceholder: 'Search settings...',
     adminSearchEmpty: 'No matching settings',
     checkIn: 'Check in',
     upload: 'Create',
     notifications: 'Notifications',
+    cart: 'Cart',
     returnHome: 'Back to site',
     newWork: 'New work'
   },
@@ -42,6 +45,7 @@ export default {
     dark: 'Dark',
     system: 'System',
     profile: 'Account settings',
+    customizeTheme: 'Customize theme',
     userHome: 'My profile',
     logout: 'Log out'
   },
@@ -54,6 +58,7 @@ export default {
       interactions: 'Interactions'
     },
     empty: 'No conversations yet',
+    loadMore: 'Load more conversations',
     loading: 'Loading...',
     placeholder: 'Pick a conversation to start chatting',
     chatEmpty: 'Say hi to start the conversation',
@@ -86,10 +91,44 @@ export default {
         FORUM_TOPIC_MOVED: 'Your topic was moved to another board',
         FORUM_REPLY_HIGHLIGHTED: 'Your reply was featured',
         ARTICLE_COMMENT_MENTION: 'mentioned you in a comment',
+        CONTENT_APPROVED: 'Your work was approved and is now public',
+        CONTENT_REJECTED: 'Your work was not approved; you can fix it and submit again',
+        CONTENT_REVISION_APPROVED: 'Your changes were approved; the live version is updated',
+        CONTENT_REVISION_REJECTED: 'Your changes were not approved; the live version is unchanged',
+        CONTENT_TAKEN_DOWN: 'Your work was taken down; you can fix it and submit again',
+        CONTENT_DELETED: 'Your work was deleted by a moderator',
+        COMMENT_DELETED: 'Your comment was removed by a moderator',
+        // Orders and refunds: MERCHANT_* go to the shop owner and open the merchant center; the rest go to buyers
+        MERCHANT_ORDER_PAID: 'A buyer paid — please ship soon',
+        MERCHANT_ORDER_COMPLETED: 'An order was completed',
+        MERCHANT_AFTER_SALE_REQUESTED: 'A buyer asked for a refund — please answer within 48 hours',
+        MERCHANT_AFTER_SALE_RETURN_SHIPPED: 'A buyer sent a return — confirm once it arrives',
+        ORDER_SHIPPED: 'Your order has shipped',
+        ORDER_TIMEOUT_CANCELLED: 'Your order was not paid in time and was cancelled',
+        ORDER_AUTO_CONFIRMED: 'Your order passed its confirmation window, so receipt was confirmed for you',
+        ORDER_PAYMENT_UNAPPLIED: 'We received a payment after your order could no longer be paid; it was not applied and will be returned the way you paid',
+        ORDER_PAYMENT_RETURNED: 'The payment that was not applied has been returned the way you paid',
+        AFTER_SALE_APPROVED: 'The seller agreed to your return — please send the item back',
+        AFTER_SALE_REJECTED: 'The seller declined your refund request; you can ask the platform to step in',
+        AFTER_SALE_CLOSED: 'Your refund request was closed',
+        ORDER_REFUNDED: 'Your refund went back the way you paid',
+        MERCHANT_WITHDRAWAL_PAID: 'Your withdrawal has been paid out; watch for it to arrive',
+        MERCHANT_WITHDRAWAL_REJECTED: 'Your withdrawal was rejected; the money is available again',
         fallback: 'sent you a notification'
       },
       system: 'System',
-      rejectReason: 'Reason: {reason}'
+      rejectReason: 'Reason: {reason}',
+      reason: 'Reason: {reason}',
+      // Facts carried by order notifications
+      orderNo: 'Order {no}',
+      withdrawalNo: 'Withdrawal {no}',
+      tracking: 'Tracking: {carrier} {trackingNo}',
+      amount: 'Amount: ¥{amount}',
+      points: 'Points: {points}',
+      tradeNo: 'Payment reference: {tradeNo}',
+      paymentReference: 'Payout reference: {reference}',
+      refusal: 'Reason: {note}',
+      note: 'Note: {note}'
     }
   },
   search: {
@@ -106,6 +145,7 @@ export default {
       all: 'All',
       video: 'Video',
       music: 'Music',
+      literature: 'Literature',
       gallery: 'Gallery',
       topic: 'Topics',
       user: 'Users'
@@ -132,8 +172,10 @@ export default {
     region: 'Music player',
     nowPlaying: 'Now playing',
     expand: 'Expand player',
-    close: 'Collapse player',
-    stopAndClose: 'Stop playback and close',
-    openDetail: 'Open details of "{title}"'
+    collapse: 'Tuck to the side',
+    openFull: 'Open "{title}" in the full-screen player',
+    close: 'Close the full-screen player',
+    viewWork: 'View the release',
+    stopAndClose: 'Stop playback and close'
   }
 }

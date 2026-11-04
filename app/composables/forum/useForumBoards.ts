@@ -10,30 +10,31 @@
  */
 import { computed, onMounted, onServerPrefetch } from 'vue'
 import { useRequestFetch, useRuntimeConfig, useState } from '#imports'
-import { fetchForumBoards, toggleForumBoardFollow, type ForumBoard } from '../../services/forum/forum'
+import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../services/forum/forum'
 import type { Fetcher } from '../../services/http'
 
 export function useForumBoards(options: { immediate?: boolean } = {}) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
-  const requestFetch = import.meta.server ? useRequestFetch() as unknown as Fetcher : undefined
+  const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
 
   const boards = useState<ForumBoard[]>('forum-boards', () => [])
   const loaded = useState<boolean>('forum-boards-loaded', () => false)
   const pending = useState<boolean>('forum-boards-pending', () => false)
   const following = useState<boolean>('forum-boards-following', () => false)
-  const error = useState<string | null>('forum-boards-error', () => null)
+  /** 存 i18n key 而不是文案：共享状态会随 SSR payload 下发，本地化交给消费方。 */
+  const errorKey = useState<string | null>('forum-boards-error-key', () => null)
 
   async function load(force = false) {
     if (pending.value || (loaded.value && !force)) return
     pending.value = true
-    error.value = null
+    errorKey.value = null
     try {
       boards.value = await fetchForumBoards({ apiBase, fetcher: requestFetch })
       loaded.value = true
     } catch (err) {
       // loaded 保持 false：SSR 失败时客户端 onMounted 会自动重试
-      error.value = err instanceof Error ? err.message : '版块加载失败'
+      errorKey.value = (err as { messageKey?: string } | null)?.messageKey ?? 'api.forum.fetchForumBoards'
     } finally {
       pending.value = false
     }
@@ -44,11 +45,12 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
     onMounted(() => { void load() })
   }
 
-  async function toggleFollow(slug: string) {
+  /** 关注或取消关注一个版块：调用方按版块卡上显示的状态说要哪一种（见 setForumBoardFollowing） */
+  async function setFollowing(slug: string, follow: boolean) {
     if (following.value) return
     following.value = true
     try {
-      const status = await toggleForumBoardFollow(slug, { apiBase })
+      const status = await setForumBoardFollowing(slug, follow, { apiBase })
       boards.value = boards.value.map(board => board.slug === slug
         ? { ...board, followed: status.followed, followCount: status.count }
         : board)
@@ -68,9 +70,9 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
     loaded: computed(() => loaded.value),
     pending: computed(() => pending.value),
     following: computed(() => following.value),
-    error: computed(() => error.value),
+    errorKey: computed(() => errorKey.value),
     load,
-    toggleFollow,
+    setFollowing,
     findBySlug
   }
 }

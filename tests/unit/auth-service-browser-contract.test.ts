@@ -1,12 +1,58 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchCurrentSession, loginWithPassword, registerAccount } from '../../app/services/auth/auth-service'
+import { registerHttpErrorHook } from '../../app/services/http'
+import { dispatchHttpError } from '../../app/composables/ui/httpErrorDispatch'
 
 const userData = { id: 7, username: 'demo', nickname: 'Demo', avatar: null }
 
+/** 全局错误钩子在下一个宏任务才收到通知 */
+const flushErrorHooks = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+const disposers: Array<() => void> = []
+afterEach(() => { disposers.splice(0).forEach(dispose => dispose()) })
+
+/** 接上真正的全局分发规则，提示组件换成假的：看游客会不会被弹提示 */
+function guestNotices() {
+  const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
+  disposers.push(registerHttpErrorHook(error => dispatchHttpError(error, {
+    feedback, isAuthenticated: { value: false }, logout: vi.fn(), goToAuthPage: vi.fn(), t: key => key
+  })))
+  return feedback
+}
+
 describe('browser auth service contract', () => {
-  it.each([401, 403])('treats an explicit %s response from /me as an absent session', async (code) => {
+  it.each([401, 40101, 40102])('treats an explicit %s response from /me as an absent session', async (code) => {
     const fetcher = vi.fn().mockResolvedValue({ code, data: null })
     await expect(fetchCurrentSession({ fetcher })).resolves.toBeNull()
+  })
+
+  it('does not tell a guest "please log in" when /me answers 401', async () => {
+    // 后端对没登录的请求回 401 + 标准信封（ApiAuthenticationEntryPoint）
+    const feedback = guestNotices()
+    const fetcher = vi.fn().mockRejectedValue({
+      statusCode: 401, data: { code: 401, message: '请先登录', messageKey: 'api.authentication_required', data: null }
+    })
+
+    await expect(fetchCurrentSession({ fetcher })).resolves.toBeNull()
+    await flushErrorHooks()
+    expect(feedback.error).not.toHaveBeenCalled()
+    expect(feedback.warning).not.toHaveBeenCalled()
+  })
+
+  it('does not mistake a 403 for a missing session', async () => {
+    // 403 是「登录了但无权」，不是没登录：不能悄悄当成游客
+    const fetcher = vi.fn().mockRejectedValue({ statusCode: 403, data: { code: 403, data: null } })
+    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ code: 403 })
+  })
+
+  it('checks the session without ever interrupting with a notice', async () => {
+    // 核对会话是后台行为：后端不可用时保留现有身份（见 useAuthSession.fetchSession），也不为它弹提示
+    const feedback = guestNotices()
+    const fetcher = vi.fn().mockRejectedValue({ statusCode: 503, message: 'unavailable' })
+
+    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ code: 503 })
+    await flushErrorHooks()
+    expect(feedback.error).not.toHaveBeenCalled()
+    expect(feedback.warning).not.toHaveBeenCalled()
   })
 
   it.each([0, 500, 503])('preserves infrastructure failure %s for the caller to distinguish from expiry', async (statusCode) => {

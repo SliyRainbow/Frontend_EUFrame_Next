@@ -26,10 +26,10 @@ export async function fetchAdminDashboardStats(
 ): Promise<AdminDashboardStats> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<AdminDashboardStats>(
+    () => fetcher<AdminDashboardStats>(
       '/api/admin/dashboard/stats',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '仪表盘统计加载失败'
+    'api.admin.fetchAdminDashboardStats'
   )
 }

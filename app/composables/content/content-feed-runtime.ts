@@ -11,6 +11,13 @@ export interface ContentFeedSnapshotData {
   nextCursor: string | null
   hasMore: boolean
   loaded: boolean
+  /**
+   * 换一换的随机种子：快照是按这个种子打乱的顺序；null 为默认顺序。
+   * 缺省（undefined）表示「沿用当前的」——按页取回的快照不知道种子，写入时不该把它抹掉。
+   */
+  seed?: number | null
+  /** 快照是不是按查看者本人的兴趣排的；缺省（undefined）同 seed，表示沿用当前的。 */
+  personalized?: boolean
 }
 
 export interface FeedFingerprint {
@@ -42,6 +49,12 @@ export interface FeedRuntimeEntry {
   loadingMore: Ref<boolean>
   refreshing: Ref<boolean>
   controllers: Set<AbortController>
+  /**
+   * 自动加载可以累积到的条数上限。达到后哨兵停止自动翻页，等用户显式继续；
+   * 每次显式继续再放宽一个窗口。放在 runtime 而不是 registry：这是本次浏览的
+   * 交互状态，不该随 SSR payload 下发，也不该跨会话恢复。
+   */
+  autoLoadCeiling: number
 }
 
 export interface FeedRuntimeRegistry {
@@ -49,18 +62,21 @@ export interface FeedRuntimeRegistry {
   localSequence: number
 }
 
-interface NuxtAppWithContentFeedRuntime {
-  [CONTENT_FEED_RUNTIME_KEY]?: FeedRuntimeRegistry
-}
-
 const CONTENT_FEED_STATE_KEY = 'content-feed-registry'
 export const CONTENT_FEED_ASYNC_PREFIX = 'content-feed:'
-const CONTENT_FEED_RUNTIME_KEY = Symbol.for('euframe.content-feed.runtime')
+const runtimeRegistries = new WeakMap<object, FeedRuntimeRegistry>()
 export const CLIENT_TTL_MS = 30 * 60 * 1000
 const CLIENT_MAX_ENTRIES = 16
+/**
+ * 无限滚动自动加载的累积上限（条）。卡片会一直留在 DOM、payload 与客户端缓存里，
+ * 不设上限时长时间浏览会持续抬高内存与渲染成本。达到上限后停止自动翻页，
+ * 由用户显式继续——与后端 OffsetPaginationPolicy「限制交互深度、更深访问要显式动作」
+ * 同一取向。内容不会丢失，只是不再自动拉取。
+ */
+export const AUTO_LOAD_MAX_ITEMS = 240
 
 export function emptySnapshot(): ContentFeedSnapshotData {
-  return { items: [], nextCursor: null, hasMore: true, loaded: false }
+  return { items: [], nextCursor: null, hasMore: true, loaded: false, seed: null, personalized: false }
 }
 
 export function createRegistry(): FeedRegistry {
@@ -110,9 +126,13 @@ export function useFeedRegistry(): Ref<FeedRegistry> {
 }
 
 export function getRuntimeRegistry(): FeedRuntimeRegistry {
-  const nuxtApp = useNuxtApp() as unknown as NuxtAppWithContentFeedRuntime
-  return nuxtApp[CONTENT_FEED_RUNTIME_KEY]
-    ?? (nuxtApp[CONTENT_FEED_RUNTIME_KEY] = { entries: {}, localSequence: 0 })
+  const nuxtApp = useNuxtApp()
+  let registry = runtimeRegistries.get(nuxtApp)
+  if (!registry) {
+    registry = { entries: {}, localSequence: 0 }
+    runtimeRegistries.set(nuxtApp, registry)
+  }
+  return registry
 }
 
 export function getRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string): FeedRuntimeEntry {
@@ -122,7 +142,8 @@ export function getRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string): F
       pending: ref(false),
       loadingMore: ref(false),
       refreshing: ref(false),
-      controllers: new Set()
+      controllers: new Set(),
+      autoLoadCeiling: AUTO_LOAD_MAX_ITEMS
     })
 }
 
@@ -147,6 +168,21 @@ export function deleteRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string)
   const runtime = runtimeRegistry.entries[key]
   if (runtime) abortRuntime(runtime)
   delete runtimeRegistry.entries[key]
+}
+
+/**
+ * 查看者变了（登录、登出、换账号）：作废全部列表。
+ *
+ * 列表内容随查看者而变——分级上限（有通行证的人看得到 TEEN 及以上）、个性化推荐。沿用上一个人的缓存，
+ * 轻则看漏，重则把受分级限制的作品、别人的推荐留给下一个坐到这台电脑前的人。
+ * 作废后 getCachedData 不再返回旧数据，下一次 ensureLoaded 重取；在途请求随代次推进一并作废。
+ */
+export function invalidateAllFeeds(registry: FeedRegistry, runtimeRegistry: FeedRuntimeRegistry) {
+  for (const [key, entry] of Object.entries(registry.entries)) {
+    entry.invalidated = true
+    const runtime = runtimeRegistry.entries[key]
+    if (runtime) advanceGeneration(runtime)
+  }
 }
 
 export function pruneClientRegistry(
@@ -188,9 +224,13 @@ export function normalizeHydratedEntry(
     nextCursor: typeof value.nextCursor === 'string' ? value.nextCursor : null,
     hasMore: typeof value.hasMore === 'boolean' ? value.hasMore : true,
     loaded: value.loaded === true,
+    seed: typeof value.seed === 'number' && Number.isSafeInteger(value.seed) ? value.seed : null,
+    personalized: value.personalized === true,
     fingerprint,
     invalidated: value.invalidated === true,
-    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : 0,
+    // SSR 下发的时刻按服务器时钟记；客户端时钟慢的话它会落在「未来」，
+    // 按它算新鲜度就会一直不刷新，所以最多记到现在
+    updatedAt: Number.isFinite(value.updatedAt) ? Math.min(value.updatedAt, now) : 0,
     accessedAt: now
   }
 }
@@ -211,10 +251,14 @@ export function mergeUniqueItems(current: ContentFeedItem[], incoming: ContentFe
 }
 
 export function snapshotFromPage(page: CursorPageDTO<ContentFeedItem>): ContentFeedSnapshotData {
-  return {
+  const snapshot: ContentFeedSnapshotData = {
     items: page.items,
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
     loaded: true
   }
+  // 服务端指定了种子（推荐会话）才记；没这个字段的接口不能把快照里已有的种子抹掉
+  if (page.seed !== undefined) snapshot.seed = page.seed
+  if (page.personalized !== undefined) snapshot.personalized = page.personalized
+  return snapshot
 }

@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
 import {
-  fetchStorageAdapters, fetchStorageLocations, saveStorageLocation, testStorageLocation,
-  type SaveStorageLocation, type StorageAdapterDescriptor, type StorageLocation
+  fetchStorageAdapters, fetchStorageDeliveryModes, fetchStorageLocations, saveStorageLocation, testStorageLocation,
+  type SaveStorageLocation, type StorageAdapterDescriptor, type StorageAdapterField, type StorageDeliveryMode,
+  type StorageLocation
 } from '../../../services/admin/storage'
+import StorageFieldGroup from './StorageFieldGroup.vue'
+
+/** 只有经媒体网关交付时才用得上交付地址 */
+const GATEWAY_DELIVERY = 'worker-gateway'
 
 const feedback = useFeedback()
+const { t } = useI18n()
 const adapters = ref<StorageAdapterDescriptor[]>([])
+const deliveryModes = ref<StorageDeliveryMode[]>([])
 const locations = ref<StorageLocation[]>([])
 const selectedCode = ref('')
 const loading = ref(false)
@@ -18,29 +26,65 @@ const existing = ref(false)
 const draft = reactive<SaveStorageLocation>(emptyDraft())
 
 const adapter = computed(() => adapters.value.find(item => item.providerKind === draft.providerKind))
-const publicFields = computed(() => adapter.value?.fields.filter(field => !field.secret) ?? [])
-const secretFields = computed(() => adapter.value?.fields.filter(field => field.secret) ?? [])
+const deliveryFields = computed(() => deliveryModes.value.find(mode => mode.code === draft.deliveryMode)?.fields ?? [])
 const selectedLocation = computed(() => locations.value.find(item => item.locationCode === selectedCode.value))
+const configuredSecretKeys = computed(() => selectedLocation.value?.configuredSecretKeys ?? [])
+const bindingLocked = computed(() => existing.value && Boolean(selectedLocation.value?.referenced))
+const usesGateway = computed(() => draft.deliveryMode === GATEWAY_DELIVERY)
+const lockedFieldKeys = computed(() => bindingLocked.value ? adapter.value?.fields
+  .filter(field => field.locationBinding && (field.secret
+    ? configuredSecretKeys.value.includes(field.key)
+    : Boolean((selectedLocation.value?.settings[field.key] || field.defaultValue)?.trim())))
+  .map(field => field.key) ?? [] : [])
+const lockedFieldNames = computed(() => adapter.value?.fields
+  .filter(field => lockedFieldKeys.value.includes(field.key))
+  .map(field => field.label)
+  .join(t('storageAdmin.fieldSeparator')) ?? '')
+
+function locationAdapter(location: StorageLocation) {
+  return adapters.value.find(item => item.providerKind === location.providerKind)
+}
 
 function emptyDraft(): SaveStorageLocation {
-  return { locationCode: '', displayName: '', providerKind: '', enabled: true, defaultUpload: false, deliveryMode: '', deliveryBaseUrl: '', settings: {}, secrets: {} }
+  return {
+    locationCode: '', displayName: '', providerKind: '', enabled: true, defaultUpload: false,
+    deliveryMode: '', deliveryBaseUrl: '', settings: {}, secrets: {}
+  }
 }
 
 function report(error: unknown) {
   if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : '操作失败')
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+/** 没填的字段补上默认值；已填的不动 */
+function fillDefaults(fields: StorageAdapterField[]) {
+  for (const field of fields) {
+    const target = field.secret ? draft.secrets : draft.settings
+    if (target[field.key] == null) target[field.key] = field.defaultValue ?? ''
+  }
+}
+
+function selectDeliveryMode(code: string) {
+  draft.deliveryMode = code
+  fillDefaults(deliveryFields.value)
 }
 
 function applyAdapterDefaults(kind: string, preserve = false) {
   const next = adapters.value.find(item => item.providerKind === kind)
   if (!next) return
   draft.providerKind = kind
-  if (!preserve) { draft.settings = {}; draft.secrets = {} }
-  for (const field of next.fields) {
-    const target = field.secret ? draft.secrets : draft.settings
-    if (target[field.key] == null) target[field.key] = field.defaultValue ?? ''
+  if (!preserve) {
+    draft.settings = {}
+    draft.secrets = {}
   }
-  if (!next.deliveryModes.includes(draft.deliveryMode)) draft.deliveryMode = next.deliveryModes[0] ?? 'application-stream'
+  fillDefaults(next.fields)
+  if (next.readOnly) draft.defaultUpload = false
+  selectDeliveryMode(next.deliveryModes.includes(draft.deliveryMode) ? draft.deliveryMode : next.deliveryModes[0] ?? '')
+}
+
+function deliveryLabel(code: string) {
+  return t(`storageAdmin.deliveryModes.${code}`)
 }
 
 function edit(location: StorageLocation) {
@@ -62,40 +106,65 @@ function createNew() {
   if (first) applyAdapterDefaults(first.providerKind)
 }
 
+function createFromCurrent() {
+  const source = { ...draft, settings: { ...draft.settings } }
+  existing.value = false
+  selectedCode.value = ''
+  Object.assign(draft, source, {
+    locationCode: '', displayName: '', defaultUpload: false, secrets: {}
+  })
+}
+
 async function load() {
   loading.value = true
   try {
-    const [adapterList, locationList] = await Promise.all([fetchStorageAdapters(), fetchStorageLocations()])
+    const [adapterList, modeList, locationList] = await Promise.all([
+      fetchStorageAdapters(), fetchStorageDeliveryModes(), fetchStorageLocations()
+    ])
     adapters.value = adapterList
+    deliveryModes.value = modeList
     locations.value = locationList
     const retained = selectedLocation.value ?? locationList[0]
-    if (retained) edit(retained); else createNew()
-  } catch (error) { report(error) } finally { loading.value = false }
+    if (retained) edit(retained)
+    else createNew()
+  } catch (error) {
+    report(error)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function save() {
   saving.value = true
   try {
-    const saved = await saveStorageLocation({ ...draft, settings: { ...draft.settings }, secrets: { ...draft.secrets } })
-    feedback.success('存储位置已保存；敏感凭据不会回显')
+    // 其它交付方式残留的设置照发：后端只收当前适配器与交付方式认得的字段
+    const saved = await saveStorageLocation({
+      ...draft,
+      deliveryBaseUrl: usesGateway.value ? draft.deliveryBaseUrl : '',
+      settings: { ...draft.settings },
+      secrets: { ...draft.secrets }
+    })
+    feedback.success(t('storageAdmin.saved'))
     await load()
     edit(saved)
-  } catch (error) { report(error) } finally { saving.value = false }
+  } catch (error) {
+    report(error)
+  } finally {
+    saving.value = false
+  }
 }
 
 async function testConnection() {
   if (!existing.value) return
   testing.value = true
-  try { await testStorageLocation(draft.locationCode); feedback.success('连接测试成功') }
-  catch (error) { report(error) } finally { testing.value = false }
-}
-
-function isSecretConfigured(key: string) {
-  return selectedLocation.value?.configuredSecretKeys.includes(key) ?? false
-}
-
-function isBindingLocked(locationBinding: boolean) {
-  return existing.value && Boolean(selectedLocation.value?.referenced) && locationBinding
+  try {
+    await testStorageLocation(draft.locationCode)
+    feedback.success(t('storageAdmin.testSuccess'))
+  } catch (error) {
+    report(error)
+  } finally {
+    testing.value = false
+  }
 }
 
 function valueFromEvent(event: Event): string {
@@ -106,12 +175,12 @@ function selectedFromEvent(event: Event): boolean {
   return Boolean((event.target as EventTarget & { selected?: boolean }).selected)
 }
 
-function setSetting(key: string, event: Event) {
-  draft.settings[key] = valueFromEvent(event)
+function setSetting(key: string, value: string) {
+  draft.settings[key] = value
 }
 
-function setSecret(key: string, event: Event) {
-  draft.secrets[key] = valueFromEvent(event)
+function setSecret(key: string, value: string) {
+  draft.secrets[key] = value
 }
 
 onMounted(load)
@@ -120,53 +189,245 @@ onMounted(load)
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
-    <aside class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
-      <div class="mb-4 flex items-center justify-between">
-        <div><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">存储位置</h2><p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">位置与厂商适配器相互独立</p></div>
-        <md-filled-button type="button" @click="createNew"><UIcon slot="icon" name="i-lucide-plus" />新增</md-filled-button>
+  <div class="storage-manager">
+  <div class="storage-layout">
+    <aside class="storage-sidebar rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
+      <div class="mb-4 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('storageAdmin.title') }}</h2>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.description') }}</p>
+        </div>
+        <md-filled-button class="shrink-0" type="button" @click="createNew">
+          <UIcon slot="icon" name="i-lucide-plus" />{{ t('storageAdmin.create') }}
+        </md-filled-button>
       </div>
-      <div v-if="loading" class="grid min-h-32 place-items-center"><md-circular-progress indeterminate aria-label="正在加载存储位置" /></div>
-      <md-list v-else class="storage-list">
-        <md-list-item v-for="item in locations" :key="item.locationCode" type="button" :class="{ 'storage-list__item--active': selectedCode === item.locationCode }" @click="edit(item)">
-          <div slot="headline" class="flex items-center gap-2"><span>{{ item.displayName }}</span><span v-if="item.defaultUpload" class="rounded-full bg-[var(--md-custom-color-success-container)] px-2 py-0.5 text-[10px] text-[var(--md-custom-color-on-success-container)]">默认上传</span></div>
-          <div slot="supporting-text"><span class="font-mono">{{ item.locationCode }} · {{ item.providerKind }}</span><span class="ml-2">{{ item.enabled ? '已启用' : '已停用' }}</span></div>
-          <UIcon v-if="selectedCode === item.locationCode" slot="end" name="i-lucide-check" />
-        </md-list-item>
-        <p v-if="!locations.length" class="py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">暂无存储位置</p>
-      </md-list>
+      <div v-if="loading" class="grid min-h-32 place-items-center">
+        <md-circular-progress indeterminate :aria-label="t('common.loading')" />
+      </div>
+      <div v-else class="storage-list" :aria-label="t('storageAdmin.title')">
+        <button
+          v-for="item in locations"
+          :key="item.locationCode"
+          type="button"
+          class="storage-location"
+          :class="{ 'storage-location--active': selectedCode === item.locationCode }"
+          :aria-pressed="selectedCode === item.locationCode"
+          :data-location-code="item.locationCode"
+          @click="edit(item)"
+        >
+          <span class="storage-location__heading">
+            <span class="storage-location__name">{{ item.displayName }}</span>
+            <UIcon v-if="selectedCode === item.locationCode" name="i-lucide-check" class="size-5 shrink-0" />
+          </span>
+          <span class="storage-location__provider">{{ locationAdapter(item)?.displayName ?? item.providerKind }}</span>
+          <span class="storage-location__statuses">
+            <span
+              v-if="item.defaultUpload"
+              class="storage-status storage-status--default"
+            >{{ t('storageAdmin.defaultBadge') }}</span>
+            <span v-if="locationAdapter(item)?.readOnly" class="storage-status">{{ t('storageAdmin.readOnly') }}</span>
+            <span class="storage-location__state">{{ item.enabled ? t('storageAdmin.enabled') : t('storageAdmin.disabled') }}</span>
+          </span>
+        </button>
+        <p v-if="!locations.length" class="py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('storageAdmin.empty') }}
+        </p>
+      </div>
     </aside>
 
-    <form class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6" @submit.prevent="save">
+    <form class="storage-editor rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-6" @submit.prevent="save">
       <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ existing ? '编辑存储位置' : '新增存储位置' }}</h2><p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">保存后运行时会自动重建该位置的 Provider，无需重启服务。</p></div>
-        <md-outlined-button type="button" :disabled="!existing || testing" @click="testConnection"><UIcon slot="icon" :name="testing ? 'i-lucide-loader-2' : 'i-lucide-plug-zap'" :class="testing ? 'animate-spin' : ''" />{{ testing ? '测试中…' : '连接测试' }}</md-outlined-button>
+        <div>
+          <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+            {{ existing ? t('storageAdmin.edit') : t('storageAdmin.createLocation') }}
+          </h2>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.applyNotice') }}</p>
+        </div>
+        <md-outlined-button type="button" :disabled="!existing || testing" @click="testConnection">
+          <UIcon slot="icon" :name="testing ? 'i-lucide-loader-2' : 'i-lucide-plug-zap'" :class="testing ? 'animate-spin' : ''" />
+          {{ testing ? t('storageAdmin.testing') : t('storageAdmin.test') }}
+        </md-outlined-button>
       </header>
       <md-divider class="mb-5" />
 
-      <div class="grid gap-4 md:grid-cols-2">
-        <md-outlined-text-field class="w-full" label="位置代码" :value="draft.locationCode" :disabled="existing" required pattern="[a-z][a-z0-9-]{1,62}" supporting-text="保存到媒体资产的稳定标识，创建后不可修改" @input="draft.locationCode = valueFromEvent($event).trim()" />
-        <md-outlined-text-field class="w-full" label="显示名称" :value="draft.displayName" required maxlength="128" @input="draft.displayName = valueFromEvent($event).trim()" />
-        <md-outlined-select class="w-full" label="厂商适配器" :value="draft.providerKind" :disabled="existing" required @change="applyAdapterDefaults(valueFromEvent($event))"><md-select-option v-for="item in adapters" :key="item.providerKind" :value="item.providerKind"><div slot="headline">{{ item.displayName }} ({{ item.providerKind }})</div></md-select-option></md-outlined-select>
-        <md-outlined-select class="w-full" label="交付方式" :value="draft.deliveryMode" required @change="draft.deliveryMode = valueFromEvent($event)"><md-select-option v-for="mode in adapter?.deliveryModes" :key="mode" :value="mode"><div slot="headline">{{ mode }}</div></md-select-option></md-outlined-select>
-        <md-outlined-text-field class="w-full md:col-span-2" type="url" label="交付基础 URL" :value="draft.deliveryBaseUrl" supporting-text="仅 Worker 网关等交付模式需要" @input="draft.deliveryBaseUrl = valueFromEvent($event).trim()" />
+      <div class="storage-basics">
+        <md-outlined-text-field
+          class="w-full"
+          :label="t('storageAdmin.code')"
+          :value="draft.locationCode"
+          :disabled="existing"
+          required
+          pattern="[a-z][a-z0-9-]{1,62}"
+          :supporting-text="t('storageAdmin.codeHelp')"
+          @input="draft.locationCode = valueFromEvent($event).trim()"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          :label="t('storageAdmin.name')"
+          :value="draft.displayName"
+          required
+          maxlength="128"
+          @input="draft.displayName = valueFromEvent($event).trim()"
+        />
+        <md-outlined-select
+          class="w-full"
+          data-testid="storage-provider"
+          :label="t('storageAdmin.provider')"
+          :value="draft.providerKind"
+          :disabled="existing"
+          required
+          @change="applyAdapterDefaults(valueFromEvent($event))"
+        >
+          <md-select-option
+            v-for="item in adapters"
+            :key="item.providerKind"
+            :value="item.providerKind"
+            :display-text="item.displayName"
+          >
+            <div slot="headline">{{ item.displayName }}</div>
+          </md-select-option>
+        </md-outlined-select>
+        <md-outlined-select
+          class="w-full"
+          data-testid="storage-delivery-mode"
+          :label="t('storageAdmin.delivery')"
+          :value="draft.deliveryMode"
+          required
+          @change="selectDeliveryMode(valueFromEvent($event))"
+        >
+          <md-select-option
+            v-for="mode in adapter?.deliveryModes"
+            :key="mode"
+            :value="mode"
+            :display-text="deliveryLabel(mode)"
+          >
+            <div slot="headline">{{ deliveryLabel(mode) }}</div>
+          </md-select-option>
+        </md-outlined-select>
       </div>
 
-      <div v-if="adapter" class="mt-6"><h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">{{ adapter.displayName }}</h3><p class="mb-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ adapter.description }}</p>
-        <p v-if="selectedLocation?.referenced" class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">该位置已被媒体资产或上传会话引用。为保证历史对象仍可定位，带“位置绑定”标记的字段已锁定；如需迁移 Bucket、Endpoint 或根目录，请新建存储位置。</p>
-        <div class="grid gap-4 md:grid-cols-2"><md-outlined-text-field v-for="field in publicFields" :key="field.key" class="w-full" :type="field.type === 'NUMBER' ? 'number' : field.type === 'URL' ? 'url' : 'text'" :label="`${field.label}${field.locationBinding ? ' · 位置绑定' : ''}`" :value="draft.settings[field.key] ?? ''" :required="field.required" :disabled="isBindingLocked(field.locationBinding)" :supporting-text="field.help ?? ''" @input="setSetting(field.key, $event)" /></div>
-        <h3 v-if="secretFields.length" class="mb-3 mt-6 text-sm font-bold text-[var(--md-sys-color-on-surface)]">加密凭据</h3>
-        <div class="grid gap-4 md:grid-cols-2"><md-outlined-text-field v-for="field in secretFields" :key="field.key" class="w-full" type="password" :label="`${field.label}${isSecretConfigured(field.key) ? ' · 已配置' : ''}`" :value="draft.secrets[field.key] ?? ''" :required="field.required && !isSecretConfigured(field.key)" :disabled="isBindingLocked(field.locationBinding)" autocomplete="new-password" placeholder="留空表示不修改" :supporting-text="field.help ?? ''" @input="setSecret(field.key, $event)" /></div>
-      </div>
+      <p v-if="draft.deliveryMode" class="mt-3 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]" data-testid="storage-delivery-help">
+        {{ t(`storageAdmin.deliveryModeHelp.${draft.deliveryMode}`) }}
+      </p>
+
+      <p v-if="adapter?.readOnly" class="mt-5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]" data-testid="storage-read-only-notice">
+        {{ t('storageAdmin.readOnlyNotice') }}
+      </p>
+
+      <section v-if="adapter" class="mt-6" data-testid="storage-adapter-settings">
+        <h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">{{ adapter.displayName }}</h3>
+        <p class="mb-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ adapter.description }}</p>
+        <div
+          v-if="bindingLocked && lockedFieldNames"
+          class="mb-5 rounded-xl bg-[var(--md-sys-color-surface-container)] p-4 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]"
+          data-testid="storage-binding-notice"
+        >
+          <p>{{ t('storageAdmin.bindingNotice', { fields: lockedFieldNames }) }}</p>
+          <p class="mt-2">{{ t('storageAdmin.newLocationHelp') }}</p>
+          <md-text-button class="mt-2" type="button" data-testid="storage-create-from-current" @click="createFromCurrent">
+            <UIcon slot="icon" name="i-lucide-copy-plus" />{{ t('storageAdmin.createFromCurrent') }}
+          </md-text-button>
+        </div>
+        <StorageFieldGroup
+          :fields="adapter.fields"
+          :settings="draft.settings"
+          :secrets="draft.secrets"
+          :configured-secret-keys="configuredSecretKeys"
+          :locked-field-keys="lockedFieldKeys"
+          @update:setting="setSetting"
+          @update:secret="setSecret"
+        />
+      </section>
+
+      <section v-if="usesGateway || deliveryFields.length" class="mt-6" data-testid="storage-delivery-settings">
+        <h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+          {{ t('storageAdmin.deliverySettings') }} · {{ deliveryLabel(draft.deliveryMode) }}
+        </h3>
+        <p class="mb-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.deliverySettingsHelp') }}</p>
+        <md-outlined-text-field
+          v-if="usesGateway"
+          class="mb-4 w-full"
+          :label="t('storageAdmin.deliveryUrl')"
+          :value="draft.deliveryBaseUrl"
+          required
+          :supporting-text="t('storageAdmin.deliveryHelp')"
+          @input="draft.deliveryBaseUrl = valueFromEvent($event).trim()"
+        />
+        <StorageFieldGroup
+          :fields="deliveryFields"
+          :settings="draft.settings"
+          :secrets="draft.secrets"
+          :configured-secret-keys="configuredSecretKeys"
+          :locked-field-keys="lockedFieldKeys"
+          @update:setting="setSetting"
+          @update:secret="setSecret"
+        />
+      </section>
 
       <md-divider class="mt-6" />
-      <div class="mt-4 flex flex-wrap items-center justify-between gap-4"><div class="flex flex-wrap gap-5 text-sm"><label class="flex cursor-pointer items-center gap-3"><md-switch :selected="draft.enabled" @change="draft.enabled = selectedFromEvent($event)" />启用</label><label class="flex cursor-pointer items-center gap-3"><md-switch :selected="draft.defaultUpload" @change="draft.defaultUpload = selectedFromEvent($event)" />默认上传位置</label></div><md-filled-button type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存配置' }}</md-filled-button></div>
-      <p class="mt-3 text-xs text-amber-600">主密钥必须由部署环境提供并安全备份；主密钥丢失后，数据库中的厂商凭据无法恢复。</p>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap gap-5 text-sm">
+          <label class="flex cursor-pointer items-center gap-3">
+            <md-switch :selected="draft.enabled" @change="draft.enabled = selectedFromEvent($event)" />
+            {{ t('storageAdmin.enabled') }}
+          </label>
+          <label class="flex cursor-pointer items-center gap-3" :title="adapter?.readOnly ? t('storageAdmin.readOnlyNotice') : undefined">
+            <md-switch
+              data-testid="storage-default-upload"
+              :selected="draft.defaultUpload"
+              :disabled="adapter?.readOnly"
+              @change="draft.defaultUpload = selectedFromEvent($event)"
+            />
+            {{ t('storageAdmin.defaultUpload') }}
+          </label>
+        </div>
+        <md-filled-button type="submit" :disabled="saving">
+          {{ saving ? t('storageAdmin.saving') : t('storageAdmin.save') }}
+        </md-filled-button>
+      </div>
+      <p class="mt-3 text-xs text-amber-600">{{ t('storageAdmin.keyNotice') }}</p>
     </form>
+  </div>
   </div>
 </template>
 
 <style scoped>
-.storage-list { background: transparent; }
-.storage-list__item--active { background: var(--md-sys-color-secondary-container); }
+.storage-manager { container: storage-manager / inline-size; min-width: 0; }
+.storage-layout { display: grid; align-items: start; gap: 1.5rem; }
+.storage-sidebar, .storage-editor { min-width: 0; }
+.storage-editor { container: storage-editor / inline-size; }
+.storage-basics { display: grid; gap: 1.25rem; }
+.storage-list { display: grid; gap: 0.5rem; }
+.storage-location {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-large);
+  color: var(--md-sys-color-on-surface);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.storage-location:hover { background: var(--md-sys-color-surface-container-high); }
+.storage-location--active, .storage-location--active:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.storage-location:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.storage-location__heading { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
+.storage-location__name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; line-height: 1.5; }
+.storage-location__provider { font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.storage-location__statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.storage-status { border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; line-height: 1.5; white-space: nowrap; background: var(--md-sys-color-surface-container-high); }
+.storage-status--default { background: var(--md-custom-color-success-container); color: var(--md-custom-color-on-success-container); }
+.storage-location__state { font-size: 0.75rem; white-space: nowrap; }
+@container storage-manager (min-width: 64rem) {
+  .storage-layout { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); }
+}
+@container storage-editor (min-width: 36rem) {
+  .storage-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

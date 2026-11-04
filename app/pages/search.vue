@@ -8,6 +8,7 @@ import EmptyState from '../components/content/common/EmptyState.vue'
 import VideoCard from '../components/content/cards/VideoCard.vue'
 import VisualCard from '../components/content/cards/VisualCard.vue'
 import MusicTrackCard from '../components/content/cards/MusicTrackCard.vue'
+import LiteratureBookCard from '../components/content/cards/LiteratureBookCard.vue'
 import UserResultCard from '../components/content/cards/UserResultCard.vue'
 import ForumSearchResultRow from '../components/forum/ForumSearchResultRow.vue'
 import {
@@ -21,13 +22,14 @@ import {
   type SearchUser
 } from '../services/search/search'
 import {
+  mapContentToLiteratureBook,
   mapContentToMusicTrack,
   mapContentToVideoCard,
   mapContentToVisualCard
 } from '../features/content/presentation/content-feed-mappers'
 import { useSeo } from '../composables/ui/useSeo'
 import type { VisualCardData } from '../types/content-cards'
-import type { VideoCardData } from '../types/content'
+import type { LiteratureBookData, VideoCardData } from '../types/content'
 import type { MusicTrackData } from '../types/music'
 
 interface SearchTabDef {
@@ -40,6 +42,7 @@ const TABS: SearchTabDef[] = [
   { key: 'all', labelKey: 'search.tabs.all', icon: 'i-lucide-layers' },
   { key: 'video', labelKey: 'search.tabs.video', icon: 'i-lucide-video' },
   { key: 'music', labelKey: 'search.tabs.music', icon: 'i-lucide-music' },
+  { key: 'literature', labelKey: 'search.tabs.literature', icon: 'i-lucide-book-open' },
   { key: 'gallery', labelKey: 'search.tabs.gallery', icon: 'i-lucide-image' },
   { key: 'topic', labelKey: 'search.tabs.topic', icon: 'i-lucide-message-square' },
   { key: 'user', labelKey: 'search.tabs.user', icon: 'i-lucide-users' }
@@ -96,6 +99,7 @@ const contentPage = computed(() => search.contentPage.value)
 const userPage = computed(() => search.userPage.value)
 const videoOverviewCards = computed<VideoCardData[]>(() => overview.value.videos.map((r) => mapContentToVideoCard(mapSearchContentToFeedItem(r))))
 const musicOverviewCards = computed<MusicTrackData[]>(() => overview.value.musics.map((r, index) => mapContentToMusicTrack(mapSearchContentToFeedItem(r), index + 1)))
+const literatureOverviewBooks = computed<LiteratureBookData[]>(() => overview.value.literatures.map((r) => mapContentToLiteratureBook(mapSearchContentToFeedItem(r))))
 const galleryOverviewCards = computed<VisualCardData[]>(() => overview.value.galleries.map((r) => mapContentToVisualCard(mapSearchContentToFeedItem(r))))
 const userOverviewCards = computed<SearchUser[]>(() => overview.value.users)
 
@@ -113,6 +117,12 @@ const verticalGalleryCards = computed<VisualCardData[]>(() => {
   const page = contentPage.value
   if (!page || activeTab.value !== 'gallery') return []
   return page.content.map((r) => mapContentToVisualCard(mapSearchContentToFeedItem(r)))
+})
+
+const verticalLiteratureBooks = computed<LiteratureBookData[]>(() => {
+  const page = contentPage.value
+  if (!page || activeTab.value !== 'literature') return []
+  return page.content.map((r) => mapContentToLiteratureBook(mapSearchContentToFeedItem(r)))
 })
 
 const verticalMusic = computed<MusicTrackData[]>(() => {
@@ -139,6 +149,7 @@ const totalPages = computed(() => {
 const hasOverviewResult = computed(() =>
   overview.value.videos.length > 0 ||
   overview.value.musics.length > 0 ||
+  overview.value.literatures.length > 0 ||
   overview.value.galleries.length > 0 ||
   overview.value.topics.length > 0 ||
   overview.value.users.length > 0
@@ -266,6 +277,23 @@ onMounted(() => {
             </div>
           </article>
 
+          <article v-if="overview.literatures.length > 0" data-testid="search-overview-literature" class="space-y-3">
+            <header class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.literature') }}</h2>
+              <button
+                type="button"
+                data-testid="search-overview-literature-more"
+                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                @click="gotoTab('literature')"
+              >
+                {{ viewAllText(overview.literatureCount) }}
+              </button>
+            </header>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <LiteratureBookCard v-for="book in literatureOverviewBooks" :key="book.id" :data="book" />
+            </div>
+          </article>
+
           <article v-if="overview.galleries.length > 0" data-testid="search-overview-gallery" class="space-y-3">
             <header class="flex items-center justify-between">
               <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('search.tabs.gallery') }}</h2>
@@ -338,6 +366,14 @@ onMounted(() => {
         <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
         <div v-else class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
           <MusicTrackCard v-for="track in verticalMusic" :key="track.id" :data="track" />
+        </div>
+      </section>
+
+      <!-- 文学垂直 -->
+      <section v-else-if="activeTab === 'literature'" data-testid="search-literature-list" class="mt-6">
+        <EmptyState v-if="!search.pending.value && !hasVerticalResult" :message="t('search.empty')" />
+        <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <LiteratureBookCard v-for="book in verticalLiteratureBooks" :key="book.id" :data="book" />
         </div>
       </section>
 

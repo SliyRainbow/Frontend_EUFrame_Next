@@ -2,18 +2,22 @@
 import { ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig, useSeoMeta } from '#imports'
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
+import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
+import { publishSessionChange } from '../../../services/auth/session-events'
+import { safeInternalRoute } from '../../../composables/ui/useSafeUrl'
 
 definePageMeta({ layout: 'default' })
 useSeoMeta({ robots: 'noindex,nofollow' })
 const route = useRoute(); const config = useRuntimeConfig(); const { t } = useI18n()
 const ticket = typeof route.query.ticket === 'string' ? route.query.ticket : ''
-const returnTo = typeof route.query.returnTo === 'string' && route.query.returnTo.startsWith('/') && !route.query.returnTo.startsWith('//') ? route.query.returnTo : '/'
+const returnTo = typeof route.query.returnTo === 'string' ? safeInternalRoute(route.query.returnTo) || '/' : '/'
 const account = ref(''); const password = ref(''); const pending = ref(false); const error = ref('')
 async function bind() {
   if (!ticket || !account.value || !password.value) return
   pending.value=true; error.value=''
   try {
-    await unwrap(getDefaultFetcher()('/api/auth/qq/bind', buildOptions({ apiBase: config.public.apiBase as string, method: 'POST', body: { ticket, account: account.value, password: password.value } })), 'QQ binding failed')
+    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/auth/qq/bind', buildOptions({ apiBase: config.public.apiBase as string, method: 'POST', body: { ticket, account: account.value, password: password.value } })), t('feedback.loginExpired')))
+    publishSessionChange()
     await navigateTo(returnTo, { external: true })
   } catch (e) { error.value = e instanceof Error ? e.message : 'QQ binding failed or ticket expired' } finally { pending.value=false }
 }

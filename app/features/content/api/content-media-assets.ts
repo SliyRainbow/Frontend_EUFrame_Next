@@ -49,7 +49,7 @@ export async function listMediaAssets(
   input: ListMediaAssetsInput,
   request: ContentMediaAssetApiOptions = {}
 ): Promise<MediaAssetCatalogPage> {
-  const page = await unwrap(requestFetcher(request)<MediaAssetCatalogPage>(
+  const page = await unwrap(() => requestFetcher(request)<MediaAssetCatalogPage>(
     '/api/content/media-assets',
     requestOptions(request, {
       kind: input.kind,
@@ -57,7 +57,7 @@ export async function listMediaAssets(
       cursor: input.cursor,
       size: input.size ?? 30
     })
-  ), '获取媒体资源失败')
+  ), 'api.content.listMediaAssets')
 
   return {
     items: page.items.map(normalizeSummary),
@@ -72,10 +72,10 @@ export async function lookupMediaAssets(
   const uniqueIds = [...new Set(ids.filter(Boolean))]
   if (!uniqueIds.length) return []
 
-  const assets = await unwrap(requestFetcher(request)<MediaAssetSummary[]>(
+  const assets = await unwrap(() => requestFetcher(request)<MediaAssetSummary[]>(
     '/api/content/media-assets/lookup',
     requestOptions(request, { ids: uniqueIds.join(',') })
-  ), '恢复媒体资源失败')
+  ), 'api.content.lookupMediaAssets')
   return assets.map(normalizeSummary)
 }
 
@@ -87,13 +87,12 @@ export async function getMediaAssetAccess(
   assetId: string,
   request: ContentMediaAssetApiOptions = {}
 ): Promise<MediaAssetAccess> {
-  const response = await requestFetcher(request)<MediaAssetAccess>(
-    `/api/content/media-assets/${encodeURIComponent(assetId)}/access-url`,
-    requestOptions(request, { disposition: 'inline' })
-  )
-
-  // The existing endpoint returns its payload directly; also accept Result if standardized later.
-  return isApiResult<MediaAssetAccess>(response)
-    ? unwrap(Promise.resolve(response), '获取媒体预览失败')
-    : response as unknown as MediaAssetAccess
+  return unwrap(async () => {
+    const response: unknown = await requestFetcher(request)<MediaAssetAccess>(
+      `/api/content/media-assets/${encodeURIComponent(assetId)}/access-url`,
+      requestOptions(request)
+    )
+    // Adapt the existing bare response before unwrapping; retry must issue a new request.
+    return isApiResult<MediaAssetAccess>(response) ? response : { code: 200, data: response as MediaAssetAccess }
+  }, '获取媒体预览失败')
 }

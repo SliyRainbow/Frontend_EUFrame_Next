@@ -11,6 +11,8 @@
  */
 import { useNuxtApp } from '#imports'
 import { useToast } from './useToast'
+import { ApiError } from '../../services/http'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 type ToastInput = string | Error | { title?: string; description?: string } | null | undefined
 
@@ -79,6 +81,10 @@ export function useFeedback(): FeedbackApi {
 
   function dispatch(variant: Variant, input: ToastInput) {
     const fallback = i18n.t(`feedback.${variant}.default`)
+    if (input instanceof ApiError) {
+      // 后端具体文案 > messageKey 译文 > 通用兜底，统一走同一套优先级
+      input = resolveErrorMessage(input, i18n.t, `feedback.${variant}.default`)
+    }
     const { title, description } = normalize(variant, input, fallback)
     toast.add({
       title,

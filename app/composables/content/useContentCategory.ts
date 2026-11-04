@@ -1,7 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from '#imports'
 import { CONTENT_SECTION_BY_TYPE, useContentTaxonomyCatalog } from './useContentTaxonomyCatalog'
-import type { ContentTaxonomyTerm, ContentType } from '../../services/content/taxonomy'
+import type { ContentTaxonomyTerm, ContentType } from '../../features/content/api/content-taxonomy'
 
 /**
  * 解析某分区当前 `?category` 命中的子分类 term（供子分类页头与标题使用）。

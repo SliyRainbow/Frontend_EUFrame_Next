@@ -42,5 +42,30 @@ describe('music lyrics utilities', () => {
     await expect(fetchMusicLyrics('/lyrics/a.lrc', { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })).resolves.toBe('[00:01]Line')
     await fetchMusicLyrics('/lyrics/a.lrc', { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })
     expect(fetcher).toHaveBeenCalledTimes(1)
+    // 站内的歌词要鉴权，旧站上传的还会跳到媒体网关：带上 cookie
+    expect(fetcher).toHaveBeenCalledWith('https://app.example/lyrics/a.lrc', expect.objectContaining({ credentials: 'include' }))
+  })
+
+  it('does not send the site cookies to lyrics hosted elsewhere', async () => {
+    const fetcher = vi.fn(async () => new Response('[00:01]Line', { status: 200 }))
+    await fetchMusicLyrics('https://cdn.example/elsewhere.lrc', { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })
+    expect(fetcher).toHaveBeenCalledWith('https://cdn.example/elsewhere.lrc', expect.objectContaining({ credentials: 'omit' }))
+  })
+
+  it('evicts the oldest entries so the module-level cache cannot grow without bound', async () => {
+    const fetcher = vi.fn(async () => new Response('[00:01]Line', { status: 200 }))
+    const load = (name: string) => fetchMusicLyrics(`/lyrics/${name}.lrc`, { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })
+
+    // 上限 32：灌入 33 首后，最早的一首必须已被淘汰。
+    for (let index = 0; index < 33; index += 1) await load(`track-${index}`)
+    expect(fetcher).toHaveBeenCalledTimes(33)
+
+    // 最新一首仍命中缓存，不产生新请求。
+    await load('track-32')
+    expect(fetcher).toHaveBeenCalledTimes(33)
+
+    // 最早一首已被淘汰，需要重新请求。
+    await load('track-0')
+    expect(fetcher).toHaveBeenCalledTimes(34)
   })
 })

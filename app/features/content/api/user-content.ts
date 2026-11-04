@@ -19,7 +19,7 @@
  *   { id, content, createTime, articleId, articleTitle, articleType, articleCover? }
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import { mapSearchContentToFeedItem, type SearchContentItem } from '../../../services/search/search'
 import type { ContentFeedItem } from '../model/content-feed'
 import { normalizeId, type ApiId } from '../../../utils/id'
@@ -86,14 +86,14 @@ export async function fetchUserArticles(
   if (request.type?.toUpperCase() === 'POST') return emptyPage(page, size)
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    fetcher<SpringPage<SearchContentItem>>(
+    () => fetcher<SpringPage<SearchContentItem>>(
       `/api/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page, size, type: request.type }
       })
     ),
-    '用户作品加载失败'
+    'api.content.fetchUserArticles'
   )
   return mapPage(result)
 }
@@ -106,14 +106,14 @@ export async function fetchUserFavorites(
 ): Promise<SpringPage<UserContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    fetcher<SpringPage<SearchContentItem>>(
+    () => fetcher<SpringPage<SearchContentItem>>(
       `/api/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }
       })
     ),
-    '用户收藏加载失败'
+    'api.content.fetchUserFavorites'
   )
   return mapPage(result)
 }
@@ -126,13 +126,13 @@ export async function fetchUserComments(
 ): Promise<SpringPage<UserCommentVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<UserCommentApiDTO>>(
+    () => fetcher<SpringPage<UserCommentApiDTO>>(
       `/api/interaction/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/comments`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }
       })
     ),
-    '用户评论加载失败'
+    'api.content.fetchUserComments'
   ).then(mapCommentPage)
 }

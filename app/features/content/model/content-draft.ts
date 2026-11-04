@@ -1,46 +1,66 @@
-export type ContentDraftType = 'VIDEO' | 'MUSIC'
+/**
+ * 投稿草稿：作品通用字段 + 按品类的内容。
+ *
+ * 本文件是草稿模型的统一入口（类型、创建、校验、序列化），各品类的细节在 content-draft-<品类>.ts，
+ * 这里只做通用字段与按 type 分派。新增品类时 ContentDraft 联合类型加一支，下面三个 switch 会逼着补齐。
+ */
+import { pushId, pushLength, pushRequired, type ContentDraftValidationIssue, type ContentDraftValidationMode } from './content-draft-rules'
+import { createGalleryContent, serializeGalleryContent, validateGalleryContent, type GalleryContent, type GalleryWritePayload } from './content-draft-gallery'
+import {
+  carryOverLiteratureState,
+  createLiteratureContent,
+  literatureSnapshot,
+  serializeLiteratureContent,
+  validateLiteratureContent,
+  type LiteratureContent,
+  type LiteratureWritePayload
+} from './content-draft-literature'
+import { createGameContent, serializeGameContent, validateGameContent, type GameContent, type GameValidationContext, type GameWritePayload } from './content-draft-game'
+import { createMusicContent, serializeMusicContent, validateMusicContent, type MusicContent, type MusicWritePayload } from './content-draft-music'
+import { createVideoContent, serializeVideoContent, validateVideoContent, type VideoContent, type VideoWritePayload } from './content-draft-video'
+
+export type { ContentDraftValidationIssue } from './content-draft-rules'
+export { createVideoEpisode, type SubtitleFormat, type VideoEpisodeDraft, type VideoSubtitleDraft } from './content-draft-video'
+export { createMusicTrack, type LyricsFormat, type MusicLyricsDraft, type MusicTrackDraft } from './content-draft-music'
+export { GALLERY_LAYOUTS, GALLERY_MAX_IMAGES, createGalleryImage, type GalleryImageDraft, type GalleryLayout } from './content-draft-gallery'
+export { createGameDownloadLink, createGamePackage, createGameRelease, gameDraftKey, type GameContent, type GameDownloadLinkDraft, type GamePackageDraft, type GameReleaseDraft } from './content-draft-game'
+export { createLiteratureChapter, type LiteratureChapterDraft, type LiteratureContent } from './content-draft-literature'
+
+export type ContentDraftType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
 export type ContentDraftStatus = 'DRAFT' | 'IN_REVIEW' | 'REJECTED' | 'PUBLISHED' | 'ARCHIVED'
 export type ContentWriteStatus = 'DRAFT' | 'PUBLISHED'
 export type ContentVisibility = 'PUBLIC' | 'MEMBERS_ONLY' | 'PRIVATE' | 'UNLISTED'
 export type ContentRating = 'GENERAL' | 'TEEN' | 'MATURE' | 'ADULT'
-export type SubtitleFormat = 'VTT' | 'SRT' | 'ASS' | 'SSA' | 'TTML'
-export type LyricsFormat = 'PLAIN' | 'LRC' | 'TTML'
+export type ContentRevisionStatus = 'DRAFT' | 'IN_REVIEW' | 'REJECTED'
 
-export interface VideoSubtitleDraft {
-  assetId: string
-  languageTag: string
-  label: string
-  format: SubtitleFormat
-  defaultSubtitle: boolean
+/**
+ * 已发布作品的修订稿：作者的改动存在这里，审核通过前读者看到的仍是线上版本。
+ *
+ * @property rejectionReason 审核员驳回这次修改的原因，只有驳回时有
+ */
+export interface ContentRevisionState {
+  status: ContentRevisionStatus
+  rejectionReason: string | null
+  submittedAt: string | null
+  updatedAt: string
 }
 
-export interface VideoEpisodeDraft {
-  episodeId?: string
-  title: string
-  videoAssetId: string
-  posterAssetId: string
-  preview: boolean
-  subtitles: VideoSubtitleDraft[]
+/**
+ * 审核给作者的反馈，只读：保存时不回传，随每次载入更新。
+ *
+ * @property rejectionReason 作品被驳回、或被下架退回的原因
+ * @property revision        修订稿的情况，没有修订稿时为 null
+ */
+export interface ContentReviewState {
+  rejectionReason: string | null
+  revision: ContentRevisionState | null
 }
 
-export interface MusicLyricsDraft {
-  languageTag: string
-  format: LyricsFormat
-  contentText: string
-  sourceAssetId: string
-  offsetMs: number
-  defaultLyrics: boolean
-}
+/** 已开放投稿的品类，顺序即类型选择页的展示顺序。 */
+export const CONTENT_DRAFT_TYPES: readonly ContentDraftType[] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME']
 
-export interface MusicTrackDraft {
-  trackId?: string
-  title: string
-  artist: string
-  discNumber: number
-  trackNumber: number
-  audioAssetId: string
-  coverAssetId: string
-  lyrics: MusicLyricsDraft[]
+export function isContentDraftType(value: unknown): value is ContentDraftType {
+  return typeof value === 'string' && (CONTENT_DRAFT_TYPES as readonly string[]).includes(value)
 }
 
 interface ContentDraftBase {
@@ -56,29 +76,39 @@ interface ContentDraftBase {
   tags: string[]
   /** 选中的子分类 term id（字符串，与其它 id 字段一致；后端按 type 与维度模式校验）。 */
   taxonomyTermIds: string[]
+  review: ContentReviewState
 }
 
 export interface VideoContentDraft extends ContentDraftBase {
   type: 'VIDEO'
-  video: { episodes: VideoEpisodeDraft[] }
+  video: VideoContent
 }
 
 export interface MusicContentDraft extends ContentDraftBase {
   type: 'MUSIC'
-  music: {
-    albumTitle: string
-    albumArtist: string
-    releaseDate: string
-    tracks: MusicTrackDraft[]
-  }
+  music: MusicContent
 }
 
-export type ContentDraft = VideoContentDraft | MusicContentDraft
-
-export interface ContentDraftValidationIssue {
-  path: string
-  code: 'required' | 'invalid' | 'too_long' | 'too_many' | 'duplicate'
+export interface GalleryContentDraft extends ContentDraftBase {
+  type: 'GALLERY'
+  gallery: GalleryContent
 }
+
+export interface GameContentDraft extends ContentDraftBase {
+  type: 'GAME'
+  game: GameContent
+}
+
+/** 小说：作品正文是作品介绍，章节随作品一起保存、提交、审核 */
+export interface LiteratureContentDraft extends ContentDraftBase {
+  type: 'LITERATURE'
+  literature: LiteratureContent
+}
+
+export type ContentDraft = VideoContentDraft | MusicContentDraft | LiteratureContentDraft | GalleryContentDraft | GameContentDraft
+
+/** 校验时需要的站点配置（如允许的网盘域名），由编辑器从公开站点设置里带进来 */
+export type ContentDraftValidationContext = GameValidationContext
 
 export interface ContentDraftValidationResult {
   valid: boolean
@@ -96,51 +126,12 @@ export interface ContentArticleWriteRequest {
   coverAssetId?: string
   tags: string[]
   taxonomyTermIds: string[]
-  video?: {
-    episodes: Array<{
-      episodeId?: string
-      title: string
-      position: number
-      videoAssetId: string
-      posterAssetId?: string
-      preview: boolean
-      subtitles: Array<{
-        assetId: string
-        languageTag: string
-        label: string
-        format: SubtitleFormat
-        defaultSubtitle: boolean
-        position: number
-      }>
-    }>
-  }
-  music?: {
-    albumTitle: string
-    albumArtist: string
-    releaseDate?: string
-    tracks: Array<{
-      trackId?: string
-      title: string
-      artist: string
-      discNumber: number
-      trackNumber: number
-      position: number
-      audioAssetId: string
-      coverAssetId?: string
-      lyrics: Array<{
-        languageTag: string
-        format: LyricsFormat
-        contentText: string
-        sourceAssetId?: string
-        offsetMs: number
-        defaultLyrics: boolean
-      }>
-    }>
-  }
+  video?: VideoWritePayload
+  music?: MusicWritePayload
+  gallery?: GalleryWritePayload
+  game?: GameWritePayload
+  literature?: LiteratureWritePayload
 }
-
-const POSITIVE_ID = /^[1-9]\d*$/
-const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/
 
 function baseDraft(): ContentDraftBase {
   return {
@@ -154,59 +145,30 @@ function baseDraft(): ContentDraftBase {
     bodyHtml: '',
     coverAssetId: '',
     tags: [],
-    taxonomyTermIds: []
+    taxonomyTermIds: [],
+    review: { rejectionReason: null, revision: null }
   }
+}
+
+/** @property firstChapterTitle 新小说自带的第一章的标题（页面按语言给出，如「第 1 章」） */
+export interface CreateContentDraftOptions {
+  firstChapterTitle?: string
 }
 
 export function createContentDraft(type: 'VIDEO'): VideoContentDraft
 export function createContentDraft(type: 'MUSIC'): MusicContentDraft
-export function createContentDraft(type: ContentDraftType): ContentDraft
-export function createContentDraft(type: ContentDraftType): ContentDraft {
-  if (type === 'VIDEO') return { ...baseDraft(), type, video: { episodes: [] } }
-  return {
-    ...baseDraft(),
-    type,
-    music: { albumTitle: '', albumArtist: '', releaseDate: '', tracks: [] }
+export function createContentDraft(type: 'GALLERY'): GalleryContentDraft
+export function createContentDraft(type: 'GAME'): GameContentDraft
+export function createContentDraft(type: 'LITERATURE', options?: CreateContentDraftOptions): LiteratureContentDraft
+export function createContentDraft(type: ContentDraftType, options?: CreateContentDraftOptions): ContentDraft
+export function createContentDraft(type: ContentDraftType, options: CreateContentDraftOptions = {}): ContentDraft {
+  switch (type) {
+    case 'VIDEO': return { ...baseDraft(), type, video: createVideoContent() }
+    case 'MUSIC': return { ...baseDraft(), type, music: createMusicContent() }
+    case 'GALLERY': return { ...baseDraft(), type, gallery: createGalleryContent() }
+    case 'GAME': return { ...baseDraft(), type, game: createGameContent() }
+    case 'LITERATURE': return { ...baseDraft(), type, literature: createLiteratureContent(options.firstChapterTitle) }
   }
-}
-
-export function createVideoEpisode(position = 0): VideoEpisodeDraft {
-  return {
-    title: '',
-    videoAssetId: '',
-    posterAssetId: '',
-    preview: position === 0,
-    subtitles: []
-  }
-}
-
-export function createMusicTrack(position = 0): MusicTrackDraft {
-  return {
-    title: '',
-    artist: '',
-    discNumber: 1,
-    trackNumber: position + 1,
-    audioAssetId: '',
-    coverAssetId: '',
-    lyrics: []
-  }
-}
-
-function pushRequired(issues: ContentDraftValidationIssue[], path: string, value: string) {
-  if (!value.trim()) issues.push({ path, code: 'required' })
-}
-
-function pushLength(issues: ContentDraftValidationIssue[], path: string, value: string, max: number) {
-  if (value.trim().length > max) issues.push({ path, code: 'too_long' })
-}
-
-function pushId(issues: ContentDraftValidationIssue[], path: string, value: string, required: boolean) {
-  const normalized = value.trim()
-  if (!normalized) {
-    if (required) issues.push({ path, code: 'required' })
-    return
-  }
-  if (!POSITIVE_ID.test(normalized)) issues.push({ path, code: 'invalid' })
 }
 
 function validateCommon(draft: ContentDraft, issues: ContentDraftValidationIssue[]) {
@@ -221,65 +183,21 @@ function validateCommon(draft: ContentDraft, issues: ContentDraftValidationIssue
   draft.tags.forEach((tag, index) => pushLength(issues, `tags.${index}`, tag, 60))
 }
 
-export function validateContentDraft(draft: ContentDraft, mode: 'draft' | 'submit' = 'draft'): ContentDraftValidationResult {
+export function validateContentDraft(
+  draft: ContentDraft,
+  mode: ContentDraftValidationMode = 'draft',
+  context: ContentDraftValidationContext = {}
+): ContentDraftValidationResult {
   const issues: ContentDraftValidationIssue[] = []
   validateCommon(draft, issues)
-
-  if (draft.type === 'VIDEO') {
-    if (draft.video.episodes.length > 100) issues.push({ path: 'video.episodes', code: 'too_many' })
-    if (mode === 'submit' && draft.video.episodes.length === 0) issues.push({ path: 'video.episodes', code: 'required' })
-    draft.video.episodes.forEach((episode, index) => {
-      const path = `video.episodes.${index}`
-      pushRequired(issues, `${path}.title`, episode.title)
-      pushLength(issues, `${path}.title`, episode.title, 200)
-      pushId(issues, `${path}.videoAssetId`, episode.videoAssetId, true)
-      pushId(issues, `${path}.posterAssetId`, episode.posterAssetId, false)
-      if (episode.episodeId) pushId(issues, `${path}.episodeId`, episode.episodeId, true)
-      if (episode.subtitles.length > 50) issues.push({ path: `${path}.subtitles`, code: 'too_many' })
-      episode.subtitles.forEach((subtitle, subtitleIndex) => {
-        const subtitlePath = `${path}.subtitles.${subtitleIndex}`
-        pushId(issues, `${subtitlePath}.assetId`, subtitle.assetId, true)
-        if (!LANGUAGE_TAG.test(subtitle.languageTag.trim())) issues.push({ path: `${subtitlePath}.languageTag`, code: 'invalid' })
-        pushLength(issues, `${subtitlePath}.label`, subtitle.label, 100)
-      })
-    })
-  } else {
-    pushLength(issues, 'music.albumTitle', draft.music.albumTitle, 200)
-    pushLength(issues, 'music.albumArtist', draft.music.albumArtist, 200)
-    if (draft.music.releaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(draft.music.releaseDate)) issues.push({ path: 'music.releaseDate', code: 'invalid' })
-    if (draft.music.tracks.length > 200) issues.push({ path: 'music.tracks', code: 'too_many' })
-    if (mode === 'submit' && draft.music.tracks.length === 0) issues.push({ path: 'music.tracks', code: 'required' })
-    const discTracks = new Set<string>()
-    draft.music.tracks.forEach((track, index) => {
-      const path = `music.tracks.${index}`
-      pushRequired(issues, `${path}.title`, track.title)
-      pushLength(issues, `${path}.title`, track.title, 200)
-      pushLength(issues, `${path}.artist`, track.artist, 200)
-      pushId(issues, `${path}.audioAssetId`, track.audioAssetId, true)
-      pushId(issues, `${path}.coverAssetId`, track.coverAssetId, false)
-      if (track.trackId) pushId(issues, `${path}.trackId`, track.trackId, true)
-      if (!Number.isInteger(track.discNumber) || track.discNumber < 1 || track.discNumber > 1000) issues.push({ path: `${path}.discNumber`, code: 'invalid' })
-      if (!Number.isInteger(track.trackNumber) || track.trackNumber < 1 || track.trackNumber > 1000) issues.push({ path: `${path}.trackNumber`, code: 'invalid' })
-      const discTrack = `${track.discNumber}:${track.trackNumber}`
-      if (discTracks.has(discTrack)) issues.push({ path: `${path}.trackNumber`, code: 'duplicate' })
-      discTracks.add(discTrack)
-      if (track.lyrics.length > 20) issues.push({ path: `${path}.lyrics`, code: 'too_many' })
-      track.lyrics.forEach((lyrics, lyricsIndex) => {
-        const lyricsPath = `${path}.lyrics.${lyricsIndex}`
-        if (!LANGUAGE_TAG.test(lyrics.languageTag.trim())) issues.push({ path: `${lyricsPath}.languageTag`, code: 'invalid' })
-        if (!lyrics.contentText.trim() && !lyrics.sourceAssetId.trim()) issues.push({ path: lyricsPath, code: 'required' })
-        pushLength(issues, `${lyricsPath}.contentText`, lyrics.contentText, 200_000)
-        pushId(issues, `${lyricsPath}.sourceAssetId`, lyrics.sourceAssetId, false)
-      })
-    })
+  switch (draft.type) {
+    case 'VIDEO': validateVideoContent(draft.video, mode, issues); break
+    case 'MUSIC': validateMusicContent(draft.music, mode, issues); break
+    case 'GALLERY': validateGalleryContent(draft.gallery, draft.bodyHtml, mode, issues); break
+    case 'GAME': validateGameContent(draft.game, mode, issues, context); break
+    case 'LITERATURE': validateLiteratureContent(draft.literature, mode, issues); break
   }
-
   return { valid: issues.length === 0, issues }
-}
-
-function optionalId(value: string): string | undefined {
-  const normalized = value.trim()
-  return normalized || undefined
 }
 
 export function normalizeDraftTags(tags: string[]): string[] {
@@ -293,6 +211,7 @@ export function normalizeDraftTags(tags: string[]): string[] {
 }
 
 export function serializeContentDraft(draft: ContentDraft, status: ContentWriteStatus): ContentArticleWriteRequest {
+  const coverAssetId = draft.coverAssetId.trim()
   const common = {
     type: draft.type,
     status,
@@ -301,65 +220,34 @@ export function serializeContentDraft(draft: ContentDraft, status: ContentWriteS
     title: draft.title.trim(),
     summary: draft.summary.trim(),
     bodyHtml: draft.bodyHtml,
-    ...(optionalId(draft.coverAssetId) ? { coverAssetId: optionalId(draft.coverAssetId) } : {}),
+    ...(coverAssetId ? { coverAssetId } : {}),
     tags: normalizeDraftTags(draft.tags),
     taxonomyTermIds: [...new Set((draft.taxonomyTermIds ?? []).filter(id => id && id.trim()))]
   }
-
-  if (draft.type === 'VIDEO') {
-    return {
-      ...common,
-      type: 'VIDEO',
-      video: {
-        episodes: draft.video.episodes.map((episode, position) => ({
-          ...(episode.episodeId ? { episodeId: episode.episodeId.trim() } : {}),
-          title: episode.title.trim(),
-          position,
-          videoAssetId: episode.videoAssetId.trim(),
-          ...(optionalId(episode.posterAssetId) ? { posterAssetId: optionalId(episode.posterAssetId) } : {}),
-          preview: episode.preview,
-          subtitles: episode.subtitles.map((subtitle, subtitlePosition) => ({
-            assetId: subtitle.assetId.trim(),
-            languageTag: subtitle.languageTag.trim(),
-            label: subtitle.label.trim(),
-            format: subtitle.format,
-            defaultSubtitle: subtitle.defaultSubtitle,
-            position: subtitlePosition
-          }))
-        }))
-      }
-    }
-  }
-
-  return {
-    ...common,
-    type: 'MUSIC',
-    music: {
-      albumTitle: draft.music.albumTitle.trim(),
-      albumArtist: draft.music.albumArtist.trim(),
-      ...(draft.music.releaseDate ? { releaseDate: draft.music.releaseDate } : {}),
-      tracks: draft.music.tracks.map((track, position) => ({
-        ...(track.trackId ? { trackId: track.trackId.trim() } : {}),
-        title: track.title.trim(),
-        artist: track.artist.trim(),
-        discNumber: track.discNumber,
-        trackNumber: track.trackNumber,
-        position,
-        audioAssetId: track.audioAssetId.trim(),
-        ...(optionalId(track.coverAssetId) ? { coverAssetId: optionalId(track.coverAssetId) } : {}),
-        lyrics: track.lyrics.map(lyrics => ({
-          languageTag: lyrics.languageTag.trim(),
-          format: lyrics.format,
-          contentText: lyrics.contentText,
-          ...(optionalId(lyrics.sourceAssetId) ? { sourceAssetId: optionalId(lyrics.sourceAssetId) } : {}),
-          offsetMs: lyrics.offsetMs,
-          defaultLyrics: lyrics.defaultLyrics
-        }))
-      }))
-    }
+  switch (draft.type) {
+    case 'VIDEO': return { ...common, video: serializeVideoContent(draft.video) }
+    case 'MUSIC': return { ...common, music: serializeMusicContent(draft.music) }
+    case 'GALLERY': return { ...common, gallery: serializeGalleryContent(draft.gallery) }
+    case 'GAME': return { ...common, game: serializeGameContent(draft.game) }
+    case 'LITERATURE': return { ...common, literature: serializeLiteratureContent(draft.literature) }
   }
 }
 
 export function cloneContentDraft<T extends ContentDraft>(draft: T): T {
   return JSON.parse(JSON.stringify(draft)) as T
+}
+
+/** 判断有没有未保存改动时比较的样子：审核反馈是只读的，小说没改过的已加载正文与没加载一样 */
+export function snapshotContentDraft(draft: ContentDraft): string {
+  const editable = draft.type === 'LITERATURE' ? { ...draft, literature: literatureSnapshot(draft.literature) } : draft
+  return JSON.stringify({ ...editable, review: undefined })
+}
+
+/**
+ * 保存后从服务端取回的草稿接上本地才有的状态（小说已打开的正文、章节的本地标识），
+ * 其余品类的草稿完全由服务端的为准。
+ */
+export function carryOverLocalDraftState(latest: ContentDraft, saved: ContentDraft): ContentDraft {
+  if (latest.type !== 'LITERATURE' || saved.type !== 'LITERATURE') return latest
+  return { ...latest, literature: carryOverLiteratureState(latest.literature, saved.literature) }
 }

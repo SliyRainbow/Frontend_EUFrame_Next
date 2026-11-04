@@ -1,11 +1,11 @@
 import { flushPromises } from '@vue/test-utils'
 import { resetNuxtImportMocks, useI18n } from '#imports'
-import type { ContentTaxonomyCatalog } from '../../app/services/content/taxonomy'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
 // vitest 会把下面的 vi.mock 提升到所有 import 之上，故顶部静态导入即可拿到桩件。
 import { useContentTaxonomyNav } from '../../app/composables/content/useContentTaxonomyNav'
 
 const fetchMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
-vi.mock('../../app/services/content/taxonomy', () => ({ fetchContentTaxonomy: fetchMock }))
+vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: fetchMock }))
 
 function catalog(): ContentTaxonomyCatalog {
   return {

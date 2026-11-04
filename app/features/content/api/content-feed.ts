@@ -1,4 +1,4 @@
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import type {
   ApiResult,
   ContentFeedPreview,
@@ -43,7 +43,8 @@ function imageDimension(value: number | null | undefined): number | null {
   return Number.isInteger(dimension) && dimension > 0 ? dimension : null
 }
 
-function mapItem(item: ApiFeedItem): ContentFeedItem {
+/** 卡片投影的唯一入口：频道 feed 与关注动态共用同一份后端契约，映射也只该有一份。 */
+export function mapContentFeedItem(item: ApiFeedItem): ContentFeedItem {
   return {
     id: String(item.id),
     authorId: item.author?.id == null ? String(item.authorId) : String(item.author.id),
@@ -75,7 +76,8 @@ export async function fetchContentFeed(
     sort: params.sort,
     cursor: params.cursor,
     size: params.size,
-    category: params.category
+    category: params.category,
+    seed: params.seed
   }).filter(([, value]) => value !== undefined))
   const options: ContentFeedFetchOptions = params.apiBase
     ? { baseURL: params.apiBase, query }
@@ -84,7 +86,7 @@ export async function fetchContentFeed(
   const result = await fetcher('/api/content/feed', options)
   if (result.code !== 200) throw new Error(result.message || '内容列表加载失败')
   return {
-    items: (result.data?.items ?? []).map(mapItem),
+    items: (result.data?.items ?? []).map(mapContentFeedItem),
     nextCursor: result.data?.nextCursor ?? null,
     hasMore: Boolean(result.data?.hasMore),
     size: result.data?.size ?? params.size ?? 20

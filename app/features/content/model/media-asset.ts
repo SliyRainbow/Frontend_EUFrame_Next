@@ -1,4 +1,4 @@
-export type MediaAssetKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'SUBTITLE' | 'LYRICS' | 'ARCHIVE' | 'DOCUMENT'
+export type MediaAssetKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'SUBTITLE' | 'LYRICS' | 'ARCHIVE' | 'DOCUMENT' | 'OTHER'
 
 export type MediaAssetStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
 
@@ -26,12 +26,13 @@ export interface MediaAssetAccess {
   expiresAt: string
 }
 
-export type MediaAssetFieldKind = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics'
+export type MediaAssetFieldKind = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive'
 
 export const MEDIA_ASSET_KIND_BY_FIELD: Record<MediaAssetFieldKind, MediaAssetKind> = {
   image: 'IMAGE',
   video: 'VIDEO',
   audio: 'AUDIO',
   subtitle: 'SUBTITLE',
-  lyrics: 'LYRICS'
+  lyrics: 'LYRICS',
+  archive: 'ARCHIVE'
 }

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
 vi.mock('#imports', async (importOriginal) => ({
@@ -31,6 +33,19 @@ describe('UIcon local collections', () => {
     expect(resolveLocalIconName('i-mdi-account-multiple')).toBe('mdi:account-multiple')
     expect(resolveLocalIconName('i-lucide-house-outline')).toBe('mdi:home-outline')
     expect(resolveLocalIconName('i-lucide-video-filled')).toBe('mdi:video')
+  })
+
+  it('bundles every icon the app names literally, so none falls back to the question mark', () => {
+    // MDI 只打包用到的子集（app/utils/mdi-icons.ts）；新用一个没收进去的名字会静默显示成问号
+    const files = readdirSync(resolve(process.cwd(), 'app'), { recursive: true, encoding: 'utf8' })
+      .filter(file => /\.(vue|ts)$/.test(file) && !file.endsWith('mdi-icons.ts'))
+    const names = new Set(files.flatMap(file =>
+      [...readFileSync(resolve(process.cwd(), 'app', file), 'utf8').matchAll(/\bi-(?:lucide|mdi)-[a-z0-9]+(?:-[a-z0-9]+)*/g)].map(match => match[0])))
+
+    const unresolved = [...names].filter(name => name !== 'i-lucide-circle-help' && resolveLocalIconName(name) === 'lucide:circle-help')
+
+    expect(names.size).toBeGreaterThan(100)
+    expect(unresolved).toEqual([])
   })
 
   it('renders real local SVG markup without making a network request', async () => {

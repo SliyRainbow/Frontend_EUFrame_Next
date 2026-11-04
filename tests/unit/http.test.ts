@@ -3,6 +3,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, registerHttpErrorHook, registerRequestReplayer, unwrap, type ApiResult } from '../../app/services/http'
+import { createRefreshCoordinator } from '../../app/services/auth/refresh-coordinator'
+
+/** 钩子在下一个宏任务才收到通知：排在它后面的定时器回来时，该通知的都通知完了 */
+const flushErrorHooks = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 describe('unwrap', () => {
   it('returns data when result.code is 200', async () => {
@@ -72,6 +76,7 @@ describe('registerHttpErrorHook', () => {
     register(hook)
 
     await unwrap(Promise.resolve({ code: 401, data: null }), 'fail').catch(() => undefined)
+    await flushErrorHooks()
 
     expect(hook).toHaveBeenCalledTimes(1)
     expect(hook.mock.calls[0]?.[0]).toBeInstanceOf(ApiError)
@@ -84,6 +89,7 @@ describe('registerHttpErrorHook', () => {
 
     const fetchError = Object.assign(new Error('boom'), { statusCode: 502 })
     await unwrap(Promise.reject(fetchError) as Promise<ApiResult<unknown>>, 'fail').catch(() => undefined)
+    await flushErrorHooks()
 
     expect(hook).toHaveBeenCalledTimes(1)
     expect((hook.mock.calls[0]?.[0] as ApiError).code).toBe(502)
@@ -93,6 +99,7 @@ describe('registerHttpErrorHook', () => {
     const hook = vi.fn()
     register(hook)
     await unwrap(Promise.resolve({ code: 200, data: 1 }), 'fail')
+    await flushErrorHooks()
     expect(hook).not.toHaveBeenCalled()
   })
 
@@ -102,6 +109,7 @@ describe('registerHttpErrorHook', () => {
     register(goodHook)
 
     await unwrap(Promise.resolve({ code: 403, data: null }), 'fail').catch(() => undefined)
+    await flushErrorHooks()
     expect(goodHook).toHaveBeenCalledTimes(1)
   })
 
@@ -111,16 +119,46 @@ describe('registerHttpErrorHook', () => {
     off()
 
     await unwrap(Promise.resolve({ code: 401, data: null }), 'fail').catch(() => undefined)
+    await flushErrorHooks()
     expect(hook).not.toHaveBeenCalled()
   })
 
-  it('still throws to caller after notifying hooks', async () => {
+  it('hands the error to the caller first and notifies hooks afterwards', async () => {
     const hook = vi.fn()
     register(hook)
 
     const promise = unwrap(Promise.resolve({ code: 401, data: null }), 'fail')
     await expect(promise).rejects.toBeInstanceOf(ApiError)
+    expect(hook).not.toHaveBeenCalled()
+
+    await flushErrorHooks()
     expect(hook).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a caller several async layers up mark the error silent before hooks read it', async () => {
+    const seen: boolean[] = []
+    register(error => seen.push(error.silent))
+    // 页面 → composable → service → unwrap：每一层 async 都让拒绝晚几个微任务才到调用方
+    const service = async () => unwrap(() => Promise.resolve({ code: 400, data: null }), 'fail')
+    const composable = async () => { await service() }
+
+    await composable().catch((error) => { if (error instanceof ApiError) error.silent = true })
+    await flushErrorHooks()
+
+    expect(seen).toEqual([true])
+  })
+
+  it('a request declared silent fails silently yet still reaches the hooks', async () => {
+    const seen: Array<{ code: number, silent: boolean }> = []
+    register(error => seen.push({ code: error.code, silent: error.silent }))
+
+    // 调用方什么都没补标：声明在发请求的地方
+    await unwrap(() => Promise.resolve({ code: 401, data: null }), 'fail', { silent: true }).catch(() => undefined)
+    await unwrap(Promise.resolve({ code: 503, data: null }), 'fail', { silent: true }).catch(() => undefined)
+    await flushErrorHooks()
+
+    // 照样通知：会话失效时全局钩子还要清掉本地登录态，只是不弹提示
+    expect(seen).toEqual([{ code: 401, silent: true }, { code: 503, silent: true }])
   })
 })
 
@@ -144,7 +182,9 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
   })
 
   it('replays through the registered replayer when the first call returns 40101', async () => {
-    const off = registerRequestReplayer(async <T>(request: () => Promise<T>) => request())
+    const coordinator = createRefreshCoordinator({}, { refresh: async () => 'refreshed', onSessionInvalid: vi.fn() })
+    cleanups.push(() => coordinator.close())
+    const off = registerRequestReplayer(coordinator.withRefresh)
     cleanups.push(off)
 
     let calls = 0
@@ -160,7 +200,9 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
   })
 
   it('does not notify error hooks when 40101 is recovered by a successful replay', async () => {
-    const off = registerRequestReplayer(async <T>(request: () => Promise<T>) => request())
+    const coordinator = createRefreshCoordinator({}, { refresh: async () => 'refreshed', onSessionInvalid: vi.fn() })
+    cleanups.push(() => coordinator.close())
+    const off = registerRequestReplayer(coordinator.withRefresh)
     cleanups.push(off)
     const hook = vi.fn()
     const offHook = registerHttpErrorHook(hook)
@@ -172,7 +214,24 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
       : Promise.resolve({ code: 200, message: 'ok', data: 'ok' })
 
     await expect(unwrap(factory, 'fallback')).resolves.toBe('ok')
+    await flushErrorHooks()
     expect(hook).not.toHaveBeenCalled()
+  })
+
+  it('keeps a silent request silent when the refresh itself is what failed', async () => {
+    const coordinator = createRefreshCoordinator({}, {
+      refresh: async () => { throw new ApiError(503, '服务暂不可用') }, onSessionInvalid: vi.fn()
+    })
+    cleanups.push(() => coordinator.close())
+    cleanups.push(registerRequestReplayer(coordinator.withRefresh))
+    const seen: Array<{ code: number, silent: boolean }> = []
+    cleanups.push(registerHttpErrorHook(error => seen.push({ code: error.code, silent: error.silent })))
+
+    const factory = () => Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
+    await expect(unwrap(factory, 'fallback', { silent: true })).rejects.toMatchObject({ code: 503 })
+    await flushErrorHooks()
+
+    expect(seen).toEqual([{ code: 503, silent: true }])
   })
 
   it('surfaces 40101 without replay when no replayer is registered', async () => {

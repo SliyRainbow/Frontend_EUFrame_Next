@@ -1,0 +1,423 @@
+/**
+ * 结算弹窗的流程状态。
+ *
+ * 钉住：支付方式要等余额取到才定默认（不先选余额再跳走）；换规格数量回到 1、数量受库存约束；
+ * 每一单都要收货地址（购物车结算也一样）、没有地址就拦；幂等键按提交内容分配（同样内容重试同一个键、
+ * 内容变了换新键、重开清零）；提交后按付法逐单支付——恰好一张现金单直接跳易支付，多张就去订单中心；
+ * 支付失败的单不回滚，提示后照样带去订单页；后端说其实已付清的单不算没付；
+ * 钱数只取后端报价（报价没到不给合计、不能提交；改数量防抖后再报，只认最后一次；报价失败写出原因可重试）；
+ * 下单带上确认过的每单合计，后端说价格变了就重新报价、请买家再确认。
+ */
+import { flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
+import { resetNuxtImportMocks } from '#imports'
+import { useCheckout, type CheckoutSource } from '../../app/composables/commerce/useCheckout'
+import { ApiError } from '../../app/services/http'
+import type { CartItem } from '../../app/features/commerce/model/cart'
+import type { Order, OrderLine } from '../../app/features/commerce/model/order'
+import type { ShippingAddress } from '../../app/features/commerce/model/shipping-address'
+import type { StorefrontProduct } from '../../app/features/commerce/model/storefront'
+import type { OrderQuote } from '../../app/features/commerce/model/checkout'
+import type { QuoteInput } from '../../app/features/commerce/api/order'
+import { quoteForGroup, quotesForGroups } from '../fixtures/checkout-quotes'
+
+const profileState = vi.hoisted(() => ({
+  profile: { value: null as { balance?: string; points?: number } | null },
+  refresh: vi.fn()
+}))
+vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
+  useCurrentUserProfile: () => profileState
+}))
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
+  return {
+    id: '100', categoryId: null, title: '手办', subtitle: null, description: null,
+    coverUrl: null, imageUrls: [], attributes: [], originalAmount: null, skuCount: 3, listedAt: null,
+    merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: null, soldOut: false,
+    flashSale: null,
+    skus: [
+      { id: 's1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '30.00', pricePoints: null,
+        originalAmount: null, stockQuantity: 3, position: 0, active: true, acceptsMoney: true, acceptsPoints: false },
+      { id: 's2', skuCode: null, displayName: '限定', imageUrl: null, priceAmount: '45.00', pricePoints: null,
+        originalAmount: null, stockQuantity: null, position: 1, active: true, acceptsMoney: true, acceptsPoints: false },
+      { id: 's3', skuCode: null, displayName: '售罄款', imageUrl: null, priceAmount: '50.00', pricePoints: null,
+        originalAmount: null, stockQuantity: 0, position: 2, active: true, acceptsMoney: true, acceptsPoints: false }
+    ],
+    ...overrides
+  }
+}
+
+function address(id: string, defaultAddress = false): ShippingAddress {
+  return {
+    id, receiverName: '阿绫', receiverPhone: '13800000000', province: '浙江省', city: '杭州市',
+    district: '西湖区', detail: `文三路 ${id} 号`, postalCode: null, defaultAddress
+  }
+}
+
+function orderLine(overrides: Partial<OrderLine> = {}): OrderLine {
+  return {
+    id: '1001', productId: '100', skuId: 's1', productTitle: '手办', skuName: '默认', unitPriceAmount: '30.00',
+    unitPricePoints: null, quantity: 1, lineTotalAmount: '30.00', lineTotalPoints: 0, ...overrides
+  }
+}
+
+function order(id: string, lines: OrderLine[] = [orderLine()]): Order {
+  return {
+    id, orderNo: `EU${id}`, buyerUserId: '7', merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, status: 'PENDING_PAYMENT',
+    paymentMethod: null, totalAmount: '30.00', totalPoints: 0, shippingAmount: '0', shippingPoints: 0, discountAmount: '0', paidAt: null, cancelledAt: null, cancelReason: null,
+    createdAt: '2026-09-24T08:00:00Z', lines, shipment: null
+  }
+}
+
+function cartItem(overrides: Partial<CartItem> = {}): CartItem {
+  return {
+    itemId: '11', skuId: '21', productId: '31', productTitle: '立牌', coverUrl: null, skuName: '标准款',
+    priceAmount: '39.90', pricePoints: null, quantity: 1, merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null,
+    available: true, unavailableReason: null, ...overrides
+  }
+}
+
+function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
+  // 后端按行定价：替身照弹窗此刻的分组报价（不收运费、不减），用例需要运费满减时自己换
+  let state: ReturnType<typeof useCheckout> | null = null
+  const deps = {
+    checkout: vi.fn(async () => [order('9001')]),
+    quote: vi.fn(async (): Promise<OrderQuote[]> => quotesForGroups(state!.groups.value)),
+    pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: null as string | null })),
+    loadAddresses: vi.fn(async () => [address('a1'), address('a2', true)]),
+    navigate: vi.fn(),
+    redirect: vi.fn(),
+    ...overrides
+  }
+  state = useCheckout(deps)
+  return { checkout: state, deps }
+}
+
+const DIRECT: CheckoutSource = { kind: 'direct', product: product(), skuId: 's1', quantity: 2 }
+
+describe('useCheckout', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    profileState.profile = ref({ balance: '100.00', points: 0 })
+    profileState.refresh.mockReset().mockResolvedValue(null)
+    for (const spy of Object.values(feedback)) spy.mockClear()
+  })
+
+  it('waits for the wallet before choosing a default payment method', async () => {
+    let settle!: () => void
+    profileState.refresh.mockReturnValue(new Promise<void>((resolve) => { settle = resolve }))
+    const { checkout } = setup()
+
+    checkout.open(DIRECT)
+    await flushPromises()
+    expect(checkout.payMethod.value).toBeNull()
+    expect(checkout.canSubmit.value).toBe(false)
+
+    settle()
+    await flushPromises()
+    // 余额 100 够付 30×2：默认用余额
+    expect(checkout.payMethod.value).toBe('BALANCE')
+    expect(checkout.quote.value).toEqual({ amount: '60.00', points: 0 })
+    expect(checkout.canSubmit.value).toBe(true)
+  })
+
+  it('falls back to online payment when the balance is short, and follows quantity changes', async () => {
+    profileState.profile = ref({ balance: '50.00', points: 0 })
+    const { checkout } = setup()
+    checkout.open({ ...DIRECT, quantity: 1 })
+    await flushPromises()
+    expect(checkout.payMethod.value).toBe('BALANCE')
+
+    // 数量加到 2（60 元）后余额不够了：新报价一到，已选的方式失效，退回下一个可用的
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      checkout.setQuantity(2)
+      await flushPromises()
+      expect(checkout.quoteFresh.value).toBe(false)
+      expect(checkout.canSubmit.value).toBe(false)
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      expect(checkout.payMethod.value).toBe('CASH')
+      expect(checkout.quote.value).toEqual({ amount: '60.00', points: 0 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('resets the quantity on a variant change, keeps it within stock and ignores sold-out variants', async () => {
+    const { checkout } = setup()
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    checkout.setQuantity(7)
+    expect(checkout.quantity.value).toBe(3)
+    checkout.setQuantity(0)
+    expect(checkout.quantity.value).toBe(1)
+    checkout.selectSku('s2')
+    expect(checkout.quantity.value).toBe(1)
+    checkout.setQuantity(200)
+    expect(checkout.quantity.value).toBe(99)
+    checkout.selectSku('s3')
+    expect(checkout.skuId.value).toBe('s2')
+  })
+
+  it('preselects the default address and blocks any checkout without one, carts included', async () => {
+    const { checkout } = setup()
+    checkout.open(DIRECT)
+    await flushPromises()
+    expect(checkout.selectedAddressId.value).toBe('a2')
+
+    const empty = setup({ loadAddresses: vi.fn(async () => []) }).checkout
+    empty.open(DIRECT)
+    await flushPromises()
+    expect(empty.blockers.value).toEqual([{ kind: 'address' }])
+    expect(empty.canSubmit.value).toBe(false)
+
+    // 商户只卖实物：购物车来的单同样要送货，不存在「不问地址」的结算
+    empty.open({ kind: 'cart', items: [cartItem()] })
+    await flushPromises()
+    expect(empty.blockers.value).toEqual([{ kind: 'address' }])
+  })
+
+  it('blocks a shop whose items mix cash-only and points-only prices', async () => {
+    const { checkout } = setup()
+    checkout.open({ kind: 'cart', items: [cartItem(), cartItem({ itemId: '12', skuId: '22', priceAmount: null, pricePoints: 100 })] })
+    await flushPromises()
+
+    expect(checkout.blockers.value).toEqual([{ kind: 'unpayable', merchantName: '周边小铺' }])
+    expect(checkout.canSubmit.value).toBe(false)
+  })
+
+  it('submits the selection with the address, pays with the balance and opens the new order', async () => {
+    const { checkout, deps } = setup()
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    await checkout.submit()
+
+    expect(deps.checkout).toHaveBeenCalledWith({
+      items: [{ skuId: 's1', quantity: 2 }], addressId: 'a2', idempotencyKey: expect.any(String),
+      // 买家确认过的金额：后端下单时重新定价，对不上就拒单
+      confirmedTotals: [{ merchantId: '41', totalAmount: '60.00', totalPoints: 0 }]
+    })
+    expect(deps.pay).toHaveBeenCalledWith('9001', 'BALANCE')
+    expect(feedback.success).toHaveBeenCalledWith('支付成功')
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders/9001')
+  })
+
+  it('goes straight to the gateway for exactly one cash order', async () => {
+    const { checkout, deps } = setup({
+      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: 'https://pay.example.com/submit?x=1' }))
+    })
+    checkout.open(DIRECT)
+    await flushPromises()
+    checkout.choosePayMethod('CASH')
+
+    await checkout.submit()
+
+    expect(deps.redirect).toHaveBeenCalledWith('https://pay.example.com/submit?x=1')
+    expect(deps.navigate).not.toHaveBeenCalled()
+  })
+
+  it('sends a multi-shop cash checkout to the order centre and pays points-only orders with points', async () => {
+    const pointsOrder = order('9002', [orderLine({ unitPriceAmount: null, unitPricePoints: 100, lineTotalAmount: '0.00', lineTotalPoints: 100 })])
+    profileState.profile = ref({ balance: '0.00', points: 500 })
+    const { checkout, deps } = setup({
+      checkout: vi.fn(async () => [order('9001'), order('9003'), pointsOrder]),
+      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: `https://pay.example.com/${orderId}` }))
+    })
+    checkout.open({ kind: 'cart', items: [
+      cartItem(),
+      cartItem({ itemId: '12', merchantId: '42', merchantName: '另一家' }),
+      cartItem({ itemId: '13', merchantId: '43', merchantName: '积分铺', priceAmount: null, pricePoints: 100 })
+    ] })
+    await flushPromises()
+    expect(checkout.payMethod.value).toBe('CASH')
+
+    await checkout.submit()
+
+    expect(deps.pay).toHaveBeenCalledWith('9001', 'CASH')
+    expect(deps.pay).toHaveBeenCalledWith('9003', 'CASH')
+    expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS')
+    expect(deps.checkout).toHaveBeenCalledWith(expect.objectContaining({ cartItemIds: ['11', '12', '13'], addressId: 'a2' }))
+    // 一个浏览器跳不了两个网关：去订单中心逐单付
+    expect(deps.redirect).not.toHaveBeenCalled()
+    expect(feedback.success).toHaveBeenCalledWith('下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付')
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('reuses the idempotency key for a retry, changes it with the content and clears it on reopen', async () => {
+    const failing = vi.fn(async () => { throw new Error('库存不足') })
+    const { checkout } = setup({ checkout: failing })
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    await checkout.submit()
+    await checkout.submit()
+    const keyOf = (call: number) => (failing.mock.calls[call] as unknown as [{ idempotencyKey: string }])[0].idempotencyKey
+    // 同样的内容再提交：同一个键，后端回放而不是再建一单
+    expect(keyOf(1)).toBe(keyOf(0))
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      checkout.setQuantity(1)
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+    } finally {
+      vi.useRealTimers()
+    }
+    await checkout.submit()
+    expect(keyOf(2)).not.toBe(keyOf(0))
+
+    checkout.open(DIRECT)
+    await flushPromises()
+    await checkout.submit()
+    // 重新打开是一次新的结算：隔一会儿再买同一件东西不能拿回上次的订单
+    expect(keyOf(3)).not.toBe(keyOf(0))
+    expect(checkout.submitting.value).toBe(false)
+  })
+
+  it('keeps going when a payment fails, warns, and still opens the orders', async () => {
+    const { checkout, deps } = setup({ pay: vi.fn(async () => { throw new Error('余额不足') }) })
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    await checkout.submit()
+
+    expect(feedback.warning).toHaveBeenCalledWith('订单已提交，部分订单未能完成支付，可在订单中心继续支付')
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders/9001')
+  })
+
+  it('does not count an order the server finds already paid as unpaid', async () => {
+    // 重试回放了早先的单，买家其实已在那时打开的支付页付过：后端核实到后结清并回 409
+    const alreadyPaid = new ApiError(409, '订单已通过现金支付付清，请勿重复付款',
+      { code: 409, message: '订单已通过现金支付付清，请勿重复付款', messageKey: 'commerce.order.already_paid', data: null })
+    const { checkout, deps } = setup({ pay: vi.fn(async () => { throw alreadyPaid }) })
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    await checkout.submit()
+
+    expect(feedback.warning).not.toHaveBeenCalled()
+    expect(feedback.success).toHaveBeenCalledWith('支付成功')
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders/9001')
+  })
+
+  it('charges what the quote says, shipping and discount included, and gives no total before it arrives', async () => {
+    let answer!: (quotes: OrderQuote[]) => void
+    const { checkout } = setup({
+      quote: vi.fn(() => new Promise<OrderQuote[]>((resolve) => { answer = resolve }))
+    })
+    checkout.open(DIRECT)
+    await flushPromises()
+    // 钱包到了、报价没到：不给合计，付法列表还在加载，不能提交
+    expect(checkout.quote.value).toBeNull()
+    expect(checkout.payOptionsReady.value).toBe(false)
+    expect(checkout.canSubmit.value).toBe(false)
+    expect(checkout.blockers.value).toEqual([])
+
+    answer([quoteForGroup(checkout.groups.value[0]!, { shippingAmount: '8.00', discountAmount: '5.00' })])
+    await flushPromises()
+    // 60 − 5 + 8
+    expect(checkout.quote.value).toEqual({ amount: '63.00', points: 0 })
+    expect(checkout.payMethod.value).toBe('BALANCE')
+    expect(checkout.canSubmit.value).toBe(true)
+  })
+
+  it('shows each line at the quoted price when a flash sale started after the page loaded', async () => {
+    const { checkout } = setup({
+      quote: vi.fn(async () => [{
+        ...quoteForGroup(checkout.groups.value[0]!),
+        totalAmount: '48.00',
+        goodsAmount: '48.00',
+        lines: [{ skuId: 's1', unitAmount: '24.00', unitPoints: null, quantity: 2 }]
+      }])
+    })
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    expect(checkout.groups.value[0]!.lines[0]!.unitAmount).toBe('24.00')
+    expect(checkout.quote.value).toEqual({ amount: '48.00', points: 0 })
+  })
+
+  it('only trusts the answer to the latest quote request', async () => {
+    const answers: ((quotes: OrderQuote[]) => void)[] = []
+    const requests: QuoteInput[] = []
+    const { checkout } = setup({
+      quote: vi.fn((input: QuoteInput) => {
+        requests.push(input)
+        return new Promise<OrderQuote[]>((resolve) => { answers.push(resolve) })
+      })
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      checkout.open(DIRECT)
+      await flushPromises()
+      answers[0]!([quoteForGroup(checkout.groups.value[0]!)])
+      await flushPromises()
+      expect(checkout.quote.value).toEqual({ amount: '60.00', points: 0 })
+
+      // 连点三下数量：停手之后才报一次价
+      for (const value of [3, 1, 3]) {
+        checkout.setQuantity(value)
+        await flushPromises()
+      }
+      expect(requests).toHaveLength(1)
+      expect(checkout.quote.value).toBeNull()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(requests.map((input) => input.items?.[0]?.quantity)).toEqual([2, 3])
+
+      // 3 件的报价还没回来又改成 1 件：先发出的那份即使后回来，也不能当 1 件的合计
+      checkout.setQuantity(1)
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(300)
+      answers[2]!([quoteForGroup(checkout.groups.value[0]!)])
+      answers[1]!([{ ...quoteForGroup(checkout.groups.value[0]!), totalAmount: '90.00' }])
+      await flushPromises()
+      expect(checkout.quote.value).toEqual({ amount: '30.00', points: 0 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('writes out why a quote failed, keeps the toast quiet and lets the buyer retry', async () => {
+    const soldOut = new ApiError(409, '「手办」库存不足',
+      { code: 409, message: '「手办」库存不足', messageKey: 'commerce.order.stock_insufficient', data: null })
+    const quote = vi.fn<(input: QuoteInput, signal: AbortSignal) => Promise<OrderQuote[]>>()
+      .mockRejectedValueOnce(soldOut)
+    const { checkout } = setup({ quote })
+    quote.mockImplementation(async () => quotesForGroups(checkout.groups.value))
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    expect(checkout.blockers.value).toEqual([{ kind: 'quote', message: '「手办」库存不足' }])
+    expect(soldOut.silent).toBe(true)
+    expect(checkout.canSubmit.value).toBe(false)
+
+    checkout.retryQuote()
+    await flushPromises()
+    expect(checkout.blockers.value).toEqual([])
+    expect(checkout.canSubmit.value).toBe(true)
+  })
+
+  it('re-quotes and asks again when the price moved before the order was placed', async () => {
+    const moved = new ApiError(409, '价格有变动，请确认新的金额后再提交',
+      { code: 409, message: '价格有变动，请确认新的金额后再提交', messageKey: 'commerce.order.price_changed', data: null })
+    const { checkout, deps } = setup({ checkout: vi.fn(async () => { throw moved }) })
+    checkout.open(DIRECT)
+    await flushPromises()
+    expect(deps.quote).toHaveBeenCalledTimes(1)
+
+    await checkout.submit()
+
+    expect(moved.silent).toBe(true)
+    expect(feedback.warning).toHaveBeenCalledWith('价格有变动，已按最新价格重新计算，请确认后再提交')
+    expect(deps.pay).not.toHaveBeenCalled()
+    expect(deps.quote).toHaveBeenCalledTimes(2)
+    await flushPromises()
+    expect(checkout.canSubmit.value).toBe(true)
+  })
+})

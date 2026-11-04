@@ -71,7 +71,7 @@ export async function fetchAdminReports(
 ): Promise<SpringPage<AdminReportItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    fetcher<SpringPage<ApiReportItem>>('/api/admin/reports', buildOptions({
+    () => fetcher<SpringPage<ApiReportItem>>('/api/admin/reports', buildOptions({
       apiBase: options.apiBase,
       query: {
         status: request.status,
@@ -80,7 +80,7 @@ export async function fetchAdminReports(
         size: request.size
       }
     })),
-    '举报列表加载失败'
+    'api.admin.fetchAdminReports'
   )
   return { ...page, content: page.content.map(mapItem) }
 }
@@ -90,8 +90,8 @@ export async function fetchAdminReportSummary(
 ): Promise<AdminReportSummary> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<AdminReportSummary>('/api/admin/reports/summary', buildOptions({ apiBase: options.apiBase })),
-    '举报概览加载失败'
+    () => fetcher<AdminReportSummary>('/api/admin/reports/summary', buildOptions({ apiBase: options.apiBase })),
+    'api.admin.fetchAdminReportSummary'
   )
 }
 
@@ -102,10 +102,10 @@ export async function handleAdminReport(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/reports/${encodeURIComponent(normalizeId(id, 'report id'))}/handle`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '举报处置失败'
+    'api.admin.handleAdminReport'
   )
 }

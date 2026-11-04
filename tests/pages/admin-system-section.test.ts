@@ -1,0 +1,118 @@
+/**
+ * 系统设置分组页（以邮件设置为例）。
+ *
+ * 钉住：有没保存的修改时测试邮件要等保存；密码这类只写不读的字段保存成功后清出输入框，
+ * 和重新打开页面时一样，保存完马上就能发测试邮件；「重置」也不会把刚存的明文翻回来。
+ */
+import { defineComponent } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import SettingsSectionPage from '../../app/pages/admin/system/[section].vue'
+
+const api = vi.hoisted(() => ({ fetchAllAdminSystemConfigs: vi.fn(), saveAdminSystemConfig: vi.fn() }))
+vi.mock('../../app/services/admin/system', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/services/admin/system')>()),
+  ...api
+}))
+
+vi.mock('../../app/composables/auth/useAuthSession', async () => {
+  const { ref } = await import('vue')
+  const session = { isAdministrator: ref(true) }
+  return { useAuthSession: () => session }
+})
+
+const site = vi.hoisted(() => ({ refresh: vi.fn(), broadcast: vi.fn() }))
+vi.mock('../../app/composables/system/useSiteSettings', async () => {
+  const { ref } = await import('vue')
+  return {
+    useSiteSettings: () => ({ refresh: site.refresh, loaded: ref(true), error: ref(null) }),
+    broadcastSiteSettingsChanged: site.broadcast
+  }
+})
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+// 页面 setup 里有顶层 await（无权访问时重定向），必须挂在 Suspense 下
+const Host = defineComponent({
+  components: { SettingsSectionPage },
+  template: '<Suspense><SettingsSectionPage /></Suspense>'
+})
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    MailTestPanel: {
+      props: ['dirty', 'defaultRecipient'],
+      template: '<div data-testid="mail-test-stub" :data-dirty="String(dirty)" />'
+    }
+  }
+}
+
+const savedMail = {
+  mailEnabled: true,
+  smtpHost: 'smtp.example.test',
+  smtpPort: 465,
+  smtpSecurity: 'SSL',
+  smtpAuth: true,
+  smtpUsername: 'support@example.test',
+  // 后端回读时密钥总是空串
+  smtpPassword: '',
+  fromAddress: 'support@example.test',
+  fromName: 'EYPA.Team',
+  subjectPrefix: '[EquestriaMemory]',
+  footerText: ''
+}
+
+async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
+  const field = wrapper.get(`[data-testid="${testid}"]`)
+  ;(field.element as HTMLInputElement).value = value
+  await field.trigger('input')
+}
+
+function fieldValue(wrapper: ReturnType<typeof mount>, testid: string) {
+  const element = wrapper.get(`[data-testid="${testid}"]`).element as HTMLElement & { value?: string }
+  // Vue 给已有 value 属性的自定义元素写属性，没有的写 attribute
+  return element.value ?? element.getAttribute('value')
+}
+
+describe('admin system settings section', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    for (const mock of [...Object.values(api), ...Object.values(site)]) mock.mockReset()
+    for (const spy of Object.values(feedback)) spy.mockClear()
+    setMockRoute({ params: { section: 'mail' }, path: '/admin/system/mail' })
+    api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'mail_config', configValue: { ...savedMail } }])
+    api.saveAdminSystemConfig.mockResolvedValue(undefined)
+    site.refresh.mockResolvedValue(undefined)
+  })
+
+  it('clears a saved password from the form so the test mail can be sent right away', async () => {
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    const dirty = () => wrapper.get('[data-testid="mail-test-stub"]').attributes('data-dirty')
+    expect(dirty()).toBe('false')
+
+    await typeInto(wrapper, 'field-smtpPassword', 'app-password')
+    // 测试邮件用的是已保存的设置：改了没存就先别测
+    expect(dirty()).toBe('true')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.saveAdminSystemConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        configKey: 'mail_config',
+        configValue: expect.objectContaining({ smtpPassword: 'app-password', smtpHost: 'smtp.example.test' })
+      }),
+      expect.anything())
+    expect(fieldValue(wrapper, 'field-smtpPassword')).toBe('')
+    expect(dirty()).toBe('false')
+
+    const reset = wrapper.findAll('md-outlined-button').find(button => button.text().includes('重置'))
+    await reset!.trigger('click')
+    expect(fieldValue(wrapper, 'field-smtpPassword')).toBe('')
+    expect(fieldValue(wrapper, 'field-smtpHost')).toBe('smtp.example.test')
+    expect(dirty()).toBe('false')
+  })
+})

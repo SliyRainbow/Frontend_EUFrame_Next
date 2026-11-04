@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from '#imports'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -241,7 +241,7 @@ onMounted(() => { void load() })
     </DataTable>
 
     <!-- 新建/编辑表单弹层 -->
-    <AdminDialog
+    <ModalDialog
       :open="editing !== null"
       data-testid="admin-forum-board-dialog"
       icon="i-lucide-layout-list"
@@ -360,7 +360,7 @@ onMounted(() => { void load() })
           {{ t('admin.forum.boards.form.save') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
 
     <AdminForumModeratorsDialog v-if="isAdministrator" :board="managingModerators" @close="managingModerators = null" />
   </div>

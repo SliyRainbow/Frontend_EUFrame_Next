@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
-import { adminSettingsCatalog } from '../../../config/admin-settings-catalog'
+import { adminSettingsFor } from '../../../config/admin-settings-catalog'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 
@@ -13,9 +13,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const { isAdministrator } = useAuthSession()
-const visibleEntries = computed(() => isAdministrator.value
-  ? adminSettingsCatalog
-  : adminSettingsCatalog.filter(entry => entry.id === 'announcement'))
+const visibleEntries = computed(() => adminSettingsFor(isAdministrator.value))
 useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
 </script>
 

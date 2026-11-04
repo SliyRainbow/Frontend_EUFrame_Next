@@ -40,6 +40,12 @@ export function validatePassword(value: string, t: Translator): string | null {
   return null
 }
 
+/** 邮件里的 6 位数字验证码 */
+export function validateVerificationCode(value: string, t: Translator): string | null {
+  if (!/^\d{6}$/.test(value.trim())) return t('auth.errors.codeFormat')
+  return null
+}
+
 export function validateNickname(value: string, t: Translator): string | null {
   if (!value || !value.trim()) return t('account.profile.errors.nicknameRequired')
   if (value.length > 30) return t('auth.errors.nicknameTooLong')
@@ -76,30 +82,5 @@ export function validateRegister(v: RegisterFormValues, t: Translator): string |
   const passwordErr = validatePassword(v.password, t)
   if (passwordErr) return passwordErr
   if (v.password !== v.confirmPassword) return t('auth.errors.passwordMismatch')
-  return null
-}
-
-/**
- * 文件上传校验：图片白名单 + 大小上限（默认 5MB）。
- * 上传到 useFileUpload / 头像 / 横幅时调用。
- */
-export interface FileValidationOptions {
-  maxBytes?: number
-  acceptTypes?: string[]
-}
-
-const DEFAULT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-const DEFAULT_MAX_BYTES = 5 * 1024 * 1024
-
-export function validateImageFile(file: Blob, t: Translator, opts: FileValidationOptions = {}): string | null {
-  const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES
-  const accept = opts.acceptTypes ?? DEFAULT_IMAGE_TYPES
-  // Blob 没有 name，但 type 字段是浏览器从扩展名 / mime sniff 出来的，足够前端拦截。
-  if (file.type && !accept.includes(file.type)) {
-    return t('auth.errors.uploadType')
-  }
-  if (file.size > maxBytes) {
-    return t('auth.errors.uploadSize', { max: Math.floor(maxBytes / (1024 * 1024)) })
-  }
   return null
 }

@@ -41,7 +41,6 @@ function makeSession(overrides: Partial<AuthSessionDTO> = {}): AuthSessionDTO {
 type StubControl = {
   loginWithPassword: Mock<(payload: LoginRequestDTO) => unknown>
   registerAccount: Mock<(payload: RegisterRequestDTO) => unknown>
-  requestPasswordReset: Mock<(payload: unknown) => unknown>
   fetchCurrentSession: Mock<() => unknown>
   logoutSession: Mock<() => unknown>
   fetchWebSocketTicket: Mock<() => unknown>
@@ -54,7 +53,6 @@ function getStubs(): StubControl {
 vi.mock('../../app/services/auth/auth-service', () => ({
   loginWithPassword: (payload: LoginRequestDTO) => getStubs().loginWithPassword(payload),
   registerAccount: (payload: RegisterRequestDTO) => getStubs().registerAccount(payload),
-  requestPasswordReset: (payload: unknown) => getStubs().requestPasswordReset(payload),
   fetchCurrentSession: () => getStubs().fetchCurrentSession(),
   logoutSession: () => getStubs().logoutSession(),
   fetchWebSocketTicket: () => getStubs().fetchWebSocketTicket()
@@ -64,7 +62,6 @@ beforeEach(() => {
   ;(globalThis as Record<symbol, unknown>)[stubKey] = {
     loginWithPassword: vi.fn(),
     registerAccount: vi.fn(),
-    requestPasswordReset: vi.fn(),
     fetchCurrentSession: vi.fn(),
     logoutSession: vi.fn().mockResolvedValue(undefined),
     fetchWebSocketTicket: vi.fn()
@@ -251,7 +248,7 @@ describe('useAuthSession', () => {
     const session = useAuthSession()
     session.currentUser.value = makeUser()
 
-    await expect(session.logout()).resolves.toBeUndefined()
+    await expect(session.logout()).resolves.toBe(false)
     expect(session.currentUser.value).toBeNull()
   })
 
@@ -260,18 +257,6 @@ describe('useAuthSession', () => {
     const session = useAuthSession()
     expect(() => session.hydrate()).not.toThrow()
     expect(session.isAuthenticated.value).toBe(false)
-  })
-
-  it('resetPassword is a passthrough that does not mutate session state', async () => {
-    getStubs().requestPasswordReset.mockResolvedValueOnce(undefined)
-
-    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
-    const session = useAuthSession()
-
-    await session.resetPassword({ email: 'lost@example.com' })
-
-    expect(getStubs().requestPasswordReset).toHaveBeenCalledWith({ email: 'lost@example.com' })
-    expect(session.currentUser.value).toBeNull()
   })
 
   it('logout fires registered hooks (used by other singletons to reset state)', async () => {
@@ -295,7 +280,7 @@ describe('useAuthSession', () => {
     registerLogoutHook(() => { throw new Error('boom') })
     registerLogoutHook(goodHook)
 
-    await expect(session.logout()).resolves.toBeUndefined()
+    await expect(session.logout()).resolves.toBe(true)
     expect(goodHook).toHaveBeenCalledTimes(1)
     expect(session.isAuthenticated.value).toBe(false)
   })

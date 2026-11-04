@@ -31,20 +31,3 @@ export interface SocialCardData {
   comments: number
   shares: number
 }
-
-export interface ProductCardData {
-  id: string
-  name: string
-  price: string
-  sold: number
-  ratio: '1:1'
-  thumbHue: number
-  badge?: 'new' | 'sale'
-}
-
-export interface MusicChartData {
-  id: string
-  name: string
-  coverHue: number
-  tracks: { title: string; artist: string }[]
-}

@@ -17,6 +17,8 @@
  *   - 下拉项标签：     字段内 options[].labelKey 显式给出
  */
 
+import { DEFAULT_LINK_HOSTS } from '../features/content/model/game'
+
 export type SettingsFieldType =
   | 'text'
   | 'textarea'
@@ -73,6 +75,7 @@ export const systemSettingsSchema: SettingsSection[] = [
   },
   {
     key: 'feature_modules',
+    status: 'presentation',
     icon: 'i-lucide-toggle-right',
     fields: [
       { key: 'video', type: 'boolean', default: true },
@@ -90,7 +93,7 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-user-cog',
     fields: [
       { key: 'allowRegistration', type: 'boolean', default: true },
-      { key: 'requireEmailVerification', type: 'boolean', default: false, status: 'planned' },
+      { key: 'requireEmailVerification', type: 'boolean', default: false, hasHelp: true },
       { key: 'allowGuestBrowse', type: 'boolean', default: true, status: 'presentation' },
       { key: 'allowChangeUsername', type: 'boolean', default: true, status: 'planned' },
       {
@@ -116,9 +119,7 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'allowComments', type: 'boolean', default: true },
       { key: 'commentRequireReview', type: 'boolean', default: false, status: 'planned' },
       { key: 'allowDanmaku', type: 'boolean', default: true },
-      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true, status: 'planned' },
-      { key: 'maxUploadSizeMb', type: 'number', default: 1024, status: 'presentation' },
-      { key: 'allowedFileTypes', type: 'text', default: 'mp4,mp3,jpg,png,gif,pdf,epub', hasHelp: true, status: 'presentation' }
+      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true, status: 'planned' }
     ]
   },
   {
@@ -130,7 +131,9 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'userPerHour', type: 'number', default: 200 },
       { key: 'passPerMinute', type: 'number', default: 60 },
       { key: 'passPerHour', type: 'number', default: 600 },
-      { key: 'ipPerHour', type: 'number', default: 400, hasHelp: true }
+      { key: 'ipPerHour', type: 'number', default: 400, hasHelp: true },
+      // 默认值展示内置列表，管理员在其上增删；保存后以存下的列表为准
+      { key: 'linkHosts', type: 'textarea', default: DEFAULT_LINK_HOSTS.join('\n'), hasHelp: true }
     ]
   },
   {
@@ -147,29 +150,55 @@ export const systemSettingsSchema: SettingsSection[] = [
   },
   {
     key: 'mall_policy',
-    status: 'planned',
+    // 每一项后端都在用。货币符号、积分兑换比例、全站运费已退役：只收人民币，积分与现金是商品上两种独立的价格，
+    // 运费归店铺——后端白名单也删了它们，再提交会被拒（「配置包含未知字段」）。
+    status: 'active',
     icon: 'i-lucide-shopping-bag',
     fields: [
       { key: 'mallEnabled', type: 'boolean', default: true },
-      { key: 'currencySymbol', type: 'text', default: '¥' },
-      { key: 'pointsPerCurrency', type: 'number', default: 100, hasHelp: true },
+      { key: 'requireProductReview', type: 'boolean', default: true, hasHelp: true },
       { key: 'allowPointsPayment', type: 'boolean', default: true },
-      { key: 'minWithdrawAmount', type: 'number', default: 100 },
-      { key: 'shippingFee', type: 'number', default: 0 }
+      // 店铺单笔提现的下限（元），缺省与后端 RuntimeSettingsProvider 一致
+      { key: 'minWithdrawAmount', type: 'number', default: 100, hasHelp: true }
     ]
   },
   {
+    key: 'mall_payment',
+    icon: 'i-lucide-credit-card',
+    fields: [
+      { key: 'epayEnabled', type: 'boolean', default: false },
+      { key: 'epayGateway', type: 'url', default: 'https://order.eqmemory.cn', hasHelp: true },
+      { key: 'epayPid', type: 'text', default: '' },
+      // 密钥只写不读：与邮件密码同一套 sensitive 语义，不经公开接口下发
+      { key: 'epayKey', type: 'password', default: '', sensitive: true, hasHelp: true }
+    ]
+  },
+  {
+    // 注册验证码、找回密码、更换邮箱都靠它发信；设置存库（密码加密），不读环境变量
     key: 'mail_config',
-    status: 'planned',
     icon: 'i-lucide-mail',
     fields: [
+      { key: 'mailEnabled', type: 'boolean', default: false, hasHelp: true },
       { key: 'smtpHost', type: 'text', default: '' },
-      { key: 'smtpPort', type: 'number', default: 465 },
+      { key: 'smtpPort', type: 'number', default: 465, hasHelp: true },
+      {
+        key: 'smtpSecurity',
+        type: 'select',
+        default: 'SSL',
+        options: [
+          { value: 'SSL', labelKey: 'admin.system.opt.smtpSecurity.SSL' },
+          { value: 'STARTTLS', labelKey: 'admin.system.opt.smtpSecurity.STARTTLS' },
+          { value: 'NONE', labelKey: 'admin.system.opt.smtpSecurity.NONE' }
+        ]
+      },
+      // 旧站 PHPMailer 的 SMTPAuth：发信前用账号密码登录服务器
+      { key: 'smtpAuth', type: 'boolean', default: true, hasHelp: true },
       { key: 'smtpUsername', type: 'text', default: '' },
-      { key: 'smtpPassword', type: 'password', default: '', sensitive: true },
+      { key: 'smtpPassword', type: 'password', default: '', sensitive: true, hasHelp: true },
       { key: 'fromAddress', type: 'text', default: '' },
       { key: 'fromName', type: 'text', default: '' },
-      { key: 'useSsl', type: 'boolean', default: true }
+      { key: 'subjectPrefix', type: 'text', default: '', hasHelp: true },
+      { key: 'footerText', type: 'textarea', default: '', hasHelp: true }
     ]
   },
   {
@@ -186,8 +215,8 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'announcement',
     icon: 'i-lucide-megaphone',
     fields: [
-      { key: 'maintenanceMode', type: 'boolean', default: false, hasHelp: true },
-      { key: 'maintenanceNotice', type: 'textarea', default: '' },
+      { key: 'maintenanceMode', type: 'boolean', default: false, hasHelp: true, status: 'planned' },
+      { key: 'maintenanceNotice', type: 'textarea', default: '', status: 'planned' },
       { key: 'announcementEnabled', type: 'boolean', default: false },
       { key: 'announcementText', type: 'textarea', default: '' },
       {

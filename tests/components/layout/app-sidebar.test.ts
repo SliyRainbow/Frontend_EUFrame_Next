@@ -217,18 +217,35 @@ describe('AppSidebar', () => {
     expect(css).not.toMatch(/nav a\.router-link-active\s*\{/)
   })
 
-  it('renders the approved admin groups as direct links', () => {
+  it('收起各领域的设置：标题直达第一项，二级项是链接', () => {
     const wrapper = mount(AppSidebar, {
       props: { collapsed: false, groups: adminNavigationGroups },
       global
     })
 
-    expect(wrapper.get('[data-nav-key="admin-setting-site-basics"]').element.tagName).toBe('A')
-    expect(wrapper.get('[data-nav-key="admin-setting-site-basics"]').attributes('href')).toBe('/admin/system/site-basics')
     expect(wrapper.get('[data-nav-key="admin-setting-announcement"]').attributes('href')).toBe('/admin/system/announcement')
-    expect(wrapper.get('[data-nav-key="admin-setting-third-party-login"]').attributes('href')).toBe('/admin/system/third-party-login')
-    expect(wrapper.get('[data-nav-key="admin-setting-maintenance"]').attributes('href')).toBe('/admin/system/maintenance')
-    expect(wrapper.find('[data-nav-submenu]').exists()).toBe(false)
+    expect(wrapper.get('[data-nav-key="admin-site-settings"]').attributes('href')).toBe('/admin/system/site-basics')
+    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('false')
+    const maintenance = wrapper.get('[data-nav-submenu="admin-site-settings"] [data-nav-key="admin-setting-maintenance"]')
+    expect(maintenance.element.tagName).toBe('A')
+    expect(maintenance.attributes('href')).toBe('/admin/system/maintenance')
+    expect(wrapper.get('[data-nav-submenu="admin-service-settings"] [data-nav-key="admin-setting-third-party-login"]')
+      .attributes('href')).toBe('/admin/system/third-party-login')
+  })
+
+  it('打开一组设置里的某一项时，这一组亮起并展开，别的组不动', () => {
+    // 维护模式与这一组的标题（站点基础）是平级路径，不在它之下
+    setMockRoute({ path: '/admin/system/maintenance' })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups },
+      global
+    })
+
+    expect(wrapper.get('[data-nav-key="admin-site-settings"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-setting-maintenance"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-service-settings"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-service-settings"]').attributes('aria-expanded')).toBe('false')
   })
 
   it('shows a pending-count badge on nav items that declare a badge key', () => {

@@ -1,0 +1,174 @@
+/**
+ * 购物车页。
+ *
+ * 钉住：按商户分组渲染（失效商品沉底）、步进器改数量就地更新且不超过单个规格的件数上限、
+ * 失效条目不可勾选、底部结算栏的合计与去结算（在本页弹出确认订单，交出勾选的条目）。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent } from 'vue'
+import { resetNuxtImportMocks } from '#imports'
+import CartPage from '../../app/pages/market/cart.vue'
+import type { CartItem } from '../../app/features/commerce/model/cart'
+
+const cartApi = vi.hoisted(() => ({
+  fetchCart: vi.fn(),
+  addCartItem: vi.fn(),
+  changeCartItemQuantity: vi.fn(),
+  removeCartItems: vi.fn()
+}))
+vi.mock('../../app/features/commerce/api/cart', () => cartApi)
+
+// 确认订单弹窗自己的行为在 checkout-dialog.test.ts 里测；这里只看页面交给它的来源
+const CheckoutDialogStub = defineComponent({
+  name: 'CheckoutDialog',
+  props: { source: { type: Object, default: null } },
+  template: '<div data-testid="checkout-dialog-stub" />'
+})
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    CheckoutDialog: CheckoutDialogStub
+  }
+}
+
+function checkoutItemIds(wrapper: ReturnType<typeof mount>): string[] | null {
+  const source = wrapper.findComponent(CheckoutDialogStub).props('source') as { items: CartItem[] } | null
+  return source ? source.items.map((entry) => entry.itemId) : null
+}
+
+function item(overrides: Partial<CartItem> = {}): CartItem {
+  return {
+    itemId: '11',
+    skuId: '21',
+    productId: '31',
+    productTitle: '亚克力立牌',
+    coverUrl: null,
+    skuName: '标准款',
+    priceAmount: '39.90',
+    pricePoints: null,
+    quantity: 2,
+    merchantId: '41',
+    merchantName: '周边小铺', merchantAvatarUrl: null,
+    available: true,
+    unavailableReason: null,
+    ...overrides
+  }
+}
+
+function threeItems(): CartItem[] {
+  return [
+    item(),
+    item({ itemId: '12', skuId: '22', productTitle: '徽章', priceAmount: '10.10', quantity: 1, merchantId: '42', merchantName: '另一家' }),
+    item({
+      itemId: '13', skuId: '23', productId: null, productTitle: null, skuName: null,
+      priceAmount: null, pricePoints: null, merchantId: null, merchantName: null,
+      available: false, unavailableReason: '商品已下架'
+    })
+  ]
+}
+
+describe('MarketCartPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    for (const mock of Object.values(cartApi)) mock.mockReset()
+    cartApi.fetchCart.mockResolvedValue(threeItems())
+    cartApi.changeCartItemQuantity.mockImplementation(async (itemId: string, quantity: number) =>
+      item({ itemId, quantity }))
+    cartApi.removeCartItems.mockResolvedValue(undefined)
+  })
+
+  it('renders merchant groups with unavailable items in a trailing greyed group', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="cart-group-41"]').text()).toContain('周边小铺')
+    expect(wrapper.get('[data-testid="cart-group-42"]').text()).toContain('另一家')
+    const unavailable = wrapper.get('[data-testid="cart-group-unavailable"]')
+    expect(unavailable.text()).toContain('失效商品')
+    expect(wrapper.get('[data-testid="cart-unavailable-reason-13"]').text()).toBe('商品已下架')
+    // 失效条目不可勾选
+    expect(wrapper.get('[data-testid="cart-select-13"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('steps quantity through the api and updates the row in place', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="cart-quantity-11-plus"]').trigger('click')
+    await flushPromises()
+
+    expect(cartApi.changeCartItemQuantity).toHaveBeenCalledWith('11', 3, expect.anything())
+    expect(wrapper.get('[data-testid="cart-quantity-11"]').text()).toBe('3')
+    // 数量为 1 的行减号禁用（item 12 数量是 1）
+    expect(wrapper.get('[data-testid="cart-quantity-12-minus"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('stops the stepper at the per-variant limit the server enforces', async () => {
+    cartApi.fetchCart.mockResolvedValue([item({ quantity: 999 })])
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    // 同一规格最多 999 件：再加只会被后端拒掉
+    expect(wrapper.get('[data-testid="cart-quantity-11-plus"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('selects items, totals them exactly and opens the order confirmation with the picked items', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    // 未选时不能结算
+    expect(wrapper.get('[data-testid="cart-checkout"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-testid="cart-select-11"]').trigger('change')
+    await wrapper.get('[data-testid="cart-select-12"]').trigger('change')
+
+    expect(wrapper.get('[data-testid="cart-selected-count"]').text()).toContain('3')
+    // 39.90×2 + 10.10×1 = 89.90，精确字符串求和
+    expect(wrapper.get('[data-testid="cart-total"]').text()).toContain('¥89.90')
+
+    expect(checkoutItemIds(wrapper)).toBeNull()
+    await wrapper.get('[data-testid="cart-checkout"]').trigger('click')
+    expect(checkoutItemIds(wrapper)).toEqual(['11', '12'])
+  })
+
+  it('select-all picks only the available items', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="cart-select-all"]').trigger('change')
+
+    expect(wrapper.get('[data-testid="cart-selected-count"]').text()).toContain('3')
+    // 失效的 13 不在其中
+    await wrapper.get('[data-testid="cart-checkout"]').trigger('click')
+    expect(checkoutItemIds(wrapper)).toEqual(['11', '12'])
+  })
+
+  it('removes a row through the api', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="cart-remove-12"]').trigger('click')
+    await flushPromises()
+
+    expect(cartApi.removeCartItems).toHaveBeenCalledWith(['12'], expect.anything())
+    expect(wrapper.find('[data-testid="cart-item-12"]').exists()).toBe(false)
+  })
+
+  it('shows an error state with retry instead of hanging on the skeleton when loading fails', async () => {
+    cartApi.fetchCart.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    // 失败不停在骨架屏：画错误态，给重试入口
+    expect(wrapper.find('[data-testid="cart-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cart-load-failed"]').exists()).toBe(true)
+
+    cartApi.fetchCart.mockResolvedValue(threeItems())
+    await wrapper.get('[data-testid="cart-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="cart-load-failed"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cart-item-11"]').exists()).toBe(true)
+  })
+})

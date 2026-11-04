@@ -1,5 +1,6 @@
 import type { ContentRecommendationItem } from '../../../types/content'
-import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../api/article-detail'
+import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
+import { createPlaceholderContentActions } from './article-view'
 import type { DownloadResourceGroup } from './content-download'
 
 export interface GalleryImageView {
@@ -21,7 +22,6 @@ export interface GalleryDetailDTO {
   summary: string
   bodyHtml: string
   publishedAt: string
-  updatedAt: string
   views: string
   likes: string
   commentCount: number
@@ -40,9 +40,9 @@ export interface GalleryDetailDTO {
 
 export function createEmptyGalleryDetail(id: string): GalleryDetailDTO {
   return {
-    id, type: 'GALLERY', title: '', summary: '', bodyHtml: '', publishedAt: '', updatedAt: '', views: '', likes: '',
+    id, type: 'GALLERY', title: '', summary: '', bodyHtml: '', publishedAt: '', views: '', likes: '',
     commentCount: 0, liked: false, collected: false, tags: [], coverUrl: '', layoutStyle: 'MASONRY', images: [],
     author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
-    actions: [], comments: [], recommendations: []
+    actions: createPlaceholderContentActions(), comments: [], recommendations: []
   }
 }

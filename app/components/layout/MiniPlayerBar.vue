@@ -1,235 +1,151 @@
 <script setup lang="ts">
+/**
+ * 全站迷你播放条：放过歌、还没关的时候贴在右下角，换页不打断播放。
+ * 默认收成贴边的一小块，只露封面（在放时角上有均衡器标记）；点开显示曲名和播放、下一首、收起、关闭，
+ * 点曲名打开全屏播放。手机上抬高一截，让开详情页底部的操作栏。
+ */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import MusicCoverArt from '../content/music/MusicCoverArt.vue'
 
-/**
- * 全局右侧吸附式迷你播放器（定高纯横向丝滑伸缩胶囊）：
- * - 高度在收缩与展开态严格保持一致（h-11 / h-12），彻底消除果冻式纵向拉伸；
- * - 点击当前曲目信息直接展开全屏沉浸播放层；
- * - 点击右侧折叠按钮可再次收折吸附至右侧。
- */
 const { t } = useI18n()
 const runtime = useMusicPlayer()
 const player = runtime.player
-const meta = runtime.meta
+const expanded = ref(false)
+const visible = computed(() => Boolean(runtime.meta.value) && runtime.queue.value.length > 0)
+const title = computed(() => player.activeTrack.value?.title || runtime.meta.value?.title || '')
+const artist = computed(() => runtime.meta.value?.artist ?? '')
+const coverUrl = computed(() => runtime.meta.value?.coverUrl ?? '')
+const progress = computed(() => (player.duration.value > 0 ? Math.min(1, player.currentTime.value / player.duration.value) : 0))
 
-const coverFailed = ref(false)
-const isDocked = ref(true)
-const visible = computed(() => Boolean(meta.value) && runtime.queue.value.length > 0)
-const cover = computed(() => (coverFailed.value ? '' : safeImageUrl(meta.value?.coverUrl ?? '')))
-const title = computed(() => player.activeTrack.value?.title || meta.value?.title || '')
-const subtitle = computed(() => meta.value?.artist ?? '')
-const progress = computed(() => {
-  const duration = player.duration.value
-  if (!duration || !Number.isFinite(duration)) return 0
-  return Math.min(100, Math.max(0, (player.currentTime.value / duration) * 100))
-})
+watch(visible, value => { if (!value) expanded.value = false })
 
-watch(() => player.activeId.value, () => {
-  coverFailed.value = false
-})
-
-function openImmersive() {
+function openFullPlayer() {
   runtime.immersiveOpen.value = true
 }
 </script>
 
 <template>
-  <Transition name="mini-dock-slide">
-    <div
-      v-if="visible"
-      data-testid="mini-player-bar"
-      class="mini-player-capsule fixed bottom-20 sm:bottom-24 right-0 z-[75] flex h-11 sm:h-12 items-center select-none rounded-l-full border-y border-l border-white/20 bg-slate-950/90 text-white shadow-2xl backdrop-blur-xl ring-1 ring-white/10 transition-[max-width,padding,margin,background-color,border-radius] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
-      :class="isDocked ? 'is-docked max-w-[4.75rem] pl-2.5 pr-2 hover:pl-3.5 hover:bg-slate-900 cursor-pointer' : 'is-expanded max-w-[calc(100vw-1.5rem)] sm:max-w-md pl-2 pr-2.5 mr-3 sm:mr-6 rounded-r-full border-r border-r-white/20'"
-      role="complementary"
-      :aria-label="t('musicPlayer.region')"
-      @click="isDocked && (isDocked = false)"
-    >
-      <!-- 顶部贴合胶囊弧度的微光进度条 -->
-      <div
-        class="absolute inset-x-5 top-0 h-0.5 overflow-hidden rounded-full bg-white/15 transition-opacity duration-300"
-        :class="isDocked ? 'opacity-0' : 'opacity-100'"
-        aria-hidden="true"
-      >
-        <div
-          data-testid="mini-player-progress"
-          class="h-full bg-white transition-[width] duration-300 motion-reduce:transition-none"
-          :style="{ width: `${progress}%` }"
-        />
-      </div>
+  <Transition name="mini-player">
+    <aside v-if="visible" data-testid="mini-player-bar" class="mini-player" :class="{ 'is-expanded': expanded }" :aria-label="t('musicPlayer.region')">
+      <button v-if="!expanded" type="button" data-testid="mini-player-open" class="mini-player__tab" :aria-label="t('musicPlayer.expand')" @click="expanded = true">
+        <UIcon name="i-mdi-chevron-left" class="size-5 text-[var(--md-sys-color-on-surface-variant)]" />
+        <span class="relative">
+          <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 rounded-full" />
+          <span v-if="player.playing.value" data-testid="mini-player-playing" class="mini-player__badge"><UIcon name="i-mdi-equalizer" class="size-3" /></span>
+        </span>
+      </button>
 
-      <!-- 胶囊内容主体（严格定高并居中对齐） -->
-      <div class="flex h-full items-center">
-        <!-- 吸附状态下的左滑展开提示箭头 -->
-        <div
-          class="flex items-center overflow-hidden transition-all duration-300"
-          :class="isDocked ? 'w-4 opacity-100 mr-1' : 'w-0 opacity-0 pointer-events-none'"
-          aria-hidden="true"
-        >
-          <UIcon name="i-lucide-chevron-left" class="size-4 text-white/70 animate-pulse" />
-        </div>
-
-        <!-- 曲目信息区域：点击直接进入全屏沉浸播放模式 -->
-        <button
-          type="button"
-          data-testid="mini-player-expand"
-          class="group flex h-full min-w-0 items-center gap-2 rounded-full px-0.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-          :title="isDocked ? '点击展开播放器' : '点击进入全屏播放'"
-          :aria-label="t('musicPlayer.expand')"
-          @click.stop="openImmersive"
-        >
-          <!-- 旋转小黑胶唱片封面（收缩与展开严格固定 32px / 34px） -->
-          <span class="relative grid size-8 sm:size-8.5 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-800 ring-1 ring-white/25 shadow-sm">
-            <img
-              v-if="cover"
-              :src="cover"
-              :alt="title"
-              class="size-full object-cover"
-              :class="player.playing.value ? 'animate-spin-disc' : ''"
-              @error="coverFailed = true"
-            >
-            <UIcon v-else name="i-lucide-music" class="size-3.5 text-white/70" />
-            <span class="absolute size-2 rounded-full border border-white/50 bg-slate-950 shadow-xs" />
-          </span>
-
-          <!-- 展开态：歌曲名与歌手（纯横向过渡） -->
-          <span
-            class="overflow-hidden transition-all duration-300"
-            :class="isDocked ? 'max-w-0 opacity-0' : 'max-w-[7rem] sm:max-w-[10.5rem] opacity-100 pl-0.5'"
-          >
-            <span class="block truncate text-xs sm:text-sm font-bold leading-tight text-white group-hover:text-sky-300 transition-colors">{{ title }}</span>
-            <span v-if="subtitle" class="block truncate text-[10px] sm:text-xs leading-tight text-white/60">{{ subtitle }}</span>
-            <NuxtLink :to="meta ? `/music/${meta.articleId}` : '#'" class="sr-only">{{ t('musicPlayer.openDetail', { title }) }}</NuxtLink>
+      <div v-else class="mini-player__card">
+        <button type="button" data-testid="mini-player-expand" class="mini-player__track" :aria-label="t('musicPlayer.openFull', { title })" @click="openFullPlayer">
+          <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 shrink-0 rounded-[var(--md-sys-shape-small)]" />
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold">{{ title }}</span>
+            <span v-if="artist" class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ artist }}</span>
           </span>
         </button>
-
-        <!-- 展开态控制器与操作组（纯横向过渡） -->
-        <div
-          class="flex h-full items-center overflow-hidden transition-all duration-300"
-          :class="isDocked ? 'max-w-0 opacity-0 pointer-events-none' : 'max-w-xs opacity-100 pl-1'"
-        >
-          <!-- 传输控制按键群（上一首、播放/暂停、下一首） -->
-          <div class="flex items-center gap-0.5 sm:gap-1">
-            <button
-              v-if="runtime.queue.value.length > 1"
-              type="button"
-              data-testid="mini-player-previous"
-              class="mini-action-btn size-7 text-white/75 hover:text-white"
-              :aria-label="t('music.player.previous')"
-              :title="t('music.player.previous')"
-              @click.stop="player.previous"
-            >
-              <UIcon name="i-lucide-skip-back" class="size-3.5" />
-            </button>
-
-            <!-- 播放/暂停大钮 -->
-            <button
-              type="button"
-              data-testid="mini-player-toggle"
-              class="mini-play-btn size-7.5 sm:size-8 rounded-full grid place-items-center bg-white text-slate-950 shadow-md transition hover:scale-108 active:scale-92"
-              :disabled="player.loading.value"
-              :aria-label="player.playing.value ? t('music.player.pause') : t('music.player.play')"
-              :title="player.playing.value ? t('music.player.pause') : t('music.player.play')"
-              @click.stop="player.toggle"
-            >
-              <UIcon
-                :name="player.loading.value ? 'i-lucide-loader-circle' : player.playing.value ? 'i-lucide-pause' : 'i-lucide-play'"
-                :class="player.loading.value ? 'animate-spin motion-reduce:animate-none' : ''"
-                class="size-4 sm:size-4.5"
-              />
-            </button>
-
-            <button
-              v-if="runtime.queue.value.length > 1"
-              type="button"
-              data-testid="mini-player-next"
-              class="mini-action-btn size-7 text-white/75 hover:text-white"
-              :aria-label="t('music.player.next')"
-              :title="t('music.player.next')"
-              @click.stop="player.next"
-            >
-              <UIcon name="i-lucide-skip-forward" class="size-3.5" />
-            </button>
-          </div>
-
-          <!-- 贴边收折与完全关闭 -->
-          <div class="flex items-center gap-0.5 border-l border-white/15 pl-1 sm:pl-1.5 ml-1">
-            <!-- 一键吸附回右侧 -->
-            <button
-              type="button"
-              class="mini-action-btn size-7 text-white/70 hover:text-white"
-              title="吸附收起至右侧"
-              aria-label="吸附收起至右侧"
-              @click.stop="isDocked = true"
-            >
-              <UIcon name="i-lucide-chevron-right" class="size-4" />
-            </button>
-
-            <!-- 完全停止并关闭 -->
-            <button
-              type="button"
-              data-testid="mini-player-close"
-              class="mini-action-btn size-7 text-white/70 hover:text-red-300"
-              :aria-label="t('musicPlayer.stopAndClose')"
-              :title="t('musicPlayer.stopAndClose')"
-              @click.stop="runtime.stop"
-            >
-              <UIcon name="i-lucide-x" class="size-4" />
-            </button>
-          </div>
-        </div>
+        <md-icon-button data-testid="mini-player-toggle" :aria-label="player.playing.value ? t('music.player.pause') : t('music.player.play')" @click="player.toggle()">
+          <UIcon
+            :name="player.loading.value ? 'i-mdi-loading' : player.playing.value ? 'i-mdi-pause' : 'i-mdi-play'"
+            :class="{ 'animate-spin motion-reduce:animate-none': player.loading.value }"
+          />
+        </md-icon-button>
+        <md-icon-button v-if="runtime.queue.value.length > 1" data-testid="mini-player-next" :aria-label="t('music.player.next')" @click="player.next()">
+          <UIcon name="i-mdi-skip-next" />
+        </md-icon-button>
+        <md-icon-button data-testid="mini-player-collapse" :aria-label="t('musicPlayer.collapse')" @click="expanded = false">
+          <UIcon name="i-mdi-chevron-right" />
+        </md-icon-button>
+        <md-icon-button data-testid="mini-player-close" :aria-label="t('musicPlayer.stopAndClose')" @click="runtime.stop()">
+          <UIcon name="i-mdi-close" />
+        </md-icon-button>
+        <md-linear-progress data-testid="mini-player-progress" class="mini-player__progress" :value="progress" aria-hidden="true" />
       </div>
-    </div>
+    </aside>
   </Transition>
 </template>
 
 <style scoped>
-.mini-action-btn {
-  display: inline-grid;
+.mini-player {
+  position: fixed;
+  right: 0;
+  bottom: 8.5rem;
+  z-index: 75;
+  color: var(--md-sys-color-on-surface);
+}
+@media (min-width: 1024px) {
+  .mini-player { bottom: 3.5rem; }
+}
+.mini-player__tab {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem 0.375rem 0.25rem;
+  border-radius: 9999px 0 0 9999px;
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
+  transition: padding 0.2s;
+}
+.mini-player__tab:hover { padding-left: 0.5rem; }
+.mini-player__tab:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.mini-player__badge {
+  position: absolute;
+  right: -0.125rem;
+  bottom: -0.125rem;
+  display: grid;
+  width: 1.125rem;
+  height: 1.125rem;
   place-items: center;
   border-radius: 9999px;
-  transition: background-color 150ms ease, transform 150ms ease, color 150ms ease;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
-.mini-action-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  transform: scale(1.08);
+.mini-player.is-expanded { right: 0.75rem; left: 0.75rem; }
+@media (min-width: 640px) {
+  .mini-player.is-expanded { left: auto; right: 1.5rem; }
 }
-.mini-action-btn:active {
-  transform: scale(0.92);
+.mini-player__card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  overflow: hidden;
+  padding: 0.375rem 0.375rem 0.375rem 0.5rem;
+  border-radius: 9999px;
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
 }
-.mini-action-btn:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 1px;
+@media (min-width: 640px) {
+  .mini-player__card { width: 26rem; }
 }
-
-.animate-spin-disc {
-  animation: mini-disc-spin 16s linear infinite;
+.mini-player__track {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.125rem 0.5rem 0.125rem 0.125rem;
+  border-radius: 9999px;
+  text-align: start;
 }
-
-@keyframes mini-disc-spin {
-  to { transform: rotate(360deg); }
+.mini-player__track:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.mini-player__track:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.mini-player__progress {
+  position: absolute;
+  inset: auto 1.25rem 0;
+  width: auto;
+  --md-linear-progress-track-height: 3px;
+  --md-linear-progress-active-indicator-height: 3px;
+  --md-linear-progress-track-color: transparent;
 }
-
-.mini-dock-slide-enter-active,
-.mini-dock-slide-leave-active {
-  transition: opacity 250ms ease, transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.mini-dock-slide-enter-from,
-.mini-dock-slide-leave-to {
-  opacity: 0;
-  transform: translateX(100%);
-}
-
+.mini-player-enter-active,
+.mini-player-leave-active { transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0, 0, 1); }
+.mini-player-enter-from,
+.mini-player-leave-to { opacity: 0; transform: translateX(100%); }
 @media (prefers-reduced-motion: reduce) {
-  .mini-dock-slide-enter-active,
-  .mini-dock-slide-leave-active,
-  .mini-player-capsule,
-  .animate-spin-disc {
-    transition: none !important;
-    animation: none !important;
-  }
+  .mini-player__tab,
+  .mini-player-enter-active,
+  .mini-player-leave-active { transition: none; }
 }
 </style>

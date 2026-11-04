@@ -12,12 +12,17 @@ import { buildOptions, getDefaultFetcher, unwrap } from '../http'
 import type { AdminServiceOptions } from './types'
 import { normalizeId, type ApiId } from '../../utils/id'
 
+/** 禁言时长的可选天数；null 表示永久（需人工解除）。举报处置与用户详情共用这一组 */
+export const MUTE_DURATION_OPTIONS: ReadonlyArray<number | null> = [1, 3, 7, 30, null]
+
 export interface AdminSanctionRecord {
   id: string
   userId: string
   type: 'MUTE'
   reason: string
   issuedBy: string
+  /** 处置人的称呼；账号已不在时后端给「用户 + id」 */
+  issuedByName: string
   startsAt: string
   /** null 表示永久 */
   expiresAt: string | null
@@ -47,11 +52,11 @@ export async function fetchUserSanctions(
 ): Promise<AdminSanctionRecord[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const records = await unwrap(
-    fetcher<ApiSanctionRecord[]>(
+    () => fetcher<ApiSanctionRecord[]>(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/sanctions`,
       buildOptions({ apiBase: options.apiBase, query: { limit: options.limit } })
     ),
-    '处置记录加载失败'
+    'api.admin.fetchUserSanctions'
   )
   return (records ?? []).map(mapRecord)
 }
@@ -63,7 +68,7 @@ export async function muteUser(
 ): Promise<AdminSanctionRecord> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const record = await unwrap(
-    fetcher<ApiSanctionRecord>(
+    () => fetcher<ApiSanctionRecord>(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/mute`,
       buildOptions({
         apiBase: options.apiBase,
@@ -75,7 +80,7 @@ export async function muteUser(
         }
       })
     ),
-    '禁言失败'
+    'api.admin.muteUser'
   )
   return mapRecord(record)
 }
@@ -83,10 +88,10 @@ export async function muteUser(
 export async function unmuteUser(userId: ApiId, options: AdminServiceOptions = {}): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/unmute`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '解除禁言失败'
+    'api.admin.unmuteUser'
   )
 }

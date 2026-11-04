@@ -38,6 +38,14 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 
 <style scoped>
 /* 清洗后语义标签的统一正文排版。 */
+/* 长网址、长英文串放不下时断开：老站正文里常贴整条链接，手机上会把正文撑出屏幕 */
+.article-rich-text {
+  overflow-wrap: break-word;
+}
+/* 正文放在带内边距的区块里：开头的标题、段落不再叠一层上外边距 */
+.article-rich-text > :deep(:first-child) {
+  margin-top: 0;
+}
 .article-rich-text :deep(a) {
   color: var(--md-sys-color-primary);
   text-decoration: underline;

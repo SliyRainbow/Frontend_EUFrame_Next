@@ -8,5 +8,5 @@ useSeo({ title: () => t('seo.musicPopular.title'), description: () => t('seo.mus
 </script>
 
 <template>
-  <MusicCollectionPage sort="popular" />
+  <MusicCollectionPage collection="popular" />
 </template>

@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { useVideoSocket } from '../../app/composables/content/useVideoSocket'
-import type { RawStompClientLike, VideoSocketStats } from '../../app/features/content/realtime/video-socket'
+import type { RawStompClientLike } from '../../app/features/content/realtime/video-socket'
+import type { VideoEpisodeWatching } from '../../app/features/content/model/video-episode-stats'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -28,7 +29,7 @@ describe('useVideoSocket', () => {
       watchForReceipt(_receiptId, callback) { receiptHandler = callback }
     }
     const clientFactory = vi.fn(async () => raw)
-    const snapshot = deferred<VideoSocketStats>()
+    const snapshot = deferred<VideoEpisodeWatching>()
     const statsFetcher = vi.fn(() => snapshot.promise)
     const getAuthToken = vi.fn(() => 'fresh-ticket')
     let socket!: ReturnType<typeof useVideoSocket>

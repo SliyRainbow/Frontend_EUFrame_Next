@@ -17,6 +17,7 @@ import { useAdminUsers } from '../../../composables/admin/useAdminUsers'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
+import { ACCOUNT_STATUS } from '../../../services/admin/users'
 import type { AdminUserView } from '../../../services/admin/users'
 
 definePageMeta({
@@ -88,10 +89,6 @@ function formatDate(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-function rowKey(row: AdminUserView): string {
-  return row.id
-}
-
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
@@ -104,6 +101,17 @@ onMounted(() => {
   inputKeyword.value = list.keyword.value
   void reload()
 })
+
+/** 状态码 → 列表里的徽标：系统占位账号单独标出，不混在「封禁」里 */
+function statusBadge(status: number): { labelKey: string; cls: string } {
+  if (status === ACCOUNT_STATUS.ACTIVE) {
+    return { labelKey: 'admin.users.status.active', cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300' }
+  }
+  if (status === ACCOUNT_STATUS.SYSTEM) {
+    return { labelKey: 'admin.users.status.system', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }
+  }
+  return { labelKey: 'admin.users.status.banned', cls: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300' }
+}
 </script>
 
 <!-- Material Web components use native named slots; this is not Vue's deprecated slot API. -->
@@ -158,18 +166,14 @@ onMounted(() => {
       :rows="list.items.value"
       :loading="list.pending.value && !list.items.value.length"
       :empty-text="t('admin.common.empty')"
-      :row-key="rowKey"
+      :row-key="row => (row as AdminUserView).id"
     >
       <template #cell-status="{ row }">
         <span
-          :class="[
-            'inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold',
-            (row as AdminUserView).status === 1
-              ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
-          ]"
+          :data-testid="`admin-user-status-${(row as AdminUserView).id}`"
+          :class="['inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold', statusBadge((row as AdminUserView).status).cls]"
         >
-          {{ (row as AdminUserView).status === 1 ? t('admin.users.status.active') : t('admin.users.status.banned') }}
+          {{ t(statusBadge((row as AdminUserView).status).labelKey) }}
         </span>
       </template>
       <template #cell-role="{ row }">

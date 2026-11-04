@@ -34,23 +34,8 @@ const configuredSiteUrl = configuredServiceUrl(
 )
 const configuredWsBase = configuredServiceUrl('NUXT_PUBLIC_WS_BASE', 'http://localhost:8080')
 const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
-
-function configuredUploadOrigins(value = process.env.NUXT_PUBLIC_UPLOAD_ORIGINS || ''): string[] {
-  const origins = value.split(',').map(origin => origin.trim()).filter(Boolean)
-  return [...new Set(origins.map((origin) => {
-    try {
-      const url = new URL(origin)
-      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin.replace(/\/$/, '')) {
-        throw new Error('not an exact origin')
-      }
-      return url.origin
-    } catch {
-      throw new Error('[nuxt.config] NUXT_PUBLIC_UPLOAD_ORIGINS must contain comma-separated exact http(s) origins')
-    }
-  }))]
-}
-
-const configuredUploadOriginList = configuredUploadOrigins()
+/** 站点本身走 HTTPS 时，才让浏览器把 http 请求升级成 https、并记住只用 HTTPS */
+const servesHttps = configuredSiteUrl.startsWith('https://')
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -59,6 +44,13 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   sourcemap: { client: false, server: false },
   modules: ['@nuxtjs/color-mode', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
+  // The HTTPS address exposed by a development reverse proxy is a valid origin
+  // even though the internal Nuxt listener itself uses HTTP on loopback.
+  devServer: {
+    cors: {
+      origin: [configuredSiteUrl, /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/]
+    }
+  },
   imports: {
     dirs: ['composables/ui']
   },
@@ -138,7 +130,6 @@ export default defineNuxtConfig({
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
       wsBase: configuredWsBase,
-      uploadOrigins: configuredUploadOriginList,
       // SEO / sitemap 的唯一可信 origin。生产环境必须显式注入，绝不从请求 Host 推断，
       // 避免 Host header poisoning 污染 canonical、OG URL 与 sitemap。
       siteUrl: configuredSiteUrl
@@ -152,7 +143,7 @@ export default defineNuxtConfig({
    *
    * 后端顶层路径（来源：grep RequestMapping）：
    *   /api/auth /api/users /api/messages /api/growth /api/search
-   *   /api/content/* /api/admin/* /api/themes /api/file /api/uploads
+   *   /api/content/* /api/admin/*
    *
    * /api/ws 故意不在这里——WebSocket 由前端代码直连 wsBase，不经 nitro。
    *
@@ -170,13 +161,16 @@ export default defineNuxtConfig({
         'style-src': ["'self'", "'unsafe-inline'"],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
         'font-src': ["'self'", 'data:'],
-        'connect-src': ["'self'", configuredWsBase, configuredWsOrigin, ...configuredUploadOriginList],
+        // 存储来源（媒体网关、对象存储）运行时从后端读，由 server/plugins/storage-origins.ts 补进来
+        'connect-src': ["'self'", 'blob:', configuredWsBase, configuredWsOrigin],
         'media-src': ["'self'", 'blob:', 'https:'],
         'object-src': ["'none'"],
         'frame-ancestors': ["'none'"],
         'base-uri': ["'self'"],
         'form-action': ["'self'"],
-        ...(isProduction ? { 'upgrade-insecure-requests': true } : {})
+        // 必须显式写：nuxt-security 默认开着它。站点走 http（本地开发、本机预览）时开着它，浏览器会把站内地址
+        // 浏览器会把站内请求升级成 https；HTTP 调试入口没有 TLS 时会报 ERR_SSL_PROTOCOL_ERROR
+        'upgrade-insecure-requests': servesHttps
       },
       xFrameOptions: 'DENY',
       xContentTypeOptions: 'nosniff',
@@ -185,7 +179,7 @@ export default defineNuxtConfig({
         camera: [], microphone: [], geolocation: [], payment: [],
         fullscreen: ['self']
       },
-      strictTransportSecurity: isProduction
+      strictTransportSecurity: isProduction && servesHttps
         ? { maxAge: 31_536_000, includeSubdomains: true, preload: true }
         : false
     },
@@ -207,6 +201,12 @@ export default defineNuxtConfig({
     //   - worker-src 'self' blob:：artplayer 弹幕插件用 Web Worker 渲染，Worker 从 blob: URL
     //     创建。不显式设 worker-src 会回退到 script-src，blob: 被拦掉导致弹幕加载失败。
     //   - connect-src 含 wsBase：WebSocket 直连后端不经 Nitro 代理，CSP 必须显式放行其 ws:// / wss:// origin。
+    //   - connect-src 含存储来源：播放器用 fetch 读字幕、歌词文件（再转成 VTT / 逐行歌词），跟着内容地址跳到媒体网关
+    //     或对象存储；作品分片由浏览器直传对象存储。img-src / media-src 管不到 fetch，不列出来字幕和歌词会被静默拦掉。
+    //     来源随后台的存储位置变，运行时从后端读（server/plugins/storage-origins.ts），只列确切来源，不放行整个 https:。
+    //   - connect-src 含 blob:：头像/横幅/店铺头像的裁剪器（vue-advanced-cropper）要读回用户刚选的本地图片
+    //     （blob: 地址）来校正 EXIF 方向；不放行时裁剪框一片空白、「完成裁剪」没有产出。blob: 只能指向
+    //     本页自己创建的对象，放行它不开任何跨站通道。
     //   - frame-ancestors 'none' + X-Frame-Options: DENY 双保险防点击劫持。
     const apiPrefixes = [
       '/api/auth',
@@ -215,20 +215,38 @@ export default defineNuxtConfig({
       '/api/growth',
       '/api/search',
       '/api/content',
+      '/api/feed',
       '/api/forum',
       '/api/moderation',
       '/api/interaction',
       '/api/collections',
+      '/api/recommendations',
+      '/api/view-history',
+      '/api/commerce',
+      // 系统商城（装扮）的货架与别人穿着的装扮；买与穿戴在 /api/users/me/decorations
+      '/api/decorations',
       '/api/system',
-      '/api/admin',
-      '/api/themes',
-      '/api/file',
-      '/api/uploads'
+      '/api/admin'
     ]
-    const rules: Record<string, { proxy?: string }> = {}
+    // 转发不替浏览器跟随跳转：媒体内容端点用 307 把浏览器送到媒体网关，必须由浏览器自己带着 cookie 去取；
+    // Node 的 fetch 默认会在服务端跟过去，跨域时还会丢掉 cookie。
+    const passRedirects = { redirect: 'manual' } as const
+    // statusCode 用字面量类型：Nitro 的 routeRules 只接受具体的 HTTP 状态码联合，
+    // 写成 number 会被判为不兼容。
+    const rules: Record<string, {
+      proxy?: { to: string; fetchOptions: typeof passRedirects }
+      redirect?: { to: string; statusCode: 301 }
+    }> = {}
     for (const prefix of apiPrefixes) {
-      rules[`${prefix}/**`] = { proxy: `${target}${prefix}/**` }
+      // 前缀本身也可能就是接口（GET /api/recommendations、DELETE /api/view-history）。只挂 `/**` 的话，
+      // Nitro 会把它转发成带尾斜杠的 `/api/xxx/`，而 Spring 不认尾斜杠——游客 403、登录用户 404。
+      // 精确规则比通配规则更具体，同一路径上以它为准，查询串照带。
+      rules[prefix] = { proxy: { to: `${target}${prefix}`, fetchOptions: passRedirects } }
+      rules[`${prefix}/**`] = { proxy: { to: `${target}${prefix}/**`, fetchOptions: passRedirects } }
     }
+    // 商户经营从账号中心搬进了独立的 /merchant 平台。旧地址多半躺在某些人的收藏夹里，
+    // 留一条 301 比让他们撞 404 强；301 而非 302 是因为这次搬迁是永久的。
+    rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
     return rules
   })(),
   /**

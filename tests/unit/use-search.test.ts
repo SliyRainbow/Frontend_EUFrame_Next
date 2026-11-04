@@ -17,11 +17,13 @@ function makeOverview(): SearchOverview {
   return {
     videos: [],
     musics: [],
+    literatures: [],
     galleries: [],
     topics: [],
     users: [],
     videoCount: 0,
     musicCount: 0,
+    literatureCount: 0,
     galleryCount: 0,
     topicCount: 0,
     userCount: 0

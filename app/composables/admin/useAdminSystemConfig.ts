@@ -46,12 +46,17 @@ export function useAdminSystemConfig() {
     return configs.value[key] ?? {}
   }
 
-  async function save(next: AdminSysConfig) {
+  /**
+   * @param secretFields 只写不读的字段（邮件密码、支付密钥等）：后端回读时总是空串，
+   *   缓存里也记成空串，不在页面内存里留着明文
+   */
+  async function save(next: AdminSysConfig, secretFields: readonly string[] = []) {
     const stored = getSection(next.configKey)
-    const merged = {
+    const merged: Record<string, unknown> = {
       ...stored,
       ...(next.configValue ?? {})
     }
+    for (const field of secretFields) merged[field] = ''
     // 只提交当前视图的字段；公告与维护共用配置记录，不能把缓存中的维护字段带入公告请求。
     await saveAdminSystemConfig(next, { apiBase })
     // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。

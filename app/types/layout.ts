@@ -21,6 +21,8 @@ export interface NavigationItem {
   to: string
   icon: string
   labelKey: string
+  /** 已写好的文案，优先于 labelKey：用户在主题里给快捷入口起的名字（只当文字显示） */
+  label?: string
   /** 可选二级菜单；存在时侧栏将该项渲染为可展开分组。 */
   children?: NavigationChild[]
   /**

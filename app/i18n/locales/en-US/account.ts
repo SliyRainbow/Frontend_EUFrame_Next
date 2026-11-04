@@ -4,15 +4,90 @@
  */
 export default {
   account: {
-    title: 'Account',
+    // The mobile button that goes back from a sub page to the account center hub
+    title: 'Account center',
     greeting: 'Manage your profile, security and growth',
     greetingNamed: 'Hi, {name}',
     menu: {
+      wallet: 'My assets',
+      growth: 'My level',
+      contentPass: 'Content pass',
+      appearance: 'Decorations',
+      orders: 'Orders & returns',
+      browsing: 'History & recommendations',
+      settings: 'Account settings',
+      merchant: 'Become a merchant'
+    },
+    // Tabs at the top of the main area for the pages grouped under one menu item
+    tabs: {
+      decorations: 'My decorations',
+      theme: 'Theme',
+      decorationShop: 'Decoration shop',
+      orders: 'My orders',
+      afterSales: 'Returns & refunds',
+      history: 'History',
+      recommendation: 'Recommendations',
       profile: 'Profile',
       security: 'Security',
-      growth: 'My level',
-      wallet: 'My assets',
-      favorites: 'Saved topics'
+      addresses: 'Addresses'
+    },
+    merchant: {
+      title: 'Become a merchant',
+      description: 'Submit your shop details. Once a reviewer approves them you can start selling.',
+      shopName: 'Shop name',
+      intendedProducts: 'What you plan to sell',
+      formHint: 'Describing your categories precisely helps us review faster. The decision appears on this page.',
+      submit: 'Submit application',
+      submitting: 'Submitting…',
+      withdraw: 'Withdraw application',
+      withdrawing: 'Withdrawing…',
+      reviewNote: 'Reviewer note: {note}',
+      enterWorkspace: 'Open Merchant Center',
+      workspaceHint: 'Listing products, handling orders and shipping all happen in the Merchant Center.',
+      status: {
+        pending: 'Under review',
+        pendingHint: 'We will get to it shortly. You can withdraw while it is pending.',
+        approved: 'Approved',
+        approvedHint: 'Your shop is open. Head to the merchant console to list products.',
+        rejected: 'Not approved',
+        rejectedHint: 'Address the reviewer note and submit again.',
+        withdrawn: 'Withdrawn',
+        withdrawnHint: 'You withdrew this application. You can submit a new one anytime.'
+      }
+    },
+    history: {
+      title: 'Viewing history',
+      description: 'Works you view for more than 5 seconds on their page appear here. Only you can see them, and they are kept for 180 days.',
+      clear: 'Clear history',
+      clearTitle: 'Clear viewing history',
+      clearHint: 'This cannot be undone, and future recommendations will no longer draw on these records.',
+      cleared: 'Cleared {count} records',
+      remove: 'Remove from history',
+      empty: 'Nothing here yet. Go find something you like.',
+      loadFailed: 'Could not load your viewing history',
+      retry: 'Retry'
+    },
+    addresses: {
+      title: 'Shipping addresses',
+      description: 'Save the addresses you use often and pick one at checkout. Editing here never changes an order you already placed.',
+      create: 'Add address',
+      createTitle: 'Add shipping address',
+      editTitle: 'Edit shipping address',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteTitle: 'Delete shipping address',
+      deleteHint: 'Orders you already placed keep the address they were shipped to, so deleting this one is safe.',
+      empty: 'No addresses yet. Add one to place orders.',
+      default: 'Default',
+      setDefault: 'Set as default',
+      setAsDefault: 'Make this my default address',
+      receiverName: 'Recipient',
+      receiverPhone: 'Phone',
+      province: 'Province',
+      city: 'City',
+      district: 'District (optional)',
+      detail: 'Street address',
+      postalCode: 'Postal code'
     },
     hero: {
       uidLabel: 'UID: {uid}',
@@ -22,16 +97,14 @@ export default {
       changeBanner: 'Change banner'
     },
     stats: {
-      video: 'Videos',
-      gallery: 'Galleries',
-      music: 'Music',
+      // The five cells of AccountStatsCard. Works are not split per section —
+      // separate video/gallery/music cells are mostly zeroes for most people.
+      articles: 'Works',
       posts: 'Updates',
+      // Works + forum topics + products
+      favorites: 'Favorites',
       likes: 'Likes',
-      followers: 'Followers',
-      resources: 'Works',
-      products: 'Products',
-      comments: 'Comments',
-      favorites: 'Favorites'
+      followers: 'Followers'
     },
     profile: {
       unsetNickname: 'Unnamed',
@@ -97,7 +170,9 @@ export default {
         email: {
           label: 'Email',
           empty: 'No email bound',
-          action: 'Change email'
+          action: 'Change email',
+          bind: 'Bind email',
+          unavailable: 'This site has not set up mail yet, so the email cannot be changed right now'
         },
         phone: {
           label: 'Phone',
@@ -125,16 +200,27 @@ export default {
         title: 'Change password',
         subtitle: 'Update your password regularly to keep your account safe',
         old: 'Current password',
-        new: 'New password (min 6 chars)',
+        new: 'New password (8–64 characters, letters and digits)',
         confirm: 'Confirm new password',
         submit: 'Update password',
         cancel: 'Cancel'
       },
       passwordSuccess: 'Password updated',
+      emailDialog: {
+        title: 'Change email',
+        bindTitle: 'Bind email',
+        hint: 'The code goes to the new address. Your email can be used to recover the password, so changing it needs your current password.',
+        newEmail: 'New email',
+        currentPassword: 'Current password',
+        passwordRequired: 'Enter your current password',
+        cancel: 'Cancel',
+        confirm: 'Change email',
+        saving: 'Submitting...',
+        changed: 'Email changed'
+      },
       comingSoon: 'Coming soon',
       comingSoonHint: 'This feature is under development.',
       errors: {
-        tooShort: 'Password must be at least 6 characters',
         mismatch: 'Passwords do not match',
         changeFailed: 'Failed to change password. Please check your current password.'
       }
@@ -182,6 +268,26 @@ export default {
       },
       pointsHint: 'Earn points by doing tasks',
       comingSoon: 'Coming soon',
+      recharge: {
+        title: 'Top up balance',
+        amount: 'Amount',
+        amountHint: 'From 0.01, up to two decimals',
+        confirm: 'Go to payment',
+        success: 'Top-up successful. Your balance has been updated',
+        received: 'Top-up successful',
+        receivedAmount: '¥{amount} added to your balance',
+        receiptHint: 'Your funds are available for purchases in the store.',
+        receivedAt: 'Credited at',
+        viewHistory: 'View balance history',
+        refreshBalance: 'Refresh balance and history',
+        updatingBalance: 'Updating balance and history…',
+        balanceRefreshFailed: 'Your top-up succeeded, but the balance or history could not refresh. Refresh to view it; do not pay again.',
+        pending: 'Top-up is not confirmed yet. Refresh the status if you have paid; do not pay again.',
+        syncFailed: 'Unable to confirm your top-up. Refresh to try again; do not pay again.',
+        refresh: 'Refresh top-up status',
+        refreshing: 'Confirming…',
+        failed: 'Top-up not completed'
+      },
       tabs: {
         balance: 'Balance log',
         points: 'Points log'
@@ -200,6 +306,11 @@ export default {
   userHome: {
     loadFailed: 'Failed to load user info, please try again later',
     unsetBio: 'This user has not added a bio yet',
+    // 没有公开主页的两种账号：简介处显示这句说明
+    restricted: {
+      banned: 'This user has been banned. Their profile and posts are hidden.',
+      system: 'System account that keeps comments left by guests on the old site. It has no profile.'
+    },
     joinedAt: 'Joined {date}',
     uid: 'UID',
     unknownLocation: 'Unknown',
@@ -223,6 +334,11 @@ export default {
       followers: 'Followers',
       resources: 'Works',
       placeholder: 'Content section coming soon'
+    },
+    favoriteKinds: {
+      articles: 'Works',
+      topics: 'Topics',
+      products: 'Products'
     },
     commentOn: 'Commented on',
     loadMore: 'Load more'

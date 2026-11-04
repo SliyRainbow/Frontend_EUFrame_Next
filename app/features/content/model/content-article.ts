@@ -1,3 +1,5 @@
+import type { GameArchitecture, GamePlatform } from './game'
+
 export type ContentArticleType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
 export type ArticleStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED'
 export type ArticleVisibility = 'PUBLIC' | 'MEMBERS_ONLY' | 'PRIVATE' | 'UNLISTED'
@@ -66,12 +68,63 @@ export interface MusicTrack {
   lyrics: MusicLyrics[]
 }
 
+export interface GamePackage {
+  id: string
+  /** 资源说明，如「本体」「中文语言包」；可为空串 */
+  label: string
+  /** 作者上传时的文件名；媒体地址里未必带原名 */
+  fileName: string
+  platform: GamePlatform
+  architecture: GameArchitecture
+  position: number
+  source: MediaSource
+}
+
+/**
+ * 网盘链接。公开详情里只有名称、平台与域名；url、extractionCode 仅作者编辑自己的作品时带回，
+ * 读者要完整地址得登录后走单独的发放接口。
+ */
+export interface GameDownloadLink {
+  id: string
+  label: string
+  platform: GamePlatform
+  host: string
+  position: number
+  url: string | null
+  extractionCode: string | null
+}
+
+export interface GameRelease {
+  id: string
+  /** 空串表示未标注版本 */
+  versionName: string
+  releaseDate: string | null
+  notes: string
+  position: number
+  packages: GamePackage[]
+  links: GameDownloadLink[]
+}
+
+/**
+ * 小说目录里的一章，按顺序；正文按章单独读取。publishedAt 为这一章首次对读者可见的时间，缺失时为 null。
+ * 修订稿（只有作者与审核员看得到）里新加的章节 id 为空串；改过或新加的章节带着那一版正文 bodyHtml——
+ * 那一版还不在章节表里，没法按章读取。
+ */
+export interface LiteratureChapterEntry {
+  id: string
+  title: string
+  position: number
+  wordCount: number
+  publishedAt: string | null
+  bodyHtml?: string
+}
+
 export type ArticleTypedContent =
   | { kind: 'VIDEO'; episodes: VideoEpisode[] }
   | { kind: 'MUSIC'; albumTitle: string; albumArtist: string; releaseDate: string | null; tracks: MusicTrack[] }
-  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number }
+  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number; chapters: LiteratureChapterEntry[] }
   | { kind: 'GALLERY'; layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'; images: Array<{ id: string; position: number; title: string; caption: string; altText: string; source: MediaSource; thumbnail: MediaSource | null }> }
-  | { kind: 'GAME'; developer: string; engine: string; releaseDate: string | null; packages: Array<{ id: string; platform: string; architecture: string; versionName: string; position: number; source: MediaSource }> }
+  | { kind: 'GAME'; developer: string; engine: string; releaseDate: string | null; releases: GameRelease[] }
 
 export interface ContentArticleDetail {
   id: string

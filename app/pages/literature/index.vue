@@ -26,7 +26,7 @@ const { name: categoryName, description: categoryDescription, section } = useCon
 
 const popular = useContentFeed({
   type: 'literature',
-  sort: 'popular',
+  sort: 'trending',
   size: 10,
   apiBase: config.public.apiBase,
   cacheKey: 'literature-discovery:popular'
@@ -41,11 +41,11 @@ const latestOptions = reactive({
   category: categoryFromQuery(route.query.category)
 })
 const latest = useContentFeed(latestOptions)
-// 分类态「本分类热门」货架：独立数据槽（sort=popular + 同一 category），
+// 分类态「本分类热门」货架：独立数据槽（sort=trending + 同一 category），
 // immediate=false——非分类态不请求，进入/直达分类页时才补拉。
 const categoryPopularOptions = reactive({
   type: 'literature' as const,
-  sort: 'popular' as const,
+  sort: 'trending' as const,
   size: 12,
   apiBase: config.public.apiBase,
   cacheKey: 'literature-feed:category-popular',
@@ -178,7 +178,9 @@ const latestEmptyMessage = computed(() => activeCategory.value
             silent-loading
             :has-more="latest.hasMore.value"
             :loading-more="latest.loadingMore.value"
+            :auto-load="!latest.autoLoadExhausted.value"
             @load-more="latest.loadMore"
+            @continue="latest.continueAutoLoad"
           />
         </template>
       </section>

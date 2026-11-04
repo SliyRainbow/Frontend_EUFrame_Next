@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { definePageMeta, useI18n } from '#imports'
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
 import StatCard from '../../components/admin/StatCard.vue'
 import { useAdminDashboard } from '../../composables/admin/useAdminDashboard'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { AdminContentItem } from '../../services/admin/content'
+import { fetchAdminAfterSales } from '../../features/commerce/api/after-sale-admin'
+import { fetchAdminRefunds } from '../../features/commerce/api/refund-admin'
+import { fetchAdminWithdrawals } from '../../features/commerce/api/withdrawal-admin'
+import type { ReviewQueueItem } from '../../features/content/model/content-review'
 import type { AdminUserView } from '../../services/admin/users'
 import { ApiError } from '../../services/http'
 
@@ -17,6 +20,46 @@ const { t, locale } = useI18n()
 const { isAdministrator } = useAuthSession()
 const { stats, pendingContents, recentUsers, pending, error, lastUpdated, load } = useAdminDashboard()
 const feedback = useFeedback()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+
+/**
+ * 商城待办计数（只给管理员）：等平台裁定的售后、结果不明的退款、排队等打款的提现。只要总数，所以列表接口各取 1 条。
+ * 与待审列表同一态度——增强信息，取不到就不标数字，不弹错误、不拖累仪表盘。
+ */
+const commerceTodo = ref<{ escalated: number | null, unknownRefunds: number | null, queuedWithdrawals: number | null }>({
+  escalated: null, unknownRefunds: null, queuedWithdrawals: null
+})
+
+function quietCount(request: Promise<{ totalElements: number }>): Promise<number | null> {
+  return request.then((page) => page.totalElements, (reason: unknown) => {
+    // 在拒绝落地的同一轮微任务里置 silent，赶在全局错误插件之前
+    if (reason instanceof ApiError) reason.silent = true
+    return null
+  })
+}
+
+async function loadCommerceTodo() {
+  if (!isAdministrator.value) return
+  const [escalated, unknownRefunds, queuedWithdrawals] = await Promise.all([
+    quietCount(fetchAdminAfterSales({ status: 'ESCALATED', page: 1, size: 1 }, { apiBase })),
+    quietCount(fetchAdminRefunds({ status: 'UNKNOWN', page: 1, size: 1 }, { apiBase })),
+    quietCount(fetchAdminWithdrawals({ status: 'REQUESTED', page: 1, size: 1 }, { apiBase }))
+  ])
+  commerceTodo.value = { escalated, unknownRefunds, queuedWithdrawals }
+}
+
+/** 待办入口的说明：有几件写几件，没有就说没有，取不到就退回入口本身的说明。 */
+function todoHint(count: number | null, key: 'afterSales' | 'refunds' | 'withdrawals'): string {
+  if (count === null) return t(`admin.dashboard.quick.${key}Hint`)
+  return count > 0 ? t(`admin.dashboard.quick.${key}Pending`, { count }) : t(`admin.dashboard.quick.${key}Clear`)
+}
+
+function todoTone(count: number | null): string {
+  return count !== null && count > 0
+    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+}
 
 useSeo({ title: () => t('admin.dashboard.title'), robots: 'noindex,nofollow' })
 
@@ -46,6 +89,19 @@ const quickActions = computed(() => {
     { to: '/admin/users', icon: 'i-lucide-user-round-cog', title: t('admin.dashboard.quick.users'), description: t('admin.dashboard.quick.usersHint'), tone: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' }
   ]
   if (isAdministrator.value) actions.push(
+    // 商城待办：钱等着平台处理的三件事，计数写在说明里
+    {
+      to: '/admin/commerce/after-sales', icon: 'i-lucide-scale', title: t('admin.dashboard.quick.afterSales'),
+      description: todoHint(commerceTodo.value.escalated, 'afterSales'), tone: todoTone(commerceTodo.value.escalated)
+    },
+    {
+      to: '/admin/commerce/refunds', icon: 'i-lucide-hand-coins', title: t('admin.dashboard.quick.refunds'),
+      description: todoHint(commerceTodo.value.unknownRefunds, 'refunds'), tone: todoTone(commerceTodo.value.unknownRefunds)
+    },
+    {
+      to: '/admin/commerce/withdrawals', icon: 'i-lucide-banknote', title: t('admin.dashboard.quick.withdrawals'),
+      description: todoHint(commerceTodo.value.queuedWithdrawals, 'withdrawals'), tone: todoTone(commerceTodo.value.queuedWithdrawals)
+    },
     { to: '/admin/growth', icon: 'i-lucide-chart-no-axes-combined', title: t('admin.dashboard.quick.growth'), description: t('admin.dashboard.quick.growthHint'), tone: 'bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300' },
     {
       to: '/admin/system/storage', icon: 'i-lucide-database-zap', title: t('admin.dashboard.quick.storage'),
@@ -74,7 +130,7 @@ function formatDate(value: string | null | undefined): string {
   }).format(date)
 }
 
-function contentTypeLabel(type: AdminContentItem['type']): string {
+function contentTypeLabel(type: ReviewQueueItem['type']): string {
   return t(`admin.dashboard.contentTypes.${type.toLowerCase()}`)
 }
 
@@ -95,7 +151,17 @@ async function reload() {
   }
 }
 
-onMounted(() => { if (!stats.value) void reload() })
+/** 刷新按钮：统计与商城待办一起刷新。 */
+function refreshAll() {
+  void reload()
+  void loadCommerceTodo()
+}
+
+onMounted(() => {
+  if (!stats.value) void reload()
+  // 统计有缓存（useState），待办计数没有：每次进仪表盘都取最新的
+  void loadCommerceTodo()
+})
 </script>
 
 <!-- Material Web components expose native named icon slots. -->
@@ -106,7 +172,7 @@ onMounted(() => { if (!stats.value) void reload() })
       <template #actions>
         <div class="flex items-center gap-3">
           <span v-if="lastUpdated" class="hidden text-xs text-slate-400 lg:inline">{{ t('admin.dashboard.updatedAt', { time: formatDate(lastUpdated) }) }}</span>
-          <md-outlined-button type="button" :disabled="pending" @click="reload">
+          <md-outlined-button type="button" :disabled="pending" @click="refreshAll">
             <UIcon slot="icon" name="i-lucide-refresh-cw" :class="pending ? 'animate-spin' : ''" />
             {{ t('admin.common.refresh') }}
           </md-outlined-button>
@@ -140,10 +206,10 @@ onMounted(() => { if (!stats.value) void reload() })
           <div v-for="item in 4" :key="item" class="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
         </div>
         <div v-else-if="pendingContents.length" class="divide-y divide-slate-100 dark:divide-slate-800">
-          <NuxtLink v-for="item in pendingContents" :key="item.id" to="/admin/content" class="group grid gap-3 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/50 md:grid-cols-[auto_minmax(0,1fr)_auto]">
+          <NuxtLink v-for="item in pendingContents" :key="item.id" :to="{ path: '/admin/content', query: { review: item.id } }" class="group grid gap-3 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/50 md:grid-cols-[auto_minmax(0,1fr)_auto]">
             <span class="h-11 w-[72px] overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"><img v-if="item.coverUrl" :src="item.coverUrl" alt="" class="size-full object-cover"><span v-else class="grid size-full place-items-center text-slate-400"><UIcon name="i-lucide-image-off" class="size-4" /></span></span>
-            <span class="min-w-0"><strong class="block truncate text-sm text-slate-800 group-hover:text-blue-600 dark:text-slate-100">{{ item.title }}</strong><span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400"><span>{{ contentTypeLabel(item.type) }}</span><span>{{ item.authorNickname || `@${item.authorUsername}` }}</span><span>{{ formatDate(item.createdAt) }}</span></span></span>
-            <span class="self-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ t('admin.dashboard.status.pending') }}</span>
+            <span class="min-w-0"><strong class="block truncate text-sm text-slate-800 group-hover:text-blue-600 dark:text-slate-100">{{ item.title }}</strong><span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400"><span>{{ contentTypeLabel(item.type) }}</span><span>{{ item.authorNickname || `@${item.authorUsername}` }}</span><span>{{ formatDate(item.submittedAt) }}</span></span></span>
+            <span class="self-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ t(`admin.content.subject.${item.subject}`) }}</span>
           </NuxtLink>
         </div>
         <div v-else class="grid min-h-64 place-items-center p-8 text-center">

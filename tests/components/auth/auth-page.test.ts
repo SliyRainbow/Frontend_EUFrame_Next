@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useI18n } from '#imports'
 import AuthPage from '../../../app/components/auth/AuthPage.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const global = {
   stubs: {
@@ -18,6 +19,11 @@ describe('AuthPage', () => {
     resetNuxtImportMocks()
     setMockRoute({ path: '/auth/login', query: {} })
     useAuthSession().logout()
+  })
+
+  // useState 的桩在用例之间共用：改过的站点设置要还原
+  afterEach(() => {
+    useSiteSettings().settings.value = normalizePublicSettings({})
   })
 
   it('renders the login page inside a normal page shell without a dialog viewport', () => {
@@ -39,6 +45,7 @@ describe('AuthPage', () => {
     expect(register.get('[data-testid="auth-register-form"]')).toBeTruthy()
     expect(register.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')
 
+    useSiteSettings().settings.value = normalizePublicSettings({ registration: { mailAvailable: true } })
     const forgot = mount(AuthPage, { props: { mode: 'forgot-password' }, global })
     expect(forgot.get('[data-testid="auth-reset-form"]')).toBeTruthy()
     expect(forgot.get('[data-testid="auth-link-login"]').attributes('href')).toBe('/auth/login')

@@ -58,8 +58,8 @@ export type ForumTopicModerationAction =
 export function fetchModeratorScope(options: ForumModerationOptions = {}): Promise<ForumModeratorScope> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumModeratorScope>('/api/forum/moderation/scope', buildOptions({ apiBase: options.apiBase })),
-    '版主权限加载失败'
+    () => fetcher<ForumModeratorScope>('/api/forum/moderation/scope', buildOptions({ apiBase: options.apiBase })),
+    'api.forum.fetchModeratorScope'
   )
 }
 
@@ -69,11 +69,11 @@ export function fetchBoardModerators(
 ): Promise<ForumBoardModerator[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumBoardModerator[]>(
+    () => fetcher<ForumBoardModerator[]>(
       `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/moderators`,
       buildOptions({ apiBase: options.apiBase })
     ),
-    '版主名单加载失败'
+    'api.forum.fetchBoardModerators'
   )
 }
 
@@ -88,12 +88,12 @@ export function moderateTopic(
   const id = encodeURIComponent(normalizeId(topicId, 'topic id'))
   const { path, body } = topicRequest(action)
   return unwrap(
-    fetcher<string>(`/api/forum/moderation/topics/${id}/${path}`, buildOptions({
+    () => fetcher<string>(`/api/forum/moderation/topics/${id}/${path}`, buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body
     })),
-    '操作失败'
+    'api.forum.moderateTopic'
   )
 }
 
@@ -104,11 +104,11 @@ export function fetchModerationQueue(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicPage>('/api/forum/moderation/queue', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/forum/moderation/queue', buildOptions({
       apiBase: options.apiBase,
       query: { cursor: request.cursor, size: request.size }
     })),
-    '待审列表加载失败'
+    'api.forum.fetchModerationQueue'
   )
 }
 
@@ -120,11 +120,11 @@ export function applyForBoardModerator(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/apply`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { reason: trimmed(reason) } })
     ),
-    '申请提交失败'
+    'api.forum.applyForBoardModerator'
   )
 }
 
@@ -136,11 +136,11 @@ export function moderateHighlightReply(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/highlight`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { value } })
     ),
-    '操作失败'
+    'api.forum.moderateHighlightReply'
   )
 }
 
@@ -152,12 +152,12 @@ export function moderateAcceptReply(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/forum/moderation/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: {} })
     ),
-    '采纳失败'
+    'api.forum.moderateAcceptReply'
   )
 }
 
@@ -168,12 +168,12 @@ export function moderateDeleteReply(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<string>(`/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`, buildOptions({
+    () => fetcher<string>(`/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`, buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: { reason: trimmed(reason) }
     })),
-    '删除失败'
+    'api.forum.moderateDeleteReply'
   )
 }
 

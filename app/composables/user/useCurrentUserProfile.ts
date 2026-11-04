@@ -22,6 +22,8 @@ import { useRuntimeConfig, useState } from '#imports'
 import { toErrorMessage } from '../../utils/error-message'
 import { onMounted, watch } from 'vue'
 import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../services/user/profile'
+import type { Appearance } from '../../features/decoration/model/decoration'
+import type { ThemeSettings } from '../../features/theme/model/theme-settings'
 import { useAuthSession } from '../auth/useAuthSession'
 
 /**
@@ -39,7 +41,7 @@ const PROFILE_CACHE_KEY = 'euframe_profile_cache'
  *  Pick&lt;UserProfileVO, SafeCacheKey&gt; 才能精准表达"白名单子集"的形状。 */
 const SAFE_CACHE_FIELDS = [
   'id', 'username', 'nickname', 'avatar', 'banner', 'bio',
-  'role', 'level', 'experience', 'createdAt',
+  'role', 'level', 'experience', 'createdAt', 'decorations', 'theme',
   'gender', 'race', 'privacy', 'location', 'ipLocation',
   'qqBound', 'wxBound', 'birthday',
   'followed', 'followerCount', 'followingCount',
@@ -182,10 +184,27 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
     }
   }
 
+  /** 穿戴、卸下之后就地换上新的样子，不必整份重拉资料。 */
+  function setDecorations(appearance: Appearance) {
+    if (!profile.value) return
+    profile.value = { ...profile.value, decorations: appearance }
+    writeCache(profile.value)
+  }
+
+  /** 主题保存、停用、删除之后就地换上（null 为站点默认），整站立刻跟着变。 */
+  function setTheme(theme: ThemeSettings | null) {
+    if (!profile.value) return
+    profile.value = { ...profile.value, theme }
+    writeCache(profile.value)
+  }
+
   if (options.autoLoad) {
     onMounted(() => { if (isAuthenticated.value) void load().catch(() => undefined) })
     watch(sessionKey, () => { if (isAuthenticated.value) void load().catch(() => undefined) })
   }
 
-  return { profile, pending, error, load, refresh: () => load(true), revalidate: loadStaleWhileRevalidate, update, clear: reset }
+  return {
+    profile, pending, error, load, refresh: () => load(true), revalidate: loadStaleWhileRevalidate,
+    update, setDecorations, setTheme, clear: reset
+  }
 }

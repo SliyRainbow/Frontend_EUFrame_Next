@@ -53,6 +53,15 @@ describe('Content MUSIC presentation mapper', () => {
     expect(detail.actions.map(action => action.key)).toEqual(['like', 'favorite', 'comment', 'share', 'download'])
   })
 
+  it('leaves an unknown track duration empty instead of 00:00', () => {
+    const value = article()
+    if (value.content.kind !== 'MUSIC') throw new Error('fixture')
+    // 老站迁来的曲目没记时长
+    value.content.tracks[1]!.source.durationMs = null
+
+    expect(mapContentArticleToMusicDetail(value).audioSources.map(source => source.duration)).toEqual(['03:05', ''])
+  })
+
   it('rejects a non-music article', () => {
     const value = article()
     value.type = 'VIDEO'

@@ -4,18 +4,21 @@ import { gsap } from 'gsap'
 import { useI18n } from '#imports'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import type { ContentFeedItem } from '../../../features/content/model/content-feed'
-import HomeFeedCard from '../cards/HomeFeedCard.vue'
-import HomeFeedCardSkeleton from '../skeletons/HomeFeedCardSkeleton.vue'
+import MixedContentCard from '../cards/MixedContentCard.vue'
+import RecommendedContentCard from '../../recommendation/RecommendedContentCard.vue'
+import type { RecommendationCardFeedback } from '../../../composables/recommendation/useRecommendationCardFeedback'
+import MixedContentCardSkeleton from '../skeletons/MixedContentCardSkeleton.vue'
 import EmptyState from '../common/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
+import { resolveErrorMessage } from '../../../utils/error-message'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
 // 最矮列算法。每个 panel 使用独立前缀，避免两个常驻频道之间出现调试歧义。
 type FeedSkeletonItem = { id: string; __skeleton: true; skelIndex: number }
 type FeedItem = ContentFeedItem | FeedSkeletonItem
 
-type HomeFeedChannel = 'popular' | 'latest'
+type HomeFeedChannel = 'recommended' | 'latest'
 
 const props = defineProps<{
   channel: HomeFeedChannel
@@ -23,9 +26,32 @@ const props = defineProps<{
   active: boolean
   /** 换一换请求进行中：整块信息流短暂降透明度，作为获取阶段的视觉反馈 */
   shuffling?: boolean
+  /** 给了才在卡片上放「不感兴趣」：只有按他本人兴趣排的推荐才给（见首页） */
+  cardFeedback?: RecommendationCardFeedback
+  /** 宽屏上每行最多几列，来自用户主题（默认 4）；容器窄了自动少排几列，最少两列 */
+  columns?: number
 }>()
 
 const { t } = useI18n()
+
+/** 骨架用 CSS 多列排版：类名要完整写出来，Tailwind 才会生成 */
+const SKELETON_COLUMNS: Record<number, string> = { 3: 'xl:columns-3', 4: 'xl:columns-4', 5: 'xl:columns-5', 6: 'xl:columns-6' }
+/** 卡片至少这么宽（px），再窄就少排一列 */
+const MIN_CARD_WIDTH = 200
+const GAP = 16
+const wideColumns = computed(() => (props.columns && SKELETON_COLUMNS[props.columns] ? props.columns : 4))
+/**
+ * 每行几列：最多 wideColumns 列，容器放不下就按卡片最小宽度往下减，最少两列。
+ * 按瀑布流容器的宽度算，不按窗口：侧栏展开、收起时，同一块屏幕放得下的列数不一样。
+ */
+const columnBreakpoints = computed(() => {
+  const breakpoints: Array<{ minWidth: number; columns: number }> = []
+  for (let columns = wideColumns.value; columns > 2; columns--) {
+    breakpoints.push({ minWidth: columns * MIN_CARD_WIDTH + (columns - 1) * GAP, columns })
+  }
+  return [...breakpoints, { minWidth: 0, columns: 2 }]
+})
+
 const masonryLayoutReady = ref(false)
 const feedEntering = ref(false)
 const masonryRef = ref<{ relayout: () => void } | null>(null)
@@ -66,8 +92,9 @@ function handleMasonryLayoutReady() {
   feedEntering.value = true
   masonryLayoutReady.value = true
   void nextTick().then(() => {
+    // 每一格最外层的卡片：推荐卡片外面还包着「不感兴趣」的 ⋯ 与盖板，要和卡片一起淡入
     const cards = document.querySelectorAll<HTMLElement>(
-      `[data-testid="home-feed-panel-${props.channel}"] [data-testid="home-feed-card"]`
+      `[data-testid="home-feed-panel-${props.channel}"] [data-masonry-cell] > *`
     )
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!cards.length || reduced) {
@@ -114,6 +141,16 @@ async function requestMore() {
     // 错误状态由 feed.error 承载，内容继续保留，避免事件 Promise 形成未处理拒绝。
   }
 }
+
+/** 用户在自动加载上限处显式继续：放宽一个窗口再取下一页。 */
+async function continueMore() {
+  props.feed.error.value = undefined
+  try {
+    await props.feed.continueAutoLoad()
+  } catch {
+    // 同上：错误由 feed.error 承载
+  }
+}
 </script>
 
 <template>
@@ -126,9 +163,9 @@ async function requestMore() {
     <div
       v-if="showSkeleton"
       :data-testid="`home-card-waterfall-skeleton-${channel}`"
-      class="columns-2 gap-4 sm:columns-2 sm:gap-4 xl:columns-4"
+      :class="['columns-2 gap-4 sm:columns-2 sm:gap-4', SKELETON_COLUMNS[wideColumns]]"
     >
-      <HomeFeedCardSkeleton v-for="index in 12" :key="index" :index="index" />
+      <MixedContentCardSkeleton v-for="index in 12" :key="index" :index="index" />
     </div>
 
     <!-- 未 ready 时不能再给 Masonry 本身 display:none；absolute 保留有效宽度供测量。 -->
@@ -143,17 +180,15 @@ async function requestMore() {
       <MasonryGrid
         ref="masonryRef"
         :items="masonryItems"
-        :gap="16"
-        :column-breakpoints="[
-          { minWidth: 1280, columns: 4 },
-          { minWidth: 0, columns: 2 }
-        ]"
+        :gap="GAP"
+        :column-breakpoints="columnBreakpoints"
         :data-testid="`home-card-waterfall-${channel}`"
         @layout-ready="handleMasonryLayoutReady"
       >
         <template #default="{ item }">
-          <HomeFeedCardSkeleton v-if="isSkeletonItem(item)" :index="item.skelIndex" />
-          <HomeFeedCard v-else :item="item" />
+          <MixedContentCardSkeleton v-if="isSkeletonItem(item)" :index="item.skelIndex" />
+          <RecommendedContentCard v-else-if="cardFeedback" :item="item" :feedback="cardFeedback" />
+          <MixedContentCard v-else :item="item" />
         </template>
       </MasonryGrid>
     </div>
@@ -166,7 +201,7 @@ async function requestMore() {
       class="flex flex-col items-center gap-3 py-16 text-slate-400"
     >
       <UIcon name="i-lucide-cloud-off" class="size-10" />
-      <p class="text-sm">{{ (feed.error.value as Error)?.message || t('home.loadFailed') }}</p>
+      <p class="text-sm">{{ resolveErrorMessage(feed.error.value, t, 'home.loadFailed') }}</p>
       <button
         type="button"
         :data-testid="`home-feed-retry-${channel}`"
@@ -195,7 +230,9 @@ async function requestMore() {
       silent-loading
       :has-more="feed.hasMore.value"
       :loading-more="feed.loadingMore.value"
+      :auto-load="!feed.autoLoadExhausted.value"
       @load-more="requestMore"
+      @continue="continueMore"
     />
   </section>
 </template>

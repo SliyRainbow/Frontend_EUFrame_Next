@@ -1,6 +1,7 @@
 import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useVideoDetail } from './useVideoDetail'
+import { useDanmakuWindow } from './useDanmakuWindow'
 import { useArticleActions } from './useArticleActions'
 import { useArticleComments } from './useArticleComments'
 import { useVideoSocket } from './useVideoSocket'
@@ -13,16 +14,17 @@ import { getOrCreateDeviceId } from '../auth/useDeviceId'
 import { useSiteSettings } from '../system/useSiteSettings'
 import type { FetchVideoDetailOptions, VideoDetailFetcher, VideoEpisodeDTO } from '../../features/content/model/video-detail'
 import { fetchContentArticle } from '../../features/content/api/content-article'
-import { fetchVideoEpisodeDanmaku } from '../../features/content/api/video-episode-danmaku'
 import {
   fetchArticleActionStatus,
   fetchArticleComments,
   setArticleCollected,
   setArticleLike
 } from '../../features/content/api/article-actions'
-import { mapContentArticleToVideoDetail } from '../../features/content/presentation/content-video-detail'
+import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/content-video-detail'
 import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
 import { escapeDanmakuForRender } from '../../utils/sanitizeDanmaku'
+import { useContentDetailFailureNotice } from './useContentDetailFailureNotice'
+import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
 export function useVideoDetailPage() {
   const { t } = useI18n()
@@ -46,7 +48,6 @@ export function useVideoDetailPage() {
   const siteSettings = useSiteSettings()
   const apiBase = computed(() => config.public.apiBase as string | undefined)
   const wsBase = computed(() => (config.public.wsBase as string | undefined) || 'http://localhost:8080')
-  const episodeByArticle = new Map<string, string>()
   const commentCursor = ref<string | null>(null)
   const commentHasMore = ref(true)
 
@@ -54,18 +55,10 @@ export function useVideoDetailPage() {
     const article = await fetchContentArticle(id, {
       baseURL: options.apiBase,
       signal: options.signal,
-      fetcher: options.fetcher as never
+      fetcher: options.fetcher
     })
     const mapped = mapContentArticleToVideoDetail(article)
-    const firstEpisode = mapped.episodes[0]?.id
-    if (firstEpisode) episodeByArticle.set(id, firstEpisode)
     return mapped
-  }
-
-  async function fetchPageDanmaku(id: string, options: FetchVideoDetailOptions = {}) {
-    const episodeId = episodeByArticle.get(id)
-    if (!episodeId) return []
-    return fetchVideoEpisodeDanmaku(episodeId, { baseURL: options.apiBase, signal: options.signal })
   }
 
   const requestFetch = import.meta.server ? useRequestFetch() as VideoDetailFetcher : undefined
@@ -95,13 +88,12 @@ export function useVideoDetailPage() {
     loaded,
     commentsPending,
     recommendationsPending,
-    load,
     loadDeferred
   } = useVideoDetail(articleId, {
     apiBase: apiBase.value,
     initialDetail,
     fetcher: fetchPageBase,
-    danmakuFetcher: fetchPageDanmaku,
+    danmakuFetcher: async () => [],
     commentsFetcher: async (id: string, options: FetchVideoDetailOptions = {}) => {
       const page = await fetchArticleComments(id, {
         apiBase: options.apiBase,
@@ -113,10 +105,6 @@ export function useVideoDetailPage() {
     },
     autoLoadOnIdChange: false
   })
-  watch(detail, (value) => {
-    const active = value.episodes.find(episode => episode.active) ?? value.episodes[0]
-    if (active) episodeByArticle.set(value.id, active.id)
-  }, { immediate: true, deep: true })
   if (import.meta.server) {
     onServerPrefetch(async () => {
       if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
@@ -127,13 +115,9 @@ export function useVideoDetailPage() {
   }
   const error = computed(() => clientError.value ?? initialError.value)
   const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
+  useContentDetailFailureNotice(initialError, 'video.detail')
+  useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
   const pageMounted = ref(false)
-  async function retryDetail() {
-    if (initialError.value) await refreshInitialDetail()
-    else await load()
-    if (loaded.value) await loadDeferred()
-  }
-
   const playerPanelRef = ref<{
     injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
     getCurrentTime?: () => number
@@ -142,6 +126,7 @@ export function useVideoDetailPage() {
   const socketRoomId = computed(() => {
     return detail.value.episodes.find(episode => episode.active)?.id ?? detail.value.episodes[0]?.id ?? ''
   })
+  const danmakuWindow = useDanmakuWindow(socketRoomId, { baseURL: apiBase.value })
   const { watching, connect: connectSocket, disconnect: disconnectSocket, sendDanmaku } = useVideoSocket(socketRoomId, {
     wsBase: wsBase.value,
     apiBase: apiBase.value,
@@ -204,32 +189,13 @@ export function useVideoDetailPage() {
     void goToAuthPage(mode === 'register' ? 'register' : 'login')
   }
 
-  async function handleEpisodeSwitch(episode: VideoEpisodeDTO) {
+  function handleEpisodeSwitch(episode: VideoEpisodeDTO) {
     if (!episode.sourceUrl || episode.active) return
-    detail.value.episodes = detail.value.episodes.map((ep) => ({
-      ...ep,
-      active: ep.id === episode.id
-    }))
-    detail.value.player = {
-      ...detail.value.player,
-      sourceUrl: episode.sourceUrl
-    }
-    episodeByArticle.set(articleId.value, episode.id)
     detail.value = {
       ...detail.value,
+      episodes: detail.value.episodes.map(ep => ({ ...ep, active: ep.id === episode.id })),
       danmaku: [],
-      player: { ...detail.value.player, danmakuCount: 0 }
-    }
-    try {
-      const danmaku = await fetchVideoEpisodeDanmaku(episode.id, { baseURL: apiBase.value })
-      if (!detail.value.episodes.find(item => item.id === episode.id)?.active) return
-      detail.value = {
-        ...detail.value,
-        danmaku,
-        player: { ...detail.value.player, danmakuCount: danmaku.length }
-      }
-    } catch (err) {
-      if (typeof console !== 'undefined') console.warn('[VideoDetailPage] 分集弹幕加载失败：', err)
+      player: { ...playerForEpisode(detail.value.player, episode), danmakuCount: 0 }
     }
   }
 
@@ -301,10 +267,8 @@ export function useVideoDetailPage() {
     hasRecommendations,
     hasPromotion,
     hasDescription,
-    showSkeleton,
-    showErrorState,
-    errorMessage
-  } = useVideoDetailPresentation(detail, loaded, error)
+    showSkeleton
+  } = useVideoDetailPresentation(detail, loaded)
 
   onMounted(async () => {
     pageMounted.value = true
@@ -341,13 +305,12 @@ export function useVideoDetailPage() {
     busyKeys,
     showSkeleton,
     handlePageAction,
-    showErrorState,
-    errorMessage,
     isRatingRestricted,
-    retryDetail,
     hasTitle,
     titleLikeCount,
     playerPanelRef,
+    windowDanmaku: danmakuWindow.items,
+    handlePlaybackTime: danmakuWindow.seek,
     watching,
     isAuthenticated,
     siteSettings,

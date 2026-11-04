@@ -4,7 +4,7 @@ import type { FetchArticleDetailOptions, ArticleCommentView } from '../../featur
 import type { ContentRecommendationItem } from '../../types/content'
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import { fetchArticleComments } from '../../features/content/api/article-actions'
-import { fetchArticleRecommendations } from '../../features/content/api/article-recommendations'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/content-gallery-detail'
 import { useContentDetail } from './useContentDetail'
 
@@ -15,11 +15,7 @@ async function fetchCanonicalGalleryComments(id: string, options: FetchArticleDe
   return (await fetchArticleComments(id, { apiBase: options.apiBase, authToken: options.authToken, signal: options.signal })).items
 }
 async function fetchCanonicalGalleryRecommendations(id: string, options: FetchArticleDetailOptions = {}) {
-  return fetchArticleRecommendations({
-    currentId: id,
-    currentType: 'GALLERY',
-    apiBase: options.apiBase
-  })
+  return fetchRelatedRecommendations(id, { apiBase: options.apiBase, signal: options.signal })
 }
 
 export interface UseGalleryDetailOptions extends Omit<FetchArticleDetailOptions, 'fetcher'> {

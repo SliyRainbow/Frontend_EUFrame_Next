@@ -1,5 +1,6 @@
 /**
  * 用户主页 5 个 tab 的数据访问层：作品 / 帖子 / 收藏 / 评论 / 粉丝。
+ * 收藏 tab 在自己主页上还分作品 / 帖子 / 商品三组，各占一槽。
  *
  * 设计要点：
  * - 每个 tab 独立的 state 槽（items / page / pending / loaded），切 tab 不丢数据，
@@ -22,12 +23,27 @@ import {
   type UserCommentVO,
   type UserContentItem
 } from '../../features/content/api/user-content'
-import { fetchUserForumTopics, type ForumTopicSummary } from '../../services/forum/forum'
+import {
+  fetchMyFavoriteForumTopics,
+  fetchUserForumTopics,
+  type ForumTopicSummary
+} from '../../services/forum/forum'
+import { fetchMyFavoriteProducts } from '../../features/commerce/api/product-favorite'
+import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 import { fetchFollowers } from '../../services/user/follow'
 import type { UserProfileVO } from '../../services/user/profile'
 import type { SpringPage } from '../../services/http'
 
 export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | 'followers'
+
+/**
+ * 收藏 tab 的分组。
+ *
+ * <p>只有看自己主页时才有帖子/商品两组：这两种收藏的后端接口都从登录态取 userId，
+ * 是私有数据——商品收藏本质上是心愿单，不该让陌生人翻。作品收藏走公开接口，
+ * 谁都能看。</p>
+ */
+export type FavoriteKind = 'articles' | 'topics' | 'products'
 
 /** 各 tab 一槽状态。items 类型不同所以用泛型槽 */
 interface TabSlot<T> {
@@ -62,34 +78,57 @@ export function useUserContent() {
   const favorites = createSlot<UserContentItem>()
   const comments  = createSlot<UserCommentVO>()
   const followers = createSlot<UserProfileVO>()
+  /** 收藏 tab 的另外两组，仅自己可见 */
+  const favoriteTopics   = createSlot<ForumTopicSummary>()
+  const favoriteProducts = createSlot<StorefrontProduct>()
 
   const postsCursor = ref<string | null>(null)
   const postsHasMore = ref(false)
+  const favoriteTopicsCursor = ref<string | null>(null)
+  const favoriteTopicsHasMore = ref(false)
 
-  async function loadPostsPage(userId: number | string, cursor: string | null): Promise<void> {
-    if (posts.pending.value) return
-    posts.pending.value = true
-    posts.error.value = null
+  /**
+   * 论坛域是 cursor 分页，跟 loadSlot 的页码模型对不上，所以单独走一条。
+   * 两处用它：发布的帖子（按作者查）和收藏的帖子（按登录态查）。
+   */
+  async function loadTopicsPage(
+    slot: TabSlot<ForumTopicSummary>,
+    cursorRef: Ref<string | null>,
+    hasMoreRef: Ref<boolean>,
+    fetchPage: (cursor: string | undefined) => Promise<{ items: ForumTopicSummary[], nextCursor: string | null, hasMore: boolean }>,
+    cursor: string | null
+  ): Promise<void> {
+    if (slot.pending.value) return
+    slot.pending.value = true
+    slot.error.value = null
     try {
-      const page = await fetchUserForumTopics(userId, { cursor: cursor ?? undefined }, { apiBase })
-      posts.items.value = cursor ? [...posts.items.value, ...page.items] : page.items
-      postsCursor.value = page.nextCursor
-      postsHasMore.value = page.hasMore
-      posts.loaded.value = true
+      const page = await fetchPage(cursor ?? undefined)
+      slot.items.value = cursor ? [...slot.items.value, ...page.items] : page.items
+      cursorRef.value = page.nextCursor
+      hasMoreRef.value = page.hasMore
+      slot.loaded.value = true
     } catch (err) {
-      posts.error.value = err
+      slot.error.value = err
     } finally {
-      posts.pending.value = false
+      slot.pending.value = false
     }
+  }
+
+  function loadPostsPage(userId: number | string, cursor: string | null): Promise<void> {
+    return loadTopicsPage(posts, postsCursor, postsHasMore,
+      c => fetchUserForumTopics(userId, { cursor: c }, { apiBase }), cursor)
   }
 
   /**
    * 通用追加加载逻辑：从 fetcher 拿一页，追加到 slot，更新分页元数据。
    * 既负责 loadInitial（page=1 时清空再装）也负责 loadMore（page>1 时追加）。
+   *
+   * 只要求 content + totalPages，而不是整个 SpringPage：这里也只用这两个字段，
+   * 商城那边的 PageResult 就是少声明了 first/last/empty，没必要为此再包一层。
    */
   async function loadSlot<T>(
     slot: TabSlot<T>,
-    fetcher: (page: number, size: number) => Promise<SpringPage<T>>,
+    fetcher: (page: number, size: number) => Promise<Pick<SpringPage<T>, 'content' | 'totalPages'>>,
     page: number
   ): Promise<void> {
     if (slot.pending.value) return
@@ -114,6 +153,7 @@ export function useUserContent() {
 
   return {
     works, posts, favorites, comments, followers,
+    favoriteTopics, favoriteProducts,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
@@ -152,6 +192,27 @@ export function useUserContent() {
       await loadSlot(favorites, (page, size) => fetchUserFavorites(userId, { page, size }, { apiBase }), favorites.page.value + 1)
     },
 
+    /** 收藏的帖子 / 收藏的商品：接口只认登录态，不接受 userId——仅在自己主页调用 */
+    async loadFavoriteTopics() {
+      if (favoriteTopics.loaded.value) return
+      await loadTopicsPage(favoriteTopics, favoriteTopicsCursor, favoriteTopicsHasMore,
+        cursor => fetchMyFavoriteForumTopics({ cursor }, { apiBase }), null)
+    },
+    async loadMoreFavoriteTopics() {
+      if (!favoriteTopicsHasMore.value || !favoriteTopicsCursor.value) return
+      await loadTopicsPage(favoriteTopics, favoriteTopicsCursor, favoriteTopicsHasMore,
+        cursor => fetchMyFavoriteForumTopics({ cursor }, { apiBase }), favoriteTopicsCursor.value)
+    },
+
+    async loadFavoriteProducts() {
+      if (favoriteProducts.loaded.value) return
+      await loadSlot(favoriteProducts, (page, size) => fetchMyFavoriteProducts({ page, size }, { apiBase }), 1)
+    },
+    async loadMoreFavoriteProducts() {
+      if (!hasMore(favoriteProducts)) return
+      await loadSlot(favoriteProducts, (page, size) => fetchMyFavoriteProducts({ page, size }, { apiBase }), favoriteProducts.page.value + 1)
+    },
+
     async loadComments(userId: number | string) {
       if (comments.loaded.value) return
       await loadSlot(comments, (page, size) => fetchUserComments(userId, { page, size }, { apiBase }), 1)
@@ -170,15 +231,18 @@ export function useUserContent() {
       await loadSlot(followers, (page, size) => fetchFollowers(userId, { page, size }, { apiBase }), followers.page.value + 1)
     },
 
-    hasMoreWorks:     () => hasMore(works),
-    hasMorePosts:     () => postsHasMore.value,
-    hasMoreFavorites: () => hasMore(favorites),
-    hasMoreComments:  () => hasMore(comments),
-    hasMoreFollowers: () => hasMore(followers),
+    hasMoreWorks:            () => hasMore(works),
+    hasMorePosts:            () => postsHasMore.value,
+    hasMoreFavorites:        () => hasMore(favorites),
+    hasMoreFavoriteTopics:   () => favoriteTopicsHasMore.value,
+    hasMoreFavoriteProducts: () => hasMore(favoriteProducts),
+    hasMoreComments:         () => hasMore(comments),
+    hasMoreFollowers:        () => hasMore(followers),
 
     /** 切换 user/[id] 路径时手动调，把所有槽清空避免串数据 */
     reset() {
-      for (const slot of [works, posts, favorites, comments, followers] as TabSlot<unknown>[]) {
+      const slots = [works, posts, favorites, comments, followers, favoriteTopics, favoriteProducts]
+      for (const slot of slots as TabSlot<unknown>[]) {
         slot.items.value = []
         slot.page.value = 0
         slot.totalPages.value = 0
@@ -188,6 +252,8 @@ export function useUserContent() {
       }
       postsCursor.value = null
       postsHasMore.value = false
+      favoriteTopicsCursor.value = null
+      favoriteTopicsHasMore.value = false
     }
   }
 }

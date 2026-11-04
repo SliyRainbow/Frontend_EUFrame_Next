@@ -1,19 +1,22 @@
 <script setup lang="ts">
 /**
- * 用户详情：账号信息编辑 + 资金调整 + 成长干预。
+ * 用户详情：账号信息编辑 + 禁言处置 + 资金调整 + 成长干预。
  *
- * 三个表单各自独立提交，互不影响——任何一个保存成功都会触发详情重拉，
+ * 各表单各自独立提交，互不影响——账号、资金、成长任何一个保存成功都会触发详情重拉，
  * 让所有字段同步到最新值（避免余额改了但角色仍是旧值这种半状态展示）。
+ * 禁言与处置记录由 UserSanctionPanel 自己取数，编辑也能用；资金与成长只给管理员。
  *
  * 详情读取通过路由参数 id；composable 不内置 watch route，因此在 onMounted 显式调一次。
  */
 import { computed, onMounted } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import UserSanctionPanel from '../../../components/admin/users/UserSanctionPanel.vue'
 import { useAdminUserDetailPage } from '../../../composables/admin/useAdminUserDetailPage'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { routeParamId } from '../../../utils/id'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { ACCOUNT_STATUS } from '../../../services/admin/users'
 
 definePageMeta({
   layout: 'admin',
@@ -22,7 +25,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const route = useRoute()
-const { isAdministrator } = useAuthSession()
+const { isAdministrator, currentUser } = useAuthSession()
 
 const userId = computed(() => routeParamId(route.params.id))
 const userPage = useAdminUserDetailPage(userId)
@@ -40,6 +43,18 @@ const {
   submitWallet,
   submitGrowth
 } = userPage
+
+/** 系统占位账号不对应真人，后端对它的修改一律拒绝（409）：这里直接不给表单 */
+const isSystemAccount = computed(() => detail.user.value?.status === ACCOUNT_STATUS.SYSTEM)
+
+/** 与后端 UserSanctionService 的规则一致：管理员不能被禁言，编辑只有管理员能禁言，也不能禁言自己 */
+const muteBlockedReason = computed<'protectedAccount' | 'self' | null>(() => {
+  const target = detail.user.value
+  if (!target) return null
+  if (target.id === currentUser.value?.id) return 'self'
+  if (target.role === 'ADMIN' || (target.role === 'EDITOR' && !isAdministrator.value)) return 'protectedAccount'
+  return null
+})
 
 useSeo({
   title: () => t('admin.users.detail.title'),
@@ -65,6 +80,13 @@ function valueFromEvent(event: Event): string {
       :description="detail.user.value?.nickname ?? detail.user.value?.username ?? '—'"
     >
       <template #actions>
+        <md-outlined-button
+          v-if="detail.user.value && !isSystemAccount" type="button" data-testid="admin-user-comments"
+          @click="navigateTo({ path: '/admin/comments', query: { userId } })"
+        >
+          <UIcon slot="icon" name="i-lucide-message-square-text" />
+          {{ t('admin.users.detail.viewComments') }}
+        </md-outlined-button>
         <md-outlined-button type="button" @click="navigateTo('/admin/users')">
           <UIcon slot="icon" name="i-lucide-arrow-left" />
           {{ t('admin.users.detail.backToList') }}
@@ -78,6 +100,14 @@ function valueFromEvent(event: Event): string {
 
     <div v-else-if="!detail.user.value" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t('admin.common.empty') }}
+    </div>
+
+    <div
+      v-else-if="isSystemAccount"
+      data-testid="admin-user-system-notice"
+      class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+    >
+      {{ t('admin.users.detail.systemAccount') }}
     </div>
 
     <div v-else class="grid gap-5 xl:grid-cols-2">
@@ -124,6 +154,8 @@ function valueFromEvent(event: Event): string {
           </md-filled-button>
         </div>
       </form>
+
+      <UserSanctionPanel :user-id="userId" :blocked-reason="muteBlockedReason" />
 
       <!-- 资金调整 -->
       <form

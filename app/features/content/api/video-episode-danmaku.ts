@@ -31,6 +31,8 @@ export interface VideoEpisodeDanmakuFetchOptions {
   signal?: AbortSignal
   cursor?: string
   limit?: number
+  fromMs?: number
+  toMs?: number
   fetcher?: <T>(url: string, options?: {
     baseURL?: string
     signal?: AbortSignal
@@ -54,6 +56,7 @@ export async function fetchVideoEpisodeDanmaku(
 ): Promise<VideoDanmakuDTO[]> {
   const items: VideoDanmakuDTO[] = []
   let cursor: string | undefined
+  const seen = new Set<string>()
 
   do {
     const page = await fetchVideoEpisodeDanmakuPage(episodeId, {
@@ -63,6 +66,8 @@ export async function fetchVideoEpisodeDanmaku(
     })
     items.push(...page.items)
     if (!page.hasMore || !page.nextCursor || items.length >= MAX_HISTORY_ITEMS) break
+    if (seen.has(page.nextCursor)) throw new Error('Danmaku pagination did not advance')
+    seen.add(page.nextCursor)
     cursor = page.nextCursor
   } while (items.length < MAX_HISTORY_ITEMS)
 
@@ -75,18 +80,20 @@ export async function fetchVideoEpisodeDanmakuPage(
 ): Promise<VideoEpisodeDanmakuPage> {
   const fetcher = options.fetcher ?? (globalThis as { $fetch?: VideoEpisodeDanmakuFetchOptions['fetcher'] }).$fetch
   if (!fetcher) throw new Error('Nuxt $fetch is not available')
-  const payload = await unwrap(fetcher<ApiVideoEpisodeDanmakuPage>(
+  const payload = await unwrap(() => fetcher<ApiVideoEpisodeDanmakuPage>(
     `/api/content/video-episodes/${encodeURIComponent(episodeId)}/danmaku`,
     {
       ...(options.baseURL ? { baseURL: options.baseURL } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       query: {
         limit: Math.max(1, Math.min(options.limit ?? HISTORY_PAGE_SIZE, HISTORY_PAGE_SIZE)),
+        ...(options.fromMs !== undefined ? { fromMs: options.fromMs } : {}),
+        ...(options.toMs !== undefined ? { toMs: options.toMs } : {}),
         ...(options.cursor ? { cursor: options.cursor } : {})
       },
       credentials: 'include'
     }
-  ), '弹幕加载失败')
+  ), 'api.content.fetchVideoEpisodeDanmakuPage')
   const items = Array.isArray(payload?.items) ? payload.items : []
   return {
     items: items.map(mapApiVideoEpisodeDanmaku),

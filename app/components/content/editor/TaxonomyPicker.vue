@@ -7,7 +7,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { fetchContentTaxonomy, type ContentTaxonomyDimension, type ContentType } from '../../../services/content/taxonomy'
+import { fetchContentTaxonomy, type ContentTaxonomyDimension, type ContentType } from '../../../features/content/api/content-taxonomy'
 
 const props = defineProps<{ type: ContentType; modelValue: string[] }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>()

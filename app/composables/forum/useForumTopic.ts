@@ -46,7 +46,7 @@ const CHILD_PAGE_SIZE = 50
 export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
-  const requestFetch = import.meta.server ? useRequestFetch() as unknown as Fetcher : undefined
+  const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
   const id = computed(() => toValue(topicId))
 
   const { data, pending, error: loadError, refresh } = useAsyncData<TopicSnapshot | null>(

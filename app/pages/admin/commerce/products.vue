@@ -1,0 +1,538 @@
+<script setup lang="ts">
+/**
+ * 商品处置台：审核队列、强制下架、修改、删除。
+ *
+ * **这些能力与站点的上架审核开关无关。** 关掉 `mall_policy.requireProductReview` 之后，
+ * 商户提交的商品直接上架、待审队列会是空的，但"强制下架 / 修改 / 删除"照常可用——
+ * 因此本页不读那个开关，也不因为它而隐藏任何按钮。若哪天有人加上"开关关闭时隐藏"，
+ * 那就是把一个便利开关改成了权限开关。
+ *
+ * 审核（approve/reject）只对待审商品有意义，所以按状态分队列而不是给每行都摆四个按钮。
+ *
+ * 每行带封面缩略图，「详情」打开弹层看全图册、规格与参数——审核看的是买家将要看到的东西，
+ * 只看一行标题就处置等于没审。
+ *
+ * 修改是整体替换（标题、副标题、详情、封面、分类一起提交）：表单不带分类就等于每改一次都把分类清空，
+ * 所以分类必须预填当前值、原样提交。分类列表取不到时保留原分类提交，宁可不让改分类，也不能悄悄清掉它。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
+import PageHeader from '../../../components/content/common/PageHeader.vue'
+import ModalDialog from '../../../components/ui/ModalDialog.vue'
+import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
+import Pagination from '../../../components/admin/Pagination.vue'
+import AdminProductDetailDialog from '../../../components/admin/commerce/AdminProductDetailDialog.vue'
+import AdminProductCategorySelect from '../../../components/admin/commerce/AdminProductCategorySelect.vue'
+import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSeo } from '../../../composables/ui/useSeo'
+import { ApiError } from '../../../services/http'
+import {
+  approveProduct,
+  deleteProductAsAdmin,
+  editProductAsAdmin,
+  fetchAdminProducts,
+  reinstateProduct,
+  rejectProduct,
+  suspendProduct
+} from '../../../features/commerce/api/product-review'
+import { fetchAdminCategories } from '../../../features/commerce/api/category-admin'
+import type { AdminProductCategory } from '../../../features/commerce/model/category'
+import { initialCategoryChoice } from '../../../features/commerce/model/product-category-admin'
+import {
+  PRODUCT_SUBTITLE_MAX_LENGTH,
+  PRODUCT_TITLE_MAX_LENGTH,
+  type AdminProduct,
+  type ProductStatus
+} from '../../../features/commerce/model/product'
+
+definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
+
+const { t } = useI18n()
+const feedback = useFeedback()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+useSeo({ title: () => t('admin.products.title'), robots: 'noindex,nofollow' })
+
+const STATUS_FILTERS: ProductStatus[] = ['IN_REVIEW', 'LISTED', 'REJECTED', 'SUSPENDED', 'DELISTED', 'DRAFT']
+const PAGE_SIZE = 20
+
+const status = ref<ProductStatus>('IN_REVIEW')
+const rows = ref<AdminProduct[]>([])
+const page = ref(1)
+const totalPages = ref(0)
+const totalElements = ref(0)
+const pending = ref(false)
+/** 正在处置的商品 id：只禁用那一行的按钮，不锁整张表。 */
+const busyId = ref<string | null>(null)
+
+/** 需要填理由的处置：驳回与强制下架。两者共用一个对话框，动作由 reasonAction 区分。 */
+const reasonTarget = ref<AdminProduct | null>(null)
+const reasonAction = ref<'reject' | 'suspend'>('reject')
+const reason = ref('')
+
+const editing = ref<AdminProduct | null>(null)
+/** categoryId 为空串表示「不分类」。 */
+const editForm = ref({ title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' })
+
+/**
+ * 编辑表单的分类：全量分类（含停用项，用来认出当前分类已停用）在第一次打开编辑时取，之后复用。
+ * 取到之前选择框不出现、保存按钮不可点——这时提交只会带上原分类，不会误清。
+ */
+const categories = ref<AdminProductCategory[] | null>(null)
+const categoriesLoading = ref(false)
+const categoriesFailed = ref(false)
+/** 打开编辑时当前分类已不可选：说出它的名字（停用了）或说明它不在了。 */
+const categoryNotice = ref<{ kind: 'retired', name: string } | { kind: 'missing' } | null>(null)
+
+const deleting = ref<AdminProduct | null>(null)
+
+/** 正在详情弹层里查看的商品。 */
+const viewing = ref<AdminProduct | null>(null)
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'product', label: t('admin.products.columns.product') },
+  { key: 'merchant', label: t('admin.products.columns.merchant'), width: '8rem' },
+  { key: 'skus', label: t('admin.products.columns.skus'), width: '14rem' },
+  { key: 'review', label: t('admin.products.columns.review'), width: '14rem' },
+  { key: 'actions', label: t('admin.products.columns.actions'), width: '18rem', align: 'right' }
+])
+
+/** Material Web 的输入事件取值；与站内其它表单页一致。 */
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+async function load() {
+  pending.value = true
+  try {
+    const result = await fetchAdminProducts({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+    rows.value = result.content
+    totalPages.value = result.totalPages
+    totalElements.value = result.totalElements
+  } finally {
+    pending.value = false
+  }
+}
+
+function switchStatus(next: ProductStatus) {
+  if (status.value === next) return
+  status.value = next
+  page.value = 1
+  void load()
+}
+
+function changePage(next: number) {
+  page.value = next
+  void load()
+}
+
+/** 处置后该行通常已离开当前队列，重拉而不是本地删：总数与分页都会变。 */
+async function dispatch(target: AdminProduct, action: () => Promise<unknown>, successKey: string) {
+  if (busyId.value) return
+  busyId.value = target.id
+  try {
+    await action()
+    feedback.success(t(successKey, { title: target.title }))
+    await load()
+  } finally {
+    busyId.value = null
+  }
+}
+
+function approve(row: AdminProduct) {
+  void dispatch(row, () => approveProduct(row.id, '', { apiBase }), 'admin.products.approved')
+}
+
+function reinstate(row: AdminProduct) {
+  void dispatch(row, () => reinstateProduct(row.id, '', { apiBase }), 'admin.products.reinstated')
+}
+
+function openReason(row: AdminProduct, action: 'reject' | 'suspend') {
+  reasonTarget.value = row
+  reasonAction.value = action
+  reason.value = ''
+}
+
+async function confirmReason() {
+  const target = reasonTarget.value
+  const text = reason.value.trim()
+  if (!target || !text) return
+  const action = reasonAction.value
+  await dispatch(target,
+    () => (action === 'reject'
+      ? rejectProduct(target.id, text, { apiBase })
+      : suspendProduct(target.id, text, { apiBase })),
+    action === 'reject' ? 'admin.products.rejected' : 'admin.products.suspended')
+  reasonTarget.value = null
+}
+
+/** 取全量分类；失败时记下，编辑表单据此保留原分类、提示管理员。 */
+async function ensureCategories(): Promise<AdminProductCategory[] | null> {
+  if (categories.value) return categories.value
+  categoriesLoading.value = true
+  try {
+    categories.value = await fetchAdminCategories({ apiBase })
+    categoriesFailed.value = false
+  } catch (error) {
+    // 表单里就地说明「保留原分类」，不再弹全局错误
+    if (error instanceof ApiError) error.silent = true
+    categoriesFailed.value = true
+  } finally {
+    categoriesLoading.value = false
+  }
+  return categories.value
+}
+
+async function openEdit(row: AdminProduct) {
+  editing.value = row
+  categoryNotice.value = null
+  // 先按原分类填上：分类列表取到之前（或取不到时）提交的就是原分类
+  editForm.value = {
+    title: row.title,
+    subtitle: row.subtitle ?? '',
+    description: row.description ?? '',
+    coverUrl: row.coverUrl ?? '',
+    categoryId: row.categoryId ?? ''
+  }
+  const all = await ensureCategories()
+  // 取分类的途中管理员关掉或换了一件商品：这份结果不属于当前表单
+  if (!all || editing.value !== row) return
+  const choice = initialCategoryChoice(all, row.categoryId)
+  editForm.value.categoryId = choice.value
+  if (choice.retired) categoryNotice.value = { kind: 'retired', name: choice.retired.displayName }
+  else if (choice.missing) categoryNotice.value = { kind: 'missing' }
+}
+
+async function confirmEdit() {
+  const target = editing.value
+  if (!target || !editForm.value.title.trim() || categoriesLoading.value) return
+  await dispatch(target, () => editProductAsAdmin(target.id, {
+    title: editForm.value.title.trim(),
+    subtitle: editForm.value.subtitle.trim() || null,
+    description: editForm.value.description.trim() || null,
+    coverUrl: editForm.value.coverUrl.trim() || null,
+    // 整体替换：不带分类就等于清空，所以总是原样或按新选择带上
+    categoryId: editForm.value.categoryId || null
+  }, { apiBase }), 'admin.products.edited')
+  editing.value = null
+}
+
+async function confirmDelete() {
+  const target = deleting.value
+  if (!target) return
+  await dispatch(target, () => deleteProductAsAdmin(target.id, { apiBase }), 'admin.products.deleted')
+  deleting.value = null
+}
+
+/** 列表缩略图：封面优先，没有封面用图册首张；都没有就画占位图标。 */
+function thumbnailOf(row: AdminProduct): string {
+  return safeImageUrl(row.coverUrl) || safeImageUrl(row.imageUrls[0] ?? null)
+}
+
+/** 在详情弹层里看完直接处置：通过走原流程；驳回要填理由，换到理由对话框。 */
+async function approveFromDetail(row: AdminProduct) {
+  try {
+    await dispatch(row, () => approveProduct(row.id, '', { apiBase }), 'admin.products.approved')
+    viewing.value = null
+  } catch {
+    // 全局错误钩子已提示；弹层留着，审核员可以改为驳回或直接关掉
+  }
+}
+
+function rejectFromDetail(row: AdminProduct) {
+  viewing.value = null
+  openReason(row, 'reject')
+}
+
+function skuSummary(row: AdminProduct): string {
+  if (!row.skus.length) return t('admin.products.noSku')
+  const active = row.skus.filter((sku) => sku.active).length
+  return t('admin.products.skuSummary', { total: row.skus.length, active })
+}
+
+onMounted(() => { void load() })
+</script>
+
+<template>
+  <div data-testid="admin-products-page">
+    <PageHeader
+      icon="i-lucide-package"
+      :title="t('admin.products.title')"
+      :description="t('admin.products.description')"
+    />
+
+    <div class="mt-4 flex flex-wrap gap-2">
+      <md-filter-chip
+        v-for="filter in STATUS_FILTERS"
+        :key="filter"
+        :data-testid="`admin-products-filter-${filter.toLowerCase()}`"
+        :label="t(`admin.products.status.${filter.toLowerCase()}`)"
+        :selected="status === filter || undefined"
+        @click="switchStatus(filter)"
+      />
+    </div>
+
+    <DataTable
+      class="mt-4"
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t('admin.products.empty')"
+      :row-key="row => row.id"
+    >
+      <template #cell-product="{ row }">
+        <div class="flex items-start gap-3">
+          <span :data-testid="`admin-products-thumbnail-${row.id}`" class="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]">
+            <img v-if="thumbnailOf(row)" :src="thumbnailOf(row)" alt="" loading="lazy" class="absolute inset-0 size-full object-cover">
+            <UIcon v-else name="i-lucide-image-off" class="size-5" />
+          </span>
+          <span class="min-w-0 space-y-1">
+            <span class="block font-medium text-[var(--md-sys-color-on-surface)]">{{ row.title }}</span>
+            <span v-if="row.subtitle" class="line-clamp-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ row.subtitle }}
+            </span>
+            <span v-if="row.imageUrls.length" class="block text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.products.imageCount', { count: row.imageUrls.length }) }}
+            </span>
+          </span>
+        </div>
+      </template>
+
+      <template #cell-merchant="{ row }">
+        <span class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.products.merchantId', { id: row.merchantId }) }}
+        </span>
+      </template>
+
+      <template #cell-skus="{ row }">
+        <span class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ skuSummary(row) }}</span>
+      </template>
+
+      <template #cell-review="{ row }">
+        <div v-if="row.reviewedAt" class="space-y-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          <p>{{ t('admin.products.reviewedBy', { uid: row.reviewerUserId ?? '-' }) }}</p>
+          <p v-if="row.reviewNote" class="line-clamp-2">{{ row.reviewNote }}</p>
+        </div>
+        <span v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]">—</span>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <div class="flex flex-wrap justify-end gap-1">
+          <md-text-button
+            :data-testid="`admin-products-view-${row.id}`"
+            :aria-label="t('admin.products.view', { title: row.title })"
+            @click="viewing = row"
+          >
+            {{ t('admin.products.detail.open') }}
+          </md-text-button>
+          <!-- 审核只对待审商品有意义 -->
+          <template v-if="row.status === 'IN_REVIEW'">
+            <md-text-button
+              :data-testid="`admin-products-reject-${row.id}`"
+              :disabled="busyId !== null || undefined"
+              @click="openReason(row, 'reject')"
+            >
+              {{ t('admin.products.reject') }}
+            </md-text-button>
+            <md-filled-button
+              :data-testid="`admin-products-approve-${row.id}`"
+              :disabled="busyId !== null || undefined"
+              @click="approve(row)"
+            >
+              {{ t('admin.products.approve') }}
+            </md-filled-button>
+          </template>
+
+          <!-- 以下三个按钮在任何状态下都可用，且不看审核开关 -->
+          <md-text-button
+            :data-testid="`admin-products-edit-${row.id}`"
+            :disabled="busyId !== null || undefined"
+            @click="openEdit(row)"
+          >
+            {{ t('admin.products.edit') }}
+          </md-text-button>
+          <md-text-button
+            v-if="row.status === 'SUSPENDED'"
+            :data-testid="`admin-products-reinstate-${row.id}`"
+            :disabled="busyId !== null || undefined"
+            @click="reinstate(row)"
+          >
+            {{ t('admin.products.reinstate') }}
+          </md-text-button>
+          <md-text-button
+            v-else
+            :data-testid="`admin-products-suspend-${row.id}`"
+            :disabled="busyId !== null || undefined"
+            @click="openReason(row, 'suspend')"
+          >
+            {{ t('admin.products.suspend') }}
+          </md-text-button>
+          <md-text-button
+            :data-testid="`admin-products-delete-${row.id}`"
+            :disabled="busyId !== null || undefined"
+            @click="deleting = row"
+          >
+            {{ t('admin.products.delete') }}
+          </md-text-button>
+        </div>
+      </template>
+    </DataTable>
+
+    <Pagination
+      v-if="totalPages > 1"
+      class="mt-4"
+      :model-value="page"
+      :total-pages="totalPages"
+      :total-elements="totalElements"
+      :disabled="pending"
+      @update:model-value="changePage"
+    />
+
+    <AdminProductDetailDialog
+      :product="viewing"
+      :busy="busyId !== null"
+      @close="viewing = null"
+      @approve="approveFromDetail"
+      @reject="rejectFromDetail"
+    />
+
+    <!-- 驳回 / 强制下架：两者都必须填理由，商户拿不到理由就只能反复盲目重交 -->
+    <ModalDialog
+      :open="reasonTarget !== null"
+      :title="reasonAction === 'reject' ? t('admin.products.rejectTitle') : t('admin.products.suspendTitle')"
+      data-testid="admin-products-reason-dialog"
+      @close="reasonTarget = null"
+    >
+      <p class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ reasonAction === 'reject' ? t('admin.products.rejectHint') : t('admin.products.suspendHint') }}
+      </p>
+      <md-outlined-text-field
+        class="w-full"
+        data-testid="admin-products-reason"
+        type="textarea"
+        :rows="4"
+        :label="t('admin.products.reason')"
+        :value="reason"
+        required
+        :maxlength="500"
+        @input="reason = valueFromEvent($event)"
+      />
+      <template #actions>
+        <md-text-button @click="reasonTarget = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="admin-products-reason-confirm"
+          :disabled="!reason.trim() || busyId !== null || undefined"
+          @click="confirmReason"
+        >
+          {{ t('admin.products.confirm') }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+
+    <!-- 管理员修改：权威操作，不改状态、不触发重新审核 -->
+    <ModalDialog
+      :open="editing !== null"
+      max-width="34rem"
+      :title="t('admin.products.editTitle')"
+      data-testid="admin-products-edit-dialog"
+      @close="editing = null"
+    >
+      <p class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.products.editHint') }}
+      </p>
+      <div class="space-y-4">
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-products-edit-title"
+          :label="t('admin.products.fields.title')"
+          :value="editForm.title"
+          required
+          :maxlength="PRODUCT_TITLE_MAX_LENGTH"
+          @input="editForm.title = valueFromEvent($event)"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          :label="t('admin.products.fields.subtitle')"
+          :value="editForm.subtitle"
+          :maxlength="PRODUCT_SUBTITLE_MAX_LENGTH"
+          @input="editForm.subtitle = valueFromEvent($event)"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          type="textarea"
+          :rows="4"
+          :label="t('admin.products.fields.description')"
+          :value="editForm.description"
+          @input="editForm.description = valueFromEvent($event)"
+        />
+        <md-outlined-text-field
+          class="w-full"
+          :label="t('admin.products.fields.coverUrl')"
+          :value="editForm.coverUrl"
+          :maxlength="500"
+          @input="editForm.coverUrl = valueFromEvent($event)"
+        />
+        <div class="space-y-2" data-testid="admin-products-edit-category">
+          <p v-if="categoriesLoading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.products.category.loading') }}
+          </p>
+          <p
+            v-else-if="categoriesFailed || !categories"
+            data-testid="admin-products-category-failed"
+            class="rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)] px-3 py-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+          >
+            {{ t('admin.products.category.loadFailed') }}
+          </p>
+          <template v-else>
+            <AdminProductCategorySelect
+              v-model="editForm.categoryId"
+              :categories="categories"
+              test-id="admin-products-edit-category-select"
+            />
+            <p
+              v-if="categoryNotice"
+              data-testid="admin-products-category-notice"
+              class="rounded-[var(--md-sys-shape-small)] bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              {{ categoryNotice.kind === 'retired'
+                ? t('admin.products.category.retired', { name: categoryNotice.name })
+                : t('admin.products.category.missing') }}
+            </p>
+          </template>
+        </div>
+      </div>
+      <template #actions>
+        <md-text-button @click="editing = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="admin-products-edit-confirm"
+          :disabled="!editForm.title.trim() || categoriesLoading || busyId !== null || undefined"
+          @click="confirmEdit"
+        >
+          {{ t('common.save') }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+
+    <ModalDialog
+      :open="deleting !== null"
+      :title="t('admin.products.deleteTitle')"
+      data-testid="admin-products-delete-dialog"
+      @close="deleting = null"
+    >
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.products.deleteHint', { title: deleting?.title ?? '' }) }}
+      </p>
+      <template #actions>
+        <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="admin-products-delete-confirm"
+          :disabled="busyId !== null || undefined"
+          @click="confirmDelete"
+        >
+          {{ t('admin.products.delete') }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+  </div>
+</template>

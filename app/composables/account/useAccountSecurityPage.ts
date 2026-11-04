@@ -3,6 +3,8 @@ import { useColorMode, useI18n } from '#imports'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useFeedback } from '../ui/useFeedback'
 import { useSeo } from '../ui/useSeo'
+import { resolveErrorMessage } from '../../utils/error-message'
+import { validatePassword } from '../../utils/formValidation'
 
 interface PasswordForm {
   oldPassword: string
@@ -42,8 +44,11 @@ export function useAccountSecurityPage() {
   const errorMsg = ref<string | null>(null)
   const successMsg = ref<string | null>(null)
 
+  // 与注册、找回密码同一套强度规则（后端 PasswordPolicy）：8–64 位，同时有字母和数字
+  const newPasswordError = computed(() => (form.newPassword ? validatePassword(form.newPassword, t) : null))
+
   const passwordError = computed(() => {
-    if (form.newPassword && form.newPassword.length < 6) return t('account.security.errors.tooShort')
+    if (newPasswordError.value) return newPasswordError.value
     if (form.confirmPassword && form.confirmPassword !== form.newPassword) return t('account.security.errors.mismatch')
     return ''
   })
@@ -51,7 +56,8 @@ export function useAccountSecurityPage() {
   const canSubmit = computed(() =>
     !submitting.value
     && form.oldPassword.length > 0
-    && form.newPassword.length >= 6
+    && form.newPassword.length > 0
+    && !newPasswordError.value
     && form.confirmPassword === form.newPassword
   )
 
@@ -183,7 +189,7 @@ export function useAccountSecurityPage() {
       if (error && typeof error === 'object' && 'silent' in error) {
         ;(error as { silent: boolean }).silent = true
       }
-      errorMsg.value = error instanceof Error ? error.message : t('account.security.errors.changeFailed')
+      errorMsg.value = resolveErrorMessage(error, t, 'account.security.errors.changeFailed')
     } finally {
       submitting.value = false
     }

@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { definePageMeta, useI18n, useRouter } from '#imports'
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
 import Pagination from '../../../components/admin/Pagination.vue'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
 import UMdSelect from '../../../components/UMdSelect.vue'
+import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useCreatorWorks } from '../../../composables/content/useCreatorWorks'
-import { resolveCreatorWorkRoute } from '../../../features/content/presentation/article-detail-route'
+import { deleteContentArticle } from '../../../features/content/api/content-authoring'
+import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../features/content/presentation/article-detail-route'
+import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/content-type-icons'
 import {
+  CREATOR_CONTENT_TYPES,
   CREATOR_WORK_STATUSES,
   type CreatorContentType,
+  type CreatorRevisionStatus,
   type CreatorWorkItem,
   type CreatorWorksSort,
   type CreatorWorkStatus
@@ -20,14 +26,17 @@ definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware
 
 const { t, locale } = useI18n()
 const router = useRouter()
+const config = useRuntimeConfig()
+const feedback = useFeedback()
 const works = useCreatorWorks()
+const deleting = ref<CreatorWorkItem | null>(null)
+const deletePending = ref(false)
 
 useSeo({ title: () => t('creator.works.seoTitle'), robots: 'noindex,nofollow' })
 
 const typeOptions = computed(() => [
   { value: '', label: t('creator.works.filters.allTypes') },
-  { value: 'VIDEO', label: t('creator.types.VIDEO.label') },
-  { value: 'MUSIC', label: t('creator.types.MUSIC.label') }
+  ...CREATOR_CONTENT_TYPES.map(value => ({ value, label: t(`creator.types.${value}.label`) }))
 ])
 const statusOptions = computed(() => [
   { value: '', label: t('creator.works.filters.allStatuses') },
@@ -59,18 +68,37 @@ function statusClass(status: CreatorWorkStatus): string {
   return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
 }
 
-function actionLabel(status: CreatorWorkStatus): string {
-  if (status === 'DRAFT' || status === 'REJECTED') return t('creator.works.actions.continueEditing')
-  return t('creator.works.actions.view')
+function revisionClass(status: CreatorRevisionStatus): string {
+  if (status === 'REJECTED') return 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+  if (status === 'IN_REVIEW') return 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+  return 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
 }
 
-function actionIcon(status: CreatorWorkStatus): string {
-  return status === 'DRAFT' || status === 'REJECTED' ? 'i-lucide-pencil' : 'i-lucide-eye'
-}
-
-function openWork(item: CreatorWorkItem) {
-  const target = resolveCreatorWorkRoute(item)
+/** 任何状态都能改：已发布的作品改的是修订稿，线上版本不受影响 */
+function editWork(item: CreatorWorkItem) {
+  const target = resolveCreatorEditRoute(item)
   if (target) void router.push(target)
+}
+
+/** 读者能看到的作品才有作品页 */
+function viewRoute(item: CreatorWorkItem): string | null {
+  return item.status === 'PUBLISHED' ? resolveArticleDetailRoute(item.type, item.id) : null
+}
+
+async function confirmDelete() {
+  const item = deleting.value
+  if (!item || deletePending.value) return
+  deletePending.value = true
+  try {
+    await deleteContentArticle(item.id, item.version, { apiBase: config.public.apiBase as string | undefined })
+    deleting.value = null
+    feedback.success(t('creator.works.deleteDialog.deleted', { title: item.title }))
+    await reload()
+  } catch (error) {
+    feedback.error(error instanceof Error ? error : undefined)
+  } finally {
+    deletePending.value = false
+  }
 }
 
 async function reload() {
@@ -144,26 +172,35 @@ onMounted(() => { void reload() })
     </section>
 
     <section v-else-if="works.items.value.length" data-testid="creator-works-list" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div class="hidden grid-cols-[minmax(14rem,1fr)_8rem_10rem_7rem_7rem_9rem] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400 md:grid">
+      <div class="hidden grid-cols-[minmax(14rem,1fr)_10rem_9rem_6rem_6rem_12rem] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400 md:grid">
         <span>{{ t('creator.works.columns.work') }}</span><span>{{ t('creator.works.columns.status') }}</span><span>{{ t('creator.works.columns.updated') }}</span><span class="text-right">{{ t('creator.metrics.views') }}</span><span class="text-right">{{ t('creator.metrics.likes') }}</span><span class="text-right">{{ t('creator.works.columns.action') }}</span>
       </div>
-      <article v-for="item in works.items.value" :key="item.id" class="grid gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800 md:grid-cols-[minmax(14rem,1fr)_8rem_10rem_7rem_7rem_9rem] md:items-center">
+      <article v-for="item in works.items.value" :key="item.id" :data-testid="`creator-work-${item.id}`" class="grid gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800 md:grid-cols-[minmax(14rem,1fr)_10rem_9rem_6rem_6rem_12rem] md:items-center">
         <div class="flex min-w-0 items-center gap-3">
-          <span class="grid size-10 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><UIcon :name="item.type === 'MUSIC' ? 'i-lucide-music-2' : 'i-lucide-video'" class="size-4" /></span>
+          <span class="grid size-10 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><UIcon :name="CONTENT_TYPE_ICONS[item.type]" class="size-4" /></span>
           <div class="min-w-0">
             <h2 class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ item.title }}</h2>
             <p class="mt-0.5 truncate text-xs text-slate-500">{{ item.summary || t('creator.list.noSummary') }}</p>
           </div>
         </div>
-        <div><span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span></div>
+        <div class="flex flex-wrap gap-1">
+          <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span>
+          <span v-if="item.revisionStatus" :data-testid="`creator-work-revision-${item.id}`" :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', revisionClass(item.revisionStatus)]">{{ t(`creator.revisionStatus.${item.revisionStatus}`) }}</span>
+        </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">{{ formatDate(item.updatedAt) }}</p>
         <div class="flex gap-5 text-xs text-slate-500 dark:text-slate-400 md:contents">
           <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.views') }} </span>{{ formatNumber(item.views) }}</p>
           <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.likes') }} </span>{{ formatNumber(item.likes) }}</p>
         </div>
-        <div class="md:text-right">
-          <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" @click="openWork(item)">
-            <UIcon :name="actionIcon(item.status)" class="size-3.5" />{{ actionLabel(item.status) }}
+        <div class="flex items-center gap-1 md:justify-end">
+          <button type="button" :data-testid="`creator-work-edit-${item.id}`" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" @click="editWork(item)">
+            <UIcon name="i-lucide-pencil" class="size-3.5" />{{ t('creator.works.actions.edit') }}
+          </button>
+          <NuxtLink v-if="viewRoute(item)" :to="viewRoute(item) || ''" :data-testid="`creator-work-view-${item.id}`" class="grid size-9 place-items-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" :title="t('creator.works.actions.view')" :aria-label="t('creator.works.actions.view')">
+            <UIcon name="i-lucide-eye" class="size-4" />
+          </NuxtLink>
+          <button type="button" :data-testid="`creator-work-delete-${item.id}`" class="grid size-9 place-items-center rounded-md text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40" :title="t('creator.works.actions.delete')" :aria-label="t('creator.works.actions.delete')" @click="deleting = item">
+            <UIcon name="i-lucide-trash-2" class="size-4" />
           </button>
         </div>
       </article>
@@ -176,5 +213,13 @@ onMounted(() => { void reload() })
     </section>
 
     <Pagination :model-value="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="works.pending.value" @update:model-value="goToPage" />
+
+    <ModalDialog :open="deleting !== null" data-testid="creator-work-delete-dialog" icon="i-lucide-trash-2" :title="t('creator.works.deleteDialog.title')" @close="deleting = null">
+      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.works.deleteDialog.message', { title: deleting?.title ?? '' }) }}</p>
+      <template #actions>
+        <md-text-button :disabled="deletePending" @click="deleting = null">{{ t('creator.works.deleteDialog.cancel') }}</md-text-button>
+        <md-filled-button data-testid="creator-work-delete-confirm" :disabled="deletePending" @click="confirmDelete">{{ t('creator.works.deleteDialog.confirm') }}</md-filled-button>
+      </template>
+    </ModalDialog>
   </div>
 </template>

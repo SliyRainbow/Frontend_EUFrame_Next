@@ -26,8 +26,10 @@ import {
   type ForumPollKind,
   type UpdateForumTopicPayload
 } from '../../services/forum/forum'
-import { uploadFile } from '../../services/user/upload'
+import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 const props = defineProps<{
   /** 编辑既有帖子；缺省为新建。 */
@@ -52,7 +54,9 @@ const board = ref('')
 const type = ref<ForumTopicType>('DISCUSSION')
 const title = ref('')
 const coverImage = ref('')
-const coverUploading = ref(false)
+// 封面按站内小图的规则上传（格式、大小由后台上传设置决定），先在前端预检
+const { upload: uploadCover, uploading: coverUploading, accept: coverAccept } = useFileUpload()
+const uploadPolicy = useUploadPolicy()
 const topicName = ref('')
 const tagInput = ref('')
 const tags = ref<string[]>([])
@@ -117,7 +121,7 @@ onMounted(async () => {
       }
     } catch (err) {
       if (err instanceof ApiError) err.silent = true
-      formError.value = err instanceof Error ? err.message : t('forum.editor.loadFailed')
+      formError.value = resolveErrorMessage(err, t, 'forum.editor.loadFailed')
     } finally {
       loadingTopic.value = false
     }
@@ -144,14 +148,12 @@ function removeTag(name: string) {
 async function onCoverPicked(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file || coverUploading.value) return
-  coverUploading.value = true
   try {
-    coverImage.value = await uploadFile(file, { apiBase })
+    coverImage.value = await uploadCover(file)
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    feedback.error({ title: err instanceof Error ? err.message : t('forum.loadFailed') })
+    feedback.error({ title: resolveErrorMessage(err, t, 'forum.loadFailed') })
   } finally {
-    coverUploading.value = false
     if (coverFileInput.value) coverFileInput.value.value = ''
   }
 }
@@ -228,7 +230,7 @@ async function submit() {
     await navigateTo(loadedStatus.value === 'PUBLISHED' ? `/community/topic/${props.topicId}` : '/creator/topics')
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    formError.value = err instanceof Error ? err.message : t('forum.loadFailed')
+    formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
   } finally {
     submitting.value = false
   }
@@ -262,7 +264,7 @@ async function saveDraft() {
     await navigateTo('/creator/topics')
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    formError.value = err instanceof Error ? err.message : t('forum.loadFailed')
+    formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
   } finally {
     savingDraft.value = false
   }
@@ -369,7 +371,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             <!-- 封面：仅图片（与老站的幻灯/视频封面不同，新系统刻意收窄） -->
             <div class="forum-field-cover space-y-1.5">
               <span class="text-sm font-medium">{{ t('forum.editor.cover') }}</span>
-              <input ref="coverFileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="sr-only" @change="onCoverPicked">
+              <input ref="coverFileInput" type="file" :accept="coverAccept" class="sr-only" @change="onCoverPicked">
 
               <div v-if="coverImage" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
                 <img :src="coverImage" alt="" class="aspect-video w-full object-cover">
@@ -412,7 +414,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
                       {{ coverUploading ? t('forum.editor.coverUploading') : t('forum.editor.coverUpload') }}
                     </button>
                   </div>
-                  <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.coverHint') }}</p>
+                  <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.coverHint', { rules: uploadPolicy.hint('siteImage') }) }}</p>
                 </div>
               </div>
             </div>
@@ -631,9 +633,12 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
     gap: 1.25rem;
   }
 
+  /* 列内的单列轨道必须能收窄：隐式 auto 轨道按内容最小宽度撑开，正文编辑器那排固定宽度的工具按钮
+     会把主列撑出去压到副列上（1280 宽时压住 @ 等按钮），工具栏也就不会按设计横向滚动 */
   .forum-fields-primary,
   .forum-fields-secondary {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 1.25rem;
   }

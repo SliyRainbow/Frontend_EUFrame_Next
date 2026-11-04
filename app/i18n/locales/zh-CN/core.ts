@@ -10,6 +10,7 @@ export default {
   },
   common: {
     menu: '更多操作',
+    retry: '重试',
     smilies: {
       picker: '表情',
       preview: '[表情]'
@@ -20,6 +21,30 @@ export default {
       removeImage: '移除这张图片',
       insertCode: '插入代码块'
     },
+    // 作者账号被封禁后，其帖子、楼层与作品评论原地换成屏蔽提示：论坛与各类作品评论区共用
+    bannedAuthor: {
+      title: '内容已屏蔽',
+      masked: '作者被禁止，内容自动屏蔽',
+      badge: '已封禁',
+      moderatorNotice: '作者已被封禁，其他用户看到的是屏蔽提示；你有管理权限，所以仍能看到原文。'
+    },
+    // 老站（WordPress）游客写的评论：署名是他当时填的昵称，没有账号
+    legacyGuest: {
+      badge: '游客',
+      hint: '老站的游客评论，这位游客没有注册账号'
+    },
+    // 购买数量步进器：商品页、购物车、确认订单共用
+    quantityStepper: {
+      decrease: '减少数量',
+      increase: '增加数量'
+    },
+    // 表单有未保存的修改时离开页面：作品编辑器与章节编辑器共用
+    unsavedChanges: {
+      title: '离开此页面？',
+      message: '有未保存的修改，离开后这些修改会丢失。',
+      stay: '继续编辑',
+      leave: '仍然离开'
+    },
     close: '关闭',
     cancel: '取消',
     save: '保存',
@@ -28,6 +53,18 @@ export default {
     loading: '加载中...',
     loadingMore: '加载中...',
     noMoreContent: '没有更多内容了',
+    relativeTime: {
+      justNow: '刚刚',
+      minutes: '{count}分钟前',
+      hours: '{count}小时前',
+      yesterday: '昨天 {time}'
+    },
+    calendarDay: {
+      today: '今天',
+      yesterday: '昨天'
+    },
+    continueLoading: '继续加载',
+    autoLoadPaused: '已加载较多内容，自动加载暂停',
     pagination: {
       prev: '上一页',
       next: '下一页',
@@ -60,7 +97,7 @@ export default {
       },
       forgotPassword: {
         title: '找回密码',
-        subtitle: '输入邮箱，我们会发送重置邮件'
+        subtitle: '输入账号绑定的邮箱，我们会发送验证码'
       }
     },
     login: {
@@ -82,10 +119,25 @@ export default {
       submitting: '创建中...'
     },
     reset: {
-      emailPlaceholder: '请输入邮箱',
-      submit: '发送重置邮件',
+      emailPlaceholder: '请输入账号绑定的邮箱',
+      submit: '发送验证码',
       submitting: '发送中...',
-      delivered: '重置邮件已发送'
+      sent: '如果 {email} 绑定了账号，验证码已经发过去了，10 分钟内有效。',
+      changeEmail: '换一个邮箱',
+      passwordPlaceholder: '请输入新密码',
+      reset: '重设密码',
+      resetting: '提交中...',
+      done: '密码已重设，其它设备上的登录也已退出，请用新密码登录。',
+      goLogin: '去登录',
+      unavailable: '找回密码暂不可用：站点还没有配置邮件服务，请联系管理员。'
+    },
+    code: {
+      label: '验证码',
+      placeholder: '6 位验证码',
+      send: '获取验证码',
+      sending: '发送中...',
+      resendIn: '{seconds} 秒后重新获取',
+      sent: '验证码已发送，请查收邮件（也看看垃圾邮件箱）'
     },
     switches: {
       login: '返回登录',
@@ -103,8 +155,7 @@ export default {
       passwordTooLong: '密码不超过 64 位',
       passwordWeak: '密码必须同时包含字母和数字',
       accountTooLong: '账号过长',
-      uploadType: '文件类型不支持，请选择 JPG / PNG / WebP / GIF 图片',
-      uploadSize: '文件超过 {max}MB 上限'
+      codeFormat: '请输入邮件里的 6 位验证码'
     },
     socials: {
       qq: 'QQ',
@@ -120,6 +171,14 @@ export default {
       userAgreement: '用户协议',
       connector: '和',
       privacyPolicy: '隐私政策'
+    }
+  },
+  upload: {
+    hint: '支持 {formats}，单个不超过 {size}',
+    closed: '站点暂未开放这类文件的上传',
+    rejected: {
+      extension: '「{name}」的格式不支持，这里可以上传 {formats}',
+      size: '「{name}」超过了 {size} 的上限'
     }
   },
   footer: {
@@ -159,8 +218,7 @@ export default {
       bannerUpdated: '封面已更新',
       loggedIn: '欢迎回来',
       loggedOut: '已退出登录',
-      registered: '注册成功，欢迎加入',
-      passwordResetSent: '重置邮件已发送，请查收'
+      registered: '注册成功，欢迎加入'
     }
   }
 ,

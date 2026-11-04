@@ -7,8 +7,20 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { useI18n } from '#imports'
+import UMdMenu, { type UMdMenuItem } from '../../UMdMenu.vue'
+import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MentionPicker from './MentionPicker.vue'
 import { MentionNode } from '../../../features/content/editor/mention-node'
+import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
+import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
+import {
+  RichTextImage,
+  siteImageContent,
+  stripImagesFromHtml,
+  transferFiles,
+  type RichTextImageMode
+} from '../../../features/content/editor/rich-text-image'
+import { useRichTextImageUpload } from '../../../composables/content/useRichTextImageUpload'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -18,19 +30,27 @@ const props = withDefaults(defineProps<{
   testId?: string
   /** 开启 @ 提及。默认关闭：只有后端白名单放行 span[data-mention] 的域（论坛）才该打开。 */
   mentions?: boolean
+  /** 图片能力，见 RichTextImageMode。创建后不随 props 变化（上传能力在 setup 时决定）。 */
+  images?: RichTextImageMode
+  /** 空编辑区里的提示文字，留空时用通用的正文提示 */
+  placeholder?: string
 }>(), {
   maxLength: 500_000,
   disabled: false,
   error: false,
   testId: 'rich-text-editor',
-  mentions: false
+  mentions: false,
+  images: 'preserve',
+  placeholder: ''
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  /** forbid 模式下用户拖入或粘贴的图片文件，由外层决定去处（图集把它们加进图集区） */
+  'image-files': [files: File[]]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const limitExceeded = ref(false)
 const linkPanelOpen = ref(false)
 const linkUrl = ref('')
@@ -88,6 +108,8 @@ const editorOptions = {
       openOnClick: false
     }),
     Underline,
+    // 图片节点始终注册：没有它，原有正文里的图片在解析时就被丢掉，保存即写回
+    RichTextImage,
     maxLengthExtension,
     // 未开启提及时不注册节点：文章正文里出现 span[data-hide] 之类会被后端白名单丢掉
     ...(props.mentions ? [MentionNode] : [])
@@ -97,7 +119,14 @@ const editorOptions = {
       'aria-label': t('creator.editor.richText.editableLabel'),
       'aria-multiline': 'true',
       role: 'textbox'
-    }
+    },
+    handlePaste: (view, event) => handleImageFiles(transferFiles(event.clipboardData), view.state.selection.from),
+    handleDrop: (view, event, _slice, moved) => {
+      if (moved) return false
+      const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from
+      return handleImageFiles(transferFiles(event.dataTransfer), position)
+    },
+    transformPastedHTML: html => props.images === 'forbid' ? stripImagesFromHtml(html) : html
   },
   onUpdate: ({ editor: currentEditor }) => {
     limitExceeded.value = false
@@ -113,6 +142,50 @@ const editorOptions = {
 
 const editor = useEditor(editorOptions)
 defineExpose({ editor })
+
+const imageUpload = props.images === 'upload' ? useRichTextImageUpload(editor) : null
+const imageInput = ref<HTMLInputElement>()
+const imagePickerPosition = ref(0)
+const imageLibraryOpen = ref(false)
+const uploadPolicy = useUploadPolicy()
+const imageAccept = computed(() => uploadPolicy.accept('image'))
+const imageSources = computed<UMdMenuItem[]>(() => [
+  { key: 'upload', label: t('creator.editor.richText.imageUpload'), icon: 'i-lucide-upload' },
+  { key: 'library', label: t('creator.editor.richText.imageLibrary'), icon: 'i-lucide-images' }
+])
+const unsupportedImageNames = computed(() => new Intl.ListFormat(locale.value, { type: 'conjunction' })
+  .format(imageUpload?.unsupported.value ?? []))
+
+/** 粘贴/拖入的文件：upload 模式就地上传，forbid 模式交给外层，preserve 模式走编辑器默认处理。 */
+function handleImageFiles(files: File[], position: number): boolean {
+  if (!files.length || props.images === 'preserve') return false
+  if (props.images === 'forbid') emit('image-files', files)
+  else imageUpload?.add(files, position)
+  return true
+}
+
+/** 插图的两个来源：本地上传在后台进行、传完落到选择时的光标处；资源库里的图已就绪，选好直接插到光标处。 */
+function chooseImageSource(source: UMdMenuItem) {
+  if (!editor.value || props.disabled) return
+  if (source.key === 'library') {
+    imageLibraryOpen.value = true
+    return
+  }
+  imagePickerPosition.value = editor.value.state.selection.from
+  imageInput.value?.click()
+}
+
+/** 弹窗开着时后台上传可能先插了图，编辑器的选区随事务映射过，此刻的光标就是正确位置。 */
+function insertLibraryImages(assets: MediaAssetSummary[]) {
+  editor.value?.chain().focus().insertContent(assets.map(asset => siteImageContent(asset.id))).run()
+}
+
+function imagesPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (files.length) imageUpload?.add(files, imagePickerPosition.value)
+}
 
 watch(() => props.maxLength, (maxLength) => {
   maxLengthExtension.options.maxLength = maxLength
@@ -177,6 +250,7 @@ function unsetLink() {
 // ---------- @ 提及 ----------
 
 const mentionPanelOpen = ref(false)
+const mentionButton = ref<HTMLButtonElement | null>(null)
 
 function toggleMentionPanel() {
   if (!editor.value || props.disabled) return
@@ -248,12 +322,29 @@ function insertMention(user: { id: string, label: string }) {
       <button :data-testid="`${testId}-link`" type="button" :class="buttonClass(isActive('link') || linkPanelOpen)" :disabled="disabled || !editor" :title="t('creator.editor.richText.link')" :aria-label="t('creator.editor.richText.link')" :aria-pressed="isActive('link')" :aria-expanded="linkPanelOpen" @click="toggleLinkPanel">
         <UIcon name="i-lucide-link" class="size-5" />
       </button>
-      <div v-if="mentions" class="relative">
-        <button :data-testid="`${testId}-mention`" type="button" :class="buttonClass(mentionPanelOpen)" :disabled="disabled || !editor" :title="t('creator.editor.richText.mention')" :aria-label="t('creator.editor.richText.mention')" :aria-expanded="mentionPanelOpen" @click="toggleMentionPanel">
+      <template v-if="mentions">
+        <button ref="mentionButton" :data-testid="`${testId}-mention`" type="button" :class="buttonClass(mentionPanelOpen)" :disabled="disabled || !editor" :title="t('creator.editor.richText.mention')" :aria-label="t('creator.editor.richText.mention')" :aria-expanded="mentionPanelOpen" @click="toggleMentionPanel">
           <UIcon name="i-lucide-at-sign" class="size-5" />
         </button>
-        <MentionPicker :open="mentionPanelOpen" @select="insertMention" @close="mentionPanelOpen = false" />
-      </div>
+        <MentionPicker :open="mentionPanelOpen" :anchor="mentionButton" @select="insertMention" @close="mentionPanelOpen = false" />
+      </template>
+      <template v-if="imageUpload">
+        <UMdMenu
+          :items="imageSources"
+          :disabled="disabled || !editor"
+          :aria-label="t('creator.editor.richText.image')"
+          :title="t('creator.editor.richText.image')"
+          :test-id="`${testId}-image`"
+          trigger-class="rich-text-editor__tool rich-text-editor__tool--menu"
+          @select="chooseImageSource"
+        >
+          <template #trigger>
+            <UIcon name="i-lucide-image-plus" class="size-5" />
+            <UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" />
+          </template>
+        </UMdMenu>
+        <input ref="imageInput" :data-testid="`${testId}-image-input`" type="file" multiple :accept="imageAccept" class="sr-only" tabindex="-1" aria-hidden="true" @change="imagesPicked">
+      </template>
 
       <span class="rich-text-editor__divider" aria-hidden="true" />
 
@@ -283,10 +374,24 @@ function insertMention(user: { id: string, label: string }) {
       :editor="editor"
       :data-testid="testId"
       class="rich-text-editor__content"
-      :data-placeholder="t('creator.editor.bodyPlaceholder')"
+      :data-placeholder="placeholder || t('creator.editor.bodyPlaceholder')"
     />
     <div v-else :data-testid="`${testId}-loading`" class="rich-text-editor__loading" aria-busy="true">
       {{ t('creator.editor.richText.loading') }}
+    </div>
+
+    <div v-if="imageUpload && (imageUpload.pending.value.length || imageUpload.unsupported.value.length)" :data-testid="`${testId}-image-uploads`" class="rich-text-editor__uploads" aria-live="polite">
+      <p v-if="imageUpload.unsupported.value.length" class="rich-text-editor__upload rich-text-editor__upload--failed">
+        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ t('creator.editor.richText.imageUnsupported', { names: unsupportedImageNames, rules: uploadPolicy.hint('image') }) }}</span>
+        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.clearUnsupported()"><UIcon name="i-lucide-x" class="size-4" /></button>
+      </p>
+      <p v-for="item in imageUpload.pending.value" :key="item.id" class="rich-text-editor__upload" :class="{ 'rich-text-editor__upload--failed': item.failed }">
+        <UIcon :name="item.failed ? 'i-lucide-circle-alert' : 'i-lucide-image-up'" class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ item.failed ? t('creator.editor.richText.imageFailed', { name: item.fileName }) : t('creator.editor.richText.imageUploading', { name: item.fileName, percent: Math.round(item.progress * 100) }) }}</span>
+        <button v-if="item.failed" type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageRetry')" :aria-label="t('creator.editor.richText.imageRetry')" @click="imageUpload.retry(item.id)"><UIcon name="i-lucide-refresh-cw" class="size-4" /></button>
+        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.dismiss(item.id)"><UIcon name="i-lucide-x" class="size-4" /></button>
+      </p>
     </div>
 
     <div class="rich-text-editor__footer">
@@ -296,6 +401,16 @@ function insertMention(user: { id: string, label: string }) {
         {{ t('creator.editor.richText.characterCount', { count: characterCount.toLocaleString(), max: maxLength.toLocaleString() }) }}
       </span>
     </div>
+
+    <MediaAssetLibraryDialog
+      v-if="imageUpload"
+      v-model:open="imageLibraryOpen"
+      kind="IMAGE"
+      multiple
+      purpose="insert"
+      @select-many="insertLibraryImages"
+      @cancel="editor?.commands.focus()"
+    />
   </div>
 </template>
 
@@ -325,19 +440,21 @@ function insertMention(user: { id: string, label: string }) {
   opacity: 0.62;
 }
 
+/* 放不下就折到第二行：所有工具始终看得见（横向滚动会把 @、插图等靠后的按钮藏到视野外），
+   也不会用按钮总宽去撑宽外层布局 */
 .rich-text-editor__toolbar {
   display: flex;
   min-height: 48px;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  overflow-x: auto;
   padding: 4px 8px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container);
-  scrollbar-width: thin;
 }
 
-.rich-text-editor__tool,
+/* 图片菜单的触发按钮由 UMdMenu 渲染、带不上本组件的 scoped 标记，工具按钮的规则统一用 :deep 覆盖到它 */
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool),
 .rich-text-editor__link-action {
   display: grid;
   width: 40px;
@@ -351,20 +468,32 @@ function insertMention(user: { id: string, label: string }) {
   transition: background-color 150ms ease, color 150ms ease;
 }
 
-.rich-text-editor__tool:hover:not(:disabled),
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool:hover:not(:disabled)),
 .rich-text-editor__link-action:hover:not(:disabled) {
   background: var(--md-sys-color-surface-container-highest);
 }
 
-.rich-text-editor__tool--active {
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool--active),
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool[aria-expanded='true']) {
   color: var(--md-sys-color-on-secondary-container);
   background: var(--md-sys-color-secondary-container);
 }
 
-.rich-text-editor__tool:disabled,
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool:disabled),
 .rich-text-editor__link-action:disabled {
   cursor: default;
   opacity: 0.38;
+}
+
+/* 带下拉的工具按钮：图标旁一个小箭头，提示点开是菜单 */
+.rich-text-editor__toolbar :deep(.rich-text-editor__tool--menu) {
+  grid-auto-flow: column;
+}
+
+.rich-text-editor__tool-caret {
+  width: 12px;
+  height: 12px;
+  margin-right: -4px;
 }
 
 .rich-text-editor__divider {
@@ -461,6 +590,19 @@ function insertMention(user: { id: string, label: string }) {
   text-underline-offset: 2px;
 }
 
+.rich-text-editor__content :deep(.tiptap img) {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  vertical-align: bottom;
+}
+
+.rich-text-editor__content :deep(.tiptap img.ProseMirror-selectednode) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
 /* 编辑器内的 @ 提及胶囊，与正文渲染 (.rich-text-mention) 保持一致的观感 */
 .rich-text-editor__content :deep(.tiptap span[data-mention]) {
   padding: 0.05em 0.4em;
@@ -487,6 +629,45 @@ function insertMention(user: { id: string, label: string }) {
   min-height: 240px;
   padding: 16px;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.rich-text-editor__uploads {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.rich-text-editor__upload {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rich-text-editor__upload--failed {
+  color: var(--md-sys-color-error);
+}
+
+.rich-text-editor__upload-action {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+}
+
+.rich-text-editor__upload-action:hover {
+  background: var(--md-sys-color-surface-container-highest);
 }
 
 .rich-text-editor__footer {
@@ -518,11 +699,10 @@ function insertMention(user: { id: string, label: string }) {
     z-index: 2;
     display: grid;
     grid-template-columns: repeat(7, minmax(40px, 1fr));
-    overflow: visible;
     padding: 4px;
   }
 
-  .rich-text-editor__tool,
+  .rich-text-editor__toolbar :deep(.rich-text-editor__tool),
   .rich-text-editor__link-action {
     width: 100%;
     min-width: 40px;
@@ -546,7 +726,7 @@ function insertMention(user: { id: string, label: string }) {
 
 @media (prefers-reduced-motion: reduce) {
   .rich-text-editor,
-  .rich-text-editor__tool,
+  .rich-text-editor__toolbar :deep(.rich-text-editor__tool),
   .rich-text-editor__link-action {
     transition: none;
   }

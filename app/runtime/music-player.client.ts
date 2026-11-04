@@ -13,7 +13,7 @@ import { safeImageUrl } from '../composables/ui/useSafeUrl'
  * 全局音乐播放器运行时（严格客户端单例，参照 message-center.client.ts 的分层）。
  *
  * HTMLAudioElement 与 Media Session 句柄都不进入任何可序列化状态；
- * 控制器 refs 是唯一状态源，迷你条 / 沉浸层 / 详情页面板共用同一个实例。
+ * 控制器 refs 是唯一状态源，迷你条 / 全屏播放 / 详情页播放器共用同一个实例。
  * 队列元数据（封面、歌词表等）随队列一起挂在运行时里，页面卸载不影响播放。
  */
 
@@ -23,7 +23,6 @@ export interface MusicPlayerQueueMeta {
   artist: string
   album: string
   coverUrl: string
-  dominantColor?: string
   lyricsByTrackId: Record<string, MusicLyricsSource>
 }
 
@@ -83,7 +82,6 @@ function queueMetaFromDetail(detail: MusicDetailDTO): MusicPlayerQueueMeta {
     artist: detail.artist,
     album: detail.album,
     coverUrl: detail.coverUrl,
-    dominantColor: undefined,
     lyricsByTrackId: detail.lyricsByTrackId
   }
 }

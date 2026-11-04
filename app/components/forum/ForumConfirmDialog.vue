@@ -25,10 +25,12 @@ const { t } = useI18n()
 
 <template>
   <Teleport to="body">
+    <!-- 遮罩与 ModalDialog 一致：z-[60]（Nuxt 服务端渲染把 Teleport to="body" 放在 #__nuxt 前面，同为 z-50 时侧栏会压在遮罩上）；
+         用黑色（主题把 slate-950 映射成 on-surface，暗色下会变成一层浅色蒙层） -->
     <div
       v-if="open"
       :data-testid="testId"
-      class="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"
+      class="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4"
       @click.self="emit('close')"
     >
       <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">

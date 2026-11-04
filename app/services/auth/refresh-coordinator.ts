@@ -18,6 +18,10 @@ export interface RefreshCoordinatorDeps {
   refresh: () => Promise<RefreshResult>
   /** 刷新被拒（会话失效）时触发；应用层负责登出与引导。 */
   onSessionInvalid: () => void
+  /** Browser-wide exclusion and a cookie-backed probe run together inside the lock. */
+  exclusive?: (operation: () => Promise<RefreshResult>) => Promise<RefreshResult>
+  isSessionCurrent?: () => Promise<boolean>
+  sessionKey?: () => string
 }
 
 export interface RefreshScope {
@@ -48,8 +52,18 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
   /** 单飞刷新：并发调用共享同一个在途请求。 */
   function refreshOnce(): Promise<RefreshResult> {
     if (!scope.inFlightRefresh) {
-      scope.inFlightRefresh = deps.refresh()
+      const expectedSession = deps.sessionKey?.()
+      const operation = async () => {
+        assertSessionUnchanged(expectedSession)
+        // Another tab may have refreshed while this one waited for the lock. Its
+        // cookies are already shared, even if the broadcast has not arrived yet.
+        if (await deps.isSessionCurrent?.()) return 'refreshed' as const
+        return deps.refresh()
+      }
+      scope.inFlightRefresh = Promise.resolve()
+        .then(() => deps.exclusive ? deps.exclusive(operation) : operation())
         .then((result) => {
+          assertSessionUnchanged(expectedSession)
           if (result === 'refreshed') {
             scope.refreshGeneration = (scope.refreshGeneration ?? 0) + 1
             ensureChannel()?.postMessage(scope.refreshGeneration)
@@ -57,6 +71,10 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
             deps.onSessionInvalid()
           }
           return result
+        })
+        .catch((error) => {
+          if (isRefreshRejected(error) && deps.sessionKey?.() === expectedSession) deps.onSessionInvalid()
+          throw error
         })
         .finally(() => {
           scope.inFlightRefresh = undefined
@@ -70,15 +88,23 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
    * 其他错误原样上抛；网络失败不触发刷新（不能把基础设施故障当会话过期）。
    */
   async function withRefresh<T>(request: () => Promise<T>): Promise<T> {
+    const generation = scope.refreshGeneration ?? 0
+    const expectedSession = deps.sessionKey?.()
     try {
       return await request()
     } catch (reason) {
       if (!(reason instanceof ApiError) || reason.code !== ACCESS_EXPIRED_CODE) throw reason
-      const outcome = await refreshOnce()
+      assertSessionUnchanged(expectedSession)
+      const outcome = (scope.refreshGeneration ?? 0) > generation ? 'refreshed' : await refreshOnce()
       if (outcome !== 'refreshed') throw reason
+      assertSessionUnchanged(expectedSession)
       // 重放恰好一次；重放产生的任何错误（包括再次 40101）不再刷新。
       return request()
     }
+  }
+
+  function assertSessionUnchanged(expected: string | undefined) {
+    if (deps.sessionKey?.() !== expected) throw new DOMException('Authentication session changed', 'AbortError')
   }
 
   /** 判断错误是否“刷新被拒”的会话终态，供错误分发器区分 40101/40102。 */
@@ -91,5 +117,7 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
     channel = null
   }
 
+  // Receive broadcasts from the start, including before this tab's first refresh.
+  ensureChannel()
   return { refreshOnce, withRefresh, isRefreshRejected, close }
 }

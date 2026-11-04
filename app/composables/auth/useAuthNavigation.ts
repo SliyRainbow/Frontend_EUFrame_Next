@@ -1,4 +1,5 @@
 import { useRoute, useRouter } from '#imports'
+import { safeInternalRoute } from '../ui/useSafeUrl'
 
 export type AuthPageMode = 'login' | 'register' | 'forgot-password'
 
@@ -9,8 +10,7 @@ const authPagePaths: Record<AuthPageMode, string> = {
 }
 
 function safeRedirect(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return undefined
-  return value
+  return typeof value === 'string' ? safeInternalRoute(value) || undefined : undefined
 }
 
 export function authPagePath(mode: AuthPageMode): string {

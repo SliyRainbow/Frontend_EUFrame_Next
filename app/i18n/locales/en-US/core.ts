@@ -9,6 +9,7 @@ export default {
   },
   common: {
     menu: 'Open menu',
+    retry: 'Retry',
     smilies: {
       picker: 'Smilies',
       preview: '[smiley]'
@@ -19,6 +20,29 @@ export default {
       removeImage: 'Remove this image',
       insertCode: 'Insert code block'
     },
+    // 作者账号被封禁后，其帖子、楼层与作品评论原地换成屏蔽提示：论坛与各类作品评论区共用
+    bannedAuthor: {
+      title: 'Content hidden',
+      masked: 'The author has been banned, so this content is hidden automatically.',
+      badge: 'Banned',
+      moderatorNotice: 'The author has been banned. Other users see a notice instead; you can still read the original because you moderate here.'
+    },
+    // 老站（WordPress）游客写的评论：署名是他当时填的昵称，没有账号
+    legacyGuest: {
+      badge: 'Guest',
+      hint: 'Left by a guest on the old site, without an account'
+    },
+    // 购买数量步进器：商品页、购物车、确认订单共用
+    quantityStepper: {
+      decrease: 'Decrease quantity',
+      increase: 'Increase quantity'
+    },
+    unsavedChanges: {
+      title: 'Leave this page?',
+      message: 'You have unsaved changes. They will be lost if you leave.',
+      stay: 'Keep editing',
+      leave: 'Leave anyway'
+    },
     close: 'Close',
     cancel: 'Cancel',
     save: 'Save',
@@ -27,6 +51,18 @@ export default {
     loading: 'Loading...',
     loadingMore: 'Loading...',
     noMoreContent: 'No more content',
+    relativeTime: {
+      justNow: 'Just now',
+      minutes: '{count} min ago',
+      hours: '{count} h ago',
+      yesterday: 'Yesterday {time}'
+    },
+    calendarDay: {
+      today: 'Today',
+      yesterday: 'Yesterday'
+    },
+    continueLoading: 'Continue loading',
+    autoLoadPaused: 'A lot is already loaded, so auto-loading paused',
     pagination: {
       prev: 'Previous',
       next: 'Next',
@@ -59,7 +95,7 @@ export default {
       },
       forgotPassword: {
         title: 'Reset password',
-        subtitle: 'Enter your email and we will send a reset link'
+        subtitle: 'Enter the email on your account and we will send you a code'
       }
     },
     login: {
@@ -81,10 +117,25 @@ export default {
       submitting: 'Creating...'
     },
     reset: {
-      emailPlaceholder: 'Enter email',
-      submit: 'Send reset email',
+      emailPlaceholder: 'Enter the email on your account',
+      submit: 'Send code',
       submitting: 'Sending...',
-      delivered: 'Reset email sent'
+      sent: 'If {email} belongs to an account, a code is on its way. It is valid for 10 minutes.',
+      changeEmail: 'Use another email',
+      passwordPlaceholder: 'Enter a new password',
+      reset: 'Reset password',
+      resetting: 'Submitting...',
+      done: 'Your password has been reset and other devices were signed out. Sign in with the new password.',
+      goLogin: 'Sign in',
+      unavailable: 'Password recovery is unavailable: this site has not set up mail yet. Please contact the administrator.'
+    },
+    code: {
+      label: 'Verification code',
+      placeholder: '6-digit code',
+      send: 'Get code',
+      sending: 'Sending...',
+      resendIn: 'Resend in {seconds}s',
+      sent: 'Code sent. Check your inbox (and the spam folder).'
     },
     switches: {
       login: 'Back to sign in',
@@ -102,8 +153,7 @@ export default {
       passwordTooLong: 'Password is at most 64 characters',
       passwordWeak: 'Password must contain both letters and digits',
       accountTooLong: 'Account is too long',
-      uploadType: 'Unsupported file type. Choose JPG / PNG / WebP / GIF',
-      uploadSize: 'File exceeds the {max}MB limit'
+      codeFormat: 'Enter the 6-digit code from the email'
     },
     socials: {
       qq: 'QQ',
@@ -119,6 +169,14 @@ export default {
       userAgreement: 'User Agreement',
       connector: 'and',
       privacyPolicy: 'Privacy Policy'
+    }
+  },
+  upload: {
+    hint: 'Accepts {formats}, up to {size} each',
+    closed: 'Uploading this kind of file is currently disabled',
+    rejected: {
+      extension: '"{name}" is not a supported format. Accepted: {formats}',
+      size: '"{name}" exceeds the {size} limit'
     }
   },
   footer: {
@@ -154,8 +212,7 @@ export default {
       bannerUpdated: 'Banner updated',
       loggedIn: 'Welcome back',
       loggedOut: 'Signed out',
-      registered: 'Account created. Welcome aboard',
-      passwordResetSent: 'Reset email sent. Please check your inbox'
+      registered: 'Account created. Welcome aboard'
     }
   }
 ,

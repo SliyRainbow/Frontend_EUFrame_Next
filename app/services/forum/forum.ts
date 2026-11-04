@@ -4,7 +4,8 @@
  * 后端契约（Result<T> 包裹，id 一律是十进制字符串）：
  *   GET  /api/forum/boards                                   版块列表（含关注状态）
  *   GET  /api/forum/boards/{slug}                            版块详情
- *   POST /api/forum/boards/{slug}/follow                     版块关注 toggle
+ *   PUT  /api/forum/boards/{slug}/follow                     关注版块（幂等）
+ *   DELETE /api/forum/boards/{slug}/follow                   取消关注版块（幂等）
  *   GET  /api/forum/topics?board&sort&cursor&size            帖子流（首页含置顶区）
  *   POST /api/forum/topics                                   发帖（type/封面/话题/标签）
  *   GET  /api/forum/topics/{id}                              帖子详情（含 favorited/评分）
@@ -144,6 +145,13 @@ export interface ForumTopicDetail {
   /** 我给这帖打的净分，未登录或没打过是 0 */
   myScore: number
   createdAt: string
+  /** 楼主账号已被封禁 */
+  authorBanned: boolean
+  /**
+   * 封禁作者的帖子对普通读者屏蔽：title / contentHtml / coverImage 为空串，labels 为空，poll 为 null，
+   * 也不再接受评分、收藏与投票（后端 403）。版主与管理员照常看原文，此时只有 authorBanned 为 true。
+   */
+  contentMasked: boolean
 }
 
 export interface ForumTopicPage {
@@ -169,6 +177,10 @@ export interface ForumReply {
   childCount: number
   createdAt: string
   children: ForumReply[]
+  /** 回复者账号已被封禁 */
+  authorBanned: boolean
+  /** 封禁作者的楼层对普通读者屏蔽：楼层照留，contentHtml 为空串；版主与管理员照常看原文 */
+  contentMasked: boolean
 }
 
 export interface ForumReplyPage {
@@ -241,22 +253,27 @@ export interface UpdateForumTopicPayload {
 export async function fetchForumBoards(options: ForumServiceOptions = {}): Promise<ForumBoard[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumBoard[]>('/api/forum/boards', buildOptions({ apiBase: options.apiBase })),
-    '版块加载失败'
+    () => fetcher<ForumBoard[]>('/api/forum/boards', buildOptions({ apiBase: options.apiBase })),
+    'api.forum.fetchForumBoards'
   )
 }
 
-export async function toggleForumBoardFollow(
+/**
+ * 按意图设置版块关注：follow 为 true 关注、false 取消，重复调用结果不变。
+ * 没有翻转：页面上的关注状态稍一过时（在另一个标签页里取关过），翻转就会翻错方向。
+ */
+export async function setForumBoardFollowing(
   slug: string,
+  follow: boolean,
   options: ForumServiceOptions = {}
 ): Promise<ForumFollowStatus> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumFollowStatus>(
+    () => fetcher<ForumFollowStatus>(
       `/api/forum/boards/${encodeURIComponent(slug)}/follow`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST' })
+      buildOptions({ apiBase: options.apiBase, method: follow ? 'PUT' : 'DELETE' })
     ),
-    '关注操作失败'
+    follow ? 'api.forum.followForumBoard' : 'api.forum.unfollowForumBoard'
   )
 }
 
@@ -266,7 +283,7 @@ export async function fetchForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicPage>('/api/forum/topics', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/forum/topics', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       query: {
@@ -277,7 +294,7 @@ export async function fetchForumTopics(
         size: request.size
       }
     })),
-    '帖子加载失败'
+    'api.forum.fetchForumTopics'
   )
 }
 
@@ -287,11 +304,11 @@ export async function fetchForumTopic(
 ): Promise<ForumTopicDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicDetail>(
+    () => fetcher<ForumTopicDetail>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
-    '帖子加载失败'
+    'api.forum.fetchForumTopic'
   )
 }
 
@@ -301,12 +318,12 @@ export async function createForumTopic(
 ): Promise<ForumTopicDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicDetail>('/api/forum/topics', buildOptions({
+    () => fetcher<ForumTopicDetail>('/api/forum/topics', buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: payload
     })),
-    '发帖失败'
+    'api.forum.createForumTopic'
   )
 }
 
@@ -317,11 +334,11 @@ export async function updateForumTopic(
 ): Promise<ForumTopicDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicDetail>(
+    () => fetcher<ForumTopicDetail>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, method: 'PUT', body: payload })
     ),
-    '帖子更新失败'
+    'api.forum.updateForumTopic'
   )
 }
 
@@ -331,11 +348,11 @@ export async function publishForumTopic(
 ): Promise<ForumTopicDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicDetail>(
+    () => fetcher<ForumTopicDetail>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/publish`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '发布失败'
+    'api.forum.publishForumTopic'
   )
 }
 
@@ -345,11 +362,11 @@ export async function deleteForumTopic(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<boolean>(
+    () => fetcher<boolean>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
     ),
-    '删除失败'
+    'api.forum.deleteForumTopic'
   )
 }
 
@@ -360,12 +377,12 @@ export async function deleteForumReply(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<boolean>(
+    () => fetcher<boolean>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
     ),
-    '删除失败'
+    'api.forum.deleteForumReply'
   )
 }
 
@@ -375,25 +392,31 @@ export async function fetchMyForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicPage>('/api/forum/topics/mine', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/forum/topics/mine', buildOptions({
       apiBase: options.apiBase,
       query: { status: request.status, cursor: request.cursor, size: request.size }
     })),
-    '帖子加载失败'
+    'api.forum.fetchMyForumTopics'
   )
 }
 
-export async function fetchForumFavorites(
+/**
+ * 我收藏的帖子，按收藏时间倒序。
+ *
+ * <p>只能查自己——后端从登录态取 userId，不接受 userId 参数。
+ * 帖子收藏是私有数据，别人主页上看不到。</p>
+ */
+export async function fetchMyFavoriteForumTopics(
   request: { cursor?: string, size?: number } = {},
   options: ForumServiceOptions = {}
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicPage>('/api/forum/topics/favorites', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/forum/topics/favorites', buildOptions({
       apiBase: options.apiBase,
       query: { cursor: request.cursor, size: request.size }
     })),
-    '收藏加载失败'
+    'api.forum.fetchMyFavoriteForumTopics'
   )
 }
 
@@ -404,14 +427,14 @@ export async function fetchUserForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicPage>(
+    () => fetcher<ForumTopicPage>(
       `/api/forum/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/topics`,
       buildOptions({
         apiBase: options.apiBase,
         query: { cursor: request.cursor, size: request.size }
       })
     ),
-    '帖子加载失败'
+    'api.forum.fetchUserForumTopics'
   )
 }
 
@@ -432,11 +455,11 @@ export async function rateForumTopic(
 ): Promise<ForumScoreState> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumScoreState>(
+    () => fetcher<ForumScoreState>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/score`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { delta } })
     ),
-    '评分失败'
+    'api.forum.rateForumTopic'
   )
 }
 
@@ -446,11 +469,11 @@ export async function toggleForumTopicFavorite(
 ): Promise<ForumToggleStatus> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumToggleStatus>(
+    () => fetcher<ForumToggleStatus>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/favorite`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '收藏操作失败'
+    'api.forum.toggleForumTopicFavorite'
   )
 }
 
@@ -461,12 +484,12 @@ export async function acceptForumReply(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<boolean>(
+    () => fetcher<boolean>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '采纳失败'
+    'api.forum.acceptForumReply'
   )
 }
 
@@ -477,11 +500,11 @@ export async function voteForumPoll(
 ): Promise<ForumPoll> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumPoll>(
+    () => fetcher<ForumPoll>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/poll/votes`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { optionIds } })
     ),
-    '投票失败'
+    'api.forum.voteForumPoll'
   )
 }
 
@@ -492,11 +515,11 @@ export async function fetchRelatedForumTopics(
 ): Promise<ForumTopicSummary[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumTopicSummary[]>(
+    () => fetcher<ForumTopicSummary[]>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/related`,
       buildOptions({ apiBase: options.apiBase, query: { size } })
     ),
-    '相关帖子加载失败'
+    'api.forum.fetchRelatedForumTopics'
   )
 }
 
@@ -507,7 +530,7 @@ export async function fetchForumReplies(
 ): Promise<ForumReplyPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumReplyPage>(
+    () => fetcher<ForumReplyPage>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
       buildOptions({
         apiBase: options.apiBase,
@@ -520,7 +543,7 @@ export async function fetchForumReplies(
         }
       })
     ),
-    '回复加载失败'
+    'api.forum.fetchForumReplies'
   )
 }
 
@@ -533,7 +556,7 @@ export async function fetchForumReplyChildren(
 ): Promise<ForumReplyChildPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumReplyChildPage>(
+    () => fetcher<ForumReplyChildPage>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/children`,
       buildOptions({
@@ -541,7 +564,7 @@ export async function fetchForumReplyChildren(
         query: { cursor: request.cursor, size: request.size }
       })
     ),
-    '回复加载失败'
+    'api.forum.fetchForumReplyChildren'
   )
 }
 
@@ -552,11 +575,11 @@ export async function createForumReply(
 ): Promise<ForumReply> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumReply>(
+    () => fetcher<ForumReply>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '回复失败'
+    'api.forum.createForumReply'
   )
 }
 
@@ -567,11 +590,11 @@ export async function toggleForumReplyReaction(
 ): Promise<ForumToggleStatus> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<ForumToggleStatus>(
+    () => fetcher<ForumToggleStatus>(
       `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/reaction`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
-    '点赞操作失败'
+    'api.forum.toggleForumReplyReaction'
   )
 }

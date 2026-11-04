@@ -16,7 +16,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import StorageLocationManager from '../../../components/admin/storage/StorageLocationManager.vue'
-import { fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
+import UploadPolicyEditor from '../../../components/admin/system/UploadPolicyEditor.vue'
+import MailTestPanel from '../../../components/admin/system/MailTestPanel.vue'
+import { canEditAdminSetting, fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
 import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
@@ -48,7 +50,7 @@ const activeSection = computed<SettingsSection | undefined>(() => {
   return section && entry ? { ...section, fields: fieldsForAdminSettingsEntry(entry) } : undefined
 })
 
-if (!activeEntry.value || (!isAdministrator.value && activeEntry.value.id !== 'announcement')) {
+if (!activeEntry.value || !canEditAdminSetting(activeEntry.value, isAdministrator.value)) {
   await navigateTo('/admin/system', { replace: true })
 }
 
@@ -145,10 +147,14 @@ function resetSection(section: SettingsSection) {
   drafts[section.key] = buildDraft(section)
 }
 
+/** 这几组会改公开站点设置，保存后要刷新前台拿到的那一份 */
+const PUBLIC_SECTIONS = new Set(['content_policy', 'download_policy', 'user_policy', 'mail_config'])
+
 async function saveSection(section: SettingsSection) {
   const draft = drafts[section.key]
   if (!draft) return
   const visibleValue = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
+  const secretFields = section.fields.filter(field => field.sensitive).map(field => field.key)
   savingKey.value = section.key
   try {
     await sys.save({
@@ -156,8 +162,11 @@ async function saveSection(section: SettingsSection) {
       configName: t(activeEntry.value?.labelKey ?? `admin.system.sections.${section.key}.title`),
       description: t(activeEntry.value?.descriptionKey ?? `admin.system.sections.${section.key}.desc`),
       configValue: visibleValue
-    })
-    if (section.key === 'content_policy') {
+    }, secretFields)
+    // 存好的密钥清出输入框，和重新打开页面时一样；留着的话表单一直算「有未保存的修改」，测试邮件发不了
+    for (const key of secretFields) draft[key] = ''
+    // 这几组会改公开站点设置（评论开关、网盘白名单、注册是否验证邮箱、邮件能不能用）：刷新后前台立即跟上
+    if (PUBLIC_SECTIONS.has(section.key)) {
       await siteSettings.refresh()
       // 只在保存与公开设置刷新均成功后通知其它标签页，避免传播尚未可读的状态。
       if (siteSettings.loaded.value && !siteSettings.error.value) broadcastSiteSettingsChanged()
@@ -169,6 +178,15 @@ async function saveSection(section: SettingsSection) {
     savingKey.value = null
   }
 }
+
+/** 邮件设置有没保存的修改：测试邮件用的是已保存的设置，这时测没有意义 */
+const mailDirty = computed(() => {
+  const section = activeSection.value
+  if (!section || section.key !== 'mail_config') return false
+  const draft = drafts[section.key]
+  const saved = buildDraft(section)
+  return section.fields.some(field => (field.sensitive ? Boolean(draft?.[field.key]) : draft?.[field.key] !== saved[field.key]))
+})
 
 function fieldLabel(section: SettingsSection, field: SettingsField): string {
   return t(`admin.system.fields.${section.key}.${field.key}`)
@@ -206,6 +224,7 @@ onMounted(() => {
 
     <!-- 表单（当前分组由侧栏二级菜单 / 路由决定） -->
     <StorageLocationManager v-if="activeEntry?.id === 'storage'" />
+    <UploadPolicyEditor v-else-if="activeEntry?.id === 'upload-policy'" />
 
     <div
       v-else-if="activeSection"
@@ -309,5 +328,11 @@ onMounted(() => {
         </div>
       </form>
     </div>
+
+    <MailTestPanel
+      v-if="activeEntry?.id === 'mail'"
+      :default-recipient="String(drafts.mail_config?.fromAddress ?? '')"
+      :dirty="mailDirty"
+    />
   </section>
 </template>

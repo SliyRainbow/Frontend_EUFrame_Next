@@ -46,11 +46,13 @@ function emptyOverview(): SearchOverview {
   return {
     videos: [],
     musics: [],
+    literatures: [],
     galleries: [],
     topics: [],
     users: [],
     videoCount: 0,
     musicCount: 0,
+    literatureCount: 0,
     galleryCount: 0,
     topicCount: 0,
     userCount: 0
@@ -74,6 +76,10 @@ function videoContent(id: number | string): SearchContentItem {
     createdAt: '2026-05-01T12:00:00',
     updatedAt: '2026-05-02T12:00:00'
   }
+}
+
+function novelContent(id: number | string): SearchContentItem {
+  return { ...videoContent(id), title: `小说 ${id}`, type: 'LITERATURE', coverUrl: null }
 }
 
 function userItem(id: number | string): SearchUser {
@@ -119,6 +125,40 @@ describe('SearchPage', () => {
     expect(wrapper.find('[data-testid="search-overview-user"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="search-overview-music"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="search-overview-video-more"]').text()).toContain('30')
+  })
+
+  it('shows novels found by their work or chapter text, and lists them on their own tab', async () => {
+    setMockRoute({ path: '/search', query: { q: 'rain' } })
+    const overview = emptyOverview()
+    overview.literatures = [novelContent(3)]
+    overview.literatureCount = 12
+    overviewState.overview.value = overview
+
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+    await nextTick()
+
+    const section = wrapper.get('[data-testid="search-overview-literature"]')
+    expect(section.get('[data-testid="literature-book-card"]').attributes('href')).toBe('/literature/3')
+    expect(section.text()).toContain('小说 3')
+    // 搜索卡片不带字数与时长，书卡上不能凭空显示「1 分钟」
+    expect(section.text()).not.toContain('分钟')
+    await wrapper.get('[data-testid="search-overview-literature-more"]').trigger('click')
+    expect(useRouter().push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain', tab: 'literature' } })
+  })
+
+  it('searches novels page by page on the literature tab', async () => {
+    setMockRoute({ path: '/search', query: { q: 'rain', tab: 'literature' } })
+    overviewState.contentPageRef.value = {
+      content: [novelContent(3), novelContent(4)], totalElements: 2, totalPages: 1, number: 0, size: 20, first: true, last: true
+    }
+
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+    await nextTick()
+
+    expect(overviewState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'LITERATURE', page: 1, size: 20 })
+    expect(wrapper.get('[data-testid="search-literature-list"]').findAll('[data-testid="literature-book-card"]')).toHaveLength(2)
   })
 
   it('navigates to vertical tab when "view all" is clicked', async () => {

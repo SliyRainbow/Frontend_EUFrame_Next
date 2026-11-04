@@ -7,7 +7,7 @@ import {
   type ContentTaxonomyTerm,
   type ContentType,
   type TaxonomySelectionMode
-} from '../content/taxonomy'
+} from '../../features/content/api/content-taxonomy'
 
 export interface AdminTaxonomyDimensionPayload {
   key: string
@@ -46,10 +46,10 @@ export async function createAdminTaxonomyDimension(
   options: AdminServiceOptions = {}
 ): Promise<ContentTaxonomyDimension> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<ContentTaxonomyDimension>(
+  return unwrap(() => fetcher<ContentTaxonomyDimension>(
     `/api/admin/content/taxonomy/dimensions?type=${encodeURIComponent(type)}`,
     buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
-  ), '分类维度创建失败')
+  ), 'api.admin.createAdminTaxonomyDimension')
 }
 
 export async function updateAdminTaxonomyDimension(
@@ -58,10 +58,10 @@ export async function updateAdminTaxonomyDimension(
   options: AdminServiceOptions = {}
 ): Promise<ContentTaxonomyDimension> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<ContentTaxonomyDimension>(
+  return unwrap(() => fetcher<ContentTaxonomyDimension>(
     `/api/admin/content/taxonomy/dimensions/${encodeURIComponent(id)}`,
     buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
-  ), '分类维度保存失败')
+  ), 'api.admin.updateAdminTaxonomyDimension')
 }
 
 export async function createAdminTaxonomyTerm(
@@ -70,10 +70,10 @@ export async function createAdminTaxonomyTerm(
   options: AdminServiceOptions = {}
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<ContentTaxonomyTerm>(
+  return unwrap(() => fetcher<ContentTaxonomyTerm>(
     `/api/admin/content/taxonomy/dimensions/${encodeURIComponent(dimensionId)}/terms`,
     buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
-  ), '子分类创建失败')
+  ), 'api.admin.createAdminTaxonomyTerm')
 }
 
 export async function updateAdminTaxonomyTerm(
@@ -82,8 +82,8 @@ export async function updateAdminTaxonomyTerm(
   options: AdminServiceOptions = {}
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<ContentTaxonomyTerm>(
+  return unwrap(() => fetcher<ContentTaxonomyTerm>(
     `/api/admin/content/taxonomy/terms/${encodeURIComponent(id)}`,
     buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
-  ), '子分类保存失败')
+  ), 'api.admin.updateAdminTaxonomyTerm')
 }

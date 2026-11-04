@@ -5,7 +5,8 @@ import ContentEditorShell from '../../components/content/editor/ContentEditorShe
 import ForumTopicEditor from '../../components/forum/ForumTopicEditor.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 import { createSameLayoutPageTransition } from '../../utils/route-transition'
-import { createContentDraft, type ContentDraftType } from '../../features/content/model/content-draft'
+import { CONTENT_DRAFT_TYPES, createContentDraft, isContentDraftType, type ContentDraftType } from '../../features/content/model/content-draft'
+import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/content-type-icons'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
@@ -14,6 +15,8 @@ const route = useRoute()
 const router = useRouter()
 const draft = ref<ReturnType<typeof createContentDraft> | null>(null)
 const editorHeading = ref<HTMLElement | null>(null)
+const pickerTypes = [...CONTENT_DRAFT_TYPES, 'FORUM'] as const
+const pickerIcon = (type: ContentDraftType | 'FORUM') => type === 'FORUM' ? 'i-lucide-messages-square' : CONTENT_TYPE_ICONS[type]
 
 useSeo({
   title: () => t('creator.new.seoTitle'),
@@ -41,9 +44,10 @@ function choose(type: ContentDraftType | 'FORUM') {
 watch(
   () => route.query.type,
   (value) => {
-    const type = value === 'VIDEO' || value === 'MUSIC' ? value : null
+    const type = isContentDraftType(value) ? value : null
     if (type === draft.value?.type || (!type && !draft.value)) return
-    draft.value = type ? createContentDraft(type) : null
+    // 新小说自带第一章，标题按界面语言给出
+    draft.value = type ? createContentDraft(type, { firstChapterTitle: t('creator.literature.chapters.defaultTitle', { number: 1 }) }) : null
   },
   { immediate: true }
 )
@@ -71,8 +75,8 @@ function saved(articleId: string) {
             <p class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.new.description') }}</p>
           </header>
           <div class="grid gap-4 sm:grid-cols-2">
-            <button v-for="type in (['VIDEO', 'MUSIC', 'FORUM'] as const)" :key="type" :data-testid="`creator-type-${type.toLowerCase()}`" type="button" class="group flex min-h-40 flex-col items-start justify-between rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-left transition-colors motion-reduce:transition-none hover:bg-[var(--md-sys-color-surface-container-low)]" @click="choose(type)">
-              <span class="grid size-12 place-items-center rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"><UIcon :name="type === 'VIDEO' ? 'i-lucide-video' : type === 'MUSIC' ? 'i-lucide-music-2' : 'i-lucide-messages-square'" class="size-6" /></span>
+            <button v-for="type in pickerTypes" :key="type" :data-testid="`creator-type-${type.toLowerCase()}`" type="button" class="group flex min-h-40 flex-col items-start justify-between rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-left transition-colors motion-reduce:transition-none hover:bg-[var(--md-sys-color-surface-container-low)]" @click="choose(type)">
+              <span class="grid size-12 place-items-center rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"><UIcon :name="pickerIcon(type)" class="size-6" /></span>
               <span>
                 <span class="block text-base font-semibold">{{ t(`creator.types.${type}.label`) }}</span>
                 <span class="mt-1 block text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(`creator.types.${type}.description`) }}</span>

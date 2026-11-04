@@ -68,6 +68,15 @@ function makeMessage(overrides: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
 }
 
 describe('createMessageSocketClient', () => {
+  it('accepts a bounded read watermark without losing bigint precision', async () => {
+    const fake = createFakeStompClient()
+    const client = createMessageSocketClient({ clientFactory: async () => fake.client })
+    await client.connect()
+    const handler = vi.fn()
+    client.subscribeReadBulk(handler)
+    fake.subscriptions[0]!.callback({ body: JSON.stringify({ readerId: '42', readThroughId: '9223372036854775807' }) })
+    expect(handler).toHaveBeenCalledWith([], { readerId: '42', readThroughId: '9223372036854775807' })
+  })
   it('connects via the injected factory and reports connection state', async () => {
     const fake = createFakeStompClient()
     const factory = vi.fn(async () => fake.client)

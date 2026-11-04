@@ -20,10 +20,10 @@ export async function fetchPublicSiteSettings(
 ): Promise<PublicSiteSettings> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<PublicSiteSettings>(
+    () => fetcher<PublicSiteSettings>(
       '/api/system/settings',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '站点设置加载失败'
+    'api.system.fetchPublicSiteSettings'
   )
 }

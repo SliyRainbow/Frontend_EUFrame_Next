@@ -1,0 +1,51 @@
+export default {
+  storageAdmin: {
+  "title": "Storage locations",
+  "description": "Configure where media files are stored and delivered",
+  "create": "Add",
+  "defaultUpload": "Default upload location",
+  "defaultBadge": "Default uploads",
+  "readOnly": "Read only",
+  "readOnlyNotice": "This location serves existing files and does not accept uploads. New files use the default upload location.",
+  "enabled": "Enabled",
+  "disabled": "Disabled",
+  "empty": "No storage locations",
+  "edit": "Edit storage location",
+  "createLocation": "Add storage location",
+  "applyNotice": "Configure the storage connection, credentials and delivery here. Saved settings apply without restarting.",
+  "testing": "Testing…",
+  "test": "Test connection",
+  "code": "Location code",
+  "codeHelp": "Stable media identifier. It cannot change after creation.",
+  "name": "Display name",
+  "provider": "Storage type",
+  "delivery": "File access method",
+  "deliveryModes": {
+    "application-stream": "Served by the site",
+    "provider-presign": "Provider temporary link",
+    "worker-gateway": "Media gateway (Cloudflare Worker)"
+  },
+  "deliveryModeHelp": {
+    "application-stream": "The application checks access and forwards the file, using the deployment server's bandwidth.",
+    "provider-presign": "The application checks access and issues a temporary provider link. The browser reads directly; the link can be reused until it expires.",
+    "worker-gateway": "The application checks access and issues authorization. The browser reads from the Cloudflare gateway, without transferring file bytes through the application server."
+  },
+  "deliverySettings": "Delivery settings",
+  "deliverySettingsHelp": "The storage connection determines where files live. Delivery settings determine how users access them.",
+  "deliveryUrl": "Gateway address",
+  "deliveryHelp": "The gateway's full address, such as https://files.example.com. Development and production both read files through the gateway hostname.",
+  "bindingNotice": "This location has files or upload records. To keep existing files accessible, {fields} cannot be changed directly. You can still update the name, credentials and delivery settings.",
+  "fieldSeparator": ", ",
+  "lockedFieldHelp": "Existing files use this setting. Add a location to change the storage destination.",
+  "newLocationHelp": "Add a location and make it the default for future uploads. Existing files remain at their original location. Adding a location does not move files.",
+  "createFromCurrent": "Add a location using these settings",
+  "credentials": "Encrypted credentials",
+  "configured": "Configured",
+  "keepSecret": "Leave blank to keep the current value",
+  "saving": "Saving…",
+  "save": "Save settings",
+  "keyNotice": "Back up the deployment master key securely. Saved provider credentials cannot be recovered without it.",
+  "saved": "Storage location saved. Secret credentials are never displayed.",
+  "testSuccess": "Connection test passed"
+}
+}

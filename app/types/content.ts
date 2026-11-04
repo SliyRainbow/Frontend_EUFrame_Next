@@ -1,4 +1,16 @@
-export type RecommendableContentType = 'VIDEO' | 'MUSIC' | 'GALLERY'
+/**
+ * 可进入「更多内容」推荐位的作品类型，也是推荐补齐时的遍历顺序。
+ * 类型由数组派生：新增作品类型只改这一处，映射器与补齐逻辑自动跟随，
+ * 不会再出现「类型联合、映射器白名单、补齐列表」三处各自漂移的情况。
+ * 新增前先确认 article-detail-route 的 DETAIL_ROUTE_BASE 已有对应详情路由。
+ */
+export const RECOMMENDABLE_CONTENT_TYPES = ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const
+
+export type RecommendableContentType = typeof RECOMMENDABLE_CONTENT_TYPES[number]
+
+export function isRecommendableContentType(value: string | null | undefined): value is RecommendableContentType {
+  return !!value && (RECOMMENDABLE_CONTENT_TYPES as readonly string[]).includes(value)
+}
 
 export interface ContentRecommendationItem {
   id: string

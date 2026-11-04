@@ -28,6 +28,8 @@ const emit = defineEmits<{
   'update:taxonomyTermIds': [value: string[]]
   'update:rating': [value: ContentRating]
   'update:visibility': [value: ContentVisibility]
+  /** 图集说明里拖入/粘贴的图片文件：图集的图片只放图集区，由编辑器外壳转交 */
+  'body-image-files': [files: File[]]
 }>()
 
 const { t } = useI18n()
@@ -37,6 +39,9 @@ const visibilityOptions = computed(() => (['PUBLIC', 'MEMBERS_ONLY', 'PRIVATE', 
 const commonIssue = computed(() => props.issues.find(issue => !issue.path.includes('.')))
 const bodyIssue = computed(() => props.issues.find(issue => issue.path === 'bodyHtml'))
 const bodyError = computed(() => bodyIssue.value ? t(`creator.validation.${bodyIssue.value.code}`) : false)
+/** 小说的作品正文是作品介绍：正文写在章节里 */
+const bodyLabel = computed(() => props.type === 'LITERATURE' ? t('creator.literature.intro') : t('creator.editor.body'))
+const bodyPlaceholder = computed(() => props.type === 'LITERATURE' ? t('creator.literature.introPlaceholder') : undefined)
 
 function value(event: Event): string {
   return (event.target as HTMLInputElement | HTMLTextAreaElement).value
@@ -78,9 +83,9 @@ function removeTag(index: number) {
         </label>
 
         <div class="editor-field-body space-y-1.5">
-          <span class="text-sm font-medium">{{ t('creator.editor.body') }}</span>
+          <span class="text-sm font-medium">{{ bodyLabel }}</span>
           <ClientOnly>
-            <ContentRichTextEditor :model-value="bodyHtml" :error="bodyError" :max-length="500000" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" />
+            <ContentRichTextEditor :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" />
             <template #fallback><div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div></template>
           </ClientOnly>
         </div>
@@ -146,9 +151,12 @@ function removeTag(index: number) {
     gap: 1.25rem;
   }
 
+  /* 列内的单列轨道必须能收窄：隐式 auto 轨道按内容最小宽度撑开，正文编辑器那排固定宽度的工具按钮
+     会把主列撑出去压到副列上（1280 宽时压住 @ 等按钮），工具栏也就不会按设计横向滚动 */
   .editor-fields-primary,
   .editor-fields-secondary {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 1.25rem;
   }

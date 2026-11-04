@@ -1,0 +1,351 @@
+/**
+ * 个人主页的栏目切换。
+ *
+ * 这里钉住三件事：
+ *
+ * 1. 当前栏目由 URL 的 ?tab= 决定，不是组件内部 ref。账户中心那几个统计格子
+ *    要能直接链到对应栏目（点"动态"落到动态），靠的就是这个——顺带让栏目可分享、
+ *    可被前进/后退还原。
+ * 2. 收藏栏目下的帖子/商品两组只在自己主页出现。这两种收藏的后端接口都只认登录态，
+ *    别人来看拿不到；商品收藏本质是心愿单，不该让陌生人翻。
+ * 3. 关注按钮按显示的状态说要哪一种（PUT 关注 / DELETE 取消），不让服务端翻转；失败改回。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, ref } from 'vue'
+import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import UserHomePage from '../../app/pages/user/[id].vue'
+
+const VIEWER = ref<{ id: string } | null>(null)
+
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => ({ isAuthenticated: ref(true), currentUser: VIEWER })
+}))
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    // to 可能是字符串，也可能是 { path, query, hash } 路由对象（评论跳原文就是后者）
+    NuxtLink: {
+      props: ['to'],
+      computed: {
+        href(this: { to: string | { path?: string } }) {
+          return typeof this.to === 'string' ? this.to : this.to?.path
+        }
+      },
+      template: '<a :href="href"><slot /></a>'
+    },
+    ProfileHero: {
+      props: ['profile', 'emptyBioKey'],
+      template: '<div data-testid="profile-hero-stub" :data-empty-bio-key="emptyBioKey"><slot name="aside-actions" /></div>'
+    },
+    ReportDialog: true,
+    // happy-dom 量不出 offsetHeight，真 MasonryGrid 会一直等测量；与首页面板测试同款的直出桩
+    MasonryGrid: defineComponent({
+      name: 'MasonryGrid',
+      inheritAttrs: false,
+      props: { items: { type: Array, required: true } },
+      template: '<div v-bind="$attrs"><div v-for="item in items" :key="item.id"><slot :item="item" /></div></div>'
+    })
+  }
+}
+
+/** 记录每个列表端点被问过几次，用来断言"只取了当前栏目该取的那一份" */
+let hits: Record<string, number>
+/** 作品栏目返回的内容（搜索视图的线上形态），默认空；需要渲染卡片的用例自己填 */
+let works: unknown[]
+/** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
+let followRequests: string[]
+let failFollow: boolean
+/** 资料接口带的账号状态；缺省是正常账号（接口不带这个字段时同样按正常处理） */
+let standing: string | undefined
+
+function stubFetch() {
+  hits = {}
+  works = []
+  followRequests = []
+  failFollow = false
+  standing = undefined
+  const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
+
+  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string }) => {
+    hits[url] = (hits[url] ?? 0) + 1
+
+    if (url === '/api/users/7/follow') {
+      const method = options?.method ?? 'GET'
+      followRequests.push(method)
+      if (failFollow) throw new Error('offline')
+      return { code: 200, data: { followed: method === 'PUT' } }
+    }
+
+    if (url === '/api/users/7') {
+      return {
+        code: 200,
+        data: {
+          id: '7', nickname: '阿绫', avatar: null, banner: null, bio: null, ipLocation: null,
+          role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
+          contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
+          favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
+          ...(standing ? { standing } : {})
+        }
+      }
+    }
+    if (url === '/api/content/authors/7/articles') return { code: 200, data: page(works) }
+    if (url === '/api/collections/users/7/articles') return { code: 200, data: page([]) }
+    if (url === '/api/forum/users/7/topics') return { code: 200, data: { items: [], nextCursor: null, hasMore: false } }
+    if (url === '/api/forum/topics/favorites') return { code: 200, data: { items: [], nextCursor: null, hasMore: false } }
+    if (url === '/api/commerce/product-favorites') return { code: 200, data: page([]) }
+    if (url === '/api/interaction/users/7/comments') {
+      return {
+        code: 200,
+        data: page([
+          { id: '11', content: '写得好', articleType: 'VIDEO', articleId: '955', articleTitle: '某视频', articleCover: null, createTime: '2026-09-01T00:00:00Z' },
+          { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
+        ])
+      }
+    }
+    if (url === '/api/users/7/followers') return { code: 200, data: page([]) }
+    throw new Error(`unexpected fetch: ${url}`)
+  })
+}
+
+/**
+ * 挂载并登记，afterEach 里统一卸载。
+ *
+ * 不卸载的话上一个用例的组件还活着，下一个用例 resetNuxtImportMocks() 改 route
+ * 会让它的 watch(userId) 重新触发、往新的 $fetch 桩上再打一轮请求——
+ * 于是"这个端点被问了几次"的断言全是脏的。
+ */
+const mounted: Array<{ unmount: () => void }> = []
+
+async function renderHome(query: Record<string, string> = {}) {
+  setMockRoute({ params: { id: '7' }, path: '/user/7', query })
+  const wrapper = mount(UserHomePage, { global })
+  mounted.push(wrapper)
+  await flushPromises()
+  return wrapper
+}
+
+afterEach(() => {
+  mounted.splice(0).forEach(wrapper => wrapper.unmount())
+})
+
+function activeTabLabel(wrapper: ReturnType<typeof mount>) {
+  const active = wrapper.findAll('[data-testid^="user-home-tab-"]')
+    .find(btn => btn.classes().some(c => c.includes('border-blue-500')))
+  return active?.attributes('data-testid')
+}
+
+describe('user home tabs', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = null
+    stubFetch()
+  })
+
+  it('opens the tab named in the URL instead of always starting on works', async () => {
+    const wrapper = await renderHome({ tab: 'posts' })
+
+    expect(activeTabLabel(wrapper)).toBe('user-home-tab-posts')
+    // 落地就该只取动态那一份，不该顺手把作品也拉一遍
+    expect(hits['/api/forum/users/7/topics']).toBe(1)
+    expect(hits['/api/content/authors/7/articles']).toBeUndefined()
+  })
+
+  it('falls back to works for a tab value that is not a real tab', async () => {
+    // ?tab=../../etc 这种伪造 query 不该给它留渲染分支
+    const wrapper = await renderHome({ tab: 'nonsense' })
+
+    expect(activeTabLabel(wrapper)).toBe('user-home-tab-works')
+    expect(hits['/api/content/authors/7/articles']).toBe(1)
+  })
+
+  it('writes the tab into the URL on click, and drops it again for works', async () => {
+    const wrapper = await renderHome({ tab: 'posts' })
+    const router = useRouter()
+
+    await wrapper.get('[data-testid="user-home-tab-favorites"]').trigger('click')
+    expect(router.replace).toHaveBeenCalledWith({ query: { tab: 'favorites' } })
+
+    // 作品是默认栏目，回到它时把 tab 从地址上摘掉，保持 /user/7 干净
+    await wrapper.get('[data-testid="user-home-tab-works"]').trigger('click')
+    expect(router.replace).toHaveBeenLastCalledWith({ query: {} })
+  })
+})
+
+describe('user home works', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = null
+    stubFetch()
+  })
+
+  /** 搜索视图的线上形态：没有 preview，所以时长无从得知 */
+  function work(id: string, type: string, title: string) {
+    return {
+      id, authorId: '7', authorNickname: '阿绫', authorAvatar: null, title, summary: null, coverUrl: null,
+      type, rating: 'GENERAL', tags: [], viewCount: 1, likeCount: 0,
+      createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z'
+    }
+  }
+
+  it('lays mixed works out in a waterfall with each section\'s own card', async () => {
+    // 视频卡与横版文学卡高度天生不同；放进等高 grid 会被拉成一样高，文学卡撑出大片空白
+    works = [work('101', 'VIDEO', '某视频'), work('102', 'LITERATURE', '拥有一个账号')]
+    const wrapper = await renderHome()
+
+    expect(wrapper.find('[data-testid="user-home-content-masonry"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="mixed-content-card"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="literature-book-card"]').exists()).toBe(true)
+  })
+
+  it('shows no invented 00:00 on videos whose duration the list does not carry', async () => {
+    works = [work('101', 'VIDEO', '某视频')]
+    const wrapper = await renderHome()
+
+    expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="video-card-duration"]').exists()).toBe(false)
+  })
+})
+
+describe('user home comments', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = null
+    stubFetch()
+  })
+
+  it('links a comment to its article, and leaves it unlinked when the type has no route', async () => {
+    // 这里曾经点不进原文：`:is="... ? 'NuxtLink' : 'div'"` 传的是名字字符串，
+    // 本应用没有全局注册组件，解析不到就渲染成没有 href 的 <NuxtLink> 元素
+    const wrapper = await renderHome({ tab: 'comments' })
+
+    // 两条评论都渲染，但只有解析得出路由的那条带锚点
+    expect(wrapper.findAll('[data-testid="user-comment-item"]')).toHaveLength(2)
+    const links = wrapper.findAll('[data-testid="user-comment-link"]')
+    expect(links).toHaveLength(1)
+    expect(links[0]?.attributes('href')).toContain('/video/955')
+    expect(wrapper.text()).toContain('这条跳不了')
+  })
+})
+
+/**
+ * 封禁账号与系统占位账号（承接老站游客评论的「历史访客」）没有公开主页：
+ * 只留名字与头像，简介处换成说明，不给关注、私信、举报，也不展示内容栏目。
+ */
+describe('user home without a public profile', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = { id: '99' }
+    stubFetch()
+  })
+
+  it.each(['BANNED', 'SYSTEM'])('shows a %s account only by name, without actions or tabs', async (value) => {
+    standing = value
+    const wrapper = await renderHome({ tab: 'posts' })
+
+    expect(wrapper.get('[data-testid="profile-hero-stub"]').attributes('data-empty-bio-key'))
+      .toBe(`userHome.restricted.${value.toLowerCase()}`)
+    expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="user-home-report"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="user-home-content"]').exists()).toBe(false)
+  })
+
+  it('keeps the actions and tabs for an active account', async () => {
+    standing = 'ACTIVE'
+    const wrapper = await renderHome()
+
+    expect(wrapper.get('[data-testid="profile-hero-stub"]').attributes('data-empty-bio-key')).toBeUndefined()
+    expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="user-home-content"]').exists()).toBe(true)
+  })
+})
+
+describe('user home favourites', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = null
+    stubFetch()
+  })
+
+  it('shows only the public article favourites to a visitor', async () => {
+    VIEWER.value = { id: '99' }
+    const wrapper = await renderHome({ tab: 'favorites' })
+
+    expect(wrapper.find('[data-testid="user-home-favorite-kinds"]').exists()).toBe(false)
+    expect(hits['/api/collections/users/7/articles']).toBe(1)
+    expect(hits['/api/forum/topics/favorites']).toBeUndefined()
+    expect(hits['/api/commerce/product-favorites']).toBeUndefined()
+  })
+
+  it('badges a visitor with the article favourite count only', async () => {
+    // 徽标得和访客真能打开的内容对得上，也不必把某人收藏了多少商品广播出去
+    VIEWER.value = { id: '99' }
+    const wrapper = await renderHome({ tab: 'favorites' })
+
+    expect(wrapper.get('[data-testid="user-home-tab-favorites"]').text()).toContain('3')
+  })
+
+  it('offers the three groups on your own page and badges them as a total', async () => {
+    VIEWER.value = { id: '7' }
+    const wrapper = await renderHome({ tab: 'favorites' })
+
+    expect(wrapper.find('[data-testid="user-home-favorite-kinds"]').exists()).toBe(true)
+    // 3 作品 + 4 帖子 + 2 商品，与账户中心那格同一个口径
+    expect(wrapper.get('[data-testid="user-home-tab-favorites"]').text()).toContain('9')
+  })
+
+  it('loads the favourited products when the URL asks for that group', async () => {
+    VIEWER.value = { id: '7' }
+    await renderHome({ tab: 'favorites', kind: 'products' })
+
+    expect(hits['/api/commerce/product-favorites']).toBe(1)
+    // 而不是先按 articles 取一轮再改主意：profile 没回来之前 isSelf 还是 false，
+    // URL 上的 kind 此刻不作数，照它去取就是一次注定被丢弃的请求
+    expect(hits['/api/collections/users/7/articles']).toBeUndefined()
+  })
+
+  it('ignores a favourite group in the URL when the page is not yours', async () => {
+    // 分组只是前端开关，真正拦住的是后端——这里确认前端不会去敲那两个私有端点
+    VIEWER.value = { id: '99' }
+    await renderHome({ tab: 'favorites', kind: 'products' })
+
+    expect(hits['/api/commerce/product-favorites']).toBeUndefined()
+    expect(hits['/api/collections/users/7/articles']).toBe(1)
+  })
+})
+
+describe('user home follow button', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = { id: '1' }
+    stubFetch()
+  })
+
+  it('asks for the state shown on the button instead of flipping it on the server', async () => {
+    const wrapper = await renderHome()
+    const button = () => wrapper.get('[data-testid="user-home-follow"]')
+    expect(button().attributes('aria-pressed')).toBe('false')
+
+    await button().trigger('click')
+    await flushPromises()
+    expect(followRequests).toEqual(['PUT'])
+    expect(button().attributes('aria-pressed')).toBe('true')
+
+    await button().trigger('click')
+    await flushPromises()
+    expect(followRequests).toEqual(['PUT', 'DELETE'])
+    expect(button().attributes('aria-pressed')).toBe('false')
+  })
+
+  it('puts the button back when following fails', async () => {
+    const wrapper = await renderHome()
+    failFollow = true
+
+    await wrapper.get('[data-testid="user-home-follow"]').trigger('click')
+    await flushPromises()
+
+    expect(followRequests).toEqual(['PUT'])
+    expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('false')
+  })
+})

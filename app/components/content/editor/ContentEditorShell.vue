@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
 import CommonFieldsForm from './CommonFieldsForm.vue'
 import EditorStatusBar from './EditorStatusBar.vue'
+import GalleryImageEditor from './GalleryImageEditor.vue'
+import GameContentEditor from './GameContentEditor.vue'
+import LiteratureChaptersEditor from './LiteratureChaptersEditor.vue'
 import MusicTrackEditor from './MusicTrackEditor.vue'
 import VideoEpisodeEditor from './VideoEpisodeEditor.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
+import UnsavedChangesGuard from '../../ui/UnsavedChangesGuard.vue'
 import type { ContentDraft } from '../../../features/content/model/content-draft'
+import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/content-type-icons'
 import { useContentEditor, type UseContentEditorOptions } from '../../../composables/content/useContentEditor'
+import { useSiteSettings } from '../../../composables/system/useSiteSettings'
+import { resolveErrorMessage } from '../../../utils/error-message'
 
 const props = defineProps<{
   initialDraft: ContentDraft
@@ -20,19 +28,57 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const initialDraft = toRef(props, 'initialDraft')
-const editor = useContentEditor({ initialDraft: initialDraft.value, ...props.serviceOverrides })
+const siteSettings = useSiteSettings()
+const linkHosts = computed(() => siteSettings.settings.value.content.downloadLinkHosts)
+const reviewRequired = computed(() => siteSettings.settings.value.content.requireReviewBeforePublish)
+const editor = useContentEditor({
+  initialDraft: initialDraft.value,
+  validationContext: () => ({ linkHosts: linkHosts.value }),
+  ...props.serviceOverrides
+})
 const draft = editor.draft
 const dirty = editor.dirty
 const saving = editor.saving
 const submitting = editor.submitting
 const reloading = editor.reloading
+const discarding = editor.discarding
+const busy = editor.busy
+const needsReload = editor.needsReload
 const error = editor.error
 const conflict = editor.conflict
 const validationIssues = editor.validationIssues
+const galleryEditor = ref<InstanceType<typeof GalleryImageEditor> | null>(null)
+const confirmingDiscard = ref(false)
 const errorMessage = computed(() => {
   if (validationIssues.value.length) return t('creator.validation.formInvalid')
-  if (error.value instanceof Error) return error.value.message
-  return error.value ? String(error.value) : ''
+  return error.value ? resolveErrorMessage(error.value, t, 'creator.validation.formInvalid') : ''
+})
+
+const published = computed(() => draft.value.status === 'PUBLISHED')
+
+/**
+ * 作品此刻的处境：已发布的作品改的是修订稿（线上版本留给读者），退回的原因要让作者看到，
+ * 审核中的作品保存草稿就撤回了审核。
+ */
+const notice = computed<{ tone: 'info' | 'error', text: string, discard: boolean } | null>(() => {
+  const { status, review } = draft.value
+  const revision = review.revision
+  if (status === 'PUBLISHED') {
+    if (revision?.status === 'REJECTED') {
+      return { tone: 'error', text: t('creator.editor.notice.revisionRejected', { reason: revision.rejectionReason ?? '' }), discard: true }
+    }
+    if (revision) return { tone: 'info', text: t(`creator.editor.notice.revision${revision.status === 'IN_REVIEW' ? 'InReview' : 'Draft'}`), discard: true }
+    return { tone: 'info', text: t(reviewRequired.value ? 'creator.editor.notice.publishedReview' : 'creator.editor.notice.publishedDirect'), discard: false }
+  }
+  if (status === 'REJECTED') return { tone: 'error', text: t('creator.editor.notice.rejected', { reason: review.rejectionReason ?? '' }), discard: false }
+  if (status === 'IN_REVIEW') return { tone: 'info', text: t('creator.editor.notice.inReview'), discard: false }
+  return null
+})
+
+/** 提交按钮做的是哪件事：送审、直接发布、提交修订稿、直接更新线上内容 */
+const submitLabel = computed(() => {
+  if (published.value) return t(reviewRequired.value ? 'creator.actions.submitRevision' : 'creator.actions.applyRevision')
+  return t(reviewRequired.value ? 'creator.actions.submit' : 'creator.actions.publish')
 })
 
 async function save() {
@@ -60,13 +106,22 @@ async function reload() {
     // The same inline status reports reload failures.
   }
 }
+
+async function discardRevision() {
+  confirmingDiscard.value = false
+  try {
+    await editor.discardRevision()
+  } catch {
+    // 同一个提示条报告失败，冲突时状态栏提示载入最新版本
+  }
+}
 </script>
 
 <template>
   <div data-testid="content-editor-shell" class="mx-auto w-full max-w-[96rem] pb-2 text-[var(--md-sys-color-on-surface)]">
     <div class="mb-5 flex min-h-14 items-center gap-3">
       <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-        <UIcon :name="draft.type === 'VIDEO' ? 'i-lucide-video' : 'i-lucide-music-2'" class="size-5" />
+        <UIcon :name="CONTENT_TYPE_ICONS[draft.type]" class="size-5" />
       </span>
       <div class="min-w-0">
         <h1 class="truncate text-xl font-bold">{{ draft.id ? t('creator.editor.editTitle') : t('creator.editor.newTitle') }}</h1>
@@ -74,32 +129,75 @@ async function reload() {
       </div>
     </div>
 
+    <div
+      v-if="notice"
+      data-testid="editor-review-notice"
+      :role="notice.tone === 'error' ? 'alert' : 'status'"
+      class="mb-4 flex flex-wrap items-start gap-2 rounded-lg p-3 text-sm"
+      :class="notice.tone === 'error'
+        ? 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
+        : 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'"
+    >
+      <UIcon :name="notice.tone === 'error' ? 'i-lucide-circle-alert' : 'i-lucide-info'" class="mt-0.5 size-4 shrink-0" />
+      <span class="min-w-0 flex-1 whitespace-pre-line break-words">{{ notice.text }}</span>
+      <button v-if="notice.discard" type="button" data-testid="editor-discard-revision" class="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-black/5 disabled:opacity-50" :disabled="busy" @click="confirmingDiscard = true">
+        {{ discarding ? t('creator.editor.notice.discarding') : t('creator.editor.notice.discardRevision') }}
+      </button>
+    </div>
+
     <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
-      <CommonFieldsForm
-        v-model:title="draft.title"
-        v-model:summary="draft.summary"
-        v-model:body-html="draft.bodyHtml"
-        v-model:cover-asset-id="draft.coverAssetId"
-        v-model:tags="draft.tags"
-        v-model:taxonomy-term-ids="draft.taxonomyTermIds"
-        v-model:rating="draft.rating"
-        v-model:visibility="draft.visibility"
-        :type="draft.type"
-        :issues="validationIssues"
-      />
+      <fieldset class="space-y-8" :disabled="busy" :inert="busy">
+        <CommonFieldsForm
+          v-model:title="draft.title"
+          v-model:summary="draft.summary"
+          v-model:body-html="draft.bodyHtml"
+          v-model:cover-asset-id="draft.coverAssetId"
+          v-model:tags="draft.tags"
+          v-model:taxonomy-term-ids="draft.taxonomyTermIds"
+          v-model:rating="draft.rating"
+          v-model:visibility="draft.visibility"
+          :type="draft.type"
+          :issues="validationIssues"
+          @body-image-files="galleryEditor?.addFiles($event, 'description')"
+        />
 
-      <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
+        <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
 
-      <VideoEpisodeEditor v-if="draft.type === 'VIDEO'" v-model:episodes="draft.video.episodes" />
-      <MusicTrackEditor
-        v-else
-        v-model:album-title="draft.music.albumTitle"
-        v-model:album-artist="draft.music.albumArtist"
-        v-model:release-date="draft.music.releaseDate"
-        v-model:tracks="draft.music.tracks"
-      />
+        <VideoEpisodeEditor v-if="draft.type === 'VIDEO'" v-model:episodes="draft.video.episodes" />
+        <MusicTrackEditor
+          v-else-if="draft.type === 'MUSIC'"
+          v-model:album-title="draft.music.albumTitle"
+          v-model:album-artist="draft.music.albumArtist"
+          v-model:release-date="draft.music.releaseDate"
+          v-model:tracks="draft.music.tracks"
+        />
+        <GalleryImageEditor
+          v-else-if="draft.type === 'GALLERY'"
+          ref="galleryEditor"
+          v-model:images="draft.gallery.images"
+          v-model:layout="draft.gallery.layout"
+          v-model:cover-asset-id="draft.coverAssetId"
+          :issues="validationIssues"
+        />
+        <GameContentEditor
+          v-else-if="draft.type === 'GAME'"
+          v-model:developer="draft.game.developer"
+          v-model:engine="draft.game.engine"
+          v-model:release-date="draft.game.releaseDate"
+          v-model:releases="draft.game.releases"
+          :issues="validationIssues"
+          :link-hosts="linkHosts"
+        />
+        <LiteratureChaptersEditor
+          v-else-if="draft.type === 'LITERATURE'"
+          v-model:chapters="draft.literature.chapters"
+          :article-id="draft.id"
+          :issues="validationIssues"
+          :published="published"
+        />
+      </fieldset>
 
-      <p v-if="errorMessage && !conflict" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
+      <p v-if="errorMessage && !conflict && !needsReload" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
         <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
         {{ errorMessage }}
       </p>
@@ -107,14 +205,26 @@ async function reload() {
 
     <EditorStatusBar
       :status="draft.status"
+      :revision-status="draft.review.revision?.status ?? null"
+      :submit-label="submitLabel"
       :dirty="dirty"
       :saving="saving"
       :submitting="submitting"
-      :disabled="reloading"
+      :disabled="reloading || discarding || needsReload"
+      :needs-reload="needsReload"
       :conflict="Boolean(conflict)"
       @save="save"
       @submit="submit"
       @reload="reload"
     />
+
+    <ModalDialog :open="confirmingDiscard" data-testid="editor-discard-dialog" icon="i-lucide-undo-2" :title="t('creator.editor.notice.confirmDiscardTitle')" @close="confirmingDiscard = false">
+      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.editor.notice.confirmDiscard') }}</p>
+      <template #actions>
+        <md-text-button @click="confirmingDiscard = false">{{ t('creator.editor.notice.cancel') }}</md-text-button>
+        <md-filled-button data-testid="editor-discard-confirm" @click="discardRevision">{{ t('creator.editor.notice.confirmDiscardAction') }}</md-filled-button>
+      </template>
+    </ModalDialog>
+    <UnsavedChangesGuard :dirty="dirty" />
   </div>
 </template>

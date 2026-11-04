@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from '#imports'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
@@ -146,7 +146,7 @@ onMounted(() => { void load() })
       </template>
     </DataTable>
 
-    <AdminDialog
+    <ModalDialog
       :open="editing !== null"
       data-testid="admin-forum-category-dialog"
       icon="i-lucide-folder-tree"
@@ -197,9 +197,9 @@ onMounted(() => { void load() })
           {{ t('admin.forum.boards.form.save') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
 
-    <AdminDialog
+    <ModalDialog
       :open="removing !== null"
       data-testid="admin-forum-category-delete-dialog"
       icon="i-lucide-trash-2"
@@ -222,6 +222,6 @@ onMounted(() => { void load() })
           {{ t('admin.forum.categories.delete') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
   </div>
 </template>

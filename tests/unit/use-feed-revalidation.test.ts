@@ -10,17 +10,20 @@ function feedHandle(): ContentFeedHandle {
     nextCursor: ref(null),
     hasMore: ref(true),
     loaded: ref(true),
+    updatedAt: ref(0),
+    personalized: ref(false),
     loadingMore: ref(false),
     refreshing: ref(false),
     loadInitial: vi.fn(),
     softRefresh: vi.fn(async () => undefined),
-    replaceItems: vi.fn(),
     loadMore: vi.fn(),
+    autoLoadExhausted: ref(false),
+    continueAutoLoad: vi.fn(async () => undefined),
     ensureLoaded: vi.fn(),
     isStale: ref(false),
     invalidate: vi.fn(),
     clear: vi.fn(),
-    replaceSnapshot: vi.fn()
+    reshuffle: vi.fn(async () => undefined)
   }
 }
 
@@ -63,6 +66,31 @@ describe('useFeedRevalidation', () => {
     current += 10_000
     await api.revalidate()
     expect(feed.softRefresh).toHaveBeenCalledTimes(2)
+    scope.stop()
+  })
+
+  it('counts freshness from when the data was fetched, not only from the last revalidation', async () => {
+    const feed = feedHandle()
+    let current = 100_000
+    // 刚取回（SSR 首屏或首次加载）：头一次重新验证也不该再取
+    const fetchedAt = ref(current - 1_000)
+    const scope = effectScope()
+    const api = scope.run(() => useFeedRevalidation({ ...feed, updatedAt: fetchedAt }, {
+      freshnessMs: 10_000,
+      now: () => current
+    }))!
+
+    await api.revalidate()
+    expect(feed.softRefresh).not.toHaveBeenCalled()
+
+    current += 9_000
+    await api.revalidate()
+    expect(feed.softRefresh).toHaveBeenCalledTimes(1)
+
+    // 这次重取失败了，updatedAt 没动：紧接着再聚焦也不重试
+    current += 1_000
+    await api.revalidate()
+    expect(feed.softRefresh).toHaveBeenCalledTimes(1)
     scope.stop()
   })
 })

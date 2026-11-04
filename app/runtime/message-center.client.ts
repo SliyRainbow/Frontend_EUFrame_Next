@@ -1,4 +1,5 @@
 import type { MessageFetcher } from '../services/message/message-service'
+import { useNuxtApp } from '#imports'
 import type {
   MessageSocketClient,
   MessageSocketClientFactory,
@@ -31,7 +32,10 @@ export interface MessageCenterClientRuntime {
   testOverridesEnabled: boolean
 }
 
-const runtime: MessageCenterClientRuntime = {
+const runtimes = new WeakMap<object, MessageCenterClientRuntime>()
+
+function createRuntime(): MessageCenterClientRuntime {
+  return {
   client: null,
   messagesSub: null,
   readSub: null,
@@ -49,8 +53,12 @@ const runtime: MessageCenterClientRuntime = {
   clientOverride: undefined,
   clientFactory: undefined,
   testOverridesEnabled: false
+  }
 }
 
 export function useMessageCenterClientRuntime(): MessageCenterClientRuntime {
+  const app = useNuxtApp()
+  let runtime = runtimes.get(app)
+  if (!runtime) { runtime = createRuntime(); runtimes.set(app, runtime) }
   return runtime
 }

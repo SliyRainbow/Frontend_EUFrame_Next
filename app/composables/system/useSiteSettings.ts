@@ -14,6 +14,7 @@ import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
 import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../services/system/site-settings'
 import { toErrorMessage } from '../../utils/error-message'
+import { defaultUploadRules, normalizeUploadRules } from '../../utils/upload-policy'
 
 export function defaultPublicSettings(): PublicSiteSettings {
   return {
@@ -43,13 +44,17 @@ export function defaultPublicSettings(): PublicSiteSettings {
     registration: {
       allowRegistration: true,
       requireEmailVerification: false,
-      allowGuestBrowse: true
+      allowGuestBrowse: true,
+      mailAvailable: false
     },
     content: {
       allowComments: false,
-      allowDanmaku: true
+      allowDanmaku: true,
+      requireReviewBeforePublish: true,
+      downloadLinkHosts: []
     },
     oauth: { qqEnabled: false },
+    upload: defaultUploadRules(),
     announcement: {
       maintenanceMode: false,
       maintenanceNotice: '',
@@ -87,9 +92,15 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
         : content.allowComments === true,
       allowDanmaku: content.allowDanmaku === undefined
         ? defaults.content.allowDanmaku
-        : content.allowDanmaku === true
+        : content.allowDanmaku === true,
+      // 缺省按要审核处理：说错成「直接发布」比说错成「要审核」更糟
+      requireReviewBeforePublish: content.requireReviewBeforePublish !== false,
+      downloadLinkHosts: Array.isArray(content.downloadLinkHosts)
+        ? content.downloadLinkHosts.filter((host): host is string => typeof host === 'string' && host.length > 0)
+        : defaults.content.downloadLinkHosts
     },
     oauth: { qqEnabled: oauth.qqEnabled === true },
+    upload: normalizeUploadRules(source.upload),
     announcement: { ...defaults.announcement, ...recordSection(source.announcement) }
   } as PublicSiteSettings
 }

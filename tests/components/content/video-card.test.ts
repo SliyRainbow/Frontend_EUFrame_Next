@@ -27,13 +27,22 @@ describe('VideoCard', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
     const thumb = wrapper.get('[data-testid="video-card-thumb"]')
     expect(thumb.classes()).toContain('aspect-video')
-    expect(wrapper.get('[data-testid="video-card-content"]').classes()).toEqual(expect.arrayContaining(['px-4', 'pb-4', 'pt-3']))
+    // pt-2 才是用户实际看到的值：以前类上写 pt-3，却被 main.css 里按 testid 的全局规则
+    // 覆盖成 .5rem——测试钉住的是一个从没生效过的类。现在内边距只写在组件里
+    expect(wrapper.get('[data-testid="video-card-content"]').classes()).toEqual(expect.arrayContaining(['px-4', 'pb-4', 'pt-2']))
     expect(wrapper.get('[data-testid="video-card-duration"]').text()).toBe('08:42')
     expect(thumb.find('[data-testid="video-card-stats"]').exists()).toBe(false)
     const stats = wrapper.get('[data-testid="video-card-stats"]')
     expect(stats.classes()).toContain('ml-auto')
     expect(stats.text()).toContain('12.3万')
     expect(stats.text()).toContain('469')
+  })
+
+  it('draws no duration badge when the duration is unknown', () => {
+    // 空串会画出一颗没字的黑色小药丸，假的 00:00 更糟——都不如不画
+    const wrapper = mount(VideoCard, { props: { data: { ...sample, duration: '' } }, global })
+
+    expect(wrapper.find('[data-testid="video-card-duration"]').exists()).toBe(false)
   })
 
   it('renders title with line-clamp-2 and font-semibold', () => {
@@ -81,8 +90,8 @@ describe('VideoCard', () => {
     const style = wrapper.get('[data-testid="video-card-thumb"]').attributes('style') ?? ''
 
     expect(wrapper.find('[data-testid="video-card-cover"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="video-card-empty-cover"]').exists()).toBe(true)
-    const emptyCover = wrapper.get('[data-testid="video-card-empty-cover"]')
+    // 与其它分区共用同一个空封面，而不是各画各的
+    const emptyCover = wrapper.get('[data-testid="content-cover-placeholder"]')
     expect(emptyCover.classes()).not.toContain('bg-slate-100')
     expect(emptyCover.find('[name="i-lucide-film"]').exists()).toBe(true)
     expect(style).not.toContain('hsl(')

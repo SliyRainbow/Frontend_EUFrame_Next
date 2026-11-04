@@ -13,6 +13,8 @@ function normalizeMessage(message: ChatMessageDTO): ChatMessageDTO {
 
 export interface MessageCenterState {
   conversations: ConversationDTO[]
+  conversationPage: number
+  hasMoreConversations: boolean
   unreadTotal: number
   pending: boolean
   error: unknown
@@ -28,6 +30,8 @@ export interface MessageCenterState {
 export const useMessageCenterStore = defineStore('message-center', {
   state: (): MessageCenterState => ({
     conversations: [],
+    conversationPage: 0,
+    hasMoreConversations: false,
     unreadTotal: 0,
     pending: false,
     error: null,
@@ -128,6 +132,12 @@ export const useMessageCenterStore = defineStore('message-center', {
         return message
       })
       if (touched) this.activeMessages = updated
+    },
+
+    markConversationReadThrough(readerId: string, readThroughId: string) {
+      const boundary = BigInt(normalizeId(readThroughId, 'read through id'))
+      this.activeMessages = this.activeMessages.map(message => !message.pending && message.receiverId === readerId
+        && BigInt(normalizeId(message.id, 'message id')) <= boundary ? { ...message, status: 2 } : message)
     }
   }
 })

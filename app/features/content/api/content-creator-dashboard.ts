@@ -20,7 +20,13 @@ export interface CreatorWorkItem {
   likes: number
   comments: number
   favorites: number
+  /** 作品当前的版本号：直接在列表里删除时带上 */
+  version: number
+  /** 已发布作品修订稿的状态，没有修订稿时为 null */
+  revisionStatus: CreatorRevisionStatus | null
 }
+
+export type CreatorRevisionStatus = 'DRAFT' | 'IN_REVIEW' | 'REJECTED'
 
 export type CreatorStatusCounts = Record<CreatorWorkStatus, number>
 export type CreatorPublishedByType = Record<CreatorContentType, number>
@@ -68,7 +74,7 @@ export interface CreatorDashboardOptions {
 }
 
 function mapWorkItem(item: ApiCreatorWorkItem): CreatorWorkItem {
-  return { ...item, id: normalizeId(item.id, 'creator work id') }
+  return { ...item, id: normalizeId(item.id, 'creator work id'), version: item.version ?? 0, revisionStatus: item.revisionStatus ?? null }
 }
 
 export function mapCreatorDashboard(payload: ApiCreatorDashboard): CreatorDashboard {
@@ -83,7 +89,7 @@ export function mapCreatorDashboard(payload: ApiCreatorDashboard): CreatorDashbo
 export async function fetchCreatorDashboard(options: CreatorDashboardOptions = {}): Promise<CreatorDashboard> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const response = await unwrap(
-    fetcher<ApiCreatorDashboard>(
+    () => fetcher<ApiCreatorDashboard>(
       '/api/content/creator/dashboard',
       buildOptions({ apiBase: options.apiBase })
     ),
@@ -98,7 +104,7 @@ export async function fetchCreatorWorks(
 ): Promise<SpringPage<CreatorWorkItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const response = await unwrap(
-    fetcher<SpringPage<ApiCreatorWorkItem>>(
+    () => fetcher<SpringPage<ApiCreatorWorkItem>>(
       '/api/content/creator/works',
       buildOptions({
         apiBase: options.apiBase,

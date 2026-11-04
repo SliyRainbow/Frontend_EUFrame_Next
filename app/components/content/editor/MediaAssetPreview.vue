@@ -29,6 +29,14 @@ const previewType = computed<'image' | 'video' | 'audio' | null>(() => {
   return null
 })
 
+/** 压缩包、文档、字幕这类文件没有画面可看，用一行紧凑的文件信息，不占 16:9 的预览框 */
+const fileOnly = computed(() => !['IMAGE', 'VIDEO', 'AUDIO'].includes(props.asset.kind))
+const kindIcon = computed(() => ({
+  IMAGE: 'i-lucide-image',
+  VIDEO: 'i-lucide-film',
+  AUDIO: 'i-lucide-music-2',
+  ARCHIVE: 'i-lucide-file-archive'
+} as Partial<Record<MediaAssetSummary['kind'], string>>)[props.asset.kind] ?? 'i-lucide-file-text')
 const kindLabel = computed(() => t(`creator.mediaAsset.kind.${props.asset.kind}`))
 const detailText = computed(() => {
   const details = [formatBytes(props.asset.byteSize)]
@@ -98,7 +106,20 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div ref="root" data-testid="media-asset-preview" class="min-w-0">
+  <div v-if="fileOnly" ref="root" data-testid="media-asset-preview" class="flex min-w-0 items-center gap-3 px-3 py-3">
+    <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+      <UIcon :name="kindIcon" class="size-6" />
+    </span>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
+        {{ asset.originalFilename }}
+      </p>
+      <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ kindLabel }} · {{ detailText }}
+      </p>
+    </div>
+  </div>
+  <div v-else ref="root" data-testid="media-asset-preview" class="min-w-0">
     <div
       class="relative grid w-full place-items-center overflow-hidden bg-[var(--md-sys-color-surface-container-high)]"
       :class="compact ? 'aspect-video min-h-24' : 'aspect-video min-h-32 max-h-72'"
@@ -132,7 +153,7 @@ onBeforeUnmount(() => observer?.disconnect())
         {{ t('creator.mediaAsset.previewLoading') }}
       </div>
       <div v-else class="grid place-items-center gap-2 text-[var(--md-sys-color-on-surface-variant)]">
-        <UIcon :name="asset.kind === 'IMAGE' ? 'i-lucide-image' : asset.kind === 'VIDEO' ? 'i-lucide-film' : asset.kind === 'AUDIO' ? 'i-lucide-music-2' : 'i-lucide-file-text'" :class="compact ? 'size-7' : 'size-9'" />
+        <UIcon :name="kindIcon" :class="compact ? 'size-7' : 'size-9'" />
         <span v-if="mediaFailed || access.error.value" class="px-3 text-center text-xs">{{ t('creator.mediaAsset.previewFailed') }}</span>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, shallowRef, triggerRef, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { registerLogoutHook } from '../auth/useAuthSession'
 import type { Fetcher } from '../../services/http'
 import type {
   MediaUploadRecoveryRecord,
@@ -136,10 +137,16 @@ export function useMediaUpload(options: UseMediaUploadOptions = {}): UseMediaUpl
     syncTasks()
   }
 
+  const clearAccountTasks = registerLogoutHook(() => {
+    for (const task of runtimeTasks) task.dispose()
+    runtimeTasks.clear()
+    tasks.value = []
+    pending.value = []
+  })
   onScopeDispose(() => {
-    for (const task of runtimeTasks) {
-      if (['uploading', 'initializing', 'completing'].includes(task.status)) task.pause()
-    }
+    clearAccountTasks()
+    for (const task of runtimeTasks) task.dispose()
+    runtimeTasks.clear()
   })
 
   findPending()

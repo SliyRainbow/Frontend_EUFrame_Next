@@ -119,6 +119,13 @@
 :root {
   --ef-radius-1x: 0.5rem;
   --ef-card-radius-xl: var(--md-sys-shape-extra-large);
+  /* 内容卡片底色是一个上下文令牌：默认比页面底色 surface 高一档。卡片必须和它所在的
+     背景有色差，否则看不出边界——放进本身已经抬高的面板时，下方面板规则会把它改写得更高。
+     这里只引用色彩角色，深色模式在 .dark 里换掉角色的值，本令牌自动跟着变。 */
+  --ef-content-card-surface: var(--md-sys-color-surface-container-low);
+  /* 卡片媒介区（封面 / 缩略图）的空位底色，始终比卡片底色再高一档：没封面时看得出这里是一块
+     图片位。它若比卡片还浅（以前写死的 slate-100 在抬高的卡片上就是这样），会像卡片上开了个洞。 */
+  --ef-content-card-media: var(--md-sys-color-surface-container);
   --md-sys-color-primary: #4f378b;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #e9ddff;
@@ -160,12 +167,18 @@
   --md-custom-color-on-warning: #ffffff;
   --md-custom-color-warning-container: #ffdf91;
   --md-custom-color-on-warning-container: #251a00;
+  /* 评价星级单列一个语义色，不借 warning：浅色下的 warning（#765a00）是褐色，
+     画成星星像"脏了"。取值在浅色表面上仍有 3:1 以上的非文本对比度。 */
+  --md-custom-color-rating: #c27c00;
   --md-sys-shape-small: 8px;
   --md-sys-shape-medium: 12px;
   --md-sys-shape-large: 16px;
   --md-sys-shape-extra-large: 28px;
   --md-sys-shape-full: 999px;
   --md-motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  /* MD3 emphasized 的两段：进场先快后稳（decelerate），离场先慢后快（accelerate）。弹层开合用。 */
+  --md-motion-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-motion-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
 .dark {
@@ -209,6 +222,7 @@
   --md-custom-color-on-warning: #3e2e00;
   --md-custom-color-warning-container: #594400;
   --md-custom-color-on-warning-container: #ffdf91;
+  --md-custom-color-rating: #ebc249;
 }
 
 html {
@@ -296,6 +310,33 @@ body {
   background: var(--md-sys-color-surface-container-low) !important;
 }
 
+/* 用户主题的整站背景（变量由 features/theme/model/theme-style.ts 生成，<html data-site-background> 标记开关）。
+   背景画在外壳的 ::before 上（可以单独虚化），页面、顶栏和桌面侧栏让背景透出。
+   手机侧栏、首页栏目栏与卡片使用实底，防止下方内容透过来干扰文字。 */
+:root[data-site-background] [data-testid="app-shell"] { isolation: isolate; }
+:root[data-site-background] [data-testid="app-shell"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--ef-site-background-blur, 0px) * -2);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ef-site-background);
+  filter: blur(var(--ef-site-background-blur, 0px));
+}
+:root[data-site-background] [data-testid="app-frame"] { background: transparent; }
+:root[data-site-background] [data-testid="app-content"] { background: var(--ef-site-veil); }
+:root[data-site-background] [data-testid="app-topbar"] {
+  background: var(--ef-site-veil) !important;
+  backdrop-filter: blur(16px);
+}
+:root[data-site-background] [data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"] {
+  background: var(--ef-site-veil-low) !important;
+  backdrop-filter: blur(16px);
+}
+:root[data-site-background] [data-testid="home-hero"] { position: relative; top: auto; }
+/* 深色模式下 dark:bg-slate-950 的补丁带 !important，这里要压过它 */
+:root[data-site-background] [data-testid="home-content-surface"] { margin-top: 0; background: transparent !important; }
+
 /* Explicit semantic surfaces for profile, resource-detail and account areas. */
 [data-testid="profile-hero"],
 [data-testid="user-home-content"],
@@ -303,12 +344,17 @@ body {
 [data-testid="content-recommendation-list"],
 [data-testid="comment-panel"],
 [data-testid="author-compact-bar"],
-[data-testid="video-episode-scroller"],
 [data-testid="video-episode-list"],
 [data-testid="author-profile-card"],
 [data-testid="music-media-stage-skeleton"] {
   background-color: var(--md-sys-color-surface-container-low) !important;
   color: var(--md-sys-color-on-surface) !important;
+  /* 这些面板本身就是 surface-container-low，正好是卡片的默认底色；卡片放进来会和面板同色、
+     边界消失（个人主页作品栏目就是这样）。嵌套时往上抬两档：实测深色模式下只抬一档，
+     卡片与面板的明度差 ΔL* 约 2.1，只有首页卡片（约 6.2）的三分之一，还是分不清；
+     抬两档约 6.9，与首页一致。 */
+  --ef-content-card-surface: var(--md-sys-color-surface-container-high);
+  --ef-content-card-media: var(--md-sys-color-surface-container-highest);
 }
 [data-testid="profile-hero-banner"] {
   background-color: var(--md-sys-color-surface-container-highest) !important;
@@ -361,29 +407,6 @@ body {
   background-color: var(--md-sys-color-secondary-container) !important;
 }
 
-[data-testid="article-action-rail"] button {
-  background-color: var(--md-sys-color-surface-container-high) !important;
-  color: var(--md-sys-color-on-surface-variant) !important;
-}
-[data-testid="article-action-rail"] button:hover {
-  background-color: var(--md-sys-color-surface-container-highest) !important;
-  color: var(--md-sys-color-primary) !important;
-}
-[data-testid="article-action-rail"] button[data-active="true"],
-[data-testid="article-action-rail"] button[data-active="true"]:hover,
-[data-testid="article-action-rail"] button[aria-pressed="true"] {
-  background-color: var(--md-sys-color-secondary-container) !important;
-  color: var(--md-sys-color-on-secondary-container) !important;
-}
-[data-testid="article-action-rail"] button[data-action-key="download"] {
-  background-color: var(--md-sys-color-primary) !important;
-  color: var(--md-sys-color-on-primary) !important;
-}
-[data-testid="article-action-rail"] button:disabled {
-  background-color: var(--md-sys-color-surface-container) !important;
-  color: var(--md-sys-color-on-surface-variant) !important;
-  opacity: .48;
-}
 [data-testid="app-content"] { scrollbar-color: var(--md-sys-color-primary) transparent; }
 [data-testid="app-footer"] {
   background: var(--md-sys-color-surface) !important;
@@ -415,6 +438,9 @@ body {
   color: var(--md-sys-color-on-primary-container) !important;
 }
 [data-testid="home-hero-image"] { opacity: .18; mix-blend-mode: luminosity; }
+/* 用户主题里换了自己的横幅图：原图照常显示（不再压成淡淡的底纹），字改白色，靠模板里的暗色渐变托着 */
+[data-testid="home-hero"][data-custom-image] { color: #fff !important; }
+[data-testid="home-hero"][data-custom-image] [data-testid="home-hero-image"] { opacity: 1; mix-blend-mode: normal; }
 [data-testid="home-content-surface"] {
   background: var(--md-sys-color-surface) !important;
 }
@@ -423,15 +449,10 @@ body {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
 }
-[data-testid="home-feed-card"] > *,
-[data-testid="video-card"] {
-  --feed-card-radius: var(--ef-card-radius-xl);
-  --feed-card-media-inset: 0px;
-  overflow: hidden;
-  padding: 0 !important;
-  border-radius: var(--feed-card-radius) !important;
-  background: var(--md-sys-color-surface-container-low) !important;
-}
+/* 内容卡片（视频/游戏/文学/图集/音乐）的底色、内边距、悬停行为都写在各自组件里，
+   以 VideoCard 为基准统一。这里只保留主题级的圆角令牌——不要再按"卡片出现在哪个页面"
+   追加覆盖：以前首页用 [data-testid="home-feed-card"] > * 强行把各卡片套成视频卡的样子
+   （连 padding 都 !important 清零），同一张卡换个页面就换个样子。 */
 .md3-card,
 [data-testid$="-card"],
 [data-testid$="-card-skeleton"],
@@ -443,12 +464,10 @@ body {
 }
 [data-testid="reading-card"],
 [data-testid="literature-book-card"],
-[data-testid="user-result-card"],
-[data-testid="user-content-card"] {
+[data-testid="user-result-card"] {
   --md3-card-inset: 12px;
 }
 [data-testid="reading-card"] { --md3-card-inset: 8px; }
-[data-testid="home-feed-card"] > * { --md3-card-inset: 0px; }
 [data-testid$="-card"] [data-testid*="cover"],
 [data-testid$="-card"] [data-testid*="thumb"],
 [data-testid$="-card"] [data-testid*="media"] {
@@ -457,24 +476,9 @@ body {
 .md3-card-media {
   border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
 }
-[data-testid="home-feed-card"] [data-testid="game-card"] {
-  --game-card-radius: var(--feed-card-radius);
-  --game-card-media-inset: var(--feed-card-media-inset);
-}
-[data-testid="home-feed-card"] [data-testid="video-card-content"],
-[data-testid="video-card"] [data-testid="video-card-content"] {
-  padding: .5rem 1rem 1rem;
-}
-[data-testid="home-feed-card"] [data-testid="music-mini-card-content"] {
-  padding: 0 12px 12px;
-}
-/* The first visual region is the cover for feed card variants. Keep nested
-   avatars/badges untouched while balancing the cover against the outer shape. */
-[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]),
-[data-testid="home-feed-card"] > * > :first-child:not([class*="rounded-full"]) img:not([class*="rounded-full"]) {
-  border-radius: max(0px, calc(var(--feed-card-radius) - var(--feed-card-media-inset))) !important;
-}
-.feed-stage-entering [data-testid="home-feed-card"] {
+/* 首页信息流入场动画期间先把卡片藏住，由 HomeFeedPanel 的 GSAP 负责淡入。
+   藏瀑布流每一格的最外层：推荐卡片外面包着「不感兴趣」的 ⋯，只藏内层的话 ⋯ 会先浮出来 */
+.feed-stage-entering [data-masonry-cell] > * {
   opacity: 0;
 }
 

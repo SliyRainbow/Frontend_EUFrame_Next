@@ -1,16 +1,14 @@
+import { CONTENT_DRAFT_TYPES } from '../features/content/model/content-draft'
+import { CONTENT_TYPE_ICONS } from '../features/content/presentation/content-type-icons'
+
+/** 创作中心「新建作品」下的入口：已开放投稿的品类（与类型选择页同一来源）加论坛帖。 */
 export const CREATOR_PUBLISH_ACTIONS = [
-  {
-    type: 'VIDEO',
-    route: '/creator/new?type=VIDEO',
-    icon: 'i-lucide-video',
-    labelKey: 'creator.publish.VIDEO'
-  },
-  {
-    type: 'MUSIC',
-    route: '/creator/new?type=MUSIC',
-    icon: 'i-lucide-music-2',
-    labelKey: 'creator.publish.MUSIC'
-  },
+  ...CONTENT_DRAFT_TYPES.map(type => ({
+    type,
+    route: `/creator/new?type=${type}`,
+    icon: CONTENT_TYPE_ICONS[type],
+    labelKey: `creator.publish.${type}`
+  })),
   {
     type: 'FORUM',
     route: '/creator/new?type=FORUM',
@@ -18,6 +16,3 @@ export const CREATOR_PUBLISH_ACTIONS = [
     labelKey: 'creator.publish.FORUM'
   }
 ] as const
-
-export type CreatorPublishType = (typeof CREATOR_PUBLISH_ACTIONS)[number]['type']
-export type CreatorPublishAction = (typeof CREATOR_PUBLISH_ACTIONS)[number]

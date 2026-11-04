@@ -13,10 +13,11 @@
  *   适配回 [ContentFeedItem](../content/content-feed.ts) 让现有卡片 mapper 可以复用。
  */
 import type { ApiResult, ContentFeedItem } from '../../features/content/model/content-feed'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { normalizeId, type ApiId } from '../../utils/id'
+import { unwrap } from '../http'
 
-export type SearchResultType = 'VIDEO' | 'MUSIC' | 'GALLERY' | 'USER' | 'TOPIC'
+export type SearchResultType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'USER' | 'TOPIC'
 
 /** 与后端 ContentSearchView.Item 字段对齐。 */
 export interface SearchContentItem {
@@ -106,26 +107,39 @@ function mapSearchUser(item: SearchUserApiItem): SearchUser {
   return { ...item, id: normalizeId(item.id, 'user id'), avatar: safeImageUrl(item.avatar) }
 }
 
-function mapSearchResultItem<T>(item: T): T {
-  if (!item || typeof item !== 'object') return item
-  if ('boardSlug' in item && 'excerpt' in item) return mapSearchTopicItem(item as unknown as SearchTopicApiItem) as T
-  if ('coverUrl' in item && 'authorId' in item) return mapSearchContentItem(item as unknown as SearchContentApiItem) as T
-  if ('avatar' in item && 'username' in item) return mapSearchUser(item as unknown as SearchUserApiItem) as T
-  return item
+type SearchApiItem = SearchContentApiItem | SearchTopicApiItem | SearchUserApiItem
+type SearchItem = SearchContentItem | SearchTopicItem | SearchUser
+
+function mapSearchResultItem(item: SearchApiItem): SearchItem {
+  if ('boardSlug' in item) return mapSearchTopicItem(item)
+  if ('coverUrl' in item) return mapSearchContentItem(item)
+  return mapSearchUser(item)
 }
 
 /** 与后端 com.eypasoft.euframe.search.dto.SearchResponse 对齐 */
 export interface SearchOverview {
   videos: SearchContentItem[]
   musics: SearchContentItem[]
+  /** 小说：作品信息或某个已发布章节的正文命中 */
+  literatures: SearchContentItem[]
   galleries: SearchContentItem[]
   topics: SearchTopicItem[]
   users: SearchUser[]
   videoCount: number
   musicCount: number
+  literatureCount: number
   galleryCount: number
   topicCount: number
   userCount: number
+}
+
+type SearchOverviewApi = Omit<SearchOverview, 'videos' | 'musics' | 'literatures' | 'galleries' | 'topics' | 'users'> & {
+  videos: SearchContentApiItem[]
+  musics: SearchContentApiItem[]
+  literatures?: SearchContentApiItem[]
+  galleries: SearchContentApiItem[]
+  topics: SearchTopicApiItem[]
+  users: SearchUserApiItem[]
 }
 
 /** 与 Spring Data Page 对齐：仅保留前端需要的字段 */
@@ -171,20 +185,16 @@ function buildOptions(apiBase: string | undefined, query: Record<string, string 
   return apiBase ? { baseURL: apiBase, query: cleaned } : { query: cleaned }
 }
 
-async function unwrap<T>(promise: Promise<ApiResult<T>>, fallbackMessage: string): Promise<T> {
-  const result = await promise
-  if (result.code !== 200) throw new Error(result.message || fallbackMessage)
-  return result.data
-}
-
 const EMPTY_OVERVIEW: SearchOverview = {
   videos: [],
   musics: [],
+  literatures: [],
   galleries: [],
   topics: [],
   users: [],
   videoCount: 0,
   musicCount: 0,
+  literatureCount: 0,
   galleryCount: 0,
   topicCount: 0,
   userCount: 0
@@ -207,8 +217,8 @@ export async function fetchSuggestions(keyword: string, options: SearchServiceOp
   if (!trimmed) return []
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    fetcher<string[]>('/api/search/suggest', buildOptions(options.apiBase, { keyword: trimmed })),
-    '获取搜索建议失败'
+    () => fetcher<string[]>('/api/search/suggest', buildOptions(options.apiBase, { keyword: trimmed })),
+    'api.search.fetchSuggestions'
   )
   return Array.isArray(data) ? data : []
 }
@@ -218,25 +228,27 @@ export async function fetchSearchOverview(keyword: string, options: SearchServic
   if (!trimmed) return { ...EMPTY_OVERVIEW }
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    fetcher<SearchOverview | null>('/api/search/overview', buildOptions(options.apiBase, { keyword: trimmed })),
-    '搜索概览加载失败'
+    () => fetcher<SearchOverviewApi | null>('/api/search/overview', buildOptions(options.apiBase, { keyword: trimmed })),
+    'api.search.fetchSearchOverview'
   )
   if (!data) return { ...EMPTY_OVERVIEW }
   return {
-    videos: (data.videos ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
-    musics: (data.musics ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
-    galleries: (data.galleries ?? []).map(item => mapSearchContentItem(item as unknown as SearchContentApiItem)),
-    topics: (data.topics ?? []).map(item => mapSearchTopicItem(item as unknown as SearchTopicApiItem)),
-    users: (data.users ?? []).map(item => mapSearchUser(item as unknown as SearchUserApiItem)),
+    videos: (data.videos ?? []).map(mapSearchContentItem),
+    musics: (data.musics ?? []).map(mapSearchContentItem),
+    literatures: (data.literatures ?? []).map(mapSearchContentItem),
+    galleries: (data.galleries ?? []).map(mapSearchContentItem),
+    topics: (data.topics ?? []).map(mapSearchTopicItem),
+    users: (data.users ?? []).map(mapSearchUser),
     videoCount: data.videoCount ?? 0,
     musicCount: data.musicCount ?? 0,
+    literatureCount: data.literatureCount ?? 0,
     galleryCount: data.galleryCount ?? 0,
     topicCount: data.topicCount ?? 0,
     userCount: data.userCount ?? 0
   }
 }
 
-export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
+export async function fetchSearchResult<T extends SearchItem = SearchItem>(
   request: SearchResultRequest,
   options: SearchServiceOptions = {}
 ): Promise<SearchPage<T>> {
@@ -246,17 +258,19 @@ export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = request.page ?? 1
   const data = await unwrap(
-    fetcher<SearchPage<T> | null>('/api/search/result', buildOptions(options.apiBase, {
+    () => fetcher<SearchPage<SearchApiItem> | null>('/api/search/result', buildOptions(options.apiBase, {
       keyword: trimmed,
       type: request.type,
       page,
       size
     })),
-    '搜索结果加载失败'
+    'api.search.fetchSearchResult'
   )
   if (!data) return emptyPage<T>(size)
   return {
-    content: (data.content ?? []).map(item => mapSearchResultItem(item)),
+    // The request's type selects this union member; normalize transport IDs before
+    // narrowing to the caller's corresponding result type.
+    content: (data.content ?? []).map(mapSearchResultItem) as T[],
     totalElements: data.totalElements ?? 0,
     totalPages: data.totalPages ?? 0,
     number: data.number ?? page - 1,
@@ -267,7 +281,10 @@ export async function fetchSearchResult<T = SearchContentItem | SearchUser>(
 }
 
 /**
- * 把正式搜索视图适配成现有卡片模型。作者详情由后续批量作者目录查询补齐。
+ * 把正式搜索视图适配成现有卡片模型。
+ *
+ * <p>作者昵称/头像由后端的内容查询服务一页一次批量补齐后直接下发，前端不再另查一遍。
+ * 这两个字段曾经后端压根没下发，作品与收藏列表的卡片上全是「未知用户」。</p>
  */
 export function mapSearchContentToFeedItem(content: SearchContentItem): ContentFeedItem {
   return {

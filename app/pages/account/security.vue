@@ -1,8 +1,23 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { definePageMeta } from '#imports'
+import AccountEmailDialog from '../../components/account/AccountEmailDialog.vue'
 import { useAccountSecurityPage } from '../../composables/account/useAccountSecurityPage'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 
 definePageMeta({})
+
+// 换邮箱要发验证码：站点没配好邮件时按钮不可用，并说明原因
+const siteSettings = useSiteSettings()
+const mailAvailable = computed(() => siteSettings.settings.value.registration.mailAvailable)
+const emailDialogOpen = ref(false)
+const { refresh: refreshProfile } = useCurrentUserProfile()
+
+async function onEmailChanged() {
+  emailDialogOpen.value = false
+  await refreshProfile()
+}
 
 const {
   t,
@@ -170,11 +185,13 @@ const {
           </div>
           <button
             type="button"
-            disabled
-            :title="t('account.security.comingSoon')"
-            class="shrink-0 cursor-not-allowed text-sm font-semibold text-blue-400 dark:text-blue-500"
+            data-testid="account-security-email-action"
+            :disabled="!mailAvailable"
+            :title="mailAvailable ? undefined : t('account.security.settings.email.unavailable')"
+            class="shrink-0 text-sm font-semibold text-blue-600 hover:text-blue-500 disabled:cursor-not-allowed disabled:text-blue-400 dark:text-blue-400 dark:disabled:text-blue-500"
+            @click="emailDialogOpen = true"
           >
-            {{ t('account.security.settings.email.action') }}
+            {{ profile?.email ? t('account.security.settings.email.action') : t('account.security.settings.email.bind') }}
           </button>
         </li>
 
@@ -253,7 +270,7 @@ const {
         <div
           v-if="showPwdForm"
           data-testid="password-dialog"
-          class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
+          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
           @click.self="cancelPwdForm"
           @keydown.esc="cancelPwdForm"
         >
@@ -353,6 +370,7 @@ const {
         </div>
       </Transition>
     </Teleport>
+    <AccountEmailDialog :open="emailDialogOpen" :current-email="profile?.email" @close="emailDialogOpen = false" @changed="onEmailChanged" />
   </section>
 </template>
 

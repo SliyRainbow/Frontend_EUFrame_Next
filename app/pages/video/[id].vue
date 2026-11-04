@@ -5,7 +5,6 @@ import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import VideoPlayerPanel from '../../components/content/detail/VideoPlayerPanel.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
-import VideoEpisodeScroller from '../../components/content/detail/VideoEpisodeScroller.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import VideoEpisodeList from '../../components/content/detail/VideoEpisodeList.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
@@ -16,6 +15,8 @@ import { useContentDownload } from '../../composables/content/useContentDownload
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
+import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
+import ContentTagList from '../../components/content/detail/ContentTagList.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
 import { useVideoDetailPage } from '../../composables/content/useVideoDetailPage'
 
@@ -26,13 +27,12 @@ const {
   busyKeys,
   showSkeleton,
   handlePageAction,
-  showErrorState,
-  errorMessage,
   isRatingRestricted,
-  retryDetail,
   hasTitle,
   titleLikeCount,
   playerPanelRef,
+  windowDanmaku,
+  handlePlaybackTime,
   watching,
   isAuthenticated,
   siteSettings,
@@ -104,54 +104,27 @@ const reportArticleId = computed(() => {
         <ContentRatingGate v-if="isRatingRestricted" />
         <template v-else>
 
-        <div
-          v-if="showErrorState"
-          data-testid="video-detail-error"
-          class="flex flex-col items-start gap-3 rounded-xl border border-red-100 bg-red-50/70 p-5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
-        >
-          <div class="inline-flex items-center gap-2 font-semibold">
-            <UIcon name="i-lucide-circle-alert" class="size-4" />
-            {{ errorMessage }}
-          </div>
-          <button
-            data-testid="video-detail-retry"
-            type="button"
-            class="rounded-full border border-red-200 bg-white px-3.5 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
-            @click="retryDetail()"
-          >
-            {{ t('video.detail.retry') }}
-          </button>
-        </div>
 
-        <header v-if="hasTitle" class="space-y-2.5">
-          <h1 data-testid="video-detail-title" class="text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">
-            {{ detail.title }}
-          </h1>
-          <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-            <span class="rounded bg-blue-50 px-2.5 py-1 text-[0.6875rem] font-bold text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">{{ detail.type }}</span>
-            <span v-if="detail.publishedAt">{{ detail.publishedAt }}</span>
-            <span v-if="detail.views" class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ detail.views }}</span>
-            <span v-if="titleLikeCount" class="inline-flex items-center gap-1"><UIcon name="i-lucide-thumbs-up" class="size-4" />{{ titleLikeCount }}</span>
-          </div>
-        </header>
-
-        <header v-else-if="showSkeleton" data-testid="video-detail-title-skeleton" class="space-y-2.5" aria-hidden="true">
-          <div class="h-7 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-          <div class="flex gap-2">
-            <div class="h-4 w-12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-            <div class="h-4 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-            <div class="h-4 w-16 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-          </div>
-        </header>
+        <ContentDetailHeader
+          v-if="hasTitle || showSkeleton"
+          test-id-prefix="video-detail"
+          :type="detail.type"
+          :loading="!hasTitle"
+          :title="detail.title"
+          :published-at="detail.publishedAt"
+          :views="detail.views"
+          :likes="titleLikeCount"
+        />
 
         <VideoPlayerPanel
           ref="playerPanelRef"
-          :player="detail.player"
-          :danmaku="detail.danmaku"
+          :player="{ ...detail.player, danmakuCount: windowDanmaku.length }"
+          :danmaku="windowDanmaku"
           :watching="watching"
           :can-send-danmaku="isAuthenticated && siteSettings.settings.value.content.allowDanmaku"
           :registration-allowed="siteSettings.settings.value.registration.allowRegistration"
           @danmaku-send="handleDanmakuSend"
+          @time-change="handlePlaybackTime"
           @request-auth="handleRequestAuth"
         />
 
@@ -167,7 +140,9 @@ const reportArticleId = computed(() => {
           @view-user-center="handleViewUserCenter"
           @view-author="handleViewAuthor"
         />
-        <VideoEpisodeScroller v-if="hasEpisodes" :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
+        <div v-if="hasEpisodes" data-testid="mobile-episode-list" class="lg:hidden">
+          <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
+        </div>
 
         <section v-if="hasDescription" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
           <!-- 文章正文统一通过 ArticleRichText 的白名单清洗后渲染。 -->
@@ -187,9 +162,7 @@ const reportArticleId = computed(() => {
               {{ categoryLabel(term) }}
             </NuxtLink>
           </div>
-          <div v-if="detail.tags.length" class="mt-4 flex flex-wrap gap-2.5">
-            <span v-for="tag in detail.tags" :key="tag" class="rounded-full bg-slate-50 px-3.5 py-1.5 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">{{ tag }}</span>
-          </div>
+          <ContentTagList v-if="detail.tags.length" class="mt-4" :tags="detail.tags" />
         </section>
         <!-- 简介/标签骨架：跟真简介区域同高，避免加载完成后页面突然抖动 -->
         <section
@@ -203,13 +176,6 @@ const reportArticleId = computed(() => {
           <div class="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         </section>
 
-        <ContentRecommendationList
-          v-if="hasRecommendations || recommendationsPending"
-          class="lg:hidden"
-          :items="detail.recommendations"
-          layout="horizontal"
-          :loading="recommendationsPending"
-        />
 
         <CommentPanel
           reportable
@@ -250,12 +216,6 @@ const reportArticleId = computed(() => {
         <div v-if="hasEpisodes" data-testid="desktop-episode-list" class="hidden lg:block">
           <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
         </div>
-        <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-          <h2 class="mb-3 text-base font-bold text-slate-900 dark:text-slate-100">{{ t('video.detail.contentInfo') }}</h2>
-          <div class="rounded-lg bg-emerald-50 px-3.5 py-2.5 font-semibold text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">
-            {{ t('video.detail.resourceBanner') }}
-          </div>
-        </section>
         <ContentRecommendationList v-if="hasRecommendations || showSkeleton || recommendationsPending" class="hidden lg:block" :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
         <section v-if="hasPromotion" data-testid="video-detail-promotion" class="relative min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-950 p-6 text-white">
           <img class="absolute inset-0 h-full w-full object-cover opacity-70" :src="safeImageUrl(detail.promotionImageUrl)" alt="">

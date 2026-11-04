@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import UMdMenu from '../../app/components/UMdMenu.vue'
 
 const items = [
@@ -16,6 +17,17 @@ function mountMenu() {
   })
 }
 
+/** 菜单 Teleport 到 body，不在组件自己的 DOM 里 */
+function menu(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>('[role="menu"]')
+}
+
+async function pressInMenu(key: string) {
+  menu()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  await nextTick()
+  await nextTick()
+}
+
 describe('UMdMenu', () => {
   it('exposes menu ARIA and selects with keyboard', async () => {
     const wrapper = mountMenu()
@@ -24,19 +36,19 @@ describe('UMdMenu', () => {
     expect(trigger.attributes('aria-haspopup')).toBe('menu')
     expect(trigger.attributes('aria-expanded')).toBe('false')
     await trigger.trigger('keydown', { key: 'ArrowDown' })
-    await wrapper.vm.$nextTick()
+    await nextTick()
 
     expect(trigger.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('[role="menu"]').attributes('id')).toBe(trigger.attributes('aria-controls'))
-    expect(wrapper.findAll('[role="menuitem"]')).toHaveLength(3)
+    expect(menu()?.id).toBe(trigger.attributes('aria-controls'))
+    expect(menu()?.querySelectorAll('[role="menuitem"]')).toHaveLength(3)
     expect(document.activeElement?.textContent).toContain('Video')
 
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'End' })
+    await pressInMenu('End')
     expect(document.activeElement?.textContent).toContain('Music')
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'Enter' })
+    await pressInMenu('Enter')
 
     expect(wrapper.emitted('select')?.[0]?.[0]).toMatchObject({ key: 'music' })
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    expect(menu()).toBeNull()
     expect(document.activeElement).toBe(trigger.element)
     wrapper.unmount()
   })
@@ -46,25 +58,58 @@ describe('UMdMenu', () => {
     const trigger = wrapper.get('[data-testid="publish-menu"]')
 
     await trigger.trigger('keydown', { key: 'ArrowUp' })
+    await nextTick()
     expect(document.activeElement?.textContent).toContain('Music')
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'Home' })
+    await pressInMenu('Home')
     expect(document.activeElement?.textContent).toContain('Video')
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'ArrowDown' })
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: ' ' })
+    await pressInMenu('ArrowDown')
+    await pressInMenu(' ')
     expect(wrapper.emitted('select')?.[0]?.[0]).toMatchObject({ key: 'music' })
 
     await trigger.trigger('keydown', { key: 'Enter' })
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    await pressInMenu('Escape')
+    expect(menu()).toBeNull()
 
     await trigger.trigger('click')
-    await wrapper.get('[role="menu"]').trigger('keydown', { key: 'Tab' })
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    await pressInMenu('Tab')
+    expect(menu()).toBeNull()
 
     await trigger.trigger('click')
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    await nextTick()
+    expect(menu()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('renders the surface outside clipping ancestors and keeps it open for presses inside it', async () => {
+    const wrapper = mountMenu()
+    await wrapper.get('[data-testid="publish-menu"]').trigger('click')
+    await nextTick()
+
+    const surface = menu()
+    expect(document.body.contains(surface)).toBe(true)
+    expect(wrapper.element.contains(surface)).toBe(false)
+    expect(surface?.style.position).toBe('fixed')
+
+    const item = document.body.querySelector<HTMLElement>('[data-testid="publish-menu-item-video"]')
+    item?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(menu()).not.toBeNull()
+    item?.click()
+    await nextTick()
+    expect(wrapper.emitted('select')?.[0]?.[0]).toMatchObject({ key: 'video' })
+    wrapper.unmount()
+  })
+
+  it('listens for outside presses only while open', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const wrapper = mountMenu()
+    expect(add.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+
+    await wrapper.get('[data-testid="publish-menu"]').trigger('click')
+    await nextTick()
+    expect(add.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
+    add.mockRestore()
     wrapper.unmount()
   })
 })

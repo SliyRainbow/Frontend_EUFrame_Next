@@ -112,7 +112,7 @@ export async function fetchSignInCalendar(
 ): Promise<SignInCalendarVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SignInCalendarVO>(
+    () => fetcher<SignInCalendarVO>(
       '/api/growth/signin/calendar',
       buildOptions({
         apiBase: options.apiBase,
@@ -120,40 +120,40 @@ export async function fetchSignInCalendar(
         query: { year: request.year, month: request.month }
       })
     ),
-    '签到日历加载失败'
+    'api.user.fetchSignInCalendar'
   )
 }
 
 export async function performSignIn(options: GrowthServiceOptions): Promise<SignInResultVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SignInResultVO>(
+    () => fetcher<SignInResultVO>(
       '/api/growth/signin',
       buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST' })
     ),
-    '签到失败'
+    'api.user.performSignIn'
   )
 }
 
 export async function fetchGrowthStats(options: GrowthServiceOptions): Promise<GrowthStatsVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<GrowthStatsVO>(
+    () => fetcher<GrowthStatsVO>(
       '/api/growth/stats',
       buildOptions({ apiBase: options.apiBase, token: options.token })
     ),
-    '成长信息加载失败'
+    'api.user.fetchGrowthStats'
   )
 }
 
 export async function fetchLevelRules(options: PublicGrowthServiceOptions = {}): Promise<LevelRuleVO[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<LevelRuleVO[]>(
+    () => fetcher<LevelRuleVO[]>(
       '/api/growth/levels',
       buildOptions({ apiBase: options.apiBase, token: options.token })
     ),
-    '等级规则加载失败'
+    'api.user.fetchLevelRules'
   )
 }
 

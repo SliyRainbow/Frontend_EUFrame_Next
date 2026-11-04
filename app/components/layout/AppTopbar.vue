@@ -6,6 +6,8 @@ import TopbarSearch from './TopbarSearch.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMessageCenter } from '../../composables/messaging/useMessageCenter'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useUserTheme } from '../../composables/theme/useUserTheme'
+import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/theme-layout'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -15,14 +17,29 @@ const siteSettings = useSiteSettings()
 
 const props = defineProps<{
   /** Explicit topbar mode. The legacy admin prop remains supported. */
-  mode?: 'public' | 'creator' | 'admin'
+  mode?: 'public' | 'creator' | 'admin' | 'merchant'
   /** 管理端顶栏：搜索切到设置项，并隐藏签到 / 上传。 */
   admin?: boolean
 }>()
 
 const mode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'))
 const isAdmin = computed(() => mode.value === 'admin')
-const isCreator = computed(() => mode.value === 'creator')
+
+/** 前台顶栏上的快捷按钮，用户可以在主题里藏起来；后台、商户、创作者的顶栏不跟主题走。 */
+const theme = useUserTheme()
+function shows(action: TopbarAction): boolean {
+  return mode.value !== 'public' || showsTopbarAction(theme.settings.value.topbar, action)
+}
+
+/**
+ * 顶栏是否带搜索。
+ *
+ * 前台搜内容、后台搜设置项；创作者中心与商户后台都是工作台，
+ * 摆一个搜内容的框在那里只会误导——按模式正面列出比写成 `!isCreator` 的否定式
+ * 更不容易在加新模式时漏掉。
+ */
+const showsSearch = computed(() =>
+  (mode.value === 'public' && siteSettings.isModuleEnabled('search')) || isAdmin.value)
 
 const emit = defineEmits<{
   toggleMobileSidebar: []
@@ -63,9 +80,15 @@ onBeforeUnmount(stopPolling)
 </script>
 
 <template>
+  <!--
+    顶栏要有自己的层级（relative z-[35]）。签到、搜索联想、消息、用户菜单这些小窗都长在顶栏里，往下伸进页面；
+    主题开了整站背景时顶栏带 backdrop-filter，会自成一个层叠上下文，小窗的 z-50 只在顶栏里面算数——顶栏若没有层级，
+    后面的页面内容（首页横幅、卡片、吸顶频道条）就会压在小窗上面。
+    35 高过页面里最高的吸顶条（z-30），低过手机侧栏遮罩（z-40）、抽屉与桌面侧栏（z-50）和弹窗（z-[60] 起）。
+  -->
   <header
     data-testid="app-topbar"
-    class="flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
+    class="relative z-[35] flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
   >
     <md-icon-button
       data-testid="topbar-mobile-menu"
@@ -76,11 +99,11 @@ onBeforeUnmount(stopPolling)
     >
       <UIcon name="i-lucide-menu" class="size-5" />
     </md-icon-button>
-    <TopbarSearch v-if="!isCreator && (isAdmin || siteSettings.isModuleEnabled('search'))" ref="searchRef" :admin="isAdmin" />
+    <TopbarSearch v-if="showsSearch" ref="searchRef" :admin="isAdmin" />
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
       <md-icon-button
-        v-if="!isCreator && (isAdmin || siteSettings.isModuleEnabled('search'))"
+        v-if="showsSearch"
         data-testid="topbar-mobile-search"
         type="button"
         class="shrink-0 sm:hidden"
@@ -89,8 +112,19 @@ onBeforeUnmount(stopPolling)
       >
         <UIcon name="i-lucide-search" class="size-5" />
       </md-icon-button>
-      <CheckInPopover v-if="mode === 'public'" />
+      <CheckInPopover v-if="mode === 'public' && shows('check-in')" />
+      <!-- 购物车是全局入口：买家在任何页面都该能回到购物车，与消息通知同级 -->
       <md-icon-button
+        v-if="mode === 'public' && siteSettings.isModuleEnabled('market') && shows('cart')"
+        data-testid="topbar-cart"
+        type="button"
+        :aria-label="t('topbar.cart')"
+        @click="router.push('/market/cart')"
+      >
+        <UIcon name="i-lucide-shopping-cart" class="size-5" />
+      </md-icon-button>
+      <md-icon-button
+        v-if="shows('notifications')"
         data-testid="notification-button"
         type="button"
         class="relative hidden sm:inline-flex"
@@ -106,7 +140,7 @@ onBeforeUnmount(stopPolling)
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
       </md-icon-button>
-      <md-filled-button v-if="mode === 'public'" data-testid="upload-button" type="button" :aria-label="t('topbar.upload')" class="shrink-0" @click="goCreator">
+      <md-filled-button v-if="mode === 'public' && shows('upload')" data-testid="upload-button" type="button" :aria-label="t('topbar.upload')" class="shrink-0" @click="goCreator">
         <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
         <UIcon slot="icon" name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>

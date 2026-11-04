@@ -7,21 +7,145 @@ export default {
     nav: {
       groups: {
         overview: 'Overview',
+        content: 'Content',
+        community: 'Community',
         operations: 'Operations',
-        rulesIncentives: 'Rules & Incentives',
-        siteConfiguration: 'Site Configuration',
-        platform: 'Platform'
+        commerce: 'Shop',
+        system: 'System'
       },
       items: {
         dashboard: 'Dashboard',
         users: 'Users',
         content: 'Content review',
+        comments: 'Comments',
+        catalog: 'Categories & tags',
         taxonomy: 'Content taxonomy',
+        contentTags: 'Tags',
+        contentSettings: 'Content settings',
+        recommendationMetrics: 'Recommendation metrics',
         forum: 'Forum',
         reports: 'Reports',
-        growth: 'Growth'
+        communitySettings: 'Community settings',
+        merchantApplications: 'Merchant applications',
+        merchants: 'Shops',
+        products: 'Products',
+        evaluations: 'Reviews',
+        productCategories: 'Product categories',
+        orders: 'Orders',
+        afterSales: 'After-sales disputes',
+        refunds: 'Refund checks',
+        withdrawals: 'Payouts',
+        commerceSettings: 'Shop settings',
+        growth: 'Growth',
+        decorations: 'Decoration shop',
+        contentPassPlans: 'Content pass plans',
+        siteSettings: 'Site settings',
+        serviceSettings: 'Integrations'
       },
       pendingCount: '{count} pending'
+    },
+    systemShop: {
+      form: {
+        name: 'Name',
+        description: 'Description (optional)',
+        pricePoints: 'Price in points',
+        priceAmount: 'Price in balance (¥)',
+        priceHint: 'Set at least one price. With both, buyers choose how to pay.',
+        permanent: 'Permanent',
+        durationDays: 'Duration (days)',
+        listed: 'On sale',
+        sortOrder: 'Order (lower first)'
+      },
+      errors: {
+        name: 'Enter a name of at most {max} characters',
+        pricePoints: 'Points must be a whole number from 1 to {max}',
+        priceAmount: 'The balance price must be above 0, with at most two decimals and no more than 100000',
+        duration: 'Duration is 1 to {max} days',
+        sortOrder: 'Order is a whole number from 0 to 9999'
+      }
+    },
+    contentPassPlans: {
+      title: 'Content pass plans',
+      description: 'Which content passes the user center sells, for how long and at what price. Price and duration changes do not affect passes already sold; sold plans can only be unlisted.',
+      create: 'New plan',
+      createTitle: 'New plan',
+      editTitle: 'Edit plan',
+      created: 'Created',
+      updated: 'Saved',
+      deleted: 'Deleted “{name}”',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteTitle: 'Delete plan',
+      deleteConfirm: 'Delete “{name}”? This cannot be undone.',
+      deleteBlocked: {
+        sold: 'It has been sold; it can only be unlisted',
+        listed: 'Unlist it before deleting'
+      },
+      empty: 'No plans yet',
+      columns: {
+        name: 'Plan',
+        rating: 'Rating',
+        price: 'Price',
+        status: 'Status',
+        purchases: 'Sold'
+      },
+      status: {
+        listed: 'On sale',
+        unlisted: 'Unlisted'
+      },
+      form: {
+        rating: 'Rating',
+        adultHint: 'Mature and adults-only plans are sold only to users who confirm they are 18 or older; users whose profile birthday says otherwise see no buy button.'
+      }
+    },
+    decorations: {
+      title: 'Decoration shop',
+      description: 'Avatar frames and titles sold by the platform: listing, pricing and availability. Users pay from their wallet with points or balance; no shop is involved.',
+      create: 'New decoration',
+      createTitle: 'New decoration',
+      editTitle: 'Edit decoration',
+      created: 'Created',
+      updated: 'Saved',
+      deleted: 'Deleted “{name}”',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteTitle: 'Delete decoration',
+      deleteConfirm: 'Delete “{name}”? This cannot be undone.',
+      deleteBlocked: {
+        owned: 'Someone has bought it; it can only be unlisted',
+        listed: 'Unlist it before deleting'
+      },
+      allKinds: 'All',
+      empty: 'No decorations yet',
+      columns: {
+        preview: 'Look',
+        name: 'Name',
+        price: 'Price',
+        status: 'Status',
+        owners: 'Owners'
+      },
+      status: {
+        listed: 'On sale',
+        unlisted: 'Unlisted'
+      },
+      form: {
+        kind: 'Kind',
+        kindFixed: 'Kind: {kind} (fixed once created)',
+        image: 'Frame image',
+        imageHint: 'A square transparent image (PNG or WebP). The avatar takes the middle 74%; draw the frame around it.',
+        uploadImage: 'Upload image',
+        changeImage: 'Replace',
+        uploading: 'Uploading…',
+        uploadFailed: 'Image upload failed',
+        titleText: 'Title text',
+        titleColor: 'Title color',
+        preview: 'Preview'
+      },
+      errors: {
+        title: 'Enter a title of at most {max} characters',
+        color: 'Use the #rrggbb format',
+        image: 'Upload the frame image'
+      }
     },
     forum: {
       title: 'Forum management',
@@ -176,6 +300,733 @@ export default {
         searchHint: 'Type a nickname or username, then appoint from the results'
       }
     },
+    merchantApplications: {
+      title: 'Merchant applications',
+      description: 'Review onboarding requests. Approving opens the merchant and makes the applicant its owner.',
+      empty: 'No applications in this queue',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved the application for {shop}',
+      rejected: 'Rejected the application for {shop}',
+      rejectTitle: 'Reject application',
+      rejectHint: 'Say what is missing or does not qualify. The applicant reads this and fixes it.',
+      rejectReason: 'Reason',
+      reviewedBy: 'Reviewer UID {uid}',
+      columns: {
+        shopName: 'Shop name',
+        intendedProducts: 'Planned products',
+        applicant: 'Applicant',
+        review: 'Review trail',
+        actions: 'Actions'
+      },
+      status: { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' }
+    },
+    products: {
+      title: 'Product moderation',
+      // States plainly that the toggle does not gate these powers — operators come here after turning review off
+      description: 'Review submitted products, and edit, take down or delete listed ones at any time. Turning listing review off does not affect these powers.',
+      empty: 'No products in this queue',
+      approve: 'Approve',
+      reject: 'Reject',
+      suspend: 'Take down',
+      reinstate: 'Reinstate',
+      edit: 'Edit',
+      delete: 'Delete',
+      confirm: 'Confirm',
+      approved: 'Approved {title}',
+      rejected: 'Rejected {title}',
+      suspended: 'Took down {title}',
+      reinstated: 'Reinstated {title}; it returns to the merchant as a draft',
+      edited: 'Saved changes to {title}',
+      deleted: 'Deleted {title}',
+      rejectTitle: 'Reject product',
+      rejectHint: 'Say what does not qualify. The merchant reads this and fixes it.',
+      suspendTitle: 'Take product down',
+      suspendHint: 'The merchant cannot undo a takedown; only an admin can reinstate it. Give a reason.',
+      reason: 'Reason',
+      editTitle: 'Edit product',
+      editHint: 'An admin edit is authoritative: it neither changes the status nor sends the product back to review.',
+      deleteTitle: 'Delete product',
+      deleteHint: 'This permanently deletes {title} and all of its variants. It cannot be undone.',
+      reviewedBy: 'Decided by UID {uid}',
+      merchantId: 'Merchant {id}',
+      noSku: 'No variants',
+      view: 'View details of “{title}”',
+      imageCount: '{count} images',
+      // Reviewers see exactly what buyers will: gallery, variants, specifications and details
+      detail: {
+        open: 'Details',
+        close: 'Close',
+        mainImage: 'Main',
+        openImage: 'Open original image {index} in a new tab',
+        noImage: 'No product images',
+        reviewNote: 'Decision note: {note}',
+        skus: 'Variants ({count})',
+        skuImage: 'Image',
+        skuName: 'Variant',
+        price: 'Price',
+        originalPrice: 'Compare-at',
+        stock: 'Stock',
+        unlimited: 'Unlimited',
+        state: 'State',
+        active: 'On sale',
+        inactive: 'Disabled',
+        listedAt: 'Listed {time}',
+        reviewedAt: 'Decided {time}',
+        noDescription: 'The merchant did not provide details'
+      },
+      skuSummary: '{total} variants · {active} on sale',
+      columns: {
+        product: 'Product',
+        merchant: 'Merchant',
+        skus: 'Variants',
+        review: 'Decision trail',
+        actions: 'Actions'
+      },
+      status: {
+        draft: 'Draft',
+        in_review: 'Pending',
+        listed: 'On sale',
+        rejected: 'Rejected',
+        delisted: 'Unlisted by merchant',
+        suspended: 'Taken down'
+      },
+      fields: {
+        title: 'Title',
+        subtitle: 'Subtitle',
+        description: 'Details',
+        coverUrl: 'Cover image URL',
+        category: 'Category'
+      },
+      // An edit replaces the whole listing: the category must be prefilled and sent back, or every edit clears it
+      category: {
+        none: 'Uncategorised',
+        path: '{parent} / {name}',
+        loading: 'Loading categories…',
+        loadFailed: 'Categories could not be loaded: saving keeps the product’s current category.',
+        retired: 'The current category “{name}” is no longer shown on the storefront (it or its parent is inactive), so “Uncategorised” is preselected; after saving the product leaves it.',
+        missing: 'The current category was deleted, so “Uncategorised” is preselected.'
+      }
+    },
+    evaluations: {
+      title: 'Reviews',
+      // States the platform can only hide: operators looking for "delete" learn why it is missing
+      description: 'Browse product reviews across the site and hide the ones that break the rules. The platform can hide reviews but never delete or edit what buyers wrote.',
+      empty: 'No reviews match this filter',
+      visibility: { all: 'All', visible: 'Public', hidden: 'Hidden' },
+      columns: { evaluation: 'Review', product: 'Product', status: 'Status', actions: 'Actions' },
+      authorUnknown: '(account deleted)',
+      anonymous: 'Anonymous',
+      imported: 'Imported',
+      systemDefault: 'System default',
+      productId: 'Product {id}',
+      hiddenBy: 'By UID {uid} · {date}',
+      hide: 'Hide',
+      unhide: 'Unhide',
+      hideTitle: 'Hide review',
+      hideHint: 'Hidden reviews disappear from the product page and stop counting toward the rating. The author sees this reason on their order, so make it clear.',
+      reason: 'Reason',
+      hidden: 'Review hidden',
+      unhidden: 'Review restored and public again'
+    },
+    categories: {
+      title: 'Product categories',
+      // States that deactivation keeps data — operators must not fear the toggle
+      description: 'Maintain the two-level storefront catalog. Deactivated categories disappear from the storefront but keep their product assignments.',
+      create: 'New category',
+      empty: 'No categories yet',
+      edit: 'Edit',
+      activate: 'Activate',
+      deactivate: 'Deactivate',
+      delete: 'Delete',
+      created: 'Created {name}',
+      updated: 'Saved {name}',
+      activated: 'Activated {name}',
+      deactivated: 'Deactivated {name}; it is hidden from the storefront',
+      deleted: 'Deleted {name}',
+      deleteTitle: 'Delete category',
+      deleteHint: 'Deleting {name} cannot be undone, but its products are not deleted — they fall back to uncategorised. Move or delete its sub-categories first.',
+      columns: {
+        name: 'Name',
+        slug: 'Slug',
+        parent: 'Parent',
+        position: 'Order',
+        status: 'Status',
+        actions: 'Actions'
+      },
+      status: { active: 'Active', inactive: 'Inactive' },
+      form: {
+        createTitle: 'New category',
+        editTitle: 'Edit category',
+        slug: 'Slug',
+        slugHint: 'Lowercase letters, digits and hyphens; used in URLs, so keep it stable',
+        slugInvalid: 'Start with a lowercase letter or digit; only lowercase letters, digits and hyphens are allowed',
+        displayName: 'Name',
+        description: 'Description',
+        parent: 'Parent category',
+        root: 'Top-level category',
+        position: 'Sort value (smaller first)'
+      }
+    },
+    // Shared by the shop admin pages: statuses, payment methods, who acted, how amounts read
+    commerce: {
+      money: '¥{amount}',
+      points: '{points} points',
+      or: ' or ',
+      none: '—',
+      copy: 'Copy {label}',
+      copied: '{label} copied',
+      copyFailed: 'Could not copy; select it and copy by hand',
+      unknownMerchant: 'Shop #{id}',
+      unknownUser: '(account deleted)',
+      userId: 'UID {id}',
+      payNo: 'Payment no.',
+      channelTradeNo: 'Channel trade no.',
+      orderStatus: {
+        PENDING_PAYMENT: 'Awaiting payment',
+        PAID: 'To ship',
+        SHIPPED: 'Shipped',
+        FULFILLED: 'Completed',
+        CANCELLED: 'Cancelled',
+        REFUNDED: 'Refunded'
+      },
+      afterSaleType: { REFUND_ONLY: 'Refund only', RETURN_AND_REFUND: 'Return & refund' },
+      afterSaleStatus: {
+        REQUESTED: 'Awaiting shop reply',
+        REJECTED: 'Rejected by shop',
+        ESCALATED: 'Awaiting platform',
+        AWAITING_RETURN: 'Awaiting return',
+        RETURN_SHIPPED: 'Return in transit',
+        REFUNDING: 'Refunding',
+        REFUNDED: 'Refunded',
+        WITHDRAWN: 'Withdrawn by buyer',
+        CLOSED: 'Closed'
+      },
+      refundStatus: { PROCESSING: 'Processing', SUCCEEDED: 'Refunded', FAILED: 'Failed', UNKNOWN: 'Outcome unknown' },
+      paymentStatus: { CREATED: 'Unpaid', PAID: 'Received', CLOSED: 'Closed', UNAPPLIED: 'To return', RETURNED: 'Returned' },
+      paymentStatusHint: {
+        CREATED: 'The payment link was issued; no money has arrived.',
+        PAID: 'The money arrived and settled this order.',
+        CLOSED: 'No money arrived; the link is closed and no longer checked.',
+        UNAPPLIED: 'The money arrived after the order could no longer be paid (cancelled, or settled another way). It must be returned to the buyer.',
+        RETURNED: 'The money that could not be applied was returned to the buyer.'
+      },
+      paymentMethod: { POINTS: 'Points', BALANCE: 'Balance', CASH: 'Online payment' },
+      actor: { BUYER: 'Buyer', MERCHANT: 'Shop owner', ADMIN: 'Platform', SYSTEM: 'System' },
+      merchantStatus: { ACTIVE: 'Trading', SUSPENDED: 'Suspended', CLOSED: 'Closed' },
+      merchantAction: { SUSPEND: 'Suspension', REACTIVATE: 'Reactivation', CLOSE: 'Closure', CHANGE_TIER: 'Tier change' },
+      withdrawalStatus: { REQUESTED: 'Queued', PROCESSING: 'Paying out', PAID: 'Paid', REJECTED: 'Rejected', CANCELLED: 'Cancelled' },
+      payoutMethod: { ALIPAY: 'Alipay', BANK_CARD: 'Bank card' },
+      timeline: {
+        placed: 'Order placed',
+        requested: 'Request filed',
+        transition: '{from} → {to}',
+        remark: '{status} · note',
+        refundProgress: { RETRIED: 'Refund retried by the platform', FAILED: 'Refund did not go through', UNKNOWN: 'Refund outcome unclear' },
+        empty: 'Nothing recorded yet'
+      }
+    },
+    afterSales: {
+      title: 'After-sales disputes',
+      description: 'Decide the after-sales requests buyers escalated after the shop rejected them, and retry refunds that failed.',
+      filterLabel: 'Filter after-sales by status',
+      filters: { all: 'All' },
+      totalCount: '{count} in total',
+      empty: 'No after-sales requests match this filter',
+      emptyEscalated: 'Nothing is waiting for a platform decision',
+      decide: 'Decide',
+      view: 'Details',
+      back: 'Back',
+      close: 'Close',
+      timeline: 'History',
+      columns: {
+        order: 'Order no.',
+        merchant: 'Shop',
+        type: 'Type',
+        status: 'Status',
+        value: 'To refund',
+        createdAt: 'Requested',
+        dueAt: 'Due',
+        actions: 'Actions'
+      },
+      detail: {
+        title: 'After-sales · order {orderNo}',
+        loadingTitle: 'After-sales details',
+        loadFailed: 'The details could not be loaded. Close and try again.',
+        escalatedHint: 'The buyer disagreed with the shop’s rejection and asked the platform to step in. Read the buyer’s reason and the shop’s rejection before deciding: siding with the buyer is the same as the shop approving; denying closes the request.'
+      },
+      fields: {
+        order: 'Order',
+        buyer: 'Buyer',
+        merchant: 'Shop',
+        value: 'To refund',
+        refundTo: 'back via {method}',
+        createdAt: 'Requested',
+        dueAt: 'Current deadline',
+        closedAt: 'Finished',
+        reason: 'Buyer’s reason',
+        rejection: 'Shop’s rejection',
+        denial: 'Platform’s denial',
+        closing: 'Closing note',
+        lastFailure: 'Why the last refund failed'
+      },
+      return: {
+        title: 'Return',
+        receiver: 'Send to',
+        address: 'Address',
+        tracking: 'Tracking',
+        shippedAt: 'sent {time}',
+        notShipped: 'The buyer has not sent it yet'
+      },
+      refunds: {
+        title: 'Refunds',
+        empty: 'No refund has been started yet',
+        unknownHint: 'One refund has an unknown outcome: we do not know whether the channel paid it. Do not simply retry — the channel may not stop a second request for the same money. Check it on the refund desk against the channel trade number first.',
+        openDesk: 'Open the refund desk',
+        processingHint: 'A refund is being processed; waiting for the channel’s answer.',
+        failedHint: 'Every refund so far failed and no money moved. Fix the cause, then retry.',
+        failureReason: 'Reason: {reason}',
+        startedAt: 'started {time}',
+        finishedAt: 'concluded {time}'
+      },
+      uphold: {
+        action: 'Side with buyer',
+        confirm: 'Side with buyer',
+        refundOnly: 'Refund only: confirming refunds {value} straight away the way it was paid ({method}). Cash goes through the payment channel; whether it worked shows up in this request’s refunds.',
+        returnAndRefund: 'Return & refund: the buyer gets the shop’s return address and {value} is refunded once the shop confirms receipt (or the deadline passes). If the shop has no return address, nothing needs to be sent back and the refund starts right away.',
+        note: 'Decision note (optional)',
+        noteHint: 'Recorded in the history; the buyer and the shop can both see it'
+      },
+      deny: {
+        action: 'Deny',
+        confirm: 'Deny',
+        hint: 'Denying closes this request. The buyer sees the reason you write.',
+        note: 'Reason (required)',
+        noteHint: 'Written to the buyer: why the platform does not back this refund'
+      },
+      retry: {
+        action: 'Retry refund',
+        confirm: 'Retry refund',
+        hint: 'Every refund so far failed and no money moved. Fix the cause first (an unconfigured channel, or whatever the channel rejected), then retry; otherwise it will fail again.'
+      },
+      upheld: {
+        refunded: 'Sided with the buyer; the money is back',
+        awaitingReturn: 'Sided with the buyer; waiting for the buyer to send the item back',
+        refunding: 'Sided with the buyer; the refund has started — see its outcome under refunds'
+      },
+      denied: 'Denied; the request is closed',
+      retried: {
+        refunded: 'Retried; the money is back',
+        pending: 'Refund retried — see its outcome under refunds'
+      }
+    },
+    refunds: {
+      title: 'Refund checks',
+      description: 'Settle refunds whose outcome is unknown or that failed, and return cash that arrived but could not be applied to its order.',
+      tabsLabel: 'Refund queues',
+      tabs: { unknown: 'Outcome unknown', failed: 'Failed', due: 'To return' },
+      totalCount: '{count} in total',
+      banner: {
+        unknown: {
+          title: 'Never simply retry a refund whose outcome is unknown',
+          body: 'The refund request went out, but we do not know whether the channel paid it. The Epay refund API ignores our refund numbers, so a second request for the same money may not be stopped — the buyer could be paid twice. Look the payment up on the channel’s dashboard by its channel trade number first, then record what you found here.'
+        },
+        failed: {
+          title: 'Failed: no money moved',
+          body: 'The channel rejected the refund, or the payment channel is not configured. Once the cause is fixed, retry after-sales refunds from the after-sales details, and return unapplied cash from “To return”. If you already refunded it by hand on the channel’s dashboard, record it here as refunded by hand.'
+        },
+        due: {
+          title: 'Money that arrived but could not be applied',
+          body: 'These payments arrived after their order could no longer be paid (cancelled, or settled another way) and must go back to the buyer. The system returns never-refunded ones every 5 minutes; use “Return” here only when the automatic return failed and you have checked the payment.'
+        }
+      },
+      columns: {
+        refund: 'Refund',
+        order: 'Order',
+        payment: 'Payment',
+        reason: 'Reason',
+        createdAt: 'Started',
+        actions: 'Actions'
+      },
+      empty: { unknown: 'No refunds with an unknown outcome', failed: 'No failed refunds', due: 'Nothing waiting to be returned' },
+      afterSaleLink: 'View after-sales',
+      unappliedSource: 'Returning unapplied cash',
+      retryInAfterSale: 'Retry from after-sales',
+      retryInDue: 'Go to “To return”',
+      resolve: {
+        action: 'Record outcome',
+        title: 'Record the checked outcome',
+        warningTitle: 'Check on the payment channel first, then record',
+        warning: 'Look this payment up on the channel’s dashboard by the trade number below and see whether it has a refund. Recording it as refunded finishes the after-sales request and the order and cannot be undone; never record a guess.',
+        refundNo: 'Refund no.',
+        order: 'Order no.',
+        value: 'Amount',
+        reason: 'Reason',
+        conclusion: 'What you found',
+        options: {
+          refunded: 'Refunded: the channel shows this refund',
+          refundedManually: 'Refunded by hand on the channel’s dashboard',
+          notRefunded: 'Not refunded: the channel shows no refund; the money is still there'
+        },
+        consequence: {
+          refunded: {
+            afterSale: 'The after-sales request finishes, the order becomes “Refunded” and the buyer is notified. This cannot be undone.',
+            unapplied: 'The unapplied payment is marked as returned and the buyer is notified. This cannot be undone.'
+          },
+          notRefunded: {
+            afterSale: 'You can then retry the refund from the after-sales details.',
+            unapplied: 'You can then return it again from “To return”.'
+          }
+        },
+        note: 'Evidence (required)',
+        noteHint: 'What you saw on the channel’s dashboard, e.g. whether a refund exists, its time and amount (at most {max} characters)',
+        confirm: 'Record',
+        done: {
+          refunded: {
+            afterSale: 'Recorded as refunded: the after-sales request and order for {refundNo} are finished',
+            unapplied: 'Recorded as refunded: the payment returned by {refundNo} is settled'
+          },
+          notRefunded: {
+            afterSale: 'Recorded as not refunded: you can retry it from the after-sales details',
+            unapplied: 'Recorded as not refunded: you can return it again from “To return”'
+          }
+        }
+      },
+      due: {
+        columns: {
+          payNo: 'Payment no.',
+          order: 'Order',
+          amount: 'Amount',
+          channelTradeNo: 'Channel trade no.',
+          paidAt: 'Arrived',
+          actions: 'Actions'
+        },
+        orderLink: 'Order #{id}',
+        return: 'Return',
+        returnTitle: 'Return this payment by hand',
+        returnWarning: 'The system returns these payments automatically every 5 minutes. Return one by hand only when the automatic return failed and you have checked on the channel that the money really has not gone back; if it already has a refund with an unknown outcome, settle that under “Outcome unknown” first or this will be refused.',
+        returnConfirm: 'Return',
+        returned: {
+          succeeded: 'Returned {amount}',
+          failed: 'The channel did not refund it: {reason}. No money moved; fix the cause and return it again.',
+          unknown: 'The outcome is unknown and the refund moved to “Outcome unknown”: check it on the channel and record what you find.',
+          processing: 'The refund has started; waiting for the channel’s answer.'
+        }
+      }
+    },
+    merchants: {
+      title: 'Shops',
+      description: 'Every shop on the site: suspend, reactivate, close, or change its commission tier. Every action is recorded, and the shop owner sees the reason for a suspension or closure.',
+      filterLabel: 'Filter shops by status',
+      filters: { all: 'All' },
+      totalCount: '{count} in total',
+      empty: 'No shops match this filter',
+      shopId: 'Shop #{id}',
+      commission: '{percent}% commission',
+      commissionUnknown: 'Commission unknown',
+      orders: 'Orders',
+      reasonRequired: 'Reason (required)',
+      reasonOptional: 'Reason (optional)',
+      reasonHint: 'Kept in the shop’s history; the owner can see it',
+      columns: {
+        shop: 'Shop',
+        owner: 'Owner',
+        status: 'Status',
+        tier: 'Tier & commission',
+        actions: 'Actions'
+      },
+      actions: {
+        SUSPEND: {
+          action: 'Suspend',
+          title: 'Suspend {name}',
+          hint: 'While suspended the shop’s products leave the storefront, it takes no new orders and the owner cannot edit products; orders already paid must still ship and after-sales requests still need answers. You can reactivate it at any time.',
+          confirm: 'Suspend',
+          done: 'Suspended {name}'
+        },
+        REACTIVATE: {
+          action: 'Reactivate',
+          title: 'Reactivate {name}',
+          hint: 'The shop’s listed products return to the storefront; it can take orders and edit products again.',
+          confirm: 'Reactivate',
+          done: '{name} is trading again'
+        },
+        CLOSE: {
+          action: 'Close',
+          title: 'Close {name}',
+          warningTitle: 'Closing is final and cannot be undone',
+          hint: 'A closed shop stops everything: products come down, no new orders, and the owner can no longer ship or answer after-sales requests; open after-sales requests move on by their deadlines and unfinished orders are handled by the platform.',
+          acknowledge: 'I understand that {name} cannot be reopened once closed',
+          confirm: 'Close shop',
+          done: 'Closed {name}'
+        }
+      },
+      tier: {
+        action: 'Change tier',
+        title: 'Change the commission tier of {name}',
+        current: 'Now: {tier}, {commission}',
+        hint: 'Commission applies to cash sales only; points payments are not charged.',
+        select: 'New tier',
+        loadFailed: 'Tiers could not be loaded; try again later',
+        confirm: 'Change tier',
+        done: '{name} is now on {tier}'
+      },
+      detail: {
+        action: 'Details',
+        title: '{name}',
+        loadingTitle: 'Shop #{id}',
+        loadFailed: 'The shop could not be loaded; its funds and history are still shown',
+        owner: 'Owner {name}',
+        close: 'Close'
+      },
+      funds: {
+        title: 'Funds',
+        openDesk: 'Open the payout desk',
+        available: 'Available',
+        withdrawing: 'Being withdrawn',
+        withdrawn: 'Withdrawn',
+        settledNet: 'Settled earnings',
+        settledOrders: '{count} orders',
+        commission: 'Commission charged',
+        pending: 'Not yet settled',
+        settledPoints: 'Points credited to the owner',
+        loadFailed: 'Funds could not be loaded; try again later',
+        hint: 'Available = settled earnings − being withdrawn − withdrawn. “Not yet settled” is paid but unsettled money: orders still in transit, under after-sales, or received less than 7 days ago. Points orders carry no commission and are credited to the owner in full on settlement.'
+      },
+      history: {
+        title: 'History',
+        empty: 'No actions recorded yet',
+        loadFailed: 'History could not be loaded; try again later'
+      }
+    },
+    withdrawals: {
+      title: 'Payouts',
+      description: 'Shops’ withdrawals are paid by hand outside the system: claim one and reveal the payout account, then record the transfer reference; reject what cannot be paid and the money returns to the shop’s available balance.',
+      tabsLabel: 'Filter withdrawals by status',
+      totalCount: '{count} in total',
+      empty: {
+        REQUESTED: 'No withdrawals waiting to be paid',
+        PROCESSING: 'No withdrawals being paid out',
+        PAID: 'No withdrawals paid yet',
+        REJECTED: 'No rejected withdrawals',
+        CANCELLED: 'No withdrawals cancelled by their shops'
+      },
+      columns: {
+        withdrawalNo: 'No.',
+        merchant: 'Shop',
+        amount: 'Amount',
+        account: 'Payout account',
+        requestedAt: 'Requested',
+        progress: 'Started / closed',
+        handler: 'Handled by',
+        reference: 'Transfer reference',
+        rejectReason: 'Rejection reason',
+        actions: 'Actions'
+      },
+      progress: {
+        processing: 'Started {time}',
+        PAID: 'Paid {time}',
+        REJECTED: 'Rejected {time}',
+        CANCELLED: 'Cancelled {time}'
+      },
+      handlerSelf: 'UID {id} (you)',
+      takenByOther: 'Admin #{id} is paying this out (since {time})',
+      start: 'Start payout',
+      continue: 'Continue payout',
+      reject: {
+        action: 'Reject',
+        title: 'Reject withdrawal {withdrawalNo}',
+        consequence: 'Rejecting closes this withdrawal and returns the money to the shop’s available balance; the owner may request again. The owner will see your reason.',
+        reason: 'Reason (required)',
+        reasonHint: 'For the shop owner: why it cannot be paid, e.g. the account holder does not match the real name (at most {max} characters)',
+        confirm: 'Reject',
+        done: 'Rejected {withdrawalNo}; the money is back in the shop’s available balance'
+      },
+      payout: {
+        title: 'Payout · {withdrawalNo}',
+        warningTitle: 'Once you reveal the full account, this withdrawal is yours to finish',
+        warning: 'It moves to “Paying out”: the owner can no longer cancel it, and only you can record the payment or reject it — only you know whether the money went out. Closing the window midway is fine; continue later from “Paying out”.',
+        claim: 'Reveal account and start',
+        loading: 'Fetching the payout account',
+        claimedHint: 'You are paying out this withdrawal: the owner cannot cancel it, and only you can record the payment or reject it. Closing the window changes nothing; continue later from “Paying out”.',
+        fields: {
+          withdrawalNo: 'No.',
+          merchant: 'Shop',
+          amount: 'Amount',
+          account: 'Payout account',
+          method: 'Method',
+          holder: 'Account holder',
+          accountNo: 'Full account number',
+          bank: 'Bank'
+        },
+        funds: {
+          title: 'Check the shop’s funds',
+          available: 'Available',
+          withdrawing: 'Being withdrawn',
+          loading: 'Fetching the shop’s funds',
+          failed: 'The shop’s funds could not be loaded. This does not block the payout; check them later under Shops.',
+          match: 'The amount being withdrawn is exactly this one.',
+          mismatch: 'Being withdrawn ({withdrawing}) does not match this withdrawal’s amount ({amount}). A shop has at most one withdrawal open at a time — check the shop under Shops before paying.'
+        },
+        close: 'Close',
+        back: 'Back',
+        toPaid: 'Transferred — record reference',
+        toReject: 'Reject',
+        paid: {
+          consequence: 'Recording closes this withdrawal as “Paid”; the owner is notified and sees the reference. This cannot be undone — make sure the money has gone out.',
+          reference: 'Transfer reference or note (required)',
+          referenceHint: 'The Alipay or bank transfer reference; the owner sees it and reconciliation relies on it (at most {max} characters)',
+          confirm: 'Record payment',
+          done: 'Payment recorded: {withdrawalNo}'
+        },
+        rejectWarning: 'Reject only if you are sure no money went out; if it did, record the transfer reference instead.'
+      }
+    },
+    orders: {
+      title: 'Orders',
+      description: 'Every order on the site, newest first. Filter by status, look at one shop, or find an exact order number.',
+      filterLabel: 'Filter orders by status',
+      filters: { all: 'All' },
+      totalCount: '{count} in total',
+      empty: 'No orders match this filter',
+      notFound: 'No order with number {orderNo}',
+      searchPlaceholder: 'Order number (exact)',
+      filtersLabel: 'Filters',
+      merchantFilter: 'Shop: {name}',
+      removeFilter: 'Remove this filter',
+      view: 'Details',
+      unpaid: 'Unpaid',
+      itemsOne: '{title} · {count} items',
+      itemsMore: '{title} and more · {count} items',
+      refundsDue: 'Payments to return',
+      refundsDueCount: 'Payments to return ({count})',
+      columns: {
+        order: 'Order no.',
+        merchant: 'Shop',
+        items: 'Items',
+        buyer: 'Buyer',
+        total: 'Amount',
+        status: 'Status',
+        actions: 'Actions'
+      },
+      detail: {
+        title: 'Order details',
+        back: 'Back to orders',
+        missing: 'This order could not be found',
+        orderNo: 'Order number',
+        merchant: 'Shop',
+        buyer: 'Buyer',
+        total: 'Total',
+        paymentMethod: 'Paid with',
+        createdAt: 'Placed',
+        paidAt: 'Paid',
+        cancelled: 'Cancelled',
+        lines: 'Items ({count} in total)',
+        lineSku: 'Variant: {sku}',
+        timeline: 'Order history',
+        shipment: {
+          title: 'Delivery',
+          receiver: 'Recipient',
+          address: 'Address',
+          tracking: 'Tracking',
+          shippedAt: 'shipped {time}',
+          notShipped: 'Not shipped yet',
+          note: 'Shipping note',
+          confirmedAt: 'Receipt confirmed',
+          none: 'This order has no delivery details (placed before delivery details existed)'
+        },
+        payments: {
+          title: 'Cash payments',
+          paidAt: 'arrived {time}',
+          toDue: 'Go to “To return”',
+          empty: 'No cash payment was ever started for this order'
+        },
+        afterSales: {
+          title: 'After-sales',
+          createdAt: 'requested {time}',
+          decide: 'Decide',
+          view: 'View',
+          empty: 'No after-sales requests for this order'
+        },
+        refunds: {
+          title: 'Refunds',
+          forAfterSale: 'After-sales refund',
+          forUnapplied: 'Returning unapplied cash',
+          startedAt: 'started {time}',
+          finishedAt: 'concluded {time}',
+          failureReason: 'Reason: {reason}',
+          toDesk: 'Open the refund desk',
+          empty: 'No refunds for this order'
+        }
+      }
+    },
+    comments: {
+      title: 'Comments',
+      description: 'Comments on every work, newest first. Deleting one needs a reason, which its author sees in a notification.',
+      tabsLabel: 'Comment status',
+      tabs: { visible: 'Visible', deleted: 'Deleted' },
+      totalCount: '{count} in total',
+      searchPlaceholder: 'Search comment text',
+      columns: { comment: 'Comment', article: 'Work', deletion: 'Deletion', actions: 'Actions' },
+      filters: {
+        label: 'Filters',
+        article: 'Work: {name}',
+        user: 'Author: {name}',
+        remove: 'Remove this filter'
+      },
+      onlyThisUser: 'Only comments by this user',
+      onlyThisArticle: 'Only comments on this work',
+      legacyGuest: 'Legacy guest',
+      reply: 'Reply',
+      replies: '{count} replies',
+      likes: '{count} likes',
+      untitled: '(Untitled)',
+      deletedBy: 'Deleted by {name} on {time}',
+      unknownModerator: 'a closed account',
+      delete: 'Delete',
+      deleted: 'Deleted {count} comment(s)',
+      empty: { visible: 'No comments match', deleted: 'No deleted comments' },
+      deleteDialog: {
+        title: 'Delete comment',
+        withReplies: 'This is a top-level comment; its {count} replies will be deleted with it.',
+        presetsLabel: 'Common reasons',
+        presets: {
+          abuse: 'Personal attacks or harassment',
+          advertising: 'Advertising or self-promotion',
+          flooding: 'Flooding or meaningless content',
+          spoiler: 'Unmarked spoilers',
+          illegal: 'Illegal content'
+        },
+        reason: 'Reason',
+        reasonHint: 'The author sees this in a notification',
+        confirm: 'Delete'
+      }
+    },
+    sanctions: {
+      title: 'Mute',
+      description: 'A muted user cannot post, reply or comment; the mute lifts itself when it ends.',
+      durationLabel: 'Mute duration',
+      duration: { days: '{count} days', forever: 'Permanent' },
+      reason: 'Reason',
+      reasonHint: 'The user sees this when they try to post',
+      mute: 'Mute',
+      remute: 'Mute again',
+      remuteHint: 'Replaces the current mute; the duration starts now',
+      unmute: 'Unmute',
+      muted: 'User muted',
+      unmuted: 'Mute lifted',
+      activeUntil: 'Muted until {time}',
+      activeForever: 'Muted until lifted by hand',
+      activeReason: 'Reason: {reason}',
+      notMuted: 'Not muted',
+      protectedAccount: 'Staff accounts cannot be muted here',
+      self: 'You cannot mute yourself',
+      history: 'History',
+      historyEmpty: 'No sanctions yet',
+      record: { days: 'Muted for {count} days', forever: 'Muted permanently' },
+      recordMeta: '{time} · by {operator}',
+      noReason: 'No reason given',
+      state: { active: 'Active', revoked: 'Lifted', expired: 'Expired' }
+    },
     reports: {
       title: 'Reports',
       description: 'Reports on works, topics, replies, comments and users are handled here',
@@ -208,18 +1059,32 @@ export default {
       dismiss: 'Dismiss',
       handleTitle: 'Handle report',
       notePlaceholder: 'Handling note (optional, kept on the report)',
+      noteRequired: 'Handling note (required)',
+      targetActions: {
+        deleteComment: {
+          label: 'Delete this comment',
+          hint: 'Replies under a top-level comment go with it; the author sees this note in a notification.',
+          success: 'Report resolved and the comment deleted'
+        },
+        deleteReply: {
+          label: 'Delete this reply',
+          hint: 'Nested replies go with it; the note is kept in the forum moderation log.',
+          success: 'Report resolved and the reply deleted'
+        },
+        hideTopic: {
+          label: 'Hide this topic',
+          hint: 'The topic disappears from the forum and can be restored in Forum; the note is kept in the moderation log.',
+          success: 'Report resolved and the topic hidden'
+        }
+      },
+      articleHint: 'Works are taken down or deleted from the review desk',
+      openReviewDesk: 'Open review desk',
       handledBy: '{name} · {time}',
       resolveSuccess: 'Report resolved',
       muteAuthor: 'Also mute {name}',
       muteDefaultReason: 'Resolved from a report',
       muteSuccess: 'User muted',
       alreadyMuted: 'This user is already muted',
-      muteDurationLabel: 'Mute duration',
-      mute1d: '1 day',
-      mute3d: '3 days',
-      mute7d: '7 days',
-      mute30d: '30 days',
-      muteForever: 'Permanent',
       dismissSuccess: 'Report dismissed',
       empty: 'No reports'
     },
@@ -289,7 +1154,19 @@ export default {
         growth: 'Growth system',
         growthHint: 'Configure levels, tasks and check-in rules',
         storage: 'Object storage',
-        storageHint: 'Manage locations, credentials and connection tests'
+        storageHint: 'Manage locations, credentials and connection tests',
+        afterSales: 'After-sales disputes',
+        afterSalesHint: 'Decide the after-sales requests buyers escalated',
+        afterSalesPending: '{count} waiting for a platform decision',
+        afterSalesClear: 'Nothing waiting for a platform decision',
+        refunds: 'Refund checks',
+        refundsHint: 'Settle refunds with an unknown outcome or that failed',
+        refundsPending: '{count} refunds with an unknown outcome to check on the channel',
+        refundsClear: 'No refunds with an unknown outcome',
+        withdrawals: 'Payouts',
+        withdrawalsHint: 'Pay shops by hand, record the reference or reject',
+        withdrawalsPending: '{count} withdrawals waiting to be paid',
+        withdrawalsClear: 'No withdrawals waiting to be paid'
       },
       contentTypes: { video: 'Video', music: 'Music', literature: 'Literature', gallery: 'Gallery', game: 'Game' }
     },
@@ -310,12 +1187,15 @@ export default {
       },
       status: {
         active: 'Active',
-        banned: 'Banned'
+        banned: 'Banned',
+        system: 'System'
       },
       detail: {
         title: 'User detail',
         backToList: 'Back to list',
+        viewComments: 'View their comments',
         sectionProfile: 'Account info',
+        systemAccount: 'This is a system placeholder account (such as the one that keeps guest comments from the old site). It does not belong to a person, cannot sign in and cannot be edited.',
         sectionWallet: 'Wallet adjust',
         sectionGrowth: 'Growth adjust'
       },
@@ -335,33 +1215,270 @@ export default {
       }
     },
     content: {
-      filterLabel: 'Filter submissions by status',
-      keywordPlaceholder: 'Search by title…',
-      totalCount: '{count} items',
       title: 'Content review',
-      subtitle: 'Inspect and process uploaded resources',
-      filters: {
-        all: 'All',
-        pending: 'Pending',
-        published: 'Published',
-        rejected: 'Rejected'
-      },
+      description: 'Handle new submissions and revisions of published works, previewed the way readers will see them; works can also be taken down or deleted. Authors are notified of every outcome.',
+      filterLabel: 'Content filter',
+      keywordPlaceholder: 'Search by title…',
+      totalCount: { queue: '{count} waiting', works: '{count} works' },
+      views: { queue: 'Review queue', all: 'All works', published: 'Published', rejected: 'Rejected' },
       columns: {
-        id: 'ID',
-        title: 'Title',
-        type: 'Type',
-        author: 'Author',
-        status: 'Status',
-        createdAt: 'Created',
-        actions: 'Actions'
+        id: 'ID', title: 'Title', type: 'Type', subject: 'Submitted', author: 'Author', status: 'Status',
+        submittedAt: 'Submitted at', updatedAt: 'Updated at', actions: 'Actions'
+      },
+      subject: { SUBMISSION: 'New submission', REVISION: 'Revision' },
+      revisionStatus: { DRAFT: 'Unsubmitted revision', IN_REVIEW: 'Revision in review', REJECTED: 'Revision rejected' },
+      actions: { review: 'Review', open: 'Open' },
+      untitled: 'Untitled submission',
+      noSummary: 'No summary provided',
+      queueEmpty: 'The review queue is clear. Nothing is waiting for review.',
+      loadingDetail: 'Loading the review desk…',
+      feedback: {
+        approved: '"{title}" was approved and is now public',
+        rejected: '"{title}" was rejected and the reason sent to the author',
+        revisionApproved: 'The revision of "{title}" was approved; the live version is updated',
+        revisionRejected: 'The revision of "{title}" was rejected; the live version is unchanged',
+        takenDown: '"{title}" was taken down and returned to the author',
+        deleted: '"{title}" was deleted',
+        revised: 'The moderator revision was saved and recorded in the review history'
       },
       review: {
-        approve: 'Approve',
-        reject: 'Reject',
-        reasonPlaceholder: 'Reject reason (max 500 chars)',
-        confirmTitle: 'Confirm review',
-        confirmApprove: 'Approve this resource?',
-        confirmReject: 'Reject this resource? The author will be notified.'
+        // Reason dialog shared by reject, take down and delete.
+        reasonDialog: {
+          category: 'Reason category',
+          reason: 'Reason for the author',
+          reasonPlaceholder: 'Point out the problem, where it is, and how to fix it',
+          cancel: 'Cancel',
+          reject: { title: 'Reject submission', hint: 'Reject "{title}": the work goes back to the author, who receives the reason in a notification.', confirm: 'Reject' },
+          rejectRevision: { hint: 'Reject the revision of "{title}": the live version stays as it is; the author receives the reason and can resubmit.' },
+          takeDown: { title: 'Take down', hint: 'Take down "{title}": readers stop seeing it right away and the author can fix and resubmit it. The author receives the reason in a notification.', confirm: 'Take down' },
+          delete: { title: 'Delete work', hint: 'Delete "{title}" together with its revision. This cannot be undone. The author receives the reason in a notification.', confirm: 'Delete' },
+          codes: {
+            CONTENT_QUALITY: 'Content quality', COPYRIGHT: 'Copyright / reposting', COMMUNITY_RULES: 'Community rules', MISSING_INFORMATION: 'Missing information',
+            MEDIA_QUALITY: 'Media quality', BROKEN_LINK: 'Broken resources', SPAM: 'Spam / advertising', DUPLICATE: 'Duplicate submission', AUTHOR_REQUEST: 'Requested by the author'
+          }
+        },
+        workbench: {
+          rootLabel: 'Review desk',
+          back: 'Back to the list',
+          eyebrow: 'Content review',
+          editTitle: 'Moderator revision',
+          version: 'Version {version}',
+          queueRemaining: '{count} left in the queue',
+          startEditing: 'Revise',
+          takeDown: 'Take down',
+          delete: 'Delete',
+          pending: { SUBMISSION: 'Submission waiting', REVISION: 'Revision waiting', none: 'Nothing waiting' },
+          versions: { label: 'Version to view', proposed: 'Revision (submitted)', current: 'Live version' },
+          lastRejection: 'This submission was rejected before. Last reason: {reason}',
+          decision: {
+            SUBMISSION: { heading: 'Decision', hint: 'Approving publishes the work immediately; rejecting sends the reason to the author.' },
+            REVISION: { heading: 'Revision decision', hint: 'Approving replaces the live content with the revision; rejecting keeps the live version.' },
+            reject: 'Reject',
+            approve: 'Approve'
+          }
+        },
+        // What a revision changes compared with the live version.
+        changes: {
+          heading: 'What this revision changes',
+          hint: 'Compared item by item with the live version; switch versions below to look closer.',
+          none: 'The revision matches the live version.',
+          separator: ', ',
+          colon: ': ',
+          andMore: '{names} and {count} more',
+          fromTo: '"{before}" → "{after}"',
+          changed: 'Changed',
+          reordered: 'Reordered',
+          added: '{count} added',
+          removed: '{count} removed',
+          modified: '{count} changed',
+          title: 'Title', summary: 'Summary', body: 'Body', cover: 'Cover', tags: 'Tags', taxonomy: 'Categories',
+          rating: 'Rating', visibility: 'Visibility', details: 'Work details',
+          fields: { albumTitle: 'Album title', albumArtist: 'Album artist', releaseDate: 'Release date', layoutStyle: 'Layout', developer: 'Developer', engine: 'Engine' },
+          units: { episode: 'Episodes', track: 'Tracks', image: 'Gallery images', release: 'Game releases', chapter: 'Chapters' }
+        },
+        // Preview the way readers will see it.
+        preview: {
+          coverAlt: 'Cover',
+          coverEmpty: 'No cover set',
+          body: 'Body',
+          introduction: 'Introduction',
+          bodyEmpty: 'No body.',
+          unavailable: 'File unavailable',
+          unavailableFile: 'File #{id} is unavailable (quarantined, deleted or still processing)',
+          video: { empty: 'No episodes.' },
+          music: { empty: 'No tracks.' },
+          game: {
+            developer: 'Developer', engine: 'Engine', releaseDate: 'Release date', empty: 'No releases.', unnamedRelease: 'Unnamed release',
+            download: 'Download', extractionCode: 'Extraction code: {code}', noCode: 'No extraction code', noResources: 'This release has no resources.'
+          },
+          literature: {
+            empty: 'This novel has no chapters yet.', toc: 'Contents', chapterNumber: 'Chapter {number}', words: '{count} words',
+            loading: 'Loading the chapter…', loadFailed: 'The chapter could not be loaded', retry: 'Retry', emptyBody: 'This chapter has no text.',
+            previous: 'Previous chapter', next: 'Next chapter',
+            marks: { added: 'New', rewritten: 'Text changed', renamed: 'Renamed' }
+          }
+        },
+        inspector: {
+          work: {
+            eyebrow: 'Work', cover: 'Cover (open the original)', coverEmpty: 'No cover set',
+            coverUnavailable: 'Cover file #{id} is unavailable', summaryEmpty: 'No summary provided'
+          },
+          author: { eyebrow: 'Author', submissions: 'Works', rejected: 'Rejected' },
+          basics: {
+            eyebrow: 'Properties', type: 'Type', status: 'Status', visibility: 'Visibility', rating: 'Rating',
+            createdAt: 'Created', updatedAt: 'Updated', publishedAt: 'Published', rejectionReason: 'Rejection reason: {reason}'
+          },
+          revision: {
+            DRAFT: 'The author is working on a revision (not submitted)', IN_REVIEW: 'A revision is waiting for review', REJECTED: 'The revision was rejected; waiting for the author',
+            updatedAt: 'Revision updated {date}', submittedAt: 'Submitted {date}'
+          },
+          checks: { eyebrow: 'Automatic checks', okTitle: 'Basic checks passed', okDescription: 'Nothing is missing and every file is available; quality and compliance still need a human decision.' },
+          risk: {
+            EMPTY_SUMMARY: { title: 'No summary', description: 'Lists and share cards have no overview; consider asking the author for one.' },
+            MISSING_REQUIRED_MEDIA: { title: 'Main content missing', description: 'A video without episodes, music without tracks, a gallery without images, or a game with neither files nor links.' },
+            MEDIA_NOT_READY: { title: 'Some files are unavailable', description: 'Some referenced files are still processing, failed or were quarantined. They are marked in the preview; approval is not advised yet.' },
+            NO_CHAPTER: { title: 'No chapters', description: 'A novel needs at least one chapter to be approved.' },
+            unknownTitle: 'Needs manual confirmation',
+            unknownDescription: 'Check code returned by the server: {code}'
+          },
+          media: { eyebrow: 'Referenced files', hint: 'Every file the work references, including body images and attachments. Click a name to open it.', empty: 'No referenced files.', fallback: 'Asset #{id}' },
+          roles: {
+            COVER: 'Cover', GALLERY_IMAGE: 'Gallery image', GALLERY_THUMBNAIL: 'Gallery thumbnail', VIDEO: 'Video', POSTER: 'Poster',
+            SUBTITLE: 'Subtitle', AUDIO: 'Audio', TRACK_COVER: 'Track cover', LYRICS: 'Lyrics file', GAME_PACKAGE: 'Game file',
+            BODY_IMAGE: 'Body image', ATTACHMENT: 'Attachment', SOURCE: 'Source material', DOWNLOAD: 'Download', PROMOTION: 'Promotional'
+          },
+          mediaStatus: { UPLOADING: 'Uploading', PROCESSING: 'Processing', READY: 'Available', FAILED: 'Failed', QUARANTINED: 'Quarantined', DELETED: 'Deleted' },
+          note: { label: 'Internal review note', hint: 'Recorded with the decision; only the review team can see it' },
+          history: {
+            eyebrow: 'Review history', empty: 'No review records yet.', reviewerFallback: 'Reviewer #{id}', internal: 'Internal: {note}', revision: 'Revision',
+            actions: { APPROVE: 'Approved', REJECT: 'Rejected', REVISE: 'Moderator revision', TAKE_DOWN: 'Taken down', DELETE: 'Deleted' }
+          }
+        },
+        // Moderator revision: correct the live content directly.
+        moderatorEditor: {
+          info: {
+            eyebrow: 'Moderator revision', heading: 'Basics', hint: 'You are correcting the live content. The author and type cannot change; every revision is recorded in the review history.',
+            title: 'Title', summary: 'Summary', tags: 'Tags', tagsHint: 'Separate tags with commas, up to 30', tagsLabel: 'Tags'
+          },
+          cover: {
+            eyebrow: 'Cover', heading: 'Choose a cover', selectedAlt: 'Selected cover', empty: 'No cover', groupLabel: 'Cover',
+            none: 'No cover', imageFallback: 'Image #{id}', noImages: 'This work has no image that can be used as a cover.'
+          },
+          media: { eyebrow: 'Files', heading: 'Attachments and references', hint: 'Add attachments or replace referenced files with new uploads' },
+          body: { eyebrow: 'Body', heading: 'Body' },
+          note: 'Revision note',
+          noteHint: 'Only the review team can see it: what changed and why',
+          cancel: 'Cancel',
+          save: 'Save revision'
+        },
+        // Attachment editing and media replacement inside a moderator revision.
+        mediaEditor: {
+          attachments: {
+            heading: 'Article attachments',
+            hint: 'Add documentation, source material or downloadable resources.',
+            role: 'Attachment purpose',
+            add: 'Add attachment',
+            replace: 'Replace attachment',
+            remove: 'Remove {name}',
+            empty: 'No editable attachment. Existing primary media is not removed here.'
+          },
+          references: {
+            heading: 'Media references',
+            hint: 'Replace video, audio, image, subtitle, lyric or game package files; the new file must match the original kind.',
+            undo: 'Undo',
+            replace: 'Replace file',
+            empty: 'This submission has no replaceable media reference.'
+          },
+          assetFallback: 'Asset #{id}',
+          willReplace: 'Will be replaced by asset #{id}',
+          role: {
+            ATTACHMENT: 'Attachment', SOURCE: 'Source material',
+            DOWNLOAD: 'Downloadable', PROMOTION: 'Promotional'
+          },
+          kind: {
+            IMAGE: 'Image', VIDEO: 'Video', AUDIO: 'Audio',
+            SUBTITLE: 'Subtitle', LYRICS: 'Lyrics', ARCHIVE: 'Archive', DOCUMENT: 'Document'
+          },
+          upload: {
+            uploading: 'Uploading {name}…',
+            done: '{name} uploaded. It takes effect once the revision is saved.',
+            missingAsset: 'Upload finished but no asset id was returned',
+            unsupported: '"{name}" cannot be attached: its format is not allowed by the upload settings',
+            failed: 'File upload failed'
+          }
+        }
+      }
+    },
+    recommendationMetrics: {
+      title: 'Recommendation metrics',
+      description: 'Impressions, clicks and click-through rate of each recommendation reason (the channel that recalled the work) in the personalized home feed: the online evidence for tuning the ranking weights.',
+      rangeLabel: 'Period',
+      range: 'Last {days} days',
+      period: '{from} – {to}',
+      note: 'Impressions and clicks are counted once per person: the same work shown to or opened by the same person within 3 days counts once. Only signed-in members with personalized recommendations on are counted; the trending feed shown to visitors is not.',
+      impressions: 'Impressions',
+      clicks: 'Clicks',
+      clickRate: 'CTR',
+      byReason: 'By reason',
+      daily: 'By day',
+      empty: 'No data for this period yet',
+      columns: {
+        date: 'Date',
+        reason: 'Reason',
+        impressions: 'Impressions',
+        clicks: 'Clicks',
+        clickRate: 'CTR'
+      },
+      reasons: {
+        FOLLOWING: 'Followed creators',
+        INTEREST: 'Interest tags',
+        SIMILAR: 'Viewed by the same people',
+        TITLE: 'Same series (similar title)',
+        TRENDING: 'Trending',
+        FRESH: 'Newly published'
+      }
+    },
+    contentTags: {
+      title: 'Tags',
+      description: 'Review tags by usage, merge different spellings of the same thing into synonyms, and maintain the interest options offered to new users on the home page.',
+      searchPlaceholder: 'Search tags',
+      total: '{count} tags',
+      empty: 'No matching tags',
+      usage: '{count} works',
+      aliasOf: 'Synonym of {name}',
+      aliasCount: '{count} synonyms',
+      aliasSeparator: ', ',
+      noAliases: 'No synonyms',
+      inOnboarding: 'Onboarding option',
+      mergeInto: 'Make synonym of…',
+      removeAlias: 'Remove synonym',
+      aliasRemoved: '"{name}" is no longer a synonym. Works already moved stay where they are.',
+      columns: {
+        name: 'Tag',
+        usage: 'Works',
+        status: 'Synonyms',
+        actions: 'Actions'
+      },
+      merge: {
+        title: 'Make "{name}" a synonym',
+        hint: 'Search for and pick the canonical tag (the most common, most accurate spelling). Only canonical tags can be picked; synonyms cannot.',
+        searchPlaceholder: 'Type the canonical tag and press Enter',
+        noCandidates: 'No canonical tags to pick',
+        consequence: 'The {count} works tagged "{alias}" move to "{canonical}" right away, and "{alias}" entered later is replaced with "{canonical}". Removing the synonym does not move the works back.',
+        confirm: 'Merge',
+        done: '"{alias}" merged into "{canonical}"; {count} works moved'
+      },
+      options: {
+        title: 'Interest onboarding options',
+        hint: 'New users can pick a few of these the first time they open the home page, in this order. Without options no onboarding is shown. Add or remove them in the table below.',
+        count: '{count} / {max}',
+        empty: 'No options yet, so the home page shows no interest onboarding.',
+        full: 'At most {max} interest options',
+        join: 'Add to onboarding',
+        leave: 'Remove from onboarding',
+        moveEarlier: 'Move "{name}" earlier',
+        moveLater: 'Move "{name}" later',
+        remove: 'Remove "{name}" from onboarding'
       }
     },
     taxonomy: {
@@ -444,10 +1561,12 @@ export default {
       reset: 'Reset',
       entries: {
         'user-policy': { title: 'User policy', desc: 'Registration, verification and default account rules' },
-        'content-policy': { title: 'Content policy', desc: 'Publishing review, comments, danmaku and upload limits' },
+        'content-policy': { title: 'Content policy', desc: 'Publishing review, comments, danmaku and content ratings' },
         'download-policy': { title: 'Download policy', desc: 'Login requirement and tiered rate limits (standard / pass)' },
+        'upload-policy': { title: 'Upload settings', desc: 'Allowed formats and per-file size for each kind of file' },
         'community-policy': { title: 'Community policy', desc: 'Posting, review and browsing permissions' },
         'mall-policy': { title: 'Mall policy', desc: 'Currency, points exchange and transaction rules' },
+        'mall-payment': { title: 'Mall payment', desc: 'Epay cash channel gateway and merchant credentials' },
         'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
         'feature-modules': { title: 'Feature modules', desc: 'Control public content module entry points' },
         storage: { title: 'Storage', desc: 'Uploads, CDN and object storage configuration' },
@@ -457,6 +1576,41 @@ export default {
         maintenance: { title: 'Maintenance', desc: 'Configure maintenance mode and notice' }
       },
       sensitivePlaceholder: 'Hidden for security; leave blank to keep unchanged',
+      mailTest: {
+        title: 'Send a test mail',
+        description: 'Sends a real message with the saved settings. Sending it to the sender address itself is a good check.',
+        recipient: 'Recipient',
+        send: 'Send test mail',
+        sending: 'Sending…',
+        saveFirst: 'You have unsaved changes: the test uses the saved settings, so save first.',
+        delivered: 'Sent. Check {recipient} (and its spam folder).',
+        detail: 'Server said: {detail}',
+        failure: {
+          NOT_CONFIGURED: 'Mail is switched off or required fields are empty',
+          CONNECTION: 'Could not reach the mail server: check the address and port, and that the server can reach the internet',
+          TLS: 'The encrypted handshake failed: check that the encryption matches the port (SSL on 465, STARTTLS on 587)',
+          AUTHENTICATION: 'SMTP authentication failed: check the username and password (some providers need an app password)',
+          RECIPIENT_REJECTED: 'The mail server refused this recipient',
+          OTHER: 'The mail was not sent'
+        }
+      },
+      upload: {
+        intro: 'Formats can only be chosen from the list the server can verify by content. Sizes are in MB. Changes apply immediately; files already uploaded are not affected.',
+        loading: 'Loading upload settings…', loadFailed: 'Could not load the upload settings', retry: 'Retry', saved: 'Upload settings saved',
+        formats: 'Allowed formats', maxSize: 'Maximum size per file', ceiling: 'Up to {size}', equals: '= {size}',
+        noFormats: 'No format selected: this kind of file cannot be uploaded.', sizeInvalid: 'Enter a whole number from 1 to {max}',
+        resetCategory: 'Restore defaults', resetAll: 'Restore all defaults',
+        categories: {
+          image: { title: 'Images', desc: 'Covers, gallery images, inline images, episode posters, track covers' },
+          video: { title: 'Video', desc: 'Episodes of video works' },
+          audio: { title: 'Audio', desc: 'Tracks of music works' },
+          subtitle: { title: 'Subtitles', desc: 'Subtitle files for video episodes' },
+          lyrics: { title: 'Lyrics', desc: 'Lyrics files for music tracks' },
+          archive: { title: 'Game files', desc: 'Download files of game works' },
+          document: { title: 'Documents', desc: 'Attachments added from the review workbench' },
+          siteImage: { title: 'Site images', desc: 'Avatars, banners, shop avatars, comment images, review photos, forum covers', note: 'Avatars, banners and shop avatars are uploaded as jpg after cropping, so keep jpg enabled.' }
+        }
+      },
       status: { active: 'Active', presentation: 'Display only', planned: 'Planned', restartRequired: 'Restart required' },
       statusHelp: { active: 'Changes take effect at runtime.', presentation: 'Displayed for reference and cannot be saved.', planned: 'This setting is planned and is read-only.', restartRequired: 'Save is supported, but a service restart is required.' },
       sections: {
@@ -467,6 +1621,7 @@ export default {
         download_policy: { title: 'Download policy', desc: 'Login requirement and rate limits for standard and pass users' },
         community_policy: { title: 'Community forum', desc: 'Posting, review and browsing permissions' },
         mall_policy: { title: 'Community mall', desc: 'Currency, points exchange and trade policy' },
+        mall_payment: { title: 'Mall payment', desc: 'Epay (cash) channel configuration' },
         storage_config: { title: 'Upload & storage', desc: 'Storage backend, CDN and object-storage credentials' },
         mail_config: { title: 'Mail service', desc: 'SMTP config (for verification codes / notifications)' },
         announcement: { title: 'Announcement & maintenance', desc: 'Site-wide announcement and maintenance mode' }
@@ -510,9 +1665,7 @@ export default {
           allowComments: 'Allow comments',
           commentRequireReview: 'Comments need review',
           allowDanmaku: 'Enable danmaku',
-          sensitiveWords: 'Sensitive words',
-          maxUploadSizeMb: 'Max upload size (MB)',
-          allowedFileTypes: 'Allowed file types'
+          sensitiveWords: 'Sensitive words'
         },
         download_policy: {
           requireLogin: 'Require login to download',
@@ -520,7 +1673,8 @@ export default {
           userPerHour: 'Standard · per hour',
           passPerMinute: 'Pass · per minute',
           passPerHour: 'Pass · per hour',
-          ipPerHour: 'Per IP · per hour'
+          ipPerHour: 'Per IP · per hour',
+          linkHosts: 'Allowed domains for game cloud-drive links'
         },
         community_policy: {
           allowNewThreads: 'Allow new threads',
@@ -531,11 +1685,15 @@ export default {
         },
         mall_policy: {
           mallEnabled: 'Enable mall',
-          currencySymbol: 'Currency symbol',
-          pointsPerCurrency: 'Points per unit',
+          requireProductReview: 'Review products before listing',
           allowPointsPayment: 'Allow points payment',
-          minWithdrawAmount: 'Min withdraw amount',
-          shippingFee: 'Default shipping fee'
+          minWithdrawAmount: 'Minimum withdrawal (CNY)'
+        },
+        mall_payment: {
+          epayEnabled: 'Enable cash payment (epay)',
+          epayGateway: 'Epay gateway URL',
+          epayPid: 'Merchant ID (PID)',
+          epayKey: 'Merchant secret (KEY)'
         },
         storage_config: {
           mediaUploadProvider: 'Contribution media storage',
@@ -555,13 +1713,17 @@ export default {
           accessKeySecret: 'AccessKey Secret'
         },
         mail_config: {
-          smtpHost: 'SMTP host',
+          mailEnabled: 'Send mail',
+          smtpHost: 'SMTP server',
           smtpPort: 'SMTP port',
+          smtpSecurity: 'Encryption',
+          smtpAuth: 'SMTP authentication (SMTPAuth)',
           smtpUsername: 'SMTP username',
           smtpPassword: 'SMTP password',
-          fromAddress: 'From address',
-          fromName: 'From name',
-          useSsl: 'Use SSL'
+          fromAddress: 'Sender address',
+          fromName: 'Sender name',
+          subjectPrefix: 'Subject prefix',
+          footerText: 'Footer text'
         },
         oauth_config: { qqEnabled: 'Enable QQ login', qqAppId: 'QQ App ID', qqAppKey: 'QQ App Key', qqRedirectUri: 'QQ callback URL' },
         announcement: {
@@ -575,28 +1737,48 @@ export default {
       help: {
         site_basic: { keywords: 'Separate multiple keywords with commas' },
         content_policy: {
-          sensitiveWords: 'Matched words are blocked / replaced; comma-separated',
-          allowedFileTypes: 'File extensions, comma-separated'
+          sensitiveWords: 'Matched words are blocked / replaced; comma-separated'
         },
         download_policy: {
           requireLogin: 'When off, guests can download too (not recommended); rate limits are the core guard against hotlinking and scraping',
-          ipPerHour: 'Cross-account: max downloads per hour from one IP, to stop multi-account scraping'
+          ipPerHour: 'Cross-account: max downloads per hour from one IP, to stop multi-account scraping',
+          linkHosts: 'One domain per line; subdomains are allowed automatically. Clear it to restore the built-in list of common cloud drives. Checked only when authors save a game; published links are not affected.'
         },
         community_policy: { dailyPostLimit: '0 means unlimited' },
-        mall_policy: { pointsPerCurrency: 'How many points equal 1 unit of currency' },
+        mall_policy: {
+          // Spells out that it does not gate admin powers, so operators are not afraid to turn it off
+          requireProductReview: 'When on, submitted products wait in the review queue; when off they go on sale directly. Either way admins can always edit, reject, take down and delete products.',
+          minWithdrawAmount: 'A shop cannot request a withdrawal below this amount. Up to two decimals, at most 100000.'
+        },
+        mall_payment: {
+          epayGateway: 'The epay-compatible gateway URL without a trailing slash; return and notify URLs are built from it by the backend.',
+          epayKey: 'The MD5 secret used for signing and verification. If it leaks, anyone can forge payment callbacks.'
+        },
         storage_config: {
           mediaUploadProvider: 'Changes apply to new upload sessions only. Existing sessions retain their provider. Credentials are configured through server environment variables.',
           mediaDeliveryMode: 'S3 presigning and the Worker gateway both issue short-lived grants. Deploy the branded Worker gateway before enabling that mode.',
           s3Endpoint: 'Supports Cloudflare R2, MinIO, and S3-compatible OSS/COS endpoints.',
           workerGatewayBaseUrl: 'For example https://bucket.eqmemory.cn, without an object path.'
         },
-        announcement: { maintenanceMode: 'When on, only admins can access (needs backend enforcement)' }
+        announcement: { maintenanceMode: 'When on, only admins can access (needs backend enforcement)' },
+        user_policy: {
+          requireEmailVerification: 'New users must enter a code sent to their email before registering. Turn on and test mail delivery first; while this is on, nobody can register if mail stops working.'
+        },
+        mail_config: {
+          mailEnabled: 'While off, no mail is sent: password recovery and email changes report that they are unavailable.',
+          smtpPort: 'Usual pairs: SSL on 465, STARTTLS on 587.',
+          smtpAuth: 'Sign in to the mail server with the username and password below before sending. Public mail services require it; only relays that trust the source address go without.',
+          smtpPassword: 'Some providers expect an app password (authorization code) here instead of the account password.',
+          subjectPrefix: 'Added before every subject, e.g. [EquestriaMemory].',
+          footerText: 'Appended to every message, e.g. "This is an automated message, please do not reply".'
+        }
       },
       opt: {
         role: { USER: 'User', EDITOR: 'Reviewer', MERCHANT: 'Merchant', VIP: 'VIP', ADMIN: 'Administrator' },
         storage: { local: 'Local', '123pan': '123 Pan', oss: 'Aliyun OSS', s3: 'S3-compatible storage' },
         delivery: { local: 'Backend-controlled stream', s3Presign: 'S3 presigned URL', workerGateway: 'Cloudflare Worker gateway' },
-        level: { info: 'Info', warning: 'Warning', critical: 'Critical' }
+        level: { info: 'Info', warning: 'Warning', critical: 'Critical' },
+        smtpSecurity: { SSL: 'SSL/TLS (usually port 465)', STARTTLS: 'STARTTLS (usually port 587)', NONE: 'None (internal relays only)' }
       }
     }
   }

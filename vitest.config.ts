@@ -23,6 +23,13 @@ export default defineConfig({
   },
   test: {
     exclude: [...configDefaults.exclude, 'tests/e2e/**'],
+    server: {
+      deps: {
+        // nuxt-security 的运行时插件是给 Nitro 打包用的（导入不带扩展名），交给 Vite 处理才加载得了；
+        // tests/unit/storage-origins.test.ts 拿它们核对存储来源确实进了 CSP 响应头
+        inline: ['nuxt-security']
+      }
+    },
     environment: 'happy-dom',
     environmentOptions: {
       happyDOM: {

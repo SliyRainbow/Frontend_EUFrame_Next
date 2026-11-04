@@ -4,6 +4,7 @@ export type MediaUploadSessionStatus =
   | 'CREATED'
   | 'UPLOADING'
   | 'UPLOADED'
+  | 'COMPLETING'
   | 'COMPLETED'
   | 'EXPIRED'
   | 'FAILED'
@@ -20,11 +21,16 @@ export type MediaUploadTaskStatus =
   | 'canceled'
   | 'failed'
 
+/** 上传拿来做什么：作品素材，或公开展示 / 只给自己看的站内小图（按「站内小图」规则收） */
+export type MediaUploadPurpose = 'WORK' | 'PUBLIC_IMAGE' | 'PRIVATE_IMAGE'
+
 export interface CreateMediaUploadSessionInput {
   mediaKind: string
   originalFilename: string
   mimeType: string
   byteSize: number
+  /** 不传就是作品素材 */
+  purpose?: MediaUploadPurpose
 }
 
 export interface UploadSession {

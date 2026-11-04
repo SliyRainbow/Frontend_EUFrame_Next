@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useFloatingPanel } from '../composables/ui/useFloatingPanel'
 
 export interface UMdMenuItem {
   key: string
@@ -34,14 +35,12 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 const activeIndex = ref(-1)
-const verticalPlacement = ref<'top' | 'bottom'>('bottom')
-const horizontalPlacement = ref<'left' | 'right'>('left')
-const maxMenuHeight = ref(320)
+// 菜单 Teleport 到 body、贴着触发按钮 fixed 定位：卡片、工具栏这类 overflow 容器里就地展开会被裁掉
+const floating = useFloatingPanel(() => triggerRef.value, menuRef, () => open.value, { gap: 8, maxHeight: 320 })
 
 const enabledIndexes = computed(() => props.items
   .map((item, index) => item.disabled ? -1 : index)
   .filter(index => index >= 0))
-const menuStyle = computed(() => ({ maxHeight: `${maxMenuHeight.value}px` }))
 
 function itemElement(index: number): HTMLElement | null {
   return menuRef.value?.querySelector<HTMLElement>(`[data-menu-index="${index}"]`) ?? null
@@ -67,30 +66,10 @@ function moveActive(direction: 1 | -1) {
   focusItem(indexes[next]!)
 }
 
-function updatePlacement() {
-  const trigger = triggerRef.value
-  const menu = menuRef.value
-  if (!trigger || !menu || typeof window === 'undefined') return
-
-  const triggerRect = trigger.getBoundingClientRect()
-  const menuWidth = Math.max(menu.offsetWidth, 200)
-  const viewportWidth = window.innerWidth || document.documentElement.clientWidth
-  const viewportHeight = window.innerHeight || document.documentElement.clientHeight
-  const gap = 8
-  const edge = 8
-  const availableBelow = Math.max(0, viewportHeight - triggerRect.bottom - gap - edge)
-  const availableAbove = Math.max(0, triggerRect.top - gap - edge)
-
-  verticalPlacement.value = availableBelow < 160 && availableAbove > availableBelow ? 'top' : 'bottom'
-  horizontalPlacement.value = triggerRect.left + menuWidth > viewportWidth - edge ? 'right' : 'left'
-  maxMenuHeight.value = Math.max(96, Math.min(320, verticalPlacement.value === 'bottom' ? availableBelow : availableAbove))
-}
-
 async function openMenu(position: 'first' | 'last' = 'first') {
   if (props.disabled || !enabledIndexes.value.length) return
   open.value = true
   await nextTick()
-  updatePlacement()
   const indexes = enabledIndexes.value
   focusItem(position === 'last' ? indexes[indexes.length - 1]! : indexes[0]!)
 }
@@ -158,23 +137,20 @@ function handleMenuKeydown(event: KeyboardEvent) {
 }
 
 function handleDocumentPointerDown(event: PointerEvent) {
-  if (open.value && !rootRef.value?.contains(event.target as Node)) closeMenu()
+  const target = event.target as Node | null
+  if (target && (rootRef.value?.contains(target) || menuRef.value?.contains(target))) return
+  closeMenu()
 }
 
-function handleViewportChange() {
-  if (open.value) updatePlacement()
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-  window.addEventListener('resize', handleViewportChange)
-  window.addEventListener('scroll', handleViewportChange, true)
+// 只在打开期间监听：信息流里每张卡片都有一个菜单，常驻监听会随卡片数量线性增长
+watch(open, (isOpen) => {
+  if (typeof document === 'undefined') return
+  if (isOpen) document.addEventListener('pointerdown', handleDocumentPointerDown)
+  else document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  window.removeEventListener('resize', handleViewportChange)
-  window.removeEventListener('scroll', handleViewportChange, true)
+  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
 watch(() => props.disabled, disabled => {
@@ -182,7 +158,10 @@ watch(() => props.disabled, disabled => {
 })
 
 watch(() => props.items, () => {
-  if (open.value && !enabledIndexes.value.includes(activeIndex.value)) {
+  if (!open.value) return
+  // 菜单项异步到齐（如先显示「加载中」）会改变高度，重新判断上下方向
+  void nextTick(floating.update)
+  if (!enabledIndexes.value.includes(activeIndex.value)) {
     const first = enabledIndexes.value[0]
     if (first === undefined) closeMenu({ restoreFocus: true })
     else focusItem(first)
@@ -209,40 +188,40 @@ watch(() => props.items, () => {
       <slot name="trigger" :open="open" />
     </button>
 
-    <Transition name="md-menu-pop">
-      <div
-        v-if="open"
-        :id="menuId"
-        ref="menuRef"
-        role="menu"
-        class="md-menu__surface"
-        :class="[
-          `md-menu__surface--${verticalPlacement}`,
-          `md-menu__surface--${horizontalPlacement}`
-        ]"
-        :style="menuStyle"
-        :aria-label="ariaLabel"
-        @keydown="handleMenuKeydown"
-      >
-        <button
-          v-for="(item, index) in items"
-          :key="item.key"
-          type="button"
-          role="menuitem"
-          class="md-menu__item"
-          :class="{ 'md-menu__item--danger': item.danger }"
-          :data-menu-index="index"
-          :tabindex="index === activeIndex ? 0 : -1"
-          :disabled="item.disabled"
-          @focus="activeIndex = index"
-          @pointermove="!item.disabled && (activeIndex = index)"
-          @click="choose(index)"
+    <Teleport to="body">
+      <Transition name="md-menu-pop">
+        <div
+          v-if="open"
+          :id="menuId"
+          ref="menuRef"
+          role="menu"
+          class="md-menu__surface"
+          :data-placement="floating.placement.value"
+          :style="floating.style.value"
+          :aria-label="ariaLabel"
+          @keydown="handleMenuKeydown"
         >
-          <UIcon v-if="item.icon" :name="item.icon" class="md-menu__item-icon" aria-hidden="true" />
-          <span class="md-menu__item-label">{{ item.label }}</span>
-        </button>
-      </div>
-    </Transition>
+          <button
+            v-for="(item, index) in items"
+            :key="item.key"
+            type="button"
+            role="menuitem"
+            class="md-menu__item"
+            :class="{ 'md-menu__item--danger': item.danger }"
+            :data-menu-index="index"
+            :data-testid="`${testId}-item-${item.key}`"
+            :tabindex="index === activeIndex ? 0 : -1"
+            :disabled="item.disabled"
+            @focus="activeIndex = index"
+            @pointermove="!item.disabled && (activeIndex = index)"
+            @click="choose(index)"
+          >
+            <UIcon v-if="item.icon" :name="item.icon" class="md-menu__item-icon" aria-hidden="true" />
+            <span class="md-menu__item-label">{{ item.label }}</span>
+          </button>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -252,29 +231,35 @@ watch(() => props.items, () => {
   display: inline-flex;
 }
 
-.md-menu__trigger {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
+/*
+ * 触发按钮的基础样式放进 components 层：调用方经 triggerClass 给的 Tailwind 工具类在 utilities 层，
+ * 层靠后的才压得过。写成普通（未分层）的 scoped 规则时，未分层样式的优先级高于任何层，
+ * rounded-full、text-*、hover:bg-* 全都不生效——触发按钮一直是 8px 圆角、颜色跟着父元素走。
+ */
+@layer components {
+  .md-menu__trigger {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
 
-.md-menu__trigger:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
-}
+  .md-menu__trigger:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
 
-.md-menu__trigger:disabled {
-  cursor: not-allowed;
-  opacity: 0.38;
+  .md-menu__trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+  }
 }
 
 .md-menu__surface {
-  position: absolute;
   z-index: 90;
   display: grid;
   width: max-content;
@@ -286,11 +271,6 @@ watch(() => props.items, () => {
   color: var(--md-sys-color-on-surface);
   box-shadow: 0 3px 8px rgb(0 0 0 / 20%);
 }
-
-.md-menu__surface--bottom { top: calc(100% + 8px); }
-.md-menu__surface--top { bottom: calc(100% + 8px); }
-.md-menu__surface--left { left: 0; }
-.md-menu__surface--right { right: 0; }
 
 .md-menu__item {
   display: flex;
@@ -327,6 +307,12 @@ watch(() => props.items, () => {
 .md-menu-pop-leave-to {
   opacity: 0;
   transform: translateY(-4px) scale(0.98);
+}
+
+/* 翻到上方时从下往上弹出 */
+.md-menu-pop-enter-from[data-placement='top'],
+.md-menu-pop-leave-to[data-placement='top'] {
+  transform: translateY(4px) scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

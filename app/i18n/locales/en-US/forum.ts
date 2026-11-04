@@ -99,11 +99,6 @@ export default {
       empty: 'No topics yet — write your first one',
       compose: 'New topic'
     },
-    favoritesPage: {
-      title: 'Saved topics',
-      description: 'Forum topics you saved',
-      empty: 'No saved topics yet'
-    },
     badge: {
       pinned: 'Pinned',
       featured: 'Featured',
@@ -144,7 +139,7 @@ export default {
       coverUpload: 'Upload cover',
       coverUploading: 'Uploading…',
       coverRemove: 'Remove',
-      coverHint: 'Optional. JPG/PNG/GIF/WebP up to 5MB',
+      coverHint: 'Optional. {rules}',
       topicLabel: 'Topic',
       topicPlaceholder: 'A post can join at most one topic (optional)',
       tagsLabel: 'Tags',

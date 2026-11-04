@@ -8,15 +8,90 @@
  */
 export default {
   account: {
-    title: '账号设置',
+    // 手机上从子页回到用户中心首页的按钮
+    title: '用户中心',
     greeting: '管理你的资料、安全和成长',
     greetingNamed: '你好，{name}',
     menu: {
-      profile: '资料设置',
-      security: '账号安全',
-      growth: '我的等级',
       wallet: '我的资产',
-      favorites: '帖子收藏'
+      growth: '我的等级',
+      contentPass: '内容通行证',
+      appearance: '个性装扮',
+      orders: '订单与售后',
+      browsing: '浏览与推荐',
+      settings: '账号设置',
+      merchant: '商户入驻'
+    },
+    // 并成一项的几页在主区顶上的标签
+    tabs: {
+      decorations: '我的装扮',
+      theme: '主题',
+      decorationShop: '装扮商城',
+      orders: '我的订单',
+      afterSales: '退款售后',
+      history: '浏览历史',
+      recommendation: '推荐设置',
+      profile: '个人资料',
+      security: '账号安全',
+      addresses: '收货地址'
+    },
+    merchant: {
+      title: '商户入驻',
+      description: '提交店铺信息，通过人工审核后即可开店经营。',
+      shopName: '店铺名称',
+      intendedProducts: '希望销售的商品',
+      formHint: '请尽量具体描述经营品类，有助于加快审核。审核结果会显示在本页。',
+      submit: '提交申请',
+      submitting: '提交中…',
+      withdraw: '撤回申请',
+      withdrawing: '撤回中…',
+      reviewNote: '审核说明：{note}',
+      enterWorkspace: '进入商户中心',
+      workspaceHint: '上架商品、处理订单与发货都在商户中心完成。',
+      status: {
+        pending: '审核中',
+        pendingHint: '我们会尽快处理，期间你可以撤回申请。',
+        approved: '已通过',
+        approvedHint: '店铺已开通，可前往商户后台上架商品。',
+        rejected: '未通过',
+        rejectedHint: '按审核说明调整后可以重新提交。',
+        withdrawn: '已撤回',
+        withdrawnHint: '你撤回了这次申请，随时可以重新提交。'
+      }
+    },
+    history: {
+      title: '浏览历史',
+      description: '在作品详情页看了 5 秒以上的作品会记在这里。只有你自己能看到，保留 180 天。',
+      clear: '清空历史',
+      clearTitle: '清空浏览历史',
+      clearHint: '清空后无法恢复，之后的推荐也不再参考这些记录。',
+      cleared: '已清空 {count} 条浏览记录',
+      remove: '删除这条记录',
+      empty: '还没有浏览记录，去看看感兴趣的作品吧。',
+      loadFailed: '浏览历史加载失败',
+      retry: '重试'
+    },
+    addresses: {
+      title: '收货地址',
+      description: '保存常用的收货信息，下单时直接选用。已下单的订单不受此处修改影响。',
+      create: '新增地址',
+      createTitle: '新增收货地址',
+      editTitle: '编辑收货地址',
+      edit: '编辑',
+      delete: '删除',
+      deleteTitle: '删除收货地址',
+      deleteHint: '删除后不影响已经下过的订单——订单里存的是下单当时的收货信息。',
+      empty: '还没有收货地址，添加一个就能下单了。',
+      default: '默认',
+      setDefault: '设为默认',
+      setAsDefault: '设为默认地址',
+      receiverName: '收货人',
+      receiverPhone: '联系电话',
+      province: '省/直辖市',
+      city: '城市',
+      district: '区/县（选填）',
+      detail: '详细地址',
+      postalCode: '邮政编码'
     },
     hero: {
       uidLabel: 'UID: {uid}',
@@ -26,18 +101,14 @@ export default {
       changeBanner: '更换封面'
     },
     stats: {
-      // AccountStatsCard 用：6 个最常看的指标
-      video: '视频',
-      gallery: '图集',
-      music: '音乐',
+      // AccountStatsCard 用的五项。作品不按分区拆（视频/图集/音乐各一格对多数用户
+      // 就是几个 0），分区细分留给创作者中心。
+      articles: '文章',
       posts: '动态',
+      // 三种收藏的总和：作品 + 帖子 + 商品
+      favorites: '收藏',
       likes: '获赞',
-      followers: '粉丝',
-      // 以下 key 暂时保留供未来扩展：商品/话题/收藏/评论/资源总数
-      resources: '作品',
-      products: '商品',
-      comments: '评论',
-      favorites: '收藏'
+      followers: '粉丝'
     },
     profile: {
       unsetNickname: '未设置昵称',
@@ -103,7 +174,9 @@ export default {
         email: {
           label: '邮箱',
           empty: '您还没有绑定邮箱',
-          action: '更换邮箱'
+          action: '更换邮箱',
+          bind: '绑定邮箱',
+          unavailable: '站点还没有配置邮件服务，暂时不能更换邮箱'
         },
         phone: {
           label: '手机',
@@ -131,16 +204,27 @@ export default {
         title: '修改密码',
         subtitle: '出于账号安全考虑，请定期更换密码',
         old: '当前密码',
-        new: '新密码（至少 6 位）',
+        new: '新密码（8–64 位，含字母和数字）',
         confirm: '确认新密码',
         submit: '更新密码',
         cancel: '取消'
       },
       passwordSuccess: '密码已更新',
+      emailDialog: {
+        title: '更换邮箱',
+        bindTitle: '绑定邮箱',
+        hint: '验证码会发到新邮箱。邮箱可以用来找回密码，所以更换时要输入当前密码。',
+        newEmail: '新邮箱',
+        currentPassword: '当前密码',
+        passwordRequired: '请输入当前密码',
+        cancel: '取消',
+        confirm: '确认更换',
+        saving: '提交中...',
+        changed: '邮箱已更换'
+      },
       comingSoon: '即将开放',
       comingSoonHint: '该功能正在开发中，敬请期待。',
       errors: {
-        tooShort: '密码至少 6 位',
         mismatch: '两次输入的密码不一致',
         changeFailed: '密码修改失败，请检查当前密码是否正确'
       }
@@ -188,6 +272,26 @@ export default {
       },
       pointsHint: '做任务赚积分',
       comingSoon: '功能即将开放',
+      recharge: {
+        title: '充值余额',
+        amount: '充值金额（元）',
+        amountHint: '0.01 起，最多两位小数',
+        confirm: '去支付',
+        success: '充值成功，余额已更新',
+        received: '充值成功',
+        receivedAmount: '¥{amount} 已到账',
+        receiptHint: '款项已存入账户余额，可用于商城购物。',
+        receivedAt: '到账时间',
+        viewHistory: '查看余额明细',
+        refreshBalance: '刷新余额与明细',
+        updatingBalance: '正在更新余额与明细…',
+        balanceRefreshFailed: '充值已到账，余额或明细暂未刷新。请刷新查看，无需再次付款。',
+        pending: '充值尚未确认到账。若已付款，请刷新状态，请勿重复付款。',
+        syncFailed: '暂时无法确认充值结果，请刷新状态重试，请勿重复付款。',
+        refresh: '刷新充值状态',
+        refreshing: '正在确认…',
+        failed: '充值未完成'
+      },
       tabs: {
         balance: '余额记录',
         points: '积分记录'
@@ -206,6 +310,11 @@ export default {
   userHome: {
     loadFailed: '加载用户信息失败，请稍后重试',
     unsetBio: '这位用户还没有写个性签名',
+    // 没有公开主页的两种账号：简介处显示这句说明
+    restricted: {
+      banned: '该用户已被封禁，主页与发布的内容已屏蔽',
+      system: '系统账号：用来保存老站游客的评论，没有个人主页'
+    },
     joinedAt: '{date} 加入',
     uid: 'UID',
     unknownLocation: '未知',
@@ -231,6 +340,12 @@ export default {
       // 兼容旧键 resources（其它地方还用着）
       resources: '作品',
       placeholder: '内容区即将上线'
+    },
+    // 收藏 tab 的分组，仅自己可见
+    favoriteKinds: {
+      articles: '作品',
+      topics: '帖子',
+      products: '商品'
     },
     commentOn: '评论于',
     loadMore: '加载更多'

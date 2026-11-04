@@ -16,19 +16,32 @@ function feedItem(id: number) {
   }
 }
 
+/**
+ * 「换一换」的货架：由服务端在热度前列里按种子加权抽样，而不是取第一页在浏览器里洗牌——
+ * 那样换来换去还是同一批。每次一个新种子。
+ */
 describe('content discovery', () => {
-  it('uses the canonical feed endpoint', async () => {
-    const fetcher = vi.fn(async () => ({
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('asks the trending feed for a fresh seeded sample each time', async () => {
+    const fetcher = vi.fn(async (_path: string, _options: { query: Record<string, unknown> }) => ({
       code: 200,
       message: 'ok',
       data: { items: [feedItem(1)], nextCursor: null, hasMore: false, size: 1 }
     }))
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.25).mockReturnValueOnce(0.75)
+
     const items = await fetchDiscoveryContent({ type: 'music', size: 12, apiBase: 'https://api.example' }, fetcher)
+    await fetchDiscoveryContent({ type: 'music', size: 12, apiBase: 'https://api.example' }, fetcher)
+
     expect(items[0]?.title).toBe('Track 1')
-    expect(fetcher).toHaveBeenCalledWith('/api/content/feed', {
+    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/content/feed', {
       baseURL: 'https://api.example',
-      query: { type: 'music', sort: 'popular', size: 12 }
+      query: { type: 'music', sort: 'trending', size: 12, seed: expect.any(Number) }
     })
+    const seeds = fetcher.mock.calls.map(call => call[1].query.seed as number)
+    expect(seeds[0]).not.toBe(seeds[1])
+    expect(seeds.every(seed => Number.isSafeInteger(seed) && seed > 0)).toBe(true)
   })
 
   it('propagates canonical feed failures', async () => {

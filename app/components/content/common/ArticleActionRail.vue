@@ -5,16 +5,7 @@
  * 适用于视频详情、图集详情、文学详情、音乐详情等所有资源类详情页——
  * 字段都来自后端 ContentArticleDetail 的 actions 数组，行为通过 emit 抛给页面。
  *
- * 视觉反馈（核心需求，参考 B 站操作栏）：
- *   - 未激活：图标 outline + 灰色，数字 slate-500
- *   - 已激活：图标蓝色填充感（外圈淡蓝 bg-blue-50 + 图标/数字 blue-500），用户瞬间感知"成功了"
- *   - 点击瞬间：图标 scale 弹一下（200ms），强化触感反馈
- *
- * 与原 VideoActionRail 的区别：
- *   - 名字脱掉 "Video" 前缀，实际职责本来就是通用 actions 列表
- *   - 视觉反馈强化：激活态从"只变文字色"升级为"图标圈背景色 + 数字主色"
- *   - 可选 active 状态从硬编码 (liked/collected) 改为基于 key 的 props.activeKeys 集合
- *     这样未来加新动作（投币、分享）的激活态也能复用
+ * 颜色使用主题语义角色；激活动作切换填充图标与底色，点击时短暂缩放。
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -104,24 +95,15 @@ function voteActive(action: ArticleActionView): boolean {
 }
 
 /**
- * 圆形按钮的样式。抽成函数是因为投票组要渲染两颗同款按钮（正向 + 反向），
- * 内联在模板里就得把这一长串复制一遍。
+ * 普通动作和投票使用相同的按钮尺寸；颜色由组件语义样式统一处理。
  */
 function buttonClass(key: string) {
   return [
-    'group inline-flex items-center justify-center transition',
+    'article-action-button group inline-flex items-center justify-center transition',
     isDisabled(key) ? 'cursor-not-allowed opacity-60' : '',
     key === 'download'
-      ? 'order-last h-12 shrink-0 gap-2 rounded-full bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-500 dark:bg-blue-500 lg:order-none lg:size-14 lg:gap-0 lg:border lg:border-slate-100 lg:bg-white lg:p-0 lg:text-slate-500 lg:hover:border-blue-100 lg:hover:bg-white lg:hover:text-blue-600 dark:lg:border-slate-800 dark:lg:bg-slate-900 dark:lg:text-slate-400 dark:lg:hover:bg-slate-900 dark:lg:hover:text-blue-400'
-      : 'h-12 min-w-12 flex-col gap-1 rounded-2xl px-1 text-xs font-medium transition-colors lg:size-14 lg:min-w-0 lg:gap-0 lg:rounded-full lg:border lg:p-0',
-    // 激活状态：图标圈背景变浅蓝 + 文字/数字变蓝
-    key !== 'download' && isActive(key)
-      ? 'text-blue-600 dark:text-blue-400 lg:border-blue-100 lg:bg-blue-50 dark:lg:border-blue-900/50 dark:lg:bg-blue-950/40'
-      : '',
-    // 未激活默认灰，hover 变蓝
-    key !== 'download' && !isActive(key)
-      ? 'text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 lg:border-slate-100 lg:bg-white lg:text-slate-500 lg:hover:border-blue-100 dark:lg:border-slate-800 dark:lg:bg-slate-900 dark:lg:text-slate-400'
-      : ''
+      ? 'order-last h-12 shrink-0 gap-2 rounded-full px-5 text-sm font-semibold max-[440px]:w-11 max-[440px]:gap-0 max-[440px]:px-0 lg:order-none lg:size-14 lg:gap-0 lg:p-0'
+      : 'h-12 min-w-11 flex-1 flex-col gap-1 rounded-2xl px-1 text-xs font-medium lg:size-14 lg:min-w-0 lg:flex-none lg:gap-0 lg:rounded-full lg:p-0'
   ]
 }
 
@@ -291,7 +273,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-testid="article-action-rail" class="fixed inset-x-4 bottom-14 z-30 flex items-center justify-around gap-2 rounded-[1.75rem] border border-white/70 bg-white/80 px-3 py-2 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/80 lg:sticky lg:inset-auto lg:top-28 lg:z-auto lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:translate-x-3 dark:lg:bg-transparent">
+  <div data-testid="article-action-rail" class="article-action-rail fixed inset-x-3 bottom-14 z-30 flex items-center justify-around gap-1 rounded-[1.75rem] border px-2 py-2 backdrop-blur-xl max-[380px]:gap-0.5 max-[380px]:px-1.5 sm:inset-x-4 lg:sticky lg:inset-auto lg:top-28 lg:z-auto lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:rounded-none lg:border-0 lg:p-0 lg:backdrop-blur-none lg:translate-x-3">
     <!-- 每个动作在 PC 端是 [圆形按钮 + 计数文字] 的纵向组合；移动端用 display:contents
          让 wrapper 透明，button 直接作为父级 flex item，保持原有移动端行间布局不变。
          断点选 lg(1024px)：与 AppShell 的左侧导航显示断点对齐——左侧导航出现时，
@@ -386,7 +368,8 @@ onBeforeUnmount(() => {
           class="block h-3 w-6 animate-pulse rounded bg-slate-200 dark:bg-slate-700 lg:hidden"
           aria-hidden="true"
         />
-        <span v-else class="leading-none lg:hidden">{{ action.count ?? actionLabel(action) }}</span>
+        <!-- 六个动作时带字的下载胶囊要 436px 才放得下：更窄的手机只留图标（按钮上有 aria-label），免得被屏幕切掉 -->
+        <span v-else class="leading-none lg:hidden" :class="{ 'max-[440px]:hidden': action.key === 'download' }">{{ action.count ?? actionLabel(action) }}</span>
       </button>
       <!-- PC 端单独的 count 标签，挂在圆形按钮下方。仅当 action 有 count 或 loading 中
            的计数动作（骨架）时显示；下载、分享这类纯交互动作即便 loading 也不渲染。
@@ -425,6 +408,31 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.article-action-rail {
+  border-color: var(--md-sys-color-outline-variant);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container) 96%, transparent);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.article-action-button {
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.article-action-button:hover { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
+.article-action-button[data-active="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.article-action-button[data-action-key="download"] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.article-action-button[data-action-key="download"]:hover { background: color-mix(in srgb, var(--md-sys-color-on-primary-container) 8%, var(--md-sys-color-primary-container)); }
+.article-action-button:disabled { opacity: 0.48; cursor: not-allowed; }
+.article-action-button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+@media (min-width: 1024px) {
+  .article-action-rail { background: transparent; }
+  .article-action-button { background: var(--md-sys-color-surface-container-low); }
+}
 .article-action-falling-icon {
   position: fixed;
   top: 0;

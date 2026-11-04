@@ -20,7 +20,9 @@ const work: CreatorWorkItem = {
   views: 12,
   likes: 3,
   comments: 2,
-  favorites: 1
+  favorites: 1,
+  version: 4,
+  revisionStatus: null
 }
 
 const dashboard: CreatorDashboard = {

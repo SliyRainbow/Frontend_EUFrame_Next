@@ -30,7 +30,7 @@ export async function submitReport(
 ): Promise<boolean> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<boolean>('/api/moderation/reports', buildOptions({
+    () => fetcher<boolean>('/api/moderation/reports', buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: {
@@ -40,6 +40,6 @@ export async function submitReport(
         detail: payload.detail?.trim() || undefined
       }
     })),
-    '举报提交失败'
+    'api.moderation.submitReport'
   )
 }

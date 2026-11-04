@@ -7,7 +7,15 @@ import account from './en-US/account'
 import content from './en-US/content'
 import forum from './en-US/forum'
 import seo from './en-US/seo'
+import merchant from './en-US/merchant'
 import admin from './en-US/admin'
+import api from './en-US/api'
+import storage from './en-US/storage'
+import recommendation from './en-US/recommendation'
+import decoration from './en-US/decoration'
+import systemShop from './en-US/system-shop'
+import contentPass from './en-US/content-pass'
+import theme from './en-US/theme'
 
 export default {
   ...core,
@@ -16,5 +24,13 @@ export default {
   ...content,
   ...forum,
   ...seo,
-  ...admin
+  ...merchant,
+  ...admin,
+  ...api,
+  ...storage,
+  ...recommendation,
+  ...decoration,
+  ...systemShop,
+  ...contentPass,
+  ...theme
 }

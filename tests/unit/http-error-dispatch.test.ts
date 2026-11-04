@@ -5,12 +5,13 @@
  * 真正的"哪个 code 弹什么 toast"逻辑。把 plugin 拆出来后，这里不再需要桩
  * defineNuxtPlugin 或 import 整个 Nuxt runtime。
  *
- * 覆盖：401 已登录 / 401 未登录 / 401 silent / 403 / 429（带与不带后端文案）
+ * 覆盖：401 已登录 / 401 未登录 / 401 silent / 40101 / 40102 与会话结束的一次提示 / 403 / 429（带与不带后端文案）
  * / 0（网络）/ 5xx / 其他业务码 / silent 跳过。
  */
 import { ref } from 'vue'
 import { ApiError } from '../../app/services/http'
 import {
+  announceSessionEnded,
   dispatchHttpError,
   type ErrorDispatchDeps,
   type FeedbackLike
@@ -84,6 +85,41 @@ describe('dispatchHttpError', () => {
     const { deps, calls } = makeDeps(false)
     dispatchHttpError(err(401, '', (e) => { e.silent = true }), deps)
     expect(calls).toEqual([])
+  })
+
+  it('40102: leaves the ended session to the refresh coordinator, which already cleaned up and said so', () => {
+    for (const authed of [true, false]) {
+      const { deps, calls, logout, goToAuthPage } = makeDeps(authed)
+      dispatchHttpError(err(40102, '登录状态已失效，请重新登录'), deps)
+      // 本地还登录着只可能是刷新途中换了人：不能替新会话登出
+      expect(logout).not.toHaveBeenCalled()
+      expect(goToAuthPage).not.toHaveBeenCalled()
+      expect(calls).toEqual([])
+    }
+  })
+
+  it('40101 while still signed in: the session did not end, so say it expired', () => {
+    const { deps, calls } = makeDeps(true)
+    dispatchHttpError(err(40101, '登录状态已过期'), deps)
+    expect(calls).toEqual([
+      { variant: 'warning', input: { title: 'i18n:feedback.loginExpired' } }
+    ])
+  })
+
+  it('40101 after the coordinator ended the session: never says "please log in"', () => {
+    const { deps, calls } = makeDeps(false)
+    dispatchHttpError(err(40101, '登录状态已过期'), deps)
+    expect(calls).toEqual([])
+  })
+
+  it('announces an ended session once: clears it and says it expired', () => {
+    const { deps, calls, logout, goToAuthPage } = makeDeps(true)
+    announceSessionEnded(deps)
+    expect(logout).toHaveBeenCalledTimes(1)
+    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(calls).toEqual([
+      { variant: 'warning', input: { title: 'i18n:feedback.loginExpired' } }
+    ])
   })
 
   it('403: error toast with forbidden copy', () => {

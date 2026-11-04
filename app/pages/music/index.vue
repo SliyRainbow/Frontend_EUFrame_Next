@@ -26,15 +26,15 @@ function categoryFromQuery(value: unknown): string | undefined {
 const activeCategory = computed(() => (typeof route.query.category === 'string' ? route.query.category : ''))
 const { name: categoryName, description: categoryDescription, section } = useContentCategory('MUSIC', activeCategory)
 
-const popular = useContentFeed({ type: 'music', sort: 'popular', size: 12, apiBase: config.public.apiBase, cacheKey: 'music-discovery:popular' })
+const popular = useContentFeed({ type: 'music', sort: 'trending', size: 12, apiBase: config.public.apiBase, cacheKey: 'music-discovery:popular' })
 // latest 随 ?category 过滤：无分类时作「最新」货架，有分类时作纵向筛选列表（子分类导航在全局侧栏）。
 const latestOptions = reactive({ type: 'music' as const, sort: 'latest' as const, size: 12, apiBase: config.public.apiBase, cacheKey: 'music-discovery:latest', category: categoryFromQuery(route.query.category) })
 const latest = useContentFeed(latestOptions)
-// 分类态「本分类热门」货架：独立数据槽（sort=popular + 同一 category），
+// 分类态「本分类热门」货架：独立数据槽（sort=trending + 同一 category），
 // immediate=false——非分类态不请求，进入/直达分类页时才补拉。
 const categoryPopularOptions = reactive({
   type: 'music' as const,
-  sort: 'popular' as const,
+  sort: 'trending' as const,
   size: 12,
   apiBase: config.public.apiBase,
   cacheKey: 'music-feed:category-popular',
@@ -138,7 +138,9 @@ useSeo({
           silent-loading
           :has-more="latest.hasMore.value"
           :loading-more="latest.loadingMore.value"
+          :auto-load="!latest.autoLoadExhausted.value"
           @load-more="latest.loadMore"
+          @continue="latest.continueAutoLoad"
         />
       </section>
     </div>

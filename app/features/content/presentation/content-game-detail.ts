@@ -1,11 +1,12 @@
-import type { ContentArticleDetail, MediaSource } from '../model/content-article'
-import type { GameDetailDTO, GamePackageView } from '../model/game-detail'
+import type { ContentArticleDetail } from '../model/content-article'
+import type { GameDetailDTO, GamePackageView, GameReleaseView } from '../model/game-detail'
+import { inferGameArchitecture, inferGamePlatform, readablePackageName } from '../model/game'
 import { buildContentActions, formatContentCount, formatContentDate, mapContentAuthor } from './content-detail-presentation'
 import { buildDownloadManifest } from './content-download-manifest'
+import { stripLegacyHiddenContentMarkers } from './legacy-shortcodes'
 
 const LEGACY_DOWNLOAD_HEADING = /^(?:下载|游戏下载|资源下载|download)$/i
 const HEADING_PATTERN = /<h([1-3])\b[^>]*>[\s\S]*?<\/h\1>/gi
-const LEGACY_HIDDEN_CONTENT = /\[\/?hidecontent(?:\s+[^\]]*)?\]/gi
 
 /**
  * Older imports embedded a second download table and WordPress shortcodes in bodyHtml.
@@ -13,7 +14,7 @@ const LEGACY_HIDDEN_CONTENT = /\[\/?hidecontent(?:\s+[^\]]*)?\]/gi
  * removing only the obsolete download section and shortcode markers.
  */
 export function normalizeLegacyGameBody(html: string, hasPackages: boolean): string {
-  let normalized = html.replace(LEGACY_HIDDEN_CONTENT, '')
+  let normalized = stripLegacyHiddenContentMarkers(html)
   if (!hasPackages) return normalized
 
   const headings = [...normalized.matchAll(HEADING_PATTERN)]
@@ -30,62 +31,51 @@ export function normalizeLegacyGameBody(html: string, hasPackages: boolean): str
   return normalized.replace(/<p\b[^>]*>\s*<\/p>/gi, '').trim()
 }
 
-function fileName(source: MediaSource): string {
-  try {
-    const pathname = new URL(source.url, 'https://local.invalid').pathname
-    return decodeURIComponent(pathname.split('/').filter(Boolean).at(-1) ?? '')
-  } catch {
-    return ''
-  }
-}
 
-function inferPlatform(platform: string, source: MediaSource): string {
-  const declared = platform.trim().toUpperCase()
-  if (declared && declared !== 'OTHER') return declared
-  const hint = `${source.url} ${fileName(source)}`.toLowerCase()
-  if (/android|\.apk(?:$|[?#])/.test(hint)) return 'ANDROID'
-  if (/ios|iphone|ipad|\.ipa(?:$|[?#])/.test(hint)) return 'IOS'
-  if (/linux|appimage|\.deb(?:$|[?#])/.test(hint)) return 'LINUX'
-  if (/mac|macos|osx|\.dmg(?:$|[?#])/.test(hint)) return 'MACOS'
-  if (/win(?:32|64|arm)?|windows|\.exe(?:$|[?#])/.test(hint)) return 'WINDOWS'
-  return declared || 'OTHER'
-}
+type GameReleaseContent = Extract<ContentArticleDetail['content'], { kind: 'GAME' }>['releases'][number]
 
-function inferArchitecture(architecture: string, source: MediaSource): string {
-  const declared = architecture.trim().toUpperCase()
-  if (declared && declared !== 'ANY') return declared
-  const hint = `${source.url} ${fileName(source)}`.toLowerCase()
-  if (/winarm64|arm64|aarch64/.test(hint)) return 'ARM64'
-  if (/winarm|\barm\b/.test(hint)) return 'ARM'
-  if (/win64|x86[_-]?64|amd64/.test(hint)) return 'X64'
-  if (/win32|x86[_-]?32|i[3-6]86/.test(hint)) return 'X86'
-  return declared || 'ANY'
-}
-
-function mapPackage(item: Extract<ContentArticleDetail['content'], { kind: 'GAME' }>['packages'][number]): GamePackageView {
+/**
+ * 作者选过的平台与架构原样用；老数据记作「其他 / 不区分」时才按文件名推断。
+ * 只看文件名不看地址：存储域名（如 *.windows.net）会让推断出错。
+ */
+function mapPackage(item: GameReleaseContent['packages'][number]): GamePackageView {
   return {
     id: item.id,
-    platform: inferPlatform(item.platform, item.source),
-    architecture: inferArchitecture(item.architecture, item.source),
-    versionName: item.versionName.trim(),
+    assetId: item.source.id,
+    label: item.label.trim(),
+    platform: item.platform !== 'OTHER' ? item.platform : inferGamePlatform(item.fileName),
+    architecture: item.architecture !== 'ANY' ? item.architecture : inferGameArchitecture(item.fileName),
     url: item.source.url,
     mimeType: item.source.mimeType,
     byteSize: Math.max(0, item.source.byteSize),
-    fileName: fileName(item.source)
+    fileName: readablePackageName(item.fileName)
+  }
+}
+
+function mapRelease(release: GameReleaseContent): GameReleaseView {
+  return {
+    id: release.id,
+    versionName: release.versionName.trim(),
+    releaseDate: formatContentDate(release.releaseDate),
+    notes: release.notes.trim(),
+    packages: release.packages.map(mapPackage),
+    links: release.links.map(link => ({ id: link.id, label: link.label, platform: link.platform, host: link.host }))
   }
 }
 
 export function mapContentArticleToGameDetail(article: ContentArticleDetail): GameDetailDTO {
   if (article.type !== 'GAME' || article.content.kind !== 'GAME') throw new Error('内容不是游戏资源')
-  const packages = article.content.packages.map(mapPackage)
+  // 没有任何资源的版本不展示：读者只关心能下载什么
+  const releases = article.content.releases.map(mapRelease).filter(release => release.packages.length || release.links.length)
   const downloadGroups = buildDownloadManifest(article)
   return {
-    id: article.id, type: 'GAME', title: article.title, summary: article.summary, bodyHtml: normalizeLegacyGameBody(article.bodyHtml, packages.length > 0),
-    publishedAt: formatContentDate(article.publishedAt), updatedAt: formatContentDate(article.updatedAt),
+    id: article.id, type: 'GAME', title: article.title, summary: article.summary, bodyHtml: normalizeLegacyGameBody(article.bodyHtml, releases.length > 0),
+    publishedAt: formatContentDate(article.publishedAt),
     views: formatContentCount(article.stats.views), likes: formatContentCount(article.stats.likes),
     commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags],
-    coverUrl: article.cover?.url ?? '', developer: article.content.developer, engine: article.content.engine,
-    releaseDate: formatContentDate(article.content.releaseDate), packages, author: mapContentAuthor(article),
-    actions: buildContentActions(article, downloadGroups.length > 0), comments: [], downloadGroups
+    coverUrl: article.cover?.url ?? '', coverWidth: article.cover?.width ?? null, coverHeight: article.cover?.height ?? null,
+    developer: article.content.developer, engine: article.content.engine,
+    releaseDate: formatContentDate(article.content.releaseDate), releases, author: mapContentAuthor(article),
+    actions: buildContentActions(article, downloadGroups.length > 0), comments: [], recommendations: [], downloadGroups
   }
 }

@@ -29,6 +29,7 @@ describe('navigationGroups', () => {
       'games'
     ])
     expect(navigationGroups[1]?.key).toBe('community')
+    // 装扮商城在用户中心里，不进侧栏
     expect(navigationGroups[1]?.items.map((item) => item.key)).toEqual([
       'discussions',
       'market'
@@ -114,7 +115,7 @@ describe('layout locale contents', () => {
       'footer.contact',
       'home.heroTitle',
       'home.heroSubtitle',
-      'home.hot',
+      'home.recommended',
       'home.latest'
     ]
 

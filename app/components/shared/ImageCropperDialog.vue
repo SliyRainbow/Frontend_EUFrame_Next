@@ -8,7 +8,7 @@
  * - 自动撤销 ObjectURL，避免内存泄漏
  * - 通过 v-model:open 双向控制可见性
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { Cropper } from 'vue-advanced-cropper'
 import 'vue-advanced-cropper/dist/style.css'
 import { useI18n } from '#imports'
@@ -45,6 +45,9 @@ const objectUrl = ref<string | null>(null)
 const submitting = ref(false)
 
 const dialogTitle = computed(() => props.title || t('common.cropper.title'))
+onScopeDispose(() => {
+  if (objectUrl.value) URL.revokeObjectURL(objectUrl.value)
+})
 
 watch(
   () => props.file,
@@ -76,7 +79,7 @@ async function confirm() {
   if (!cropper || submitting.value) return
   submitting.value = true
   try {
-    const result = (cropper as unknown as { getResult: () => { canvas?: HTMLCanvasElement } }).getResult()
+    const result = cropper.getResult()
     if (!result.canvas) return
     const canvas = downscale(result.canvas, props.maxOutputSize)
     const blob = await canvasToBlob(canvas, props.outputMime, props.outputQuality)
@@ -116,7 +119,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
     <div
       v-if="open"
       data-testid="cropper-dialog"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
+      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
       @click.self="close"
     >
       <section

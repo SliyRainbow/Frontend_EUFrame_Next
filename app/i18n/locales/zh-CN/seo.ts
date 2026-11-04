@@ -68,6 +68,7 @@ export default {
     },
     market: {
       title: '周边商城',
+      searchTitle: '“{keyword}” 的商品搜索结果',
       description: '把小马利亚带回家。这里精选来自官方与同人创作者的周边好物——徽章、模型、画册、衣物与限定联名。让你对小马的爱从屏幕延伸到日常。'
     },
     user: {

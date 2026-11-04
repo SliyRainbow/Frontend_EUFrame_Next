@@ -1,0 +1,291 @@
+/**
+ * 售后裁定台。
+ *
+ * 钉住：默认看待平台裁定的、换栏从第一页查并写进地址栏；地址栏带 id 直接打开那张售后；
+ * 详情里看得到订单链接、买家的申请原因、店主的拒绝理由（取自时间线）、退货与退款记录；
+ * 只有待裁定的给「支持买家 / 驳回」，驳回必须写理由；只有之前每一笔都没退成才给「重新发起退款」，
+ * 有一笔结果不明的指去退款核对台、不给重退；动作都先换成一步确认，成功后重拉列表与详情。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import AfterSalesPage from '../../app/pages/admin/commerce/after-sales.vue'
+import type { AfterSale, AfterSaleDetail, Refund } from '../../app/features/commerce/model/after-sale'
+
+const api = vi.hoisted(() => ({
+  fetchAdminAfterSales: vi.fn(),
+  fetchAdminAfterSale: vi.fn(),
+  upholdAfterSale: vi.fn(),
+  denyAfterSale: vi.fn(),
+  retryAfterSaleRefund: vi.fn()
+}))
+vi.mock('../../app/features/commerce/api/after-sale-admin', () => api)
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+// Teleport 打桩后弹层内容渲染在 wrapper 内，才能用 data-testid 查询
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    Teleport: true
+  }
+}
+
+function afterSale(overrides: Partial<AfterSale> = {}): AfterSale {
+  return {
+    id: '501',
+    orderId: '42',
+    orderNo: 'EU20260922001',
+    buyerUserId: '21',
+    merchantId: '11',
+    merchantName: '夜流的小铺',
+    type: 'REFUND_ONLY',
+    status: 'ESCALATED',
+    reason: '一周了还没发货',
+    resolutionNote: '已经发货了，单号见订单',
+    dueAt: null,
+    returnReceiverName: null,
+    returnReceiverPhone: null,
+    returnReceiverAddress: null,
+    returnCarrier: null,
+    returnTrackingNo: null,
+    returnShippedAt: null,
+    paymentMethod: 'CASH',
+    refundAmount: '39.9',
+    refundPoints: 0,
+    createdAt: '2026-09-28T08:00:00Z',
+    closedAt: null,
+    ...overrides
+  }
+}
+
+function refund(overrides: Partial<Refund> = {}): Refund {
+  return {
+    id: '9001',
+    refundNo: 'RF20260930080000abcd1234',
+    orderId: '42',
+    orderNo: 'EU20260922001',
+    afterSaleId: '501',
+    payNo: 'PAY20260922001',
+    channelTradeNo: '2026092222001412345678',
+    method: 'CASH',
+    amount: '39.9',
+    points: null,
+    status: 'FAILED',
+    failureReason: '支付通道未配置',
+    createdAt: '2026-09-30T08:00:00Z',
+    finishedAt: '2026-09-30T08:00:01Z',
+    ...overrides
+  }
+}
+
+function detailOf(sale: AfterSale, refunds: Refund[] = []): AfterSaleDetail {
+  return {
+    afterSale: sale,
+    timeline: [
+      { from: null, to: 'REQUESTED', actor: 'BUYER', actorId: '7', note: '一周了还没发货', refundProgress: null, createdAt: '2026-09-28T08:00:00Z' },
+      { from: 'REQUESTED', to: 'REJECTED', actor: 'MERCHANT', actorId: '3', note: '已经发货了，单号见订单', refundProgress: null, createdAt: '2026-09-28T09:00:00Z' },
+      { from: 'REJECTED', to: 'ESCALATED', actor: 'BUYER', actorId: '7', note: null, refundProgress: null, createdAt: '2026-09-28T10:00:00Z' }
+    ],
+    refunds
+  }
+}
+
+function pageOf(content: AfterSale[]) {
+  return { content, totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 20 }
+}
+
+async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
+  const field = wrapper.get(`[data-testid="${testid}"]`)
+  ;(field.element as HTMLInputElement).value = value
+  await field.trigger('input')
+}
+
+async function openFromAddressBar(detail: AfterSaleDetail) {
+  setMockRoute({ path: '/admin/commerce/after-sales', query: { id: detail.afterSale.id } })
+  api.fetchAdminAfterSale.mockResolvedValue(detail)
+  const wrapper = mount(AfterSalesPage, { global })
+  await flushPromises()
+  return wrapper
+}
+
+describe('AdminCommerceAfterSalesPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    for (const mock of Object.values(api)) mock.mockReset()
+    for (const spy of Object.values(feedback)) spy.mockClear()
+    api.fetchAdminAfterSales.mockResolvedValue(pageOf([
+      afterSale(),
+      afterSale({ id: '502', orderId: '43', orderNo: 'EU20260922002', paymentMethod: 'POINTS', refundAmount: null, refundPoints: 300, status: 'REFUNDING' })
+    ]))
+  })
+
+  it('lists the after-sales waiting for the platform by default', async () => {
+    const wrapper = mount(AfterSalesPage, { global })
+    await flushPromises()
+
+    expect(api.fetchAdminAfterSales).toHaveBeenCalledWith({ status: 'ESCALATED', page: 1, size: 20 }, expect.anything())
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.get('a[href="/admin/commerce/orders/42"]').text()).toBe('EU20260922001')
+    expect(rows[0]!.text()).toContain('夜流的小铺')
+    expect(rows[0]!.text()).toContain('仅退款')
+    expect(rows[0]!.text()).toContain('待平台裁定')
+    expect(rows[0]!.text()).toContain('¥39.90')
+    // 积分付的单退积分
+    expect(rows[1]!.text()).toContain('300 积分')
+    expect(wrapper.get('[data-testid="admin-after-sales-view-501"]').text()).toBe('裁定')
+    expect(wrapper.get('[data-testid="admin-after-sales-view-502"]').text()).toBe('详情')
+  })
+
+  it('switches status from the first page and keeps the filter in the address bar', async () => {
+    const wrapper = mount(AfterSalesPage, { global })
+    await flushPromises()
+
+    // md-tabs 只在 change 事件的 target 上给出新下标；第二栏是「全部」
+    const tabs = wrapper.get('[data-testid="admin-after-sales-toolbar"] md-tabs')
+    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
+    await tabs.trigger('change')
+    await flushPromises()
+
+    expect(api.fetchAdminAfterSales).toHaveBeenLastCalledWith({ status: null, page: 1, size: 20 }, expect.anything())
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ status: 'ALL' }) })
+  })
+
+  it('opens an after-sale straight from the address bar with both sides of the dispute', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale()))
+
+    expect(api.fetchAdminAfterSale).toHaveBeenCalledWith('501', expect.anything())
+    const dialog = wrapper.get('[data-testid="admin-after-sale-detail"]')
+    expect(dialog.get('[data-testid="admin-after-sale-order-link"]').attributes('href')).toBe('/admin/commerce/orders/42')
+    expect(dialog.get('[data-testid="admin-after-sale-reason"]').text()).toBe('一周了还没发货')
+    expect(dialog.get('[data-testid="admin-after-sale-rejection"]').text()).toBe('已经发货了，单号见订单')
+    expect(dialog.find('[data-testid="admin-after-sale-escalated-hint"]').exists()).toBe(true)
+    // 时间线标出每一步是谁做的
+    const steps = dialog.findAll('[data-testid="admin-commerce-timeline-event"]')
+    expect(steps).toHaveLength(3)
+    expect(steps[1]!.text()).toContain('待店主答复 → 店主已拒绝')
+    expect(steps[1]!.text()).toContain('店主')
+    expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-after-sale-deny"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
+  })
+
+  it('opens from a row and writes the id into the address bar, removing it again on close', async () => {
+    api.fetchAdminAfterSale.mockResolvedValue(detailOf(afterSale()))
+    const wrapper = mount(AfterSalesPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="admin-after-sales-view-501"]').trigger('click')
+    await flushPromises()
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ id: '501' }) })
+    expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="admin-after-sale-close"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ id: undefined }) })
+    expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(false)
+  })
+
+  it('denies only with a reason written to the buyer, then reloads the list and the detail', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale()))
+    api.denyAfterSale.mockResolvedValue(afterSale({ status: 'CLOSED', resolutionNote: '物流显示已签收' }))
+
+    await wrapper.get('[data-testid="admin-after-sale-deny"]').trigger('click')
+    expect(wrapper.find('[data-testid="admin-after-sale-step-deny"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="admin-after-sale-note"]').attributes('required')).toBeDefined()
+    expect(wrapper.get('[data-testid="admin-after-sale-confirm"]').attributes('disabled')).toBeDefined()
+
+    await typeInto(wrapper, 'admin-after-sale-note', '   ')
+    expect(wrapper.get('[data-testid="admin-after-sale-confirm"]').attributes('disabled')).toBeDefined()
+
+    await typeInto(wrapper, 'admin-after-sale-note', '  物流显示已签收  ')
+    expect(wrapper.get('[data-testid="admin-after-sale-confirm"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="admin-after-sale-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(api.denyAfterSale).toHaveBeenCalledWith('501', '物流显示已签收', expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('已驳回，售后已关闭')
+    expect(api.fetchAdminAfterSales).toHaveBeenCalledTimes(2)
+    expect(api.fetchAdminAfterSale).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
+  })
+
+  it('says what siding with the buyer will do and lets the note stay empty', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale()))
+    api.upholdAfterSale.mockResolvedValue(afterSale({ status: 'REFUNDING' }))
+
+    await wrapper.get('[data-testid="admin-after-sale-uphold"]').trigger('click')
+    expect(wrapper.get('[data-testid="admin-after-sale-consequence"]').text()).toContain('立即原路退回 ¥39.90（在线支付）')
+    expect(wrapper.get('[data-testid="admin-after-sale-note"]').attributes('required')).toBeUndefined()
+
+    await wrapper.get('[data-testid="admin-after-sale-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(api.upholdAfterSale).toHaveBeenCalledWith('501', null, expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('已支持买家，退款已发起，结果看退款记录')
+  })
+
+  it('explains the return path when siding with the buyer on a return-and-refund', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale({ type: 'RETURN_AND_REFUND' })))
+
+    await wrapper.get('[data-testid="admin-after-sale-uphold"]').trigger('click')
+    expect(wrapper.get('[data-testid="admin-after-sale-consequence"]').text()).toContain('买家会收到店铺的退货地址')
+
+    await wrapper.get('[data-testid="admin-after-sale-back"]').trigger('click')
+    expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
+    expect(api.upholdAfterSale).not.toHaveBeenCalled()
+  })
+
+  it('offers a retry only once every refund so far has failed', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale({ status: 'REFUNDING' }), [refund()]))
+    api.retryAfterSaleRefund.mockResolvedValue(afterSale({ status: 'REFUNDED' }))
+
+    expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-after-sale-refund-failed"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="admin-after-sale-refund-9001"]').text()).toContain('支付通道未配置')
+
+    await wrapper.get('[data-testid="admin-after-sale-retry"]').trigger('click')
+    expect(wrapper.find('[data-testid="admin-after-sale-step-retry"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-after-sale-note"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="admin-after-sale-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(api.retryAfterSaleRefund).toHaveBeenCalledWith('501', expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('已重新发起，钱已原路退回')
+  })
+
+  it('never offers a retry while the latest refund is unknown and points to the refund desk', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale({ status: 'REFUNDING' }), [
+      refund({ id: '9002', status: 'UNKNOWN', failureReason: '通道请求超时', finishedAt: null }),
+      refund()
+    ]))
+
+    expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
+    const hint = wrapper.get('[data-testid="admin-after-sale-refund-unknown"]')
+    expect(hint.text()).toContain('不能直接重退')
+    expect(hint.get('a').attributes('href')).toBe('/admin/commerce/refunds')
+    expect(wrapper.get('[data-testid="admin-after-sale-refund-9002"]').text()).toContain('2026092222001412345678')
+  })
+
+  it('shows where the return goes and what the buyer sent back', async () => {
+    const wrapper = await openFromAddressBar(detailOf(afterSale({
+      type: 'RETURN_AND_REFUND',
+      status: 'RETURN_SHIPPED',
+      returnReceiverName: '夜流',
+      returnReceiverPhone: '13800000000',
+      returnReceiverAddress: '浙江省杭州市西湖区文三路 100 号',
+      returnCarrier: '顺丰速运',
+      returnTrackingNo: 'SF1234567890',
+      returnShippedAt: '2026-09-29T08:00:00Z'
+    })))
+
+    const section = wrapper.get('[data-testid="admin-after-sale-return"]')
+    expect(section.text()).toContain('夜流 13800000000')
+    expect(section.text()).toContain('浙江省杭州市西湖区文三路 100 号')
+    expect(section.text()).toContain('顺丰速运 SF1234567890')
+    // 不在待裁定、也不在退款中：只能看，没有动作
+    expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
+  })
+})

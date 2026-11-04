@@ -52,6 +52,7 @@ function isSameSource(currentSrc?: string | null, targetSrc?: string | null): bo
  */
 export function createAudioPlayerController(tracks: () => MusicPlayableItem[], factory: () => AudioAdapter | null = createNativeAudioAdapter): AudioPlayerController & { dispose: () => void } {
   const adapter = factory()
+  let playbackRequest = 0
   const activeIndex = ref(0), playing = ref(false), currentTime = ref(0), duration = ref(0), volume = ref(1), muted = ref(false)
   const repeat = ref<'off' | 'all' | 'one'>('off'), error = ref(''), loading = ref(false)
   const activeTrack = computed(() => tracks()[activeIndex.value] ?? null)
@@ -71,6 +72,7 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
   async function playIndex(index: number) {
     const track = tracks()[index]
     if (!adapter || !track) return
+    const request = ++playbackRequest
     activeIndex.value = index
     error.value = ''
     loading.value = true
@@ -78,18 +80,27 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
       adapter.src = track.sourceUrl
       adapter.load()
     }
-    try { await adapter.play(); sync() } catch { fail() }
+    try {
+      await adapter.play()
+      if (request === playbackRequest) ready()
+    } catch (reason) {
+      // load() / pause() cancels pending play promises. A previous track must never
+      // overwrite the loading or error state of the track the user just selected.
+      if (request !== playbackRequest) return
+      if (reason && typeof reason === 'object' && 'name' in reason && reason.name === 'AbortError') {
+        loading.value = false
+        sync()
+        return
+      }
+      fail()
+    }
   }
   async function toggle() {
     if (!adapter || !activeTrack.value) return
     if (adapter.paused) {
-      if (!isSameSource(adapter.src, activeTrack.value.sourceUrl)) {
-        adapter.src = activeTrack.value.sourceUrl
-        adapter.load()
-      }
-      try { await adapter.play(); sync() } catch { fail() }
+      await playIndex(activeIndex.value)
     } else {
-      adapter.pause()
+      pause()
     }
   }
   function seek(value: number) { if (adapter) { adapter.currentTime = Math.max(0, Math.min(value, duration.value || value)); sync() } }
@@ -99,8 +110,8 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
   function previous() { if (tracks().length) void playIndex((activeIndex.value - 1 + tracks().length) % tracks().length) }
   function next() { if (tracks().length) void playIndex((activeIndex.value + 1) % tracks().length) }
   function selectTrack(id: string) { const index = tracks().findIndex(track => track.id === id); if (index >= 0) void playIndex(index) }
-  function pause() { adapter?.pause(); sync() }
-  function dispose() { adapter?.pause(); for (const [name, listener] of events) adapter?.removeEventListener(name, listener) }
+  function pause() { playbackRequest += 1; loading.value = false; adapter?.pause(); sync() }
+  function dispose() { pause(); for (const [name, listener] of events) adapter?.removeEventListener(name, listener) }
   watch(tracks, current => { if (activeIndex.value >= current.length) activeIndex.value = 0 })
   return { activeIndex, activeId, activeTrack, playing, currentTime, duration, volume, muted, repeat, error, loading, toggle, playIndex, selectTrack, seek, setVolume, toggleMute, cycleRepeat, previous, next, pause, dispose }
 }

@@ -7,6 +7,8 @@ import SmileyText from '../components/common/SmileyText.vue'
 import { useMessagesPage } from '../composables/messaging/useMessagesPage'
 import { useNotifications } from '../composables/messaging/useNotifications'
 import { safeImageUrl } from '../composables/ui/useSafeUrl'
+import { notificationDestination } from '../composables/messaging/notification-destination'
+import { commerceNotificationDetails } from '../composables/messaging/notification-details'
 import { collapseSmilies } from '../utils/smilies'
 import type { NotificationItem } from '../services/message/notification-service'
 
@@ -47,29 +49,15 @@ function isSystemNotification(item: NotificationItem): boolean {
   return item.actorId == null
 }
 
-/** 作品详情页按类型分路由；路由表属于前端，后端只回 articleType。 */
-const ARTICLE_ROUTE_BY_TYPE: Record<string, string> = {
-  VIDEO: '/video',
-  MUSIC: '/music',
-  GALLERY: '/gallery',
-  GAME: '/games',
-  LITERATURE: '/literature'
+/** 驳回类用「驳回原因」，下架、删除等用「原因」 */
+function reasonText(item: NotificationItem): string {
+  return t(item.type.endsWith('REJECTED') ? 'messages.notifications.rejectReason' : 'messages.notifications.reason', { reason: item.payload.reason })
 }
 
 async function openNotification(item: NotificationItem) {
   void notifications.markRead(item)
-  if (!item.targetId) return
-  if (item.targetType === 'TOPIC') {
-    await navigateTo(`/community/topic/${item.targetId}`)
-    return
-  }
-  if (item.targetType === 'ARTICLE') {
-    const base = ARTICLE_ROUTE_BY_TYPE[item.payload?.articleType ?? '']
-    if (!base) return
-    // 带上评论锚点，落地后 CommentPanel 会自动翻页定位到那条评论
-    const commentId = item.payload?.commentId
-    await navigateTo(`${base}/${item.targetId}${commentId ? `?comment=${commentId}` : ''}`)
-  }
+  const destination = notificationDestination(item)
+  if (destination) await navigateTo(destination)
 }
 </script>
 
@@ -183,6 +171,14 @@ async function openNotification(item: NotificationItem) {
                 </div>
               </div>
             </li>
+            <li v-if="center.hasMoreConversations.value" class="px-4 py-3 text-center">
+              <button
+                type="button" :disabled="center.pending.value" class="text-sm text-blue-600 disabled:opacity-50"
+                @click="center.loadConversations(true)"
+              >
+                {{ t(center.pending.value ? 'messages.loading' : 'messages.loadMore') }}
+              </button>
+            </li>
           </ul>
 
           <!-- 互动通知：回帖 / 采纳 / 审核结果 -->
@@ -233,14 +229,24 @@ async function openNotification(item: NotificationItem) {
                     <span v-else class="font-semibold">{{ t('messages.notifications.system') }}</span>
                     {{ notificationText(item) }}
                   </p>
-                  <p v-if="item.payload.topicTitle" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                    《{{ item.payload.topicTitle }}》
+                  <p v-if="item.payload.topicTitle || item.payload.title" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                    《{{ item.payload.topicTitle || item.payload.title }}》
                   </p>
                   <p v-if="item.payload.excerpt" class="mt-0.5 truncate text-[11px] text-slate-400">
                     {{ item.payload.excerpt }}
                   </p>
-                  <p v-if="item.type === 'FORUM_TOPIC_REJECTED' && item.payload.reason" class="mt-0.5 text-[11px] text-orange-500">
-                    {{ t('messages.notifications.rejectReason', { reason: item.payload.reason }) }}
+                  <p v-if="item.payload.reason" class="mt-0.5 text-[11px] text-orange-500">
+                    {{ reasonText(item) }}
+                  </p>
+                  <!-- 订单与售后：订单号、物流、金额或积分、拒绝原因这些事实，一条一行 -->
+                  <p
+                    v-for="detail in commerceNotificationDetails(item, t)"
+                    :key="detail.key"
+                    :data-testid="`notification-${item.id}-${detail.key}`"
+                    class="mt-0.5 break-words text-[11px]"
+                    :class="detail.emphasis ? 'text-orange-500' : 'text-slate-500 dark:text-slate-400'"
+                  >
+                    {{ detail.text }}
                   </p>
                   <p class="mt-1 text-[11px] text-slate-400">{{ formatTime(item.createdAt) }}</p>
                 </div>

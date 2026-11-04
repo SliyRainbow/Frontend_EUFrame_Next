@@ -1,9 +1,10 @@
 import { computed, type Ref } from 'vue'
-import { useAsyncData } from '#imports'
-import type {
-  CursorPageDTO,
-  ContentFeedRequest,
-  ContentFeedItem
+import { createError, useAsyncData } from '#imports'
+import {
+  randomFeedSeed,
+  type CursorPageDTO,
+  type ContentFeedRequest,
+  type ContentFeedItem
 } from '../../features/content/model/content-feed'
 import { fetchContentFeed } from '../../features/content/api/content-feed'
 import {
@@ -11,12 +12,14 @@ import {
   CONTENT_FEED_ASYNC_PREFIX,
   advanceGeneration,
   buildFingerprint,
+  AUTO_LOAD_MAX_ITEMS,
   createEntry,
   createRegistry,
   deleteRuntime,
   emptySnapshot,
   getRuntime,
   getRuntimeRegistry,
+  invalidateAllFeeds,
   isAbortError,
   isClient,
   mergeUniqueItems,
@@ -25,6 +28,7 @@ import {
   sameFingerprint,
   snapshotFromPage,
   useFeedRegistry,
+  type ContentFeedSnapshotData,
   type FeedFingerprint,
   type FeedRegistryEntry
 } from './content-feed-runtime'
@@ -44,13 +48,6 @@ export interface UseContentFeedOptions extends Omit<ContentFeedRequest, 'cursor'
   /** 默认 true。false 时不自动请求，直到 ensureLoaded/loadInitial 被调用。 */
   immediate?: boolean
   fetchFeed?: ContentFeedRequestFn
-}
-
-export interface ContentFeedSnapshot {
-  items: ContentFeedItem[]
-  nextCursor: string | null
-  hasMore: boolean
-  loaded: boolean
 }
 
 export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandle {
@@ -95,7 +92,12 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     return entry
   }
 
-  function buildParams(cursor?: string): ContentFeedRequest {
+  /** 当前快照的种子：换一换之后的第一页重取（软刷新、失焦回来）要沿用它，否则会换回默认顺序 */
+  function currentSeed(): number | null {
+    return registry.value.entries[key]?.seed ?? null
+  }
+
+  function buildParams(cursor?: string, seed: number | null = null): ContentFeedRequest {
     const params: ContentFeedRequest = {
       sort: options.sort ?? 'latest'
     }
@@ -103,11 +105,13 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     if (options.size !== undefined) params.size = options.size
     if (options.category !== undefined) params.category = options.category
     if (options.apiBase !== undefined) params.apiBase = options.apiBase
+    // 种子只在第一页带：后续页的种子由服务端写在游标里
     if (cursor) params.cursor = cursor
+    else if (seed !== null) params.seed = seed
     return params
   }
 
-  function writeSnapshot(snapshot: ContentFeedSnapshot, generation: number): boolean {
+  function writeSnapshot(snapshot: ContentFeedSnapshotData, generation: number): boolean {
     if (runtime.generation !== generation) return false
     const entry = ensureFingerprint()
     if (runtime.generation !== generation) return false
@@ -119,8 +123,8 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     return true
   }
 
-  async function fetchPage(cursor: string | undefined, signal: AbortSignal) {
-    const params = buildParams(cursor)
+  async function fetchPage(cursor: string | undefined, signal: AbortSignal, seed: number | null = currentSeed()) {
+    const params = buildParams(cursor, seed)
     return options.fetchFeed?.length === 1
       ? options.fetchFeed(params)
       : request(params, { signal })
@@ -128,7 +132,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
 
   const asyncDataKey = `${CONTENT_FEED_ASYNC_PREFIX}${key}`
   let initialGeneration: number | undefined
-  const asyncData = useAsyncData<ContentFeedSnapshot>(
+  const asyncData = useAsyncData<ContentFeedSnapshotData>(
     asyncDataKey,
     async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
       const generation = initialGeneration ?? runtime.generation
@@ -220,7 +224,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
           writeSnapshot(snapshotFromPage(page), generation)
         }
       } catch (error) {
-        if (!isAbortError(error) && runtime.generation === generation) asyncData.error.value = error as never
+        if (!isAbortError(error) && runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
       } finally {
         runtime.controllers.delete(controller)
         if (runtime.refreshPromise === promise) runtime.refreshPromise = undefined
@@ -231,25 +235,41 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     return promise
   }
 
-  function replaceSnapshot(snapshot: ContentFeedSnapshot): void {
+  /**
+   * 换一换：换一个随机种子从第一页重取（只对 trending 有意义，服务端在热度前列里按种子加权打乱）。
+   *
+   * 种子记进快照：之后的翻页随游标接着同一个顺序，失焦回来的软刷新也按这个种子取——
+   * 不会把刚换出来的一批又换回默认顺序。在途的翻页/刷新接的是旧顺序，一律作废；
+   * 期间触发的软刷新（比如窗口重新获得焦点）直接等这一次，不会和它抢着写。
+   */
+  function reshuffle(): Promise<void> {
     const generation = advanceGeneration(runtime)
-    writeSnapshot({
-      items: [...snapshot.items],
-      nextCursor: snapshot.nextCursor,
-      hasMore: snapshot.hasMore,
-      loaded: snapshot.loaded
-    }, generation)
-    asyncData.error.value = undefined
-  }
-
-  function replaceItems(items: ContentFeedItem[]): void {
-    const entry = ensureFingerprint()
-    replaceSnapshot({
-      items,
-      nextCursor: entry.nextCursor,
-      hasMore: entry.hasMore,
-      loaded: true
-    })
+    const seed = randomFeedSeed()
+    const controller = new AbortController()
+    runtime.controllers.add(controller)
+    runtime.refreshing.value = true
+    let promise!: Promise<void>
+    // eslint-disable-next-line prefer-const -- the promise clears its own registry slot in finally
+    promise = (async () => {
+      try {
+        const page = await fetchPage(undefined, controller.signal, seed)
+        if (writeSnapshot({ ...snapshotFromPage(page), seed }, generation)) {
+          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+          asyncData.error.value = undefined
+        }
+      } catch (error) {
+        // 被更新的一次换一换顶掉了：结果本来就不该写，也不算失败
+        if (!isAbortError(error)) throw error
+      } finally {
+        runtime.controllers.delete(controller)
+        if (runtime.refreshPromise === promise) {
+          runtime.refreshPromise = undefined
+          runtime.refreshing.value = false
+        }
+      }
+    })()
+    runtime.refreshPromise = promise
+    return promise
   }
 
   async function loadMore(): Promise<void> {
@@ -281,7 +301,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         })
       } catch (error) {
         if (isAbortError(error)) return
-        if (runtime.generation === generation) asyncData.error.value = error as never
+        if (runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
         throw error
       } finally {
         runtime.controllers.delete(controller)
@@ -293,6 +313,15 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     return promise
   }
 
+  /**
+   * 用户显式要求继续：放宽一个自动加载窗口后立即取下一页。
+   * 只有用户动作能放宽窗口，哨兵的自动触发不能——否则上限永远不会生效。
+   */
+  async function continueAutoLoad(): Promise<void> {
+    runtime.autoLoadCeiling = ensureFingerprint().items.length + AUTO_LOAD_MAX_ITEMS
+    await loadMore()
+  }
+
   function invalidate(): void {
     const entry = ensureFingerprint()
     advanceGeneration(runtime)
@@ -302,6 +331,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
   function clear(): void {
     advanceGeneration(runtime)
     registry.value.entries[key] = createEntry(currentFingerprint())
+    runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
     asyncData.error.value = undefined
   }
 
@@ -309,7 +339,11 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
   const items = computed(() => entry().items)
   const nextCursor = computed(() => entry().nextCursor)
   const hasMore = computed(() => entry().hasMore)
+  // 还有下一页，但自动加载已到窗口上限：UI 改成显式「继续加载」入口
+  const autoLoadExhausted = computed(() => hasMore.value && items.value.length >= runtime.autoLoadCeiling)
   const loaded = computed(() => entry().loaded)
+  const updatedAt = computed(() => entry().updatedAt)
+  const personalized = computed(() => entry().personalized === true)
   const isStale = computed(() => {
     const current = entry()
     if (!current.loaded || current.invalidated) return true
@@ -323,17 +357,20 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     nextCursor,
     hasMore,
     loaded,
+    updatedAt,
+    personalized,
     loadingMore: computed(() => runtime.loadingMore.value),
     refreshing: computed(() => runtime.refreshing.value),
     loadInitial,
     softRefresh,
-    replaceItems,
     loadMore,
+    autoLoadExhausted,
+    continueAutoLoad,
     ensureLoaded,
     isStale,
     invalidate,
     clear,
-    replaceSnapshot
+    reshuffle
   }
 }
 
@@ -344,17 +381,35 @@ export interface ContentFeedHandle {
   nextCursor: Readonly<Ref<string | null>>
   hasMore: Readonly<Ref<boolean>>
   loaded: Readonly<Ref<boolean>>
+  /** 快照上次从服务端取回的时刻（epoch ms，含 SSR 下发的首屏）；从没取过为 0。 */
+  updatedAt: Readonly<Ref<number>>
+  /** 当前这一串是不是按查看者本人的兴趣排的（只有推荐接口会告知；其余频道恒为 false）。 */
+  personalized: Readonly<Ref<boolean>>
   loadingMore: Readonly<Ref<boolean>>
   refreshing: Readonly<Ref<boolean>>
   loadInitial: () => Promise<void>
   softRefresh: (options?: { preservePagination?: boolean }) => Promise<void>
-  replaceItems: (items: ContentFeedItem[]) => void
+  /** 还有下一页但自动加载已到窗口上限；为 true 时 UI 必须提供显式继续入口。 */
+  autoLoadExhausted: Readonly<Ref<boolean>>
   loadMore: () => Promise<void>
+  /** 用户显式继续：放宽一个窗口并立即加载下一页。 */
+  continueAutoLoad: () => Promise<void>
   ensureLoaded: () => Promise<void>
   isStale: Readonly<Ref<boolean>>
   invalidate: () => void
   clear: () => void
-  replaceSnapshot: (snapshot: ContentFeedSnapshot) => void
+  /** 换一换：新种子、从第一页重取；失败时保留当前快照并把错误抛给调用方 */
+  reshuffle: () => Promise<void>
+}
+
+/**
+ * 查看者变了时作废全部列表（见 invalidateAllFeeds）。在 setup 阶段调用，返回的函数可以在之后任意时刻执行——
+ * 注册表在这里就取好了，不依赖调用时的 Nuxt 上下文。
+ */
+export function useContentFeedInvalidation(): () => void {
+  const registry = useFeedRegistry()
+  const runtimeRegistry = getRuntimeRegistry()
+  return () => invalidateAllFeeds(registry.value, runtimeRegistry)
 }
 
 /** 仅供测试清除当前 Nuxt app/request scope 内的 Feed 状态。 */

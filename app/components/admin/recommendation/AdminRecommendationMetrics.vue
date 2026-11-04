@@ -1,0 +1,176 @@
+<script setup lang="ts">
+/**
+ * 管理端·推荐效果：首页个性化推荐里，各推荐理由（召回它的那一路）的曝光、点击与点击率。
+ *
+ * 离线评估只能拿历史互动回放，这里是真实流量：哪一路点得多、哪一路曝光多却没人点，是调排序权重的线上依据。
+ * 曝光、点击都按人去重（服务端做），这里只负责按时段取数、算合计与点击率。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
+import PageHeader from '../../content/common/PageHeader.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import StatCard from '../StatCard.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { ApiError } from '../../../services/http'
+import { fetchRecommendationMetrics } from '../../../features/recommendation/api/recommendation-metrics-admin'
+import {
+  RECOMMENDATION_REASON_CHANNELS,
+  type DailyReasonMetrics,
+  type HomeFeedMetrics,
+  type ReasonMetrics,
+  type RecommendationReasonChannel
+} from '../../../features/recommendation/model/recommendation'
+
+const RANGES = [7, 14, 30, 90] as const
+const REASON_ORDER = new Map(RECOMMENDATION_REASON_CHANNELS.map((reason, index) => [reason, index]))
+
+const { t, locale } = useI18n()
+const feedback = useFeedback()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+
+const days = ref<number>(14)
+const metrics = ref<HomeFeedMetrics | null>(null)
+const pending = ref(false)
+
+const tabs = computed<AdminToolbarTab[]>(() => RANGES.map(range => ({
+  key: String(range),
+  label: t('admin.recommendationMetrics.range', { days: range })
+})))
+
+const period = computed(() => metrics.value?.from
+  ? t('admin.recommendationMetrics.period', { from: metrics.value.from, to: metrics.value.to })
+  : '')
+
+const overall = computed(() => {
+  const totals = metrics.value?.totals ?? []
+  const impressions = totals.reduce((sum, row) => sum + row.impressions, 0)
+  const clicks = totals.reduce((sum, row) => sum + row.clicks, 0)
+  return { impressions, clicks, clickRate: impressions > 0 ? clicks / impressions : null }
+})
+
+const reasonColumns = computed<AdminTableColumn[]>(() => [
+  { key: 'reason', label: t('admin.recommendationMetrics.columns.reason') },
+  { key: 'impressions', label: t('admin.recommendationMetrics.columns.impressions'), width: '8rem', align: 'right' },
+  { key: 'clicks', label: t('admin.recommendationMetrics.columns.clicks'), width: '8rem', align: 'right' },
+  { key: 'clickRate', label: t('admin.recommendationMetrics.columns.clickRate'), width: '8rem', align: 'right' }
+])
+const dailyColumns = computed<AdminTableColumn[]>(() => [
+  { key: 'date', label: t('admin.recommendationMetrics.columns.date'), width: '9rem' },
+  ...reasonColumns.value
+])
+
+// 最近的一天在最上面，同一天里理由的顺序与合计表一致
+const dailyRows = computed(() => [...(metrics.value?.days ?? [])].sort((left, right) =>
+  right.date.localeCompare(left.date) || (REASON_ORDER.get(left.reason) ?? 0) - (REASON_ORDER.get(right.reason) ?? 0)))
+
+function reasonLabel(reason: RecommendationReasonChannel): string {
+  return t(`admin.recommendationMetrics.reasons.${reason}`)
+}
+
+function count(value: number): string {
+  return value.toLocaleString(locale.value)
+}
+
+function rate(value: number | null): string {
+  return value === null ? '—' : `${(value * 100).toFixed(1)}%`
+}
+
+async function load() {
+  pending.value = true
+  try {
+    metrics.value = await fetchRecommendationMetrics(days.value, { apiBase })
+  } catch (error) {
+    // 页面已用 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
+    if (error instanceof ApiError) error.silent = true
+    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+  } finally {
+    pending.value = false
+  }
+}
+
+function pickRange(key: string) {
+  days.value = Number(key)
+  void load()
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div data-testid="admin-recommendation-metrics-page" class="space-y-4">
+    <PageHeader
+      icon="i-lucide-chart-column"
+      :title="t('admin.recommendationMetrics.title')"
+      :description="t('admin.recommendationMetrics.description')"
+    />
+
+    <AdminListToolbar
+      :tabs="tabs"
+      :active-key="String(days)"
+      :tabs-label="t('admin.recommendationMetrics.rangeLabel')"
+      :count-label="period"
+      :pending="pending"
+      test-id="admin-recommendation-metrics-toolbar"
+      @update:active-key="pickRange"
+      @refresh="load"
+    />
+
+    <div class="grid gap-3 sm:grid-cols-3">
+      <StatCard
+        data-testid="admin-recommendation-metrics-impressions"
+        icon="i-lucide-eye"
+        :label="t('admin.recommendationMetrics.impressions')"
+        :value="count(overall.impressions)"
+      />
+      <StatCard
+        data-testid="admin-recommendation-metrics-clicks"
+        icon="i-lucide-mouse-pointer-click"
+        tone="amber"
+        :label="t('admin.recommendationMetrics.clicks')"
+        :value="count(overall.clicks)"
+      />
+      <StatCard
+        data-testid="admin-recommendation-metrics-click-rate"
+        icon="i-lucide-percent"
+        tone="emerald"
+        :label="t('admin.recommendationMetrics.clickRate')"
+        :value="rate(overall.clickRate)"
+      />
+    </div>
+    <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.recommendationMetrics.note') }}</p>
+
+    <section class="space-y-2" data-testid="admin-recommendation-metrics-by-reason">
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.recommendationMetrics.byReason') }}</h2>
+      <DataTable
+        :columns="reasonColumns"
+        :rows="metrics?.totals ?? []"
+        :row-key="row => (row as ReasonMetrics).reason"
+        :loading="pending && !metrics"
+        :empty-text="t('admin.recommendationMetrics.empty')"
+      >
+        <template #cell-reason="{ row }">{{ reasonLabel((row as ReasonMetrics).reason) }}</template>
+        <template #cell-impressions="{ row }"><span class="tabular-nums">{{ count((row as ReasonMetrics).impressions) }}</span></template>
+        <template #cell-clicks="{ row }"><span class="tabular-nums">{{ count((row as ReasonMetrics).clicks) }}</span></template>
+        <template #cell-clickRate="{ row }"><span class="tabular-nums">{{ rate((row as ReasonMetrics).clickRate) }}</span></template>
+      </DataTable>
+    </section>
+
+    <section class="space-y-2" data-testid="admin-recommendation-metrics-daily">
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.recommendationMetrics.daily') }}</h2>
+      <DataTable
+        :columns="dailyColumns"
+        :rows="dailyRows"
+        :row-key="row => `${(row as DailyReasonMetrics).date}:${(row as DailyReasonMetrics).reason}`"
+        :loading="pending && !metrics"
+        :empty-text="t('admin.recommendationMetrics.empty')"
+      >
+        <template #cell-date="{ row }"><span class="tabular-nums">{{ (row as DailyReasonMetrics).date }}</span></template>
+        <template #cell-reason="{ row }">{{ reasonLabel((row as DailyReasonMetrics).reason) }}</template>
+        <template #cell-impressions="{ row }"><span class="tabular-nums">{{ count((row as DailyReasonMetrics).impressions) }}</span></template>
+        <template #cell-clicks="{ row }"><span class="tabular-nums">{{ count((row as DailyReasonMetrics).clicks) }}</span></template>
+        <template #cell-clickRate="{ row }"><span class="tabular-nums">{{ rate((row as DailyReasonMetrics).clickRate) }}</span></template>
+      </DataTable>
+    </section>
+  </div>
+</template>

@@ -22,14 +22,26 @@ const meta = computed(() => props.item.type === 'VIDEO'
 </script>
 
 <template>
-  <component
-    :is="href ? 'NuxtLink' : 'article'"
-    :to="href ?? undefined"
+  <article
     data-testid="content-recommendation-card"
     :data-content-type="item.type"
-    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)]"
+    class="relative flex gap-3 rounded-[var(--md-sys-shape-extra-large)]"
     :class="layout === 'horizontal' ? 'w-[17rem] shrink-0 sm:w-[20rem]' : ''"
   >
+    <!--
+      整卡可点做成一张盖住整块区域的链接，而不是
+      `<component :is="href ? 'NuxtLink' : 'article'">`：本应用没有全局注册组件，
+      那种字符串写法解析不到，会静默渲染成没有 href 的 <NuxtLink> 元素——
+      这张卡以前就是这样整张点不动的。写成真标签才有真 <a>，
+      覆盖式又省掉把卡片内容复制一遍（内容比统计卡那种两个 span 多得多）。
+    -->
+    <NuxtLink
+      v-if="href"
+      :to="href"
+      data-testid="recommendation-link"
+      class="absolute inset-0 rounded-[var(--md-sys-shape-extra-large)]"
+      :aria-label="item.title"
+    />
     <div
       data-testid="recommendation-cover"
       class="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
@@ -44,5 +56,5 @@ const meta = computed(() => props.item.type === 'VIDEO'
       <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
       <p class="mt-1 truncate text-xs text-slate-400">{{ meta }}</p>
     </div>
-  </component>
+  </article>
 </template>

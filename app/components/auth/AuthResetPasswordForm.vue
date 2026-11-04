@@ -1,56 +1,145 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useI18n } from '#imports'
-import { useAuthSession } from '../../composables/auth/useAuthSession'
+/**
+ * 找回密码，两步：先往账号绑定的邮箱发验证码，再凭验证码设新密码。
+ *
+ * 发码的回应不说这个邮箱有没有注册（后端同样不说），所以第二步总会出现；
+ * 设好之后所有旧的登录都已失效，引导去登录页用新密码登录。邮件没配好时直接说明暂不可用。
+ */
+import { computed, ref } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
+import VerificationCodeField from './VerificationCodeField.vue'
+import { authPagePath } from '../../composables/auth/useAuthNavigation'
+import { useResendCooldown } from '../../composables/auth/useResendCooldown'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
+import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/auth-service'
+import { validateEmail, validatePassword, validateVerificationCode } from '../../utils/formValidation'
+import { resolveErrorMessage } from '../../utils/error-message'
 
-const email = ref('')
-const error = ref('')
-const delivered = ref(false)
-const busy = ref(false)
 const { t } = useI18n()
-const { resetPassword } = useAuthSession()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const cooldown = useResendCooldown()
 
-async function submitReset() {
+const step = ref<'email' | 'reset' | 'done'>('email')
+const email = ref('')
+const code = ref('')
+const password = ref('')
+const confirmPassword = ref('')
+const error = ref('')
+const busy = ref(false)
+
+const mailAvailable = computed(() => siteSettings.settings.value.registration.mailAvailable)
+
+/** 表单内 <p> 已展示后端 message；标 silent 让全局钩子跳过 toast，避免重复。 */
+function showError(err: unknown) {
+  if (!(err instanceof ApiError)) throw err
+  err.silent = true
+  error.value = resolveErrorMessage(err, t, 'feedback.error.default')
+}
+
+async function sendCode() {
   error.value = ''
-  delivered.value = false
-  if (!email.value.trim()) {
-    error.value = t('auth.errors.emailRequired')
+  const emailError = validateEmail(email.value, t)
+  if (emailError) {
+    error.value = emailError
     return
   }
+  if (busy.value || cooldown.cooling.value) return
   busy.value = true
   try {
-    await resetPassword({ email: email.value })
-    delivered.value = true
-    feedback.success(t('feedback.actions.passwordResetSent'))
+    await requestPasswordResetCode(email.value, { apiBase })
+    cooldown.start()
+    step.value = 'reset'
   } catch (err) {
-    // 表单内 <p> 已展示后端 message；标 silent 让全局钩子跳过 toast，避免重复。
-    if (err instanceof ApiError) {
-      err.silent = true
-      error.value = err.message || t('feedback.error.default')
-    } else {
-      throw err
-    }
+    showError(err)
   } finally {
     busy.value = false
   }
 }
+
+async function submitReset() {
+  error.value = ''
+  const invalid = validateVerificationCode(code.value, t)
+    ?? validatePassword(password.value, t)
+    ?? (password.value === confirmPassword.value ? null : t('auth.errors.passwordMismatch'))
+  if (invalid) {
+    error.value = invalid
+    return
+  }
+  busy.value = true
+  try {
+    await resetPasswordWithCode({ email: email.value, code: code.value, password: password.value }, { apiBase })
+    feedback.success(t('auth.reset.done'))
+    step.value = 'done'
+  } catch (err) {
+    showError(err)
+  } finally {
+    busy.value = false
+  }
+}
+
+function changeEmail() {
+  step.value = 'email'
+  code.value = ''
+  error.value = ''
+  cooldown.reset()
+}
 </script>
 
 <template>
-  <form data-testid="auth-reset-form" class="space-y-4" @submit.prevent="submitReset">
-    <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-      <span class="grid place-items-center">
-        <UIcon name="i-lucide-mail" class="size-5" />
-      </span>
-      <input v-model="email" data-testid="auth-reset-email" type="email" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
-    </label>
-    <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
-    <p v-if="delivered" class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.delivered') }}</p>
-    <button type="submit" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
-      {{ busy ? t('auth.reset.submitting') : t('auth.reset.submit') }}
-    </button>
-  </form>
+  <div data-testid="auth-reset" class="space-y-4">
+    <p
+      v-if="!mailAvailable" data-testid="auth-reset-unavailable"
+      class="rounded-[12px] bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+    >
+      {{ t('auth.reset.unavailable') }}
+    </p>
+
+    <form v-else-if="step === 'email'" data-testid="auth-reset-form" class="space-y-4" @submit.prevent="sendCode">
+      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
+        <span class="grid place-items-center">
+          <UIcon name="i-lucide-mail" class="size-5" />
+        </span>
+        <input v-model="email" data-testid="auth-reset-email" type="email" autocomplete="email" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
+      </label>
+      <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
+      <button type="submit" data-testid="auth-reset-send" :disabled="busy || cooldown.cooling.value" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
+        {{ busy ? t('auth.reset.submitting') : cooldown.cooling.value ? t('auth.code.resendIn', { seconds: cooldown.remaining.value }) : t('auth.reset.submit') }}
+      </button>
+    </form>
+
+    <form v-else-if="step === 'reset'" data-testid="auth-reset-confirm-form" class="space-y-4" @submit.prevent="submitReset">
+      <p data-testid="auth-reset-sent" class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+        {{ t('auth.reset.sent', { email: email.trim() }) }}
+        <button type="button" data-testid="auth-reset-change-email" class="ml-1 font-semibold underline" @click="changeEmail">{{ t('auth.reset.changeEmail') }}</button>
+      </p>
+      <VerificationCodeField v-model="code" test-id="auth-reset-code" :remaining="cooldown.remaining.value" :sending="busy" @send="sendCode" />
+      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
+        <span class="grid place-items-center">
+          <UIcon name="i-lucide-lock-keyhole" class="size-5" />
+        </span>
+        <input v-model="password" data-testid="auth-reset-password" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.passwordPlaceholder')">
+      </label>
+      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
+        <span class="grid place-items-center">
+          <UIcon name="i-lucide-shield-check" class="size-5" />
+        </span>
+        <input v-model="confirmPassword" data-testid="auth-reset-confirm" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.confirmPlaceholder')">
+      </label>
+      <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
+      <button type="submit" data-testid="auth-reset-submit" :disabled="busy" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
+        {{ busy ? t('auth.reset.resetting') : t('auth.reset.reset') }}
+      </button>
+    </form>
+
+    <div v-else data-testid="auth-reset-done" class="space-y-4 text-center">
+      <p class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.done') }}</p>
+      <NuxtLink data-testid="auth-reset-login" :to="authPagePath('login')" class="inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-blue-600 text-sm font-black text-white hover:bg-blue-500">
+        {{ t('auth.reset.goLogin') }}
+      </NuxtLink>
+    </div>
+  </div>
 </template>

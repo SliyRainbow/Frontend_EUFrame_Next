@@ -20,6 +20,14 @@ export interface StorageAdapterDescriptor {
   description: string
   fields: StorageAdapterField[]
   deliveryModes: string[]
+  /** 只能交付已有文件（如经媒体网关读取的 R2 桶），不能作默认上传位置 */
+  readOnly?: boolean
+}
+
+/** 交付方式与它要在位置上填的设置（媒体网关的域名、密钥编号与密钥），换哪个适配器都是同一套 */
+export interface StorageDeliveryMode {
+  code: string
+  fields: StorageAdapterField[]
 }
 
 export interface StorageLocation {
@@ -50,30 +58,37 @@ export interface SaveStorageLocation {
 
 export async function fetchStorageAdapters(options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return (await unwrap(fetcher<StorageAdapterDescriptor[] | null>(
+  return (await unwrap(() => fetcher<StorageAdapterDescriptor[] | null>(
     '/api/admin/system/storage/adapters', buildOptions({ apiBase: options.apiBase })
-  ), '存储适配器加载失败')) ?? []
+  ), 'api.admin.fetchStorageAdapters')) ?? []
+}
+
+export async function fetchStorageDeliveryModes(options: AdminServiceOptions = {}) {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  return (await unwrap(() => fetcher<StorageDeliveryMode[] | null>(
+    '/api/admin/system/storage/delivery-modes', buildOptions({ apiBase: options.apiBase })
+  ), 'api.admin.fetchStorageDeliveryModes')) ?? []
 }
 
 export async function fetchStorageLocations(options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return (await unwrap(fetcher<StorageLocation[] | null>(
+  return (await unwrap(() => fetcher<StorageLocation[] | null>(
     '/api/admin/system/storage/locations', buildOptions({ apiBase: options.apiBase })
-  ), '存储位置加载失败')) ?? []
+  ), 'api.admin.fetchStorageLocations')) ?? []
 }
 
 export async function saveStorageLocation(payload: SaveStorageLocation, options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<StorageLocation>(
+  return unwrap(() => fetcher<StorageLocation>(
     '/api/admin/system/storage/locations',
     buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
-  ), '存储位置保存失败')
+  ), 'api.admin.saveStorageLocation')
 }
 
 export async function testStorageLocation(code: string, options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(fetcher<void>(
+  await unwrap(() => fetcher<void>(
     `/api/admin/system/storage/locations/${encodeURIComponent(code)}/test`,
     buildOptions({ apiBase: options.apiBase, method: 'POST' })
-  ), '存储连接测试失败')
+  ), 'api.admin.testStorageLocation')
 }

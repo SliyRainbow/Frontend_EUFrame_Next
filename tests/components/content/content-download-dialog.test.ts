@@ -50,12 +50,106 @@ describe('ContentDownloadDialog', () => {
   it('shows an empty state and no confirm when there is nothing to download', () => {
     const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: [] }, global })
     expect(wrapper.find('[data-testid="download-empty"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="download-confirm"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="download-confirm"]').exists()).toBe(false)
   })
 
   it('emits close on cancel', async () => {
     const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: groups() }, global })
     await wrapper.get('[data-testid="download-cancel"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('only warns about running files when there are game files or links', () => {
+    expect(mount(ContentDownloadDialog, { props: { open: true, groups: groups() }, global }).find('[data-testid="download-notice"]').exists()).toBe(false)
+    expect(mount(ContentDownloadDialog, { props: { open: true, groups: gameGroups() }, global }).get('[data-testid="download-notice"]').text())
+      .toContain('核对平台与系统架构')
+  })
+})
+
+function archive(key: string, platform: string, architecture = 'ANY', labelText = `${platform}.zip`) {
+  return { key, assetId: key, kind: 'archive' as const, labelKey: 'download.resource.archive', labelText, byteSize: 3 * 1024 * 1024, platform, architecture }
+}
+
+function gameGroups(links: DownloadResourceGroup['links'] = []): DownloadResourceGroup[] {
+  return [
+    { key: 'release-r1', labelKey: 'download.groups.archive', labelText: '1.2 · 2026/09/01', notes: '修复存档\n新增关卡',
+      resources: [archive('win', 'WINDOWS', 'X64'), archive('patch', 'OTHER', 'ANY', 'patch.zip')], links },
+    { key: 'cover', labelKey: 'download.groups.cover', resources: [
+      { key: 'cover:0', assetId: 'c', kind: 'image', labelKey: 'download.resource.cover', byteSize: 2048 }
+    ] }
+  ]
+}
+
+describe('ContentDownloadDialog for games', () => {
+  const baidu = { id: 'l1', label: '百度网盘', destination: 'pan.baidu.com', platform: 'ANDROID' }
+
+  it('titles each release, shows what a file runs on and keeps the release notes folded', () => {
+    const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: gameGroups() }, global })
+
+    const release = wrapper.get('[data-testid="download-group-release-r1"]')
+    expect(release.get('h3').text()).toBe('1.2 · 2026/09/01')
+    expect(release.findAll('[data-testid="download-resource-target"]').map(item => item.text())).toEqual(['Windows · x64'])
+    const notes = wrapper.get('[data-testid="download-notes-release-r1"]')
+    expect(notes.element.tagName).toBe('DETAILS')
+    expect(notes.text()).toContain('修复存档')
+  })
+
+  it('preselects one build and its extras, but leaves builds for different platforms to the reader', () => {
+    const one = mount(ContentDownloadDialog, { props: { open: true, groups: gameGroups() }, global })
+    expect(one.findAll('[data-testid="download-resource-row"]').map(row => row.attributes('aria-pressed'))).toEqual(['true', 'true', 'false'])
+
+    const alternatives = gameGroups()
+    alternatives[0]!.resources = [archive('win', 'WINDOWS'), archive('mac', 'MACOS'), archive('patch', 'OTHER')]
+    const several = mount(ContentDownloadDialog, { props: { open: true, groups: alternatives }, global })
+    expect(several.findAll('[data-testid="download-resource-row"]').every(row => row.attributes('aria-pressed') === 'false')).toBe(true)
+  })
+
+  it('asks for a cloud-drive link only when the reader clicks, and shows progress', async () => {
+    const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: gameGroups([baidu]) }, global })
+
+    expect(wrapper.get('[data-testid="download-link-l1"]').text()).toContain('pan.baidu.com · Android')
+    expect(wrapper.find('[data-testid="download-link-l1"] a').exists()).toBe(false)
+    await wrapper.get('[data-testid="download-link-reveal-l1"]').trigger('click')
+    expect(wrapper.emitted('reveal-link')).toEqual([['l1']])
+
+    await wrapper.setProps({ pendingLinkId: 'l1' })
+    expect(wrapper.get('[data-testid="download-link-reveal-l1"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="download-link-reveal-l1"] [name="i-lucide-loader-circle"]').exists()).toBe(true)
+  })
+
+  it('shows a revealed link as a safe external anchor with a copyable code', async () => {
+    const wrapper = mount(ContentDownloadDialog, {
+      props: { open: true, groups: gameGroups([baidu]), revealed: { l1: { url: 'https://pan.baidu.com/s/1abc', extractionCode: 'qwer' } } },
+      global
+    })
+
+    expect(wrapper.get('[data-testid="download-link-open-l1"]').attributes()).toMatchObject({
+      href: 'https://pan.baidu.com/s/1abc', target: '_blank', rel: 'noopener noreferrer nofollow', referrerpolicy: 'no-referrer'
+    })
+    expect(wrapper.get('[data-testid="download-link-code-l1"]').text()).toContain('qwer')
+    await wrapper.get('[data-testid="download-link-copy-l1"]').trigger('click')
+    expect(wrapper.emitted('copy-code')).toEqual([['qwer']])
+  })
+
+  it('never binds a revealed address that is not https', () => {
+    const wrapper = mount(ContentDownloadDialog, {
+      props: { open: true, groups: gameGroups([baidu]), revealed: { l1: { url: 'javascript:alert(1)', extractionCode: '' } } },
+      global
+    })
+
+    expect(wrapper.find('[data-testid="download-link-open-l1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="download-link-code-l1"]').exists()).toBe(false)
+  })
+
+  it('offers only a close button when a game has nothing but cloud-drive links', () => {
+    const wrapper = mount(ContentDownloadDialog, {
+      props: { open: true, groups: [{ key: 'release-r1', labelKey: 'download.groups.archive', resources: [], links: [baidu] }] },
+      global
+    })
+
+    expect(wrapper.find('[data-testid="download-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="download-confirm"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="download-toggle-all"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="download-cancel"]').text()).toBe('关闭')
   })
 })

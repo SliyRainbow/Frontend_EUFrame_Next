@@ -8,9 +8,9 @@ withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
 </script>
 
 <template>
-  <article
+  <div
     data-testid="literature-book-card-skeleton"
-    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
+    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-3"
     aria-hidden="true"
   >
     <template v-if="plain">
@@ -39,5 +39,5 @@ withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
         </div>
       </div>
     </template>
-  </article>
+  </div>
 </template>

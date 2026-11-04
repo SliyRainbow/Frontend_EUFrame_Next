@@ -1,10 +1,7 @@
 import { nextTick } from 'vue'
 import { useNuxtApp, useState, resetNuxtImportMocks } from '#imports'
-import {
-  __resetContentFeedStore,
-  useContentFeed,
-  type ContentFeedSnapshot
-} from '../../app/composables/content/useContentFeed'
+import { __resetContentFeedStore, useContentFeed, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
+import { AUTO_LOAD_MAX_ITEMS, getRuntimeRegistry } from '../../app/composables/content/content-feed-runtime'
 import type { CursorPageDTO, ContentFeedRequest, ContentFeedItem } from '../../app/features/content/model/content-feed'
 
 function content(id: number): ContentFeedItem {
@@ -153,9 +150,9 @@ describe('useContentFeed', () => {
   })
 
   it('invalidates a reused key when its request fingerprint changes', async () => {
-    const popular = vi.fn(async () => page([1]))
+    const trending = vi.fn(async () => page([1]))
     const latest = vi.fn(async () => page([2]))
-    const first = useContentFeed({ type: 'video', sort: 'popular', cacheKey: 'feed:fingerprint', immediate: false, fetchFeed: popular })
+    const first = useContentFeed({ type: 'video', sort: 'trending', cacheKey: 'feed:fingerprint', immediate: false, fetchFeed: trending })
     await first.ensureLoaded()
 
     const second = useContentFeed({ type: 'video', sort: 'latest', cacheKey: 'feed:fingerprint', immediate: false, fetchFeed: latest })
@@ -233,39 +230,14 @@ describe('useContentFeed', () => {
     const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
 
     await feed.ensureLoaded()
+    // 调用方拿到原始错误；error 状态按 Nuxt 约定是 NuxtError，通过 cause 保留原始异常。
     await expect(feed.loadMore()).rejects.toBe(failure)
-    expect(feed.error.value).toBe(failure)
+    const surfaced = feed.error.value as Error
+    expect(surfaced.message).toBe('load more failed')
+    expect(surfaced.cause).toBe(failure)
   })
 
-  it('prevents stale initial results from overwriting replaceItems', async () => {
-    const firstPage = deferred<CursorPageDTO<ContentFeedItem>>()
-    const fetchFeed = vi.fn(() => firstPage.promise)
-    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
-
-    const pending = feed.ensureLoaded()
-    feed.replaceItems([content(9)])
-    firstPage.resolve(page([1]))
-    await pending
-    expect(feed.items.value.map(item => item.id)).toEqual([9])
-  })
-
-  it('prevents stale loadMore results from overwriting replaceSnapshot', async () => {
-    const nextPage = deferred<CursorPageDTO<ContentFeedItem>>()
-    const fetchFeed = vi.fn()
-      .mockResolvedValueOnce(page([1], 'cursor-1', true))
-      .mockImplementationOnce(() => nextPage.promise)
-    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
-    await feed.ensureLoaded()
-
-    const pending = feed.loadMore()
-    feed.replaceSnapshot({ items: [content(8)], nextCursor: 'manual', hasMore: true, loaded: true })
-    nextPage.resolve(page([2], null, false))
-    await pending
-    expect(feed.items.value.map(item => item.id)).toEqual([8])
-    expect(feed.nextCursor.value).toBe('manual')
-  })
-
-  it('supports invalidate, isStale, clear and full snapshot replacement', async () => {
+  it('supports invalidate, isStale and clear', async () => {
     const fetchFeed = vi.fn(async () => page([1]))
     const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
     await feed.ensureLoaded()
@@ -276,14 +248,233 @@ describe('useContentFeed', () => {
     await feed.ensureLoaded()
     expect(fetchFeed).toHaveBeenCalledTimes(2)
 
-    const snapshot: ContentFeedSnapshot = { items: [content(5)], nextCursor: 'manual', hasMore: true, loaded: true }
-    feed.replaceSnapshot(snapshot)
-    expect(feed.items.value.map(item => item.id)).toEqual([5])
-    expect(feed.nextCursor.value).toBe('manual')
-
     feed.clear()
     expect(feed.loaded.value).toBe(false)
     expect(feed.items.value).toEqual([])
+  })
+
+  describe('取回时刻（updatedAt）', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('records when the snapshot was last fetched', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-09-25T08:00:00Z'))
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1], 'cursor-1', true))
+        .mockResolvedValueOnce(page([2]))
+      const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+      expect(feed.updatedAt.value).toBe(0)
+
+      await feed.ensureLoaded()
+      expect(feed.updatedAt.value).toBe(Date.parse('2026-09-25T08:00:00Z'))
+
+      vi.setSystemTime(new Date('2026-09-25T08:00:30Z'))
+      await feed.loadMore()
+      expect(feed.updatedAt.value).toBe(Date.parse('2026-09-25T08:00:30Z'))
+    })
+
+    it('never takes a server-rendered timestamp from the future', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-09-25T08:00:00Z'))
+      const fetchFeed = async () => page([1])
+      // 服务器时钟比浏览器快十分钟时，SSR 写下的取回时刻落在「未来」
+      useState('content-feed-registry').value = {
+        entries: {
+          'feed:clock-skew': {
+            items: [content(1)],
+            nextCursor: null,
+            hasMore: false,
+            loaded: true,
+            seed: null,
+            fingerprint: { type: 'video', sort: 'latest', size: null, category: null, apiBase: '', source: 'custom' },
+            invalidated: false,
+            updatedAt: Date.parse('2026-09-25T08:10:00Z'),
+            accessedAt: Date.parse('2026-09-25T08:10:00Z')
+          }
+        }
+      }
+
+      const feed = useContentFeed({ type: 'video', cacheKey: 'feed:clock-skew', immediate: false, fetchFeed })
+
+      expect(feed.items.value.map(item => item.id)).toEqual([1])
+      expect(feed.updatedAt.value).toBe(Date.parse('2026-09-25T08:00:00Z'))
+    })
+  })
+
+  describe('换一换（reshuffle）', () => {
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('fetches the first page under a new seed and pages on through the cursor without resending it', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1, 2], 'ranked-cursor', true))
+        .mockResolvedValueOnce(page([7, 3], 'shuffled-cursor', true))
+        .mockResolvedValueOnce(page([5], null, false))
+      const feed = useContentFeed({ sort: 'trending', size: 2, immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+
+      await feed.reshuffle()
+      expect(fetchFeed.mock.calls[1]![0]).toMatchObject({ sort: 'trending', seed: expect.any(Number) })
+      expect(fetchFeed.mock.calls[1]![0]).not.toHaveProperty('cursor')
+      expect(feed.items.value.map(item => item.id)).toEqual([7, 3])
+
+      await feed.loadMore()
+      // 后续页的种子由服务端写在游标里：只带游标
+      expect(fetchFeed.mock.calls[2]![0]).toMatchObject({ cursor: 'shuffled-cursor' })
+      expect(fetchFeed.mock.calls[2]![0]).not.toHaveProperty('seed')
+      expect(feed.items.value.map(item => item.id)).toEqual([7, 3, 5])
+    })
+
+    it('keeps the shuffled order when the page is revalidated later', async () => {
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1, 2], 'ranked', true))
+        .mockResolvedValueOnce(page([7, 3], 'shuffled', true))
+        .mockResolvedValueOnce(page([7, 3], 'shuffled', true))
+      const feed = useContentFeed({ sort: 'trending', size: 2, immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+      await feed.reshuffle()
+      const seed = (fetchFeed.mock.calls[1]![0] as ContentFeedRequest).seed
+
+      await feed.softRefresh({ preservePagination: true })
+
+      // 失焦回来的软刷新沿用同一个种子，不会把刚换出来的一批又换回默认顺序
+      expect((fetchFeed.mock.calls[2]![0] as ContentFeedRequest).seed).toBe(seed)
+      expect(feed.items.value.map(item => item.id)).toEqual([7, 3])
+    })
+
+    it('goes back to the default order on a full reload', async () => {
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1], 'ranked', true))
+        .mockResolvedValueOnce(page([7], 'shuffled', true))
+        .mockResolvedValueOnce(page([1], 'ranked', true))
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+      await feed.reshuffle()
+
+      await feed.loadInitial()
+
+      expect(fetchFeed.mock.calls[2]![0]).not.toHaveProperty('seed')
+      expect(feed.items.value.map(item => item.id)).toEqual([1])
+    })
+
+    it('lets the newer shuffle win and does not treat the superseded one as a failure', async () => {
+      const older = deferred<CursorPageDTO<ContentFeedItem>>()
+      const newer = deferred<CursorPageDTO<ContentFeedItem>>()
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1], 'ranked', true))
+        .mockImplementationOnce((_params: ContentFeedRequest, context?: { signal: AbortSignal }) => {
+          context?.signal.addEventListener('abort', () => older.reject(new DOMException('aborted', 'AbortError')))
+          return older.promise
+        })
+        .mockImplementationOnce(() => newer.promise)
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+
+      const first = feed.reshuffle()
+      const second = feed.reshuffle()
+      newer.resolve(page([9], 'newer', true))
+
+      await expect(first).resolves.toBeUndefined()
+      await second
+      expect(feed.items.value.map(item => item.id)).toEqual([9])
+    })
+
+    it('discards a first page that was still in flight when the shuffle started', async () => {
+      const ranked = deferred<CursorPageDTO<ContentFeedItem>>()
+      const fetchFeed = vi.fn((params: ContentFeedRequest) => (
+        params.seed === undefined ? ranked.promise : Promise.resolve(page([9], 'shuffled', true))
+      ))
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+
+      const initial = feed.ensureLoaded()
+      await feed.reshuffle()
+      ranked.resolve(page([1], 'ranked', true))
+      await initial
+
+      expect(feed.items.value.map(item => item.id)).toEqual([9])
+      expect(feed.nextCursor.value).toBe('shuffled')
+    })
+
+    it('drops a next page of the old order that lands after the shuffle', async () => {
+      const oldNextPage = deferred<CursorPageDTO<ContentFeedItem>>()
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1], 'ranked', true))
+        .mockImplementationOnce(() => oldNextPage.promise)
+        .mockResolvedValueOnce(page([8], 'shuffled', true))
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+
+      const pending = feed.loadMore()
+      await feed.reshuffle()
+      oldNextPage.resolve(page([2], null, false))
+      await pending
+
+      expect(feed.items.value.map(item => item.id)).toEqual([8])
+      expect(feed.nextCursor.value).toBe('shuffled')
+    })
+
+    it('keeps the current batch and reports the failure', async () => {
+      const failure = new Error('offline')
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce(page([1, 2], 'ranked', true))
+        .mockRejectedValueOnce(failure)
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+
+      await expect(feed.reshuffle()).rejects.toBe(failure)
+      expect(feed.items.value.map(item => item.id)).toEqual([1, 2])
+      expect(feed.refreshing.value).toBe(false)
+    })
+  })
+
+  describe('服务端指定的种子（推荐会话）', () => {
+    it('adopts the seed the server assigned, so revalidating asks for the same session', async () => {
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce({ ...page([1, 2], 'r1|5|2', true), seed: 5 })
+        .mockResolvedValueOnce({ ...page([1, 2], 'r1|5|2', true), seed: 5 })
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+      expect(fetchFeed.mock.calls[0]![0]).not.toHaveProperty('seed')
+
+      await feed.softRefresh({ preservePagination: true })
+
+      expect((fetchFeed.mock.calls[1]![0] as ContentFeedRequest).seed).toBe(5)
+    })
+
+    it('starts a fresh session on a full reload', async () => {
+      const fetchFeed = vi.fn()
+        .mockResolvedValueOnce({ ...page([1], 'r1|5|1', true), seed: 5 })
+        .mockResolvedValueOnce({ ...page([9], 'r1|6|1', true), seed: 6 })
+      const feed = useContentFeed({ sort: 'trending', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+
+      await feed.loadInitial()
+
+      expect(fetchFeed.mock.calls[1]![0]).not.toHaveProperty('seed')
+      expect(feed.items.value.map(item => item.id)).toEqual([9])
+    })
+  })
+
+  describe('换了查看者（useContentFeedInvalidation）', () => {
+    it('invalidates every feed and drops answers that were still on their way', async () => {
+      const inFlight = deferred<CursorPageDTO<ContentFeedItem>>()
+      const loaded = useContentFeed({ sort: 'latest', cacheKey: 'viewer:loaded', immediate: false, fetchFeed: vi.fn()
+        .mockResolvedValueOnce(page([1]))
+        .mockResolvedValueOnce(page([2])) })
+      const loading = useContentFeed({ sort: 'trending', cacheKey: 'viewer:loading', immediate: false, fetchFeed: vi.fn(() => inFlight.promise) })
+      await loaded.ensureLoaded()
+      const pendingLoad = loading.ensureLoaded()
+
+      useContentFeedInvalidation()()
+      inFlight.resolve(page([7]))
+      await pendingLoad
+
+      // 上一个人的那份不能再拿出来；在途的应答也不能写进来
+      expect(loaded.isStale.value).toBe(true)
+      expect(loading.items.value).toEqual([])
+      await loaded.ensureLoaded()
+      expect(loaded.items.value.map(item => item.id)).toEqual([2])
+    })
   })
 
   it('stores only serializable business state in the useState payload registry', async () => {
@@ -298,7 +489,64 @@ describe('useContentFeed', () => {
       fingerprint: { type: 'video', sort: 'latest', size: null, apiBase: '' }
     })
 
+    // 运行时状态（AbortController/Promise/ref）按 Nuxt 实例存放在 WeakMap 里：
+    // 既不进 payload，也不挂到 nuxtApp 上。
     const nuxtApp = useNuxtApp() as unknown as Record<PropertyKey, unknown>
-    expect(Reflect.ownKeys(nuxtApp).some(key => typeof key === 'symbol')).toBe(true)
+    expect(Reflect.ownKeys(nuxtApp).some(key => String(key).includes('content-feed'))).toBe(false)
+    expect(getRuntimeRegistry().entries['feed:payload']?.controllers).toBeInstanceOf(Set)
+  })
+
+  describe('有界自动加载', () => {
+    /** 每页返回 AUTO_LOAD_MAX_ITEMS/4 条，四页正好抵达窗口上限。 */
+    function pagedFeed() {
+      let issued = 0
+      return vi.fn(async () => {
+        const size = AUTO_LOAD_MAX_ITEMS / 4
+        const ids = Array.from({ length: size }, (_, index) => issued + index + 1)
+        issued += size
+        return page(ids, `cursor-${issued}`, true)
+      })
+    }
+
+    it('累计到窗口上限后停止自动加载，但仍标记有下一页', async () => {
+      const fetchFeed = pagedFeed()
+      const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+
+      await feed.ensureLoaded()
+      expect(feed.autoLoadExhausted.value).toBe(false)
+
+      for (let round = 0; round < 3; round++) await feed.loadMore()
+
+      expect(feed.items.value).toHaveLength(AUTO_LOAD_MAX_ITEMS)
+      expect(feed.hasMore.value).toBe(true)
+      expect(feed.autoLoadExhausted.value).toBe(true)
+    })
+
+    it('显式继续会放宽一个窗口并取下一页', async () => {
+      const fetchFeed = pagedFeed()
+      const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+      for (let round = 0; round < 3; round++) await feed.loadMore()
+      expect(feed.autoLoadExhausted.value).toBe(true)
+
+      await feed.continueAutoLoad()
+
+      expect(feed.items.value.length).toBeGreaterThan(AUTO_LOAD_MAX_ITEMS)
+      expect(feed.autoLoadExhausted.value).toBe(false)
+    })
+
+    it('clear 之后窗口上限回到初始值', async () => {
+      const fetchFeed = pagedFeed()
+      const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+      await feed.ensureLoaded()
+      for (let round = 0; round < 3; round++) await feed.loadMore()
+      await feed.continueAutoLoad()
+
+      feed.clear()
+      await feed.ensureLoaded()
+
+      expect(feed.items.value.length).toBeLessThan(AUTO_LOAD_MAX_ITEMS)
+      expect(feed.autoLoadExhausted.value).toBe(false)
+    })
   })
 })

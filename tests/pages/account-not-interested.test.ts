@@ -1,0 +1,90 @@
+/**
+ * 推荐设置的内页「不想看的内容」：屏蔽的标签、创作者，标过不感兴趣的作品。
+ *
+ * 钉住：三块在挂载后各自取回；恢复一项就从列表里拿掉；全部恢复作品告诉他恢复了几部；返回的是推荐设置。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks } from '#imports'
+import NotInterestedPage from '../../app/pages/account/recommendation/not-interested.vue'
+
+vi.mock('../../app/composables/auth/useAuthSession', async () => {
+  const { ref } = await import('vue')
+  const session = { isAuthenticated: ref(true), sessionKey: ref('1:7:USER') }
+  return { useAuthSession: () => session }
+})
+
+const notInterestedApi = vi.hoisted(() => ({
+  fetchDismissedArticles: vi.fn(),
+  fetchMutedAuthors: vi.fn(),
+  fetchMutedTags: vi.fn(),
+  restoreAllDismissedArticles: vi.fn(),
+  undoNotInterested: vi.fn()
+}))
+vi.mock('../../app/features/recommendation/api/not-interested', () => notInterestedApi)
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+  }
+}
+
+const DISMISSED = {
+  items: [{
+    dismissedAt: '2026-09-25T01:00:00Z',
+    content: {
+      id: '42', authorId: '7', title: '一部作品', coverUrl: null, summary: null, type: 'VIDEO',
+      viewCount: 0, likeCount: 0, commentCount: 0, favoriteCount: 0,
+      createdAt: null, authorNickname: '小明', authorAvatar: null, tags: []
+    }
+  }],
+  page: 1,
+  totalPages: 1,
+  totalElements: 1
+}
+
+describe('AccountNotInterestedPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    for (const mock of [...Object.values(notInterestedApi), ...Object.values(feedback)]) mock.mockReset()
+    notInterestedApi.fetchMutedTags.mockResolvedValue([{ id: '50', name: '冷门', mutedAt: '2026-09-25T01:00:00Z' }])
+    notInterestedApi.fetchMutedAuthors.mockResolvedValue([])
+    notInterestedApi.fetchDismissedArticles.mockResolvedValue(DISMISSED)
+    notInterestedApi.undoNotInterested.mockResolvedValue(undefined)
+  })
+
+  it('loads the three lists and goes back to the recommendation settings', async () => {
+    const wrapper = mount(NotInterestedPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="not-interested-tag-50"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="not-interested-article-42"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="account-subpage-back"]').attributes('href')).toBe('/account/recommendation')
+  })
+
+  it('takes a restored tag off the list', async () => {
+    const wrapper = mount(NotInterestedPage, { global })
+    await flushPromises()
+
+    wrapper.get('[data-testid="not-interested-tag-50"]').element.dispatchEvent(new Event('remove', { cancelable: true }))
+    await flushPromises()
+
+    expect(notInterestedApi.undoNotInterested).toHaveBeenCalledWith({ kind: 'tag', id: '50', name: '冷门' }, expect.anything())
+    expect(wrapper.find('[data-testid="not-interested-tag-50"]').exists()).toBe(false)
+  })
+
+  it('tells how many works came back after restoring them all', async () => {
+    notInterestedApi.restoreAllDismissedArticles.mockResolvedValue(1)
+    const wrapper = mount(NotInterestedPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="not-interested-articles-restore-all"]').trigger('click')
+    await flushPromises()
+
+    expect(feedback.success).toHaveBeenCalledWith({ title: '已恢复 1 部作品' })
+    expect(wrapper.find('[data-testid="not-interested-article-42"]').exists()).toBe(false)
+  })
+})

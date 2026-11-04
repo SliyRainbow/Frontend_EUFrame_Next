@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue'
 import { useVideoDetail } from '../../app/composables/content/useVideoDetail'
-import { createEmptyVideoDetail, createVideoDetailPrototype, type VideoDetailDTO } from '../../app/features/content/model/video-detail'
+import { createEmptyVideoDetail, type VideoDetailDTO } from '../../app/features/content/model/video-detail'
+import { createVideoDetailFixture } from '../fixtures/video-detail'
 
 describe('useVideoDetail', () => {
   it('initialises with an empty detail (no prototype leakage) so loading state has no fake content', () => {
@@ -20,7 +21,7 @@ describe('useVideoDetail', () => {
   })
 
   it('still allows opting in to a custom initialDetail when callers want a non-empty fallback', () => {
-    const initial = createVideoDetailPrototype('demo')
+    const initial = createVideoDetailFixture('demo')
     const composable = useVideoDetail('demo', { fetcher: vi.fn(), initialDetail: initial })
 
     expect(composable.detail.value.title).toContain('入门级教学')
@@ -29,7 +30,7 @@ describe('useVideoDetail', () => {
   })
 
   it('replaces the empty fallback with the fetched detail on load()', async () => {
-    const fetched = createVideoDetailPrototype('42')
+    const fetched = createVideoDetailFixture('42')
     fetched.title = '后端视频详情'
     const fetcher = vi.fn(async () => fetched)
 
@@ -63,9 +64,9 @@ describe('useVideoDetail', () => {
 
   it('reloads the detail when the reactive id changes', async () => {
     const id = ref('42')
-    const fetched42 = createVideoDetailPrototype('42')
+    const fetched42 = createVideoDetailFixture('42')
     fetched42.title = '资源 42'
-    const fetched43 = createVideoDetailPrototype('43')
+    const fetched43 = createVideoDetailFixture('43')
     fetched43.title = '另一个后端视频'
     const fetcher = vi.fn(async (articleId: string) => {
       if (articleId === '43') return fetched43
@@ -89,7 +90,7 @@ describe('useVideoDetail', () => {
   })
 
   it('forwards the auth token to the underlying fetcher', async () => {
-    const fetcher = vi.fn(async () => createVideoDetailPrototype('99'))
+    const fetcher = vi.fn(async () => createVideoDetailFixture('99'))
 
     const composable = useVideoDetail('99', { fetcher, authToken: 'token-1' })
     await composable.load()
@@ -101,7 +102,7 @@ describe('useVideoDetail', () => {
   })
 
   it('keeps base and deferred requests separate for an injected SSR detail', async () => {
-    const initial = createVideoDetailPrototype('42')
+    const initial = createVideoDetailFixture('42')
     initial.comments = []
     initial.danmaku = []
     initial.recommendations = []
@@ -130,14 +131,14 @@ describe('useVideoDetail', () => {
     let resolveFirst: (value: unknown) => void = () => {}
     const fetcher = vi.fn(() => new Promise((resolve) => {
       resolveFirst = resolve
-    })) as unknown as (id: string) => Promise<ReturnType<typeof createVideoDetailPrototype>>
+    })) as unknown as (id: string) => Promise<ReturnType<typeof createVideoDetailFixture>>
 
     const composable = useVideoDetail('42', { fetcher })
     const first = composable.load()
     const second = composable.load()
     expect(fetcher).toHaveBeenCalledTimes(1)
 
-    resolveFirst(createVideoDetailPrototype('42'))
+    resolveFirst(createVideoDetailFixture('42'))
     await Promise.all([first, second])
   })
 })

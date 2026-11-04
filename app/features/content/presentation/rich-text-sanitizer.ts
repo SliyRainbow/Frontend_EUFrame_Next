@@ -15,11 +15,11 @@ const VOID_TAGS = new Set(['br', 'hr', 'img'])
 const SAFE_HREF_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 const SAFE_IMAGE_PROTOCOLS = new Set(['http:', 'https:'])
 /**
- * Same-origin image paths served by our own backend: media assets and the file-upload store
- * (`POST /api/file/upload` answers with `/api/uploads/…`). Everything else must be absolute
- * http(s), so a bare `/…` path cannot smuggle in a route we do not control.
+ * Same-origin image paths served by our own backend: media assets only — every upload, avatars and reply
+ * images included, becomes one. Everything else must be absolute http(s), so a bare `/…` path cannot
+ * smuggle in a route we do not control.
  */
-const INTERNAL_MEDIA_PATH = /^\/api\/(content\/media-assets\/[0-9]+\/content|uploads\/(?!.*\.\.)[\w./-]+)$/
+const INTERNAL_MEDIA_PATH = /^\/api\/content\/media-assets\/[0-9]+\/content$/
 const IMAGE_DIMENSION = /^[0-9]{1,5}$/
 const LINK_REL = 'noopener noreferrer nofollow ugc'
 /** @ 提及标记：后端净化后 data-mention 必为纯数字用户 id。 */

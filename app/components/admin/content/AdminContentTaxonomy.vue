@@ -16,7 +16,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
@@ -32,7 +32,7 @@ import type {
   ContentTaxonomyTerm,
   ContentType,
   TaxonomySelectionMode
-} from '../../../services/content/taxonomy'
+} from '../../../features/content/api/content-taxonomy'
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -393,7 +393,7 @@ onMounted(() => { void load() })
     </div>
 
     <!-- 维度 新建/编辑 -->
-    <AdminDialog
+    <ModalDialog
       :open="editingDimension !== null"
       data-testid="admin-taxonomy-dimension-dialog"
       icon="i-lucide-layers"
@@ -478,10 +478,10 @@ onMounted(() => { void load() })
           {{ t('admin.common.save') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
 
     <!-- 子分类 新建/编辑 -->
-    <AdminDialog
+    <ModalDialog
       :open="editingTerm !== null"
       data-testid="admin-taxonomy-term-dialog"
       icon="i-lucide-tag"
@@ -572,6 +572,6 @@ onMounted(() => { void load() })
           {{ t('admin.common.save') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
   </div>
 </template>

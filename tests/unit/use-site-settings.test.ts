@@ -35,7 +35,7 @@ describe('public site settings normalization', () => {
     expect(normalized.site).toMatchObject({ siteName: 'Custom', logoUrl: '', contactEmail: '' })
     expect(normalized.modules).toMatchObject({ video: true, music: false, search: true })
     expect(normalized.registration).toEqual(defaultPublicSettings().registration)
-    expect(normalized.content).toEqual({ allowComments: false, allowDanmaku: true })
+    expect(normalized.content).toEqual({ allowComments: false, allowDanmaku: true, requireReviewBeforePublish: true, downloadLinkHosts: [] })
     expect(normalized.announcement).toMatchObject({
       maintenanceMode: false,
       announcementText: 'Hello',
@@ -48,7 +48,22 @@ describe('public site settings normalization', () => {
     ['numeric values', { content: { allowComments: 1, allowDanmaku: 0 } }],
     ['null values', { content: { allowComments: null, allowDanmaku: null } }]
   ])('fails content creation flags closed for %s', (_label, payload) => {
-    expect(normalizePublicSettings(payload).content).toEqual({ allowComments: false, allowDanmaku: false })
+    expect(normalizePublicSettings(payload).content).toEqual({
+      allowComments: false, allowDanmaku: false, requireReviewBeforePublish: true, downloadLinkHosts: []
+    })
+  })
+
+  /** 只有明确关掉才不用审核：取不到、写错了都按要审核处理，编辑器不会把「提交」误标成「发布」 */
+  it('treats publishing as reviewed unless review is explicitly turned off', () => {
+    expect(defaultPublicSettings().content.requireReviewBeforePublish).toBe(true)
+    expect(normalizePublicSettings({ content: { requireReviewBeforePublish: 'false' } }).content.requireReviewBeforePublish).toBe(true)
+    expect(normalizePublicSettings({ content: { requireReviewBeforePublish: false } }).content.requireReviewBeforePublish).toBe(false)
+  })
+
+  it('keeps only non-empty string download link hosts', () => {
+    expect(normalizePublicSettings({ content: { downloadLinkHosts: ['pan.baidu.com', '', 7, null, 'mega.nz'] } }).content.downloadLinkHosts)
+      .toEqual(['pan.baidu.com', 'mega.nz'])
+    expect(normalizePublicSettings({ content: { downloadLinkHosts: 'pan.baidu.com' } }).content.downloadLinkHosts).toEqual([])
   })
 
   it.each([

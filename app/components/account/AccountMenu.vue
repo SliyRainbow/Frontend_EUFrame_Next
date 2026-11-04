@@ -2,13 +2,14 @@
 /**
  * 账户中心左栏菜单。
  * 菜单项来自 [account-navigation](../../config/account-navigation.ts)（唯一事实源）；
+ * 相关的几页并成一项（浏览与推荐、账号设置），它们之间的切换在主区顶上的标签里，不在这里展开。
  * 高亮项由父组件按当前路由计算后传入；点击通过 emit 抛出，让父组件决定如何跳转。
  */
 import { useI18n } from '#imports'
-import { ACCOUNT_MENU_ITEMS, type AccountMenuItem, type AccountTab } from '../../config/account-navigation'
+import { ACCOUNT_MENU_ITEMS, type AccountMenuItem, type AccountSection } from '../../config/account-navigation'
 
 defineProps<{
-  active: AccountTab
+  active: AccountSection
 }>()
 
 const emit = defineEmits<{

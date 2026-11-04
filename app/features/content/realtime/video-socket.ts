@@ -12,7 +12,9 @@
  * UI 层通过 useVideoSocket 组合式封装订阅生命周期。
  */
 import type { RawStompClientLike } from '../../../services/stomp-types'
+import { bearerHeader, createRawStompClient } from '../../../services/stomp-client'
 import { normalizeId, type ApiId } from '../../../utils/id'
+import type { VideoEpisodeWatching } from '../model/video-episode-stats'
 interface BackendDanmakuDTO {
   text: string
   time: number
@@ -33,10 +35,6 @@ export interface VideoSocketDanmaku {
   userId?: string | null
   articleId?: string | null
   episodeId?: string | number | null
-}
-
-export interface VideoSocketStats {
-  watching: number
 }
 
 export interface VideoSocketSendPayload {
@@ -77,7 +75,7 @@ export interface VideoSocketClient {
   subscribeDanmaku(articleId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle
   subscribeStats(
     articleId: string,
-    handler: (msg: VideoSocketStats) => void,
+    handler: (msg: VideoEpisodeWatching) => void,
     onSubscribed?: () => void
   ): VideoSocketSubscriptionHandle
   sendDanmaku(articleId: string, payload: VideoSocketSendPayload): void
@@ -147,35 +145,16 @@ const defaultClientFactory: VideoSocketClientFactory = async (options) => {
   if (typeof window === 'undefined') {
     throw new Error('VideoSocket 仅在浏览器端可用')
   }
-  const [{ Client }, SockJSModule] = await Promise.all([
-    import('@stomp/stompjs'),
-    import('sockjs-client')
-  ])
-  const SockJS = (SockJSModule as { default?: unknown }).default ?? SockJSModule
-
-  const sockJsUrl = resolveSockJsUrl(options)
   const connectHeaders: Record<string, string> = {}
   const authToken = resolveAuthToken(options)
-  if (authToken) {
-    const token = authToken.startsWith('Bearer ')
-      ? authToken
-      : `Bearer ${authToken}`
-    connectHeaders.Authorization = token
-  }
-  if (options.deviceId) {
-    connectHeaders['x-device-id'] = options.deviceId
-  }
+  if (authToken) connectHeaders.Authorization = bearerHeader(authToken)
+  if (options.deviceId) connectHeaders['x-device-id'] = options.deviceId
 
-  const client = new Client({
-    // 关键：SockJS factory；不能传 brokerURL，否则会走原生 WebSocket
-    webSocketFactory: () => new (SockJS as new (url: string) => unknown)(sockJsUrl) as never,
+  return createRawStompClient({
+    sockJsUrl: resolveSockJsUrl(options),
     connectHeaders,
-    reconnectDelay: options.reconnectDelay ?? 5000,
-    heartbeatIncoming: 10000,
-    heartbeatOutgoing: 10000,
-    debug: () => undefined
+    reconnectDelayMs: options.reconnectDelay
   })
-  return client as unknown as RawStompClientLike
 }
 
 /** 创建 VideoSocketClient 实例（不会立即连接，需调用 connect()） */
@@ -273,7 +252,7 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
 
   function subscribeStats(
     articleId: string,
-    handler: (msg: VideoSocketStats) => void,
+    handler: (msg: VideoEpisodeWatching) => void,
     onSubscribed?: () => void
   ): VideoSocketSubscriptionHandle {
     if (!raw) {

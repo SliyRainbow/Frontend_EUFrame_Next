@@ -1,0 +1,343 @@
+<script setup lang="ts">
+/**
+ * 我的订单：买家的订单列表。
+ *
+ * AccountShell 由父路由 /account 提供，本页只渲染右侧主区。
+ *
+ * 状态筛选说明：后端列表接口（GET /api/commerce/orders）目前只有 page/size，
+ * 没有 status 参数，所以筛选 chip 只能作用于当前已加载的这一页——
+ * 这是已知限制，后端补上 status 参数后应改回服务端筛选。
+ *
+ * 支付/取消的可用性判定只在 model/order.ts 的 canPay/canCancel/isPointsPayable 一处。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
+import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
+import EmptyState from '../../../components/content/common/EmptyState.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
+import ModalDialog from '../../../components/ui/ModalDialog.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSeo } from '../../../composables/ui/useSeo'
+import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserProfile'
+import { ApiError } from '../../../services/http'
+import { cancelOrder, fetchOrders, isOrderAlreadyPaidError, payOrder } from '../../../features/commerce/api/order'
+import { compareAmounts, isZeroAmount, normalizeAmount } from '../../../utils/amount'
+import { canCancel, canPay, isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
+
+definePageMeta({ middleware: 'auth' })
+
+const { t } = useI18n()
+const feedback = useFeedback()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+useSeo({ title: () => t('pages.orders.title'), robots: 'noindex,nofollow' })
+
+const STATUS_FILTERS: OrderStatus[] = ['PENDING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED', 'REFUNDED']
+/** 已经结束、不会再往下走的单（取消了、退款了）：徽标用中性色。 */
+const CLOSED_STATUSES: ReadonlySet<OrderStatus> = new Set(['CANCELLED', 'REFUNDED'])
+const PAGE_SIZE = 20
+
+const status = ref<OrderStatus | null>(null)
+const orders = ref<Order[]>([])
+const page = ref(1)
+const totalPages = ref(0)
+const totalElements = ref(0)
+const pending = ref(false)
+const loaded = ref(false)
+/** 正在处置的订单 id：只禁用那一张卡片的按钮。 */
+const busyId = ref<string | null>(null)
+const cancelling = ref<Order | null>(null)
+
+/** 见文件头：status 只能客户端过滤当前页。 */
+const visibleOrders = computed(() =>
+  status.value === null ? orders.value : orders.value.filter((order) => order.status === status.value))
+
+async function load() {
+  pending.value = true
+  try {
+    const result = await fetchOrders({ page: page.value, size: PAGE_SIZE }, { apiBase })
+    orders.value = result.content
+    totalPages.value = result.totalPages
+    totalElements.value = result.totalElements
+    loaded.value = true
+  } finally {
+    pending.value = false
+  }
+}
+
+function switchStatus(next: OrderStatus | null) {
+  if (status.value === next) return
+  status.value = next
+}
+
+function changePage(next: number) {
+  page.value = next
+  void load()
+}
+
+function handleError(error: unknown) {
+  // 页面已 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
+  // 后端刚核实到买家在早先打开的支付页付过款、已把单结清：重拉，别让它停在过时的「待支付」上
+  if (isOrderAlreadyPaidError(error)) void load()
+}
+
+/** 处置后订单状态已变，重拉而不是本地改：总额/状态/事件都以服务端为准。 */
+async function dispatch(order: Order, action: () => Promise<unknown>, successKey: string) {
+  if (busyId.value) return
+  busyId.value = order.id
+  try {
+    await action()
+    feedback.success(t(successKey, { no: order.orderNo }))
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    busyId.value = null
+  }
+}
+
+function payWithPoints(order: Order) {
+  void dispatch(order, () => payOrder(order.id, 'POINTS', { apiBase }), 'pages.orders.paid')
+}
+
+/**
+ * 现金支付：拿 payUrl 跳易支付。payUrl 是服务端签好名的外链——
+ * 不解析不修改不过 safeUrl：safeUrl 防的是 XSS 注入的不可信输入，
+ * 这里的信任边界在后端（网关配置 + 签名），前端只是搬运。
+ */
+async function payWithCash(order: Order) {
+  if (busyId.value) return
+  busyId.value = order.id
+  try {
+    const result = await payOrder(order.id, 'CASH', { apiBase })
+    if (result.payUrl) {
+      window.location.assign(result.payUrl)
+      return
+    }
+    // 现金支付应当总带回跳转地址（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    busyId.value = null
+  }
+}
+
+/**
+ * 余额只做客户端提示（按钮亮不亮）；扣款判定在后端——余额是易变状态，
+ * 前端看到的可能是几分钟前的快照。
+ */
+const { profile, revalidate: revalidateProfile } = useCurrentUserProfile()
+const balanceAmount = computed(() => normalizeAmount(profile.value?.balance ?? null))
+
+function balanceSufficientFor(order: Order): boolean {
+  const balance = balanceAmount.value
+  if (balance === null) return false
+  return (compareAmounts(balance, order.totalAmount) ?? -1) >= 0
+}
+
+/** 余额支付：即时扣钱包余额并结算，不跳转。 */
+function payWithBalance(order: Order) {
+  void dispatch(order, () => payOrder(order.id, 'BALANCE', { apiBase }), 'pages.orders.paid')
+}
+
+async function confirmCancel() {
+  const target = cancelling.value
+  if (!target) return
+  await dispatch(target, () => cancelOrder(target.id, { apiBase }), 'pages.orders.cancelled')
+  cancelling.value = null
+}
+
+function statusLabel(value: OrderStatus): string {
+  return t(`pages.orders.status.${value.toLowerCase()}`)
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return '—'
+  const ts = Date.parse(iso)
+  if (!Number.isFinite(ts)) return iso
+  const d = new Date(ts)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** 行摘要：前两个商品名 + 共 N 件，卡片一眼能认出是哪单。 */
+function linesSummary(order: Order): string {
+  const names = order.lines.slice(0, 2).map((line) => line.productTitle).join('、')
+  const count = order.lines.reduce((total, line) => total + line.quantity, 0)
+  return t('pages.orders.linesSummary', { names, count })
+}
+
+function totalLabel(order: Order): string {
+  const parts: string[] = []
+  if (order.totalPoints > 0) parts.push(t('pages.market.card.points', { points: order.totalPoints }))
+  if (!isZeroAmount(order.totalAmount)) {
+    parts.push(t('pages.market.card.money', { amount: order.totalAmount }))
+  }
+  return parts.join(' + ') || t('pages.market.card.money', { amount: order.totalAmount })
+}
+
+onMounted(() => {
+  void load()
+  // 余额提示用最新值：进页时后台 revalidate 一次（缓存先渲染，不阻塞）
+  void revalidateProfile()
+})
+</script>
+
+<template>
+  <div data-testid="orders-page">
+    <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.title') }}</h1>
+
+    <div class="mt-3 flex flex-wrap gap-2">
+      <md-filter-chip
+        data-testid="orders-filter-all"
+        :label="t('pages.orders.filterAll')"
+        :selected="status === null || undefined"
+        @click="switchStatus(null)"
+      />
+      <md-filter-chip
+        v-for="filter in STATUS_FILTERS"
+        :key="filter"
+        :data-testid="`orders-filter-${filter.toLowerCase()}`"
+        :label="statusLabel(filter)"
+        :selected="status === filter || undefined"
+        @click="switchStatus(filter)"
+      />
+    </div>
+
+    <div v-if="pending && !loaded" data-testid="orders-skeleton" class="mt-4 space-y-3" aria-hidden="true">
+      <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />
+    </div>
+
+    <EmptyState v-else-if="loaded && !visibleOrders.length" :message="t('pages.orders.empty')" />
+
+    <section v-else class="mt-4 space-y-3">
+      <article
+        v-for="order in visibleOrders"
+        :key="order.id"
+        :data-testid="`orders-card-${order.id}`"
+        class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4"
+      >
+        <header class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.orders.orderNo', { no: order.orderNo }) }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <MerchantAvatar :src="order.merchantAvatarUrl" :name="order.merchantName" size="xs" />
+            {{ order.merchantName ?? t('pages.orders.merchant', { id: order.merchantId }) }}
+          </span>
+          <span
+            :data-testid="`orders-status-${order.id}`"
+            :class="[
+              'ml-auto inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
+              order.status === 'PENDING_PAYMENT'
+                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                : CLOSED_STATUSES.has(order.status)
+                  ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+            ]"
+          >
+            {{ statusLabel(order.status) }}
+          </span>
+        </header>
+
+        <p class="mt-2 line-clamp-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ linesSummary(order) }}
+        </p>
+
+        <footer class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ totalLabel(order) }}</span>
+          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatDateTime(order.createdAt) }}</span>
+          <div class="ml-auto flex flex-wrap gap-1">
+            <md-text-button
+              :data-testid="`orders-detail-${order.id}`"
+              @click="navigateTo(`/account/orders/${order.id}`)"
+            >
+              {{ t('pages.orders.detail') }}
+            </md-text-button>
+            <md-text-button
+              v-if="canCancel(order)"
+              :data-testid="`orders-cancel-${order.id}`"
+              :disabled="busyId !== null || undefined"
+              @click="cancelling = order"
+            >
+              {{ t('pages.orders.cancel') }}
+            </md-text-button>
+            <!-- 纯积分单原地积分付；纯现金单余额优先（主按钮），现金跳易支付为次按钮；混合行说明原因 -->
+            <md-filled-tonal-button
+              v-if="canPay(order) && isPointsPayable(order)"
+              :data-testid="`orders-pay-${order.id}`"
+              :disabled="busyId !== null || undefined"
+              @click="payWithPoints(order)"
+            >
+              {{ t('pages.orders.payWithPoints') }}
+            </md-filled-tonal-button>
+            <template v-else-if="canPay(order) && isCashPayable(order)">
+              <md-filled-tonal-button
+                :data-testid="`orders-pay-balance-${order.id}`"
+                :disabled="busyId !== null || !balanceSufficientFor(order) || undefined"
+                @click="payWithBalance(order)"
+              >
+                {{ t('pages.orders.payWithBalance') }}
+              </md-filled-tonal-button>
+              <md-text-button
+                :data-testid="`orders-pay-cash-${order.id}`"
+                :disabled="busyId !== null || undefined"
+                @click="payWithCash(order)"
+              >
+                {{ t('pages.orders.payWithCash') }}
+              </md-text-button>
+              <span
+                v-if="!balanceSufficientFor(order)"
+                :data-testid="`orders-balance-hint-${order.id}`"
+                class="self-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
+              >
+                {{ t('pages.orders.balanceInsufficient', { amount: balanceAmount ?? '-' }) }}
+              </span>
+            </template>
+            <span
+              v-else-if="canPay(order)"
+              :data-testid="`orders-mixed-${order.id}`"
+              class="self-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
+            >
+              {{ t('pages.orders.mixedPayment') }}
+            </span>
+          </div>
+        </footer>
+      </article>
+    </section>
+
+    <PaginationBar
+      v-if="totalPages > 1"
+      class="mt-4"
+      :current="page"
+      :total-pages="totalPages"
+      :total-elements="totalElements"
+      :disabled="pending"
+      @change="changePage"
+    />
+
+    <ModalDialog
+      :open="cancelling !== null"
+      :title="t('pages.orders.cancelTitle')"
+      data-testid="orders-cancel-dialog"
+      @close="cancelling = null"
+    >
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.orders.cancelHint', { no: cancelling?.orderNo ?? '' }) }}
+      </p>
+      <template #actions>
+        <md-text-button @click="cancelling = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="orders-cancel-confirm"
+          :disabled="busyId !== null || undefined"
+          @click="confirmCancel"
+        >
+          {{ t('pages.orders.cancel') }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+  </div>
+</template>

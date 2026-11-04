@@ -63,7 +63,7 @@ describe('content media asset API', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('requests inline access URLs and accepts the direct response contract', async () => {
+  it('requests the preview address and accepts the direct response contract', async () => {
     const fetcher = vi.fn(async () => ({
       url: 'https://cdn.example/signed',
       expiresAt: '2026-08-06T11:00:00Z'
@@ -71,10 +71,10 @@ describe('content media asset API', () => {
     const access = await getMediaAssetAccess('a/b', { fetcher: fetcher as never })
 
     expect(access.url).toContain('/signed')
-    expect(fetcher).toHaveBeenCalledWith(
-      '/api/content/media-assets/a%2Fb/access-url',
-      expect.objectContaining({ query: { disposition: 'inline' } })
-    )
+    const [path, options] = fetcher.mock.calls[0] as unknown as [string, FetchOptions]
+    expect(path).toBe('/api/content/media-assets/a%2Fb/access-url')
+    // 只有站内地址：不再让调用方挑 inline/attachment
+    expect(options.query).toBeUndefined()
   })
 })
 

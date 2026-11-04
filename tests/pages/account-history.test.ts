@@ -1,0 +1,136 @@
+/**
+ * 账号中心「浏览历史」页。
+ *
+ * 钉住：读到之前是骨架屏而不是「还没有记录」；暂停记录时开关如实显示；清空走确认、服务端确认后才清、告诉他清了几条；
+ * 删一条立刻从列表里消失；首屏失败就地给重试；这里只有记不记历史的开关，拨它走整份替换的接口。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks } from '#imports'
+import HistoryPage from '../../app/pages/account/history.vue'
+import type { ViewHistoryEntry } from '../../app/features/recommendation/model/recommendation'
+
+vi.mock('../../app/composables/auth/useAuthSession', async () => {
+  const { ref } = await import('vue')
+  const session = { isAuthenticated: ref(true), sessionKey: ref('1:7:USER') }
+  return { useAuthSession: () => session }
+})
+
+const historyApi = vi.hoisted(() => ({
+  fetchViewHistory: vi.fn(),
+  removeViewHistoryEntry: vi.fn(),
+  clearViewHistory: vi.fn(),
+  recordArticleView: vi.fn()
+}))
+vi.mock('../../app/features/recommendation/api/view-history', () => historyApi)
+
+const privacyApi = vi.hoisted(() => ({ fetchPrivacySetting: vi.fn(), updatePrivacySetting: vi.fn() }))
+vi.mock('../../app/features/recommendation/api/privacy-setting', () => privacyApi)
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+// ModalDialog 内容是 Teleport 出去的；打桩后才能在 wrapper 里查到
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    Teleport: true
+  }
+}
+
+function entry(id: string, viewedAt = '2026-09-24T12:00:00Z'): ViewHistoryEntry {
+  return {
+    viewedAt,
+    content: {
+      id, authorId: '7', title: `作品 ${id}`, coverUrl: null, summary: null, type: 'VIDEO',
+      viewCount: 0, likeCount: 0, commentCount: 0, favoriteCount: 0,
+      createdAt: null, authorNickname: '小明', authorAvatar: null, tags: []
+    }
+  }
+}
+
+describe('AccountHistoryPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    for (const mock of [...Object.values(historyApi), ...Object.values(privacyApi), ...Object.values(feedback)]) mock.mockReset()
+    historyApi.fetchViewHistory.mockResolvedValue({ entries: [entry('1'), entry('2', '2026-09-24T11:00:00Z')], nextCursor: null, hasMore: false })
+    privacyApi.fetchPrivacySetting.mockResolvedValue({ historyEnabled: true, personalizedEnabled: true })
+  })
+
+  it('shows the skeleton until the first page arrives, then the entries', async () => {
+    const wrapper = mount(HistoryPage, { global })
+    expect(wrapper.find('[data-testid="account-history-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-history-empty"]').exists()).toBe(false)
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="view-history-entry-2"]').exists()).toBe(true)
+  })
+
+  it('shows the paused switch as off, and has nothing to clear when empty', async () => {
+    historyApi.fetchViewHistory.mockResolvedValue({ entries: [], nextCursor: null, hasMore: false })
+    privacyApi.fetchPrivacySetting.mockResolvedValue({ historyEnabled: false, personalizedEnabled: true })
+
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="recommendation-privacy-historyEnabled"]').attributes('selected')).toBe('false')
+    expect(wrapper.find('[data-testid="account-history-empty"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="account-history-clear"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('clears only after confirming and tells how many records went', async () => {
+    historyApi.clearViewHistory.mockResolvedValue(2)
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="account-history-clear"]').trigger('click')
+    expect(historyApi.clearViewHistory).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="account-history-clear-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(historyApi.clearViewHistory).toHaveBeenCalledOnce()
+    expect(wrapper.find('[data-testid="account-history-empty"]').exists()).toBe(true)
+    expect(feedback.success).toHaveBeenCalledWith({ title: '已清空 2 条浏览记录' })
+  })
+
+  it('takes a removed entry off the list right away', async () => {
+    historyApi.removeViewHistoryEntry.mockResolvedValue(undefined)
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="view-history-remove-1"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(false)
+    expect(historyApi.removeViewHistoryEntry).toHaveBeenCalledWith('1', expect.anything())
+  })
+
+  it('offers a retry when the first page fails', async () => {
+    historyApi.fetchViewHistory
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: null, hasMore: false })
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-history-error"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="account-history-error"] md-outlined-button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(true)
+  })
+
+  it('pauses recording through the whole-setting update; personalization lives in the recommendation settings', async () => {
+    privacyApi.updatePrivacySetting.mockImplementation(async setting => setting)
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="recommendation-privacy-personalizedEnabled"]').exists()).toBe(false)
+
+    const control = wrapper.get('[data-testid="recommendation-privacy-historyEnabled"]')
+    ;(control.element as HTMLElement & { selected: boolean }).selected = false
+    await control.trigger('change')
+    await flushPromises()
+
+    expect(privacyApi.updatePrivacySetting).toHaveBeenCalledWith({ historyEnabled: false, personalizedEnabled: true }, expect.anything())
+  })
+})

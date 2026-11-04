@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import VideoPage from '../../app/pages/video/index.vue'
 import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import type { ContentTaxonomyCatalog } from '../../app/services/content/taxonomy'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
 
 const feeds = vi.hoisted(() => {
   function makeFeed() {
@@ -18,19 +18,21 @@ const feeds = vi.hoisted(() => {
       loadInitial: vi.fn(),
       ensureLoaded: vi.fn(),
       softRefresh: vi.fn(),
-      loadMore: vi.fn()
+      loadMore: vi.fn(),
+      autoLoadExhausted: { value: false },
+      continueAutoLoad: vi.fn()
     }
   }
   return { latest: makeFeed(), popular: makeFeed() }
 })
 
-// 页面用两个 feed：主网格（latest）+ 分类态「本分类热门」货架（popular），按 options.sort 分流
+// 页面用两个 feed：主网格（latest）+ 分类态「本分类热门」货架（随时间衰减的热度 trending），按 options.sort 分流
 vi.mock('../../app/composables/content/useContentFeed', () => ({
-  useContentFeed: (options: { sort?: string }) => (options.sort === 'popular' ? feeds.popular : feeds.latest)
+  useContentFeed: (options: { sort?: string }) => (options.sort === 'trending' ? feeds.popular : feeds.latest)
 }))
 
 const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
-vi.mock('../../app/services/content/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 
 function catalog(): ContentTaxonomyCatalog {
   return {

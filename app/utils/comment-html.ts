@@ -8,6 +8,7 @@
  * 提及不靠文本反查，而是由调用方带上 [useMentionDraft](../composables/content/useMentionDraft.ts)
  * 记录的 { id, label } 名单：老库昵称含中文和空格，纯文本解析既有歧义也匹配不到大多数真实用户。
  */
+import { escapeHtml } from './html-escape'
 import { claimMentions, type MentionRef } from './mention-tokens'
 
 /**
@@ -26,15 +27,6 @@ export function commentHtmlToText(html: string): string {
     .replaceAll('&#39;', "'")
     .replaceAll('&nbsp;', ' ')
     .trim()
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
 }
 
 /** 段落里的换行是 `<br>`；`<pre>` 里的换行是换行，所以那边只用 escapeHtml。 */

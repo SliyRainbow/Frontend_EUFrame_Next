@@ -1,5 +1,34 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { mount } from '@vue/test-utils'
 import AppShell from '../../../app/components/layout/AppShell.vue'
+
+function vueFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return vueFiles(path)
+    return path.endsWith('.vue') ? [path] : []
+  })
+}
+
+function zIndexOf(classes: string | string[]): number | null {
+  const match = [classes].flat().join(' ').match(/(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?=\s|$)/)
+  return match ? Number(match[1] ?? match[2]) : null
+}
+
+/** 页面里带层级的吸顶 / 吸底条（外壳自己的不算）：滚动时它们就贴在顶栏下面。 */
+function stickyPageBars(): Array<{ file: string, z: number }> {
+  const shellDir = join(process.cwd(), 'app', 'components', 'layout')
+  return vueFiles(join(process.cwd(), 'app'))
+    .filter(file => !file.startsWith(shellDir))
+    .flatMap((file) => {
+      const source = readFileSync(file, 'utf8')
+      return [...source.matchAll(/["'`]([^"'`]*\bsticky\b[^"'`]*)["'`]/g)]
+        .map(([, classes]) => zIndexOf(classes!))
+        .filter((z): z is number => z !== null)
+        .map(z => ({ file: relative(process.cwd(), file).replace(/\\/g, '/'), z }))
+    })
+}
 
 const global = {
   stubs: {
@@ -94,6 +123,28 @@ describe('AppShell', () => {
     expect(wrapper.get('[data-testid="desktop-sidebar-region"]').classes()).toEqual(
       expect.arrayContaining(['hidden', 'lg:block', 'relative', 'z-50'])
     )
+  })
+
+  it('layers the topbar above sticky page bars and below the sidebar and its mobile backdrop', async () => {
+    // 签到、搜索联想这些小窗长在顶栏里、往下伸进页面。主题开了整站背景时顶栏带 backdrop-filter，
+    // 自成层叠上下文，小窗的 z-index 只在顶栏里面算数，所以顶栏自己要定位并带层级，
+    // 才压得过排在它后面的页面内容；手机侧栏遮罩、抽屉和桌面侧栏打开时本来就该盖住顶栏。
+    const wrapper = mount(AppShell, { global })
+    await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+    const layer = (testId: string) => zIndexOf(wrapper.get(`[data-testid="${testId}"]`).classes())
+    const topbar = layer('app-topbar')
+
+    expect(wrapper.get('[data-testid="app-topbar"]').classes()).toContain('relative')
+    expect(topbar).not.toBeNull()
+
+    const bars = stickyPageBars()
+    // 扫描本身要扫到东西：首页吸顶的频道条就在其中
+    expect(bars.map(bar => bar.file)).toContain('app/pages/index.vue')
+    expect(bars.filter(bar => bar.z >= topbar!)).toEqual([])
+
+    expect(topbar!).toBeLessThan(layer('mobile-sidebar-backdrop')!)
+    expect(layer('mobile-sidebar-backdrop')!).toBeLessThan(layer('mobile-sidebar-drawer')!)
+    expect(topbar!).toBeLessThan(layer('desktop-sidebar-region')!)
   })
 
   it('opens a mobile sidebar drawer from the topbar menu button', async () => {

@@ -43,7 +43,7 @@ export function usePublicProfile(userId: Ref<number | string | undefined | null>
   /** 乐观更新关注态，避免重新请求整个 profile */
   function setFollowed(followed: boolean | undefined | null) {
     if (!profile.value) return
-    // 后端 toggleFollow 现已返回 { followed }；这里仍保留对 undefined/null 的护盾，
+    // 关注接口总会返回 { followed }；这里仍保留对 undefined/null 的护盾，
     // 防止历史代码或测试桩件传入空值时把状态写飞。
     if (followed === undefined || followed === null) return
     const before = profile.value.followerCount ?? 0

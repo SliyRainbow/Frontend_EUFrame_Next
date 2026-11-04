@@ -8,13 +8,13 @@ import { dispatchHttpError } from '../composables/ui/httpErrorDispatch'
 export default defineNuxtPlugin((nuxtApp) => {
   registerHttpErrorHook((error) => {
     nuxtApp.runWithContext(() => {
-      const { logout, isAuthenticated } = useAuthSession()
+      const { invalidateSession, isAuthenticated } = useAuthSession()
       const { goToAuthPage } = useAuthNavigation()
       const feedback = useFeedback()
       const i18n = (nuxtApp as { $i18n?: { t: (key: string) => string } }).$i18n
       const t = i18n?.t.bind(i18n) ?? ((key: string) => key)
 
-      dispatchHttpError(error, { feedback, isAuthenticated, logout, goToAuthPage, t })
+      dispatchHttpError(error, { feedback, isAuthenticated, logout: invalidateSession, goToAuthPage, t })
     })
   })
 })

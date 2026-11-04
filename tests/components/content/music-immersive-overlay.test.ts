@@ -1,111 +1,84 @@
+/**
+ * 全屏播放：打开时才出现；有歌词才分栏显示歌词；Esc、收起按钮关闭；「查看作品」去作品页并收起；按钮接全站播放器。
+ */
 import { mount } from '@vue/test-utils'
-import { computed, nextTick, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetNuxtImportMocks } from '#imports'
 import MusicImmersiveOverlay from '../../../app/components/content/music/MusicImmersiveOverlay.vue'
-import type { MusicPlayerQueueMeta, MusicPlayerRuntime } from '../../../app/runtime/music-player.client'
-import type { AudioPlayerController } from '../../../app/composables/content/useAudioPlayer'
-import type { MusicPlayableItem } from '../../../app/features/content/model/music-detail'
+import { fakeMusicRuntime, type FakeMusicRuntime } from '../../fixtures/music-player'
 
-const mockState = vi.hoisted(() => ({ runtime: null as MusicPlayerRuntime | null }))
-
-vi.mock('../../../app/composables/music/useMusicPlayer', () => ({
-  useMusicPlayer: () => mockState.runtime
-}))
-
-function makeRuntime(): MusicPlayerRuntime {
-  const meta = ref<MusicPlayerQueueMeta | null>({
-    articleId: '9',
-    title: '测试作品',
-    artist: '测试艺术家',
-    album: '测试专辑',
-    coverUrl: '',
-    lyricsByTrackId: {}
-  })
-  const player = {
-    activeIndex: ref(0),
-    activeId: ref('a'),
-    activeTrack: ref<MusicPlayableItem | null>({ id: 'a', title: '当前曲目', sourceUrl: 'https://cdn.example.test/a.mp3', duration: '200', fileName: 'a.mp3', mimeType: 'audio/mpeg' }),
-    playing: ref(false),
-    currentTime: ref(0),
-    duration: ref(180),
-    volume: ref(1),
-    muted: ref(false),
-    repeat: ref<'off' | 'all' | 'one'>('off'),
-    error: ref(''),
-    loading: ref(false),
-    toggle: vi.fn(),
-    seek: vi.fn(),
-    setVolume: vi.fn(),
-    toggleMute: vi.fn(),
-    cycleRepeat: vi.fn(),
-    previous: vi.fn(),
-    next: vi.fn()
-  } as unknown as AudioPlayerController
-  return {
-    player,
-    queue: ref([
-      { id: 'a', title: '曲目 a', sourceUrl: 'https://cdn.example.test/a.mp3', duration: '200', fileName: 'a.mp3', mimeType: 'audio/mpeg' },
-      { id: 'b', title: '曲目 b', sourceUrl: 'https://cdn.example.test/b.mp3', duration: '200', fileName: 'b.mp3', mimeType: 'audio/mpeg' }
-    ]),
-    meta,
-    immersiveOpen: ref(false),
-    activeLyrics: computed(() => null),
-    ensureQueue: vi.fn(),
-    play: vi.fn(),
-    stop: vi.fn()
-  } as MusicPlayerRuntime
-}
+const mockState = vi.hoisted(() => ({ runtime: null as FakeMusicRuntime | null }))
+vi.mock('../../../app/composables/music/useMusicPlayer', () => ({ useMusicPlayer: () => mockState.runtime }))
 
 const global = {
   stubs: {
-    UIcon: { props: ['name'], template: '<span :name="name" />' },
-    MusicLyricsPanel: true,
-    MusicRecordDisc: true
+    UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    MusicLyricsPanel: { props: ['trackId'], template: '<div data-testid="lyrics-stub" :data-track="trackId" />' },
+    Transition: false
   }
 }
 
 describe('MusicImmersiveOverlay', () => {
   beforeEach(() => {
-    mockState.runtime = null
+    resetNuxtImportMocks()
+    mockState.runtime = fakeMusicRuntime(undefined, { artist: '小马乐队', album: '测试作品' })
   })
 
-  it('renders only while open with queue metadata', async () => {
-    const runtime = makeRuntime()
+  it('appears only while open and shows the track, its place in the album and only real credits', async () => {
+    const runtime = mockState.runtime!
+    const wrapper = mount(MusicImmersiveOverlay, { global, attachTo: document.body })
+    expect(wrapper.find('[data-testid="music-immersive-overlay"]').exists()).toBe(false)
+
+    runtime.immersiveOpen.value = true
+    await wrapper.vm.$nextTick()
+    const overlay = wrapper.get('[data-testid="music-immersive-overlay"]')
+    expect(overlay.get('[data-testid="music-immersive-title"]').text()).toBe('当前曲目')
+    expect(overlay.text()).toContain('第 1 / 2 首')
+    // 专辑名与作品标题相同，不重复写
+    expect(overlay.text()).toContain('小马乐队')
+    expect(overlay.text()).not.toContain('小马乐队 · 测试作品')
+    expect(overlay.find('[data-testid="lyrics-stub"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the lyrics of the playing track beside the cover when it has them', async () => {
+    const runtime = fakeMusicRuntime(undefined, { lyricsByTrackId: { a: { format: 'lrc', content: '[00:01.00]晨光' } } })
+    runtime.immersiveOpen.value = true
     mockState.runtime = runtime
     const wrapper = mount(MusicImmersiveOverlay, { global })
-    expect(wrapper.find('[data-testid="music-immersive-overlay"]').exists()).toBe(false)
-    runtime.immersiveOpen.value = true
-    await nextTick()
-    expect(wrapper.find('[data-testid="music-immersive-overlay"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('当前曲目')
-    expect(wrapper.text()).toContain('测试艺术家 · 测试专辑')
-    expect(wrapper.text()).toContain('1 / 2')
+    expect(wrapper.get('[data-testid="lyrics-stub"]').attributes('data-track')).toBe('a')
   })
 
-  it('closes on the close button and the Escape key', async () => {
-    const runtime = makeRuntime()
+  it('closes from the button, the Escape key and the link to the release', async () => {
+    const runtime = mockState.runtime!
     runtime.immersiveOpen.value = true
-    mockState.runtime = runtime
     const wrapper = mount(MusicImmersiveOverlay, { global, attachTo: document.body })
+
     await wrapper.get('[data-testid="music-immersive-close"]').trigger('click')
     expect(runtime.immersiveOpen.value).toBe(false)
 
     runtime.immersiveOpen.value = true
-    await nextTick()
-    await wrapper.get('[data-testid="music-immersive-overlay"]').trigger('keydown', { key: 'Escape' })
+    await wrapper.vm.$nextTick()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(runtime.immersiveOpen.value).toBe(false)
+
+    runtime.immersiveOpen.value = true
+    await wrapper.vm.$nextTick()
+    const link = wrapper.get('[data-testid="music-immersive-detail"]')
+    expect(link.attributes('href')).toBe('/music/9')
+    await link.trigger('click')
     expect(runtime.immersiveOpen.value).toBe(false)
     wrapper.unmount()
   })
 
-  it('wires transport controls to the global player', async () => {
-    const runtime = makeRuntime()
+  it('drives the global player from its controls', async () => {
+    const runtime = mockState.runtime!
     runtime.immersiveOpen.value = true
-    mockState.runtime = runtime
     const wrapper = mount(MusicImmersiveOverlay, { global })
-    await wrapper.get('[data-testid="immersive-play-toggle"]').trigger('click')
+
+    await wrapper.get('[data-testid="music-play-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="music-next"]').trigger('click')
     expect(runtime.player.toggle).toHaveBeenCalled()
-    const seek = wrapper.get('[data-testid="immersive-seek"]')
-    await seek.setValue('42')
-    expect(runtime.player.seek).toHaveBeenCalledWith(42)
+    expect(runtime.player.next).toHaveBeenCalled()
   })
 })

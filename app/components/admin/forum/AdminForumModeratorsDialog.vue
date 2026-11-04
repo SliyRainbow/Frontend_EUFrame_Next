@@ -7,7 +7,7 @@
  */
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import { ApiError } from '../../../services/http'
@@ -135,7 +135,7 @@ function valueFromEvent(event: Event): string {
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <AdminDialog
+  <ModalDialog
     :open="board !== null"
     data-testid="admin-forum-moderators-dialog"
     icon="i-lucide-shield-check"
@@ -202,5 +202,5 @@ function valueFromEvent(event: Event): string {
         {{ t('admin.forum.boards.form.cancel') }}
       </md-text-button>
     </template>
-  </AdminDialog>
+  </ModalDialog>
 </template>

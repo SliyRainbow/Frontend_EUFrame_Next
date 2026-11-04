@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 图集卡。交互对齐 [VideoCard](./VideoCard.vue)（卡片家族基准）：悬停只放大图片，
+ * 卡片不加深阴影；键盘聚焦给 focus-visible 描边。
+ *
+ * 图集分区专属的是版式：整张卡就是图片本身（按原图比例），标题与画师放在底部渐变浮层里，
+ * 精细指针设备上悬停才浮现——看图墙时先看图，这是图集分区的浏览方式。
+ */
 import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { GalleryCardData } from '../../../types/content'
@@ -39,26 +46,19 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
     data-testid="gallery-card"
     :to="detailHref"
     :aria-label="data.title"
-    class="group relative mb-2 block w-full overflow-hidden rounded-[var(--md-sys-shape-extra-large)] break-inside-avoid bg-slate-100 dark:bg-slate-800 shadow-2xs transition-all duration-300 hover:shadow-md"
+    class="group relative mb-2 block w-full overflow-hidden rounded-[var(--md-sys-shape-extra-large)] break-inside-avoid bg-[var(--ef-content-card-media)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
     :style="{ aspectRatio: String(aspectRatio) }"
   >
     <img
       v-if="hasCover"
       data-testid="gallery-card-cover"
-      class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+      class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
       :src="coverUrl"
       :alt="data.title"
       loading="lazy"
       @error="coverFailed = true"
     >
     <ContentCoverPlaceholder v-else kind="gallery" :title="data.title" />
-
-    <!-- 右上角多图/放大镜标识 -->
-    <div class="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-1">
-      <span class="inline-flex size-6 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-xs transition group-hover:opacity-100">
-        <UIcon name="i-lucide-zoom-in" class="size-3" />
-      </span>
-    </div>
 
     <!-- Pixiv / ArtStation 风格底部渐变浮层：标题 + 画师头像 + 赞数 -->
     <div

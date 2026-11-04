@@ -99,11 +99,6 @@ export default {
       empty: '还没有帖子，去发一篇吧',
       compose: '发帖'
     },
-    favoritesPage: {
-      title: '帖子收藏',
-      description: '你收藏的社区帖子',
-      empty: '还没有收藏的帖子'
-    },
     badge: {
       pinned: '置顶',
       featured: '精华',
@@ -144,7 +139,7 @@ export default {
       coverUpload: '上传封面',
       coverUploading: '上传中…',
       coverRemove: '移除',
-      coverHint: '可选。支持 JPG/PNG/GIF/WebP，5MB 以内',
+      coverHint: '可选。{rules}',
       topicLabel: '话题',
       topicPlaceholder: '一个帖子只能加入一个话题（可选）',
       tagsLabel: '标签',

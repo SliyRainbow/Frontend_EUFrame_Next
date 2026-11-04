@@ -1,8 +1,10 @@
 import type { Ref } from 'vue'
 import { createEmptyGameDetail, type GameDetailDTO } from '../../features/content/model/game-detail'
 import type { FetchArticleDetailOptions, ArticleCommentView } from '../../features/content/api/article-detail'
+import type { ContentRecommendationItem } from '../../types/content'
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import { fetchArticleComments } from '../../features/content/api/article-actions'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
 import { mapContentArticleToGameDetail } from '../../features/content/presentation/content-game-detail'
 import { useContentDetail } from './useContentDetail'
 
@@ -14,17 +16,23 @@ async function fetchCanonicalGameComments(id: string, options: FetchArticleDetai
   return (await fetchArticleComments(id, { apiBase: options.apiBase, authToken: options.authToken, signal: options.signal })).items
 }
 
+async function fetchCanonicalGameRecommendations(id: string, options: FetchArticleDetailOptions = {}) {
+  return fetchRelatedRecommendations(id, { apiBase: options.apiBase, signal: options.signal })
+}
+
 export interface UseGameDetailOptions extends Omit<FetchArticleDetailOptions, 'fetcher'> {
   fetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<GameDetailDTO>
   commentsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ArticleCommentView[]>
+  recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: GameDetailDTO | Ref<GameDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
 }
 
-/** 游戏详情：共享骨架（useContentDetail）+ 游戏自己的取数与延迟分区（评论）。 */
+/** 游戏详情：共享骨架（useContentDetail）+ 游戏自己的取数与延迟分区（评论、推荐）。 */
 export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOptions = {}) {
   const baseFetcher = options.fetcher ?? fetchCanonicalGameDetail
   const commentsFetcher = options.commentsFetcher ?? fetchCanonicalGameComments
+  const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGameRecommendations
 
   const { detail, pending, error, loaded, load, loadDeferred, deferredPending } =
     useContentDetail<GameDetailDTO, FetchArticleDetailOptions>(id, {
@@ -33,7 +41,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
       requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
       initialDetail: options.initialDetail,
       autoLoadOnIdChange: options.autoLoadOnIdChange,
-      mapLoadedDetail: result => ({ ...result, comments: [] }),
+      mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
       deferredSections: {
         comments: {
           fetcher: commentsFetcher,
@@ -41,6 +49,13 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
             return { ...detail, comments }
           },
           warnLabel: '评论'
+        },
+        recommendations: {
+          fetcher: recommendationsFetcher,
+          apply(detail, recommendations: ContentRecommendationItem[]) {
+            return { ...detail, recommendations }
+          },
+          warnLabel: '推荐'
         }
       }
     })
@@ -49,6 +64,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
     detail,
     pending,
     commentsPending: deferredPending.comments!,
+    recommendationsPending: deferredPending.recommendations!,
     error,
     loaded,
     load,

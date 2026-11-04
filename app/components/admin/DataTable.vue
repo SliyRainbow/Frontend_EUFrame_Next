@@ -8,6 +8,7 @@
  * 结果同一个后台两张表长得不一样——那套覆盖已并入这里，页面不要再各自改。
  */
 import type { Slot } from 'vue'
+import { useI18n } from '#imports'
 
 export interface AdminTableColumn {
   key: string
@@ -31,6 +32,8 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<Record<string, Slot>>()
+
+const { t } = useI18n()
 
 function resolveKey(row: TRow, idx: number): string | number {
   if (props.rowKey) return props.rowKey(row, idx)
@@ -66,7 +69,9 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
       <tbody>
         <tr v-if="loading">
           <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
-            <slot name="loading"><md-circular-progress indeterminate aria-label="正在加载数据" /></slot>
+            <slot name="loading">
+              <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
+            </slot>
           </td>
         </tr>
         <tr v-else-if="!rows.length">

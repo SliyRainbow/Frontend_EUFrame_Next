@@ -1,7 +1,10 @@
 import type { ContentArticleDetail, MediaSource } from '../model/content-article'
-import type { DownloadResource, DownloadResourceGroup, DownloadResourceKind } from '../model/content-download'
+import type { DownloadLink, DownloadResource, DownloadResourceGroup, DownloadResourceKind } from '../model/content-download'
+import { inferGameArchitecture, inferGamePlatform, knownLinkHostName, readablePackageName } from '../model/game'
+import { formatContentDate } from './content-detail-presentation'
 
 type DraftResource = Omit<DownloadResource, 'key'>
+type GameRelease = Extract<ContentArticleDetail['content'], { kind: 'GAME' }>['releases'][number]
 
 function pick(source: MediaSource, kind: DownloadResourceKind, labelKey: string, labelText?: string): DraftResource {
   return {
@@ -11,6 +14,22 @@ function pick(source: MediaSource, kind: DownloadResourceKind, labelKey: string,
     byteSize: Math.max(0, source.byteSize),
     ...(labelText ? { labelText } : {})
   }
+}
+
+/** 作者选的平台与架构原样用；老数据记作「其他 / 不区分」时按文件名推断，与详情页一致 */
+function gamePackage(item: GameRelease['packages'][number]): DraftResource {
+  return {
+    ...pick(item.source, 'archive', 'download.resource.archive', item.label.trim() || readablePackageName(item.fileName) || undefined),
+    platform: item.platform !== 'OTHER' ? item.platform : inferGamePlatform(item.fileName),
+    architecture: item.architecture !== 'ANY' ? item.architecture : inferGameArchitecture(item.fileName)
+  }
+}
+
+/** 名称已是网盘名（常见写法）时给出域名，读者知道链接去哪；名称是自定义的就给网盘名 */
+function gameLink(link: GameRelease['links'][number]): DownloadLink {
+  const siteName = knownLinkHostName(link.host)
+  const named = siteName && siteName.toLocaleLowerCase() !== link.label.trim().toLocaleLowerCase()
+  return { id: link.id, label: link.label, destination: named ? siteName : link.host, platform: link.platform }
 }
 
 /**
@@ -65,9 +84,21 @@ export function buildDownloadManifest(article: ContentArticleDetail): DownloadRe
       break
     }
     case 'GAME': {
-      const archives = content.packages.map(pack =>
-        pick(pack.source, 'archive', 'download.resource.archive', `${pack.platform}${pack.versionName ? ` · v${pack.versionName}` : ''}`))
-      add('archive', 'download.groups.archive', archives)
+      // 一个版本一组：版本号与日期作标题，站内文件、网盘链接与版本说明都在组里；什么都没有的版本不列
+      content.releases.forEach((release) => {
+        const links = release.links.map(gameLink)
+        if (!release.packages.length && !links.length) return
+        const key = `release-${release.id}`
+        const labelText = [release.versionName.trim(), formatContentDate(release.releaseDate)].filter(Boolean).join(' · ')
+        groups.push({
+          key,
+          labelKey: 'download.groups.archive',
+          ...(labelText ? { labelText } : {}),
+          resources: release.packages.map((item, index) => ({ ...gamePackage(item), key: `${key}:${index}` })),
+          ...(links.length ? { links } : {}),
+          ...(release.notes.trim() ? { notes: release.notes.trim() } : {})
+        })
+      })
       break
     }
     case 'LITERATURE': {

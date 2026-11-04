@@ -32,6 +32,8 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({
     hasMore: ref(true),
     loaded: ref(true),
     loadingMore: ref(false),
+    autoLoadExhausted: ref(false),
+    continueAutoLoad: vi.fn(),
     loadInitial: vi.fn(),
     loadMore
   })

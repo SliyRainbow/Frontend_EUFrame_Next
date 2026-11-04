@@ -5,6 +5,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
 import { validateLogin } from '../../utils/formValidation'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 const account = ref('')
 const password = ref('')
@@ -31,7 +32,7 @@ async function submitLogin() {
   } catch (err) {
     if (err instanceof ApiError) {
       err.silent = true
-      error.value = err.message || t('feedback.error.default')
+      error.value = resolveErrorMessage(err, t, 'feedback.error.default')
     } else {
       throw err
     }

@@ -11,6 +11,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useSeo } from '../../composables/ui/useSeo'
 import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
+import { htmlContainsImage } from '../../features/content/presentation/content-detail-presentation'
 import type { GameDetailDTO } from '../../features/content/model/game-detail'
 import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/article-detail'
 import { fetchContentArticle } from '../../features/content/api/content-article'
@@ -23,15 +24,22 @@ import {
 } from '../../features/content/api/article-actions'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
-import GameDetailHero from '../../components/content/detail/GameDetailHero.vue'
+import { useContentDetailFailureNotice } from '../../composables/content/useContentDetailFailureNotice'
+import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
+import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
+import ContentCoverBanner from '../../components/content/detail/ContentCoverBanner.vue'
+import ContentTagList from '../../components/content/detail/ContentTagList.vue'
+import GameInfoCard from '../../components/content/detail/GameInfoCard.vue'
 import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
+import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
 import ReportDialog from '../../components/common/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
+import { useGameDownloadLinks } from '../../composables/content/useGameDownloadLinks'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 
 const { t } = useI18n()
@@ -54,7 +62,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
   return mapContentArticleToGameDetail(await fetchContentArticle(articleId, {
     baseURL: options.apiBase,
     signal: options.signal,
-    fetcher: options.fetcher as never
+    fetcher: options.fetcher
   }))
 }
 
@@ -80,7 +88,7 @@ const commentsFetcher = async (articleId: string, options: FetchArticleDetailOpt
   commentHasMore.value = page.hasMore
   return page.items
 }
-const { detail, loaded, commentsPending, error: clientError, load, loadDeferred } = useGameDetail(id, {
+const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useGameDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
   fetcher: fetchPageBase,
@@ -97,13 +105,18 @@ if (import.meta.server) {
 
 const error = computed(() => clientError.value ?? initialError.value)
 const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-const showSkeleton = computed(() => !loaded.value && !error.value)
+// 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
+// 这样五类详情页在失败时的结构完全一致（不会出现某些页面还露着播放器/评论区）。
+const showSkeleton = computed(() => !loaded.value)
 const hasAuthor = computed(() => Boolean(detail.value.author.id))
-const errorMessage = computed(() => error.value instanceof Error ? error.value.message : t('game.detail.loadFailed'))
+/** 正文里已经嵌着这张封面就不在标题下再放一次 */
+const showCover = computed(() => Boolean(detail.value.coverUrl) && !htmlContainsImage(detail.value.coverUrl, detail.value.bodyHtml))
+useContentDetailFailureNotice(initialError, 'game.detail')
+useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
 const pageMounted = ref(false)
 
 const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
-const { activeKeys, busyKeys, bumpActionCount, initialize, refresh, handleAction } = useArticleActions({
+const { activeKeys, busyKeys, actionCount, bumpActionCount, initialize, refresh, handleAction } = useArticleActions({
   articleId: () => detail.value.id,
   actions,
   isAuthenticated,
@@ -146,12 +159,6 @@ const {
   handleViewUserCenter, handleViewAuthor, handleViewUser
 } = useContentAuthorActions(detail, apiBase, 'game.detail')
 
-async function retryDetail() {
-  if (initialError.value) await refreshInitialDetail()
-  else await load()
-  if (loaded.value) await loadDeferred()
-}
-
 useSeo({
   title: () => detail.value.title || t('pages.games.title'),
   description: () => richTextToPlainText(detail.value.summary || detail.value.bodyHtml).slice(0, 155) || t('pages.games.description'),
@@ -170,6 +177,7 @@ watch(isAuthenticated, () => { if (loaded.value) void refresh() })
 
 const report = useReportDialog()
 const contentDownload = useContentDownload()
+const gameLinks = useGameDownloadLinks()
 </script>
 
 <template>
@@ -181,31 +189,47 @@ const contentDownload = useContentDownload()
       </template>
 
       <ContentRatingGate v-if="isRatingRestricted" />
-      <div v-if="error && !isRatingRestricted" data-testid="game-detail-error" role="alert" class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-error-container)] p-5 text-[var(--md-sys-color-on-error-container)]">
-        <p class="font-semibold">{{ errorMessage }}</p>
-        <md-filled-tonal-button class="mt-3" @click="retryDetail">{{ t('game.detail.retry') }}</md-filled-tonal-button>
-      </div>
 
       <template v-else-if="loaded && !isRatingRestricted">
-        <GameDetailHero :detail="detail" />
+        <ContentDetailHeader
+          test-id-prefix="game-detail"
+          :type="detail.type"
+          :title="detail.title"
+          :published-at="detail.publishedAt"
+          :views="detail.views"
+          :likes="actionCount('like') ?? detail.likes"
+          :summary="detail.summary"
+        />
+        <ContentCoverBanner v-if="showCover" data-testid="game-detail-cover" :url="detail.coverUrl" :alt="detail.title" :width="detail.coverWidth" :height="detail.coverHeight" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
-        <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] px-5 py-7 sm:px-9 sm:py-10 xl:px-12">
-          <h2 class="mb-6 text-xl font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('game.detail.descriptionTitle') }}</h2>
+        <GameInfoCard :detail="detail" />
+        <!-- 下载在操作栏的下载弹窗里（文件、网盘链接、版本说明），正文列不再另列一份 -->
+        <!-- 与视频、音乐详情页同一种白色区块，标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
+        <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="sr-only">{{ t('game.detail.descriptionTitle') }}</h2>
           <ArticleRichText :html="detail.bodyHtml" variant="reading">
             <template #empty>{{ t('game.detail.emptyBody') }}</template>
           </ArticleRichText>
+          <ContentTagList v-if="detail.tags.length" data-testid="game-detail-tags" class="mt-5" :tags="detail.tags" />
         </article>
       </template>
 
       <div v-else-if="!isRatingRestricted" data-testid="game-detail-skeleton" class="space-y-5" aria-hidden="true">
-        <div class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]"><div class="ef-shimmer aspect-video w-full" /><div class="space-y-4 p-7"><div class="ef-shimmer h-5 w-24 rounded-lg" /><div class="ef-shimmer h-9 w-4/5 rounded-lg" /><div class="ef-shimmer h-20 w-full rounded-lg" /></div></div>
-        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] p-10"><div v-for="line in 8" :key="line" class="ef-shimmer h-4 rounded-lg" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
+        <ContentDetailHeader loading test-id-prefix="game-detail" :type="detail.type" />
+        <div class="aspect-square w-full animate-pulse rounded-[var(--md-sys-shape-large)] bg-slate-200 dark:bg-slate-800" />
+        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
       </div>
 
-      <CommentPanel v-if="!error && !isRatingRestricted" reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
+      <CommentPanel v-if="!isRatingRestricted" reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
         <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+
+        <ContentRecommendationList
+          v-if="detail.recommendations.length || showSkeleton || recommendationsPending"
+          :items="detail.recommendations"
+          :loading="showSkeleton || recommendationsPending"
+        />
       </template>
     </ContentDetailLayout>
     <ReportDialog
@@ -218,7 +242,11 @@ const contentDownload = useContentDownload()
       :open="contentDownload.isOpen.value"
       :groups="contentDownload.groups.value"
       :downloading="contentDownload.downloading.value"
+      :revealed="gameLinks.revealed.value"
+      :pending-link-id="gameLinks.pendingId.value"
       @download="contentDownload.download"
+      @reveal-link="gameLinks.reveal"
+      @copy-code="gameLinks.copyCode"
       @close="contentDownload.close"
     />
   </div>

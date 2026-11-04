@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { useContentDetail } from '../../app/composables/content/useContentDetail'
+import { ContentDetailTimeoutError, useContentDetail } from '../../app/composables/content/useContentDetail'
 import { useGalleryDetail } from '../../app/composables/content/useGalleryDetail'
 import { useGameDetail } from '../../app/composables/content/useGameDetail'
 import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../app/features/content/model/gallery-detail'
@@ -47,6 +47,81 @@ describe('useContentDetail 共享骨架', () => {
     expect(detail.value.comments).toEqual([])
     expect(loaded.value).toBe(true)
     expect(pending.value).toBe(false)
+  })
+
+  it('请求迟迟不返回时超时置 error，让页面从骨架屏切到错误态', async () => {
+    vi.useFakeTimers()
+    try {
+      // 永不 settle 的请求：没有超时的话页面会一直停在骨架屏。
+      const fetcher = vi.fn(() => new Promise<TestDetail>(() => {}))
+      const { error, loaded, pending, load } = useContentDetail<TestDetail>('7', {
+        fetcher,
+        createEmpty,
+        timeoutMs: 1000
+      })
+
+      const request = load()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(error.value).toBeNull()
+
+      await vi.advanceTimersByTimeAsync(1)
+      await request
+
+      expect(error.value).toBeInstanceOf(ContentDetailTimeoutError)
+      // 带 messageKey 才能被 resolveErrorMessage 翻成用户文案，而不是把英文技术描述弹进 toast。
+      expect((error.value as ContentDetailTimeoutError).messageKey).toBe('detailError.timeout')
+      expect(loaded.value).toBe(false)
+      expect(pending.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('timeoutMs 为 0 表示不限时，请求仍能正常落地', async () => {
+    vi.useFakeTimers()
+    try {
+      const slow = deferred<TestDetail>()
+      const { detail, error, load } = useContentDetail<TestDetail>('7', {
+        fetcher: () => slow.promise,
+        createEmpty,
+        timeoutMs: 0
+      })
+
+      const request = load()
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(error.value).toBeNull()
+
+      slow.resolve({ id: '7', title: '很慢但成功了', comments: [] })
+      await request
+      expect(detail.value.title).toBe('很慢但成功了')
+      expect(error.value).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('超时后原请求再失败不会变成 unhandled rejection', async () => {
+    vi.useFakeTimers()
+    try {
+      const late = deferred<TestDetail>()
+      const { error, load } = useContentDetail<TestDetail>('7', {
+        fetcher: () => late.promise,
+        createEmpty,
+        timeoutMs: 500
+      })
+
+      const request = load()
+      await vi.advanceTimersByTimeAsync(500)
+      await request
+      expect(error.value).toBeInstanceOf(ContentDetailTimeoutError)
+
+      // 超时判定之后原请求才失败：withTimeout 已替它挂了吞掉的 handler。
+      late.reject(new Error('后端最终也失败了'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(error.value).toBeInstanceOf(ContentDetailTimeoutError)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('旧 id 的迟到响应不会回填新详情', async () => {

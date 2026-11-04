@@ -38,6 +38,7 @@ export const navigationGroups: NavigationGroup[] = [
         ]
       },
       { key: 'market', to: '/market', icon: 'i-lucide-shopping-bag', labelKey: 'nav.items.market' }
+      // 平台自营的装扮不放侧栏：买与穿戴都在用户中心的「个性装扮」里
     ]
   }
 ]

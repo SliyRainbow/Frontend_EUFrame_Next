@@ -1,0 +1,521 @@
+<script setup lang="ts">
+/**
+ * 店铺管理：查看全站店铺，暂停、恢复、关店、调整抽成分级，查看每家店的钱与处置记录。
+ *
+ * 按钮按状态迁移规则出没（与后端 `MerchantStatus.canBecome` 同一规则）：经营中的可以暂停，暂停的可以恢复，
+ * 二者都可以关店、调整分级；关店是终态，关了之后只剩查看。
+ *
+ * 暂停与关店必须写原因——店主看得到，也是申诉的依据。关店不可恢复，所以除了原因还要勾选确认：
+ * 一行红字挡不住手快，多一个动作才挡得住。
+ *
+ * 「详情」里是这家店的钱与处置记录。打开的店铺写在地址栏（`?id=`）：提现打款台的店铺名就是这样链过来的，
+ * 刷新、转发链接都还在。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
+import PageHeader from '../../../components/content/common/PageHeader.vue'
+import ModalDialog from '../../../components/ui/ModalDialog.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
+import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
+import Pagination from '../../../components/admin/Pagination.vue'
+import AdminCommerceStatus from '../../../components/admin/commerce/AdminCommerceStatus.vue'
+import AdminMerchantDetailDialog from '../../../components/admin/commerce/AdminMerchantDetailDialog.vue'
+import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSeo } from '../../../composables/ui/useSeo'
+import { ApiError } from '../../../services/http'
+import {
+  changeMerchantTier,
+  closeMerchant,
+  fetchAdminMerchants,
+  fetchMerchantTiers,
+  reactivateMerchant,
+  suspendMerchant
+} from '../../../features/commerce/api/merchant-admin'
+import {
+  MERCHANT_REASON_MAX_LENGTH,
+  commissionPercent,
+  merchantActionRequiresReason,
+  merchantCanChangeTier,
+  merchantCanClose,
+  merchantCanReactivate,
+  merchantCanSuspend,
+  type AdminMerchant,
+  type MerchantStatus,
+  type MerchantTier
+} from '../../../features/commerce/model/merchant-admin'
+import { isValidId, routeParamId } from '../../../utils/id'
+
+definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
+
+const PAGE = 'admin.merchants'
+const PAGE_SIZE = 20
+
+type Filter = MerchantStatus | 'ALL'
+const FILTERS: Filter[] = ['ALL', 'ACTIVE', 'SUSPENDED', 'CLOSED']
+
+/** 改状态的三个动作；调整分级另有对话框（要选分级）。 */
+type StatusAction = 'SUSPEND' | 'REACTIVATE' | 'CLOSE'
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const feedback = useFeedback()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
+useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
+
+function filterFromQuery(): Filter {
+  const value = routeParamId(route.query.status as string | string[] | undefined).toUpperCase()
+  return (FILTERS as string[]).includes(value) ? value as Filter : 'ALL'
+}
+
+function idFromQuery(): string | null {
+  const value = routeParamId(route.query.id as string | string[] | undefined)
+  return isValidId(value) ? value : null
+}
+
+const filter = ref<Filter>(filterFromQuery())
+const rows = ref<AdminMerchant[]>([])
+const page = ref(1)
+const totalPages = ref(0)
+const totalElements = ref(0)
+const pending = ref(false)
+const busy = ref(false)
+
+const tiers = ref<MerchantTier[]>([])
+const tiersFailed = ref(false)
+const tierByCode = computed(() => new Map(tiers.value.map((tier) => [tier.code, tier])))
+
+const acting = ref<{ merchant: AdminMerchant, action: StatusAction } | null>(null)
+const reason = ref('')
+/** 关店的第二道确认：勾上才能点。 */
+const closeAcknowledged = ref(false)
+
+const tiering = ref<AdminMerchant | null>(null)
+const tierCode = ref('')
+const tierReason = ref('')
+
+/** 正在看详情的店铺；null 即关闭。从列表打开时带上那一行，详情就不必再取一遍店铺。 */
+const viewingId = ref<string | null>(idFromQuery())
+const viewing = ref<AdminMerchant | null>(null)
+
+const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
+  key,
+  label: key === 'ALL' ? t(`${PAGE}.filters.all`) : t(`admin.commerce.merchantStatus.${key}`)
+})))
+
+const columns = computed<AdminTableColumn[]>(() => [
+  { key: 'shop', label: t(`${PAGE}.columns.shop`) },
+  { key: 'owner', label: t(`${PAGE}.columns.owner`), width: '10rem' },
+  { key: 'status', label: t(`${PAGE}.columns.status`), width: '6.5rem' },
+  { key: 'tier', label: t(`${PAGE}.columns.tier`), width: '10rem' },
+  { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '20rem', align: 'right' }
+])
+
+const reasonRequired = computed(() => acting.value !== null && merchantActionRequiresReason(acting.value.action))
+const actionValid = computed(() => {
+  const length = reason.value.trim().length
+  if (length > MERCHANT_REASON_MAX_LENGTH) return false
+  if (reasonRequired.value && length === 0) return false
+  return acting.value?.action !== 'CLOSE' || closeAcknowledged.value
+})
+
+/** 换分级只能换成别的：后端对「已经是这个分级」回 400。 */
+const tierOptions = computed(() => tiers.value.filter((tier) => tier.code !== tiering.value?.tierCode))
+const tierValid = computed(() => tierCode.value !== '' && tierCode.value !== tiering.value?.tierCode
+  && tierReason.value.trim().length <= MERCHANT_REASON_MAX_LENGTH)
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
+
+function fetchPage(pageNumber: number) {
+  return fetchAdminMerchants({
+    status: filter.value === 'ALL' ? null : filter.value,
+    page: pageNumber,
+    size: PAGE_SIZE
+  }, { apiBase })
+}
+
+async function load(nextPage = page.value) {
+  pending.value = true
+  try {
+    let target = nextPage
+    let result = await fetchPage(target)
+    // 处置后店铺可能离开了当前筛选，最后一页空了：退回新的最后一页
+    if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
+      target = result.totalPages
+      result = await fetchPage(target)
+    }
+    rows.value = result.content
+    page.value = target
+    totalPages.value = result.totalPages
+    totalElements.value = result.totalElements
+  } catch (error) {
+    handleError(error)
+  } finally {
+    pending.value = false
+  }
+}
+
+/** 分级是运营级小数据，进页取一次：列表里翻译分级代码、调整分级的选项都靠它。 */
+async function loadTiers() {
+  try {
+    tiers.value = await fetchMerchantTiers({ apiBase })
+    tiersFailed.value = false
+  } catch (error) {
+    tiersFailed.value = true
+    handleError(error)
+  }
+}
+
+function switchFilter(next: string) {
+  const value = next as Filter
+  if (value === filter.value) return
+  filter.value = value
+  void router.replace({ query: { ...route.query, status: value === 'ALL' ? undefined : value } })
+  void load(1)
+}
+
+function openDetail(merchant: AdminMerchant) {
+  viewing.value = merchant
+  viewingId.value = merchant.id
+  void router.replace({ query: { ...route.query, id: merchant.id } })
+}
+
+function closeDetail() {
+  viewing.value = null
+  viewingId.value = null
+  void router.replace({ query: { ...route.query, id: undefined } })
+}
+
+function valueFromEvent(event: Event): string {
+  return (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
+function checkedFromEvent(event: Event): boolean {
+  return (event.target as EventTarget & { checked?: boolean }).checked === true
+}
+
+function commissionLabel(rate: string | null): string {
+  const percent = commissionPercent(rate)
+  return percent === null ? t(`${PAGE}.commissionUnknown`) : t(`${PAGE}.commission`, { percent })
+}
+
+function tierLabel(merchant: AdminMerchant): string {
+  return merchant.tierName ?? tierByCode.value.get(merchant.tierCode)?.displayName ?? merchant.tierCode
+}
+
+function openAction(merchant: AdminMerchant, action: StatusAction) {
+  acting.value = { merchant, action }
+  reason.value = ''
+  closeAcknowledged.value = false
+}
+
+async function confirmAction() {
+  const target = acting.value
+  if (!target || !actionValid.value || busy.value) return
+  const { merchant, action } = target
+  const text = reason.value.trim()
+  busy.value = true
+  try {
+    if (action === 'SUSPEND') await suspendMerchant(merchant.id, text, { apiBase })
+    else if (action === 'CLOSE') await closeMerchant(merchant.id, text, { apiBase })
+    else await reactivateMerchant(merchant.id, text || null, { apiBase })
+    feedback.success(t(`${PAGE}.actions.${action}.done`, { name: merchant.displayName }))
+    acting.value = null
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+function openTier(merchant: AdminMerchant) {
+  tiering.value = merchant
+  tierCode.value = ''
+  tierReason.value = ''
+  if (!tiers.value.length) void loadTiers()
+}
+
+async function confirmTier() {
+  const target = tiering.value
+  if (!target || !tierValid.value || busy.value) return
+  busy.value = true
+  try {
+    const updated = await changeMerchantTier(target.id, { tierCode: tierCode.value, reason: tierReason.value.trim() || null }, { apiBase })
+    feedback.success(t(`${PAGE}.tier.done`, { name: target.displayName, tier: tierLabel(updated) }))
+    tiering.value = null
+    await load()
+  } catch (error) {
+    handleError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(() => {
+  void load(1)
+  void loadTiers()
+})
+</script>
+
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <section data-testid="admin-merchants-page" class="space-y-4">
+    <PageHeader icon="i-lucide-building-2" :title="t(`${PAGE}.title`)" :description="t(`${PAGE}.description`)" />
+
+    <AdminListToolbar
+      test-id="admin-merchants-toolbar"
+      :tabs="tabs"
+      :active-key="filter"
+      :tabs-label="t(`${PAGE}.filterLabel`)"
+      :count-label="t(`${PAGE}.totalCount`, { count: totalElements })"
+      :pending="pending"
+      @update:active-key="switchFilter"
+      @refresh="load()"
+    />
+
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      :loading="pending"
+      :empty-text="t(`${PAGE}.empty`)"
+      :row-key="row => row.id"
+      data-testid="admin-merchants-table"
+    >
+      <template #cell-shop="{ row }">
+        <div class="flex min-w-0 items-center gap-3 py-1">
+          <MerchantAvatar :src="(row as AdminMerchant).avatarUrl" :name="(row as AdminMerchant).displayName" size="md" />
+          <div class="min-w-0">
+            <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ (row as AdminMerchant).displayName }}</p>
+            <p v-if="(row as AdminMerchant).summary" class="line-clamp-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ (row as AdminMerchant).summary }}
+            </p>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shopId`, { id: (row as AdminMerchant).id }) }}</p>
+          </div>
+        </div>
+      </template>
+
+      <template #cell-owner="{ row }">
+        <NuxtLink
+          v-if="(row as AdminMerchant).ownerName"
+          :to="`/admin/users/${(row as AdminMerchant).ownerUserId}`"
+          class="text-sm text-[var(--md-sys-color-primary)] hover:underline"
+        >
+          {{ (row as AdminMerchant).ownerName }}
+        </NuxtLink>
+        <span v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.unknownUser') }}</span>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.userId', { id: (row as AdminMerchant).ownerUserId }) }}</p>
+      </template>
+
+      <template #cell-status="{ row }">
+        <AdminCommerceStatus kind="merchant" :status="(row as AdminMerchant).status" />
+      </template>
+
+      <template #cell-tier="{ row }">
+        <p class="text-sm">{{ tierLabel(row as AdminMerchant) }}</p>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ commissionLabel((row as AdminMerchant).commissionRate) }}</p>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <div class="flex flex-wrap items-center justify-end gap-0.5">
+          <md-text-button
+            v-if="merchantCanSuspend((row as AdminMerchant).status)"
+            :data-testid="`admin-merchants-suspend-${(row as AdminMerchant).id}`"
+            :disabled="busy || undefined"
+            @click="openAction(row as AdminMerchant, 'SUSPEND')"
+          >
+            {{ t(`${PAGE}.actions.SUSPEND.action`) }}
+          </md-text-button>
+          <md-text-button
+            v-if="merchantCanReactivate((row as AdminMerchant).status)"
+            :data-testid="`admin-merchants-reactivate-${(row as AdminMerchant).id}`"
+            :disabled="busy || undefined"
+            @click="openAction(row as AdminMerchant, 'REACTIVATE')"
+          >
+            {{ t(`${PAGE}.actions.REACTIVATE.action`) }}
+          </md-text-button>
+          <md-text-button
+            v-if="merchantCanChangeTier((row as AdminMerchant).status)"
+            :data-testid="`admin-merchants-tier-${(row as AdminMerchant).id}`"
+            :disabled="busy || undefined"
+            @click="openTier(row as AdminMerchant)"
+          >
+            {{ t(`${PAGE}.tier.action`) }}
+          </md-text-button>
+          <md-text-button
+            v-if="merchantCanClose((row as AdminMerchant).status)"
+            class="danger-action"
+            :data-testid="`admin-merchants-close-${(row as AdminMerchant).id}`"
+            :disabled="busy || undefined"
+            @click="openAction(row as AdminMerchant, 'CLOSE')"
+          >
+            {{ t(`${PAGE}.actions.CLOSE.action`) }}
+          </md-text-button>
+          <md-text-button
+            :data-testid="`admin-merchants-detail-${(row as AdminMerchant).id}`"
+            @click="openDetail(row as AdminMerchant)"
+          >
+            {{ t(`${PAGE}.detail.action`) }}
+          </md-text-button>
+          <NuxtLink
+            :to="`/admin/commerce/orders?merchantId=${(row as AdminMerchant).id}`"
+            :data-testid="`admin-merchants-orders-${(row as AdminMerchant).id}`"
+            class="px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
+          >
+            {{ t(`${PAGE}.orders`) }}
+          </NuxtLink>
+        </div>
+      </template>
+    </DataTable>
+
+    <Pagination
+      v-if="totalPages > 1"
+      :model-value="page"
+      :total-pages="totalPages"
+      :total-elements="totalElements"
+      :disabled="pending"
+      @update:model-value="load($event)"
+    />
+
+    <!-- 暂停 / 恢复 / 关店：说清后果，暂停与关店必须写原因，关店还要勾选确认 -->
+    <ModalDialog
+      :open="acting !== null"
+      max-width="34rem"
+      :icon="acting?.action === 'CLOSE' ? 'i-lucide-octagon-x' : 'i-lucide-building-2'"
+      :title="acting ? t(`${PAGE}.actions.${acting.action}.title`, { name: acting.merchant.displayName }) : ''"
+      data-testid="admin-merchants-action-dialog"
+      @close="acting = null"
+    >
+      <div v-if="acting" class="space-y-4 text-sm">
+        <div
+          v-if="acting.action === 'CLOSE'"
+          data-testid="admin-merchants-close-warning"
+          class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
+        >
+          <p class="font-semibold">{{ t(`${PAGE}.actions.CLOSE.warningTitle`) }}</p>
+          <p>{{ t(`${PAGE}.actions.CLOSE.hint`) }}</p>
+        </div>
+        <p v-else class="leading-6 text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.actions.${acting.action}.hint`) }}
+        </p>
+
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-merchants-reason"
+          type="textarea"
+          :rows="3"
+          :label="reasonRequired ? t(`${PAGE}.reasonRequired`) : t(`${PAGE}.reasonOptional`)"
+          :supporting-text="t(`${PAGE}.reasonHint`)"
+          :required="reasonRequired || undefined"
+          :maxlength="MERCHANT_REASON_MAX_LENGTH"
+          :value="reason"
+          @input="reason = valueFromEvent($event)"
+        />
+
+        <label v-if="acting.action === 'CLOSE'" class="flex items-start gap-2">
+          <md-checkbox
+            data-testid="admin-merchants-close-ack"
+            :checked="closeAcknowledged || undefined"
+            @change="closeAcknowledged = checkedFromEvent($event)"
+          />
+          <span class="leading-6">{{ t(`${PAGE}.actions.CLOSE.acknowledge`, { name: acting.merchant.displayName }) }}</span>
+        </label>
+      </div>
+      <template #actions>
+        <md-text-button @click="acting = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="admin-merchants-action-confirm"
+          :class="acting?.action === 'CLOSE' ? 'merchants-danger' : undefined"
+          :disabled="!actionValid || busy || undefined"
+          @click="confirmAction"
+        >
+          {{ acting ? t(`${PAGE}.actions.${acting.action}.confirm`) : '' }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+
+    <!-- 调整分级：只能换成别的分级 -->
+    <ModalDialog
+      :open="tiering !== null"
+      max-width="34rem"
+      icon="i-lucide-badge-percent"
+      :title="tiering ? t(`${PAGE}.tier.title`, { name: tiering.displayName }) : ''"
+      data-testid="admin-merchants-tier-dialog"
+      @close="tiering = null"
+    >
+      <div v-if="tiering" class="space-y-4 text-sm">
+        <p class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.tier.current`, { tier: tierLabel(tiering), commission: commissionLabel(tiering.commissionRate) }) }}
+        </p>
+        <p class="leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.tier.hint`) }}</p>
+        <p v-if="tiersFailed && !tiers.length" data-testid="admin-merchants-tiers-failed" class="text-[var(--md-sys-color-error)]">
+          {{ t(`${PAGE}.tier.loadFailed`) }}
+        </p>
+        <md-outlined-select
+          v-else
+          class="w-full"
+          data-testid="admin-merchants-tier-select"
+          :label="t(`${PAGE}.tier.select`)"
+          :value="tierCode"
+          @change="tierCode = valueFromEvent($event)"
+        >
+          <md-select-option
+            v-for="tier in tierOptions"
+            :key="tier.code"
+            :value="tier.code"
+            :data-testid="`admin-merchants-tier-option-${tier.code}`"
+          >
+            <div slot="headline">{{ tier.displayName }} · {{ commissionLabel(tier.commissionRate) }}</div>
+            <div v-if="tier.description" slot="supporting-text">{{ tier.description }}</div>
+          </md-select-option>
+        </md-outlined-select>
+        <md-outlined-text-field
+          class="w-full"
+          data-testid="admin-merchants-tier-reason"
+          type="textarea"
+          :rows="2"
+          :label="t(`${PAGE}.reasonOptional`)"
+          :maxlength="MERCHANT_REASON_MAX_LENGTH"
+          :value="tierReason"
+          @input="tierReason = valueFromEvent($event)"
+        />
+      </div>
+      <template #actions>
+        <md-text-button @click="tiering = null">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button
+          data-testid="admin-merchants-tier-confirm"
+          :disabled="!tierValid || busy || undefined"
+          @click="confirmTier"
+        >
+          {{ t(`${PAGE}.tier.confirm`) }}
+        </md-filled-button>
+      </template>
+    </ModalDialog>
+
+    <!-- 详情：这家店的钱与处置记录，各取各的、各自报错 -->
+    <AdminMerchantDetailDialog
+      :merchant-id="viewingId"
+      :merchant="viewing"
+      :tiers="tiers"
+      @close="closeDetail"
+    />
+  </section>
+</template>
+
+<style scoped>
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+.merchants-danger {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+}
+</style>

@@ -50,11 +50,11 @@ const activeCategory = computed(() => (typeof route.query.category === 'string' 
 // 解析当前子分类，供页头面包屑/标题与分类态 SEO 使用（复用侧栏已缓存的分类目录）。
 const { name: categoryName, description: categoryDescription, section } = useContentCategory('VIDEO', activeCategory)
 
-// 分类态的「本分类热门」货架：独立数据槽（sort=popular + 同一 category），
+// 分类态的「本分类热门」货架：独立数据槽（sort=trending + 同一 category），
 // immediate=false——非分类态不请求，进入/直达分类页时才补拉。
 const popularOptions = reactive({
   type: 'video' as const,
-  sort: 'popular' as const,
+  sort: 'trending' as const,
   size: 12,
   apiBase: config.public.apiBase,
   cacheKey: 'video-feed:popular',
@@ -311,7 +311,9 @@ onBeforeUnmount(() => {
         silent-loading
         :has-more="feed.hasMore.value"
         :loading-more="feed.loadingMore.value"
+        :auto-load="!feed.autoLoadExhausted.value"
         @load-more="feed.loadMore"
+        @continue="feed.continueAutoLoad"
       />
     </section>
   </div>

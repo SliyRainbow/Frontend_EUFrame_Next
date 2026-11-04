@@ -14,7 +14,7 @@ vi.mock('../../app/composables/user/usePublicProfile', () => ({
   usePublicProfile: () => ({ profile: ref(null), setFollowed: vi.fn() })
 }))
 vi.mock('../../app/composables/user/useFollow', () => ({
-  useFollow: () => ({ pending: ref(false), toggle: vi.fn() })
+  useFollow: () => ({ pending: ref(false), setFollowing: vi.fn() })
 }))
 
 const global = {
@@ -30,7 +30,7 @@ const Host = defineComponent({
   template: '<Suspense><TopicPage /></Suspense>'
 })
 
-function detail(id: string, title: string): ForumTopicDetail {
+function detail(id: string, title: string, overrides: Partial<ForumTopicDetail> = {}): ForumTopicDetail {
   return {
     id, boardSlug: 'general', boardName: '聊天灌水', type: 'DISCUSSION', solved: false,
     acceptedReplyId: null, status: 'PUBLISHED', title,
@@ -38,7 +38,9 @@ function detail(id: string, title: string): ForumTopicDetail {
     author: { id: '9', displayName: '小马', avatarUrl: '' },
     labels: [], poll: null, pinnedScope: 'NONE', featured: false, locked: false,
     viewCount: 12, replyCount: 0, favoriteCount: 1, scoreTotal: 0, myScore: 0,
-    favorited: false, createdAt: '2026-08-19T10:00:00'
+    favorited: false, createdAt: '2026-08-19T10:00:00',
+    authorBanned: false, contentMasked: false,
+    ...overrides
   }
 }
 
@@ -112,6 +114,35 @@ describe('CommunityTopicPage', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(false)
     expect(wrapper.get('h1').text()).toContain('重试成功的帖子')
+    wrapper.unmount()
+  })
+
+  // 服务端已把标题、正文清空；页面只剩屏蔽提示，评分、收藏、举报也一并收起（回复区照常）
+  it('shows only the masked notice for a banned author\'s topic and drops the endorsement actions', async () => {
+    stubFetch(async () => detail('42', '', { contentHtml: '', authorBanned: true, contentMasked: true }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toContain('内容已屏蔽')
+    expect(wrapper.get('[data-testid="forum-topic-masked"]').text()).toContain('作者被禁止，内容自动屏蔽')
+    expect(wrapper.find('[data-testid="forum-topic-banned-notice"]').exists()).toBe(false)
+    const actionKeys = wrapper.findAll('[data-action-key]').map(node => node.attributes('data-action-key'))
+    expect(actionKeys).toEqual(['comment', 'share'])
+    expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-comment-panel"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('lets moderators read a banned author\'s topic with a note about the ban', async () => {
+    stubFetch(async () => detail('42', '版主看到的原标题', { authorBanned: true }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toContain('版主看到的原标题')
+    expect(wrapper.text()).toContain('帖子正文内容')
+    expect(wrapper.find('[data-testid="forum-topic-masked"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-topic-banned-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })

@@ -1,26 +1,303 @@
-import { mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
-import MarketPage from '../../app/pages/market.vue'
+/**
+ * 店面浏览页。
+ *
+ * 这个文件从前断言的是"占位页不该显示编造的商品"——商城落地后那个前提已经不成立，
+ * 现在断言的是真正的浏览行为：首屏骨架、卡片网格、空态、按分类筛选。
+ *
+ * 筛选条件落在 URL 上，所以"当前筛选"由 setMockRoute 注入、"改筛选"断言的是
+ * router.replace 的目标查询串——页面本身不再持有这些状态。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import MarketPage from '../../app/pages/market/index.vue'
+import type { ProductCategoryOption, StorefrontProduct } from '../../app/features/commerce/model/storefront'
+
+function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
+  return {
+    id: '1',
+    categoryId: '1',
+    title: '亚克力立牌',
+    subtitle: '限定款',
+    description: null,
+    coverUrl: null,
+    imageUrls: [],
+    attributes: [],
+    originalAmount: null,
+    skuCount: 1,
+    listedAt: '2026-09-20T08:00:00Z',
+    merchantId: '11',
+    merchantName: '周边小铺', merchantAvatarUrl: null,
+    minPriceAmount: '39.90',
+    minPricePoints: null,
+    soldOut: false,
+    flashSale: null,
+    skus: [],
+    ...overrides
+  }
+}
+
+const storefront = vi.hoisted(() => ({
+  items: { value: [] as StorefrontProduct[] },
+  categories: { value: [] as ProductCategoryOption[] },
+  pending: { value: false },
+  loadingMore: { value: false },
+  loaded: { value: true },
+  hasMore: { value: false },
+  isEmpty: { value: false },
+  totalElements: { value: 0 },
+  autoLoadExhausted: { value: false },
+  loadMore: vi.fn(),
+  continueAutoLoad: vi.fn(),
+  refresh: vi.fn()
+}))
+vi.mock('../../app/composables/commerce/useStorefront', () => ({ useStorefront: () => storefront }))
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
 
-describe('MarketPage', () => {
-  beforeEach(() => resetNuxtImportMocks())
+function reset() {
+  storefront.items.value = []
+  storefront.categories.value = []
+  storefront.pending.value = false
+  storefront.loaded.value = true
+  storefront.isEmpty.value = false
+  storefront.hasMore.value = false
+  storefront.totalElements.value = 0
+  storefront.loadingMore.value = false
+}
 
-  it('renders localized header', () => {
+describe('MarketPage', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    reset()
+  })
+
+  it('renders the localized header', () => {
     const wrapper = mount(MarketPage, { global })
     expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('周边商城')
   })
 
-  it('renders default tabs plus 上新 and 促销', () => {
+  it('reads the active filters off the URL rather than holding them itself', () => {
+    setMockRoute({ query: { category: '1', sort: 'price_asc', keyword: '徽章' } })
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null }
+    ]
     const wrapper = mount(MarketPage, { global })
-    expect(wrapper.get('[data-testid="channel-tab-new"]').text()).toContain('上新')
-    expect(wrapper.get('[data-testid="channel-tab-sale"]').text()).toContain('促销')
+
+    // 首屏加载由 useStorefront 内部的 useAsyncData 接管，页面只负责把条件读出来
+    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('selected')).toBe('true')
+    expect(wrapper.get('[data-testid="market-sort-price"]').attributes('selected')).toBe('true')
+    expect(wrapper.get('[data-testid="market-keyword-banner"]').text()).toContain('徽章')
   })
 
-  it('does not ship fabricated products before commerce is implemented', () => {
+  it('ignores an unknown sort in the URL instead of asking the server for it', () => {
+    setMockRoute({ query: { sort: 'cheapest-first' } })
     const wrapper = mount(MarketPage, { global })
-    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('建设中')
-    expect(wrapper.find('[data-testid="product-card-name"]').exists()).toBe(false)
+
+    // 查询串是用户可以随手改的，落回默认排序比把垃圾值透传给接口好
+    expect(wrapper.get('[data-testid="market-sort-latest"]').attributes('selected')).toBe('true')
+  })
+
+  it('shows card-shaped skeletons on the first load, not an empty grid', () => {
+    storefront.pending.value = true
+    storefront.loaded.value = false
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="market-grid"]').exists()).toBe(false)
+    // 骨架要与卡片同形，否则加载完成时整片网格会跳一下
+    expect(wrapper.findAll('[data-testid="product-card-skeleton"]').length).toBeGreaterThan(0)
+  })
+
+  it('renders the skeleton during SSR, before onMounted has fetched anything', () => {
+    // SSR 阶段 pending 还是 false（onMounted 未执行）。若用 pending 判骨架，
+    // 首屏 HTML 会是一个空网格——实跑 dev 时抓到过这个问题，这条用例把它钉住。
+    storefront.pending.value = false
+    storefront.loaded.value = false
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="market-grid"]').exists()).toBe(false)
+  })
+
+  it('renders a product card per item once loaded', async () => {
+    storefront.items.value = [product(), product({ id: '2', title: '徽章' })]
+    const wrapper = mount(MarketPage, { global })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(false)
+  })
+
+  it('shows the empty state rather than a bare grid when nothing is on sale', () => {
+    storefront.isEmpty.value = true
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('还没有在售商品')
+    expect(wrapper.find('[data-testid="market-grid"]').exists()).toBe(false)
+  })
+
+  it('offers an "all" chip alongside the root categories only', () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null },
+      { id: '2', parentId: null, slug: 'decoration', displayName: '站点装扮', description: null },
+      // 二级分类不该挤进这一排，否则筛选器会变成第二个导航栏
+      { id: '3', parentId: '1', slug: 'badge', displayName: '徽章', description: null }
+    ]
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.find('[data-testid="market-category-all"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="market-category-physical"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="market-category-badge"]').exists()).toBe(false)
+  })
+
+  it('switches category when a chip is picked', async () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null }
+    ]
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-category-physical"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { category: '1' } })
+
+    await wrapper.get('[data-testid="market-category-all"]').trigger('click')
+    // 「全部」= 删掉这个参数，而不是写一个 category=null 进 URL
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: {} })
+  })
+
+  it('hides the category row entirely when categories fail to load', () => {
+    // 分类只是筛选器，拿不到就不显示那一排，不该连累商品列表
+    storefront.items.value = [product()]
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.find('[data-testid="market-categories"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="market-grid"]').exists()).toBe(true)
+  })
+
+  it('appends skeletons inside the same grid while loading more', async () => {
+    storefront.items.value = [product()]
+    storefront.loadingMore.value = true
+    const wrapper = mount(MarketPage, { global })
+    await flushPromises()
+
+    // 骨架必须与真实卡片在同一个网格容器里，否则续页时会出现一整片空缝
+    const grid = wrapper.get('[data-testid="market-grid"]')
+    expect(grid.findAll('[data-testid="product-card-skeleton"]').length).toBeGreaterThan(0)
+  })
+
+  it('shows the child-category row anchored to the selected root', async () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null },
+      { id: '2', parentId: '1', slug: 'badge', displayName: '徽章', description: null },
+      { id: '10', parentId: null, slug: 'decor', displayName: '站点装扮', description: null }
+    ]
+    setMockRoute({ query: { category: '1' } })
+    const wrapper = mount(MarketPage, { global })
+
+    const row = wrapper.get('[data-testid="market-subcategories"]')
+    // 第一个是该根下的「全部」（点它即选中根本身），后面才是各子分类
+    expect(row.get('[data-testid="market-subcategory-all"]').attributes('selected')).toBe('true')
+    expect(row.find('[data-testid="market-subcategory-badge"]').exists()).toBe(true)
+
+    await row.get('[data-testid="market-subcategory-badge"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { category: '2' } })
+  })
+
+  it('keeps the child row when the selected category is itself a child', () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null },
+      { id: '2', parentId: '1', slug: 'badge', displayName: '徽章', description: null }
+    ]
+    setMockRoute({ query: { category: '2' } })
+    const wrapper = mount(MarketPage, { global })
+
+    // 选中子分类后子行锚在它的父分类上，而不是消失——否则回不到「该根下全部」
+    const row = wrapper.get('[data-testid="market-subcategories"]')
+    expect(row.get('[data-testid="market-subcategory-badge"]').attributes('selected')).toBe('true')
+    // 根行对应的根分类 chip 保持高亮，用户才知道自己在哪个大类下
+    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('selected')).toBe('true')
+  })
+
+  it('hides the child row for the "all" view and for childless roots', () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null },
+      { id: '2', parentId: '1', slug: 'badge', displayName: '徽章', description: null },
+      { id: '10', parentId: null, slug: 'decor', displayName: '站点装扮', description: null }
+    ]
+    const allView = mount(MarketPage, { global })
+    expect(allView.find('[data-testid="market-subcategories"]').exists()).toBe(false)
+
+    setMockRoute({ query: { category: '10' } })
+    const childless = mount(MarketPage, { global })
+    expect(childless.find('[data-testid="market-subcategories"]').exists()).toBe(false)
+  })
+
+  it('cycles the price sort asc → desc on repeated clicks', async () => {
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-sort-price"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { sort: 'price_asc' } })
+
+    setMockRoute({ query: { sort: 'price_asc' } })
+    const asc = mount(MarketPage, { global })
+    await asc.get('[data-testid="market-sort-price"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { sort: 'price_desc' } })
+  })
+
+  it('shows the sort direction arrow on the price chip', () => {
+    // 方向箭头直接画在 chip 文案上，用户不用猜现在是升是降
+    setMockRoute({ query: { sort: 'price_asc' } })
+    const asc = mount(MarketPage, { global })
+    expect(asc.get('[data-testid="market-sort-price"]').attributes('label')).toContain('↑')
+
+    setMockRoute({ query: { sort: 'price_desc' } })
+    const desc = mount(MarketPage, { global })
+    expect(desc.get('[data-testid="market-sort-price"]').attributes('label')).toContain('↓')
+  })
+
+  it('returns to the default sort by dropping the parameter, not by writing latest', async () => {
+    setMockRoute({ query: { sort: 'price_desc', category: '7' } })
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-sort-latest"]').trigger('click')
+    // 默认值不写进 URL，链接才不会越分享越长；分类原样保留
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { category: '7' } })
+  })
+
+  it('has no search box of its own — the topbar owns that entry point', () => {
+    const wrapper = mount(MarketPage, { global })
+
+    // 一个站两个搜索框，用户得先猜哪个搜的是什么
+    expect(wrapper.find('[data-testid="market-search-input"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="market-keyword-banner"]').exists()).toBe(false)
+  })
+
+  it('explains the filtered view and offers a way out of it', async () => {
+    setMockRoute({ query: { keyword: '徽章', sort: 'price_asc' } })
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.get('[data-testid="market-keyword-banner"]').text()).toContain('徽章')
+
+    await wrapper.get('[data-testid="market-keyword-clear"]').trigger('click')
+    // 清关键词不该把排序一起清掉
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { sort: 'price_asc' } })
+  })
+
+  it('names the keyword in the empty state so a fruitless search is not mistaken for an empty shop', () => {
+    setMockRoute({ query: { keyword: '不存在的东西' } })
+    storefront.isEmpty.value = true
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('不存在的东西')
+  })
+
+  it('shows the result count only after the first load settles', () => {
+    storefront.loaded.value = false
+    const pending = mount(MarketPage, { global })
+    expect(pending.find('[data-testid="market-result-count"]').exists()).toBe(false)
+
+    storefront.loaded.value = true
+    storefront.totalElements.value = 42
+    const settled = mount(MarketPage, { global })
+    expect(settled.get('[data-testid="market-result-count"]').text()).toBe('共 42 件')
   })
 })

@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import AdminDialog from '../AdminDialog.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -168,7 +168,7 @@ onMounted(() => { void load() })
       </template>
     </DataTable>
 
-    <AdminDialog
+    <ModalDialog
       :open="deciding !== null"
       data-testid="admin-forum-application-dialog"
       icon="i-lucide-user-check"
@@ -207,6 +207,6 @@ onMounted(() => { void load() })
           {{ t('admin.forum.boards.form.save') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
   </div>
 </template>

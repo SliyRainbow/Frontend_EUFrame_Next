@@ -27,7 +27,7 @@
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage } from '../http'
 import type { AdminServiceOptions } from './types'
 import { normalizeId, type ApiId } from '../../utils/id'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 
 export type AdminForumTopicStatus = 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'HIDDEN' | 'DELETED'
 
@@ -118,8 +118,8 @@ function mapTopic(value: ApiTopicItem): AdminForumTopicItem {
 export async function fetchAdminForumBoards(options: AdminServiceOptions = {}): Promise<AdminForumBoard[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const boards = await unwrap(
-    fetcher<ApiBoard[]>('/api/admin/forum/boards', buildOptions({ apiBase: options.apiBase })),
-    '版块加载失败'
+    () => fetcher<ApiBoard[]>('/api/admin/forum/boards', buildOptions({ apiBase: options.apiBase })),
+    'api.admin.fetchAdminForumBoards'
   )
   return boards.map(mapBoard)
 }
@@ -130,9 +130,9 @@ export async function createAdminForumBoard(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const id = await unwrap(
-    fetcher<ApiId>('/api/admin/forum/boards',
+    () => fetcher<ApiId>('/api/admin/forum/boards',
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })),
-    '版块创建失败'
+    'api.admin.createAdminForumBoard'
   )
   return normalizeId(id, 'board id')
 }
@@ -144,11 +144,11 @@ export async function updateAdminForumBoard(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/update`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '版块更新失败'
+    'api.admin.updateAdminForumBoard'
   )
 }
 
@@ -159,8 +159,8 @@ export async function fetchAdminForumBoardCategories(
 ): Promise<AdminForumBoardCategory[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
-    fetcher<ApiBoardCategory[]>('/api/admin/forum/board-categories', buildOptions({ apiBase: options.apiBase })),
-    '版块分类加载失败'
+    () => fetcher<ApiBoardCategory[]>('/api/admin/forum/board-categories', buildOptions({ apiBase: options.apiBase })),
+    'api.admin.fetchAdminForumBoardCategories'
   )
   return rows.map(row => ({ ...row, id: normalizeId(row.id, 'category id') }))
 }
@@ -171,9 +171,9 @@ export async function createAdminForumBoardCategory(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const id = await unwrap(
-    fetcher<ApiId>('/api/admin/forum/board-categories',
+    () => fetcher<ApiId>('/api/admin/forum/board-categories',
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })),
-    '分类创建失败'
+    'api.admin.createAdminForumBoardCategory'
   )
   return normalizeId(id, 'category id')
 }
@@ -186,7 +186,7 @@ async function categoryAction(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/board-categories/${encodeURIComponent(normalizeId(id, 'category id'))}/${action}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body })
     ),
@@ -212,7 +212,7 @@ export async function fetchAdminForumTopics(
 ): Promise<SpringPage<AdminForumTopicItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    fetcher<SpringPage<ApiTopicItem>>('/api/admin/forum/topics', buildOptions({
+    () => fetcher<SpringPage<ApiTopicItem>>('/api/admin/forum/topics', buildOptions({
       apiBase: options.apiBase,
       query: {
         status: request.status,
@@ -222,7 +222,7 @@ export async function fetchAdminForumTopics(
         size: request.size
       }
     })),
-    '帖子列表加载失败'
+    'api.admin.fetchAdminForumTopics'
   )
   return { ...page, content: page.content.map(mapTopic) }
 }
@@ -234,11 +234,11 @@ export async function reviewAdminForumTopic(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/review`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '审核操作失败'
+    'api.admin.reviewAdminForumTopic'
   )
 }
 
@@ -249,11 +249,11 @@ export async function moderateAdminForumTopic(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/moderate`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '帖子属性更新失败'
+    'api.admin.moderateAdminForumTopic'
   )
 }
 
@@ -265,11 +265,11 @@ async function topicAction(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/${action}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: action === 'restore' ? {} : { reason } })
     ),
-    '帖子处置失败'
+    'api.admin.topicAction'
   )
 }
 
@@ -292,11 +292,11 @@ export async function deleteAdminForumReply(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { reason } })
     ),
-    '回复删除失败'
+    'api.admin.deleteAdminForumReply'
   )
 }
 
@@ -316,11 +316,11 @@ export async function fetchAdminForumModerators(
 ): Promise<AdminForumModerator[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
-    fetcher<AdminForumModerator[]>(
+    () => fetcher<AdminForumModerator[]>(
       `/api/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/moderators`,
       buildOptions({ apiBase: options.apiBase })
     ),
-    '版主名单加载失败'
+    'api.admin.fetchAdminForumModerators'
   )
   return rows.map(row => ({ ...row, avatarUrl: safeImageUrl(row.avatarUrl) }))
 }
@@ -333,16 +333,18 @@ function moderatorAction(
   options: AdminServiceOptions
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
+  const normalizedBoardId = normalizeId(boardId, 'board id')
+  const normalizedUserId = normalizeId(userId, 'user id')
   return unwrap(
-    fetcher<string>(
-      `/api/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/${path}`,
+    () => fetcher<string>(
+      `/api/admin/forum/boards/${encodeURIComponent(normalizedBoardId)}/${path}`,
       buildOptions({
         apiBase: options.apiBase,
         method: 'POST',
-        body: { userId: normalizeId(userId, 'user id') }
+        body: { userId: normalizedUserId }
       })
     ),
-    '版主任免失败'
+    'api.admin.moderatorAction'
   )
 }
 
@@ -379,9 +381,9 @@ export async function fetchAdminForumModeratorApplications(
 ): Promise<AdminForumModeratorApplication[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
-    fetcher<ApiApplication[]>('/api/admin/forum/moderator-applications',
+    () => fetcher<ApiApplication[]>('/api/admin/forum/moderator-applications',
       buildOptions({ apiBase: options.apiBase, query: { status } })),
-    '版主申请加载失败'
+    'api.admin.fetchAdminForumModeratorApplications'
   )
   return rows.map(row => ({
     ...row,
@@ -401,10 +403,10 @@ export function handleAdminForumModeratorApplication(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<string>(
+    () => fetcher<string>(
       `/api/admin/forum/moderator-applications/${encodeURIComponent(normalizeId(id, 'application id'))}/${decision}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { note } })
     ),
-    '申请处理失败'
+    'api.admin.handleAdminForumModeratorApplication'
   )
 }

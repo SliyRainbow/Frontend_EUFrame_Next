@@ -58,9 +58,10 @@ test.describe('global music player', () => {
     // 所以即便音频因 CDN 或自动播放策略没真正出声，队列与 meta 也已就绪。
     await page.getByTestId('music-play-toggle').click()
 
-    // 迷你条在全局队列装载后出现
+    // 迷你条在全局队列装载后出现，默认收在右边只露封面；点开才有曲名与按钮
     const bar = page.getByTestId('mini-player-bar')
     await expect(bar).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('mini-player-open').click()
     await expect(bar).toContainText(TRACK_TITLE, { ignoreCase: true })
 
     // 跨路由（离开详情页）后迷你条仍在
@@ -68,19 +69,14 @@ test.describe('global music player', () => {
     await expect(page.getByTestId('mini-player-bar')).toBeVisible()
     await expect(page.getByTestId('mini-player-bar')).toContainText(TRACK_TITLE, { ignoreCase: true })
 
-    // 展开沉浸层 → Esc 关闭 → 停止并关闭迷你条
+    // 点曲名打开全屏播放 → Esc 关闭 → 停止并关闭迷你条
     await page.getByTestId('mini-player-expand').click()
     await expect(page.getByTestId('music-immersive-overlay')).toBeVisible()
     await expect(page.getByTestId('music-immersive-overlay')).toContainText(TRACK_TITLE, { ignoreCase: true })
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('music-immersive-overlay')).toBeHidden()
 
-    // 迷你条初始是吸附折叠态（is-docked），此时传输/操作键组带 pointer-events-none，
-    // 关闭键点不到。解除吸附靠点击胶囊本身（MiniPlayerBar 容器上的 @click），
-    // 而 mini-player-expand 带 @click.stop 不会冒泡，点它只开沉浸层。
-    // 因此这里点胶囊左侧的提示区（展开按钮之外）来展开控制键组。
-    await page.getByTestId('mini-player-bar').click({ position: { x: 6, y: 22 } })
-
+    // 迷你条前面已经点开，关闭全屏后仍是展开的，关闭键直接可点
     const close = page.getByTestId('mini-player-close')
     await expect(close).toBeVisible()
     await close.click()

@@ -1,44 +1,89 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useI18n } from '#imports'
+/**
+ * 注册表单。后台要求注册验证邮箱时多一步：先往邮箱发验证码，凭码注册。
+ */
+import { computed, ref, watch } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
+import VerificationCodeField from './VerificationCodeField.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useResendCooldown } from '../../composables/auth/useResendCooldown'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { validateRegister } from '../../utils/formValidation'
+import { requestRegistrationCode } from '../../services/auth/auth-service'
+import { validateEmail, validateRegister, validateVerificationCode } from '../../utils/formValidation'
+import { resolveErrorMessage } from '../../utils/error-message'
 
 const nickname = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const code = ref('')
 const error = ref('')
 const busy = ref(false)
+const sendingCode = ref(false)
 const emit = defineEmits<{ success: [] }>()
 const { t } = useI18n()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { register } = useAuthSession()
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const cooldown = useResendCooldown()
+
+const needsCode = computed(() => siteSettings.settings.value.registration.requireEmailVerification)
+
+// 倒计时只管刚发过的那个邮箱：改了邮箱可以马上给新地址发
+watch(email, () => cooldown.reset())
+
+/** 表单内 <p> 已展示后端 message；标 silent 让全局钩子跳过 toast，避免重复。 */
+function showError(err: unknown) {
+  if (!(err instanceof ApiError)) throw err
+  err.silent = true
+  error.value = resolveErrorMessage(err, t, 'feedback.error.default')
+}
+
+async function sendCode() {
+  error.value = ''
+  const emailError = validateEmail(email.value, t)
+  if (emailError) {
+    error.value = emailError
+    return
+  }
+  if (sendingCode.value || cooldown.cooling.value) return
+  sendingCode.value = true
+  try {
+    await requestRegistrationCode(email.value, { apiBase })
+    cooldown.start()
+    feedback.success(t('auth.code.sent'))
+  } catch (err) {
+    showError(err)
+  } finally {
+    sendingCode.value = false
+  }
+}
 
 async function submitRegister() {
   error.value = ''
   const validationError = validateRegister(
     { nickname: nickname.value, email: email.value, password: password.value, confirmPassword: confirmPassword.value },
     t
-  )
+  ) ?? (needsCode.value ? validateVerificationCode(code.value, t) : null)
   if (validationError) {
     error.value = validationError
     return
   }
   busy.value = true
   try {
-    await register({ nickname: nickname.value, email: email.value, password: password.value })
+    await register({
+      nickname: nickname.value,
+      email: email.value,
+      password: password.value,
+      ...(needsCode.value ? { code: code.value } : {})
+    })
     feedback.success(t('feedback.actions.registered'))
     emit('success')
   } catch (err) {
-    if (err instanceof ApiError) {
-      err.silent = true
-      error.value = err.message || t('feedback.error.default')
-    } else {
-      throw err
-    }
+    showError(err)
   } finally {
     busy.value = false
   }
@@ -59,6 +104,10 @@ async function submitRegister() {
       </span>
       <input v-model="email" data-testid="auth-register-email" type="email" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.emailPlaceholder')">
     </label>
+    <VerificationCodeField
+      v-if="needsCode" v-model="code" test-id="auth-register-code" :remaining="cooldown.remaining.value" :sending="sendingCode"
+      @send="sendCode"
+    />
     <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
       <span class="grid place-items-center">
         <UIcon name="i-lucide-lock-keyhole" class="size-5" />

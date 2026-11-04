@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { vi } from 'vitest'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
@@ -6,14 +6,30 @@ import type { LocaleCode, ThemeMode } from '../../app/types/layout'
 
 const locale = ref<LocaleCode>('zh-CN')
 const colorPreference = ref<ThemeMode>('light')
-const routeState = reactive<{ params: Record<string, string | string[]>; path: string; query: Record<string, string | string[]> }>({
+const routeState = reactive<{
+  params: Record<string, string | string[]>
+  path: string
+  query: Record<string, string | string[]>
+  readonly fullPath: string
+}>({
   params: {},
   path: '/',
-  query: {}
+  query: {},
+  /** 与 vue-router 一样：路径加查询串 */
+  get fullPath() {
+    const search = new URLSearchParams()
+    for (const [key, value] of Object.entries(this.query)) {
+      for (const entry of Array.isArray(value) ? value : [value]) search.append(key, entry)
+    }
+    const query = search.toString()
+    return query ? `${this.path}?${query}` : this.path
+  }
 })
 const routerState = {
   push: vi.fn(async (_target: unknown) => undefined as unknown),
-  replace: vi.fn(async (_target: unknown) => undefined as unknown)
+  replace: vi.fn(async (_target: unknown) => undefined as unknown),
+  /** 与 useRoute() 同一份：读 router.currentRoute.value 的组件也拿得到 setMockRoute 设的路径 */
+  currentRoute: computed(() => routeState)
 }
 
 const messages = {
@@ -92,6 +108,13 @@ export function useRouter() {
   return routerState
 }
 
+/**
+ * vue-router onBeforeRouteLeave 桩：只记下注册的守卫，用例调用 routeLeaveGuards 里的守卫来模拟「离开当前页」。
+ * 真实运行时守卫挂在当前路由记录上；测试里没有 RouterView，不收集就无从触发。
+ */
+export const routeLeaveGuards: Array<() => unknown> = []
+export const onBeforeRouteLeave = vi.fn((guard: () => unknown) => { routeLeaveGuards.push(guard) })
+
 /** Nuxt navigateTo 桩：只记录调用，用例通过 navigateTo.mock.calls 断言跳转目标。 */
 export const navigateTo = vi.fn(async (_to: unknown, _options?: { replace?: boolean }) => undefined as unknown)
 
@@ -159,8 +182,32 @@ export function useRequestFetch() {
   return (globalThis as { $fetch?: typeof globalThis.$fetch }).$fetch
 }
 
-export function createError(input: { statusCode: number; statusMessage?: string; message?: string }) {
-  return Object.assign(new Error(input.message ?? input.statusMessage ?? `Error ${input.statusCode}`), input)
+/**
+ * h3 createError 桩件，契约对齐 h3 1.15：
+ *   - 字符串直接构造错误；已经是 H3Error 的输入原样返回（重复包装幂等）
+ *   - 其余输入保留 message/statusCode/statusMessage/data，并把原始错误挂到 cause
+ *
+ * 业务载荷（statusCode/data）必须能穿透，否则用例会掩盖真实的错误分支行为。
+ */
+export class MockH3Error extends Error {
+  static __h3_error__ = true
+  statusCode = 500
+  statusMessage?: string
+  data?: unknown
+}
+
+export type CreateErrorInput = string | (Partial<MockH3Error> & { message?: string; cause?: unknown })
+
+export function createError(input: CreateErrorInput): MockH3Error {
+  if (typeof input === 'string') return new MockH3Error(input)
+  if ((input as { constructor?: { __h3_error__?: boolean } }).constructor?.__h3_error__ === true) {
+    return input as MockH3Error
+  }
+  const error = new MockH3Error(input.message ?? input.statusMessage ?? '', { cause: input.cause ?? input })
+  if (input.data) error.data = input.data
+  if (input.statusCode) error.statusCode = input.statusCode
+  if (input.statusMessage) error.statusMessage = input.statusMessage
+  return error
 }
 
 /**
@@ -196,11 +243,12 @@ export interface AsyncDataExecuteOptions {
 }
 
 export function useAsyncData<T>(
-  key: string | { value: string },
+  key: string | { value: string } | (() => string),
   fetcher: (nuxtApp: ReturnType<typeof useNuxtApp>, context: { signal: AbortSignal }) => Promise<T>,
   options: AsyncDataOptions<T> = {}
 ) {
-  const resolvedKey = typeof key === 'string' ? key : key.value
+  // Nuxt 4 的 key 可以是字符串、ref 或 getter；桩件只在调用时取一次，不跟随 key 变化
+  const resolvedKey = typeof key === 'string' ? key : typeof key === 'function' ? key() : key.value
   let dataRef = asyncDataStore.get(resolvedKey) as ReturnType<typeof ref<T>> | undefined
   if (!dataRef) {
     const initial = options.default ? options.default() : (undefined as unknown as T)
@@ -289,6 +337,14 @@ export function definePageMeta(_meta?: unknown): void {
 }
 
 /**
+ * Nuxt defineNuxtRouteMiddleware 测试桩：运行时它只是个类型标记，原样返回处理函数。
+ * 直接返回使用例可以把中间件当普通函数调，断言它把人送去了哪里。
+ */
+export function defineNuxtRouteMiddleware<T>(middleware: T): T {
+  return middleware
+}
+
+/**
  * @nuxt/ui useToast 桩：测试不渲染真实 toaster，记录每次 add 调用即可。
  * 用例可通过 `toastSpy` 校验"成功操作弹了什么 toast"。
  */
@@ -347,6 +403,8 @@ export function resetNuxtImportMocks() {
   routerState.push.mockReset()
   routerState.replace.mockReset()
   navigateTo.mockClear()
+  onBeforeRouteLeave.mockClear()
+  routeLeaveGuards.length = 0
   resetToastMocks()
   // 清 useAsyncData 的快照表与 payload / static：每个测试从冷启动开始，
   // 不带上一个用例残留的 SWR 缓存。与 stateStore 不同——SWR 数据是按 key 独立的请求结果，

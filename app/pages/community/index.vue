@@ -40,7 +40,7 @@ useSeo({
 })
 
 // immediate：SSR 直出版块卡、客户端跳转 onMounted 兜底，页面无需手动 load
-const { toggleFollow, following, findBySlug, loaded: boardsLoaded } = useForumBoards({ immediate: true })
+const { setFollowing: setBoardFollowing, following, findBySlug, loaded: boardsLoaded } = useForumBoards({ immediate: true })
 // 治理权限只决定要不要显示"待审队列"入口，拉失败静默降级（见 useForumModeration）
 const { hasAnyAuthority } = useForumModeration({ immediate: true })
 
@@ -82,7 +82,7 @@ async function onFollowBoard() {
     navigateTo('/auth/login')
     return
   }
-  if (currentBoard.value) await toggleFollow(currentBoard.value.slug)
+  if (currentBoard.value) await setBoardFollowing(currentBoard.value.slug, !currentBoard.value.followed)
 }
 
 const sortTabs: Array<{ key: ForumTopicSort, labelKey: string }> = [

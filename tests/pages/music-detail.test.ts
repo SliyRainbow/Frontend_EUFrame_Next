@@ -7,7 +7,7 @@ const auth = { authToken: ref<string | null>(null), isAuthenticated: ref(false),
 const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const interactions = { fetchStatus: vi.fn(async () => ({ liked: false, collected: false })), toggleLike: vi.fn(async () => true), toggleCollect: vi.fn(async () => true), postComment: vi.fn() }
-const toggleAuthorFollow = vi.fn(async () => ({ followed: true }))
+const setAuthorFollowing = vi.fn(async () => ({ followed: true }))
 const pageFetch = vi.fn(async () => ({ code: 200, data: {
   id: '1', authorId: '2', type: 'MUSIC', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
   title: 'SSR', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null,
@@ -39,7 +39,7 @@ vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigati
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/services/user/profile', () => ({ fetchUserProfile: profileFetch }))
-vi.mock('../../app/features/identity/api/follow-user', () => ({ toggleUserFollow: toggleAuthorFollow }))
+vi.mock('../../app/services/user/follow', () => ({ setFollowing: setAuthorFollowing }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
   fetchArticleActionStatus: interactions.fetchStatus,
   setArticleLike: interactions.toggleLike,
@@ -52,7 +52,7 @@ const source = { id: 'a', title: 'Track', sourceUrl: 'https://cdn/a.mp3', durati
 function detail(): MusicDetailDTO { const value = createEmptyMusicDetail('1'); return { ...value, title: 'Release', artist: 'Artist', album: 'Album', audioSources: [source, { ...source, id: 'b', title: 'Track B' }], actions: [{ key: 'download', label: '下载', icon: 'i-lucide-download' }], author: { ...value.author, id: 'author', nickname: 'Creator' }, recommendations: [{ id: '2', type: 'MUSIC', title: 'Next', coverUrl: '', subtitle: 'Artist', duration: '', views: '12' }] } }
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, ArticleRichText: { template: '<div />' }, CommentPanel: { props: ['allowCreation', 'submitting', 'loading'], emits: ['comment-submit'], template: '<div data-testid="comment-panel" :data-allow-creation="String(allowCreation)" :data-submitting="String(submitting)" :data-loading="String(loading)"><button data-testid="comment-submit-stub" @click="$emit(\'comment-submit\', { content: \'New comment\' })" /></div>' }, ArticleActionRail: { props: ['activeKeys'], emits: ['action'], template: '<div data-testid="article-action-rail" :data-active-keys="activeKeys?.join(\',\')"><button data-testid="like-action" @click="$emit(\'action\', { key: \'like\' })" /><button data-testid="favorite-action" @click="$emit(\'action\', { key: \'favorite\' })" /></div>' }, AuthorCompactBar: { props: ['loading', 'followBusy', 'isSelf'], emits: ['follow-toggle', 'direct-message', 'view-author'], template: '<div data-testid="author-compact-bar" :data-loading="String(loading)"><button data-testid="author-compact-follow-stub" @click="$emit(\'follow-toggle\')" /><button data-testid="author-compact-message-stub" @click="$emit(\'direct-message\')" /><button data-testid="author-compact-view-stub" @click="$emit(\'view-author\')" /></div>' }, AuthorProfileCard: { props: ['author', 'loading', 'followBusy', 'isSelf'], emits: ['follow-toggle', 'direct-message', 'view-author', 'view-user-center'], template: '<div data-testid="author-profile-card" :data-loading="String(loading)"><button data-testid="author-profile-follow-stub" @click="$emit(\'follow-toggle\')" /><button data-testid="author-profile-message-stub" @click="$emit(\'direct-message\')" /><button data-testid="author-profile-view-stub" @click="$emit(\'view-author\')" /></div>' }, ContentRecommendationList: { props: ['layout', 'loading'], template: '<div data-testid="content-recommendation-list" :data-loading="String(loading)"><div v-if="layout === \'horizontal\'" data-testid="horizontal-shelf" /></div>' } } }
 describe('MusicDetailPage', () => {
-  beforeEach(() => { resetNuxtImportMocks(); (globalThis as { $fetch?: unknown }).$fetch = pageFetch; pageFetch.mockClear(); profileFetch.mockClear(); toggleAuthorFollow.mockClear(); setMockRoute({ params: { id: '1' } }); state.detail.value = detail(); state.loaded.value = true; state.commentsPending.value = false; state.recommendationsPending.value = false; state.error.value = null; state.load.mockClear(); state.loadDeferred.mockClear(); useMusicDetailMock.mockClear(); auth.authToken.value = null; auth.isAuthenticated.value = false; auth.currentUser.value = null; goToAuthPage.mockClear(); feedback.success.mockClear(); feedback.error.mockClear(); interactions.fetchStatus.mockClear(); interactions.toggleLike.mockClear(); interactions.toggleCollect.mockClear(); interactions.postComment.mockReset(); siteSettings.settings.value = { content: { allowComments: true } }; siteSettings.refresh.mockClear() })
+  beforeEach(() => { resetNuxtImportMocks(); (globalThis as { $fetch?: unknown }).$fetch = pageFetch; pageFetch.mockClear(); profileFetch.mockClear(); setAuthorFollowing.mockClear(); setMockRoute({ params: { id: '1' } }); state.detail.value = detail(); state.loaded.value = true; state.commentsPending.value = false; state.recommendationsPending.value = false; state.error.value = null; state.load.mockClear(); state.loadDeferred.mockClear(); useMusicDetailMock.mockClear(); auth.authToken.value = null; auth.isAuthenticated.value = false; auth.currentUser.value = null; goToAuthPage.mockClear(); feedback.success.mockClear(); feedback.error.mockClear(); interactions.fetchStatus.mockClear(); interactions.toggleLike.mockClear(); interactions.toggleCollect.mockClear(); interactions.postComment.mockReset(); siteSettings.settings.value = { content: { allowComments: true } }; siteSettings.refresh.mockClear() })
   it('uses the canonical recommendation fetcher instead of overriding it with an empty result', async () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     mount(MusicDetailPage, { global }); await flushPromises()
@@ -60,16 +60,16 @@ describe('MusicDetailPage', () => {
     const lastCall = useMusicDetailMock.mock.calls.at(-1) as unknown as [unknown, Record<string, unknown>] | undefined
     expect(lastCall?.[1]).not.toHaveProperty('recommendationsFetcher')
   })
-  it('renders one media stage with responsive author and recommendation surfaces', async () => {
+  it('renders one player with a responsive author surface and a single desktop recommendation surface', async () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
-    expect(wrapper.findAll('[data-testid="music-media-stage"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="music-player"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toContain('lg:hidden')
-    expect(wrapper.findAll('[data-testid="playable-item-list"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="music-track-queue"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="music-queue-toggle"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="author-profile-card"]').element.closest('aside')?.className).toContain('hidden')
     expect(wrapper.get('[data-testid="author-profile-card"]').element.closest('aside')?.className).toContain('lg:block')
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(1)
     expect(profileFetch).toHaveBeenCalledWith('author', expect.any(Object))
     expect(state.detail.value?.author).toMatchObject({
       nickname: 'Creator Profile',
@@ -82,11 +82,14 @@ describe('MusicDetailPage', () => {
         { key: 'followers', value: '8' }
       ]
     })
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')[0]?.classes()).toContain('lg:hidden')
-    const media = wrapper.get('[data-testid="music-media-stage"]')
-    const lyrics = wrapper.get('[data-testid="music-lyrics-panel"]')
-    const description = media.element.nextElementSibling?.nextElementSibling
-    expect(media.element.contains(lyrics.element)).toBe(true)
+    // 移动端 lg:hidden 推荐位已下线，只保留桌面侧边栏一处（由 ContentDetailLayout 的 sidebar-class 控制可见性）。
+    const recommendationLists = wrapper.findAll('[data-testid="content-recommendation-list"]')
+    expect(recommendationLists).toHaveLength(1)
+    expect(recommendationLists[0]?.classes()).not.toContain('lg:hidden')
+    const player = wrapper.get('[data-testid="music-player"]')
+    const description = player.element.nextElementSibling?.nextElementSibling
+    // 这部作品没有歌词：播放器里不留歌词区，也不写「纯音乐」占地方
+    expect(player.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
     expect(description?.tagName).toBe('SECTION')
   })
   it('connects the desktop author card to login gates and author navigation', async () => {
@@ -99,7 +102,7 @@ describe('MusicDetailPage', () => {
     expect(goToAuthPage).toHaveBeenCalledTimes(2)
     expect(goToAuthPage).toHaveBeenNthCalledWith(1, 'login')
     expect(goToAuthPage).toHaveBeenNthCalledWith(2, 'login')
-    expect(toggleAuthorFollow).not.toHaveBeenCalled()
+    expect(setAuthorFollowing).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="author-profile-view-stub"]').trigger('click')
     expect(router.push).toHaveBeenCalledWith('/user/author')
@@ -114,16 +117,33 @@ describe('MusicDetailPage', () => {
     await wrapper.get('[data-testid="author-profile-follow-stub"]').trigger('click')
     await flushPromises()
 
-    expect(toggleAuthorFollow).toHaveBeenCalledWith('author', { apiBase: 'http://localhost:8080' })
+    // 按卡片上显示的「未关注」说要关注，而不是让服务端翻转
+    expect(setAuthorFollowing).toHaveBeenCalledWith('author', true, { apiBase: 'http://localhost:8080' })
     expect(state.detail.value?.author.followed).toBe(true)
     expect(feedback.success).toHaveBeenCalled()
+  })
+  it('unfollows an author already followed instead of following again', async () => {
+    auth.isAuthenticated.value = true
+    auth.authToken.value = 'jwt'
+    auth.currentUser.value = { id: 'viewer' }
+    profileFetch.mockResolvedValueOnce({ ...(await profileFetch()), followed: true })
+    profileFetch.mockClear()
+    setAuthorFollowing.mockResolvedValueOnce({ followed: false })
+    const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
+    const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
+
+    await wrapper.get('[data-testid="author-profile-follow-stub"]').trigger('click')
+    await flushPromises()
+
+    expect(setAuthorFollowing).toHaveBeenCalledWith('author', false, { apiBase: 'http://localhost:8080' })
+    expect(state.detail.value?.author.followed).toBe(false)
   })
   it('keeps desktop recommendations when the author card is absent', async () => {
     state.detail.value = { ...detail(), author: createEmptyMusicDetail('1').author }
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(1)
   })
   it('matches the flat video detail header structure and conditional metadata', async () => {
     const value = detail()
@@ -135,7 +155,7 @@ describe('MusicDetailPage', () => {
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     const title = wrapper.get('[data-testid="music-detail-title"]')
     expect(title.classes()).toEqual(expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'leading-tight', 'dark:text-slate-100']))
-    expect(title.classes()).toContain('line-clamp-2')
+    expect(title.classes()).not.toContain('line-clamp-2')
     expect(wrapper.find('[data-testid="music-detail-credits"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('MUSIC')
     expect(wrapper.find('[name="i-lucide-eye"]').exists()).toBe(true)
@@ -145,7 +165,7 @@ describe('MusicDetailPage', () => {
     state.detail.value = { ...createEmptyMusicDetail('1'), title: 'No playable audio' }
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
-    expect(wrapper.find('[data-testid="music-source-placeholder"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="music-player-empty"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('没有可播放的音频来源')
     expect(wrapper.find('video').exists()).toBe(false)
     expect(wrapper.find('[data-testid="music-video-player"]').exists()).toBe(false)
@@ -160,7 +180,7 @@ describe('MusicDetailPage', () => {
     expect(skeleton.classes()).toContain('space-y-3')
     expect(skeleton.classes()).not.toContain('rounded-2xl')
     expect(skeleton.findAll('.animate-pulse')).toHaveLength(4)
-    expect(wrapper.find('[data-testid="music-media-stage-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="music-player-skeleton"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="author-compact-bar"]').attributes('data-loading')).toBe('true')
     expect(wrapper.get('[data-testid="comment-panel"]').attributes('data-loading')).toBe('true')
   })
@@ -174,8 +194,8 @@ describe('MusicDetailPage', () => {
     expect(wrapper.find('[data-testid="music-detail-title"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="music-player"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="comment-panel"]').attributes('data-loading')).toBe('true')
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(2)
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]').every(item => item.attributes('data-loading') === 'true')).toBe(true)
+    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="content-recommendation-list"]').attributes('data-loading')).toBe('true')
   })
   it('opens login for guest interactions and uses the content id for authenticated optimistic updates', async () => {
     const value = detail()
@@ -247,5 +267,19 @@ describe('MusicDetailPage', () => {
     expect(wrapper.get('[data-testid="article-action-rail"]').attributes('data-active-keys') ?? '').not.toContain('favorite')
     expect(state.detail.value?.actions[0]?.count).toBe('2')
     expect(feedback.error).toHaveBeenCalledWith(expect.any(Error))
+  })
+  it('shows no lyrics for a track that has none instead of the first track lyrics', async () => {
+    const lyrics = { format: 'plain' as const, content: '第一首的歌词' }
+    state.detail.value = { ...detail(), lyrics, lyricsByTrackId: { a: lyrics } }
+    const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
+    const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
+    expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).toContain('第一首的歌词')
+
+    const queueToggle = wrapper.get('[data-testid="music-queue-toggle"]')
+    ;(queueToggle.element as HTMLElement & { selected: boolean }).selected = true
+    await queueToggle.trigger('change')
+    await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
   })
 })

@@ -5,16 +5,16 @@ import {
   type VideoSocketDanmaku,
   type VideoSocketOptions,
   type VideoSocketSendPayload,
-  type VideoSocketStats,
   type VideoSocketSubscriptionHandle
 } from '../../features/content/realtime/video-socket'
 import { fetchVideoEpisodeWatching } from '../../features/content/api/video-episode-stats'
+import type { VideoEpisodeWatching } from '../../features/content/model/video-episode-stats'
 
 export interface UseVideoSocketOptions extends VideoSocketOptions {
   /** 弹幕推送回调；推流过来的弹幕会立即调用，UI 层用它驱动 artplayer plugin emit */
   onDanmaku?: (msg: VideoSocketDanmaku) => void
   /** 在看人数推送回调；可与内置 watching ref 同时使用 */
-  onStats?: (msg: VideoSocketStats) => void
+  onStats?: (msg: VideoEpisodeWatching) => void
   /** 测试钩子：注入预先构造好的 client，跳过 STOMP 连接 */
   clientOverride?: VideoSocketClient
   /** 初始在看人数（来自 REST /stats），WebSocket 连上后会被覆盖 */

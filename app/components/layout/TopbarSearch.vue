@@ -1,20 +1,37 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useI18n, useRouter, useRuntimeConfig } from '#imports'
+import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions } from '../../composables/content/useSearch'
-import { adminNavigationGroups } from '../../config/admin-navigation'
-import { adminSettingsCatalog } from '../../config/admin-settings-catalog'
+import { fetchSuggestions } from '../../services/search/search'
+import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
+import { adminNavigationPages, navigationGroupsForAdmin } from '../../config/admin-navigation'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 
 const props = defineProps<{
   apiBase?: string
-  /** 管理端模式：搜索的是管理端设置项，命中后跳到对应 /admin/system/<section>。 */
+  /** 管理端模式：搜索的是后台页面与设置项，命中后跳到对应路由。 */
   admin?: boolean
 }>()
 
 const { t } = useI18n()
+const { isAdministrator } = useAuthSession()
+const route = useRoute()
 const router = useRouter()
 const config = useRuntimeConfig()
 const apiBase = computed(() => props.apiBase ?? (config.public.apiBase as string | undefined))
+
+/**
+ * 商城语境：在 `/market` 下时，这个框搜的是商品而不是站内内容。
+ *
+ * <p>商城页因此不再自带搜索框——一个站两个搜索框，用户得先猜哪个搜的是什么。
+ * 判据用路由前缀而不是让页面往上传状态：顶栏比页面先挂载，
+ * 靠页面注册会在进商城的那一帧里短暂地搜错东西。</p>
+ *
+ * <p>比的是完整路径段而不是 `startsWith('/market')`：后者会把将来某个
+ * `/marketing` 之类的页面一并算成商城，那时候顶栏会在一个毫不相干的页面上搜商品。</p>
+ */
+const mallMode = computed(() =>
+  !props.admin && (route.path === '/market' || route.path.startsWith('/market/')))
 
 const keyword = ref('')
 const isOpen = ref(false)
@@ -23,9 +40,10 @@ const inputRef = ref<HTMLElement | null>(null)
 const mobileInputRef = ref<HTMLElement | null>(null)
 const mobileExpanded = ref(false)
 
-const placeholder = computed(() =>
-  props.admin ? t('topbar.adminSearchPlaceholder') : t('topbar.searchPlaceholder')
-)
+const placeholder = computed(() => {
+  if (props.admin) return t('topbar.adminSearchPlaceholder')
+  return mallMode.value ? t('topbar.mallSearchPlaceholder') : t('topbar.searchPlaceholder')
+})
 
 /** 统一的下拉条目：内容模式只有 label（回车搜全站）；管理模式带 to（点击/回车跳路由）。 */
 interface SearchEntry {
@@ -34,30 +52,33 @@ interface SearchEntry {
   to?: string
 }
 
+/**
+ * 联想词的来源按语境分派。
+ *
+ * <p>分派放在 impl 里而不是建两个 composable：防抖与竞态序号只该有一份，
+ * 两份各自计时的话，在商城与站内之间来回切时会互相覆盖对方的结果。</p>
+ */
 const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchSuggestions({
-  apiBase: apiBase.value
+  apiBase: apiBase.value,
+  // 只转 apiBase：商城侧走 services/http 的 Fetcher，搜索侧还是旧的 SearchFetcher，
+  // 两者的 query 类型不兼容。这里本来也从不注入 fetcher（测试打桩打的是模块）。
+  fetchSuggestionsImpl: (value, options) => (mallMode.value
+    ? fetchStorefrontSuggestions(value, { apiBase: options?.apiBase })
+    : fetchSuggestions(value, options))
 })
 
-/** 管理端全局入口：导航提供核心页面，设置目录始终由 catalog 完整提供。 */
+/**
+ * 管理端全局入口：侧栏里当前账号进得去的页面（设置项也在其中），与侧栏同一份可见性。
+ * 编辑搜不到只给管理员的页面——点进去也只会被守卫送回仪表盘。
+ */
 const adminEntries = computed<SearchEntry[]>(() => {
   if (!props.admin) return []
 
-  const settingsRoutes = new Set(adminSettingsCatalog.map((entry) => entry.route))
-  const corePages = adminNavigationGroups.flatMap((group) => group.items)
-    .filter((item) => !settingsRoutes.has(item.to))
-    .map((item) => ({ id: item.key, label: t(item.labelKey), to: item.to }))
-  const settings = adminSettingsCatalog.map((entry) => ({
-    id: `admin-setting-${entry.id}`,
-    label: t(entry.labelKey),
-    to: entry.route
-  }))
-
-  const deduped = Array.from(
-    new Map([...corePages, ...settings].map((entry) => [entry.to, entry])).values()
-  )
+  const pages = adminNavigationPages(navigationGroupsForAdmin(isAdministrator.value))
+    .map((page) => ({ id: page.key, label: t(page.labelKey), to: page.to }))
   const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return deduped
-  return deduped.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
+  if (!kw) return pages
+  return pages.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
 })
 
 const contentEntries = computed<SearchEntry[]>(() => {
@@ -81,6 +102,12 @@ watch(keyword, (value) => {
     return
   }
   runSuggestions(value)
+})
+
+// 进出商城时语境变了，上一份联想词（商品名 / 内容名）已经不对路，先清掉再说
+watch(mallMode, () => {
+  resetSuggestions()
+  activeIndex.value = -1
 })
 
 function openPanel() {
@@ -121,7 +148,13 @@ function go(entry: SearchEntry) {
 function submitContent(target?: string) {
   const value = (target ?? keyword.value).trim()
   if (!value) return
-  void router.push({ path: '/search', query: { q: value } })
+  if (mallMode.value) {
+    // 保留已选的分类与排序：在「挂件」类目下搜「小皮」，是想在这个类目里搜，
+    // 不是想从头搜一遍全站商品。
+    void router.push({ path: '/market', query: { ...route.query, keyword: value } })
+  } else {
+    void router.push({ path: '/search', query: { q: value } })
+  }
   closeAll()
 }
 

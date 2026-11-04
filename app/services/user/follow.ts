@@ -2,7 +2,8 @@
  * 关注服务：对接 euframe-user 的关注关系端点。
  *
  * 后端契约：
- *   POST /api/users/{id}/follow              -> Result<{ followed: boolean }>（toggle 语义）
+ *   PUT    /api/users/{id}/follow            -> Result<{ followed: true }>（关注，幂等）
+ *   DELETE /api/users/{id}/follow            -> Result<{ followed: false }>（取消关注，幂等）
  *   GET  /api/users/{id}/followers?page&size -> Result<SpringPage<UserProfileVO>>
  *   GET  /api/users/{id}/following?page&size -> Result<SpringPage<UserProfileVO>>
  *
@@ -12,14 +13,14 @@ import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage 
 import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from './profile'
 import { normalizeId, type ApiId } from '../../utils/id'
 
-export interface FollowToggleResult {
+export interface FollowResult {
   followed: boolean
 }
 
 export interface FollowServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
-  /** 列表接口允许匿名访问；toggle 必须带 token */
+  /** 列表接口允许匿名访问；关注、取消关注必须登录 */
   token?: string
 }
 
@@ -35,17 +36,24 @@ function mapProfilePage(page: SpringPage<UserProfileApiDTO>): SpringPage<UserPro
   }
 }
 
-export async function toggleFollow(
+/**
+ * 按意图设置关注关系：active 为 true 关注、false 取消关注，重复调用结果不变。
+ *
+ * 没有「翻转」：翻转依赖页面上的状态是最新的，稍一过时（比如在另一个标签页里取关过），
+ * 「取消关注」就会变成重新关注。调用方按按钮上显示的状态说清楚要哪一种。
+ */
+export async function setFollowing(
   id: ApiId,
+  active: boolean,
   options: FollowServiceOptions = {}
-): Promise<FollowToggleResult> {
+): Promise<FollowResult> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<FollowToggleResult>(
+    () => fetcher<FollowResult>(
       `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/follow`,
-      buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST' })
+      buildOptions({ apiBase: options.apiBase, token: options.token, method: active ? 'PUT' : 'DELETE' })
     ),
-    '关注操作失败'
+    active ? 'api.user.follow' : 'api.user.unfollow'
   )
 }
 
@@ -56,7 +64,7 @@ export async function fetchFollowers(
 ): Promise<SpringPage<UserProfileVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<UserProfileApiDTO>>(
+    () => fetcher<SpringPage<UserProfileApiDTO>>(
       `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/followers`,
       buildOptions({
         apiBase: options.apiBase,
@@ -64,7 +72,7 @@ export async function fetchFollowers(
         query: { page: request.page, size: request.size }
       })
     ),
-    '粉丝列表加载失败'
+    'api.user.fetchFollowers'
   ).then(mapProfilePage)
 }
 
@@ -75,7 +83,7 @@ export async function fetchFollowing(
 ): Promise<SpringPage<UserProfileVO>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<SpringPage<UserProfileApiDTO>>(
+    () => fetcher<SpringPage<UserProfileApiDTO>>(
       `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/following`,
       buildOptions({
         apiBase: options.apiBase,
@@ -83,6 +91,6 @@ export async function fetchFollowing(
         query: { page: request.page, size: request.size }
       })
     ),
-    '关注列表加载失败'
+    'api.user.fetchFollowing'
   ).then(mapProfilePage)
 }

@@ -10,6 +10,8 @@
  *
  * 返回 null 表示"不该发出去"——空白、纯控制字符、超长截断后仍空。
  */
+import { escapeHtml } from './html-escape'
+
 export const DANMAKU_MAX_LENGTH = 100
 
 /** 不允许出现的字符集合 */
@@ -31,11 +33,5 @@ export function sanitizeDanmaku(input: unknown): string | null {
 
 /** 与后端 HtmlEscapeUtil 保持一致；只用于播放器渲染，发送给后端的仍是清洗后的原文。 */
 export function escapeDanmakuForRender(input: string): string {
-  return input.replace(/[&<>"']/g, character => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[character] ?? character)
+  return escapeHtml(input)
 }

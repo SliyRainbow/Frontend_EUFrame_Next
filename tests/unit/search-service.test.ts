@@ -105,6 +105,18 @@ describe('search service', () => {
       expect(overview.galleryCount).toBe(0)
       expect(fetcher).toHaveBeenCalledWith('/api/search/overview', { query: { keyword: 'rain' } })
     })
+
+    it('maps the novel group, and treats a backend without it as empty', async () => {
+      const withNovels = vi.fn(async () => ({ code: 200, data: { literatures: [content(5)], literatureCount: 7 } as unknown as SearchOverview }))
+      const overview = await fetchSearchOverview('rain', { fetcher: withNovels as unknown as SearchFetcher })
+      expect(overview.literatures.map(item => item.id)).toEqual(['5'])
+      expect(overview.literatureCount).toBe(7)
+
+      const older = vi.fn(async () => ({ code: 200, data: { videos: [] } as unknown as SearchOverview }))
+      const fallback = await fetchSearchOverview('rain', { fetcher: older as unknown as SearchFetcher })
+      expect(fallback.literatures).toEqual([])
+      expect(fallback.literatureCount).toBe(0)
+    })
   })
 
   describe('fetchSearchResult', () => {

@@ -65,11 +65,11 @@ export interface AdminGrowthAdjustPayload {
 export async function fetchAdminLevels(options: AdminServiceOptions = {}): Promise<AdminLevelRule[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<AdminLevelRule[]>(
+    () => fetcher<AdminLevelRule[]>(
       '/api/admin/growth/levels',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '等级规则加载失败'
+    'api.admin.fetchAdminLevels'
   )
 }
 
@@ -79,11 +79,11 @@ export async function saveAdminLevel(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       '/api/admin/growth/levels',
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: rule })
     ),
-    '等级规则保存失败'
+    'api.admin.saveAdminLevel'
   )
 }
 
@@ -93,11 +93,11 @@ export async function deleteAdminLevel(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       `/api/admin/growth/levels/${id}`,
       buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
     ),
-    '等级规则删除失败'
+    'api.admin.deleteAdminLevel'
   )
 }
 
@@ -106,11 +106,11 @@ export async function deleteAdminLevel(
 export async function fetchAdminTasks(options: AdminServiceOptions = {}): Promise<AdminTaskRule[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<AdminTaskRule[]>(
+    () => fetcher<AdminTaskRule[]>(
       '/api/admin/growth/tasks',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '任务规则加载失败'
+    'api.admin.fetchAdminTasks'
   )
 }
 
@@ -120,11 +120,11 @@ export async function saveAdminTask(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       '/api/admin/growth/tasks',
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: rule })
     ),
-    '任务规则保存失败'
+    'api.admin.saveAdminTask'
   )
 }
 
@@ -134,11 +134,11 @@ export async function deleteAdminTask(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       `/api/admin/growth/tasks/${id}`,
       buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
     ),
-    '任务规则删除失败'
+    'api.admin.deleteAdminTask'
   )
 }
 
@@ -149,11 +149,11 @@ export async function fetchAdminSignInConfigs(
 ): Promise<AdminSignInConfig[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<AdminSignInConfig[]>(
+    () => fetcher<AdminSignInConfig[]>(
       '/api/admin/growth/signin',
       buildOptions({ apiBase: options.apiBase })
     ),
-    '签到配置加载失败'
+    'api.admin.fetchAdminSignInConfigs'
   )
 }
 
@@ -164,11 +164,11 @@ export async function saveAdminSignInConfigs(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       '/api/admin/growth/signin',
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: configs })
     ),
-    '签到配置保存失败'
+    'api.admin.saveAdminSignInConfigs'
   )
 }
 
@@ -181,10 +181,10 @@ export async function adjustAdminUserGrowth(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    fetcher<void>(
+    () => fetcher<void>(
       `/api/admin/growth/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/adjust`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
     ),
-    '用户成长调整失败'
+    'api.admin.adjustAdminUserGrowth'
   )
 }

@@ -1,18 +1,22 @@
 <script setup lang="ts">
 /**
  * 举报中心：作品 / 帖子 / 回复 / 评论 / 用户的举报统一队列。
- * 目标摘要与跳转链接由后端各域解析器给出，本页不认识任何具体业务实体。
+ * 目标摘要与跳转链接由后端各域解析器给出。
  *
- * 处置只改举报单状态——删帖、封号仍走各自的管理页，这里只给跳转入口。
+ * 受理时可以顺手处置被举报的内容，让一次举报在这里就能处理完：评论、回复直接删，帖子隐藏
+ * （论坛管理里能恢复），作者可以一并禁言。作品的下架、删除要选原因分类、看清修订稿，
+ * 交给审核台，这里只给入口。
  */
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
-import AdminDialog from '../../../components/admin/AdminDialog.vue'
+import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import Pagination from '../../../components/admin/Pagination.vue'
 import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
-import { muteUser } from '../../../services/admin/sanctions'
+import { MUTE_DURATION_OPTIONS, muteUser } from '../../../services/admin/sanctions'
+import { deleteAdminForumReply, hideAdminForumTopic } from '../../../services/admin/forum'
+import { deleteModerationComment } from '../../../features/content/api/comment-moderation'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
@@ -48,13 +52,6 @@ const handling = ref<{ report: AdminReportItem, action: 'resolve' | 'dismiss' } 
 const note = ref('')
 
 /** 顺手禁言：只在「受理」且作者可查且尚未被禁言时给出这个选项。 */
-const MUTE_DURATIONS: Array<{ days: number | null, labelKey: string }> = [
-  { days: 1, labelKey: 'admin.reports.mute1d' },
-  { days: 3, labelKey: 'admin.reports.mute3d' },
-  { days: 7, labelKey: 'admin.reports.mute7d' },
-  { days: 30, labelKey: 'admin.reports.mute30d' },
-  { days: null, labelKey: 'admin.reports.muteForever' }
-]
 const muteAuthor = ref(false)
 const muteDays = ref<number | null>(3)
 const canMuteAuthor = computed(() => {
@@ -62,6 +59,35 @@ const canMuteAuthor = computed(() => {
   if (!target || target.action !== 'resolve') return false
   return Boolean(target.report.targetAuthorId) && !target.report.targetAuthorMuted
 })
+
+/** 受理时能在这里直接处置的内容；内容已经不在了就没什么可处置的 */
+type TargetAction = 'deleteComment' | 'deleteReply' | 'hideTopic'
+const TARGET_ACTIONS: Partial<Record<ReportTargetType, TargetAction>> = {
+  COMMENT: 'deleteComment',
+  REPLY: 'deleteReply',
+  TOPIC: 'hideTopic'
+}
+const actOnTarget = ref(false)
+const targetAction = computed<TargetAction | null>(() => {
+  const target = handling.value
+  if (!target || target.action !== 'resolve' || target.report.targetMissing) return null
+  return TARGET_ACTIONS[target.report.targetType] ?? null
+})
+const reviewDeskLink = computed(() => {
+  const target = handling.value
+  if (!target || target.action !== 'resolve' || target.report.targetMissing || target.report.targetType !== 'ARTICLE') return ''
+  return `/admin/content?review=${encodeURIComponent(target.report.targetId)}`
+})
+/** 处置了内容就必须写说明：内容作者会在通知里看到它 */
+const noteRequired = computed(() => actOnTarget.value && targetAction.value !== null)
+
+function runTargetAction(action: TargetAction, report: AdminReportItem, reason: string): Promise<unknown> {
+  switch (action) {
+    case 'deleteComment': return deleteModerationComment(report.targetId, reason)
+    case 'deleteReply': return deleteAdminForumReply(report.targetId, reason)
+    case 'hideTopic': return hideAdminForumTopic(report.targetId, reason)
+  }
+}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'target', label: t('admin.reports.columns.target') },
@@ -135,6 +161,7 @@ function handleError(error: unknown) {
 function openHandle(report: AdminReportItem, action: 'resolve' | 'dismiss') {
   handling.value = { report, action }
   note.value = ''
+  actOnTarget.value = false
   muteAuthor.value = false
   muteDays.value = 3
 }
@@ -142,11 +169,22 @@ function openHandle(report: AdminReportItem, action: 'resolve' | 'dismiss') {
 async function confirmHandle() {
   const target = handling.value
   if (!target || busyId.value) return
+  const trimmedNote = note.value.trim()
+  if (noteRequired.value && !trimmedNote) return
   busyId.value = target.report.id
   try {
+    // 先处置内容再结单：内容没处置掉（比如网络断了）时举报单还开着，可以再来一次；
+    // 内容已经不在了（别的编辑先删了：404 / 409）也算处置完，照常结单。
+    if (noteRequired.value && targetAction.value) {
+      try {
+        await runTargetAction(targetAction.value, target.report, trimmedNote)
+      } catch (error) {
+        if (!(error instanceof ApiError && (error.code === 404 || error.code === 409))) throw error
+      }
+    }
     await handleAdminReport(target.report.id, {
       action: target.action,
-      note: note.value.trim() || undefined
+      note: trimmedNote || undefined
     })
     // 禁言在工单处置之后单独发：即使禁言失败（比如对方已被别人禁了），
     // 工单也已经处理完，不会因为附加动作失败而让管理员重复处置一遍。
@@ -154,16 +192,18 @@ async function confirmHandle() {
       try {
         await muteUser(target.report.targetAuthorId, {
           days: muteDays.value,
-          reason: note.value.trim() || t('admin.reports.muteDefaultReason')
+          reason: trimmedNote || t('admin.reports.muteDefaultReason')
         })
         feedback.success(t('admin.reports.muteSuccess'))
       } catch (error) {
         handleError(error)
       }
     }
-    feedback.success(target.action === 'resolve'
-      ? t('admin.reports.resolveSuccess')
-      : t('admin.reports.dismissSuccess'))
+    feedback.success(target.action === 'dismiss'
+      ? t('admin.reports.dismissSuccess')
+      : noteRequired.value && targetAction.value
+        ? t(`admin.reports.targetActions.${targetAction.value}.success`)
+        : t('admin.reports.resolveSuccess'))
     handling.value = null
     // 侧栏角标与本页看同一份计数，处置完立刻掉一个
     await Promise.all([load(page.value, true), reportBadge.refresh()])
@@ -184,6 +224,10 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(date)
+}
+
+function muteDurationLabel(days: number | null): string {
+  return days === null ? t('admin.sanctions.duration.forever') : t('admin.sanctions.duration.days', { count: days })
 }
 
 function typeLabel(value: ReportTargetType | ''): string {
@@ -325,7 +369,7 @@ onMounted(() => { void load(1) })
       @update:model-value="load($event)"
     />
 
-    <AdminDialog
+    <ModalDialog
       :open="handling !== null"
       data-testid="admin-report-dialog"
       icon="i-lucide-flag"
@@ -336,11 +380,38 @@ onMounted(() => { void load(1) })
         <p class="m-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ handling?.report.targetExcerpt || t('admin.reports.targetMissing') }}
         </p>
+        <!-- 处置被举报的内容：评论、回复、帖子在这里就能处理；作品交给审核台 -->
+        <div
+          v-if="targetAction"
+          data-testid="admin-report-target-action"
+          class="rounded-xl border border-[var(--md-sys-color-outline-variant)] p-3"
+        >
+          <label class="flex items-center gap-2 text-sm">
+            <md-checkbox
+              data-testid="admin-report-target-toggle"
+              :checked="actOnTarget"
+              @change="actOnTarget = !actOnTarget"
+            />
+            <span>{{ t(`admin.reports.targetActions.${targetAction}.label`) }}</span>
+          </label>
+          <p class="m-0 mt-1 pl-9 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`admin.reports.targetActions.${targetAction}.hint`) }}
+          </p>
+        </div>
+        <p v-else-if="reviewDeskLink" class="m-0 flex items-center justify-between gap-2 text-sm">
+          <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.reports.articleHint') }}</span>
+          <md-text-button data-testid="admin-report-review-desk" :href="reviewDeskLink" target="_blank">
+            {{ t('admin.reports.openReviewDesk') }}
+          </md-text-button>
+        </p>
+
         <md-outlined-text-field
           class="w-full"
+          data-testid="admin-report-note"
           type="textarea"
           :rows="3"
-          :label="t('admin.reports.notePlaceholder')"
+          :label="noteRequired ? t('admin.reports.noteRequired') : t('admin.reports.notePlaceholder')"
+          :required="noteRequired"
           :value="note"
           :maxlength="500"
           @input="note = valueFromEvent($event)"
@@ -360,14 +431,14 @@ onMounted(() => { void load(1) })
             />
             <span>{{ t('admin.reports.muteAuthor', { name: handling?.report.targetAuthorName ?? '' }) }}</span>
           </label>
-          <md-chip-set v-if="muteAuthor" class="mt-2" :aria-label="t('admin.reports.muteDurationLabel')">
+          <md-chip-set v-if="muteAuthor" class="mt-2" :aria-label="t('admin.sanctions.durationLabel')">
             <md-filter-chip
-              v-for="option in MUTE_DURATIONS"
-              :key="option.days ?? 'forever'"
-              :data-mute-days="option.days ?? 'forever'"
-              :label="t(option.labelKey)"
-              :selected="muteDays === option.days"
-              @click="pickMuteDays(option.days, $event)"
+              v-for="days in MUTE_DURATION_OPTIONS"
+              :key="days ?? 'forever'"
+              :data-mute-days="days ?? 'forever'"
+              :label="muteDurationLabel(days)"
+              :selected="muteDays === days"
+              @click="pickMuteDays(days, $event)"
             />
           </md-chip-set>
         </div>
@@ -386,13 +457,13 @@ onMounted(() => { void load(1) })
         <md-filled-button
           type="button"
           data-testid="admin-report-confirm"
-          :disabled="busyId !== null"
+          :disabled="busyId !== null || (noteRequired && !note.trim())"
           @click="confirmHandle"
         >
           {{ t('admin.common.confirm') }}
         </md-filled-button>
       </template>
-    </AdminDialog>
+    </ModalDialog>
   </div>
 </template>
 

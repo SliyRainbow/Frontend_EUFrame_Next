@@ -19,6 +19,7 @@
  */
 import { useRequestHeaders, useState } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
+import { carriesAccessCookie } from '../services/auth/boot-refresh'
 import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../services/user/profile'
 
 interface MeResponse {
@@ -32,7 +33,8 @@ export default defineNuxtPlugin({
   enforce: 'pre',
   async setup() {
     const cookie = useRequestHeaders(['cookie']).cookie
-    if (!cookie) return
+    // 游客没有会话可问：只带着主题、语言之类 cookie 的请求不必为它多打一次后端
+    if (!cookie || !carriesAccessCookie(cookie)) return
 
     const session = useAuthSession()
     // 同一个 useState key（与 useCurrentUserProfile 内部对齐）
@@ -63,7 +65,7 @@ export default defineNuxtPlugin({
         profileState.value = profile
       }
     } catch {
-      // 网络异常 / 401 都按未登录处理，避免 SSR 失败拖垮整页渲染
+      // 网络异常 / 401（令牌无效或已撤销）都按未登录处理，避免 SSR 失败拖垮整页渲染
     }
   }
 })

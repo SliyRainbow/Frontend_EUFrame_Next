@@ -67,12 +67,13 @@ export function useContentDownload(options: { interDownloadDelayMs?: number } = 
 /**
  * 触发浏览器下载。不设 download 属性：跨域预签名 URL 上它会被忽略，
  * 真实文件名由后端 Content-Disposition 决定；附件响应本身不会导致页面跳转。
+ * 不加 noreferrer：媒体网关只放行本站发起的下载，不支持 Fetch Metadata 的老浏览器只能靠 Referer 认出本站。
  */
 function triggerBrowserDownload(url: string) {
   if (typeof document === 'undefined' || !url) return
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.rel = 'noopener noreferrer'
+  anchor.rel = 'noopener'
   anchor.style.display = 'none'
   document.body.appendChild(anchor)
   anchor.click()

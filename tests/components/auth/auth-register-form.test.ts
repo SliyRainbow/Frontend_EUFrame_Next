@@ -1,0 +1,76 @@
+/**
+ * 注册表单：后台没要求验证邮箱时没有验证码这一步；要求时先发码（邮箱要先填对），凭码注册，没填码不提交。
+ */
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks } from '#imports'
+import AuthRegisterForm from '../../../app/components/auth/AuthRegisterForm.vue'
+import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
+
+const api = vi.hoisted(() => ({ requestRegistrationCode: vi.fn() }))
+vi.mock('../../../app/services/auth/auth-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/services/auth/auth-service')>()),
+  ...api
+}))
+
+const session = vi.hoisted(() => ({ register: vi.fn() }))
+vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
+
+const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
+
+async function fill(wrapper: ReturnType<typeof mount>) {
+  await wrapper.get('[data-testid="auth-register-nickname"]').setValue('pony_fan')
+  await wrapper.get('[data-testid="auth-register-email"]').setValue('pony@example.test')
+  await wrapper.get('[data-testid="auth-register-password"]').setValue('Password123')
+  await wrapper.get('[data-testid="auth-register-confirm"]').setValue('Password123')
+}
+
+describe('AuthRegisterForm', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    api.requestRegistrationCode.mockReset()
+    session.register.mockReset()
+    session.register.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    useSiteSettings().settings.value = normalizePublicSettings({})
+  })
+
+  it('registers without a code when the site does not ask for one', async () => {
+    const wrapper = mount(AuthRegisterForm, { global })
+    expect(wrapper.find('[data-testid="auth-register-code-input"]').exists()).toBe(false)
+
+    await fill(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(session.register).toHaveBeenCalledWith({ nickname: 'pony_fan', email: 'pony@example.test', password: 'Password123' })
+  })
+
+  it('asks for the emailed code when the site requires email verification', async () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ registration: { requireEmailVerification: true, mailAvailable: true } })
+    api.requestRegistrationCode.mockResolvedValue(undefined)
+    const wrapper = mount(AuthRegisterForm, { global })
+
+    // 没填邮箱不发码
+    await wrapper.get('[data-testid="auth-register-code-send"]').trigger('click')
+    expect(api.requestRegistrationCode).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('请输入邮箱')
+
+    await fill(wrapper)
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.text()).toContain('请输入邮件里的 6 位验证码')
+    expect(session.register).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="auth-register-code-send"]').trigger('click')
+    await flushPromises()
+    expect(api.requestRegistrationCode).toHaveBeenCalledWith('pony@example.test', expect.anything())
+
+    await wrapper.get('[data-testid="auth-register-code-input"]').setValue('654321')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(session.register).toHaveBeenCalledWith({
+      nickname: 'pony_fan', email: 'pony@example.test', password: 'Password123', code: '654321'
+    })
+  })
+})

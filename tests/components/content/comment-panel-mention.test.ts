@@ -24,7 +24,7 @@ const global = {
   }
 }
 
-const comments = [{ id: 'c1', userId: 'u1', author: '用户', avatarUrl: '/a.svg', content: '内容', postedAt: '今天', likes: 0 }]
+const comments = [{ id: 'c1', userId: 'u1', author: '用户', avatarUrl: '/a.svg', content: '内容', postedAt: '今天', likes: 0, isLiked: false }]
 
 describe('CommentPanel @ mentions', () => {
   beforeEach(() => {

@@ -12,11 +12,20 @@
  *   ProfileForm / PasswordForm 各自提交各自的字段子集。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { normalizeId, type ApiId } from '../../utils/id'
+import { mapAppearance, type AppearanceApiView } from '../../features/decoration/api/decoration'
+import type { Appearance } from '../../features/decoration/model/decoration'
+import { mapActiveTheme, type ActiveThemeApiView } from '../../features/theme/api/theme'
+import type { ThemeSettings } from '../../features/theme/model/theme-settings'
+
+/** 账号状态：ACTIVE 以外是封禁或系统占位账号（承接老站游客评论的「历史访客」），没有公开主页 */
+export type AccountStanding = 'ACTIVE' | 'BANNED' | 'SYSTEM'
 
 export interface UserProfileVO {
   id: string
+  /** 公开资料接口总会带；缺省按 ACTIVE（/me 只会是本人，而本人能登录就一定是正常账号） */
+  standing?: AccountStanding
   nickname: string
   avatar: string | null
   banner: string | null
@@ -26,6 +35,10 @@ export interface UserProfileVO {
   createdAt: string
   level: number
   experience: number
+  /** 穿着的装扮：头像框、头衔。封禁与系统占位账号没有 */
+  decorations?: Appearance | null
+  /** 本人正在用的主题，只有 /me 带；没做过、停用着为 null */
+  theme?: ThemeSettings | null
 
   // 仅 /me 返回的敏感字段
   username?: string
@@ -62,14 +75,37 @@ export interface UserProfileVO {
   literatureCount?: number
   postCount?: number
   commentCount?: number
+
+  // 三种收藏各自独立下发，后端不合成总数：展示层有时要总数（账户中心统计行），
+  // 有时要分项（收藏列表的分类 tab）。要总数时用 totalFavoriteCount()。
+  /** 收藏的作品数。 */
   favoriteCount?: number
+  /** 收藏的论坛帖子数。 */
+  favoriteTopicCount?: number
+  /** 收藏的商品数。 */
+  favoriteProductCount?: number
+}
+
+/**
+ * 三种收藏的总数：作品 + 帖子 + 商品。
+ *
+ * 定义在这里而不是各页面自己相加——「收藏总数包含哪几种」是业务口径，
+ * 散在多处就会出现某个页面漏算一种的情况。
+ */
+export function totalFavoriteCount(profile: UserProfileVO | null): number {
+  if (!profile) return 0
+  return (profile.favoriteCount ?? 0)
+    + (profile.favoriteTopicCount ?? 0)
+    + (profile.favoriteProductCount ?? 0)
 }
 
 /** Raw API shape. IDs and image URLs are normalized before crossing the service boundary. */
-export type UserProfileApiDTO = Omit<UserProfileVO, 'id' | 'avatar' | 'banner'> & {
+export type UserProfileApiDTO = Omit<UserProfileVO, 'id' | 'avatar' | 'banner' | 'decorations' | 'theme'> & {
   id: ApiId
   avatar: string | null | undefined
   banner: string | null | undefined
+  decorations?: AppearanceApiView | null
+  theme?: ActiveThemeApiView | null
 }
 
 export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
@@ -77,7 +113,9 @@ export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
     ...value,
     id: normalizeId(value.id, 'user id'),
     avatar: safeImageUrl(value.avatar),
-    banner: safeImageUrl(value.banner)
+    banner: safeImageUrl(value.banner),
+    decorations: value.decorations ? mapAppearance(value.decorations) : null,
+    theme: mapActiveTheme(value.theme)
   }
 }
 
@@ -87,7 +125,6 @@ export interface UserUpdatePayload {
   banner?: string
   bio?: string
   qqId?: string
-  email?: string
   birthday?: string | null
   gender?: string
   race?: string
@@ -109,8 +146,8 @@ export async function fetchCurrentUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileApiDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase, token: options.token })),
-    '当前用户资料加载失败'
+    () => fetcher<UserProfileApiDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase, token: options.token })),
+    'api.user.fetchCurrentUserProfile'
   ).then(mapUserProfile)
 }
 
@@ -120,8 +157,8 @@ export async function fetchUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token })),
-    '用户资料加载失败'
+    () => fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token })),
+    'api.user.fetchUserProfile'
   ).then(mapUserProfile)
 }
 
@@ -131,10 +168,10 @@ export async function updateUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    fetcher<UserProfileApiDTO>(
+    () => fetcher<UserProfileApiDTO>(
       '/api/users/me/update',
       buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST', body: payload })
     ),
-    '资料更新失败'
+    'api.user.updateUserProfile'
   ).then(mapUserProfile)
 }

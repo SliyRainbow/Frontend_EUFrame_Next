@@ -46,4 +46,10 @@ describe('gallery detail presentation', () => {
     expect(normalizeLegacyGalleryBody(html, true)).toBe('<p>Introduction</p>')
     expect(normalizeLegacyGalleryBody(html, false)).toBe(html)
   })
+
+  it('always drops legacy hidden-content shortcode markers from the description', () => {
+    const html = '<p>注：请酌情观看</p>[hidecontent type="vip1" desc="隐藏内容：会员可查看"]<p>补充说明</p>[/hidecontent]'
+
+    expect(normalizeLegacyGalleryBody(html, false)).toBe('<p>注：请酌情观看</p><p>补充说明</p>')
+  })
 })

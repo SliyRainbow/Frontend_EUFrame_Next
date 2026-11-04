@@ -27,7 +27,7 @@ function request<T>(
   headers?: Record<string, string>
 ): Promise<T> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(fetcher<T>(path, buildOptions({
+  return unwrap(() => fetcher<T>(path, buildOptions({
     apiBase: options.apiBase,
     method,
     body,
@@ -47,7 +47,7 @@ export function createMediaUploadSession(
 ): Promise<UploadSession> {
   return request(
     '/api/content/media-upload-sessions',
-    '创建上传会话失败',
+    'api.content.createMediaUploadSession',
     options,
     'POST',
     input,
@@ -76,7 +76,7 @@ export function authorizeMediaUploadPart(
 ): Promise<PartAuthorization> {
   return request(
     `${sessionPath(sessionId)}/parts/${partNumber}/authorization`,
-    '获取分片上传授权失败',
+    'api.content.authorizeMediaUploadPart',
     options,
     'POST'
   )
@@ -90,7 +90,7 @@ export function uploadProxyMediaPart(
 ): Promise<UploadedPart> {
   return request(
     `${sessionPath(sessionId)}/parts/${partNumber}`,
-    '上传分片失败',
+    'api.content.uploadProxyMediaPart',
     options,
     'PUT',
     blob,

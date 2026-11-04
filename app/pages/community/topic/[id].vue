@@ -60,17 +60,25 @@ const {
 } = useForumTopic(topicId)
 
 // immediate：SSR 直出侧栏版块卡、客户端跳转 onMounted 兜底，页面无需手动 load
-const { findBySlug, toggleFollow: toggleBoardFollow, following: boardFollowing, loaded: boardsLoaded } = useForumBoards({ immediate: true })
+const { findBySlug, setFollowing: setBoardFollowing, following: boardFollowing, loaded: boardsLoaded } = useForumBoards({ immediate: true })
 
-const authorId = computed(() => topic.value?.author.id)
+// 封禁作者的帖子不展示作者卡（简介、关注、私信是给正常账号的），也就不取他的主页资料
+const authorId = computed(() => topic.value?.contentMasked ? undefined : topic.value?.author.id)
 const { profile: authorProfile, setFollowed } = usePublicProfile(authorId)
-const { pending: followBusy, toggle: toggleUserFollow } = useFollow()
+const { pending: followBusy, setFollowing: setUserFollowing } = useFollow()
+
+/** 封禁作者的帖子对普通读者只剩屏蔽提示（后端已清空标题）；版主与管理员照常看原标题 */
+const displayTitle = computed(() => topic.value?.contentMasked
+  ? t('common.bannedAuthor.title')
+  : topic.value?.title ?? '')
 
 useSeo({
-  title: () => topic.value?.title ?? t('seo.forum.index.title'),
+  title: () => displayTitle.value || t('seo.forum.index.title'),
   description: () => topic.value?.title
     ? `${topic.value.title} - ${t('seo.forum.topic.descriptionFallback')}`
-    : t('seo.forum.topic.descriptionFallback')
+    : t('seo.forum.topic.descriptionFallback'),
+  // 作者被封禁的帖子不让搜索引擎收录（爬虫拿到的本就是屏蔽版）
+  robots: () => topic.value?.authorBanned ? 'noindex,follow' : undefined
 })
 
 // 版主/管理员：治理条 + 可删除他人回复（判权仍在后端，这里只决定入口）。
@@ -98,6 +106,12 @@ const board = computed(() => findBySlug(topic.value?.boardSlug))
 // 所以做成操作栏里的投票组：△ 加分 · 总分 · ▽ 扣分。
 const actions = computed<ArticleActionView[]>(() => {
   if (!topic.value) return []
+  const discussion: ArticleActionView[] = [
+    { key: 'comment', label: t('forum.topic.actions.comment'), icon: 'i-lucide-message-circle', count: String(topic.value.replyCount) },
+    { key: 'share', label: t('forum.topic.actions.share'), icon: 'i-lucide-share-2' }
+  ]
+  // 屏蔽的帖子只剩回复与分享：评分、收藏都是对内容的认可，后端也会 403
+  if (topic.value.contentMasked) return discussion
   return [
     {
       key: 'score',
@@ -108,8 +122,7 @@ const actions = computed<ArticleActionView[]>(() => {
       down: { key: 'scoreDown', label: t('forum.topic.actions.scoreDown'), icon: 'i-mdi-triangle-down-outline' }
     },
     { key: 'favorite', label: t('forum.topic.actions.favorite'), icon: 'i-lucide-star', count: String(topic.value.favoriteCount), toggle: true },
-    { key: 'comment', label: t('forum.topic.actions.comment'), icon: 'i-lucide-message-circle', count: String(topic.value.replyCount) },
-    { key: 'share', label: t('forum.topic.actions.share'), icon: 'i-lucide-share-2' }
+    ...discussion
   ]
 })
 // myScore 是我在这帖上的净分（±5 封顶），正负决定哪一头亮着
@@ -175,14 +188,21 @@ const authorView = computed<ArticleAuthorView>(() => {
   }
 })
 
+/** 按作者卡片上显示的状态说要哪一种；先改过去，失败改回（提示由全局 http 钩子负责） */
 async function handleFollowToggle() {
   if (!isAuthenticated.value) {
     navigateTo('/auth/login')
     return
   }
-  if (!authorId.value) return
-  const result = await toggleUserFollow(authorId.value)
-  setFollowed(result.followed)
+  if (!authorId.value || followBusy.value) return
+  const before = authorProfile.value?.followed ?? false
+  setFollowed(!before)
+  try {
+    const result = await setUserFollowing(authorId.value, !before)
+    setFollowed(result.followed)
+  } catch {
+    setFollowed(before)
+  }
 }
 
 function handleViewAuthor() {
@@ -208,6 +228,8 @@ function toCommentView(reply: ForumReply): ArticleCommentView {
     floorNo: reply.floorNo ?? undefined,
     accepted: reply.accepted || undefined,
     highlighted: reply.highlighted || undefined,
+    authorBanned: reply.authorBanned || undefined,
+    contentMasked: reply.contentMasked || undefined,
     childCount: reply.childCount,
     children: reply.children.map(toCommentView)
   }
@@ -372,7 +394,7 @@ async function onFollowBoard() {
     navigateTo('/auth/login')
     return
   }
-  if (board.value) await toggleBoardFollow(board.value.slug)
+  if (board.value) await setBoardFollowing(board.value.slug, !board.value.followed)
 }
 
 const typeBadge = computed(() => {
@@ -418,7 +440,7 @@ const typeBadge = computed(() => {
           :busy-keys="busyActionKeys"
           :disabled-keys="disabledActionKeys"
           :loading="pending"
-          :show-report="!isTopicAuthor"
+          :show-report="!isTopicAuthor && !topic?.contentMasked"
           i18n-namespace="forum.topic.actions"
           @action="handlePageAction"
         />
@@ -440,7 +462,7 @@ const typeBadge = computed(() => {
         <h1 class="flex flex-wrap items-center gap-2 text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">
           <span v-if="typeBadge" :class="['rounded px-2 py-0.5 text-xs font-medium', typeBadge.cls]">{{ typeBadge.label }}</span>
           <span v-if="topic.featured" class="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300">{{ t('forum.badge.featured') }}</span>
-          <span class="min-w-0">{{ topic.title }}</span>
+          <span class="min-w-0">{{ displayTitle }}</span>
         </h1>
         <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
           <span>{{ t('forum.topic.publishedAt', { time: formatMessageTime(topic.createdAt) }) }}</span>
@@ -490,11 +512,29 @@ const typeBadge = computed(() => {
       <p v-if="topic.status === 'PENDING' && isTopicAuthor" class="rounded-xl bg-orange-50 px-4 py-3 text-sm text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
         {{ t('forum.topic.pendingTip') }}
       </p>
+      <!-- 版主/管理员看得到封禁作者的原文：提醒一句，其他人看到的是屏蔽提示 -->
+      <p
+        v-if="topic.authorBanned && !topic.contentMasked"
+        data-testid="forum-topic-banned-notice"
+        class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300"
+      >
+        {{ t('common.bannedAuthor.moderatorNotice') }}
+      </p>
 
+
+      <!-- 封禁作者的帖子：正文换成屏蔽提示，别人的回复照常显示在下面 -->
+      <div
+        v-if="topic.contentMasked"
+        data-testid="forum-topic-masked"
+        class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
+      >
+        <UIcon name="i-lucide-ban" class="size-8 text-slate-400" />
+        <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('common.bannedAuthor.masked') }}</p>
+      </div>
 
       <!-- 帖子级阅读门槛未满足：正文替换为解锁引导 -->
       <div
-        v-if="!topic.accessible"
+        v-else-if="!topic.accessible"
         data-testid="forum-topic-gate"
         class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
       >
@@ -575,7 +615,7 @@ const typeBadge = computed(() => {
       />
 
       <template #sidebar>
-        <div class="hidden lg:block">
+        <div v-if="!topic?.contentMasked" class="hidden lg:block">
           <AuthorProfileCard
             :author="authorView"
             :follow-busy="followBusy"

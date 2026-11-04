@@ -4,6 +4,7 @@ import MediaAssetField from '../../../app/components/content/editor/MediaAssetFi
 import MediaAssetLibraryDialog from '../../../app/components/content/editor/MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from '../../../app/components/content/editor/MediaAssetPreview.vue'
 import type { MediaAssetSummary } from '../../../app/features/content/model/media-asset'
+import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const {
   lookupMediaAssets,
@@ -196,6 +197,65 @@ describe('MediaAssetField', () => {
     await wrapper.get('[data-testid="media-asset-remove"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toContainEqual([''])
   })
+
+  it('tells the parent which file was picked so it can prefill details', async () => {
+    const wrapper = mountField()
+    await wrapper.get('[data-testid="media-asset-library"]').trigger('click')
+    await wrapper.get('[data-testid="dialog-select"]').trigger('click')
+
+    expect(wrapper.emitted('asset-picked')).toEqual([[{ id: 'asset-2', originalFilename: 'library.mp4' }]])
+  })
+})
+
+describe('MediaAssetField and the upload settings', () => {
+  afterEach(() => {
+    useSiteSettings().settings.value = defaultPublicSettings()
+  })
+
+  async function choose(wrapper: ReturnType<typeof mountField>, file: File) {
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    await flushPromises()
+  }
+
+  it('offers only the configured extensions and states the rules', () => {
+    const wrapper = mountField({ kind: 'archive' })
+
+    expect(wrapper.get('input[type="file"]').attributes('accept')).toBe('.zip,.7z,.rar,.apk')
+    expect(wrapper.get('[data-testid="media-asset-rules"]').text()).toBe('支持 zip、7z、rar和apk，单个不超过 2 GB')
+  })
+
+  it('uploads a 7z as it is even when the browser reports a vague type (the server types it by extension)', async () => {
+    createTask.mockImplementation((file: File) => ({ id: 'task-7z', file, start: vi.fn(async () => undefined) }))
+    const wrapper = mountField({ kind: 'archive' })
+    const file = new File(['7z'], 'Game-Win64.7z', { type: 'application/x-compressed' })
+
+    await choose(wrapper, file)
+
+    expect(createTask).toHaveBeenCalledWith(file, 'ARCHIVE')
+  })
+
+  it('refuses files outside the rules and says why instead of uploading them', async () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ upload: { archive: { extensions: ['zip'], maxBytes: 1024 * 1024 } } })
+    const wrapper = mountField({ kind: 'archive' })
+
+    await choose(wrapper, new File(['MZ'], 'setup.exe', { type: 'application/x-msdownload' }))
+    expect(wrapper.get('[data-testid="media-asset-rejection"]').text()).toBe('「setup.exe」的格式不支持，这里可以上传 zip')
+
+    await choose(wrapper, new File([new Uint8Array(1024 * 1024 + 1)], 'huge.zip', { type: 'application/zip' }))
+    expect(wrapper.get('[data-testid="media-asset-rejection"]').text()).toBe('「huge.zip」超过了 1 MB 的上限')
+    expect(createTask).not.toHaveBeenCalled()
+  })
+
+  it('keeps the library but disables uploading when the site closed the category', () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ upload: { video: { extensions: [], maxBytes: 1024 * 1024 } } })
+    const wrapper = mountField({ kind: 'video' })
+
+    expect(wrapper.get('[data-testid="media-asset-upload"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="media-asset-library"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="media-asset-rules"]').text()).toBe('站点暂未开放这类文件的上传')
+  })
 })
 
 describe('MediaAssetLibraryDialog', () => {
@@ -227,22 +287,167 @@ describe('MediaAssetLibraryDialog', () => {
   })
 
   it('passes deferred preview cards so signed URLs are requested only on demand', () => {
-    catalogItems.value = [asset()]
+    catalogItems.value = [asset({ id: 'video-1', kind: 'VIDEO', mimeType: 'video/mp4' })]
     const wrapper = mount(MediaAssetLibraryDialog, {
       attachTo: document.body,
-      props: { open: true, kind: 'IMAGE' },
+      props: { open: true, kind: 'VIDEO' },
       global: {
         stubs: {
           ...stubs,
           MediaAssetPreview: {
-            props: ['asset', 'defer'],
+            props: { asset: Object, defer: Boolean },
             template: '<span data-testid="preview-defer">{{ String(defer) }}</span>'
           }
         }
       }
     })
-    expect(document.body.querySelector<HTMLElement>('[data-testid="preview-defer"]')).not.toBeNull()
+    expect(document.body.querySelector<HTMLElement>('[data-testid="preview-defer"]')?.textContent).toBe('true')
     wrapper.unmount()
+  })
+
+  it('shows images as lazily loaded thumbnails from the site media endpoint', () => {
+    catalogItems.value = [asset()]
+    const wrapper = mount(MediaAssetLibraryDialog, {
+      attachTo: document.body,
+      props: { open: true, kind: 'IMAGE' },
+      global: { stubs }
+    })
+
+    const image = document.body.querySelector<HTMLImageElement>('[data-testid="media-library-item-asset-1"] img')
+    expect(image?.getAttribute('src')).toBe('/api/content/media-assets/asset-1/content')
+    expect(image?.getAttribute('loading')).toBe('lazy')
+    expect(document.body.querySelector('[data-testid="media-library-item-asset-1"]')?.textContent).toContain('1200 × 800')
+    wrapper.unmount()
+  })
+
+  it('confirms a single pick on double click', async () => {
+    catalogItems.value = [asset(), asset({ id: 'asset-2' })]
+    const wrapper = mount(MediaAssetLibraryDialog, {
+      attachTo: document.body,
+      props: { open: true, kind: 'IMAGE' },
+      global: { stubs }
+    })
+
+    document.body.querySelector('[data-testid="media-library-item-asset-2"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('select')).toEqual([[expect.objectContaining({ id: 'asset-2' })]])
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    wrapper.unmount()
+  })
+})
+
+describe('MediaAssetLibraryDialog multiple selection', () => {
+  function mountMultiple(props: Record<string, unknown> = {}) {
+    catalogItems.value = ['a', 'b', 'c', 'd'].map(id => asset({ id, originalFilename: `${id}.png` }))
+    return mount(MediaAssetLibraryDialog, {
+      attachTo: document.body,
+      props: { open: true, kind: 'IMAGE', multiple: true, purpose: 'insert', ...props },
+      global: { stubs }
+    })
+  }
+
+  function option(id: string): HTMLElement {
+    return document.body.querySelector<HTMLElement>(`[data-testid="media-library-item-${id}"]`)!
+  }
+
+  function text(testId: string): string {
+    return document.body.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? ''
+  }
+
+  it('queues picks in click order, numbers them and hands them over in that order', async () => {
+    const wrapper = mountMultiple()
+    expect(document.body.querySelector('[role="listbox"]')?.getAttribute('aria-multiselectable')).toBe('true')
+    expect(text('media-library-confirm')).toBe('插入')
+
+    option('c').click()
+    option('a').click()
+    option('d').click()
+    await flushPromises()
+    expect(option('c').getAttribute('aria-selected')).toBe('true')
+    expect(option('c').textContent).toContain('1')
+    expect(option('a').textContent).toContain('2')
+    expect(text('media-library-picked')).toBe('已选 3 项')
+    expect(text('media-library-confirm')).toBe('插入（3）')
+
+    // 取消中间一张，后面的顺延
+    option('a').click()
+    await flushPromises()
+    expect(option('a').getAttribute('aria-selected')).toBe('false')
+    expect(option('d').textContent).toContain('2')
+
+    document.body.querySelector<HTMLElement>('[data-testid="media-library-confirm"]')!.click()
+    await flushPromises()
+    expect(wrapper.emitted('select-many')?.[0]?.[0]).toEqual([
+      expect.objectContaining({ id: 'c' }),
+      expect.objectContaining({ id: 'd' })
+    ])
+    expect(wrapper.emitted('select')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('stops at the limit, says so, and lets a pick be swapped after deselecting one', async () => {
+    const wrapper = mountMultiple({ purpose: 'add', max: 2 })
+
+    option('a').click()
+    option('b').click()
+    option('c').click()
+    await flushPromises()
+    expect(option('c').getAttribute('aria-selected')).toBe('false')
+    expect(option('c').getAttribute('aria-disabled')).toBe('true')
+    expect(text('media-library-picked')).toBe('已选 2 / 2 项')
+    expect(text('media-library-full')).toContain('已选满')
+    expect(text('media-library-confirm')).toBe('添加（2）')
+
+    option('a').click()
+    option('c').click()
+    await flushPromises()
+    expect(option('c').getAttribute('aria-selected')).toBe('true')
+    expect(document.body.querySelector('[data-testid="media-library-full"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('marks assets already in use and never selects them', async () => {
+    const wrapper = mountMultiple({ purpose: 'add', usedIds: ['b'] })
+
+    expect(option('b').textContent).toContain('已添加')
+    expect(option('b').getAttribute('aria-disabled')).toBe('true')
+    option('b').click()
+    await flushPromises()
+    expect(option('b').getAttribute('aria-selected')).toBe('false')
+    expect(document.body.querySelector<HTMLButtonElement>('[data-testid="media-library-confirm"]')?.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('clears the queue and starts empty every time it opens', async () => {
+    const wrapper = mountMultiple()
+
+    option('a').click()
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="media-library-clear"]')!.click()
+    await flushPromises()
+    expect(text('media-library-picked')).toBe('已选 0 项')
+
+    option('b').click()
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+    expect(option('b').getAttribute('aria-selected')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('returns focus to the control that opened it', async () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const wrapper = mountMultiple({ open: false })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('role')).toBe('dialog')
+
+    await wrapper.setProps({ open: false })
+    expect(document.activeElement).toBe(opener)
+    wrapper.unmount()
+    opener.remove()
   })
 })
 
@@ -256,5 +461,17 @@ describe('MediaAssetPreview', () => {
     expect(wrapper.text()).toContain('image/png')
     expect(wrapper.text()).toContain('1:01')
     expect(wrapper.text()).toContain('1200 x 800')
+  })
+
+  it('shows files without a picture as one compact row instead of an empty preview frame', () => {
+    const wrapper = mount(MediaAssetPreview, {
+      props: { asset: asset({ kind: 'ARCHIVE', originalFilename: 'Game-Win64.zip', mimeType: 'application/zip', byteSize: 3 * 1024 * 1024, width: null, height: null, previewable: false }) },
+      global: { stubs }
+    })
+
+    expect(wrapper.find('.aspect-video').exists()).toBe(false)
+    expect(wrapper.find('[data-icon="i-lucide-file-archive"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Game-Win64.zip')
+    expect(wrapper.text()).toContain('压缩包 · 3 MB')
   })
 })

@@ -21,16 +21,23 @@ describe('pages i18n namespace', () => {
     expect(zhCN.pages.market.title).toBe('周边商城')
   })
 
-  it('zh-CN provides extra tabs for community and market', () => {
+  it('zh-CN provides extra tabs for community', () => {
     expect(zhCN.pages.community.tabs.follow).toBe('我的关注')
-    expect(zhCN.pages.market.tabs.new).toBe('上新')
-    expect(zhCN.pages.market.tabs.sale).toBe('促销')
+  })
+
+  // 商城的 tabs.new / tabs.sale 曾是占位页 ChannelTabs 的装饰文案，没有任何筛选逻辑。
+  // 店面落地后换成了真的按分类筛选，那两个 key 随占位页一起删了。
+  it('zh-CN describes the storefront card in buyer terms', () => {
+    expect(zhCN.pages.market.filters.all).toBe('全部')
+    expect(zhCN.pages.market.card.soldOut).toBe('已售罄')
+    expect(zhCN.pages.market.card.from).toBe('起')
   })
 
   it('en-US mirrors the same key shape', () => {
     expect(enUS.pages.common.tabs.hot).toBeTypeOf('string')
     expect(enUS.pages.video.title).toBeTypeOf('string')
     expect(enUS.pages.community.tabs.follow).toBeTypeOf('string')
-    expect(enUS.pages.market.tabs.sale).toBeTypeOf('string')
+    expect(enUS.pages.market.card.soldOut).toBeTypeOf('string')
+    expect(enUS.pages.market.detail.skus).toBeTypeOf('string')
   })
 })

@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useI18n, useRoute, useRuntimeConfig, navigateTo, useSeoMeta } from '#imports'
+import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
+import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
+import { publishSessionChange } from '../../../services/auth/session-events'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { safeInternalRoute } from '../../../composables/ui/useSafeUrl'
+
+const route = useRoute()
+const config = useRuntimeConfig()
+const session = useAuthSession()
+const { t } = useI18n()
+const failed = ref(false)
+useSeoMeta({ robots: 'noindex,nofollow', referrer: 'no-referrer' })
+onMounted(async () => {
+  const ticket = typeof route.query.ticket === 'string' ? route.query.ticket : ''
+  const returnTo = typeof route.query.returnTo === 'string' ? safeInternalRoute(route.query.returnTo) : '/'
+  // Remove the one-use ticket from browser history before initiating the exchange.
+  window.history.replaceState(window.history.state, '', '/auth/qq/complete')
+  try {
+    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/auth/qq/complete',
+      buildOptions({ apiBase: config.public.apiBase as string, method: 'POST', body: { ticket } })), t('feedback.loginExpired')))
+    await session.synchronizeSession()
+    publishSessionChange()
+    await navigateTo(returnTo || '/', { replace: true })
+  } catch { failed.value = true }
+})
+</script>
+
+<template>
+  <div class="mx-auto max-w-md p-6" role="status">
+    <p>{{ failed ? t('feedback.loginExpired') : t('common.loading') }}</p>
+    <NuxtLink v-if="failed" to="/auth/login">{{ t('auth.login.submit') }}</NuxtLink>
+  </div>
+</template>

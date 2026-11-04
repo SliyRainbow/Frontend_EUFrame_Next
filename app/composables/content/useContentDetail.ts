@@ -1,6 +1,39 @@
 import { computed, isRef, ref, watch, type Ref } from 'vue'
 
 /**
+ * 请求迟迟不返回时抛出，让详情页从骨架屏切到错误态而不是无限转圈。
+ * 带 messageKey 是为了让页面/toast 侧的 resolveErrorMessage 能翻成用户文案，
+ * 而不是把这里的英文技术描述显示出去。
+ */
+export class ContentDetailTimeoutError extends Error {
+  readonly messageKey = 'detailError.timeout'
+  constructor() {
+    super('content detail request timed out')
+    this.name = 'ContentDetailTimeoutError'
+  }
+}
+
+/** 详情与延迟分区的默认超时。 */
+export const CONTENT_DETAIL_TIMEOUT_MS = 15_000
+
+function withTimeout<R>(promise: Promise<R>, ms: number): Promise<R> {
+  if (!ms || ms <= 0) return promise
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new ContentDetailTimeoutError()), ms)
+  })
+  // 这对 handler 挂在原 promise 上（不在返回的链上）身兼两职：
+  //   1. 谁先到都清掉计时器，否则挂起的 timer 会让进程/测试迟迟不退出；
+  //   2. 超时胜出后原请求仍在跑，它若随后 reject 就没人接——这里吞掉，
+  //      避免 unhandled rejection。
+  // 不用 .finally() 串在返回链上，是为了少两个微任务跳数：调用方的时序不因
+  // 加了超时而改变。
+  const clear = () => { if (timer) clearTimeout(timer) }
+  promise.then(clear, clear)
+  return Promise.race([promise, timeout])
+}
+
+/**
  * 详情的延迟加载分区（评论、推荐等首屏之后再取的数据）。
  * apply 用方法签名声明是为了让各域以具体分区类型实现时保持可赋值（方法双变）。
  */
@@ -21,6 +54,8 @@ export interface UseContentDetailOptions<T, O extends object> {
   mapLoadedDetail?: (loaded: T) => T
   /** 延迟加载分区注册表；loadDeferred 并行拉取，各自有独立 pending 与失败告警。 */
   deferredSections?: Record<string, ContentDetailDeferredSection<T, unknown, O>>
+  /** 单次请求的超时上限，0 或负数表示不限时。缺省 CONTENT_DETAIL_TIMEOUT_MS。 */
+  timeoutMs?: number
 }
 
 /**
@@ -36,6 +71,7 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
   const loaded = ref(Boolean(initialDetail.value))
   const deferredPending: Record<string, Ref<boolean>> = {}
   for (const key of Object.keys(options.deferredSections ?? {})) deferredPending[key] = ref(false)
+  const timeoutMs = options.timeoutMs ?? CONTENT_DETAIL_TIMEOUT_MS
   let requestGeneration = 0
   let deferredGeneration = -1
   let activeRequest: Promise<void> | null = null
@@ -59,7 +95,7 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     // eslint-disable-next-line prefer-const -- the promise compares itself in finally
     request = (async () => {
       try {
-        const result = await options.fetcher(requestedId, options.requestOptions)
+        const result = await withTimeout(options.fetcher(requestedId, options.requestOptions), timeoutMs)
         if (generation !== requestGeneration || requestedId !== currentId.value) return
         detail.value = options.mapLoadedDetail ? options.mapLoadedDetail(result) : result
         loaded.value = true
@@ -86,7 +122,7 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
 
     const tasks = Object.entries(options.deferredSections ?? {}).map(([key, section]) => {
       deferredPending[key]!.value = true
-      return section.fetcher(requestedId, options.requestOptions)
+      return withTimeout(section.fetcher(requestedId, options.requestOptions), timeoutMs)
         .then((result) => {
           if (generation === requestGeneration && requestedId === currentId.value) {
             detail.value = section.apply(detail.value, result)

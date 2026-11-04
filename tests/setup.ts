@@ -18,10 +18,12 @@ const defaultFetchMock = vi.fn(async () => {
 
 // Component tests exercise placeholder and NuxtLink anchors. Prevent happy-dom from starting
 // a real document navigation after the assertion has completed and its frame is being torn down.
-document.addEventListener('click', (event) => {
-  const target = event.target
-  if (target instanceof Element && target.closest('a[href]')) event.preventDefault()
-}, true)
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (event) => {
+    const target = event.target
+    if (target instanceof Element && target.closest('a[href]')) event.preventDefault()
+  }, true)
+}
 
 beforeEach(() => {
   setActivePinia(createPinia())

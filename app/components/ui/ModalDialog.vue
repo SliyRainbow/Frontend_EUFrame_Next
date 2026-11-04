@@ -1,0 +1,188 @@
+<script setup lang="ts">
+/**
+ * 站内通用弹层：管理后台、商户后台与商城（确认订单等）共用。
+ *
+ * 不用 md-dialog：它内部的原生 <dialog> 在本站的 AppShell（h-screen overflow-hidden +
+ * 内层 overflow-auto）里定位不可靠，会贴到视口左上角并把顶部内容切掉。
+ * 这里自绘遮罩与卡片，只保证几件事——固定定位铺满视口、居中、内容过高时卡片内部滚动、
+ * 开合有过渡、打开时焦点进卡片（Esc 立刻能关）、关上后焦点回到打开它的那个控件；
+ * 卡片里的控件仍然全部使用 Material Web 组件。
+ */
+import { nextTick, ref, watch } from 'vue'
+
+// 根节点是 Teleport，透传属性无处可落（Vue 会直接丢掉并告警），
+// 所以显式关掉继承、手动绑到卡片元素上——调用方给的 data-testid 才能真正出现在 DOM 里。
+defineOptions({ inheritAttrs: false })
+
+const props = withDefaults(defineProps<{
+  open: boolean
+  title: string
+  icon?: string
+  /** 卡片最大宽度，默认 28rem；表单较宽时可调。 */
+  maxWidth?: string
+}>(), {
+  icon: '',
+  maxWidth: '28rem'
+})
+
+const emit = defineEmits<{ close: [] }>()
+
+/** 与下方样式里的时长一致：卡片的位移比遮罩的淡入长，Vue 只看根节点会提前收尾，所以显式给。 */
+const TRANSITION_MS = { enter: 320, leave: 160 }
+
+const card = ref<HTMLElement | null>(null)
+let returnFocusTo: HTMLElement | null = null
+
+watch(() => props.open, async (open) => {
+  if (typeof document === 'undefined') return
+  if (open) {
+    const active = document.activeElement
+    returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
+    await nextTick()
+    // 卡片里已有控件抢到焦点（自动聚焦的输入框之类）就不去打扰
+    if (card.value && !card.value.contains(document.activeElement)) card.value.focus({ preventScroll: true })
+    return
+  }
+  const target = returnFocusTo
+  returnFocusTo = null
+  // 只在焦点「丢了」时送回去（还留在要关掉的卡片里，或掉到了 body 上）；
+  // 调用方自己把焦点安排到了别处（如看图器还给缩略图）就不去抢
+  const active = document.activeElement
+  const lost = !active || active === document.body || (card.value?.contains(active) ?? false)
+  if (target?.isConnected && lost) target.focus({ preventScroll: true })
+}, { immediate: true })
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="modal-dialog" appear :duration="TRANSITION_MS">
+      <div
+        v-if="open"
+        class="modal-dialog__scrim"
+        @click.self="emit('close')"
+        @keydown.esc="emit('close')"
+      >
+        <div
+          ref="card"
+          v-bind="$attrs"
+          class="modal-dialog"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+          tabindex="-1"
+          :style="{ maxWidth }"
+        >
+          <header class="modal-dialog__header">
+            <UIcon v-if="icon" :name="icon" class="size-6 text-[var(--md-sys-color-primary)]" />
+            <h2 class="modal-dialog__title">{{ title }}</h2>
+          </header>
+
+          <div class="modal-dialog__body">
+            <slot />
+          </div>
+
+          <footer class="modal-dialog__actions">
+            <slot name="actions" />
+          </footer>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.modal-dialog__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 45%, transparent);
+}
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* 内容再高也不越出视口，超出部分在卡片内滚动——这是原先顶部被切掉的根因 */
+  max-height: min(90vh, 48rem);
+  border-radius: var(--md-sys-shape-extra-large, 1.75rem);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+}
+/* 焦点是程序移进来的（为了 Esc 与读屏），卡片本身不是可操作的控件，不画焦点框 */
+.modal-dialog:focus {
+  outline: none;
+}
+.modal-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1.5rem 0.5rem;
+}
+.modal-dialog__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.modal-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 1.5rem 1rem;
+}
+.modal-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem 1.5rem 1.25rem;
+}
+
+/*
+ * 开合过渡（MD3）：打开时遮罩淡入、卡片从略小略低处浮上来（emphasized decelerate，先快后稳）；
+ * 关闭更短更利落（emphasized accelerate）。时长与脚本里的 TRANSITION_MS 保持一致。
+ */
+.modal-dialog-enter-active {
+  transition: opacity 200ms var(--md-motion-emphasized-decelerate);
+}
+.modal-dialog-leave-active {
+  transition: opacity 160ms var(--md-motion-emphasized-accelerate);
+}
+.modal-dialog-enter-active .modal-dialog {
+  transition:
+    transform 320ms var(--md-motion-emphasized-decelerate),
+    opacity 200ms var(--md-motion-emphasized-decelerate);
+}
+.modal-dialog-leave-active .modal-dialog {
+  transition:
+    transform 160ms var(--md-motion-emphasized-accelerate),
+    opacity 160ms var(--md-motion-emphasized-accelerate);
+}
+.modal-dialog-enter-from,
+.modal-dialog-leave-to {
+  opacity: 0;
+}
+.modal-dialog-enter-from .modal-dialog {
+  opacity: 0;
+  transform: translateY(24px) scale(0.96);
+}
+.modal-dialog-leave-to .modal-dialog {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动态效果：只留很短的淡入淡出，不做位移与缩放 */
+  .modal-dialog-enter-active,
+  .modal-dialog-leave-active,
+  .modal-dialog-enter-active .modal-dialog,
+  .modal-dialog-leave-active .modal-dialog {
+    transition: opacity 120ms linear;
+  }
+  .modal-dialog-enter-from .modal-dialog,
+  .modal-dialog-leave-to .modal-dialog {
+    transform: none;
+  }
+}
+</style>

@@ -16,11 +16,13 @@ import {
 const EMPTY_OVERVIEW: SearchOverview = {
   videos: [],
   musics: [],
+  literatures: [],
   galleries: [],
   topics: [],
   users: [],
   videoCount: 0,
   musicCount: 0,
+  literatureCount: 0,
   galleryCount: 0,
   topicCount: 0,
   userCount: 0
@@ -209,11 +211,12 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   }
 }
 
-export type SearchTabKey = 'all' | 'video' | 'music' | 'gallery' | 'topic' | 'user'
+export type SearchTabKey = 'all' | 'video' | 'music' | 'literature' | 'gallery' | 'topic' | 'user'
 
 export const SEARCH_TAB_TYPE_MAP: Record<Exclude<SearchTabKey, 'all'>, SearchResultType> = {
   video: 'VIDEO',
   music: 'MUSIC',
+  literature: 'LITERATURE',
   gallery: 'GALLERY',
   topic: 'TOPIC',
   user: 'USER'

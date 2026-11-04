@@ -4,7 +4,8 @@
  *
  * 由 [AccountHero](./AccountHero.vue)（顶部 hero + 上传/裁剪交互）、
  * [AccountStatsCard](./AccountStatsCard.vue)、[AccountWalletCard](./AccountWalletCard.vue)、
- * [AccountMenu](./AccountMenu.vue) 组合而成；
+ * [AccountMenu](./AccountMenu.vue) 组合而成；并成一项的几页（浏览与推荐、账号设置）在主区顶上
+ * 由 [AccountSectionTabs](./AccountSectionTabs.vue) 切换；
  * profile 加载副作用下沉到 [useCurrentUserProfile](../../composables/user/useCurrentUserProfile.ts)
  * 的 autoLoad 选项里，本组件不再写 onMounted/watch。
  */
@@ -12,9 +13,15 @@ import { computed } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import AccountHero from './AccountHero.vue'
 import AccountMenu from './AccountMenu.vue'
+import AccountSectionTabs from './AccountSectionTabs.vue'
 import AccountStatsCard from './AccountStatsCard.vue'
 import AccountWalletCard from './AccountWalletCard.vue'
-import { accountTabLabelKey, resolveAccountTab, type AccountMenuItem } from '../../config/account-navigation'
+import {
+  accountRouteSegment,
+  isOnAccountMenuItem,
+  resolveAccountMenuItem,
+  type AccountMenuItem
+} from '../../config/account-navigation'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 
 const { t } = useI18n()
@@ -22,7 +29,8 @@ const route = useRoute()
 const router = useRouter()
 const { profile } = useCurrentUserProfile({ autoLoad: true })
 
-const activeKey = computed(() => resolveAccountTab(route.path))
+const activeItem = computed(() => resolveAccountMenuItem(route.path))
+const activeSegment = computed(() => accountRouteSegment(route.path))
 
 /** 移动端 hub 路由判定：路径正好是 /account（结尾可带 /） */
 const isAccountHub = computed(() => {
@@ -33,10 +41,8 @@ const isAccountHub = computed(() => {
 /** 进入子页向左滑入，回 hub 向右滑入 */
 const transitionName = computed(() => isAccountHub.value ? 'page-slide-back' : 'page-slide-forward')
 
-const activeMenuLabelKey = computed(() => accountTabLabelKey(activeKey.value))
-
 function navigate(item: AccountMenuItem) {
-  if (router.currentRoute.value.path === item.to) return
+  if (isOnAccountMenuItem(item, router.currentRoute.value.path)) return
   void router.push(item.to)
 }
 
@@ -66,7 +72,7 @@ function backToHub() {
       >
         <AccountStatsCard :profile="profile" />
         <AccountWalletCard :profile="profile" @open="openWallet" />
-        <AccountMenu :active="activeKey" @navigate="navigate" />
+        <AccountMenu :active="activeItem.key" @navigate="navigate" />
       </aside>
 
       <main
@@ -85,9 +91,16 @@ function backToHub() {
             <span>{{ t('account.title') }}</span>
           </button>
           <h2 class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {{ t(activeMenuLabelKey) }}
+            {{ t(activeItem.labelKey) }}
           </h2>
         </div>
+
+        <AccountSectionTabs
+          v-if="activeItem.pages"
+          :pages="activeItem.pages"
+          :active="activeSegment"
+          :label="t(activeItem.labelKey)"
+        />
 
         <Transition :name="transitionName" mode="out-in">
           <div :key="route.path">

@@ -1,24 +1,27 @@
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
-import { createEmptyVideoDetail, createVideoDetailPrototype } from '../../app/features/content/model/video-detail'
+import { createEmptyVideoDetail } from '../../app/features/content/model/video-detail'
+import { createVideoDetailFixture } from '../fixtures/video-detail'
 import { ApiError } from '../../app/services/http'
+import { ApiBusinessCode } from '../../app/services/api-business-code'
+import { defaultUploadRules } from '../../app/utils/upload-policy'
 
 const authState = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null) }
 const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
-const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }), refresh: vi.fn(async () => {}) }
+const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }), refresh: vi.fn(async () => {}) }
 const interactionMocks = {
   fetchCommentsPage: vi.fn(), fetchActionStatus: vi.fn(async () => ({ liked: false, collected: false })), postComment: vi.fn(),
-  toggleAuthorFollow: vi.fn(), toggleCommentLike: vi.fn(), toggleCollect: vi.fn(), toggleLike: vi.fn()
+  setAuthorFollowing: vi.fn(), toggleCommentLike: vi.fn(), toggleCollect: vi.fn(), toggleLike: vi.fn()
 }
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
 vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
-vi.mock('../../app/features/identity/api/follow-user', () => ({
-  toggleUserFollow: interactionMocks.toggleAuthorFollow
+vi.mock('../../app/services/user/follow', () => ({
+  setFollowing: interactionMocks.setAuthorFollowing
 }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
   fetchArticleComments: interactionMocks.fetchCommentsPage,
@@ -30,7 +33,7 @@ vi.mock('../../app/features/content/api/article-actions', () => ({
 }))
 
 const detailState = {
-  detail: ref(createVideoDetailPrototype('prototype')),
+  detail: ref(createVideoDetailFixture('prototype')),
   pending: ref(false),
   error: ref<unknown>(null),
   loaded: ref(false),
@@ -86,7 +89,7 @@ describe('VideoDetailPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     setMockRoute({ params: { id: 'prototype' } })
-    detailState.detail.value = createVideoDetailPrototype('prototype')
+    detailState.detail.value = createVideoDetailFixture('prototype')
     detailState.pending.value = false
     detailState.error.value = null
     detailState.loaded.value = false
@@ -111,7 +114,7 @@ describe('VideoDetailPage', () => {
     goToAuthPage.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
-    siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true } }
+    siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }
     siteSettings.refresh.mockClear()
     interactionMocks.postComment.mockReset()
     interactionMocks.fetchActionStatus.mockClear()
@@ -148,27 +151,26 @@ describe('VideoDetailPage', () => {
     expect(wrapper.get('[data-testid="article-action-rail"] button').classes()).toContain('lg:size-14')
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="artplayer-container"]').classes()).toContain('aspect-video')
-    expect(wrapper.get('[data-testid="video-player-poster"]').attributes('src')).toContain('/prototype/video-detail/')
+    expect(wrapper.get('[data-testid="video-player-poster"]').attributes('src')).toContain('/test-fixtures/video-detail/')
     expect(wrapper.get('[data-testid="author-compact-bar"]').classes()).toContain('lg:hidden')
-    expect(wrapper.get('[data-testid="video-episode-scroller"]').classes()).toEqual(
-      expect.arrayContaining(['overflow-hidden', 'lg:hidden'])
-    )
-    expect(wrapper.get('[data-testid="video-episode-scroller-track"]').classes()).toContain('overflow-x-auto')
+    expect(wrapper.get('[data-testid="mobile-episode-list"]').classes()).toContain('lg:hidden')
+    expect(wrapper.find('[data-testid="mobile-episode-list"] [data-testid="video-episode-view-toggle"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="desktop-author-profile"]').classes()).toEqual(expect.arrayContaining(['hidden', 'lg:block']))
     expect(wrapper.get('[data-testid="desktop-episode-list"]').classes()).toEqual(expect.arrayContaining(['hidden', 'lg:block']))
     expect(wrapper.get('[data-testid="danmaku-input-bar"]').text()).toContain('发射')
     expect(wrapper.get('[data-testid="author-profile-card"]').text()).toContain('Exist')
-    expect(wrapper.get('[data-testid="author-cover-image"]').attributes('src')).toContain('/prototype/video-detail/')
-    expect(wrapper.get('[data-testid="author-avatar-image"]').attributes('src')).toContain('/prototype/video-detail/')
+    expect(wrapper.get('[data-testid="author-cover-image"]').attributes('src')).toContain('/test-fixtures/video-detail/')
+    expect(wrapper.get('[data-testid="author-avatar-image"]').attributes('src')).toContain('/test-fixtures/video-detail/')
     expect(wrapper.get('[data-testid="video-episode-list"]').text()).toContain('头的画法')
-    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="content-recommendation-list"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="content-recommendation-list"]').text()).toContain('更多内容')
-    expect(wrapper.findAll('[data-testid="recommendation-cover-image"]')).toHaveLength(10)
+    // fixture 有 5 条推荐、每条都带封面；移动端推荐位下线后只剩桌面一处，因此是 5 张而非 10 张。
+    expect(wrapper.findAll('[data-testid="recommendation-cover-image"]')).toHaveLength(5)
     expect(wrapper.get('[data-testid="comment-panel"]').text()).toContain('评论')
   })
 
   it('renders title from backend payload supplied through useVideoDetail', async () => {
-    const backendDetail = createVideoDetailPrototype('backend')
+    const backendDetail = createVideoDetailFixture('backend')
     backendDetail.title = '后端真实视频：编排日常'
     detailState.detail.value = backendDetail
 
@@ -200,7 +202,7 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="author-compact-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="author-profile-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="video-episode-scroller"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="recommendation-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
@@ -210,7 +212,7 @@ describe('VideoDetailPage', () => {
   })
 
   it('hides empty side blocks when the backend payload omits episodes/recommendations/promotion', async () => {
-    const lean = createVideoDetailPrototype('lean')
+    const lean = createVideoDetailFixture('lean')
     lean.episodes = []
     lean.recommendations = []
     lean.promotionImageUrl = ''
@@ -222,20 +224,39 @@ describe('VideoDetailPage', () => {
     await Promise.resolve()
 
     expect(wrapper.find('[data-testid="video-detail-title"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="video-episode-scroller"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="content-recommendation-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
   })
 
+  it('switches the source, poster and subtitles together when another episode is picked', async () => {
+    const value = createVideoDetailFixture('prototype')
+    value.episodes = [
+      { id: 'ep-1', title: '第一集', duration: '01:00', active: true, sourceUrl: '/ep1.mp4', posterUrl: '/ep1.jpg', subtitles: [] },
+      { id: 'ep-2', title: '第二集', duration: '01:00', active: false, sourceUrl: '/ep2.mp4', posterUrl: '/ep2.jpg', subtitles: [{ url: '/ep2.srt', type: 'srt', label: '中文' }] }
+    ]
+    detailState.detail.value = value
+    detailState.loaded.value = true
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    await wrapper.get('[data-testid="desktop-episode-list"]').findAll('[data-testid="video-episode-item"]')[1]!.trigger('click')
+    expect(wrapper.getComponent(VideoPlayerPanelStub).props('player')).toMatchObject({
+      sourceUrl: '/ep2.mp4', posterUrl: '/ep2.jpg', subtitles: [{ url: '/ep2.srt', type: 'srt', label: '中文' }]
+    })
+  })
+
   it('blocks comment submission when the public comment policy is closed', async () => {
-    const value = createVideoDetailPrototype('prototype')
+    const value = createVideoDetailFixture('prototype')
     value.comments = []
     detailState.detail.value = value
     detailState.loaded.value = true
     authState.isAuthenticated.value = true
     authState.authToken.value = 'jwt'
-    siteSettings.settings.value = { content: { allowComments: false, allowDanmaku: true }, registration: { allowRegistration: true } }
+    siteSettings.settings.value = { content: { allowComments: false, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }
 
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     const wrapper = mount(VideoDetailPage, { global })
@@ -249,13 +270,16 @@ describe('VideoDetailPage', () => {
   })
 
   it('reports a server-side comment closure and refreshes public settings', async () => {
-    const value = createVideoDetailPrototype('prototype')
+    const value = createVideoDetailFixture('prototype')
     value.comments = []
     detailState.detail.value = value
     detailState.loaded.value = true
     authState.isAuthenticated.value = true
     authState.authToken.value = 'jwt'
-    interactionMocks.postComment.mockRejectedValueOnce(new ApiError(500, '评论功能当前已关闭'))
+    // 按业务码识别，不依赖后端文案措辞或当前语言
+    interactionMocks.postComment.mockRejectedValueOnce(
+      new ApiError(ApiBusinessCode.COMMENTS_CLOSED, '评论功能当前已关闭')
+    )
 
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     const wrapper = mount(VideoDetailPage, { global })
@@ -270,7 +294,7 @@ describe('VideoDetailPage', () => {
     expect(siteSettings.refresh).toHaveBeenCalled()
   })
 
-  it('shows an error block with retry button when load() rejects', async () => {
+  it('holds the skeleton instead of swapping in an error block when load() rejects', async () => {
     detailState.detail.value = createEmptyVideoDetail('99')
     detailState.error.value = new Error('网络断开')
 
@@ -278,11 +302,10 @@ describe('VideoDetailPage', () => {
     const wrapper = mount(VideoDetailPage, { global })
     await Promise.resolve()
 
-    const errorBox = wrapper.get('[data-testid="video-detail-error"]')
-    expect(errorBox.text()).toContain('网络断开')
-
-    detailState.load.mockClear()
-    await wrapper.get('[data-testid="video-detail-retry"]').trigger('click')
-    expect(detailState.load).toHaveBeenCalled()
+    // 取不到数据就停在骨架屏，异常只靠 toast 告知：五类详情页失败时的结构因此完全一致。
+    expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="video-detail-error"]').exists()).toBe(false)
+    // 传输层的原始文案任何情况下都不该出现在界面上。
+    expect(wrapper.text()).not.toContain('网络断开')
   })
 })

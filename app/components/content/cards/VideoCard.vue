@@ -1,7 +1,24 @@
 <script setup lang="ts">
+/**
+ * 视频卡，也是内容卡片家族的**基准**。游戏、文学、图集、音乐的卡片都对齐这里：
+ *
+ * - 表面：底色取上下文令牌 --ef-content-card-surface（main.css），不写死某个色彩角色——
+ *   卡片必须和它所在的背景有色差：放在页面上比页面高一档，放进已抬高的面板里再往上抬。
+ *   主题圆角、overflow-hidden；不加边框，不加阴影，边界只靠色差。
+ * - 交互：悬停只做两件事——标题变蓝、封面图放大到 1.02 倍。卡片本身不上浮、
+ *   不加深阴影、不换边框色，也不在悬停时额外冒出角标；键盘聚焦给 focus-visible 描边。
+ * - 无封面：ContentCoverPlaceholder（中性底 + 分区图标）。
+ * - 信息区：两行标题（text-sm font-semibold）；底部是一条带上边线的信息行，
+ *   依次为头像 size-5、作者、日期，右侧放统计数据。
+ *
+ * 分区之间只在"媒介区"和"一行分区专属信息"上有差别：视频 16:9、游戏 16:9 + 标签、
+ * 文学 3:4 横版书卡 + 字数/时长、音乐方形、图集按原图比例。
+ * 悬停抬升、阴影与写死的底色由 tests/unit/content-card-contract.test.ts 拦截。
+ */
 import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { VideoCardData } from '../../../types/content'
+import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 const props = withDefaults(defineProps<{ data: VideoCardData; rank?: number }>(), { rank: 0 })
 const coverFailed = ref(false)
@@ -27,11 +44,11 @@ watch(() => props.data.avatarUrl, () => {
     data-testid="video-card"
     :to="detailHref"
     :aria-label="data.title"
-    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
   >
     <div
       data-testid="video-card-thumb"
-      class="relative aspect-video w-full overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-800"
+      class="relative aspect-video w-full overflow-hidden rounded-md bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
     >
       <img
         v-if="hasCover"
@@ -42,24 +59,20 @@ watch(() => props.data.avatarUrl, () => {
         loading="lazy"
         @error="coverFailed = true"
       >
-      <div
-        v-else
-        data-testid="video-card-empty-cover"
-        class="absolute inset-0 grid place-items-center text-slate-400 dark:text-slate-500"
-      >
-        <UIcon name="i-lucide-film" class="size-8" />
-      </div>
+      <ContentCoverPlaceholder v-else kind="video" :title="data.title" />
       <span
         v-if="rank"
         data-testid="video-card-rank"
         class="absolute left-2 top-2 rounded-[20px] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 text-xs font-black tabular-nums text-[var(--md-sys-color-on-surface)] backdrop-blur"
       >{{ String(rank).padStart(2, '0') }}</span>
+      <!-- 时长未知就不画角标：空串的黑色小药丸、或者假的 00:00，都比没有更糟 -->
       <span
+        v-if="data.duration"
         data-testid="video-card-duration"
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-white tabular-nums"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3">
+    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-2">
       <h3
         data-testid="video-card-title"
         class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"

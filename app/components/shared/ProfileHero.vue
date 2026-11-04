@@ -11,11 +11,16 @@
  *   - avatar-overlay：头像 hover 蒙层（换头像 hover 效果等）
  *   - aside-actions ：名片操作按钮（"关注/私信"、"用户中心"等）
  *   - @avatar-click ：头像被点击
+ *
+ * 资料里带着装扮时，头像外圈画头像框、昵称旁挂头衔（主题不在这里，它对整站生效）。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from './LevelBadge.vue'
+import AvatarFrameOverlay from '../decoration/AvatarFrameOverlay.vue'
+import UserTitleBadge from '../decoration/UserTitleBadge.vue'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import type { Appearance } from '../../features/decoration/model/decoration'
 
 interface ProfileLike {
   id: number | string
@@ -26,6 +31,7 @@ interface ProfileLike {
   ipLocation?: string | null
   createdAt?: string
   level?: number
+  decorations?: Pick<Appearance, 'avatarFrame' | 'title'> | null
 }
 
 const props = withDefaults(defineProps<{
@@ -51,6 +57,8 @@ const { t } = useI18n()
 
 const joinedDate = computed(() => props.profile.createdAt?.slice(0, 10) ?? '')
 const avatarUrl = computed(() => safeImageUrl(props.profile.avatar))
+const avatarFrame = computed(() => props.profile.decorations?.avatarFrame ?? null)
+const title = computed(() => props.profile.decorations?.title ?? null)
 
 function onAvatarClick() {
   if (props.avatarDisabled) return
@@ -87,29 +95,32 @@ function onAvatarClick() {
     <!-- 资料区（移动端下沉居中，桌面端优雅左右展开） -->
     <section class="relative px-4 pb-5 sm:px-6 sm:pb-6">
       <div class="flex flex-col items-center text-center sm:flex-row sm:items-end sm:text-left gap-3.5 sm:gap-5">
-        <!-- 头像主体 -->
-        <component
-          :is="avatarClickable ? 'button' : 'div'"
-          :type="avatarClickable ? 'button' : undefined"
-          :disabled="avatarClickable && avatarDisabled ? true : undefined"
-          :aria-label="avatarClickable ? t('common.uploader.pickAvatar') : undefined"
-          :class="[
-            'group relative -mt-12 sm:-mt-16 size-24 sm:size-32 shrink-0 overflow-hidden rounded-full ring-4 ring-white shadow-lg bg-[var(--md-sys-color-primary-container)] dark:ring-slate-900',
-            avatarClickable ? 'transition hover:ring-blue-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60' : ''
-          ]"
-          @click="onAvatarClick"
-        >
-          <img
-            v-if="avatarUrl"
-            :src="avatarUrl"
-            :alt="profile.nickname"
-            class="h-full w-full object-cover"
+        <!-- 头像主体；头像框画在外面一圈，所以外层不裁切 -->
+        <div class="relative -mt-12 sm:-mt-16 size-24 sm:size-32 shrink-0">
+          <component
+            :is="avatarClickable ? 'button' : 'div'"
+            :type="avatarClickable ? 'button' : undefined"
+            :disabled="avatarClickable && avatarDisabled ? true : undefined"
+            :aria-label="avatarClickable ? t('common.uploader.pickAvatar') : undefined"
+            :class="[
+              'group relative size-full overflow-hidden rounded-full ring-4 ring-white shadow-lg bg-[var(--md-sys-color-primary-container)] dark:ring-slate-900',
+              avatarClickable ? 'transition hover:ring-blue-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60' : ''
+            ]"
+            @click="onAvatarClick"
           >
-          <div v-else class="grid h-full w-full place-items-center bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-            <UIcon name="i-lucide-user" class="size-12 opacity-60" />
-          </div>
-          <slot name="avatar-overlay" />
-        </component>
+            <img
+              v-if="avatarUrl"
+              :src="avatarUrl"
+              :alt="profile.nickname"
+              class="h-full w-full object-cover"
+            >
+            <div v-else class="grid h-full w-full place-items-center bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+              <UIcon name="i-lucide-user" class="size-12 opacity-60" />
+            </div>
+            <slot name="avatar-overlay" />
+          </component>
+          <AvatarFrameOverlay :src="avatarFrame?.imageUrl" />
+        </div>
 
         <!-- 用户文字与属性信息 -->
         <div class="min-w-0 flex-1 w-full pb-1">
@@ -118,6 +129,7 @@ function onAvatarClick() {
               {{ profile.nickname }}
             </h1>
             <LevelBadge v-if="profile.level !== undefined" :level="profile.level" size="md" />
+            <UserTitleBadge :title="title" />
           </div>
 
           <div class="mt-2 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">

@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
 import AuthorProfileCard from '../../../app/components/content/detail/AuthorProfileCard.vue'
 import ContentRecommendationList from '../../../app/components/content/detail/ContentRecommendationList.vue'
@@ -6,7 +6,10 @@ import CommentPanel from '../../../app/components/content/detail/CommentPanel.vu
 import VideoEpisodeList from '../../../app/components/content/detail/VideoEpisodeList.vue'
 import ArticleActionRail from '../../../app/components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../../app/components/content/detail/AuthorCompactBar.vue'
-import VideoEpisodeScroller from '../../../app/components/content/detail/VideoEpisodeScroller.vue'
+import type { ContentRecommendationItem } from '../../../app/types/content'
+
+// 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
+enableAutoUnmount(afterEach)
 
 const global = {
   stubs: {
@@ -20,7 +23,8 @@ const player = {
   sourceUrl: '/demo.mp4',
   posterUrl: '/poster.svg',
   duration: '05:24',
-  danmakuCount: 1
+  danmakuCount: 1,
+  subtitles: []
 }
 
 const author = {
@@ -56,16 +60,10 @@ describe('video detail visual density', () => {
     // artplayer rewrite 之后不再渲染独立的播放按钮——播放器自身接管，断言改为
     // host 元素就位 + skeleton 占位，避免与产品形态脱节。
     expect(wrapper.get('[data-testid="artplayer-host"]').classes()).toContain('absolute')
-    expect(wrapper.get('[data-testid="danmaku-input-bar"]').classes()).toEqual(
-      expect.arrayContaining(['px-5', 'py-4', 'text-sm', 'bg-white', 'dark:bg-slate-800'])
-    )
-    expect(wrapper.get('[data-testid="danmaku-input"]').classes()).toEqual(
-      expect.arrayContaining(['danmaku-surface', 'bg-white', 'dark:bg-slate-950'])
-    )
+    expect(wrapper.find('[data-testid="danmaku-input-bar"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="danmaku-input"]').attributes('aria-label')).toBe('发个友善的弹幕见证当下')
     expect(wrapper.get('[data-testid="danmaku-input"]').element.parentElement?.classList.contains('danmaku-surface')).toBe(true)
-    expect(wrapper.get('[data-testid="danmaku-send-button"]').classes()).toEqual(
-      expect.arrayContaining(['px-4', 'py-1.5'])
-    )
+    expect(wrapper.get('[data-testid="danmaku-send-button"]').text()).toBe('发射')
   })
 
   it('exposes a host element for Artplayer and accepts a danmaku list as an optional prop', () => {
@@ -245,6 +243,9 @@ describe('video detail visual density', () => {
     expect(wrapper.emitted('request-auth')![2]).toEqual(['login'])
     expect(plugin!.emit).not.toHaveBeenCalled()
     expect(wrapper.emitted('danmaku-send')).toBeFalsy()
+    await wrapper.setProps({ registrationAllowed: false })
+    expect(wrapper.find('[data-testid="danmaku-input-register-link"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="danmaku-input-guest"]').text()).toBe('请先登录')
   })
 
   it('re-emits danmaku-send when the user submits via the artplayer-plugin-danmuku built-in emitter (fullscreen)', async () => {
@@ -291,16 +292,89 @@ describe('video detail visual density', () => {
     expect(wrapper.emitted('request-auth')![0]).toEqual(['login'])
   })
 
+  /**
+   * 全屏发射器长在 artplayer 的播放器元素里（网页全屏时这个元素会被挪到 body）。
+   * 桩件建的是 <div class="art-video-player">，这里照真插件补上发射器的输入框与发送按钮。
+   */
+  function emitterOf(wrapper: { get: (selector: string) => { element: Element } }) {
+    const host = wrapper.get('[data-testid="artplayer-host"]').element
+    const emitter = host.ownerDocument.createElement('div')
+    emitter.className = 'apd-emitter'
+    const input = host.ownerDocument.createElement('input')
+    input.className = 'apd-input'
+    const send = host.ownerDocument.createElement('div')
+    send.className = 'apd-send'
+    send.textContent = '发送'
+    emitter.append(input, send)
+    host.querySelector('.art-video-player')!.appendChild(emitter)
+    return { player: host.querySelector('.art-video-player')!, input, send }
+  }
+
+  it('marks the player element itself for guests, not the outer container that fullscreen leaves behind', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: false } })
+    await flushPromises()
+    const artplayer = (globalThis as Record<string, unknown>).__lastMockArtplayer as { emit?: (event: string) => void } | undefined
+    const { player: playerElement, input } = emitterOf(wrapper)
+    // 发射器是插件在 ready 之后才插进去的，照真实时序让它同步一次状态
+    artplayer!.emit!('ready')
+    await flushPromises()
+
+    // 标记必须打在播放器元素上：置灰与鼠标禁止只能从它自己往下选到发射器，
+    // 而网页全屏时它会被挪进 body，外层容器不再是它的祖先
+    expect(playerElement.getAttribute('data-guest')).toBe('true')
+    expect(wrapper.get('[data-testid="artplayer-host"]').attributes('data-guest')).toBeUndefined()
+    expect(input.getAttribute('readonly')).toBe('readonly')
+    expect(input.placeholder).toBe('请先登录或注册')
+
+    // 登录后（父组件把 canSendDanmaku 翻成 true）标记与输入框都要恢复
+    await wrapper.setProps({ canSendDanmaku: true })
+    await flushPromises()
+    expect(playerElement.hasAttribute('data-guest')).toBe(false)
+    expect(input.hasAttribute('readonly')).toBe(false)
+    expect(input.placeholder).not.toBe('请先登录或注册')
+  })
+
+  it('keeps syncing the emitter and gating sends while the player element sits in body (web fullscreen)', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, canSendDanmaku: false } })
+    await flushPromises()
+    const instance = (globalThis as Record<string, unknown>).__lastMockArtplayer as { emit?: (event: string) => void } | undefined
+    expect(instance).toBeTruthy()
+    const { player: playerElement, input, send } = emitterOf(wrapper)
+    // 网页全屏：artplayer 把播放器元素挪进 body
+    document.body.appendChild(playerElement)
+
+    // 关弹幕：输入框即使在 body 里也要跟着变成只读 + 「已关闭弹幕」
+    instance!.emit!('artplayerPluginDanmuku:hide')
+    await flushPromises()
+    expect(input.getAttribute('readonly')).toBe('readonly')
+    expect(input.placeholder).toBe('已关闭弹幕')
+
+    // 再开弹幕：游客仍然是只读，提示换成登录引导
+    instance!.emit!('artplayerPluginDanmuku:show')
+    await flushPromises()
+    expect(input.getAttribute('readonly')).toBe('readonly')
+    expect(input.placeholder).toBe('请先登录或注册')
+
+    // 游客点发送 / 按回车：拦下来并唤起登录，插件的注入不能发生
+    send.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(wrapper.emitted('request-auth')![0]).toEqual(['login'])
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(wrapper.emitted('request-auth')![1]).toEqual(['login'])
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as { emit?: ReturnType<typeof vi.fn> } | undefined
+    expect(plugin!.emit).not.toHaveBeenCalled()
+    expect(wrapper.emitted('danmaku-send')).toBeFalsy()
+
+    playerElement.remove()
+  })
+
   it('pins mobile video actions above the app footer and recenters them on desktop', () => {
     const wrapper = mount(ArticleActionRail, { global, props: { actions } })
 
     expect(wrapper.get('[data-testid="article-action-rail"]').classes()).toEqual(
-      expect.arrayContaining(['fixed', 'inset-x-4', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:translate-x-3'])
+      expect.arrayContaining(['fixed', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:translate-x-3'])
     )
     expect(wrapper.get('[data-action-key="like"]').text()).toContain('22')
-    expect(wrapper.get('[data-action-key="download"]').classes()).toEqual(
-      expect.arrayContaining(['rounded-full', 'bg-blue-600', 'px-5', 'text-white'])
-    )
+    expect(wrapper.get('[data-action-key="download"]').attributes('aria-label')).toBe('下载')
     expect(wrapper.get('[data-action-key="download"]').text()).toContain('下载')
   })
 
@@ -432,18 +506,23 @@ describe('video detail visual density', () => {
     expect(wrapper.emitted('direct-message')).toBeUndefined()
   })
 
-  it('uses a horizontal episode scroller for mobile video detail flow', () => {
-    const wrapper = mount(VideoEpisodeScroller, { global, props: { episodes } })
-
-    expect(wrapper.get('[data-testid="video-episode-scroller"]').classes()).toEqual(
-      expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'p-4', 'lg:hidden'])
-    )
-    expect(wrapper.get('[data-testid="video-episode-scroller-track"]').classes()).toContain('overflow-x-auto')
-    expect(wrapper.get('[data-testid="video-episode-scroller-item"]').classes()).toEqual(
-      expect.arrayContaining(['min-w-[10rem]', 'shrink-0'])
-    )
-    expect(wrapper.text()).toContain('视频选集')
-    expect(wrapper.text()).toContain('头的画法')
+  it('switches episode layouts without losing the active episode or selection events', async () => {
+    const wrapper = mount(VideoEpisodeList, { global, props: { episodes } })
+    const toggle = wrapper.get('[data-testid="video-episode-view-toggle"]')
+    expect(toggle.attributes('aria-label')).toBe('切换到网格模式')
+    expect(wrapper.findAll('[data-testid="video-episode-item"]')).toHaveLength(2)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-label')).toBe('切换到列表模式')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    const grid = wrapper.findAll('[data-testid="video-episode-grid-item"]')
+    expect(grid).toHaveLength(2)
+    expect(grid[0]!.attributes('aria-current')).toBe('true')
+    expect(grid[1]!.attributes('aria-label')).toContain(episodes[1]!.title)
+    await grid[1]!.trigger('click')
+    expect(wrapper.emitted('episode-select')).toEqual([[episodes[1]]])
+    await toggle.trigger('click')
+    expect(wrapper.findAll('[data-testid="video-episode-item"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="video-episode-item"]').attributes('aria-current')).toBe('true')
   })
 
   it('uses larger card affordances in the sidebar and comments', () => {
@@ -463,7 +542,7 @@ describe('video detail visual density', () => {
     const comments = mount(CommentPanel, {
       global,
       props: {
-        comments: [{ id: 'comment-1', author: '用户', avatarUrl: '/avatar.svg', content: '内容', postedAt: '今天', likes: 0 }]
+        comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: '/avatar.svg', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }]
       }
     })
 
@@ -484,7 +563,7 @@ describe('comment creation policy', () => {
     const wrapper = mount(CommentPanel, {
       global,
       props: {
-        comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', likes: 0 }],
+        comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }],
         allowCreation: false
       }
     })
@@ -504,7 +583,7 @@ describe('video detail avatar normalization', () => {
     const trusted = mount(CommentPanel, {
       global,
       props: {
-        comments: [{ id: 'comment-1', author: '用户', avatarUrl: 'http://q4.qlogo.cn/g?b=qq&nk=1&s=100', content: '内容', postedAt: '今天', likes: 0 }]
+        comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: 'http://q4.qlogo.cn/g?b=qq&nk=1&s=100', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }]
       }
     })
     expect(trusted.get('[data-testid="comment-avatar-image"]').attributes('src'))
@@ -513,7 +592,7 @@ describe('video detail avatar normalization', () => {
     const rejected = mount(CommentPanel, {
       global,
       props: {
-        comments: [{ id: 'comment-2', author: '用户', avatarUrl: 'http://images.example.com/a.png', content: '内容', postedAt: '今天', likes: 0 }]
+        comments: [{ id: 'comment-2', userId: 'user-2', author: '用户', avatarUrl: 'http://images.example.com/a.png', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }]
       }
     })
     expect(rejected.find('[data-testid="comment-avatar-image"]').exists()).toBe(false)
@@ -531,7 +610,8 @@ describe('video detail media fallbacks', () => {
           sourceUrl: '/demo.mp4',
           posterUrl: '',
           duration: '05:24',
-          danmakuCount: 1
+          danmakuCount: 1,
+          subtitles: []
         }
       }
     })
@@ -596,6 +676,38 @@ describe('video detail media fallbacks', () => {
     expect(recommendations.findAll('h3').every(title => title.classes().includes('line-clamp-2'))).toBe(true)
   })
 
+  it('covers the whole recommendation card with the link, and drops it when the route is unknown', () => {
+    // 这张卡曾经整张点不动：`:is="href ? 'NuxtLink' : 'article'"` 传的是名字字符串，
+    // 本应用没有全局注册组件，解析不到就渲染成没有 href 的 <NuxtLink> 元素
+    const recommendations = mount(ContentRecommendationList, {
+      global: {
+        stubs: {
+          ...global.stubs,
+          NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+        }
+      },
+      props: {
+        items: [
+          { id: '1', type: 'VIDEO', title: '推荐视频', coverUrl: '', subtitle: '用户', duration: '', views: '1' },
+          // 故意越过类型契约：接口真发来个没见过的 type 时，这条防御分支才是唯一拦得住的
+          { id: '2', type: 'NOT_A_REAL_TYPE', title: '解析不出路由', coverUrl: '', subtitle: '', duration: '', views: '' } as unknown as ContentRecommendationItem
+        ]
+      }
+    })
+
+    const cards = recommendations.findAll('[data-testid="content-recommendation-card"]')
+    expect(cards).toHaveLength(2)
+    // 覆盖式链接要铺满，卡片自身得是定位上下文，否则锚点会跑到别处去
+    expect(cards[0]?.classes()).toContain('relative')
+    const link = recommendations.get('[data-testid="recommendation-link"]')
+    expect(link.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0']))
+    expect(link.attributes('href')).toBe('/video/1')
+    // 链接本身没有文字，可读名称只能靠 aria-label
+    expect(link.attributes('aria-label')).toBe('推荐视频')
+    // 没有可跳的地方就不要锚点，别留一个点不动的 <a>
+    expect(recommendations.findAll('[data-testid="recommendation-link"]')).toHaveLength(1)
+  })
+
   it('keeps horizontal recommendations in the same left-image layout', () => {
     const recommendations = mount(ContentRecommendationList, {
       global,
@@ -620,7 +732,7 @@ describe('video detail media fallbacks', () => {
     const comments = mount(CommentPanel, {
       global,
       props: {
-        comments: [{ id: 'comment-1', userId: '', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', likes: 0 }]
+        comments: [{ id: 'comment-1', userId: '', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }]
       }
     })
 
@@ -653,7 +765,7 @@ describe('comment deep links', () => {
             avatarUrl: '',
             content: '根评论',
             postedAt: '今天',
-            likes: 0,
+            isLiked: false, likes: 0,
             children: [{
               id: 'comment-2',
               userId: 'user-2',
@@ -661,7 +773,7 @@ describe('comment deep links', () => {
               avatarUrl: '',
               content: '目标回复',
               postedAt: '今天',
-              likes: 0
+              isLiked: false, likes: 0
             }]
           }],
           targetCommentId: 'comment-2'
@@ -691,7 +803,7 @@ describe('comment deep links', () => {
           avatarUrl: '',
           content: '当前页评论',
           postedAt: '今天',
-          likes: 0
+          isLiked: false, likes: 0
         }],
         targetCommentId: 'comment-99',
         hasMore: true

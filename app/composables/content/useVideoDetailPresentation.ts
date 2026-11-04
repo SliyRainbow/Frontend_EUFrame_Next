@@ -6,8 +6,7 @@ import { useSeo } from '../ui/useSeo'
 
 export function useVideoDetailPresentation(
   detail: Ref<VideoDetailDTO>,
-  loaded: Readonly<Ref<boolean>>,
-  error: Readonly<Ref<unknown>>
+  loaded: Readonly<Ref<boolean>>
 ) {
   const { t } = useI18n()
 
@@ -28,13 +27,9 @@ export function useVideoDetailPresentation(
   const hasRecommendations = computed(() => detail.value.recommendations.length > 0)
   const hasPromotion = computed(() => detail.value.promotionImageUrl.trim().length > 0)
   const hasDescription = computed(() => detail.value.description.trim().length > 0 || detail.value.tags.length > 0)
-  const showSkeleton = computed(() => !loaded.value && !error.value && !hasTitle.value)
-  const showErrorState = computed(() => Boolean(error.value) && !loaded.value)
-  const errorMessage = computed(() => {
-    if (error.value instanceof Error) return error.value.message
-    if (typeof error.value === 'string') return error.value
-    return t('video.detail.loadFailed')
-  })
+  // 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
+  // 这样五类详情页在失败时的结构完全一致（不会出现某些页面还露着播放器/评论区）。
+  const showSkeleton = computed(() => !loaded.value && !hasTitle.value)
 
   return {
     hasTitle,
@@ -44,7 +39,5 @@ export function useVideoDetailPresentation(
     hasPromotion,
     hasDescription,
     showSkeleton,
-    showErrorState,
-    errorMessage
   }
 }

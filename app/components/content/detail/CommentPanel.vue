@@ -14,7 +14,7 @@
  * 数据从父组件 (video/[id].vue) 传入，所有副作用通过 emit 抛出——保持组件 dumb，
  * 业务编排（API 调用 + 错误处理）在页面层。
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/article-detail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -22,8 +22,12 @@ import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
 import { useMentionDraft, type DraftMention } from '../../../composables/content/useMentionDraft'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
+import { useFeedback } from '../../../composables/ui/useFeedback'
+import { ApiError } from '../../../services/http'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import CommentThreadItem from './CommentThreadItem.vue'
+import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
+import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MentionPicker from '../editor/MentionPicker.vue'
 import SmileyPicker from '../../common/SmileyPicker.vue'
 
@@ -70,6 +74,21 @@ const props = defineProps<{
   expandingIds?: string[]
 }>()
 
+/** 这一页露脸的所有作者（主楼、楼中楼、精彩回复），老站游客没有账号、不算。 */
+const authorIds = computed(() => {
+  const ids = new Set<string>()
+  const collect = (list: ArticleCommentView[] | undefined) => {
+    for (const comment of list ?? []) {
+      if (comment.userId && !comment.authorGuest) ids.add(comment.userId)
+      collect(comment.children)
+    }
+  }
+  collect(props.comments)
+  collect(props.highlightedComments)
+  return [...ids]
+})
+const { appearances } = usePublicAppearances(authorIds)
+
 const emit = defineEmits<{
   (e: 'comment-submit', payload: { content: string; parentId?: string; replyToUserId?: string; mentions?: DraftMention[]; images?: string[] }): void
   (e: 'comment-like', payload: { commentId: string }): void
@@ -107,6 +126,7 @@ const replyDraft = ref('')
 const mainMention = useMentionDraft(draft)
 const replyMention = useMentionDraft(replyDraft)
 const mentionPickerOpen = ref(false)
+const mentionButton = ref<HTMLButtonElement | null>(null)
 
 function pickMention(user: DraftMention) {
   mentionPickerOpen.value = false
@@ -172,7 +192,8 @@ function submit() {
 
 // ---------- 贴图与代码块（仅论坛的多行编辑框） ----------
 
-const { uploading, upload } = useFileUpload()
+const { uploading, upload, accept: imageAccept } = useFileUpload()
+const feedback = useFeedback()
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const { el: draftTextareaRef, resize: resizeDraft } = useAutoGrowTextarea(draft)
 
@@ -183,8 +204,9 @@ async function pickImages(event: Event) {
   for (const file of files) {
     try {
       attachments.value = [...attachments.value, await upload(file)]
-    } catch {
-      // useFileUpload 已把校验/网络错误写进 error，全局 toast 兜底
+    } catch (error) {
+      // 接口错误全局钩子已提示；格式、大小这类本地预检不经过钩子，要自己说
+      if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : String(error))
     }
   }
 }
@@ -242,48 +264,6 @@ function handleLike(comment: ArticleCommentView) {
   emit('comment-like', { commentId: comment.id })
 }
 
-/**
- * 滚到底自动加载——用 IntersectionObserver 监听底部哨兵节点，进入视口就 emit('load-more')。
- * 比"加载更多"按钮更顺滑（参考 B 站、Twitter）。
- *
- * 节流策略：observer 触发后一段时间内不再重复触发——`loadingMore` props 由父组件控制，
- * 在加载期间哨兵被父组件传入 hasMore=true 仍在视口里也不会重复 emit，因为 emit 后立刻
- * 设置本地 cooldown，cooldown 期间忽略后续 intersection 事件。
- *
- * 不在 SSR 期初始化（IntersectionObserver 浏览器才有），不在哨兵未挂载时初始化。
- */
-const sentinelRef = ref<HTMLElement | null>(null)
-let observer: IntersectionObserver | null = null
-let cooldown = false
-
-function setupObserver() {
-  if (typeof window === 'undefined') return
-  if (!sentinelRef.value) return
-  if (typeof IntersectionObserver === 'undefined') return
-  observer?.disconnect()
-  observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue
-      if (cooldown) continue
-      if (props.loadingMore) continue
-      if (!props.hasMore) continue
-      cooldown = true
-      emit('load-more')
-      // 800ms 内即便哨兵仍在视口也不重复触发——给父组件足够的时间设置 loadingMore=true
-      setTimeout(() => { cooldown = false }, 800)
-    }
-  }, {
-    // 提前 200px 触发，让用户感觉"无缝"，不必真滚到底
-    rootMargin: '200px 0px'
-  })
-  observer.observe(sentinelRef.value)
-}
-
-function teardownObserver() {
-  observer?.disconnect()
-  observer = null
-}
-
 function findCommentById(comments: ArticleCommentView[], id: string): ArticleCommentView | undefined {
   for (const comment of comments) {
     if (comment.id === id) return comment
@@ -323,11 +303,6 @@ async function locateTargetComment() {
 }
 
 // 哨兵节点的 v-if 由 hasMore 控制——hasMore 切换时 ref 可能变 null/重新挂载，所以 watch
-watch(sentinelRef, (el) => {
-  if (el) setupObserver()
-  else teardownObserver()
-})
-
 watch(creationAllowed, (allowed) => {
   if (allowed) return
   replyingToId.value = null
@@ -346,11 +321,10 @@ watch(
   { immediate: true }
 )
 
-onBeforeUnmount(teardownObserver)
 </script>
 
 <template>
-  <section data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <section id="comments" data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
     <div class="mb-5 flex items-center justify-between">
       <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
         {{ t(`${prefix}.comments.title`) }}
@@ -464,7 +438,7 @@ onBeforeUnmount(teardownObserver)
             <input
               ref="fileInputRef"
               type="file"
-              accept="image/*"
+              :accept="imageAccept"
               multiple
               class="hidden"
               @change="pickImages"
@@ -482,8 +456,9 @@ onBeforeUnmount(teardownObserver)
             </button>
           </template>
           <!-- 与举报按钮同一套口径：未登录不显示，别让人点开选完人才发现要先登录 -->
-          <div v-if="mentionable && isAuthenticated" class="relative">
+          <template v-if="mentionable && isAuthenticated">
             <button
+              ref="mentionButton"
               type="button"
               data-testid="comment-mention"
               :disabled="!creationAllowed"
@@ -495,8 +470,8 @@ onBeforeUnmount(teardownObserver)
             >
               <UIcon name="i-lucide-at-sign" class="size-5" />
             </button>
-            <MentionPicker :open="mentionPickerOpen" @select="pickMention" @close="mentionPickerOpen = false" />
-          </div>
+            <MentionPicker :open="mentionPickerOpen" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+          </template>
           <button
             data-testid="comment-submit"
             type="button"
@@ -536,6 +511,7 @@ onBeforeUnmount(teardownObserver)
         :replying-to-id="null"
         :moderating="moderating"
         :current-user-id="currentUser ? String(currentUser.id) : undefined"
+        :appearances="appearances"
         @view-user="emit('view-user', $event)"
         @like="handleLike"
         @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
@@ -566,6 +542,7 @@ onBeforeUnmount(teardownObserver)
       :mentionable="mentionable && isAuthenticated"
       :multiline="multiline"
       :current-user-id="currentUser ? String(currentUser.id) : undefined"
+      :appearances="appearances"
       @mention-select="replyMention.insert"
       @view-user="emit('view-user', $event)"
       @like="handleLike"
@@ -577,20 +554,16 @@ onBeforeUnmount(teardownObserver)
       @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
       @expand-children="emit('comment-expand-children', { commentId: $event.id })"
     />
-    <!-- 滚到底自动加载：哨兵节点进入视口触发 emit('load-more')，不需要用户点按钮。
-         loadingMore 时显示加载中提示，给用户视觉反馈；hasMore 为 false 时整个区段隐藏。 -->
-    <div
+    <!-- 滚到底自动加载复用全站同一个哨兵组件：原先这里是一份简化实现，
+         缺少「加载完成后重新装填」的处理，表现为要先往上滚一点才能再触发。 -->
+    <InfiniteScrollSentinel
       v-if="hasMore"
-      ref="sentinelRef"
       data-testid="comment-load-sentinel"
-      class="mt-2 py-3 text-center text-xs text-slate-400"
-      aria-hidden="true"
-    >
-      <span v-if="loadingMore" class="inline-flex items-center gap-1.5">
-        <UIcon name="i-lucide-loader-2" class="size-3.5 animate-spin" />
-        {{ t('common.loading') }}
-      </span>
-    </div>
+      class="mt-2 text-xs"
+      :has-more="hasMore"
+      :loading-more="loadingMore"
+      @load-more="emit('load-more')"
+    />
     </template>
 
 

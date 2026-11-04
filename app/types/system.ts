@@ -1,3 +1,12 @@
+/** 上传类别，与后端 UploadCategory 的 key 一一对应 */
+export type UploadCategoryKey = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive' | 'document' | 'siteImage'
+
+/** 一类文件的上传规则：允许的扩展名（空表示暂不开放）与单个文件上限 */
+export interface UploadRule {
+  extensions: string[]
+  maxBytes: number
+}
+
 /** 公开站点设置（GET /api/system/settings）的结构，供前台消费。 */
 export interface PublicSiteSettings {
   site: {
@@ -25,14 +34,23 @@ export interface PublicSiteSettings {
   }
   registration: {
     allowRegistration: boolean
+    /** 注册前要先收邮件验证码 */
     requireEmailVerification: boolean
     allowGuestBrowse: boolean
+    /** 邮件能发：找回密码、更换邮箱要靠它；没配好时这些入口直接说明暂不可用 */
+    mailAvailable: boolean
   }
   content: {
     allowComments: boolean
     allowDanmaku: boolean
+    /** 提交是送审还是直接发布：编辑器据此说明按钮的作用 */
+    requireReviewBeforePublish: boolean
+    /** 游戏网盘链接允许的域名（放行自身及子域名），投稿时就地提示与校验 */
+    downloadLinkHosts: string[]
   }
   oauth: { qqEnabled: boolean }
+  /** 后台「上传设置」：上传框据此设置可选文件、提示与预检，真正的拦截在上传接口 */
+  upload: Record<UploadCategoryKey, UploadRule>
   announcement: {
     maintenanceMode: boolean
     maintenanceNotice: string
