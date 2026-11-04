@@ -204,35 +204,37 @@ onMounted(load)
       <div v-if="loading" class="grid min-h-32 place-items-center">
         <md-circular-progress indeterminate :aria-label="t('common.loading')" />
       </div>
-      <div v-else class="storage-list" :aria-label="t('storageAdmin.title')">
-        <button
+      <md-list v-else class="storage-list" :aria-label="t('storageAdmin.title')">
+        <md-list-item
           v-for="item in locations"
           :key="item.locationCode"
           type="button"
           class="storage-location"
           :class="{ 'storage-location--active': selectedCode === item.locationCode }"
-          :aria-pressed="selectedCode === item.locationCode"
+          :aria-selected="selectedCode === item.locationCode"
           :data-location-code="item.locationCode"
           @click="edit(item)"
         >
-          <span class="storage-location__heading">
+          <span slot="headline" class="storage-location__heading">
             <span class="storage-location__name">{{ item.displayName }}</span>
             <UIcon v-if="selectedCode === item.locationCode" name="i-lucide-check" class="size-5 shrink-0" />
           </span>
-          <span class="storage-location__provider">{{ locationAdapter(item)?.displayName ?? item.providerKind }}</span>
-          <span class="storage-location__statuses">
-            <span
-              v-if="item.defaultUpload"
-              class="storage-status storage-status--default"
-            >{{ t('storageAdmin.defaultBadge') }}</span>
-            <span v-if="locationAdapter(item)?.readOnly" class="storage-status">{{ t('storageAdmin.readOnly') }}</span>
-            <span class="storage-location__state">{{ item.enabled ? t('storageAdmin.enabled') : t('storageAdmin.disabled') }}</span>
+          <span slot="supporting-text" class="storage-location__details">
+            <span class="storage-location__provider">{{ locationAdapter(item)?.displayName ?? item.providerKind }}</span>
+            <span class="storage-location__statuses">
+              <span
+                v-if="item.defaultUpload"
+                class="storage-status storage-status--default"
+              >{{ t('storageAdmin.defaultBadge') }}</span>
+              <span v-if="locationAdapter(item)?.readOnly" class="storage-status">{{ t('storageAdmin.readOnly') }}</span>
+              <span class="storage-location__state">{{ item.enabled ? t('storageAdmin.enabled') : t('storageAdmin.disabled') }}</span>
+            </span>
           </span>
-        </button>
+        </md-list-item>
         <p v-if="!locations.length" class="py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('storageAdmin.empty') }}
         </p>
-      </div>
+      </md-list>
     </aside>
 
     <form class="storage-editor rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-6" @submit.prevent="save">
@@ -397,27 +399,29 @@ onMounted(load)
 .storage-sidebar, .storage-editor { min-width: 0; }
 .storage-editor { container: storage-editor / inline-size; }
 .storage-basics { display: grid; gap: 1.25rem; }
-.storage-list { display: grid; gap: 0.5rem; }
+.storage-list { display: grid; gap: 0.5rem; --md-list-container-color: transparent; }
 .storage-location {
-  display: grid;
+  display: block;
   width: 100%;
   min-width: 0;
-  gap: 0.5rem;
-  padding: 1rem;
   border: 1px solid transparent;
   border-radius: var(--md-sys-shape-large);
   color: var(--md-sys-color-on-surface);
   background: transparent;
   text-align: start;
   cursor: pointer;
+  --md-list-item-label-text-color: var(--md-sys-color-on-surface);
+  --md-list-item-supporting-text-color: var(--md-sys-color-on-surface-variant);
 }
 .storage-location:hover { background: var(--md-sys-color-surface-container-high); }
 .storage-location--active, .storage-location--active:hover {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
+  --md-list-item-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-list-item-supporting-text-color: var(--md-sys-color-on-secondary-container);
 }
-.storage-location:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .storage-location__heading { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
+.storage-location__details { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .storage-location__name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; line-height: 1.5; }
 .storage-location__provider { font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
 .storage-location__statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

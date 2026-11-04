@@ -2,9 +2,7 @@ import { gsap } from 'gsap'
 
 interface RouteWithLayout {
   matched?: unknown[]
-  meta?: {
-    layout?: unknown
-  }
+  meta?: Record<string, unknown>
 }
 
 export function resolveRouteLayout(route: RouteWithLayout): string | false {

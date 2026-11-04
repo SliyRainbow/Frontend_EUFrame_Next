@@ -5,6 +5,7 @@ import IndexPage from '../../../app/pages/index.vue'
 
 const global = {
   stubs: {
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     UIcon: {
       props: ['name'],
       template: '<span :name="name" />'
@@ -62,7 +63,10 @@ describe('IndexPage', () => {
     expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('rounded-t-3xl')
     expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('sm:rounded-t-[2rem]')
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('rounded-b-lg')
-    expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toContain('bg-transparent')
+    // The sticky tabs need an opaque theme surface so scrolling cards cannot show through.
+    expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toEqual(
+      expect.arrayContaining(['sticky', 'bg-[var(--md-sys-color-surface)]'])
+    )
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('bg-slate-50/95')
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toContain('mt-2')
     expect(wrapper.get('[data-testid="home-recommended-button"]').classes()).toContain('bg-blue-50')
