@@ -4,7 +4,7 @@ Nuxt 4 SSR 应用，使用 Vue 3、Pinia、Tailwind CSS、Material Web 和中英
 包括五类作品、论坛、推荐、创作者工作台、账号中心、商城、商户平台及运营后台。
 
 配套后端：[Backend_EUFrame_Next](https://github.com/SliyRainbow/Backend_EUFrame_Next)。
-开发、数据库与事务规范统一维护在后端的 `docs/README.md`，不在两端复制。
+团队内部开发、数据库与事务记录仅保留在后端本地 `docs/`，不纳入 Git 跟踪，也不随克隆分发。
 
 ## 本地运行
 
@@ -23,10 +23,12 @@ NUXT_PUBLIC_SITE_URL=http://localhost:3000
 WebSocket 直接连接 `NUXT_PUBLIC_WS_BASE`，使用短期 ticket。私有 SSR 请求使用当前请求的凭据，
 账号状态和缓存不能作为进程级单例共享。后端 bigint ID 在前端保持字符串。
 
+上线后还需检查页面 CSP：`/api/system/storage/browser-origins` 返回的确切存储来源应出现在实际 HTML 的 `connect-src` 中。来源由 Nitro 在运行时读取并刷新；若接口有值但页面缺失，核对部署版本、服务进程的 `NUXT_API_PROXY_TARGET` 和 `[storage-origins]` 启动日志。否则浏览器会拦截直传及字幕等跨域读取，即使 S3 签名与桶 CORS 本身正常。不要通过关闭 CSP、放开全部 HTTPS 来源或开放私有桶规避问题。
+
 ## 质量检查
 
 ```sh
-npm audit --audit-level=high
+npm run audit:dependencies
 npm run lint
 npm run typecheck
 npm run test:unit
@@ -34,9 +36,16 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+依赖审计覆盖生产和开发依赖，所有未排除的告警（包括低危）都会阻断 CI。`glob` 与 `minimatch` 固定到已修复版本；跨主版本覆盖由完整 lint、类型检查、单测和生产构建验证，不使用 `npm audit fix --force` 降级 Nuxt。
+
+`eslint-plugin-import-x` 4.17.1 尚未适配 minimatch 11 移除的 `makeRe`。安装时按上游 PR #570（提交 `37cac47b1713d5e111e8d75cce46ecb78b54b93f`）的匹配方案修补 ESM/CJS 两个入口，保留目录、花括号、否定及空模式的语义；修补前验证精确版本及文件 SHA-256，未知版本或源文件变化立即失败。规则没有禁用，也没有引回存在漏洞的旧 minimatch。对应回归见 `tests/unit/dependency-compatibility.test.ts`；上游正式修复后应移除此临时补丁。
+
+唯一的排除是 `deepmerge` 的 `GHSA-gcqx-w48m-w2h4` / `CVE-2026-93753`：官方在 2026-11-02 撤销该 CVE，理由为它不构成安全漏洞，但 npm 尚保留旧记录。审计脚本每次从 CVE 官方服务读取当前记录，仅在包名、公告、受影响范围、低危等级及撤销理由完全匹配时排除对应依赖链；网络失败、记录恢复或新增公告都会阻断。原始 npm 报告、官方记录与判断结果保存在 `.euframe-cache/dependency-audit/`，CI 同时上传证据，不把原始告警数改写为零。
+
 Playwright 默认先执行生产构建，再启动预览服务，因此 CI 无需重复运行 `npm run build`。
 单独交付构建时执行 `npm run build`，产物为 `.output/`。
 需要真实后端的浏览器用例通过 `EUFRAME_E2E_LIVE_BACKEND` 显式开启；默认 CI 使用接口夹具。
+`r2-publication.spec.ts` 只由后端的 `LiveBrowserSmokeIT` 在显式 R2 测试模式下开启：真实生产构建、浏览器分片直传及一次网络重试、草稿保存、发布、展示和删除均使用一次性数据库；真实 R2 对象由后端夹具按上传会话清理。该用例关闭 trace、截图和录像，避免将临时上传许可或会话写入浏览器报告。
 
 ## 目录与清理
 

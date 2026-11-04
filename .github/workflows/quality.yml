@@ -37,7 +37,16 @@ jobs:
         run: npm ci
 
       - name: Audit dependencies
-        run: npm audit --audit-level=high
+        run: npm run audit:dependencies
+
+      - name: Preserve dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: .euframe-cache/dependency-audit/
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Lint
         run: npm run lint

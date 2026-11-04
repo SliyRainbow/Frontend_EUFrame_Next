@@ -12,7 +12,8 @@
     "dev:mem": "node scripts/run-nuxt-task.mjs dev --host 0.0.0.0 --memlog",
     "generate": "node scripts/run-nuxt-task.mjs generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare",
+    "postinstall": "node scripts/patch-import-plugin.mjs && nuxt prepare",
+    "audit:dependencies": "node scripts/audit-dependencies.mjs",
     "prelint": "node scripts/ensure-eslint-config.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -73,6 +74,8 @@
     "fontless": {
       "esbuild": "0.28.1"
     },
+    "glob": "14.0.3",
+    "minimatch": "11.0.4",
     "websocket-driver": "0.7.5"
   }
 }
