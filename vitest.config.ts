@@ -9,6 +9,10 @@ export default defineConfig({
     // runtime 用的是 public 目录原样下发，不需要这种转换——直接关掉。
     vue({
       template: {
+        // Match Nuxt's compiler: Material Web tags are native custom elements.
+        compilerOptions: {
+          isCustomElement: tag => tag.startsWith('md-')
+        },
         transformAssetUrls: {
           includeAbsolute: false,
           img: []

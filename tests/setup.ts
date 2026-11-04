@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 /**
@@ -29,13 +29,16 @@ beforeEach(() => {
   setActivePinia(createPinia())
 })
 
-// Settle queued Vue/promises before happy-dom tears down its frame, then restore globals
-// that individual tests commonly replace. This prevents requests/timers leaking post-suite.
-afterEach(async () => {
-  await flushPromises()
-  vi.clearAllTimers()
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-  defaultFetchMock.mockClear()
-  ;(globalThis as Record<string, unknown>).$fetch = defaultFetchMock
+// Unmount before restoring mocks: otherwise watchers and animations from previous
+// cases keep reacting to shared fixtures and can outlive the worker's console RPC.
+enableAutoUnmount((unmountAll) => {
+  afterEach(async () => {
+    unmountAll()
+    await flushPromises()
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    defaultFetchMock.mockClear()
+    ;(globalThis as Record<string, unknown>).$fetch = defaultFetchMock
+  })
 })

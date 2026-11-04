@@ -2,7 +2,7 @@
  * 详情页里的音乐播放器：封面、正在放的曲目、只显示真有的歌手与专辑；进度与按钮只在放的是本作品时生效；
  * 拖进度条松手才跳；专辑能展开播放列表点歌；有歌词才显示歌词；没有音频、加载中各有自己的样子。
  */
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MusicPlayer from '../../../app/components/content/music/MusicPlayer.vue'
 import MusicSeekBar from '../../../app/components/content/music/MusicSeekBar.vue'
@@ -10,7 +10,6 @@ import { fakeAudioPlayer, isDisabled, musicTrack, setControl, type FakeAudioPlay
 import type { MusicPlayableItem } from '../../../app/features/content/model/music-detail'
 
 // 放着的时候进度条逐帧画波浪：测试结束就卸载，别让动画在环境撤掉后还在跑
-enableAutoUnmount(afterEach)
 
 const global = {
   stubs: {

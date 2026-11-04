@@ -3,12 +3,10 @@
  * 换集时在同一个播放器里换上那一集的字幕，那一集没有就收起；审核台的预览不带弹幕、浮窗，也不接着上次的位置播。
  * 字幕由本页带着 cookie 取下来再交给播放器（片源与字幕可能在媒体网关上），卸载时释放。
  */
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
 import type { VideoPlayerDTO, VideoPlayerSubtitle } from '../../../app/features/content/model/video-detail'
 
-// 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
-enableAutoUnmount(afterEach)
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
 vi.mock('../../../app/utils/media-file', async importOriginal => ({

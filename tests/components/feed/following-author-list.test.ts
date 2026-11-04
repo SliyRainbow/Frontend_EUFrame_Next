@@ -5,7 +5,7 @@
  * 名单超出一页时可以接着加载、不重复；关注关系在别处变了（revision 加一）就从第一页重取；
  * 在途时换了账号，回来的名单属于上一个人，必须丢掉；取不到就整块不显示。
  */
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import FollowingAuthorList from '../../../app/components/feed/FollowingAuthorList.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
@@ -23,7 +23,6 @@ vi.mock('../../../app/services/user/follow', () => ({
   fetchFollowing: (...args: unknown[]) => fetchFollowing(...args)
 }))
 
-enableAutoUnmount(afterEach)
 
 const session = useAuthSession() as unknown as { currentUser: { value: { id: string } | null } }
 

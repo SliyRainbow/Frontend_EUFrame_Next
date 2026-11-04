@@ -3,11 +3,10 @@
  * 画面照 AOSP 的节奏：放着的时候波浪先停 60ms 再长满、一直向左流，暂停或拖动时压平，压平后不再逐帧重画；
  * 系统要求减少动态效果时不流动、不过渡；不能拖时没有滑块；宽度量出来之前用百分比画直线。
  */
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MusicSeekBar from '../../../app/components/content/music/MusicSeekBar.vue'
 
-enableAutoUnmount(afterEach)
 
 const BASE = { position: 70, duration: 200, waving: false, disabled: false, label: '播放进度', valueText: '1:10 / 3:20' }
 const CENTER = 20

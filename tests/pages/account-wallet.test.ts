@@ -4,7 +4,7 @@
  * 钉住：充值对话框的金额校验（>0、最多两位小数）、创建充值单后跳易支付、
  * 回跳落地（?recharged=1&payNo=…）自动 sync 并按结果刷新余额与流水、清 query。
  */
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
@@ -21,7 +21,6 @@ vi.mock('../../app/features/commerce/api/wallet-recharge', () => rechargeApi)
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
-enableAutoUnmount(afterEach)
 
 const authState = { isAuthenticated: ref(true), sessionKey: ref('session-1'), currentUser: ref<{ id: string } | null>({ id: '1' }) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({

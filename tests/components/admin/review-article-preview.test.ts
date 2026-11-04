@@ -3,7 +3,7 @@
  * 其它类型是完整的封面；标题、简介、标签与分集在右栏，左栏不再各自列一份。
  * 门面放在底色上，白底卡片只装内容（图集、游戏文件、小说章节与正文）。
  */
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ReviewArticlePreview from '../../../app/components/admin/review/ReviewArticlePreview.vue'
 import type {
   ArticleTypedContent,
@@ -14,7 +14,6 @@ import type {
 } from '../../../app/features/content/model/content-article'
 
 // 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
-enableAutoUnmount(afterEach)
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
 vi.mock('../../../app/utils/media-file', async importOriginal => ({

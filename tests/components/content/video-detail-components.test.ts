@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
 import AuthorProfileCard from '../../../app/components/content/detail/AuthorProfileCard.vue'
 import ContentRecommendationList from '../../../app/components/content/detail/ContentRecommendationList.vue'
@@ -8,8 +8,6 @@ import ArticleActionRail from '../../../app/components/content/common/ArticleAct
 import AuthorCompactBar from '../../../app/components/content/detail/AuthorCompactBar.vue'
 import type { ContentRecommendationItem } from '../../../app/types/content'
 
-// 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
-enableAutoUnmount(afterEach)
 
 const global = {
   stubs: {

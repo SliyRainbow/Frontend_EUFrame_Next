@@ -9,7 +9,7 @@
  * - 空态各给各的下一步，只有「一个人都没关注」时推荐关注进正文、侧栏不出现；
  * - 卡片发出的意图接到正确的动作：互动、分享复制链接、取关（幂等 DELETE）后移除该作者的动态。
  */
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick, ref, type Ref } from 'vue'
 import HomeFollowingPanel from '../../../app/components/content/home/HomeFollowingPanel.vue'
 import type {
@@ -19,7 +19,6 @@ import type {
   SuggestedCreator
 } from '../../../app/features/feed/model/following-timeline'
 
-enableAutoUnmount(afterEach)
 
 const authenticated = ref(true)
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({

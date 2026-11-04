@@ -1,7 +1,7 @@
 /**
  * 未保存修改的离开确认：守卫挂在当前路由记录上，测试里从 routeLeaveGuards 取出来直接调用，模拟一次站内跳转。
  */
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, routeLeaveGuards } from '#imports'
 import UnsavedChangesGuard from '../../../app/components/ui/UnsavedChangesGuard.vue'
@@ -24,8 +24,6 @@ function leave(): unknown {
   return guard()
 }
 
-// 挂着的守卫会留下 beforeunload 监听，每个用例结束都卸掉
-enableAutoUnmount(afterEach)
 
 describe('UnsavedChangesGuard', () => {
   beforeEach(() => resetNuxtImportMocks())
