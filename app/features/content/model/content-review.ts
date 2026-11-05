@@ -66,7 +66,7 @@ export interface ReviewMediaItem {
   mediaKind: string
   mimeType: string
   byteSize: number
-  sha256: string
+  sha256: string | null
   status: string
   durationMs: number | null
   previewUrl: string

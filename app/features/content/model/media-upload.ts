@@ -69,7 +69,7 @@ export interface CompletionResult {
   sessionId: string
   status: MediaUploadSessionStatus
   assetId?: string
-  sha256?: string
+  sha256?: string | null
   mimeType: string
   byteSize: number
 }
