@@ -63,7 +63,7 @@ export interface PayMethodOption {
 /** 买家手头的钱：余额与积分。null 表示还不知道（资料没取到），此时不拦，交给后端判。 */
 export interface CheckoutWallet {
   balance: string | null
-  points: number | null
+  points: string | number | null
 }
 
 /** 报价里的一行：此刻的成交单价，下单时快照的就是它。 */
@@ -272,7 +272,7 @@ export function freeShippingGap(quote: OrderQuote, currency: SettlementCurrency)
 
 /** 余额够不够付现金部分、积分够不够付积分部分；不知道余额 / 积分时不拦。 */
 function affordable(quote: CheckoutQuote, method: CheckoutPayMethod, wallet: CheckoutWallet): boolean {
-  if (quote.points > 0 && wallet.points !== null && wallet.points < quote.points) return false
+  if (quote.points > 0 && wallet.points !== null && (compareAmounts(String(wallet.points), String(quote.points)) ?? -1) < 0) return false
   if (method === 'BALANCE' && quote.amount !== null && wallet.balance !== null) {
     return (compareAmounts(wallet.balance, quote.amount) ?? -1) >= 0
   }

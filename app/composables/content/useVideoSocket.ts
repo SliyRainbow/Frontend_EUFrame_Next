@@ -38,6 +38,11 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
   let statsSub: VideoSocketSubscriptionHandle | null = null
   let disposed = false
   let statsRevision = 0
+  let bindingGeneration = 0
+  let connectionGeneration = 0
+  let connectPending: Promise<void> | null = null
+  let stopReady: (() => void) | null = null
+  let stopClose: (() => void) | null = null
 
   function ensureClient(): VideoSocketClient {
     if (!client.value) {
@@ -46,6 +51,7 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
         apiBase: options.apiBase,
         authToken: options.authToken,
         getAuthToken: options.getAuthToken,
+        prepareAuthToken: options.prepareAuthToken,
         deviceId: options.deviceId,
         reconnectDelay: options.reconnectDelay,
         clientFactory: options.clientFactory
@@ -55,6 +61,8 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
   }
 
   function teardownSubscriptions() {
+    bindingGeneration++
+    statsRevision++
     try {
       danmakuSub?.unsubscribe()
     } catch (_e) {
@@ -75,16 +83,20 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     teardownSubscriptions()
     watching.value = 0
     statsRevision++
+    const binding = bindingGeneration
+    const current = () => !disposed && binding === bindingGeneration && idRef.value === currentId
     try {
       danmakuSub = c.subscribeDanmaku(currentId, (msg) => {
+        if (!current()) return
         options.onDanmaku?.(msg)
       })
       statsSub = c.subscribeStats(currentId, (msg) => {
+        if (!current()) return
         statsRevision++
         watching.value = msg.watching
         options.onStats?.(msg)
       }, () => {
-        void syncInitialWatching(currentId)
+        if (current()) void syncInitialWatching(currentId)
       })
     } catch (err) {
       error.value = err
@@ -104,32 +116,53 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     }
   }
 
-  async function connect(): Promise<void> {
-    if (typeof window === 'undefined') return
-    if (disposed) return
+  function connect(): Promise<void> {
+    if (typeof window === 'undefined' || disposed) return Promise.resolve()
+    if (connectPending) return connectPending
+    if (connected.value && client.value?.isConnected()) return Promise.resolve()
     error.value = null
+    const expected = connectionGeneration
     const c = ensureClient()
-    try {
-      await c.connect()
-      if (disposed) return
+    stopReady?.()
+    stopClose?.()
+    stopReady = c.onReady(() => {
+      if (disposed || expected !== connectionGeneration) return
+      error.value = null
       connected.value = true
       const currentId = idRef.value
       if (currentId) bindSubscriptions(currentId)
-    } catch (err) {
-      error.value = err
+    })
+    stopClose = c.onClose(() => {
+      if (expected !== connectionGeneration) return
       connected.value = false
-    }
+      teardownSubscriptions()
+      watching.value = 0
+    })
+    const pending = c.connect().catch(err => {
+      if (expected === connectionGeneration && !disposed) {
+        error.value = err
+        connected.value = false
+      }
+    }).finally(() => { if (connectPending === pending) connectPending = null })
+    connectPending = pending
+    return pending
   }
 
   async function disconnect(): Promise<void> {
+    connectionGeneration++
+    connectPending = null
+    stopReady?.()
+    stopReady = null
+    stopClose?.()
+    stopClose = null
     teardownSubscriptions()
+    connected.value = false
+    watching.value = 0
     if (!client.value) return
     try {
       await client.value.disconnect()
     } catch (_err) {
       // 忽略：disconnect 期间的异常不应影响 UI
-    } finally {
-      connected.value = false
     }
   }
 
@@ -147,7 +180,7 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     if (next === prev) return
     if (!client.value || !connected.value) return
     if (next) bindSubscriptions(next)
-    else teardownSubscriptions()
+    else { teardownSubscriptions(); watching.value = 0 }
   })
 
   function flushOnUnload() {
@@ -155,7 +188,11 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     // 不 await——unload 阶段没机会等
     void disconnect()
   }
+  function restoreFromPageCache(event: PageTransitionEvent) {
+    if (event.persisted && !disposed) void connect()
+  }
   if (typeof window !== 'undefined') {
+    window.addEventListener('pageshow', restoreFromPageCache)
     window.addEventListener('pagehide', flushOnUnload)
     window.addEventListener('beforeunload', flushOnUnload)
   }
@@ -163,6 +200,7 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
   onBeforeUnmount(() => {
     disposed = true
     if (typeof window !== 'undefined') {
+      window.removeEventListener('pageshow', restoreFromPageCache)
       window.removeEventListener('pagehide', flushOnUnload)
       window.removeEventListener('beforeunload', flushOnUnload)
     }

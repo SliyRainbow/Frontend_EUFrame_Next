@@ -6,6 +6,7 @@ import { fetchUserProfile } from '../../services/user/profile'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
+import { useRequestScope } from '../ui/useRequestScope'
 
 interface DetailWithAuthor {
   author: ArticleAuthorView
@@ -19,10 +20,14 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
 ) {
   const { t } = useI18n()
   const router = useRouter()
-  const { isAuthenticated, currentUser } = useAuthSession()
+  const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
   const { goToAuthPage } = useAuthNavigation()
   const feedback = useFeedback()
   const followBusy = ref(false)
+  const identity = computed(() => JSON.stringify([detail.value.author.id, sessionKey.value]))
+  const actions = useRequestScope(identity)
+  const profiles = useRequestScope(identity)
+  watch(identity, () => { followBusy.value = false }, { flush: 'sync' })
 
   async function handleFollowToggle() {
     if (!isAuthenticated.value) return goToAuthPage('login')
@@ -30,16 +35,21 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
     if (!authorId || followBusy.value) return
     followBusy.value = true
     const previous = detail.value.author.followed
+    const request = actions.begin()
+    profiles.invalidate()
     detail.value.author.followed = !previous
     try {
       const result = await setFollowing(authorId, !previous, { apiBase: apiBase.value })
+      if (!request.current()) return
       detail.value.author.followed = result.followed
       feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
     } catch (error) {
+      if (!request.current()) return
       detail.value.author.followed = previous
       if (typeof console !== 'undefined') console.warn('[ContentAuthor] follow action failed', error)
     } finally {
-      followBusy.value = false
+      if (request.current()) followBusy.value = false
+      request.finish()
     }
   }
 
@@ -55,15 +65,15 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
     return Boolean(currentUser.value && authorId && String(currentUser.value.id) === authorId)
   })
 
-  let profileRequest = 0
   watch(
-    () => detail.value.author.id,
-    async (authorId) => {
+    identity,
+    async () => {
+      const authorId = detail.value.author.id
       if (!authorId) return
-      const request = ++profileRequest
+      const request = profiles.begin(true)
       try {
         const profile = await fetchUserProfile(authorId, { apiBase: apiBase.value })
-        if (request !== profileRequest || detail.value.author.id !== authorId) return
+        if (!request.current()) return
         detail.value.author = {
           ...detail.value.author,
           nickname: profile.nickname || detail.value.author.nickname,
@@ -79,8 +89,8 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
           ]
         }
       } catch (error) {
-        if (typeof console !== 'undefined') console.warn('[ContentAuthor] profile load failed', error)
-      }
+        if (request.current() && typeof console !== 'undefined') console.warn('[ContentAuthor] profile load failed', error)
+      } finally { request.finish() }
     },
     { immediate: true }
   )

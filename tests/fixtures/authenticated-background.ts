@@ -1,0 +1,23 @@
+import type { BrowserContext, Page } from '@playwright/test'
+import type { SignInCalendarVO } from '../../app/services/user/growth'
+
+/** Keep a mocked identity's unrelated background requests out of a live backend's auth session. */
+export async function mockAuthenticatedBackground(target: BrowserContext | Page, ticketRequested: () => void = () => {}) {
+  // These UI contract tests do not own a real WS credential. A temporarily unavailable ticket
+  // must leave the REST login usable; real sockets are exercised by the live presence/session suites.
+  await target.route('**/api/auth/ws-ticket', async route => {
+    ticketRequested()
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, data: null }) })
+  })
+  await target.route('**/api/growth/signin/calendar?**', async route => {
+    const query = new URL(route.request().url()).searchParams
+    const year = Number(query.get('year'))
+    const month = Number(query.get('month'))
+    const calendar: SignInCalendarVO = {
+      year, month, daysInMonth: new Date(year, month, 0).getDate(), firstDayOfWeekMonday: 1, firstDayOfWeekSunday: 2,
+      todayDay: 0, signedDays: [], signedToday: false, continueDays: 0, nextCycleDay: 1,
+      nextRewardPoints: 0, nextRewardExp: 0, cycleRewards: []
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: calendar }) })
+  })
+}

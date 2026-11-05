@@ -5,7 +5,7 @@ import TopicPage from '../../app/pages/community/topic/[id].vue'
 import type { ForumReplyPage, ForumTopicDetail } from '../../app/services/forum/forum'
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null) })
+  useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null), sessionKey: ref('guest:1') })
 }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({
   useFeedback: () => ({ success: vi.fn(), error: vi.fn() })

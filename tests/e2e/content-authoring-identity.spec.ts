@@ -12,7 +12,7 @@ test('two consecutive editor saves preserve track and lyric identity', async ({ 
 
   const original = await page.request.get('/api/content/articles/594/edit')
   expect(original.ok()).toBe(true)
-  const before = (await original.json()).data
+  const before = (await original.json()).data.article
   const trackId = before.content.tracks[0].id
   const lyricsId = before.content.tracks[0].lyrics[0].id
   expect(lyricsId).toBe('975401')
@@ -28,7 +28,7 @@ test('two consecutive editor saves preserve track and lyric identity', async ({ 
     await page.getByTestId('editor-save').click()
     const response = await refreshed
     expect(response.ok()).toBe(true)
-    const after = (await response.json()).data
+    const after = (await response.json()).data.article
     expect(after.content.tracks[0].id).toBe(trackId)
     expect(after.content.tracks[0].lyrics[0].id).toBe(lyricsId)
     expect(after.title).toBe(title)

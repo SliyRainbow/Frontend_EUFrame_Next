@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { isAdministrator } = useAuthSession()
+const { isAdministrator, sessionKey } = useAuthSession()
 const route = useRoute()
 const router = useRouter()
 const config = useRuntimeConfig()
@@ -60,10 +60,8 @@ interface SearchEntry {
  */
 const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchSuggestions({
   apiBase: apiBase.value,
-  // 只转 apiBase：商城侧走 services/http 的 Fetcher，搜索侧还是旧的 SearchFetcher，
-  // 两者的 query 类型不兼容。这里本来也从不注入 fetcher（测试打桩打的是模块）。
   fetchSuggestionsImpl: (value, options) => (mallMode.value
-    ? fetchStorefrontSuggestions(value, { apiBase: options?.apiBase })
+    ? fetchStorefrontSuggestions(value, { apiBase: options?.apiBase, signal: options?.signal })
     : fetchSuggestions(value, options))
 })
 
@@ -110,6 +108,11 @@ watch(mallMode, () => {
   activeIndex.value = -1
 })
 
+watch(() => sessionKey.value, () => {
+  resetSuggestions()
+  if (isOpen.value && keyword.value.trim() && !props.admin) runSuggestions(keyword.value)
+})
+
 function openPanel() {
   // 管理端聚焦即展示全部设置项；内容端需有关键词或已有联想结果才展开。
   if (props.admin || keyword.value.trim() || suggestions.value.length > 0) {
@@ -120,6 +123,16 @@ function openPanel() {
 function closePanel() {
   isOpen.value = false
   activeIndex.value = -1
+}
+
+function clearSearch(mobile = false) {
+  keyword.value = ''
+  activeIndex.value = -1
+  if (closeTimer != null) {
+    window.clearTimeout(closeTimer)
+    closeTimer = null
+  }
+  ;(mobile ? mobileInputRef : inputRef).value?.focus()
 }
 
 async function openMobile() {
@@ -179,10 +192,12 @@ function onEnter() {
     if (target?.to) go(target)
     return
   }
-  submitContent(picked?.label)
+  if (picked) onPick(picked)
+  else submitContent()
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault()
@@ -252,6 +267,18 @@ defineExpose({ open: openMobile, close: closeMobile })
       @blur="onBlur"
     >
       <UIcon slot="leading-icon" name="i-lucide-search" />
+      <md-icon-button
+        v-if="keyword"
+        slot="trailing-icon"
+        data-testid="topbar-search-clear"
+        type="button"
+        :aria-label="t('topbar.clearSearch')"
+        @mousedown.prevent
+        @keydown.stop
+        @click="clearSearch()"
+      >
+        <UIcon name="i-mdi-close" />
+      </md-icon-button>
     </md-filled-text-field>
     <UIcon v-else name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
     <input
@@ -259,15 +286,27 @@ defineExpose({ open: openMobile, close: closeMobile })
       ref="inputRef"
       v-model="keyword"
       data-testid="topbar-search"
+      :maxlength="mallMode ? 100 : 200"
       type="search"
       autocomplete="off"
       :placeholder="placeholder"
-      class="h-10 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
+      class="topbar-search-input h-10 w-full rounded-xl bg-slate-100 pl-11 pr-12 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
       @focus="openPanel"
       @input="openPanel"
       @keydown="onKeydown"
       @blur="onBlur"
     >
+    <md-icon-button
+      v-if="!admin && keyword"
+      data-testid="topbar-search-clear"
+      type="button"
+      class="absolute right-1 top-1/2 -translate-y-1/2"
+      :aria-label="t('topbar.clearSearch')"
+      @mousedown.prevent
+      @click="clearSearch()"
+    >
+      <UIcon name="i-mdi-close" />
+    </md-icon-button>
     <md-list
       v-if="showPanel && admin"
       data-testid="topbar-search-suggestions"
@@ -317,19 +356,56 @@ defineExpose({ open: openMobile, close: closeMobile })
             <UIcon name="i-lucide-arrow-left" />
           </md-icon-button>
           <div class="relative flex-1">
-            <md-filled-text-field v-if="admin" ref="mobileInputRef" data-testid="topbar-search-mobile" class="md-search-field w-full" type="search" autocomplete="off" :placeholder="placeholder" :value="keyword" @input="keyword = ($event.target as EventTarget & { value?: string }).value ?? ''" @keydown="onKeydown"><UIcon slot="leading-icon" name="i-lucide-search" /></md-filled-text-field>
+            <md-filled-text-field
+              v-if="admin"
+              ref="mobileInputRef"
+              data-testid="topbar-search-mobile"
+              class="md-search-field w-full"
+              type="search"
+              autocomplete="off"
+              :placeholder="placeholder"
+              :value="keyword"
+              @input="keyword = ($event.target as EventTarget & { value?: string }).value ?? ''"
+              @keydown="onKeydown"
+            >
+              <UIcon slot="leading-icon" name="i-lucide-search" />
+              <md-icon-button
+                v-if="keyword"
+                slot="trailing-icon"
+                data-testid="topbar-search-mobile-clear"
+                type="button"
+                :aria-label="t('topbar.clearSearch')"
+                @mousedown.prevent
+                @keydown.stop
+                @click="clearSearch(true)"
+              >
+                <UIcon name="i-mdi-close" />
+              </md-icon-button>
+            </md-filled-text-field>
             <UIcon v-else name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
             <input
               v-if="!admin"
               ref="mobileInputRef"
               v-model="keyword"
               data-testid="topbar-search-mobile"
+              :maxlength="mallMode ? 100 : 200"
               type="search"
               autocomplete="off"
               :placeholder="placeholder"
-              class="h-10 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
+              class="topbar-search-input h-10 w-full rounded-xl bg-slate-100 pl-11 pr-12 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
               @keydown="onKeydown"
             >
+            <md-icon-button
+              v-if="!admin && keyword"
+              data-testid="topbar-search-mobile-clear"
+              type="button"
+              class="absolute right-1 top-1/2 -translate-y-1/2"
+              :aria-label="t('topbar.clearSearch')"
+              @mousedown.prevent
+              @click="clearSearch(true)"
+            >
+              <UIcon name="i-mdi-close" />
+            </md-icon-button>
           </div>
         </div>
 
@@ -355,6 +431,11 @@ defineExpose({ open: openMobile, close: closeMobile })
 </template>
 
 <style scoped>
+/* Material text fields already suppress this control inside their shadow root. */
+.topbar-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .admin-search-results {
   --md-list-container-color: var(--md-sys-color-surface-container-high);
   box-shadow: 0 2px 6px 2px rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.3);

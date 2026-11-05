@@ -342,7 +342,6 @@ export default {
       updatePrivacySetting: "Saving your privacy settings failed"
     },
     search: {
-      fetchSearchOverview: "Could not load the search overview",
       fetchSearchResult: "Could not load search results",
       fetchSuggestions: "Could not load search suggestions"
     },

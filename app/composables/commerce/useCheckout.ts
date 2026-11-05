@@ -224,7 +224,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const walletSettled = ref(false)
   const wallet = computed<CheckoutWallet>(() => ({
     balance: normalizeAmount(profile.value?.balance ?? null),
-    points: typeof profile.value?.points === 'number' ? profile.value.points : null
+    points: profile.value?.points ?? null
   }))
   const payOptions = computed(() => payMethodOptions(groups.value, orderQuotes.value, wallet.value))
   /** 付法列表要等余额与报价都到了才画：先画出一排「不可用」再跳成可用，那一下闪动就是 bug。 */

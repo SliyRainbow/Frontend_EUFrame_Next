@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
 
@@ -8,6 +9,7 @@ const profile = {
 }
 
 test.beforeEach(async ({ context }) => {
+  await mockAuthenticatedBackground(context)
   let signedIn = false
   await context.route('**/api/users/me', route => route.fulfill({
     status: signedIn ? 200 : 401, contentType: 'application/json',
@@ -15,7 +17,8 @@ test.beforeEach(async ({ context }) => {
   }))
   await context.route('**/api/auth/login', async route => {
     signedIn = true
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: profile }) })
+    await route.fulfill({ contentType: 'application/json', headers: { 'set-cookie': 'euframe_session_hint=1; Path=/; SameSite=Lax' },
+      body: JSON.stringify({ code: 200, data: profile }) })
   })
 })
 

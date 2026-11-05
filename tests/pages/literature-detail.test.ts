@@ -16,7 +16,7 @@ const state = {
   error: ref<unknown>(null),
   loadDeferred: vi.fn(async () => {})
 }
-const auth = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
+const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:0'), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true } }), refresh: vi.fn(async () => {}) }
 const pageFetch = vi.fn(async () => ({ code: 200, data: {

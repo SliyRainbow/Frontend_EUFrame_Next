@@ -124,6 +124,27 @@ describe('TopbarSearch', () => {
     expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
   })
 
+  it('clears the query and suggestions with a labelled Material button and keeps input focus', async () => {
+    const wrapper = mount(TopbarSearch, { global, attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search"]')
+    expect(wrapper.find('[data-testid="topbar-search-clear"]').exists()).toBe(false)
+    await input.setValue('rain')
+    await flushSuggestions(wrapper)
+
+    const clear = wrapper.get('[data-testid="topbar-search-clear"]')
+    expect(clear.element.tagName).toBe('MD-ICON-BUTTON')
+    expect(clear.attributes('aria-label')).toBe('清空搜索')
+    expect(clear.find('[name="i-mdi-close"]').exists()).toBe(true)
+    await clear.trigger('click')
+    await flushSuggestions(wrapper)
+
+    expect(input.element.value).toBe('')
+    expect(document.activeElement).toBe(input.element)
+    expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="topbar-search-clear"]').exists()).toBe(false)
+    expect(useRouter().push).not.toHaveBeenCalled()
+  })
+
   describe('admin (settings) mode', () => {
     beforeEach(() => {
       useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
@@ -195,6 +216,22 @@ describe('TopbarSearch', () => {
       await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
 
       expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
+    })
+
+    it('clears the admin filter without activating a search result from the button keyboard event', async () => {
+      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const input = wrapper.get('[data-testid="topbar-search"]')
+      ;(input.element as HTMLElement & { value: string }).value = '邮件'
+      await input.trigger('input')
+      const clear = wrapper.get('[data-testid="topbar-search-clear"]')
+      expect(clear.attributes('slot')).toBe('trailing-icon')
+      await clear.trigger('keydown', { key: 'Enter' })
+      await clear.trigger('click')
+
+      expect(useRouter().push).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="topbar-search-clear"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('md-list-item'))
+        .toHaveLength(adminNavigationPages(adminNavigationGroups).length)
     })
 
     it('finds QQ configuration from the complete settings catalog', async () => {

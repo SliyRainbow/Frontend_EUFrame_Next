@@ -34,7 +34,7 @@ export function useFileUpload() {
   async function upload(file: File, opts: UploadOptions = {}): Promise<string> {
     if (!isAuthenticated.value) throw new Error('未登录')
     if (!opts.skipValidation) {
-      // 按后台「上传设置」里站内小图的格式与大小早失败、提示用户；后端还会按同一规则核验，并核对文件头与尺寸
+      // 头像、Banner 等共用全局格式与图片大小规则；后端另行核对文件头和像素尺寸。
       const problem = policy.problem(file, 'siteImage')
       if (problem) {
         const e = new Error(problem)

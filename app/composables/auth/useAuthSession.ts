@@ -69,9 +69,14 @@ export function useAuthSession() {
     }
   }
 
-  async function synchronizeSession(): Promise<AuthUserDTO | null> {
-    // Invalidate outstanding per-account reads before accepting an external cookie change.
-    revision.value += 1
+  async function synchronizeSession(externalChange = true): Promise<AuthUserDTO | null> {
+    // A login/logout hint invalidates even a same-account re-login. Ordinary focus only
+    // probes the server: unchanged identity must not reset forms, pagination or media.
+    if (externalChange) {
+      revision.value += 1
+      authToken.value = null
+      notifySessionHooks(hooks)
+    }
     return fetchSession()
   }
 

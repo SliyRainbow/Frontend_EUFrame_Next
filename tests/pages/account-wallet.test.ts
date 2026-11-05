@@ -61,6 +61,20 @@ describe('AccountWalletPage recharge', () => {
     setMockRoute({ path: '/account/wallet', query: {} })
   })
 
+  it('renders the maximum balance and signed cent movements without numeric rounding', async () => {
+    const maximum = '99999999999999999.99'
+    profileState.profile.value = { balance: maximum }
+    walletApi.fetchWalletHistory.mockResolvedValue({ ...emptyPage(), empty: false, totalElements: 2, totalPages: 1, content: [
+      { id: '1', userId: '1', type: 'BALANCE', amount: maximum, description: 'large amount', createTime: '' },
+      { id: '2', userId: '1', type: 'BALANCE', amount: '-0.01', description: 'one cent', createTime: '' }
+    ] })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+    expect(wrapper.text()).toContain(maximum)
+    expect(wrapper.findAll('li span.font-mono').map(row => row.text())).toEqual(['+' + maximum, '-0.01'])
+    expect(wrapper.text()).not.toContain('100000000000000000.00')
+  })
+
   it('validates the amount before creating the recharge, then redirects to epay', async () => {
     rechargeApi.createWalletRecharge.mockResolvedValue({
       payNo: 'P1001',

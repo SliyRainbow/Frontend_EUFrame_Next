@@ -54,9 +54,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   const unregister = registerRequestReplayer(coordinator.withRefresh)
   // 切回标签页、别的标签页登录或退出时核对会话；游客没有会话可核对，不发请求（见 shouldSynchronizeSession）
-  const unobserve = observeSessionChanges(() => nuxtApp.runWithContext(() =>
+  const unobserve = observeSessionChanges(externalChange => nuxtApp.runWithContext(() =>
     shouldSynchronizeSession(hasSessionHintCookie(), session.currentUser.value)
-      ? session.synchronizeSession()
+      ? session.synchronizeSession(externalChange)
       : Promise.resolve(null)))
   if (import.meta.hot) import.meta.hot.dispose(() => { unregister(); coordinator.close(); unobserve() })
 

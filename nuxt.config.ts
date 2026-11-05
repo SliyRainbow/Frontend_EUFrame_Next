@@ -63,23 +63,8 @@ export default defineNuxtConfig({
       mode: 'out-in'
     },
     head: {
-      // 全局默认 SEO 头。具体页面用 useSeo({ title }) 覆盖；title 走 titleTemplate 拼接成
-      // "页面标题 - EUFrame NEXT - 下一代小马同人收录与整理平台"。
-      // SSR 阶段直接渲入 HTML，对 OG / Twitter / 搜索引擎都即时可见。
-      //
-      // 三段式格式：页面名 - 网站名 - 副标题
-      //   - 页面名靠前：浏览器标签页和搜索结果第一眼能看到具体内容
-      //   - 网站名在中：品牌强化
-      //   - 副标题在尾：作为 SEO 关键词进搜索摘要（"小马同人"是核心检索词）
-      // 这跟腾讯视频"首页 - 腾讯视频 - 中国领先的在线流媒体平台"是同款思路。
-      //
-      // 关键约束：页面级 useSeo **不要**注入 titleTemplate，否则 SPA 切换时会出现
-      // 跨路由泄漏 bug（旧页面的 titleTemplate 还没销毁就作用在新页面上，导致新页面
-      // <title> 丢后缀，刷新才恢复）。这条规则在 useSeo composable 里强制——它没暴露
-      // titleTemplate 选项。
-      //
-      // 各页面覆盖建议的描述长度：70-90 个汉字（约 150-160 字符），第一句独立可读，
-      // 因为 Google 摘要会在 ~155 字符处截断。
+      // 全站标题模板只在此定义；页面用 useSeo 提供标题，避免模板跨路由叠加。
+      // 默认 SEO 在 SSR 输出，页面可覆盖各项 metadata。
       titleTemplate: '%s - EUFrame NEXT - 下一代小马同人收录与整理平台',
       // 全局默认 title——给"未传 title"的页面（如未来某个忘了 useSeo 的页面）做兜底。
       // 首页明确用 useSeo 传"首页"作为 title，不走这个兜底。
@@ -108,22 +93,9 @@ export default defineNuxtConfig({
     }
   },
   /**
-   * 关键设计：apiBase 默认是空串。
-   *
-   * 浏览器视角下，所有 /api/** 请求都打到当前源（localhost:3000 / euframe.com），
-   * 由 nitro 反向代理到真实后端（见下方 routeRules）。这样：
-   *   - 前后端同源，HttpOnly cookie 自然跨页面刷新保留
-   *   - 不再触发跨站请求 → CORS 简化、SameSite=Lax 不会误伤
-   *   - 生产部署时把 NUXT_API_PROXY_TARGET 改成内网后端地址即可
-   *
-   * SSR 阶段同样跑代理：plugins/auth-session.ts 里的 $fetch('/api/users/me')
-   * 经由 nitro 转发，不需要再手写 baseURL。
-   *
-   * wsBase：WebSocket（STOMP-over-SockJS）专用绝对地址。
-   * Nitro 的 routeRules.proxy 只是普通 HTTP 反向代理，**不处理 Upgrade 头**——
-   * 浏览器发 ws:// 经过 nitro 时 Upgrade 字段被剥掉，后端收到普通 GET 然后报
-   * "Handshake failed due to invalid Upgrade header: null"。所以 WS 必须直连后端。
-   * WS 鉴权走短期 ticket（authToken Authorization 头），不依赖 cookie，跨域无碍。
+   * 浏览器 API 默认同源，经下方允许的 Nitro 路径代理到内部 API。
+   * 私有 SSR 请求由 plugins/auth-session.server.ts 等入口使用当前请求的 fetch 转发凭据。
+   * wsBase 为 STOMP/SockJS 的后端地址；普通 HTTP 代理规则不承担 WebSocket Upgrade。
    */
   runtimeConfig: {
     apiProxyTarget: configuredApiProxyTarget,
@@ -168,8 +140,7 @@ export default defineNuxtConfig({
         'frame-ancestors': ["'none'"],
         'base-uri': ["'self'"],
         'form-action': ["'self'"],
-        // 必须显式写：nuxt-security 默认开着它。站点走 http（本地开发、本机预览）时开着它，浏览器会把站内地址
-        // 浏览器会把站内请求升级成 https；HTTP 调试入口没有 TLS 时会报 ERR_SSL_PROTOCOL_ERROR
+        // 仅 HTTPS 站点启用请求升级；本地 HTTP 入口不能被强制升级到未提供的 TLS 端口。
         'upgrade-insecure-requests': servesHttps
       },
       xFrameOptions: 'DENY',
@@ -193,21 +164,8 @@ export default defineNuxtConfig({
   routeRules: (() => {
     const target = configuredApiProxyTarget
 
-    // 安全响应头：仅作用于非 /api 路由（HTML 页面、静态资源），
-    // 因为 Nitro routeRules 是最长前缀匹配，/api/** 走代理规则不会落到这里。
-    //
-    // CSP 关键约束：
-    //   - script-src 使用 nuxt-security 的逐请求 nonce，SSR hydration 内联脚本不依赖 unsafe-inline。
-    //   - worker-src 'self' blob:：artplayer 弹幕插件用 Web Worker 渲染，Worker 从 blob: URL
-    //     创建。不显式设 worker-src 会回退到 script-src，blob: 被拦掉导致弹幕加载失败。
-    //   - connect-src 含 wsBase：WebSocket 直连后端不经 Nitro 代理，CSP 必须显式放行其 ws:// / wss:// origin。
-    //   - connect-src 含存储来源：播放器用 fetch 读字幕、歌词文件（再转成 VTT / 逐行歌词），跟着内容地址跳到媒体网关
-    //     或对象存储；作品分片由浏览器直传对象存储。img-src / media-src 管不到 fetch，不列出来字幕和歌词会被静默拦掉。
-    //     来源随后台的存储位置变，运行时从后端读（server/plugins/storage-origins.ts），只列确切来源，不放行整个 https:。
-    //   - connect-src 含 blob:：头像/横幅/店铺头像的裁剪器（vue-advanced-cropper）要读回用户刚选的本地图片
-    //     （blob: 地址）来校正 EXIF 方向；不放行时裁剪框一片空白、「完成裁剪」没有产出。blob: 只能指向
-    //     本页自己创建的对象，放行它不开任何跨站通道。
-    //   - frame-ancestors 'none' + X-Frame-Options: DENY 双保险防点击劫持。
+    // 仅转发明确允许的业务路径，避免将全部后端端点暴露为代理入口。
+    // CSP 的 nonce、Worker/blob 与存储来源规则在 security.headers 和 storage-origins 插件维护。
     const apiPrefixes = [
       '/api/auth',
       '/api/users',
@@ -265,16 +223,7 @@ export default defineNuxtConfig({
       if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
     }
   },
-  /**
-   * Vite dev server 的 allowedHosts：开发期通过 nginx 反代用域名访问（nextdev.eqmemory.cn）
-   * 时，Host 头不是 localhost，Vite 5 默认会以"DNS rebinding 防护"为由拒绝并提示
-   * "Blocked request. This host ... is not allowed"。
-   *
-   * 这里显式加白本地开发域名。生产环境跑的是 build 产物（Nitro 服务端），
-   * 不会经过 Vite dev server，所以这条配置只在 nuxt dev 时生效，对 build 没副作用。
-   *
-   * 如果以后再加 dev 域名（比如 staging.eqmemory.cn 也连本地服务调试），追加进数组即可。
-   */
+  /** Vite 开发服务器仅允许明确的本地调试来源；生产 Nitro 服务不使用此规则。 */
   vite: {
     plugins: [tailwindcss()],
     vue: {
@@ -292,21 +241,7 @@ export default defineNuxtConfig({
     preference: 'system',
     fallback: 'light',
     classSuffix: '',
-    /**
-     * 持久化方式：cookie（默认 localStorage）。
-     *
-     * 改成 cookie 的原因：localStorage 只有浏览器才能读，SSR 渲染时永远拿不到，
-     * 导致服务端用配置里的 preference='system' 渲染初始 HTML；浏览器水合时
-     * 偶发性时序问题（注入的 inline script 与 Vue hydration 抢跑）会让
-     * useColorMode() 的初始 reactive state 仍然是 'system'，紧接着把
-     * 这个 'system' 写回 localStorage，覆盖掉用户之前手动选的 'dark'——
-     * 表现就是"多次刷新页面后，黑夜模式被重置成跟随系统"。
-     *
-     * cookie 在 SSR 阶段就能通过请求头读到，服务端用真实偏好渲染初始 HTML，
-     * 客户端读到的也是同一个值，不再有"system 覆盖 dark"的时序窗口。
-     *
-     * storageKey 显式命名为项目专属，避免跟其它使用同款模块的子站冲突。
-     */
+    // Cookie 让 SSR 与客户端读取相同的主题偏好；项目专用 key 避免与其他站点冲突。
     storage: 'cookie',
     storageKey: 'euframe_color_mode_v2'
   },

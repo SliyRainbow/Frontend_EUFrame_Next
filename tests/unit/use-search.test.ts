@@ -1,34 +1,16 @@
-import { nextTick } from 'vue'
+import { effectScope, nextTick } from 'vue'
 import {
   SEARCH_TAB_TYPE_MAP,
   useSearchResults,
   useSearchSuggestions
 } from '../../app/composables/content/useSearch'
 import type {
-  SearchOverview,
   SearchPage,
   SearchContentItem,
   SearchTopicItem,
   SearchUser,
   SearchResultRequest
 } from '../../app/services/search/search'
-
-function makeOverview(): SearchOverview {
-  return {
-    videos: [],
-    musics: [],
-    literatures: [],
-    galleries: [],
-    topics: [],
-    users: [],
-    videoCount: 0,
-    musicCount: 0,
-    literatureCount: 0,
-    galleryCount: 0,
-    topicCount: 0,
-    userCount: 0
-  }
-}
 
 function makeContentPage(items: SearchContentItem[]): SearchPage<SearchContentItem> {
   return {
@@ -134,40 +116,24 @@ describe('useSearchSuggestions', () => {
     await Promise.resolve()
     expect(suggestions.value).toEqual(['new-1'])
   })
+
+  it('invalidates the old response before the next debounce fires', async () => {
+    let finish!: (items: string[]) => void
+    const fetchSuggestionsImpl = vi.fn(() => new Promise<string[]>(resolve => { finish = resolve }))
+    const search = useSearchSuggestions({ debounceMs: 200, fetchSuggestionsImpl })
+    search.run('old')
+    await vi.advanceTimersByTimeAsync(200)
+    search.run('new')
+    finish(['obsolete'])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(search.suggestions.value).toEqual([])
+    expect(fetchSuggestionsImpl).toHaveBeenCalledTimes(1)
+    search.reset()
+  })
 })
 
 describe('useSearchResults', () => {
-  it('loads overview and stores result on the overview ref', async () => {
-    const overview = makeOverview()
-    overview.videos = [{
-      id: '1',
-      authorId: '1',
-      authorNickname: null,
-      authorAvatar: null,
-      title: 'sample',
-      summary: null,
-      coverUrl: null,
-      type: 'VIDEO',
-      rating: 'GENERAL',
-      tags: [],
-      viewCount: 1,
-      likeCount: 1,
-      createdAt: '2026-05-01T12:00:00',
-      updatedAt: '2026-05-02T12:00:00'
-    }]
-    overview.videoCount = 12
-
-    const fetchOverviewImpl = vi.fn(async () => overview)
-    const fetchResultImpl = vi.fn()
-    const search = useSearchResults({ fetchOverviewImpl, fetchResultImpl })
-
-    await search.loadOverview('rain')
-
-    expect(search.overview.value.videos).toHaveLength(1)
-    expect(search.overview.value.videoCount).toBe(12)
-    expect(search.pending.value).toBe(false)
-  })
-
   it('separates content, topic and user pages depending on type', async () => {
     const fetchResultImpl = vi.fn(async (req: SearchResultRequest) => {
       if (req.type === 'USER') return makeUserPage([{ id: '1', nickname: 'a', username: 'a', avatar: null, bio: null, level: 1 }]) as never
@@ -194,7 +160,7 @@ describe('useSearchResults', () => {
         title: 'sample',
         summary: null,
         coverUrl: null,
-        type: req.type,
+        type: req.type === 'ALL' ? 'VIDEO' : req.type,
         rating: 'GENERAL',
         tags: [],
         viewCount: 1,
@@ -205,7 +171,6 @@ describe('useSearchResults', () => {
     })
 
     const search = useSearchResults({
-      fetchOverviewImpl: vi.fn(async () => makeOverview()),
       fetchResultImpl: fetchResultImpl as never
     })
 
@@ -226,29 +191,70 @@ describe('useSearchResults', () => {
   })
 
   it('SEARCH_TAB_TYPE_MAP exposes uppercase backend types', () => {
+    expect(SEARCH_TAB_TYPE_MAP.all).toBe('ALL')
     expect(SEARCH_TAB_TYPE_MAP.video).toBe('VIDEO')
     expect(SEARCH_TAB_TYPE_MAP.music).toBe('MUSIC')
     expect(SEARCH_TAB_TYPE_MAP.gallery).toBe('GALLERY')
     expect(SEARCH_TAB_TYPE_MAP.topic).toBe('TOPIC')
     expect(SEARCH_TAB_TYPE_MAP.user).toBe('USER')
+    expect(SEARCH_TAB_TYPE_MAP.game).toBe('GAME')
   })
 
-  it('reset clears all pages and the overview', async () => {
-    const overview = makeOverview()
-    overview.videoCount = 9
-    const search = useSearchResults({
-      fetchOverviewImpl: vi.fn(async () => overview),
-      fetchResultImpl: vi.fn(async () => makeContentPage([])) as never
-    })
+  it('shares request ownership across mixed and category results, including pending and empty state', async () => {
+    let finishMixed!: (value: SearchPage<SearchContentItem>) => void
+    let finishMusic!: (value: SearchPage<SearchContentItem>) => void
+    const fetchResultImpl = vi.fn((request: SearchResultRequest) => new Promise<SearchPage<SearchContentItem>>(resolve => {
+      if (request.type === 'ALL') finishMixed = resolve
+      else finishMusic = resolve
+    }))
+    const search = useSearchResults({ fetchResultImpl: fetchResultImpl as never })
+    const old = search.loadByType({ keyword: 'previous', type: 'ALL' })
+    const current = search.loadByType({ keyword: 'new', type: 'MUSIC' })
+    finishMixed(makeContentPage([{ id: 'old-video', type: 'VIDEO' } as SearchContentItem]))
+    await old
+    expect(search.pending.value).toBe(true)
+    expect(search.loaded.value).toBe(false)
+    expect(search.contentPage.value).toBeNull()
+    finishMusic(makeContentPage([]))
+    await current
+    expect(search.loaded.value).toBe(true)
+    expect(search.pending.value).toBe(false)
+    expect(search.contentPage.value?.content).toEqual([])
+  })
 
-    await search.loadOverview('rain')
-    expect(search.overview.value.videoCount).toBe(9)
+  it('clears the previous category synchronously and cancels requests on disposal', async () => {
+    let finish!: (value: SearchPage<SearchContentItem>) => void
+    const fetcher = vi.fn(() => new Promise<SearchPage<SearchContentItem>>(resolve => { finish = resolve }))
+    const scope = effectScope()
+    const search = scope.run(() => useSearchResults({ fetchResultImpl: fetcher as never }))!
+    search.contentPage.value = makeContentPage([{ id: 'old-video', type: 'VIDEO' } as SearchContentItem])
+    const pending = search.loadByType({ keyword: 'new', type: 'MUSIC' })
+    expect(search.contentPage.value).toBeNull()
+    const options = fetcher.mock.calls[0] as unknown as [unknown, { signal: AbortSignal }]
+    scope.stop()
+    expect(options[1].signal.aborted).toBe(true)
+    finish(makeContentPage([]))
+    await pending
+    expect(search.loaded.value).toBe(false)
+    expect(search.contentPage.value).toBeNull()
+  })
+
+  it('loads mixed results and clears all pages on reset', async () => {
+    const mixed = makeContentPage([
+      { id: '1', type: 'VIDEO' } as SearchContentItem,
+      { id: '2', type: 'MUSIC' } as SearchContentItem
+    ])
+    const fetchResultImpl = vi.fn(async () => mixed)
+    const search = useSearchResults({ fetchResultImpl: fetchResultImpl as never })
+    await search.loadByType({ keyword: 'rain', type: 'ALL' })
+    expect(search.contentPage.value).toEqual(mixed)
+    expect(search.topicPage.value).toBeNull()
+    expect(search.userPage.value).toBeNull()
 
     search.reset()
     await nextTick()
-
-    expect(search.overview.value.videoCount).toBe(0)
     expect(search.contentPage.value).toBeNull()
     expect(search.userPage.value).toBeNull()
+    expect(search.loaded.value).toBe(false)
   })
 })

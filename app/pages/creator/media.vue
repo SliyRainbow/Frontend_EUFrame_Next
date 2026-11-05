@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { definePageMeta, useI18n } from '#imports'
+import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
+import MediaAssetPreview from '../../components/content/editor/MediaAssetPreview.vue'
+import ModalDialog from '../../components/ui/ModalDialog.vue'
+import UMdSelect from '../../components/UMdSelect.vue'
+import { useMediaLibrary } from '../../composables/content/useMediaLibrary'
+import { useSeo } from '../../composables/ui/useSeo'
+import type { MediaAssetKind, MediaAssetStatus, MediaAssetSummary } from '../../features/content/model/media-asset'
+
+definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
+const { t, locale } = useI18n()
+useSeo({ title: () => t('creator.mediaLibrary.title'), robots: 'noindex,nofollow' })
+const library = useMediaLibrary()
+const { items, kind, status, pending, mutating, error, nextCursor } = library
+const kinds: MediaAssetKind[] = ['IMAGE', 'VIDEO', 'AUDIO', 'SUBTITLE', 'LYRICS', 'ARCHIVE', 'DOCUMENT', 'OTHER']
+const statuses: MediaAssetStatus[] = ['READY', 'PROCESSING', 'UPLOADING', 'FAILED', 'QUARANTINED']
+const kindOptions = computed(() => [{ value: '', label: t('creator.mediaLibrary.allTypes') }, ...kinds.map(value => ({ value, label: t(`creator.mediaAsset.kind.${value}`) }))])
+const statusOptions = computed(() => statuses.map(value => ({ value, label: t(`creator.mediaLibrary.statuses.${value}`) })))
+function changeKind(value: string) { kind.value = kinds.find(candidate => candidate === value) ?? '' }
+function changeStatus(value: string) { status.value = statuses.find(candidate => candidate === value) ?? 'READY' }
+const selected = ref<MediaAssetSummary | null>(null)
+const action = ref<'rename' | 'delete'>('rename')
+const filename = ref('')
+const actionError = ref('')
+
+function open(asset: MediaAssetSummary, nextAction: 'rename' | 'delete') {
+  selected.value = asset
+  action.value = nextAction
+  filename.value = asset.originalFilename
+  actionError.value = ''
+}
+function close() { if (!mutating.value) { selected.value = null; actionError.value = '' } }
+watch(library.identity, () => { selected.value = null; actionError.value = '' }, { flush: 'sync' })
+async function confirm() {
+  if (!selected.value || mutating.value) return
+  actionError.value = ''
+  try {
+    const success = action.value === 'rename'
+      ? await library.rename(selected.value.id, filename.value)
+      : await library.remove(selected.value.id)
+    if (success) selected.value = null
+  } catch (failure) {
+    actionError.value = failure instanceof Error ? failure.message : t(`creator.mediaLibrary.${action.value}Failed`)
+  }
+}
+function date(value: string) { return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value)) }
+</script>
+
+<template>
+  <div data-testid="creator-media-page" class="mx-auto w-full max-w-[80rem] space-y-5 pb-4">
+    <CreatorMobileTabs />
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold">{{ t('creator.mediaLibrary.title') }}</h1>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.description') }}</p>
+      </div>
+      <md-outlined-button :disabled="pending || mutating" @click="library.load()">
+        {{ t('creator.mediaLibrary.refresh') }}
+      </md-outlined-button>
+    </header>
+    <div class="grid gap-3 sm:max-w-xl sm:grid-cols-2">
+      <UMdSelect :model-value="kind" :options="kindOptions" :label="t('creator.mediaLibrary.type')" :disabled="mutating" test-id="media-kind-filter" @update:model-value="changeKind" />
+      <UMdSelect :model-value="status" :options="statusOptions" :label="t('creator.mediaLibrary.status')" :disabled="mutating" test-id="media-status-filter" @update:model-value="changeStatus" />
+    </div>
+    <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.protectedHint') }}</p>
+    <div v-if="error" role="alert" class="flex items-center gap-3 py-6 text-sm">
+      {{ t('creator.mediaLibrary.loadFailed') }}
+      <md-text-button :disabled="pending" @click="library.load(Boolean(items.length))">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div :key="library.identity.value" class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" :aria-busy="pending">
+      <article v-for="asset in items" :key="asset.id" data-testid="media-library-item" :data-asset-id="asset.id" class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]">
+        <MediaAssetPreview :asset="asset" defer compact />
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--md-sys-color-outline-variant)]/40 px-3 py-2">
+          <div class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <time :datetime="asset.createdAt">{{ date(asset.createdAt) }}</time>
+            <span v-if="asset.inUse" class="ml-2">{{ t('creator.mediaLibrary.inUse') }}</span>
+          </div>
+          <div class="flex items-center">
+            <md-text-button data-testid="media-rename" :disabled="pending || mutating" @click="open(asset, 'rename')">{{ t('creator.mediaLibrary.rename') }}</md-text-button>
+            <md-text-button data-testid="media-delete" :disabled="pending || mutating || asset.inUse || asset.status === 'PROCESSING' || asset.status === 'UPLOADING'" @click="open(asset, 'delete')">{{ t('creator.mediaLibrary.delete') }}</md-text-button>
+          </div>
+        </div>
+      </article>
+    </div>
+    <p v-if="pending" role="status" class="py-8 text-center text-sm">{{ t('common.loading') }}</p>
+    <p v-else-if="!error && !items.length" data-testid="media-library-empty" class="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.empty') }}</p>
+    <div v-if="nextCursor" class="text-center">
+      <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">{{ t('creator.mediaLibrary.loadMore') }}</md-outlined-button>
+    </div>
+    <ModalDialog :open="Boolean(selected)" :title="t(`creator.mediaLibrary.${action}`)" data-testid="media-manage-dialog" @close="close">
+      <form id="media-manage-form" class="space-y-3" @submit.prevent="confirm">
+        <template v-if="action === 'rename'">
+          <md-outlined-text-field :value="filename" :label="t('creator.mediaLibrary.filename')" maxlength="255" required :disabled="mutating" class="w-full" data-testid="media-filename" @input="filename = ($event.target as HTMLInputElement).value" />
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.extensionHint') }}</p>
+        </template>
+        <p v-else class="break-words text-sm leading-6">{{ t('creator.mediaLibrary.deleteConfirm', { name: selected?.originalFilename }) }}</p>
+        <p v-if="actionError" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ actionError }}</p>
+      </form>
+      <template #actions>
+        <md-text-button :disabled="mutating" @click="close">{{ t('common.cancel') }}</md-text-button>
+        <md-filled-button data-testid="media-manage-confirm" :disabled="mutating || (action === 'rename' && !filename.trim())" @click="confirm">{{ mutating ? t('common.loading') : t(`creator.mediaLibrary.${action}`) }}</md-filled-button>
+      </template>
+    </ModalDialog>
+  </div>
+</template>

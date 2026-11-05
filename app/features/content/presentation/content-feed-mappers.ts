@@ -50,8 +50,8 @@ function previewText(content: ContentFeedItem, key: string, fallback: string): s
   if (key === 'duration' && (preview.kind === 'VIDEO' || preview.kind === 'MUSIC')) {
     return formatDurationMs(preview.durationMs)
   }
-  if (preview.kind === 'MUSIC' && key === 'artist') return preview.artist
-  if (preview.kind === 'MUSIC' && key === 'album') return preview.album
+  if (preview.kind === 'MUSIC' && key === 'artist') return preview.artist?.trim() || fallback
+  if (preview.kind === 'MUSIC' && key === 'album') return preview.album?.trim() || fallback
   if (preview.kind === 'LITERATURE' && key === 'words') return `${preview.wordCount}字`
   if (preview.kind === 'GAME' && key === 'engine') return preview.engine
   return fallback

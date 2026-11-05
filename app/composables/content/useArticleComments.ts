@@ -9,6 +9,8 @@ import type { ArticleCommentView } from '../../features/content/api/article-deta
 import { commentTextToHtml } from '../../utils/comment-html'
 import { ApiError } from '../../services/http'
 import { ApiBusinessCode } from '../../services/api-business-code'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 
 export interface ArticleCommentSubmitPayload {
   content: string
@@ -64,6 +66,10 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
   const likingIds = ref<string[]>([])
   /** 详情接口内嵌的首屏评论就是最新序，所以默认 latest；切到 hot 时整页重拉。 */
   const sort = ref<ArticleCommentSort>('latest')
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
+  const actions = useRequestScope(identity)
+  const pages = useRequestScope(() => JSON.stringify([identity.value, sort.value]))
   const totalCount = computed(() => {
     const supplied = options.count === undefined ? undefined : toValue(options.count)
     return typeof supplied === 'number' && Number.isFinite(supplied)
@@ -85,6 +91,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     // 点选的 @ 对象还原成 span[data-mention]。与论坛回复走同一个转换。
     const content = commentTextToHtml(text, payload.mentions, images)
 
+    const request = actions.begin()
     submitting.value = true
     try {
       const comment = await services.post(articleId, {
@@ -92,37 +99,43 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         parentId: payload.parentId ?? null,
         replyToUserId: payload.replyToUserId ?? null,
         mentionUserIds: payload.mentions?.map(mention => mention.id) ?? []
-      }, { apiBase: toValue(options.apiBase) })
+      }, { apiBase: toValue(options.apiBase), signal: request.signal })
+      if (!request.current()) return
       options.comments.value = insertComment(options.comments.value, comment, payload.parentId)
       options.onCountChange?.(1)
       options.onSubmitSuccess?.()
     } catch (error) {
       if (error instanceof ApiError) error.silent = true
+      if (!request.current()) return
       options.onError?.(error)
       if (isCommentsClosedError(error)) await options.onCommentsClosed?.()
     } finally {
-      submitting.value = false
+      if (request.current()) submitting.value = false
+      request.finish()
     }
   }
 
   async function loadMore() {
     const articleId = toValue(options.articleId)
     if (!articleId || loadingMore.value || !options.hasMore.value) return
+    const request = pages.begin(true)
     loadingMore.value = true
     try {
       const page = await services.fetchPage(articleId, {
         cursor: options.cursor.value,
         size: Math.max(1, Math.min(options.pageSize ?? 20, 50)),
         sort: sort.value,
-        apiBase: toValue(options.apiBase)
+        apiBase: toValue(options.apiBase), signal: request.signal
       })
+      if (!request.current()) return
       options.comments.value = [...options.comments.value, ...page.items]
       options.cursor.value = page.nextCursor
       options.hasMore.value = page.hasMore
     } catch (error) {
-      options.onError?.(error)
+      if (request.current()) options.onError?.(error)
     } finally {
-      loadingMore.value = false
+      if (request.current()) loadingMore.value = false
+      request.finish()
     }
   }
 
@@ -132,21 +145,24 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     const articleId = toValue(options.articleId)
     if (!articleId || target === sort.value || loadingMore.value) return
     sort.value = target
+    const request = pages.begin(true)
     loadingMore.value = true
     try {
       const page = await services.fetchPage(articleId, {
         cursor: null,
         size: Math.max(1, Math.min(options.pageSize ?? 20, 50)),
         sort: target,
-        apiBase: toValue(options.apiBase)
+        apiBase: toValue(options.apiBase), signal: request.signal
       })
+      if (!request.current()) return
       options.comments.value = page.items
       options.cursor.value = page.nextCursor
       options.hasMore.value = page.hasMore
     } catch (error) {
-      options.onError?.(error)
+      if (request.current()) options.onError?.(error)
     } finally {
-      loadingMore.value = false
+      if (request.current()) loadingMore.value = false
+      request.finish()
     }
   }
 
@@ -160,6 +176,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     if (!articleId || !target || likingIds.value.includes(commentId)) return
 
     const previous = target.isLiked
+    const request = actions.begin()
     options.comments.value = replaceComment(options.comments.value, commentId, comment => ({
       ...comment,
       isLiked: !previous,
@@ -169,8 +186,9 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
 
     try {
       const actual = await services.setLike(articleId, commentId, !previous, {
-        apiBase: toValue(options.apiBase)
+        apiBase: toValue(options.apiBase), signal: request.signal
       })
+      if (!request.current()) return
       if (actual !== !previous) {
         options.comments.value = replaceComment(options.comments.value, commentId, comment => ({
           ...comment,
@@ -179,6 +197,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         }))
       }
     } catch (error) {
+      if (!request.current()) return
       options.comments.value = replaceComment(options.comments.value, commentId, comment => ({
         ...comment,
         isLiked: previous,
@@ -186,11 +205,15 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
       }))
       options.onError?.(error)
     } finally {
-      likingIds.value = likingIds.value.filter(id => id !== commentId)
+      if (request.current()) likingIds.value = likingIds.value.filter(id => id !== commentId)
+      request.finish()
     }
   }
 
   function resetPagination() {
+    pages.invalidate()
+    actions.invalidate()
+    submitting.value = false
     options.cursor.value = null
     options.hasMore.value = true
     loadingMore.value = false
@@ -199,7 +222,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     sort.value = 'latest'
   }
 
-  watch(() => toValue(options.articleId), resetPagination)
+  watch(identity, resetPagination, { flush: 'sync' })
 
   return {
     submitting,

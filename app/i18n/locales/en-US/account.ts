@@ -299,6 +299,7 @@ export default {
       },
       history: {
         title: 'Transactions',
+        loadFailed: 'Transactions could not be loaded. Please try again.',
         empty: 'No records yet'
       }
     }

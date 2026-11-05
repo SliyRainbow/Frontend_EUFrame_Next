@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/music-detail'
 const state = { detail: ref<MusicDetailDTO | null>(null), loaded: ref(true), commentsPending: ref(false), recommendationsPending: ref(false), error: ref<unknown>(null), load: vi.fn(async () => {}), loadDeferred: vi.fn(async () => {}) }
-const auth = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
+const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:1'), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
 const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const interactions = { fetchStatus: vi.fn(async () => ({ liked: false, collected: false })), toggleLike: vi.fn(async () => true), toggleCollect: vi.fn(async () => true), postComment: vi.fn() }
@@ -212,7 +212,7 @@ describe('MusicDetailPage', () => {
     interactions.fetchStatus.mockResolvedValueOnce({ liked: false, collected: false })
     await flushPromises()
     await wrapper.get('[data-testid="like-action"]').trigger('click')
-    expect(interactions.toggleLike).toHaveBeenCalledWith('1', { apiBase: 'http://localhost:8080' }, true)
+    expect(interactions.toggleLike).toHaveBeenCalledWith('1', expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }), true)
     expect(wrapper.get('[data-testid="article-action-rail"]').attributes('data-active-keys')).toContain('like')
     expect(state.detail.value?.actions[0]?.count).toBe('4')
     expect(feedback.success).toHaveBeenCalled()
@@ -238,7 +238,7 @@ describe('MusicDetailPage', () => {
       '1',
       // 编辑框是纯文本，提交时统一转成后端存的富文本（与论坛回复同一转换）
       expect.objectContaining({ content: '<p>New comment</p>' }),
-      { apiBase: 'http://localhost:8080' }
+      expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) })
     )
     expect(state.detail.value?.comments[0]?.id).toBe('c-1')
     expect(state.detail.value?.actions[0]?.count).toBe('1')

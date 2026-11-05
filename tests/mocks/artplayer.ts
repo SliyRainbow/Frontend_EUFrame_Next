@@ -19,6 +19,7 @@ vi.mock('artplayer', () => {
     url: string
     poster: string
     currentTime: number
+    notice = { show: '' }
     option: Record<string, unknown>
     plugins: Record<string, unknown>
     /** 真播放器也是把元素表挂在这里（网页全屏时 $player 会被挪进 body），见 ArtplayerInstance.template */

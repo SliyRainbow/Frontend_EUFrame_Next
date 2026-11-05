@@ -1,6 +1,6 @@
 export type MediaAssetKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'SUBTITLE' | 'LYRICS' | 'ARCHIVE' | 'DOCUMENT' | 'OTHER'
 
-export type MediaAssetStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
+export type MediaAssetStatus = 'PENDING' | 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED' | 'QUARANTINED' | 'DELETED'
 
 export interface MediaAssetSummary {
   id: string
@@ -14,6 +14,7 @@ export interface MediaAssetSummary {
   status: MediaAssetStatus
   createdAt: string
   previewable: boolean
+  inUse?: boolean
 }
 
 export interface MediaAssetCatalogPage {

@@ -46,7 +46,7 @@ export interface UserProfileVO {
   phone?: string
   qqId?: string
   balance?: number | string
-  points?: number
+  points?: string | number
 
   // 资料卡字段（仅 /me 完整返回；公开 /{id} 中私密字段会被脱敏）
   birthday?: string | null      // ISO 日期 yyyy-MM-dd

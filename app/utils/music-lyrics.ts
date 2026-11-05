@@ -1,5 +1,4 @@
 import type { MusicLyricsSource } from '../types/music'
-import { mediaRequestCredentials } from './media-file'
 
 export interface MusicLyricLine {
   id: string
@@ -11,15 +10,6 @@ export interface ParsedMusicLyrics {
   mode: 'plain' | 'synced'
   lines: MusicLyricLine[]
 }
-
-const MAX_LYRIC_BYTES = 262_144
-/**
- * 歌词缓存条目上限。模块级 Map 在 SSR 进程里跨请求存活（MusicLyricsPanel 的
- * watch 带 immediate，服务端渲染音乐详情页时就会写入），没有上限时会随访问过的
- * 歌曲数无界增长，每条最多 MAX_LYRIC_BYTES。满了先淘汰最早放进来的一条。
- */
-const LYRIC_CACHE_LIMIT = 32
-const lyricCache = new Map<string, string>()
 
 function plainLines(content: string): MusicLyricLine[] {
   return content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').map((text, index) => ({ id: `plain-${index}`, timeMs: null, text }))
@@ -75,33 +65,4 @@ export function safeLyricsUrl(value: string, locationHref = typeof location !== 
   } catch {
     return ''
   }
-}
-
-export async function fetchMusicLyrics(url: string, options: { fetcher?: typeof fetch; timeout?: number; locationHref?: string } = {}): Promise<string> {
-  const safeUrl = safeLyricsUrl(url, options.locationHref)
-  if (!safeUrl) throw new Error('unsafe-lyrics-url')
-  const cached = lyricCache.get(safeUrl)
-  if (cached !== undefined) return cached
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), options.timeout ?? 8000)
-  try {
-    const response = await (options.fetcher ?? fetch)(safeUrl, {
-      signal: controller.signal,
-      credentials: mediaRequestCredentials(safeUrl, options.locationHref)
-    })
-    if (!response.ok) throw new Error('lyrics-request-failed')
-    const contentLength = Number(response.headers.get('content-length') ?? 0)
-    if (contentLength > MAX_LYRIC_BYTES) throw new Error('lyrics-too-large')
-    const text = (await response.text()).replace(/^\uFEFF/, '')
-    if (new TextEncoder().encode(text).byteLength > MAX_LYRIC_BYTES) throw new Error('lyrics-too-large')
-    lyricCache.set(safeUrl, text)
-    while (lyricCache.size > LYRIC_CACHE_LIMIT) lyricCache.delete(lyricCache.keys().next().value as string)
-    return text
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-export function resetMusicLyricsCache() {
-  lyricCache.clear()
 }

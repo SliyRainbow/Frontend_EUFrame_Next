@@ -20,11 +20,17 @@ vi.mock('../../../app/composables/system/useSiteSettings', () => ({
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 const CATALOG: AdminUploadCategory[] = [
-  { key: 'image', formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'], defaultMaxSizeMb: 25, ceilingMb: 200 },
+  { key: 'image', formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'], defaultMaxSizeMb: 25, ceilingMb: 1024 },
+  { key: 'video', formats: ['mp4', 'webm'], defaultMaxSizeMb: 5120, ceilingMb: 20480 },
+  { key: 'audio', formats: ['mp3', 'flac'], defaultMaxSizeMb: 1024, ceilingMb: 5120 },
+  { key: 'subtitle', formats: ['vtt', 'srt', 'ttml'], defaultMaxSizeMb: 10, ceilingMb: 50 },
+  { key: 'lyrics', formats: ['lrc', 'ttml', 'txt'], defaultMaxSizeMb: 10, ceilingMb: 50 },
   { key: 'archive', formats: ['zip', '7z', 'rar', 'apk'], defaultMaxSizeMb: 2048, ceilingMb: 20480 },
+  { key: 'document', formats: ['pdf', 'txt'], defaultMaxSizeMb: 100, ceilingMb: 1024 },
+  // An older catalog must not recreate an independent avatar/banner size control.
   { key: 'siteImage', formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'], defaultMaxSizeMb: 5, ceilingMb: 20 }
 ]
-
+const FORMATS = [...new Set(CATALOG.flatMap(category => category.formats))]
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
 
 async function mountEditor(stored: Record<string, unknown> = {}) {
@@ -35,16 +41,22 @@ async function mountEditor(stored: Record<string, unknown> = {}) {
   return wrapper
 }
 
-function selectedFormats(wrapper: Awaited<ReturnType<typeof mountEditor>>, category: string): string[] {
-  return wrapper.findAll(`[data-testid^="upload-format-${category}-"]`)
+function selectedFormats(wrapper: Awaited<ReturnType<typeof mountEditor>>): string[] {
+  return wrapper.findAll('[data-testid^="upload-format-"]')
     .filter(chip => chip.attributes('selected') !== undefined)
     .map(chip => chip.attributes('label') ?? '')
 }
 
 async function setSize(wrapper: Awaited<ReturnType<typeof mountEditor>>, category: string, value: string) {
-  const field = wrapper.get(`[data-testid="upload-size-${category}"]`)
+  const field = wrapper.get('[data-testid="upload-size-' + category + '"]')
   ;(field.element as HTMLInputElement).value = value
   await field.trigger('input')
+}
+
+async function setMode(wrapper: Awaited<ReturnType<typeof mountEditor>>, value: string) {
+  const field = wrapper.get('[data-testid="upload-mode"]')
+  ;(field.element as HTMLSelectElement).value = value
+  await field.trigger('change')
 }
 
 describe('UploadPolicyEditor', () => {
@@ -56,51 +68,100 @@ describe('UploadPolicyEditor', () => {
     feedback.error.mockReset()
   })
 
-  it('shows the stored rules and falls back to the defaults for categories nobody configured', async () => {
-    const wrapper = await mountEditor({ imageExtensions: ['png', 'svg'], imageMaxSizeMb: 30 })
+  it('shows one global list and shared image size controls', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'ALLOWLIST', extensions: ['png', 'mp4'], imageMaxSizeMb: 30 })
 
-    expect(selectedFormats(wrapper, 'image')).toEqual(['png'])
-    expect((wrapper.get('[data-testid="upload-size-image"]').element as HTMLInputElement).getAttribute('value')).toBe('30')
-    expect(selectedFormats(wrapper, 'archive')).toEqual(['zip', '7z', 'rar', 'apk'])
-    expect(wrapper.get('[data-testid="upload-category-archive"]').text()).toContain('游戏作品的资源文件')
+    expect(wrapper.findAll('[data-testid="upload-mode"]')).toHaveLength(1)
+    expect(selectedFormats(wrapper)).toEqual(['png', 'mp4'])
+    expect(wrapper.get('[data-testid="upload-size-image"]').attributes('value')).toBe('30')
+    expect(wrapper.find('[data-testid="upload-category-siteImage"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="upload-format-ttml"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="upload-category-image"]').text()).toContain('头像')
+    expect(wrapper.get('[data-testid="upload-category-image"]').text()).toContain('Banner')
   })
 
-  it('warns when a category is closed and restores a category to its defaults', async () => {
-    const wrapper = await mountEditor({ archiveExtensions: ['zip'] })
+  it('shows blocked formats separately from the effective allowed formats', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'BLOCKLIST', extensions: ['apk'] })
 
-    await wrapper.get('[data-testid="upload-format-archive-zip"]').trigger('click')
-    expect(selectedFormats(wrapper, 'archive')).toEqual([])
-    expect(wrapper.get('[data-testid="upload-closed-archive"]').text()).toBe('没有勾选任何格式：这一类文件将不能上传。')
-
-    await wrapper.get('[data-testid="upload-reset-archive"]').trigger('click')
-    expect(selectedFormats(wrapper, 'archive')).toEqual(['zip', '7z', 'rar', 'apk'])
+    expect(selectedFormats(wrapper)).toEqual(['apk'])
+    expect(wrapper.get('[data-testid="upload-mode"]').attributes('value')).toBe('BLOCKLIST')
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).toContain('png')
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).toContain('zip')
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).not.toContain('apk')
   })
 
-  it('refuses sizes outside the ceiling before saving', async () => {
+  it('preserves effective permissions when switching between allowlist and blocklist', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'ALLOWLIST', extensions: ['png', 'mp4'] })
+    const allowed = wrapper.get('[data-testid="upload-allowed"]').text()
+
+    await setMode(wrapper, 'BLOCKLIST')
+    expect(selectedFormats(wrapper)).toEqual(FORMATS.filter(format => !['png', 'mp4'].includes(format)))
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).toBe(allowed)
+
+    await setMode(wrapper, 'ALLOWLIST')
+    expect(selectedFormats(wrapper)).toEqual(['png', 'mp4'])
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).toBe(allowed)
+  })
+
+  it('explains that an empty allowlist disables all new uploads', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'ALLOWLIST', extensions: [] })
+    expect(wrapper.get('[data-testid="upload-closed"]').text()).toBe('白名单为空：全站将不能上传新文件。')
+  })
+
+  it('allows supported formats with an empty blocklist and closes uploads when all are blocked', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'BLOCKLIST', extensions: [] })
+    expect(wrapper.find('[data-testid="upload-closed"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="upload-allowed"]').text()).toContain('apk')
+
+    for (const format of FORMATS) await wrapper.get('[data-testid="upload-format-' + format + '"]').trigger('click')
+    expect(wrapper.get('[data-testid="upload-closed"]').text()).toContain('全站将不能上传新文件')
+  })
+
+  it('resets an individual size without changing the global list', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'BLOCKLIST', extensions: ['apk'], imageMaxSizeMb: 1024 })
+    await wrapper.get('[data-testid="upload-reset-image"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="upload-size-image"]').attributes('value')).toBe('25')
+    expect(selectedFormats(wrapper)).toEqual(['apk'])
+    expect(wrapper.get('[data-testid="upload-mode"]').attributes('value')).toBe('BLOCKLIST')
+  })
+
+  it('restores the default list and sizes together', async () => {
+    const wrapper = await mountEditor({ extensionMode: 'BLOCKLIST', extensions: ['apk'], imageMaxSizeMb: 1024 })
+    await wrapper.get('[data-testid="upload-reset-all"]').trigger('click')
+
+    expect(selectedFormats(wrapper)).toEqual(FORMATS)
+    expect(wrapper.get('[data-testid="upload-mode"]').attributes('value')).toBe('ALLOWLIST')
+    expect(wrapper.get('[data-testid="upload-size-image"]').attributes('value')).toBe('25')
+  })
+
+  it('refuses image sizes above one GiB before saving', async () => {
     const wrapper = await mountEditor()
+    await setSize(wrapper, 'image', '1025')
 
-    await setSize(wrapper, 'siteImage', '21')
-
-    expect(wrapper.get('[data-testid="upload-size-siteImage"]').attributes('error-text')).toBe('请填写 1 到 20 之间的整数')
+    expect(wrapper.get('[data-testid="upload-size-image"]').attributes('error-text')).toBe('请填写 1 到 1024 之间的整数')
     expect(wrapper.get('[data-testid="upload-policy-save"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
   })
 
-  it('saves every category, then refreshes the public settings so upload forms follow at once', async () => {
+  it('saves the global rule and independent sizes including one GiB images, then refreshes the public rules', async () => {
     api.saveAdminSystemConfig.mockResolvedValue(undefined)
-    const wrapper = await mountEditor()
+    const wrapper = await mountEditor({ extensionMode: 'BLOCKLIST', extensions: ['apk'] })
+    await setSize(wrapper, 'image', '1024')
+    await setSize(wrapper, 'audio', '2048')
+    await setSize(wrapper, 'archive', '10240')
+    expect(wrapper.get('[data-testid="upload-size-image"]').attributes('supporting-text')).toBe('即 1 GB · 最多可设 1 GB')
 
-    await wrapper.get('[data-testid="upload-format-image-gif"]').trigger('click')
-    await setSize(wrapper, 'archive', '4096')
-    expect(wrapper.get('[data-testid="upload-size-archive"]').attributes('supporting-text')).toBe('即 4 GB · 最多可设 20 GB')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(api.saveAdminSystemConfig).toHaveBeenCalledWith(expect.objectContaining({
       configKey: 'upload_policy',
       configValue: {
-        imageExtensions: ['jpg', 'jpeg', 'png', 'webp'], imageMaxSizeMb: 25,
-        archiveExtensions: ['zip', '7z', 'rar', 'apk'], archiveMaxSizeMb: 4096,
-        siteImageExtensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'], siteImageMaxSizeMb: 5
+        extensionMode: 'BLOCKLIST', extensions: ['apk'],
+        imageMaxSizeMb: 1024, videoMaxSizeMb: 5120, audioMaxSizeMb: 2048,
+        subtitleMaxSizeMb: 10, lyricsMaxSizeMb: 10, archiveMaxSizeMb: 10240, documentMaxSizeMb: 100
       }
     }), expect.anything())
     expect(site.refresh).toHaveBeenCalled()

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 import { useArticleActions } from '../../app/composables/content/useArticleActions'
 import type { ArticleActionView } from '../../app/features/content/api/article-detail'
 
@@ -8,6 +8,39 @@ vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigati
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 describe('useArticleActions', () => {
+  it('ignores an old article reaction and pending status read after navigation', async () => {
+    const articleId = ref('7')
+    const actions = ref<ArticleActionView[]>([{ key: 'like', label: 'like', icon: '', count: '2' }])
+    let finish!: (value: boolean) => void
+    const scope = effectScope()
+    const state = scope.run(() => useArticleActions({ articleId, actions, isAuthenticated: true,
+      services: { setLike: () => new Promise(resolve => { finish = resolve }),
+        fetchStatus: async () => ({ liked: false, collected: false }) } }))!
+    const old = state.handleAction({ key: 'like' })
+    articleId.value = '8'
+    actions.value = [{ key: 'like', label: 'like', icon: '', count: '9' }]
+    await nextTick()
+    finish(false)
+    await old
+    expect(actions.value[0]?.count).toBe('9')
+    expect(state.activeKeys.value).toEqual([])
+    expect(feedback.success).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
+  it('does not let a delayed status snapshot undo a more recent reaction', async () => {
+    let finish!: (value: { liked: boolean, collected: boolean }) => void
+    const scope = effectScope()
+    const state = scope.run(() => useArticleActions({ articleId: '7', actions: ref([]), isAuthenticated: true,
+      services: { fetchStatus: () => new Promise(resolve => { finish = resolve }), setLike: async () => true } }))!
+    const loading = state.refresh()
+    await state.handleAction({ key: 'like' })
+    finish({ liked: false, collected: false })
+    await loading
+    expect(state.activeKeys.value).toEqual(['like'])
+    scope.stop()
+  })
+
   beforeEach(() => {
     goToAuthPage.mockClear()
     feedback.success.mockClear()

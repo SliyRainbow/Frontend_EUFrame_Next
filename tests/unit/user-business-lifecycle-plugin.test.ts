@@ -17,8 +17,10 @@ const stubs = vi.hoisted(() => {
 
 vi.mock('../../app/composables/content/useContentFeed', () => ({ useContentFeedInvalidation: () => stubs.invalidate }))
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
-  const { ref } = await import('vue')
-  const session = { currentUser: ref<{ id: string } | null>(null) }
+  const { computed, ref } = await import('vue')
+  const currentUser = ref<{ id: string } | null>(null)
+  const revision = ref(0)
+  const session = { currentUser, revision, sessionKey: computed(() => `${revision.value}:${currentUser.value?.id ?? ''}`) }
   return { useAuthSession: () => session }
 })
 vi.mock('../../app/composables/messaging/useMessageCenter', () => ({
@@ -29,7 +31,7 @@ vi.mock('../../app/composables/commerce/useMerchantWorkspace', () => ({ useMerch
 vi.mock('../../app/composables/commerce/useMerchantOrderSummary', () => ({ useMerchantOrderSummary: () => ({ reset: vi.fn() }) }))
 vi.mock('../../app/composables/commerce/useMerchantAfterSaleSummary', () => ({ useMerchantAfterSaleSummary: () => ({ reset: vi.fn() }) }))
 
-const session = useAuthSession() as unknown as { currentUser: { value: { id: string } | null } }
+const session = useAuthSession() as unknown as { currentUser: { value: { id: string } | null }, revision: { value: number } }
 
 describe('user business lifecycle plugin', () => {
   it('invalidates every content feed when the viewer changes, and only then', async () => {
@@ -51,6 +53,11 @@ describe('user business lifecycle plugin', () => {
     session.currentUser.value = null
     await nextTick()
     expect(stubs.invalidate).toHaveBeenCalledTimes(3)
+    session.currentUser.value = { id: '8' }
+    await nextTick()
+    session.revision.value++
+    await nextTick()
+    expect(stubs.invalidate).toHaveBeenCalledTimes(5)
     scope.stop()
   })
 })

@@ -37,7 +37,7 @@ describe('useFileUpload', () => {
     tasks.created.length = 0
     tasks.outcome = 'completed'
     useSiteSettings().settings.value = normalizePublicSettings({
-      upload: { siteImage: { extensions: ['png', 'webp'], maxBytes: 1024 * 1024 } }
+      upload: { image: { extensions: ['png', 'webp'], maxBytes: 1024 * 1024 } }
     })
   })
 

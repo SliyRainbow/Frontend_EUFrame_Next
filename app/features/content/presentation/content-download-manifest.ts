@@ -1,9 +1,9 @@
 import type { ContentArticleDetail, MediaSource } from '../model/content-article'
-import type { DownloadLink, DownloadResource, DownloadResourceGroup, DownloadResourceKind } from '../model/content-download'
+import type { DownloadLink, MediaDownloadResource, DownloadResourceGroup, DownloadResourceKind, LiteratureExportFormat } from '../model/content-download'
 import { inferGameArchitecture, inferGamePlatform, knownLinkHostName, readablePackageName } from '../model/game'
 import { formatContentDate } from './content-detail-presentation'
 
-type DraftResource = Omit<DownloadResource, 'key'>
+type DraftResource = Omit<MediaDownloadResource, 'key'>
 type GameRelease = Extract<ContentArticleDetail['content'], { kind: 'GAME' }>['releases'][number]
 
 function pick(source: MediaSource, kind: DownloadResourceKind, labelKey: string, labelText?: string): DraftResource {
@@ -36,7 +36,7 @@ function gameLink(link: GameRelease['links'][number]): DownloadLink {
  * 把一篇内容详情投影成「可下载资源分组」。主媒介分组排在最前（弹窗默认勾选它），
  * 封面/字幕/歌词等附属资源排在后面。资源键在分组内以序号保证唯一。
  *
- * 说明：文学暂无独立文件（正文 txt/epub 导出属后端 P1），故只产出封面。
+ * 文学使用已发布章节的按需导出，文件不注册为用户上传资源。
  */
 export function buildDownloadManifest(article: ContentArticleDetail): DownloadResourceGroup[] {
   const groups: DownloadResourceGroup[] = []
@@ -102,8 +102,13 @@ export function buildDownloadManifest(article: ContentArticleDetail): DownloadRe
       break
     }
     case 'LITERATURE': {
-      // 文学暂无可下载文件——正文的 txt/epub 导出属后端 P1；封面不单独作为下载项，
-      // 否则"下载"只给一张封面对读者是误导。P0 阶段文学不出现下载入口。
+      if (content.chapters.length) {
+        const formats: LiteratureExportFormat[] = ['EPUB', 'TXT', 'MOBI']
+        groups.push({ key: 'ebook', labelKey: 'download.groups.ebook', resources: formats.map(format => ({
+          key: `ebook:${format}`, kind: 'document', labelKey: `download.ebook.${format}`, byteSize: 0,
+          ebook: { articleId: String(article.id), format }
+        })) })
+      }
       break
     }
   }

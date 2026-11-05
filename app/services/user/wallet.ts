@@ -42,6 +42,7 @@ function mapWalletPage(page: SpringPage<WalletTransactionApiDTO>): SpringPage<Wa
 export interface WalletServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
   /** Cookie 鉴权下无需传——保留兼容非浏览器调用方 */
   token?: string
 }
@@ -63,6 +64,7 @@ export async function fetchWalletHistory(
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,
+        signal: options.signal,
         query: { page: request.page, size: request.size, type: request.type }
       })
     ),

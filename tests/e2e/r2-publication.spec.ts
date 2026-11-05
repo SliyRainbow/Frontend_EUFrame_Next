@@ -44,7 +44,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
   await page.getByTestId('auth-login-password').fill('FixturePassword1234')
   await page.getByTestId('auth-login-submit').click()
   await expect(page).toHaveURL(/\/$/)
-  console.info('R2 smoke: authenticated against the disposable backend')
+  test.info().annotations.push({ type: 'R2 smoke', description: 'authenticated against the disposable backend' })
   await page.goto('/creator/new?type=GALLERY')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('content-title-input').fill(title)
@@ -57,14 +57,14 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     name: 'r2-browser-smoke.png', mimeType: 'image/png', buffer: payload
   })
   const upload = (await (await initiated).json()).data
-  console.info('R2 smoke: multipart session created')
+  test.info().annotations.push({ type: 'R2 smoke', description: 'multipart session created' })
   expect(upload.strategy).toBe('DIRECT_MULTIPART')
   expect(upload.totalParts).toBeGreaterThan(1)
   await expect(page.getByTestId('gallery-image-0')).toBeVisible({ timeout: 90_000 })
   expect(interrupted).toBe(true)
   expect(putAttempts).toBeGreaterThan(upload.totalParts)
   expect(completedParts.size).toBe(upload.totalParts)
-  console.info('R2 smoke: multipart transfer and retry completed')
+  test.info().annotations.push({ type: 'R2 smoke', description: 'multipart transfer and retry completed' })
   await page.getByTestId('gallery-image-set-cover-0').click()
   const completed = await page.request.get(`/api/content/media-upload-sessions/${upload.sessionId}`)
   const session = (await completed.json()).data
@@ -77,7 +77,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
   const createResponse = await created
   expect(createResponse.status()).toBe(201)
   const articleId = (await createResponse.json()).data.articleId as string
-  console.info('R2 smoke: draft persisted')
+  test.info().annotations.push({ type: 'R2 smoke', description: 'draft persisted' })
   try {
     await expect(page).toHaveURL(new RegExp(`/creator/${articleId}$`))
     await expect(page.getByTestId('editor-submit')).toBeEnabled()
@@ -99,7 +99,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     const detail = await page.request.get(`/api/content/articles/${articleId}`)
     expect(detail.status()).toBe(200)
     expect((await detail.json()).data.status).toBe('PUBLISHED')
-    console.info('R2 smoke: article published in the disposable database')
+    test.info().annotations.push({ type: 'R2 smoke', description: 'article published in the disposable database' })
     const readback = await page.evaluate(async (assetId) => {
       const response = await fetch(`/api/content/media-assets/${assetId}/content`)
       const content = await response.arrayBuffer()

@@ -41,7 +41,10 @@ function createFakeSocket(): FakeSocket {
   })
 
   return {
-    async connect() { connected = true },
+    async connect() {
+      connected = true
+      for (const handler of readyHandlers) handler()
+    },
     async disconnect() {
       connected = false
       messageHandler = null

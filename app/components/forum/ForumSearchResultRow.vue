@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 搜索结果里的帖子行：标题 + 摘要 + 版块/作者/统计元信息，点击进详情。 */
+/** 帖子搜索结果行：使用内容卡片的主题底板，展示标题、摘要和元信息。 */
 import { useI18n } from '#imports'
 import { formatMessageTime } from '../../utils/message-time'
 import type { SearchTopicItem } from '../../services/search/search'
@@ -12,18 +12,18 @@ const { t } = useI18n()
   <NuxtLink
     :to="`/community/topic/${data.id}`"
     data-testid="forum-search-result-row"
-    class="block rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+    class="group block min-w-0 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 sm:p-5"
   >
-    <p class="truncate font-medium text-slate-800 dark:text-slate-100">{{ data.title }}</p>
-    <p v-if="data.excerpt" class="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">
+    <h3 class="line-clamp-2 break-words text-sm font-semibold leading-6 text-slate-900 transition-colors duration-150 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">{{ data.title }}</h3>
+    <p v-if="data.excerpt" class="mt-2 line-clamp-2 break-words text-sm leading-6 text-slate-500 dark:text-slate-400">
       {{ data.excerpt }}
     </p>
-    <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 dark:text-slate-500">
-      <span class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{{ data.boardName }}</span>
-      <span v-if="data.authorNickname" class="text-slate-500 dark:text-slate-400">{{ data.authorNickname }}</span>
-      <span>{{ t('forum.stats.replies', { count: data.replyCount }) }}</span>
-      <span>{{ t('forum.stats.views', { count: data.viewCount }) }}</span>
-      <span>{{ formatMessageTime(data.lastReplyAt) }}</span>
+    <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3 text-xs text-slate-500 dark:text-slate-400">
+      <span class="max-w-full truncate rounded-md bg-[var(--ef-content-card-media)] px-2 py-1">{{ data.boardName }}</span>
+      <span v-if="data.authorNickname" class="max-w-full truncate">{{ data.authorNickname }}</span>
+      <span class="whitespace-nowrap">{{ t('forum.stats.replies', { count: data.replyCount }) }}</span>
+      <span class="whitespace-nowrap">{{ t('forum.stats.views', { count: data.viewCount }) }}</span>
+      <span class="whitespace-nowrap">{{ formatMessageTime(data.lastReplyAt) }}</span>
     </p>
   </NuxtLink>
 </template>

@@ -1573,7 +1573,7 @@ export default {
         'user-policy': { title: '用户策略', desc: '注册、验证与默认账号规则' },
         'content-policy': { title: '内容策略', desc: '发布审核、评论、弹幕与内容分级' },
         'download-policy': { title: '下载策略', desc: '下载登录要求与分档限流（标准用户 / 通行证）' },
-        'upload-policy': { title: '上传设置', desc: '各类文件允许的格式与单个文件大小' },
+        'upload-policy': { title: '上传设置', desc: '全局后缀白名单、黑名单与各类文件大小' },
         'community-policy': { title: '社区策略', desc: '社区发帖、审核与浏览权限' },
         'mall-policy': { title: '商城策略', desc: '货币、积分兑换与交易规则' },
         'mall-payment': { title: '商城支付', desc: '易支付现金通道的网关与商户凭据' },
@@ -1605,20 +1605,24 @@ export default {
         }
       },
       upload: {
-        intro: '格式只能从服务端能核验文件内容的清单里勾选，大小以 MB 为单位。保存后立即生效，已上传的文件不受影响。',
+        intro: '后缀名单全局生效，大小按媒体类别设置。头像与 Banner 共用图片大小限制。名单仅包含平台支持的格式，未知格式不能上传；已登记的文件不受影响。',
         loading: '正在加载上传设置…', loadFailed: '上传设置加载失败', retry: '重试', saved: '上传设置已保存',
         formats: '允许的格式', maxSize: '单个文件上限', ceiling: '最多可设 {size}', equals: '即 {size}',
-        noFormats: '没有勾选任何格式：这一类文件将不能上传。', sizeInvalid: '请填写 1 到 {max} 之间的整数',
+        globalFormats: '全局文件后缀规则', mode: '格式名单模式', allowlist: '白名单', blocklist: '黑名单', blockedFormats: '禁止的格式',
+        allowlistHelp: '仅允许选中的格式。切换模式会保留当前允许范围。',
+        blocklistHelp: '禁止选中的格式，其余受支持格式允许上传。未选中任何格式时不额外禁用。',
+        effectiveFormats: '实际允许：{formats}', allFormatsBlocked: '所有受支持格式都已禁用：全站将不能上传新文件。',
+        noFormats: '白名单为空：全站将不能上传新文件。', sizeInvalid: '请填写 1 到 {max} 之间的整数',
+        imageNote: '头像、Banner 和店铺头像裁剪后按 jpg 上传，请在全局规则中允许 jpg。站内图片还会检查像素尺寸。',
         resetCategory: '恢复默认', resetAll: '全部恢复默认',
         categories: {
-          image: { title: '图片', desc: '作品封面、图集、正文插图、分集海报、曲目封面' },
+          image: { title: '图片', desc: '作品图片、头像、Banner、帖子与评论配图、店铺图片和主题背景' },
           video: { title: '视频', desc: '视频作品的分集' },
           audio: { title: '音频', desc: '音乐作品的曲目' },
-          subtitle: { title: '字幕', desc: '视频分集的字幕文件' },
-          lyrics: { title: '歌词', desc: '音乐曲目的歌词文件' },
+          subtitle: { title: '字幕', desc: '视频分集的字幕文件。播放器预览最多读取 10 MiB，提高上传上限不会提高预览上限。' },
+          lyrics: { title: '歌词', desc: '音乐曲目的歌词文件。播放器预览最多读取 256 KiB，提高上传上限不会提高预览上限。' },
           archive: { title: '游戏资源', desc: '游戏作品的资源文件' },
-          document: { title: '文档', desc: '审核台给稿件补的附件' },
-          siteImage: { title: '站内小图', desc: '头像、横幅、店铺头像、评论配图、商品评价图、论坛封面', note: '头像、横幅和店铺头像裁剪后按 jpg 上传，请保留 jpg。' }
+          document: { title: '文档附件', desc: '审核台给稿件补的文档附件' }
         }
       },
       status: { active: '已生效', presentation: '仅展示', planned: '规划中', restartRequired: '需重启' },

@@ -196,7 +196,7 @@ watch(loaded, (value) => {
 watch(isAuthenticated, () => { if (loaded.value) void refresh() })
 
 const report = useReportDialog()
-const contentDownload = useContentDownload()
+const contentDownload = useContentDownload({ identity: id })
 </script>
 
 <template>

@@ -6,6 +6,14 @@ Nuxt 4 SSR 应用，使用 Vue 3、Pinia、Tailwind CSS、Material Web 和中英
 配套后端：[Backend_EUFrame_Next](https://github.com/SliyRainbow/Backend_EUFrame_Next)。
 团队内部开发、数据库与事务记录仅保留在后端本地 `docs/`，不纳入 Git 跟踪，也不随克隆分发。
 
+## 内容浏览与创作
+
+- 搜索综合页将五类作品聚合为同一数据流，复用各分区的内容卡片；论坛结果使用独立的帖子卡片。
+- 视频字幕失败通过 Artplayer 内部提示展示。字幕和歌词按当前作品及会话读取，页面切换、切换账号和卸载会取消旧请求并释放临时资源。
+- 创作中心 `/creator/media` 提供上传文件预览、类型/状态筛选、游标分页、重命名与删除。重命名保留扩展名和引用地址；正在使用的素材由后端引用校验保护。
+- 小说详情的下载弹窗支持 TXT、EPUB、MOBI，默认选择 EPUB。当前提供文本阅读版本，插图保留为文字说明；MOBI 转换器部署见后端 README。
+- 论坛详情将类型与状态标签放在标题右上角，移动端按可用空间排列。
+
 ## 本地运行
 
 使用 Node 24.15.0+（CI 使用 Node 24），执行 `npm ci` 后运行 `npm run dev`。
@@ -45,6 +53,8 @@ npm run test:e2e
 Playwright 默认先执行生产构建，再启动预览服务，因此 CI 无需重复运行 `npm run build`。
 单独交付构建时执行 `npm run build`，产物为 `.output/`。
 需要真实后端的浏览器用例通过 `EUFRAME_E2E_LIVE_BACKEND` 显式开启；默认 CI 使用接口夹具。
+媒体管理与小说下载的完整流程由后端 `LiveBrowserSmokeIT` 启动一次性数据库及真实接口，
+通过 `-Deuframe.browser-spec=creator-media-export.spec.ts` 选择用例；包含真实 MOBI 下载时需配置 `EUFRAME_EBOOK_CONVERTER`。
 `r2-publication.spec.ts` 只由后端的 `LiveBrowserSmokeIT` 在显式 R2 测试模式下开启：真实生产构建、浏览器分片直传及一次网络重试、草稿保存、发布、展示和删除均使用一次性数据库；真实 R2 对象由后端夹具按上传会话清理。该用例关闭 trace、截图和录像，避免将临时上传许可或会话写入浏览器报告。
 
 ## 目录与清理
@@ -53,6 +63,6 @@ Playwright 默认先执行生产构建，再启动预览服务，因此 CI 无�
 - `app/services/http.ts` 统一响应解包、错误与会话刷新；`server` 放 Nitro 扩展。
 - `tests` 保留单元、组件、页面和浏览器回归；测试夹具不放入 `public`。
 - `public` 中的文件原样对外发布，只保留实际使用的静态资源。默认分享图是 `og-default.png`，图标是 `favicon.ico`。
-- `.nuxt`、`.euframe-cache`、`.output`、`coverage`、`test-results`、`playwright-report` 都是可重新生成的目录。停止相关开发或预览进程后可以清理；`npm ci` 可重建 `node_modules`。
+- `.nuxt`、`.euframe-cache`、`.output`、`target`、`coverage`、`test-results`、`playwright-report` 都是可重新生成的目录。停止相关开发或预览进程后可以清理；`npm ci` 可重建 `node_modules`。
 
 环境文件、上传内容和数据库备份不是构建缓存，不属于常规清理范围。

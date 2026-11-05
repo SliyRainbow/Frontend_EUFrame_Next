@@ -20,7 +20,7 @@ export interface WalletPriced {
 
 /** 买家手里有多少：资料接口给的积分与余额。 */
 export interface WalletFunds {
-  points: number
+  points: string | number
   balance: string
 }
 
@@ -43,7 +43,8 @@ export function confirmedPriceOf(priced: WalletPriced, method: WalletPaymentMeth
 
 /** 钱包里的钱够不够用这种方式付。不收这种方式的一律算不够。 */
 export function canAfford(priced: WalletPriced, method: WalletPaymentMethod, funds: WalletFunds): boolean {
-  if (method === 'POINTS') return priced.pricePoints !== null && funds.points >= priced.pricePoints
+  if (method === 'POINTS') return priced.pricePoints !== null
+    && (compareAmounts(String(funds.points), String(priced.pricePoints)) ?? -1) >= 0
   if (priced.priceAmount === null) return false
   const comparison = compareAmounts(funds.balance, priced.priceAmount)
   return comparison !== null && comparison >= 0

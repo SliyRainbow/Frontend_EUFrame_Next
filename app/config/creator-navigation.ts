@@ -9,6 +9,7 @@ export const creatorNavigationGroups: NavigationGroup[] = [
       { key: 'creator-home', to: '/creator', icon: 'i-lucide-layout-dashboard', labelKey: 'creator.nav.items.home' },
       { key: 'creator-content', to: '/creator/content', icon: 'i-lucide-files', labelKey: 'creator.nav.items.content' },
       { key: 'creator-topics', to: '/creator/topics', icon: 'i-lucide-message-square-text', labelKey: 'creator.nav.items.topics' },
+      { key: 'creator-media', to: '/creator/media', icon: 'i-lucide-folder-open', labelKey: 'creator.nav.items.media' },
       { key: 'creator-data', to: '/creator/data', icon: 'i-lucide-chart-no-axes-column-increasing', labelKey: 'creator.nav.items.data' },
       {
         key: 'creator-new',

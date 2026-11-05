@@ -1,15 +1,12 @@
 /**
- * 线上金额的形态：后端 BigDecimal 经 Jackson 序列化成 JSON number（`480.00`），
- * 手写 mock 与文档注释又常常是字符串——两种形态都会出现在边界上。
+ * 金额以十进制字符串传输。number 仅兼容既有端点及调用方，不能恢复已丢失的精度。
  */
 export type ApiAmount = string | number | null | undefined
 
 /**
  * 把线上金额归一成十进制字符串；null/非法输入返回 null。
  *
- * number 走 `String()` 的最短往返表示：金额是两位小数的十进制，在我们的量级下
- * float64 往返是无损的（`JSON.parse('39.90')` → `39.9` → `'39.9'`）。
- * 真正的精度保险是后端把金额写成字符串，那是后端序列化配置的事，这里先把边界守住。
+ * number 使用最短往返表示；精确性由接口的字符串契约保证。
  */
 export function normalizeAmount(value: ApiAmount): string | null {
   if (value === null || value === undefined) return null
@@ -29,11 +26,19 @@ export function formatMoneyAmount(value: ApiAmount): string {
   return `${sign}${integer!.replace(/^0+(?=\d)/, '')}.${fraction.padEnd(2, '0')}`
 }
 
+/** 展示整数资产，不经 Number 转换；兼容记账接口附带的零小数位。 */
+export function formatIntegerAmount(value: ApiAmount): string {
+  const amount = normalizeAmount(value)
+  const match = amount && /^(-?)(\d+)(?:\.0+)?$/.exec(amount)
+  if (!match) return '—'
+  const integer = match[2]!.replace(/^0+(?=\d)/, '')
+  return `${match[1] && integer !== '0' ? '-' : ''}${integer}`
+}
+
 /**
  * 把金额精确转成 (整数值, 小数位数)；非法格式返回 null。
  * 只认最朴素的十进制写法（后端 BigDecimal 的序列化形态），不猜科学计数法。
- * 容忍 number：线上 BigDecimal 是 JSON number，边界漏归一时这里也不该炸——
- * 但边界归一（utils/amount）仍是正路，这里只是兜底。
+ * number 仅兼容既有调用方；需要精确值的接口必须传十进制字符串。
  */
 function toScaledInt(amount: string | number): { value: bigint; scale: number } | null {
   const text = typeof amount === 'number' ? (Number.isFinite(amount) ? String(amount) : '') : amount.trim()

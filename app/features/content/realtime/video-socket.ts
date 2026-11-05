@@ -56,6 +56,7 @@ export interface VideoSocketOptions {
   authToken?: string
   /** 延迟读取最新 WS ticket，避免 setup 时 token 仍为 null。优先级高于 authToken。 */
   getAuthToken?: () => string | null | undefined
+  prepareAuthToken?: () => Promise<string | null>
   /** 唯一的设备 ID；未登录时后端用它做在看人数维度，避免一个浏览器多次开窗户被算成多人 */
   deviceId?: string
   /** 自动重连间隔（毫秒）；0 表示禁用 */
@@ -72,6 +73,9 @@ export interface VideoSocketClient {
   connect(): Promise<void>
   disconnect(): Promise<void>
   isConnected(): boolean
+  /** Fired on every successful transport connection, including automatic reconnection. */
+  onReady(handler: () => void): () => void
+  onClose(handler: () => void): () => void
   subscribeDanmaku(articleId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle
   subscribeStats(
     articleId: string,
@@ -145,14 +149,18 @@ const defaultClientFactory: VideoSocketClientFactory = async (options) => {
   if (typeof window === 'undefined') {
     throw new Error('VideoSocket 仅在浏览器端可用')
   }
-  const connectHeaders: Record<string, string> = {}
-  const authToken = resolveAuthToken(options)
-  if (authToken) connectHeaders.Authorization = bearerHeader(authToken)
-  if (options.deviceId) connectHeaders['x-device-id'] = options.deviceId
+  async function getConnectHeaders() {
+    const connectHeaders: Record<string, string> = {}
+    const authToken = options.prepareAuthToken ? await options.prepareAuthToken() : resolveAuthToken(options)
+    if (authToken) connectHeaders.Authorization = bearerHeader(authToken)
+    if (options.deviceId) connectHeaders['x-device-id'] = options.deviceId
+    return connectHeaders
+  }
 
   return createRawStompClient({
     sockJsUrl: resolveSockJsUrl(options),
-    connectHeaders,
+    connectHeaders: {},
+    getConnectHeaders,
     reconnectDelayMs: options.reconnectDelay
   })
 }
@@ -164,66 +172,92 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
   let raw: RawStompClientLike | null = null
   let connectingPromise: Promise<void> | null = null
   let intentionallyDisconnected = false
+  let generation = 0
+  let cancelConnect: (() => void) | null = null
+  const readyHandlers = new Set<() => void>()
+  const closeHandlers = new Set<() => void>()
 
-  function ensureRaw(): Promise<RawStompClientLike> {
-    if (raw) return Promise.resolve(raw)
-    return factory(options).then((instance) => {
-      raw = instance
-      return instance
-    })
+  function notify(handlers: Set<() => void>) {
+    for (const handler of [...handlers]) handler()
   }
 
-  async function connect(): Promise<void> {
+  function connect(): Promise<void> {
     if (connectingPromise) return connectingPromise
     intentionallyDisconnected = false
-    connectingPromise = ensureRaw().then((instance) => new Promise<void>((resolve, reject) => {
+    const expected = generation
+    const current = () => expected === generation && !intentionallyDisconnected
+    const attempt = (raw ? Promise.resolve(raw) : factory(options)).then((instance) => new Promise<void>((resolve, reject) => {
+      if (!current()) {
+        void instance.deactivate()
+        reject(new DOMException('Video connection cancelled', 'AbortError'))
+        return
+      }
+      raw = instance
       let settled = false
-      instance.onConnect = () => {
+      const fail = (error: Error) => {
         if (settled) return
         settled = true
-        resolve()
+        reject(error)
+      }
+      cancelConnect = () => fail(new DOMException('Video connection cancelled', 'AbortError'))
+      instance.onConnect = () => {
+        if (!current() || raw !== instance) return
+        if (!settled) { settled = true; resolve() }
+        notify(readyHandlers)
+      }
+      instance.onWebSocketClose = () => {
+        if (current() && raw === instance) notify(closeHandlers)
       }
       instance.onWebSocketError = (err) => {
-        if (settled) return
-        settled = true
-        reject(err instanceof Error ? err : new Error('WebSocket 连接失败'))
+        if (current()) fail(err instanceof Error ? err : new Error('WebSocket 连接失败'))
       }
       instance.onStompError = (frame) => {
-        if (settled) return
-        settled = true
-        reject(new Error(typeof frame === 'object' && frame && 'headers' in frame
+        if (!current()) return
+        fail(new Error(typeof frame === 'object' && frame && 'headers' in frame
           ? String((frame as { headers?: { message?: string } }).headers?.message ?? 'STOMP 协议错误')
           : 'STOMP 协议错误'))
       }
       try {
         instance.activate()
       } catch (err) {
-        if (settled) return
-        settled = true
-        reject(err)
+        fail(err instanceof Error ? err : new Error(String(err)))
       }
-    })).catch((err) => {
-      connectingPromise = null
+    })).catch(async (err) => {
+      if (expected === generation) {
+        if (!raw || options.reconnectDelay === 0) await disconnect()
+        else connectingPromise = null // The active STOMP transport still owns its retry loop.
+      }
       throw err
-    }).then(() => {
-      // 连接成功后，把 promise 留住，下次 connect 直接复用
     })
+    connectingPromise = attempt
     return connectingPromise
   }
 
   async function disconnect(): Promise<void> {
     intentionallyDisconnected = true
-    if (!raw) return
-    try {
-      await raw.deactivate()
-    } finally {
-      raw = null
-      connectingPromise = null
-    }
+    generation++
+    cancelConnect?.()
+    cancelConnect = null
+    const previous = raw
+    raw = null
+    connectingPromise = null
+    notify(closeHandlers)
+    if (previous) await previous.deactivate()
   }
 
   function isConnected(): boolean {
     return Boolean(raw?.connected) && !intentionallyDisconnected
+  }
+
+  function onReady(handler: () => void) {
+    readyHandlers.add(handler)
+    if (isConnected()) handler()
+    return () => { readyHandlers.delete(handler) }
+  }
+
+  function onClose(handler: () => void) {
+    closeHandlers.add(handler)
+    return () => { closeHandlers.delete(handler) }
   }
 
   function parseJsonBody<T>(body: string, fallbackMessage: string): T | null {
@@ -297,6 +331,8 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     connect,
     disconnect,
     isConnected,
+    onReady,
+    onClose,
     subscribeDanmaku,
     subscribeStats,
     sendDanmaku

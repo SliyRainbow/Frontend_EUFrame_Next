@@ -34,6 +34,7 @@ function createFakeSocket(): FakeSocket {
   const sent: MessageSocketSendPayload[] = []
   const acks: string[] = []
   let connected = false
+  const readyHandlers = new Set<() => void>()
 
   const handle = (kind: 'msg' | 'read'): MessageSocketSubscriptionHandle => ({
     unsubscribe: () => {
@@ -43,12 +44,12 @@ function createFakeSocket(): FakeSocket {
   })
 
   return {
-    async connect() { connected = true },
+    async connect() { connected = true; readyHandlers.forEach(handler => handler()) },
     async disconnect() { connected = false; messageHandler = null; readHandler = null },
     isConnected() { return connected },
     subscribeMessages(h) { messageHandler = h; return handle('msg') },
     subscribeRead(h) { readHandler = h; return handle('read') },
-    onReady() { return () => undefined },
+    onReady(handler) { readyHandlers.add(handler); if (connected) handler(); return () => { readyHandlers.delete(handler) } },
     subscribeReadBulk() { return { unsubscribe() {} } },
     sendMessage(payload) { sent.push(payload) },
     ack(id) { acks.push(String(id)) },

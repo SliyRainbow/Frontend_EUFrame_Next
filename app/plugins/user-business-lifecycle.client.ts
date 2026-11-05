@@ -31,12 +31,14 @@ export default defineNuxtPlugin({
     const invalidateContentFeeds = useContentFeedInvalidation()
 
     watch(
-      () => auth.currentUser.value?.id == null ? null : String(auth.currentUser.value.id),
-      async (userId, previousUserId, onCleanup) => {
+      () => auth.sessionKey.value,
+      async (_key, previousKey, onCleanup) => {
+        const userId = auth.currentUser.value?.id == null ? null : String(auth.currentUser.value.id)
         let active = true
         onCleanup(() => { active = false })
-        // 首次运行（previousUserId 为 undefined）时列表本来就是按当前身份取的，不用作废
-        if (previousUserId !== undefined && previousUserId !== userId) invalidateContentFeeds()
+        // Real session/role changes include re-login to the same account. Ordinary profile
+        // revalidation leaves sessionKey stable and must preserve this business state.
+        if (previousKey !== undefined) invalidateContentFeeds()
 
         if (!userId) {
           messages.clearMessageCenter()
@@ -47,7 +49,7 @@ export default defineNuxtPlugin({
           return
         }
 
-        if (previousUserId && previousUserId !== userId) {
+        if (previousKey !== undefined) {
           await messages.disconnect()
           if (!active) return
           messages.clearMessageCenter()

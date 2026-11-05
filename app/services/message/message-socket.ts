@@ -43,6 +43,7 @@ export interface MessageSocketOptions {
   /** @deprecated REST 用的 apiBase；WS 请用 wsBase。保留这个字段是为了兼容老调用点。 */
   apiBase?: string
   authToken?: string
+  prepareAuthToken?: () => Promise<string | null>
   reconnectDelay?: number
   /** 测试钩子：注入自定义 STOMP Client 工厂；生产环境无需传 */
   clientFactory?: MessageSocketClientFactory
@@ -115,6 +116,11 @@ const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   return createRawStompClient({
     sockJsUrl: resolveSockJsUrl(options),
     connectHeaders,
+    getConnectHeaders: options.prepareAuthToken ? async () => {
+      const ticket = await options.prepareAuthToken!()
+      if (!ticket) throw new Error('WebSocket ticket is unavailable')
+      return { Authorization: bearerHeader(ticket) }
+    } : undefined,
     reconnectDelayMs: options.reconnectDelay
   })
 }
@@ -126,14 +132,20 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   let connectingPromise: Promise<void> | null = null
   let intentionallyDisconnected = false
   let firstConnectResolved = false
+  let generation = 0
+  let cancelConnect: (() => void) | null = null
 
   // 重连恢复用：每次底层 STOMP CONNECT（首次或重连）都广播一次。
   // useMessageCenter 在 ready 里重建 subscribeMessages/subscribeRead/subscribeReadBulk。
   const readyHandlers = new Set<() => void>()
 
-  function ensureRaw(): Promise<RawStompClientLike> {
+  function ensureRaw(expected: number): Promise<RawStompClientLike> {
     if (raw) return Promise.resolve(raw)
     return factory(options).then((instance) => {
+      if (expected !== generation || intentionallyDisconnected) {
+        void instance.deactivate()
+        throw new DOMException('Message connection cancelled', 'AbortError')
+      }
       raw = instance
       return instance
     })
@@ -142,11 +154,21 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   async function connect(): Promise<void> {
     if (connectingPromise) return connectingPromise
     intentionallyDisconnected = false
-    connectingPromise = ensureRaw().then((instance) => new Promise<void>((resolve, reject) => {
+    const expected = generation
+    connectingPromise = ensureRaw(expected).then((instance) => new Promise<void>((resolve, reject) => {
+      if (expected !== generation || intentionallyDisconnected) {
+        reject(new DOMException('Message connection cancelled', 'AbortError'))
+        return
+      }
+      const current = () => expected === generation && !intentionallyDisconnected && raw === instance
+      cancelConnect = () => {
+        if (!firstConnectResolved) reject(new DOMException('Message connection cancelled', 'AbortError'))
+      }
       // onConnect 会被底层 stompjs 在每次 CONNECT 时调用：第一次 resolve connect()，
       // 后续重连时只触发 readyHandlers。这是 stompjs 自动重连的官方做法，subscribe
       // 不会自动恢复，必须在每次 onConnect 里重新调用 subscribe。
       instance.onConnect = () => {
+        if (!current()) return
         if (!firstConnectResolved) {
           firstConnectResolved = true
           resolve()
@@ -157,12 +179,12 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         }
       }
       instance.onWebSocketError = (err) => {
-        if (firstConnectResolved) return // 重连失败不再 reject
+        if (!current() || firstConnectResolved) return // 重连失败不再 reject
         firstConnectResolved = true
         reject(err instanceof Error ? err : new Error('WebSocket 连接失败'))
       }
       instance.onStompError = (frame) => {
-        if (firstConnectResolved) return
+        if (!current() || firstConnectResolved) return
         firstConnectResolved = true
         reject(new Error(typeof frame === 'object' && frame && 'headers' in frame
           ? String((frame as { headers?: { message?: string } }).headers?.message ?? 'STOMP 协议错误')
@@ -175,8 +197,11 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         firstConnectResolved = true
         reject(err)
       }
-    })).catch((err) => {
-      connectingPromise = null
+    })).catch(async (err) => {
+      if (expected === generation) {
+        if (!raw || options.reconnectDelay === 0) await disconnect()
+        else { connectingPromise = null; firstConnectResolved = false }
+      }
       throw err
     })
     return connectingPromise
@@ -184,15 +209,15 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   async function disconnect(): Promise<void> {
     intentionallyDisconnected = true
+    generation++
+    cancelConnect?.()
+    cancelConnect = null
     readyHandlers.clear()
-    if (!raw) return
-    try {
-      await raw.deactivate()
-    } finally {
-      raw = null
-      connectingPromise = null
-      firstConnectResolved = false
-    }
+    const previous = raw
+    raw = null
+    connectingPromise = null
+    firstConnectResolved = false
+    if (previous) await previous.deactivate()
   }
 
   function isConnected(): boolean {

@@ -16,8 +16,8 @@ import type {
 // 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
-vi.mock('../../../app/utils/media-file', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../app/utils/media-file')>(),
+vi.mock('../../../app/features/content/api/media-files', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../app/features/content/api/media-files')>(),
   loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
 }))
 
@@ -82,7 +82,7 @@ describe('ReviewArticlePreview', () => {
     expect(wrapper.get('[data-testid="artplayer-container"]').attributes('style')).toContain('max-height')
     const art = lastPlayer()
     expect(art.url).toBe('/video/1.mp4')
-    expect(art.option.subtitle?.url).toBe('blob:/subs/1.ass')
+    expect(art.subtitle.switch).toHaveBeenCalledWith('blob:/subs/1.ass', expect.objectContaining({ type: 'ass' }))
 
     // 右栏选了第二集：同一个播放器换片源与字幕，并把播放器带回视野
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')

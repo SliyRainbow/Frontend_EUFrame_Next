@@ -199,6 +199,38 @@ describe('useAuthSession', () => {
     expect(session.currentUser.value?.nickname).toBe('restored')
   })
 
+  it('keeps the session scope and socket ticket during an ordinary same-account check', async () => {
+    const { useAuthSession, registerLogoutHook } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+    session.authToken.value = 'current-ticket'
+    const key = session.sessionKey.value
+    const reset = vi.fn()
+    registerLogoutHook(reset)
+    getStubs().fetchCurrentSession.mockResolvedValueOnce(makeUser({ nickname: 'updated nickname' }))
+
+    await session.synchronizeSession(false)
+
+    expect(session.sessionKey.value).toBe(key)
+    expect(session.authToken.value).toBe('current-ticket')
+    expect(session.currentUser.value?.nickname).toBe('updated nickname')
+    expect(reset).not.toHaveBeenCalled()
+  })
+
+  it('retains page state when a focus check fails, and invalidates on a real external change', async () => {
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+    const key = session.sessionKey.value
+    getStubs().fetchCurrentSession.mockRejectedValueOnce(new Error('offline'))
+    await session.synchronizeSession(false)
+    expect(session.sessionKey.value).toBe(key)
+    getStubs().fetchCurrentSession.mockResolvedValueOnce(makeUser())
+    const pending = session.synchronizeSession()
+    expect(session.sessionKey.value).not.toBe(key)
+    await pending
+  })
+
   it('fetchSession returns null on session expiry without throwing', async () => {
     getStubs().fetchCurrentSession.mockResolvedValueOnce(null)
 

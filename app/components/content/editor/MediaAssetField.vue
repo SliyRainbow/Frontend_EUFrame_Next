@@ -176,6 +176,9 @@ watch(() => props.modelValue, (assetId) => {
       {{ label }}<span v-if="required" aria-hidden="true" class="text-[var(--md-sys-color-error)]"> *</span>
     </label>
     <input ref="input" type="file" class="sr-only" :accept="acceptedTypes" @change="selected">
+    <p v-if="kind === 'subtitle' || kind === 'lyrics'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t(kind === 'subtitle' ? 'creator.mediaAsset.subtitlePreviewHint' : 'creator.mediaAsset.lyricsPreviewHint') }}
+    </p>
 
     <div v-if="selectedAsset" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
       <MediaAssetPreview :asset="selectedAsset" />

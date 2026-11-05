@@ -12,7 +12,7 @@
  * 相关推荐不阻塞首屏，挂载后异步补齐，失败静默。
  */
 import { computed, onMounted, ref, watch, toValue, type MaybeRefOrGetter } from 'vue'
-import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
+import { useAsyncData, useI18n, useRequestFetch, useRuntimeConfig } from '#imports'
 import {
   acceptForumReply,
   createForumReply,
@@ -32,10 +32,13 @@ import {
   type ForumTopicDetail,
   type ForumTopicSummary
 } from '../../services/forum/forum'
-import type { Fetcher } from '../../services/http'
+import { ApiError, type Fetcher } from '../../services/http'
 import { isValidId } from '../../utils/id'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 
 interface TopicSnapshot {
+  owner: string
   detail: ForumTopicDetail
   replyPage: ForumReplyPage
 }
@@ -48,18 +51,32 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const apiBase = config.public.apiBase as string | undefined
   const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
   const id = computed(() => toValue(topicId))
+  const { sessionKey } = useAuthSession()
+  const { t } = useI18n()
+  const identity = computed(() => JSON.stringify([id.value, sessionKey.value]))
+  const revision = ref(0)
+  const viewIdentity = computed(() => `${identity.value}:${revision.value}`)
+  const actions = useRequestScope(viewIdentity)
+  const relatedRequests = useRequestScope(viewIdentity)
+  const detailRequests = useRequestScope(viewIdentity)
+  const replyRequests = useRequestScope(viewIdentity)
+  const replySort = ref<ForumReplySort>('asc')
+  const authorOnly = ref(false)
+  const childRequests = useRequestScope(() => JSON.stringify([viewIdentity.value, replySort.value, authorOnly.value]))
 
   const { data, pending, error: loadError, refresh } = useAsyncData<TopicSnapshot | null>(
-    computed(() => `forum-topic:${id.value}`),
+    computed(() => `forum-topic:${identity.value}`),
     async (_app, context: { signal: AbortSignal }) => {
       // 无效 id 由页面重定向兜底，这里不发请求
       if (!isValidId(id.value)) return null
+      const owner = identity.value
+      const target = id.value
       const options = { apiBase, fetcher: requestFetch, signal: context.signal }
       const [detail, replyPage] = await Promise.all([
-        fetchForumTopic(id.value, options),
-        fetchForumReplies(id.value, { sort: 'asc' }, options)
+        fetchForumTopic(target, options),
+        fetchForumReplies(target, { sort: 'asc' }, options)
       ])
-      return { detail, replyPage }
+      return { owner, detail, replyPage }
     },
     { lazy: true, dedupe: 'cancel', default: () => null }
   )
@@ -68,8 +85,9 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const topicOverride = ref<ForumTopicDetail | null>(null)
   const replyOverride = ref<ForumReplyPage | null>(null)
 
-  const topic = computed(() => topicOverride.value ?? data.value?.detail ?? null)
-  const replyPage = computed(() => replyOverride.value ?? data.value?.replyPage ?? null)
+  const snapshot = computed(() => data.value?.owner === identity.value ? data.value : null)
+  const topic = computed(() => topicOverride.value ?? snapshot.value?.detail ?? null)
+  const replyPage = computed(() => replyOverride.value ?? snapshot.value?.replyPage ?? null)
   const replies = computed(() => replyPage.value?.items ?? [])
   /** 版主标记的精彩回复；后端只在第一页下发，翻页时不会被冲掉（见 applyReplyPage）。 */
   const highlightedReplies = computed(() => replyPage.value?.highlighted ?? [])
@@ -84,28 +102,54 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   /** 正在展开楼中楼的主楼 id；按楼记录，多个楼可以同时展开。 */
   const expandingReplyIds = ref<string[]>([])
 
-  const replySort = ref<ForumReplySort>('asc')
-  const authorOnly = ref(false)
-
   // 首屏快照更新（切换帖子 / 重试成功）时丢弃本地修订并复位楼层筛选。
   // 只在客户端触发；SSR 首帧全部走上面的派生 computed。
   // 切换帖子时 data 会先置空再填入新快照，相关推荐只在快照就绪后拉一次。
-  watch(data, (snapshot) => {
+  watch([identity, data], () => {
+    revision.value += 1
     topicOverride.value = null
     replyOverride.value = null
     replySort.value = 'asc'
     authorOnly.value = false
     related.value = []
-    if (snapshot) void loadRelated()
-  })
+    repliesPending.value = false
+    submitting.value = false
+    togglingAction.value = null
+    likingReplyIds.value = []
+    expandingReplyIds.value = []
+  }, { flush: 'sync' })
+  watch(snapshot, (value) => { if (value) void loadRelated() })
 
   onMounted(() => { void loadRelated() })
 
   async function loadRelated() {
     if (!isValidId(id.value)) return
+    const request = relatedRequests.begin(true)
     try {
-      related.value = await fetchRelatedForumTopics(id.value, 5, { apiBase })
-    } catch { /* 相关推荐失败不影响主内容 */ }
+      const result = await fetchRelatedForumTopics(id.value, 5, { apiBase, signal: request.signal })
+      if (request.current()) related.value = result
+    } catch { /* 相关推荐失败不影响主内容 */ } finally { request.finish() }
+  }
+
+  /** A successful write can update only the view that initiated it; cancellation never rolls it back. */
+  async function scopedAction<T>(operation: (target: string, signal: AbortSignal) => Promise<T>, commit?: (result: T) => void, settle?: () => void) {
+    const request = actions.begin()
+    try {
+      if (!request.current()) return null
+      const result = await operation(id.value, request.signal)
+      if (!request.current()) return null
+      commit?.(result)
+      return { value: result }
+    } catch (failure) {
+      if (!request.current()) {
+        if (failure instanceof ApiError) failure.silent = true
+        return null
+      }
+      throw failure
+    } finally {
+      if (request.current()) settle?.()
+      request.finish()
+    }
   }
 
   function patchTopic(patch: Partial<ForumTopicDetail>) {
@@ -124,81 +168,77 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   async function reloadReplies(options?: { sort?: ForumReplySort, authorOnly?: boolean }) {
     if (options?.sort) replySort.value = options.sort
     if (options?.authorOnly !== undefined) authorOnly.value = options.authorOnly
-    const base = data.value
+    const request = replyRequests.begin(true)
+    childRequests.invalidate()
+    expandingReplyIds.value = []
+    replyOverride.value = { items: [], highlighted: [], nextCursor: null, hasMore: false }
     repliesPending.value = true
     try {
       const page = await fetchForumReplies(id.value, {
         sort: replySort.value,
         authorOnly: authorOnly.value
-      }, { apiBase })
-      if (data.value !== base) return
+      }, { apiBase, signal: request.signal })
+      if (!request.current()) return
       applyReplyPage(page, true)
+    } catch (failure) {
+      if (failure instanceof ApiError && !request.current()) failure.silent = true
     } finally {
-      repliesPending.value = false
+      if (request.current()) repliesPending.value = false
+      request.finish()
     }
   }
 
   async function loadMoreReplies() {
     const cursor = replyPage.value?.nextCursor
     if (!hasMore.value || !cursor || repliesPending.value) return
-    const base = data.value
+    const request = replyRequests.begin(true)
     repliesPending.value = true
     try {
       const page = await fetchForumReplies(id.value, {
         cursor,
         sort: replySort.value,
         authorOnly: authorOnly.value
-      }, { apiBase })
-      if (data.value !== base) return
+      }, { apiBase, signal: request.signal })
+      if (!request.current()) return
       applyReplyPage(page, false)
+    } catch (failure) {
+      if (failure instanceof ApiError && !request.current()) failure.silent = true
     } finally {
-      repliesPending.value = false
+      if (request.current()) repliesPending.value = false
+      request.finish()
     }
   }
 
   async function submitReply(content: string, parent?: { replyId: string, replyToUserId?: string }) {
-    if (submitting.value) throw new Error('请求处理中')
+    if (submitting.value) return null
     submitting.value = true
-    try {
-      const created = await createForumReply(id.value, {
+    return scopedAction((target, signal) => createForumReply(target, {
         content,
         parentReplyId: parent?.replyId,
         replyToUserId: parent?.replyToUserId
-      }, { apiBase })
-      insertReply(created, parent?.replyId)
+      }, { apiBase, signal }), created => {
+      if (!authorOnly.value || created.author.id === topic.value?.author.id) insertReply(created, parent?.replyId)
       if (topic.value) patchTopic({ replyCount: topic.value.replyCount + 1 })
-      return created
-    } finally {
-      submitting.value = false
-    }
+    }, () => { submitting.value = false })
   }
 
   /** 帖子加分 / 扣分；额度、自评这些规则都在后端，这里只负责把结果写回详情。 */
   async function rate(delta: 1 | -1) {
     if (!topic.value || togglingAction.value) return
     togglingAction.value = 'score'
-    try {
-      const state = await rateForumTopic(id.value, delta, { apiBase })
-      patchTopic({ scoreTotal: state.total, myScore: state.mine })
-    } finally {
-      togglingAction.value = null
-    }
+    return scopedAction((target, signal) => rateForumTopic(target, delta, { apiBase, signal }),
+      state => patchTopic({ scoreTotal: state.total, myScore: state.mine }), () => { togglingAction.value = null })
   }
 
   async function toggleFavorite() {
     if (!topic.value || togglingAction.value) return
     togglingAction.value = 'favorite'
-    try {
-      const status = await toggleForumTopicFavorite(id.value, { apiBase })
-      patchTopic({ favorited: status.active, favoriteCount: status.count })
-    } finally {
-      togglingAction.value = null
-    }
+    return scopedAction((target, signal) => toggleForumTopicFavorite(target, { apiBase, signal }),
+      status => patchTopic({ favorited: status.active, favoriteCount: status.count }), () => { togglingAction.value = null })
   }
 
   async function accept(replyId: string) {
-    await acceptForumReply(id.value, replyId, { apiBase })
-    markAccepted(replyId)
+    return scopedAction((target, signal) => acceptForumReply(target, replyId, { apiBase, signal }), () => markAccepted(replyId))
   }
 
   /** 采纳的本地同步；版主代采纳走治理端点，结果同样落在这里。 */
@@ -210,23 +250,16 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   async function votePoll(optionIds: string[]) {
     if (!topic.value?.poll || togglingAction.value) return
     togglingAction.value = 'poll'
-    try {
-      const poll = await voteForumPoll(id.value, optionIds, { apiBase })
-      patchTopic({ poll })
-    } finally {
-      togglingAction.value = null
-    }
+    return scopedAction((target, signal) => voteForumPoll(target, optionIds, { apiBase, signal }),
+      poll => patchTopic({ poll }), () => { togglingAction.value = null })
   }
 
   async function toggleReplyLike(replyId: string) {
     if (likingReplyIds.value.includes(replyId)) return
     likingReplyIds.value = [...likingReplyIds.value, replyId]
-    try {
-      const status = await toggleForumReplyReaction(id.value, replyId, { apiBase })
-      patchReply(replyId, reply => ({ ...reply, liked: status.active, likeCount: status.count }))
-    } finally {
-      likingReplyIds.value = likingReplyIds.value.filter(item => item !== replyId)
-    }
+    return scopedAction((target, signal) => toggleForumReplyReaction(target, replyId, { apiBase, signal }),
+      status => patchReply(replyId, reply => ({ ...reply, liked: status.active, likeCount: status.count })),
+      () => { likingReplyIds.value = likingReplyIds.value.filter(item => item !== replyId) })
   }
 
   /** 把 patch 应用到楼层树里 id 匹配的那一条（主楼或楼中楼都走这条路径）。 */
@@ -253,14 +286,18 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     const floor = replies.value.find(item => item.id === replyId)
     if (!floor || floor.children.length >= floor.childCount) return
     expandingReplyIds.value = [...expandingReplyIds.value, replyId]
+    const request = childRequests.begin()
     try {
       const page = await fetchForumReplyChildren(id.value, replyId, {
         cursor: floor.children.at(-1)?.id,
         size: CHILD_PAGE_SIZE
-      }, { apiBase })
-      patchReply(replyId, target => ({ ...target, children: [...target.children, ...page.items] }))
+      }, { apiBase, signal: request.signal })
+      if (request.current()) patchReply(replyId, target => ({ ...target, children: [...target.children, ...page.items] }))
+    } catch (failure) {
+      if (failure instanceof ApiError && !request.current()) failure.silent = true
     } finally {
-      expandingReplyIds.value = expandingReplyIds.value.filter(item => item !== replyId)
+      if (request.current()) expandingReplyIds.value = expandingReplyIds.value.filter(item => item !== replyId)
+      request.finish()
     }
   }
 
@@ -272,25 +309,25 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     patchReply(replyId, reply => ({ ...reply, highlighted }))
     const base = replyPage.value
     if (!base) return
+    const request = childRequests.begin()
     try {
       const first = await fetchForumReplies(id.value, {
         sort: replySort.value,
         authorOnly: authorOnly.value
-      }, { apiBase })
-      if (replyPage.value !== base) return
+      }, { apiBase, signal: request.signal })
+      if (!request.current() || replyPage.value !== base) return
       replyOverride.value = { ...base, highlighted: first.highlighted }
-    } catch { /* 标记已生效，顶部那组下次进页面自然对齐 */ }
+    } catch { /* 标记已生效，顶部那组下次进页面自然对齐 */ } finally { request.finish() }
   }
 
   /** 作者删除整帖（软删）；成功后由页面负责跳转回列表。 */
   async function deleteTopic() {
-    await deleteForumTopic(id.value, { apiBase })
+    return scopedAction((target, signal) => deleteForumTopic(target, { apiBase, signal }))
   }
 
   /** 作者删除回复：主楼级联其楼中楼，本地同步剔除并扣减回复数。 */
   async function deleteReply(replyId: string) {
-    await deleteForumReply(id.value, replyId, { apiBase })
-    removeReplyLocally(replyId)
+    return scopedAction((target, signal) => deleteForumReply(target, replyId, { apiBase, signal }), () => removeReplyLocally(replyId))
   }
 
   /** 删除的本地同步；版主删他人回复走治理端点，结果同样落在这里。 */
@@ -326,9 +363,11 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
 
   /** 回帖成功后"回复可见"门槛可能已解锁，重拉一次详情。 */
   async function refreshDetail() {
+    const request = detailRequests.begin(true)
     try {
-      topicOverride.value = await fetchForumTopic(id.value, { apiBase })
-    } catch { /* 保持现状 */ }
+      const detail = await fetchForumTopic(id.value, { apiBase, signal: request.signal })
+      if (request.current()) topicOverride.value = detail
+    } catch { /* 保持现状 */ } finally { request.finish() }
   }
 
   function insertReply(created: ForumReply, parentReplyId?: string) {
@@ -349,7 +388,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
 
   const error = computed(() => {
     if (!loadError.value) return null
-    return loadError.value instanceof Error ? loadError.value.message : '帖子加载失败'
+    return loadError.value instanceof Error ? loadError.value.message : t('api.forum.fetchForumTopic')
   })
 
   return {

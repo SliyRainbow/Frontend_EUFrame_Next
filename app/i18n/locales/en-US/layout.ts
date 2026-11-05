@@ -22,6 +22,7 @@ export default {
     toggleSubmenu: 'Expand or collapse {name} subcategories'
   },
   topbar: {
+    clearSearch: 'Clear search',
     searchPlaceholder: 'Search resources, users, or content...',
     // Inside the market this box searches products, so say so
     mallSearchPlaceholder: 'Search products...',
@@ -137,7 +138,7 @@ export default {
     descriptionEmpty: 'Enter a keyword to start searching',
     emptyKeyword: 'Type a keyword in the topbar search box',
     empty: 'No matching results',
-    viewAll: 'View all {count}',
+    loadFailed: 'Search could not be completed. Please try again.',
     pagePrev: 'Previous',
     pageNext: 'Next',
     pageInfo: 'Page {page}/{total} · {count} results',
@@ -147,6 +148,7 @@ export default {
       music: 'Music',
       literature: 'Literature',
       gallery: 'Gallery',
+      game: 'Games',
       topic: 'Topics',
       user: 'Users'
     }

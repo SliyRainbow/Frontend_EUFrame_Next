@@ -72,6 +72,48 @@ describe('normalizeBackendDanmaku', () => {
 })
 
 describe('createVideoSocketClient', () => {
+  it('notifies subscribers again after transport reconnection', async () => {
+    const fake = createFakeStompClient()
+    const client = createVideoSocketClient({ clientFactory: async () => fake.client })
+    const ready = vi.fn()
+    client.onReady(ready)
+    await client.connect()
+    fake.client.onConnect?.({})
+    expect(ready).toHaveBeenCalledTimes(2)
+    await client.disconnect()
+    fake.client.onConnect?.({})
+    expect(ready).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps automatic recovery available after an initial transport failure', async () => {
+    const fake = createFakeStompClient()
+    fake.client.activate = () => fake.client.onWebSocketError?.(new Error('temporarily offline'))
+    const deactivate = vi.spyOn(fake.client, 'deactivate')
+    const client = createVideoSocketClient({ clientFactory: async () => fake.client })
+    const ready = vi.fn()
+    client.onReady(ready)
+    await expect(client.connect()).rejects.toThrow('temporarily offline')
+    expect(deactivate).not.toHaveBeenCalled()
+    fake.client.connected = true
+    fake.client.onConnect?.({})
+    expect(ready).toHaveBeenCalledOnce()
+    expect(client.isConnected()).toBe(true)
+    await client.disconnect()
+  })
+
+  it('does not activate a connection whose asynchronous factory finishes after disconnect', async () => {
+    const fake = createFakeStompClient()
+    const activate = vi.spyOn(fake.client, 'activate')
+    let finish!: (client: RawStompClientLike) => void
+    const client = createVideoSocketClient({ clientFactory: () => new Promise(resolve => { finish = resolve }) })
+    const connecting = client.connect().catch(error => error)
+    await client.disconnect()
+    finish(fake.client)
+    await connecting
+    expect(activate).not.toHaveBeenCalled()
+    expect(client.isConnected()).toBe(false)
+  })
+
   it('reads the latest WS ticket lazily when the connection is created', () => {
     let ticket: string | null = null
     const options = { authToken: 'stale', getAuthToken: () => ticket }

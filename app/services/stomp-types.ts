@@ -20,4 +20,5 @@ export interface RawStompClientLike {
   onConnect: ((frame: unknown) => void) | undefined
   onWebSocketError: ((err: unknown) => void) | undefined
   onStompError: ((frame: unknown) => void) | undefined
+  onWebSocketClose?: (event: unknown) => void
 }

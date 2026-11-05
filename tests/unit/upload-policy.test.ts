@@ -20,7 +20,7 @@ describe('upload policy helpers', () => {
 
     expect(Object.keys(defaults)).toEqual([...UPLOAD_CATEGORIES])
     expect(defaults.archive).toEqual({ extensions: ['zip', '7z', 'rar', 'apk'], maxBytes: 2 * 1024 * MB })
-    expect(defaults.siteImage.maxBytes).toBe(5 * MB)
+    expect(defaults.siteImage).toEqual(defaults.image)
   })
 
   it('falls back per category when the server sends something odd', () => {
@@ -70,6 +70,17 @@ describe('upload policy helpers', () => {
   it('keeps the upload rules when normalizing public settings', () => {
     expect(normalizePublicSettings({}).upload).toEqual(defaultUploadRules())
     expect(defaultPublicSettings().upload).toEqual(defaultUploadRules())
+  })
+
+  it('shares image formats and size with avatars and banners even if an old separate rule is supplied', () => {
+    const rules = normalizeUploadRules({
+      image: { extensions: ['png'], maxBytes: 1024 * MB },
+      siteImage: { extensions: ['jpg'], maxBytes: MB }
+    })
+    expect(rules.siteImage).toEqual(rules.image)
+    expect(checkUpload({ name: 'banner.png', size: 1024 * MB }, rules.siteImage)).toBeNull()
+    expect(checkUpload({ name: 'banner.png', size: 1024 * MB + 1 }, rules.siteImage)).toBe('size')
+    expect(checkUpload({ name: 'avatar.jpg', size: 1 }, rules.siteImage)).toBe('extension')
   })
 })
 

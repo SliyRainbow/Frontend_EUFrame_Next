@@ -558,7 +558,8 @@ export default {
     },
     links: { reveal: 'Get link', revealNamed: 'Get the link for {name}', open: 'Open link', extractionCode: 'Code', copyCode: 'Copy the extraction code' },
     feedback: { started: 'Started downloading the selected resources' },
-    groups: { video: 'Video files', audio: 'Audio files', image: 'Images', cover: 'Cover', poster: 'Posters', subtitle: 'Subtitles', lyrics: 'Lyrics', archive: 'Game packages' },
+    groups: { video: 'Video files', audio: 'Audio files', image: 'Images', cover: 'Cover', poster: 'Posters', subtitle: 'Subtitles', lyrics: 'Lyrics', archive: 'Game packages', ebook: 'Novel ebook' },
+    ebook: { EPUB: 'EPUB · Chapter navigation', TXT: 'TXT · UTF-8 plain text', MOBI: 'MOBI · Kindle compatible', notice: 'Exports all currently published chapters. EPUB and MOBI include a table of contents; illustrations are represented by text descriptions. Choose a format supported by your reader. Generation may take a moment.', failed: 'Could not download the ebook. Please retry.' },
     resource: { video: 'Video file', audio: 'Audio file', image: 'Image', cover: 'Cover', poster: 'Poster', subtitle: 'Subtitle', lyrics: 'Lyrics', archive: 'Game package' }
   },
   taxonomy: {
@@ -633,7 +634,7 @@ export default {
     metadata: { views: 'views', likes: 'likes' },
     player: { region: 'Player', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', volume: 'Volume', repeat: 'Repeat: {mode}', mute: 'Mute', unmute: 'Unmute', queue: 'Playlist', expandQueue: 'Show playlist', collapseQueue: 'Hide playlist', trackPosition: 'Track {current} of {total}', openFull: 'Full-screen player', error: 'Audio playback failed. Try another track.', repeatModes: { off: 'Off', all: 'All tracks', one: 'This track' } },
     source: { none: 'This release does not currently include a playable audio source.' },
-    lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', retry: 'Try again', backToCurrent: 'Back to current line' },
+    lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', tooLarge: 'Lyrics exceed the 256 KiB player preview limit. Use a smaller lyrics file.', retry: 'Try again', backToCurrent: 'Back to current line' },
     detail: {
       loadFailed: 'Failed to load music details', retry: 'Reload', emptyDescription: 'No description yet',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'User center', composeArticle: 'New post', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
@@ -649,7 +650,7 @@ export default {
       promotionTag: 'Promotion',
       promotionTitle: 'Join the EUFrame Pro creator program',
       promotionSubtitle: 'Unlock 4K downloads, unlimited cloud storage, and exclusive featured slots.',
-      subtitles: { label: 'Subtitles', off: 'Off' },
+      subtitles: { label: 'Subtitles', off: 'Off', tooLarge: 'Subtitles exceed the 10 MiB player preview limit. Video can still play; use a smaller subtitle file.', loadFailed: 'Subtitles could not be loaded. Select them again in the subtitle settings to retry.' },
       watchingSuffix: 'watching',
       danmakuCountPrefix: 'Danmaku',
       danmakuPlaceholder: 'Send a friendly danmaku',
@@ -729,7 +730,17 @@ export default {
     nav: {
       mobileLabel: 'Creator Center pages',
       groups: { workspace: 'Creator workspace', site: 'Site' },
-      items: { home: 'Creator home', content: 'Works', topics: 'My topics', data: 'Analytics', new: 'New work', returnHome: 'Back to site' }
+      items: { home: 'Creator home', content: 'Works', topics: 'My topics', media: 'Media library', data: 'Analytics', new: 'New work', returnHome: 'Back to site' }
+    },
+    mediaLibrary: {
+      title: 'Media library', description: 'View and manage your uploaded images, videos, audio and other files.',
+      type: 'File type', allTypes: 'All types', status: 'Status', refresh: 'Refresh', loadMore: 'Load more',
+      empty: 'No matching files', loadFailed: 'Could not load your media. Please retry.',
+      rename: 'Rename', delete: 'Delete', filename: 'File name', extensionHint: 'Keep the original file extension. Renaming preserves the file address.',
+      protectedHint: 'Remove references from works, revisions, avatars or other site content before deleting files in use.', inUse: 'In use',
+      deleteConfirm: 'Delete “{name}”? This cannot be undone. The file will be removed from your library and storage.',
+      renameFailed: 'Could not rename the file. Please retry.', deleteFailed: 'Could not delete the file. Please retry.',
+      statuses: { READY: 'Ready', UPLOADING: 'Uploading', PROCESSING: 'Processing', FAILED: 'Failed', QUARANTINED: 'Quarantined' }
     },
     common: { notAvailable: 'Not available' },
     publish: { VIDEO: 'Publish video', MUSIC: 'Publish music', LITERATURE: 'Publish a novel', GALLERY: 'Publish gallery', GAME: 'Publish game', FORUM: 'New topic' },
@@ -798,6 +809,8 @@ export default {
       }
     },
     mediaAsset: {
+      subtitlePreviewHint: 'Player subtitle previews support up to 10 MiB. Larger files can be stored but cannot be previewed in the player.',
+      lyricsPreviewHint: 'Player lyrics previews support up to 256 KiB. Larger files can be stored but cannot be previewed in the player.',
       upload: 'Upload', chooseLibrary: 'Choose from library', replaceUpload: 'Replace by upload', replaceLibrary: 'Replace from library', remove: 'Remove', restoring: 'Restoring media details', restoreFailed: 'This media could not be restored. Choose or upload another file.', previewLoading: 'Loading preview', previewFailed: 'Preview unavailable',
       library: {
         title: { select: 'Media library', insert: 'Insert from library', add: 'Add from library' },

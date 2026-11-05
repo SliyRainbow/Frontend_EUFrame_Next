@@ -61,7 +61,7 @@ describe('creatorNavigationGroups', () => {
   it('defines the creator workspace and site return navigation', () => {
     expect(creatorNavigationGroups.map(group => group.key)).toEqual(['creator-workspace', 'creator-site'])
     expect(creatorNavigationGroups[0]?.items.map(item => item.to)).toEqual([
-      '/creator', '/creator/content', '/creator/topics', '/creator/data', '/creator/new'
+      '/creator', '/creator/content', '/creator/topics', '/creator/media', '/creator/data', '/creator/new'
     ])
     expect(creatorNavigationGroups[1]?.items.map(item => item.to)).toEqual(['/'])
   })

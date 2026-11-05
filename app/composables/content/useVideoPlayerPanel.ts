@@ -1,12 +1,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { DANMAKU_MAX_LENGTH, escapeDanmakuForRender, sanitizeDanmaku } from '../../utils/sanitizeDanmaku'
-import { escapeHtml } from '../../utils/html-escape'
-import { loadSubtitleBlobUrl } from '../../utils/media-file'
-import type { VideoDanmakuDTO, VideoPlayerSubtitle } from '../../features/content/model/video-detail'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
+import { useVideoSubtitles } from './useVideoSubtitles'
+import type { VideoDanmakuDTO } from '../../features/content/model/video-detail'
 import type {
   ArtplayerInstance,
-  ArtplayerSubtitleOption,
   DanmukuPluginInstance,
   VideoPlayerPanelEmit,
   VideoPlayerPanelProps
@@ -69,80 +69,14 @@ export function useVideoPlayerPanel(
   }
 
   let instance: ArtplayerInstance | null = null
+  let activeSourceUrl: string | null = null
   let disposed = false
-
-  const SUBTITLE_SETTING = 'subtitle'
-
-  /** 字幕文件是作者上传的：escape 让里面的标签按原文显示，不会被当成页面结构 */
-  function subtitleOption(subtitle: VideoPlayerSubtitle, url: string): ArtplayerSubtitleOption {
-    return { url, type: subtitle.type, encoding: 'utf-8', escape: true }
-  }
-
-  /** 播放器拿到的是本页取下来的字幕（见 loadSubtitleBlobUrl）：每条只取一次，卸载时释放；取失败的下次选到再取 */
-  const subtitleSources = new Map<string, Promise<string>>()
-
-  function subtitleSource(subtitle: VideoPlayerSubtitle): Promise<string> {
-    let source = subtitleSources.get(subtitle.url)
-    if (!source) {
-      source = loadSubtitleBlobUrl(subtitle.url)
-      source.catch(() => subtitleSources.delete(subtitle.url))
-      subtitleSources.set(subtitle.url, source)
-    }
-    return source
-  }
-
-  function releaseSubtitleSources() {
-    for (const source of subtitleSources.values()) void source.then(url => URL.revokeObjectURL(url), () => undefined)
-    subtitleSources.clear()
-  }
-
-  function warnSubtitle(err: unknown) {
-    if (typeof console !== 'undefined') console.warn('[VideoPlayerPanel] 字幕加载失败：', err)
-  }
-
-  /** 设置里的「字幕」：可以关掉，也可以在这一集的几条字幕之间切换。名称按 HTML 显示，先转义 */
-  function subtitleSetting(subtitles: VideoPlayerSubtitle[]): Record<string, unknown> {
-    const labels = subtitles.map(subtitle => escapeHtml(subtitle.label))
-    return {
-      name: SUBTITLE_SETTING,
-      html: t('video.detail.subtitles.label'),
-      tooltip: labels[0],
-      width: 240,
-      selector: [
-        { html: t('video.detail.subtitles.off'), subtitleIndex: -1 },
-        ...labels.map((label, index) => ({ html: label, subtitleIndex: index, default: index === 0 }))
-      ],
-      onSelect: (item: { html: string, subtitleIndex: number }) => {
-        const chosen = subtitles[item.subtitleIndex]
-        const subtitle = instance?.subtitle
-        if (subtitle) {
-          subtitle.show = Boolean(chosen)
-          if (chosen) {
-            void subtitleSource(chosen)
-              .then(url => subtitle.switch(url, { ...subtitleOption(chosen, url), name: labels[item.subtitleIndex] }))
-              .catch(warnSubtitle)
-          }
-        }
-        return item.html
-      }
-    }
-  }
-
-  /** 换了一集：挂上这一集的字幕；这一集没有字幕就收起字幕和设置项 */
-  async function applySubtitles(subtitles: VideoPlayerSubtitle[]) {
-    const art = instance
-    if (!art?.subtitle || !art.setting) return
-    const first = subtitles[0]
-    if (!first) {
-      art.subtitle.show = false
-      if (art.setting.find(SUBTITLE_SETTING)) art.setting.remove(SUBTITLE_SETTING)
-      return
-    }
-    art.setting.update(subtitleSetting(subtitles))
-    const subtitle = art.subtitle
-    subtitle.show = true
-    await subtitleSource(first).then(url => subtitle.switch(url, subtitleOption(first, url))).catch(warnSubtitle)
-  }
+  let mounted = false
+  let switching: Promise<unknown> = Promise.resolve()
+  const { sessionKey } = useAuthSession()
+  const playerIdentity = computed(() => JSON.stringify([sessionKey.value, props.player.sourceUrl, props.player.subtitles]))
+  const playerRequests = useRequestScope(playerIdentity)
+  const { apply: applySubtitles, clear: releaseSubtitleSources } = useVideoSubtitles(playerIdentity, () => instance)
 
   function exitArtplayerFullscreen() {
     if (!instance) return
@@ -236,21 +170,20 @@ export function useVideoPlayerPanel(
 
   async function bootstrapArtplayer() {
     if (typeof window === 'undefined') return
-    if (!props.player.sourceUrl) return
+    const sourceUrl = props.player.sourceUrl
+    if (!sourceUrl) return
+    const request = playerRequests.begin(true)
     try {
-      const firstSubtitle = props.player.subtitles[0]
-      const [{ default: Artplayer }, danmakuModule, firstSubtitleUrl] = await Promise.all([
+      const [{ default: Artplayer }, danmakuModule] = await Promise.all([
         import('artplayer'),
         // 预览不带弹幕，插件也不必下载
-        props.preview ? null : import('artplayer-plugin-danmuku'),
-        // 字幕与播放器一起取；取不到就先不挂，设置里选它时再取
-        firstSubtitle ? subtitleSource(firstSubtitle).catch((err: unknown) => { warnSubtitle(err); return null }) : null
+        props.preview ? null : import('artplayer-plugin-danmuku')
       ])
-      if (disposed || !artplayerHost.value) return
+      if (!request.current() || disposed || !artplayerHost.value) return
 
       const artOptions: Record<string, unknown> = {
         container: artplayerHost.value,
-        url: props.player.sourceUrl,
+        url: sourceUrl,
         volume: 0.6,
         autoplay: false,
 
@@ -325,14 +258,12 @@ export function useVideoPlayerPanel(
       if (props.player.posterUrl) {
         artOptions.poster = props.player.posterUrl
       }
-      if (firstSubtitle) {
-        if (firstSubtitleUrl) artOptions.subtitle = subtitleOption(firstSubtitle, firstSubtitleUrl)
-        artOptions.settings = [subtitleSetting(props.player.subtitles)]
-      }
       // Artplayer 的构造签名带大量可选项与自有实例类型，本地只声明用到的 ArtplayerInstance；
       // 这是动态 import 的第三方播放器边界，其余代码只依赖本地契约。
       // eslint-disable-next-line no-restricted-syntax -- 第三方播放器类型边界，见上
       instance = new (Artplayer as unknown as new (opts: Record<string, unknown>) => ArtplayerInstance)(artOptions)
+      activeSourceUrl = sourceUrl
+      void applySubtitles(props.player.subtitles, sourceUrl)
 
       applyEmitterGuestState()
       let lastSecond = -1
@@ -366,10 +297,13 @@ export function useVideoPlayerPanel(
       if (typeof console !== 'undefined') {
         console.warn('[VideoPlayerPanel] 初始化 Artplayer 失败：', err)
       }
+    } finally {
+      request.finish()
     }
   }
 
   function disposeArtplayer() {
+    activeSourceUrl = null
     if (!instance) return
     try {
       instance.destroy?.(true)
@@ -390,6 +324,7 @@ export function useVideoPlayerPanel(
   }
 
   onMounted(() => {
+    mounted = true
     void bootstrapArtplayer()
     if (typeof document !== 'undefined') {
       document.addEventListener('click', handleDocumentClickForStylePanel)
@@ -409,28 +344,45 @@ export function useVideoPlayerPanel(
     }
   })
 
-  const subtitleKey = computed(() => props.player.subtitles.map(subtitle => subtitle.url).join('\n'))
-
-  // 换集：同一个播放器里换片源、海报与字幕；换不了片源就重建（重建时一并带上）
-  watch(() => [props.player.sourceUrl, subtitleKey.value] as const, async ([next], [prev]) => {
-    if (!next) return
-    if (next === prev) {
-      await applySubtitles(props.player.subtitles)
-      return
-    }
-    if (instance?.switchUrl) {
+  // Session checks also happen on window focus. Revalidate subtitles without reloading an
+  // unchanged video: switchUrl resets playback position, speed and buffered data.
+  // Actual source switches cannot be cancelled, so serialize them and track the settled URL.
+  watch(playerIdentity, () => {
+    if (!mounted || disposed) return
+    const request = playerRequests.begin(true)
+    switching = switching.catch(() => undefined).then(async () => {
       try {
-        await instance.switchUrl(next)
-        if (props.player.posterUrl) instance.poster = props.player.posterUrl
-        await applySubtitles(props.player.subtitles)
-        return
-      } catch (_e) {
-        // Fall back to rebuilding the player below.
+        if (!request.current()) return
+        const next = props.player.sourceUrl
+        if (!next) { disposeArtplayer(); return }
+        const art = instance
+        if (art && activeSourceUrl === next) {
+          if (props.player.posterUrl) art.poster = props.player.posterUrl
+          await applySubtitles(props.player.subtitles, next)
+          return
+        }
+        if (art?.switchUrl) {
+          try {
+            await art.switchUrl(next)
+            if (instance !== art) return
+            // Even a superseded switch changed the real player; the next request must know
+            // which source actually loaded before deciding whether another switch is needed.
+            activeSourceUrl = next
+            if (!request.current()) return
+            if (props.player.posterUrl) art.poster = props.player.posterUrl
+            await applySubtitles(props.player.subtitles, next)
+            return
+          } catch {
+            if (instance === art) activeSourceUrl = null
+            if (!request.current()) return
+          }
+        }
+        disposeArtplayer()
+        await bootstrapArtplayer()
+      } finally {
+        request.finish()
       }
-    }
-    disposeArtplayer()
-    disposed = false
-    await bootstrapArtplayer()
+    })
   })
 
   watch(() => props.canSendDanmaku, async () => {

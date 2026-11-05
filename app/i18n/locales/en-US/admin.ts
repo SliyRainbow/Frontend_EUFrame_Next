@@ -1563,7 +1563,7 @@ export default {
         'user-policy': { title: 'User policy', desc: 'Registration, verification and default account rules' },
         'content-policy': { title: 'Content policy', desc: 'Publishing review, comments, danmaku and content ratings' },
         'download-policy': { title: 'Download policy', desc: 'Login requirement and tiered rate limits (standard / pass)' },
-        'upload-policy': { title: 'Upload settings', desc: 'Allowed formats and per-file size for each kind of file' },
+        'upload-policy': { title: 'Upload settings', desc: 'Global extension allowlist or blocklist and size limits by media category' },
         'community-policy': { title: 'Community policy', desc: 'Posting, review and browsing permissions' },
         'mall-policy': { title: 'Mall policy', desc: 'Currency, points exchange and transaction rules' },
         'mall-payment': { title: 'Mall payment', desc: 'Epay cash channel gateway and merchant credentials' },
@@ -1595,20 +1595,24 @@ export default {
         }
       },
       upload: {
-        intro: 'Formats can only be chosen from the list the server can verify by content. Sizes are in MB. Changes apply immediately; files already uploaded are not affected.',
+        intro: 'The extension list applies to all uploads. Set sizes by media category; avatars and banners share the image limit. Lists contain supported formats only; unknown formats remain unavailable. Registered files are unaffected.',
         loading: 'Loading upload settings…', loadFailed: 'Could not load the upload settings', retry: 'Retry', saved: 'Upload settings saved',
         formats: 'Allowed formats', maxSize: 'Maximum size per file', ceiling: 'Up to {size}', equals: '= {size}',
-        noFormats: 'No format selected: this kind of file cannot be uploaded.', sizeInvalid: 'Enter a whole number from 1 to {max}',
+        globalFormats: 'Global file extension rules', mode: 'Format list mode', allowlist: 'Allowlist', blocklist: 'Blocklist', blockedFormats: 'Blocked formats',
+        allowlistHelp: 'Allow only selected formats. Switching modes preserves the currently allowed formats.',
+        blocklistHelp: 'Block selected formats and allow the remaining supported formats. An empty list adds no restrictions.',
+        effectiveFormats: 'Currently allowed: {formats}', allFormatsBlocked: 'All supported formats are blocked: new uploads are disabled across the site.',
+        noFormats: 'The allowlist is empty: new uploads are disabled across the site.', sizeInvalid: 'Enter a whole number from 1 to {max}',
+        imageNote: 'Cropped avatars, banners and shop avatars are uploaded as jpg. Keep jpg allowed globally. Site images are also checked for pixel dimensions.',
         resetCategory: 'Restore defaults', resetAll: 'Restore all defaults',
         categories: {
-          image: { title: 'Images', desc: 'Covers, gallery images, inline images, episode posters, track covers' },
+          image: { title: 'Images', desc: 'Work images, avatars, banners, post and comment images, shop images and theme backgrounds' },
           video: { title: 'Video', desc: 'Episodes of video works' },
           audio: { title: 'Audio', desc: 'Tracks of music works' },
-          subtitle: { title: 'Subtitles', desc: 'Subtitle files for video episodes' },
-          lyrics: { title: 'Lyrics', desc: 'Lyrics files for music tracks' },
+          subtitle: { title: 'Subtitles', desc: 'Subtitle files for video episodes. Player previews read up to 10 MiB, independently of this upload limit.' },
+          lyrics: { title: 'Lyrics', desc: 'Lyrics files for music tracks. Player previews read up to 256 KiB, independently of this upload limit.' },
           archive: { title: 'Game files', desc: 'Download files of game works' },
-          document: { title: 'Documents', desc: 'Attachments added from the review workbench' },
-          siteImage: { title: 'Site images', desc: 'Avatars, banners, shop avatars, comment images, review photos, forum covers', note: 'Avatars, banners and shop avatars are uploaded as jpg after cropping, so keep jpg enabled.' }
+          document: { title: 'Document attachments', desc: 'Document attachments added from the review workbench' }
         }
       },
       status: { active: 'Active', presentation: 'Display only', planned: 'Planned', restartRequired: 'Restart required' },

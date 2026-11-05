@@ -7,7 +7,10 @@ import { ApiError } from '../../app/services/http'
 import { ApiBusinessCode } from '../../app/services/api-business-code'
 import { defaultUploadRules } from '../../app/utils/upload-policy'
 
-const authState = { authToken: ref<string | null>(null), isAuthenticated: ref(false), currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null) }
+const authState = {
+  authToken: ref<string | null>(null), sessionKey: ref('guest:0'), isAuthenticated: ref(false),
+  currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null)
+}
 const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }), refresh: vi.fn(async () => {}) }

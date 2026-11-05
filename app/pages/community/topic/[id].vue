@@ -26,6 +26,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { usePublicProfile } from '../../../composables/user/usePublicProfile'
 import { useFollow } from '../../../composables/user/useFollow'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import { sanitizeRichText } from '../../../features/content/presentation/rich-text-sanitizer'
@@ -39,10 +40,12 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const feedback = useFeedback()
-const { isAuthenticated, currentUser } = useAuthSession()
+const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 
 // 页面实例在帖子间复用（相关帖子跳转只换路由参数），id 必须保持响应式
 const topicId = computed(() => routeParamId(route.params.id))
+const pageIdentity = computed(() => JSON.stringify([topicId.value, sessionKey.value]))
+const pageActions = useRequestScope(pageIdentity)
 if (!isValidId(topicId.value)) {
   await navigateTo('/community', { replace: true })
 }
@@ -195,14 +198,16 @@ async function handleFollowToggle() {
     return
   }
   if (!authorId.value || followBusy.value) return
+  const target = authorId.value
+  const request = pageActions.begin()
   const before = authorProfile.value?.followed ?? false
   setFollowed(!before)
   try {
-    const result = await setUserFollowing(authorId.value, !before)
-    setFollowed(result.followed)
+    const result = await setUserFollowing(target, !before)
+    if (request.current() && authorId.value === target) setFollowed(result.followed)
   } catch {
-    setFollowed(before)
-  }
+    if (request.current() && authorId.value === target) setFollowed(before)
+  } finally { request.finish() }
 }
 
 function handleViewAuthor() {
@@ -248,10 +253,11 @@ async function handleCommentSubmit(payload: {
     const unlocked = topic.value && (!topic.value.accessible || topic.value.contentHtml.includes('data-hide-locked="reply"'))
     // 编辑框是纯文本，后端存的是净化后的富文本——这里做一次文本→HTML：
     // 换行转 <br>、``` 转 pre/code、附件转 <img>，选中的 @ 对象还原成 span[data-mention]。
-    await submitReply(
+    const result = await submitReply(
       commentTextToHtml(payload.content, payload.mentions, payload.images),
       payload.parentId ? { replyId: payload.parentId, replyToUserId: payload.replyToUserId } : undefined
     )
+    if (!result) return
     feedback.success({ title: t('forum.topic.replySuccess') })
     if (unlocked) await refreshDetail()
   } catch {
@@ -261,14 +267,15 @@ async function handleCommentSubmit(payload: {
 
 /** 版主标记/取消精彩回复。 */
 async function handleCommentHighlight({ commentId, highlighted }: { commentId: string, highlighted: boolean }) {
+  const request = pageActions.begin()
   try {
     const message = await highlightReply(commentId, highlighted)
-    if (message === null) return
+    if (!request.current() || message === null) return
     feedback.success({ title: message })
     await syncReplyHighlight(commentId, highlighted)
   } catch {
     // 全局 toast 兜底（403 会带上后端的判权文案）
-  }
+  } finally { request.finish() }
 }
 
 function handleCommentLike({ commentId }: { commentId: string }) {
@@ -287,18 +294,20 @@ function handleReplySortChange(sort: string) {
 }
 
 async function handleCommentAccept({ commentId }: { commentId: string }) {
+  const request = pageActions.begin()
   try {
     // 楼主走自己的采纳端点；版主代采纳走治理端点（会写审计流水）
     if (isTopicAuthor.value) {
-      await accept(commentId)
+      if (!await accept(commentId)) return
     } else {
       if (await moderateAccept(topicId.value, commentId) === null) return
+      if (!request.current()) return
       markAccepted(commentId)
     }
-    feedback.success({ title: t('forum.topic.acceptSuccess') })
+    if (request.current()) feedback.success({ title: t('forum.topic.acceptSuccess') })
   } catch {
     // 全局 toast 兜底
-  }
+  } finally { request.finish() }
 }
 
 function handleViewUser(userId: string | number) {
@@ -333,32 +342,41 @@ function isOwnReply(replyId: string): boolean {
 async function onConfirmDelete() {
   const target = confirmTarget.value
   if (!target || confirmBusy.value) return
+  const request = pageActions.begin()
   confirmBusy.value = true
   try {
     if (target === 'topic') {
-      await deleteTopic()
+      if (!await deleteTopic() || !request.current()) return
       feedback.success({ title: t('forum.topic.deleteSuccess') })
       await navigateTo('/community')
     } else if (isOwnReply(target)) {
-      await deleteReply(target)
+      if (!await deleteReply(target) || !request.current()) return
       feedback.success({ title: t('forum.topic.replyDeleteSuccess') })
     } else {
       // 别人的回复：只有版主/管理员能删，走治理端点（会写审计流水）
       await moderateDeleteReply(target)
+      if (!request.current()) return
       removeReplyLocally(target)
       feedback.success({ title: t('forum.topic.replyDeleteSuccess') })
     }
-    confirmTarget.value = null
+    if (request.current()) confirmTarget.value = null
   } catch {
     // ApiError 已由全局 http-errors 插件 toast
   } finally {
-    confirmBusy.value = false
+    if (request.current()) confirmBusy.value = false
+    request.finish()
   }
 }
 
 /** 举报弹窗：null 关闭，'topic' 举报整帖，其余为回复 id。 */
 const reportTarget = ref<'topic' | string | null>(null)
 const reportBusy = ref(false)
+watch(pageIdentity, () => {
+  confirmTarget.value = null
+  confirmBusy.value = false
+  reportTarget.value = null
+  reportBusy.value = false
+}, { flush: 'sync' })
 
 function openReport(target: 'topic' | string) {
   if (!isAuthenticated.value) {
@@ -371,6 +389,7 @@ function openReport(target: 'topic' | string) {
 async function onSubmitReport(payload: { reason: ReportReason, detail: string }) {
   const target = reportTarget.value
   if (!target || reportBusy.value) return
+  const request = pageActions.begin()
   reportBusy.value = true
   try {
     // 帖子与回复只是举报中心的两种目标类型，共用同一个端点
@@ -380,12 +399,14 @@ async function onSubmitReport(payload: { reason: ReportReason, detail: string })
         : { targetType: 'REPLY', targetId: target },
       payload
     )
+    if (!request.current()) return
     feedback.success({ title: t('report.success') })
     reportTarget.value = null
   } catch {
     // 全局 toast 兜底
   } finally {
-    reportBusy.value = false
+    if (request.current()) reportBusy.value = false
+    request.finish()
   }
 }
 
@@ -459,11 +480,13 @@ const typeBadge = computed(() => {
             {{ topic.boardName }}
           </NuxtLink>
         </p>
-        <h1 class="flex flex-wrap items-center gap-2 text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">
-          <span v-if="typeBadge" :class="['rounded px-2 py-0.5 text-xs font-medium', typeBadge.cls]">{{ typeBadge.label }}</span>
-          <span v-if="topic.featured" class="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300">{{ t('forum.badge.featured') }}</span>
-          <span class="min-w-0">{{ displayTitle }}</span>
-        </h1>
+        <div data-testid="forum-topic-heading" class="flex items-start gap-3">
+          <h1 class="min-w-0 flex-1 break-words text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ displayTitle }}</h1>
+          <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex shrink-0 flex-col items-end gap-1.5 pt-1 sm:flex-row sm:items-center">
+            <span v-if="typeBadge" :class="['whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium', typeBadge.cls]">{{ typeBadge.label }}</span>
+            <span v-if="topic.featured" class="whitespace-nowrap rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300">{{ t('forum.badge.featured') }}</span>
+          </div>
+        </div>
         <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
           <span>{{ t('forum.topic.publishedAt', { time: formatMessageTime(topic.createdAt) }) }}</span>
           <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>

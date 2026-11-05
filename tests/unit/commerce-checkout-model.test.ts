@@ -203,6 +203,9 @@ describe('pay method options', () => {
   it('checks points for points payments and for the points part of a cash checkout', () => {
     const pointsOnly = [group('41', [line({ unitAmount: null, unitPoints: 500 })])]
     expect(payMethodOptions(pointsOnly, quotesForGroups(pointsOnly), { balance: null, points: 499 })[2]).toMatchObject({ available: false, reason: 'insufficient' })
+    expect(payMethodOptions(pointsOnly, quotesForGroups(pointsOnly), { balance: null, points: '499' })[2]).toMatchObject({ available: false, reason: 'insufficient' })
+    expect(payMethodOptions(pointsOnly, quotesForGroups(pointsOnly), { balance: null, points: '500' })[2]).toMatchObject({ available: true })
+    expect(payMethodOptions(pointsOnly, quotesForGroups(pointsOnly), { balance: null, points: '9223372036854775807' })[2]).toMatchObject({ available: true })
     expect(defaultPayMethod(payMethodOptions(pointsOnly, quotesForGroups(pointsOnly), { balance: null, points: 500 }))).toBe('POINTS')
 
     const mixed = [cashOnly[0]!, group('42', [line({ unitAmount: null, unitPoints: 500 })])]

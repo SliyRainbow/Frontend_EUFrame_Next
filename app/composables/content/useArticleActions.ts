@@ -1,7 +1,9 @@
-import { computed, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useI18n } from '#imports'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useFeedback } from '../ui/useFeedback'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
@@ -36,6 +38,10 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   const { t } = useI18n()
   const { goToAuthPage } = useAuthNavigation()
   const feedback = useFeedback()
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
+  const writes = useRequestScope(identity)
+  const reads = useRequestScope(identity)
   const status = ref<ArticleActionStatus>({ ...toValue(options.initialStatus ?? { liked: false, collected: false }) })
   const busyKeys = ref<string[]>([])
   const services: InteractionServices = {
@@ -56,6 +62,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   }
 
   function initialize(next: ArticleActionStatus = toValue(options.initialStatus ?? { liked: false, collected: false })) {
+    reads.invalidate()
     setStatus({ liked: Boolean(next.liked), collected: Boolean(next.collected) })
   }
 
@@ -84,11 +91,14 @@ export function useArticleActions(options: UseArticleActionsOptions) {
       setStatus({ liked: false, collected: false })
       return
     }
+    if (busyKeys.value.length) return
+    const request = reads.begin(true)
     try {
-      setStatus(await services.fetchStatus(id, interactionOptions()))
+      const result = await services.fetchStatus(id, { ...interactionOptions(), signal: request.signal })
+      if (request.current()) setStatus(result)
     } catch (err) {
-      if (typeof console !== 'undefined') console.warn('[useArticleActions] 加载交互状态失败：', err)
-    }
+      if (request.current() && typeof console !== 'undefined') console.warn('[useArticleActions] 加载交互状态失败：', err)
+    } finally { request.finish() }
   }
 
   async function toggle(key: 'like' | 'favorite') {
@@ -98,25 +108,36 @@ export function useArticleActions(options: UseArticleActionsOptions) {
     const field = key === 'like' ? 'liked' : 'collected'
     const previous = status.value[field]
     const optimistic = !previous
+    reads.invalidate()
+    const request = writes.begin()
     setBusy(key, true)
     setStatus({ ...status.value, [field]: optimistic })
     bumpActionCount(key, previous ? -1 : 1)
     try {
       const setter = key === 'like' ? services.setLike : services.setCollect
-      const actual = await setter(id, interactionOptions(), optimistic)
+      const actual = await setter(id, { ...interactionOptions(), signal: request.signal }, optimistic)
+      if (!request.current()) return
       if (actual !== optimistic) bumpActionCount(key, actual ? 1 : -1)
       setStatus({ ...status.value, [field]: actual })
       feedback.success(actual
         ? t(key === 'like' ? 'feedback.actions.liked' : 'feedback.actions.collected')
         : t(key === 'like' ? 'feedback.actions.unliked' : 'feedback.actions.uncollected'))
     } catch (err) {
+      if (!request.current()) return
       setStatus({ ...status.value, [field]: previous })
       bumpActionCount(key, previous ? 1 : -1)
       feedback.error(err instanceof Error ? err : undefined)
     } finally {
-      setBusy(key, false)
+      if (request.current()) setBusy(key, false)
+      request.finish()
     }
   }
+
+  watch(identity, () => {
+    status.value = { liked: false, collected: false }
+    busyKeys.value = []
+  }, { flush: 'sync' })
+  watch(identity, () => { void refresh() })
 
   async function share() {
     if (typeof window === 'undefined') return

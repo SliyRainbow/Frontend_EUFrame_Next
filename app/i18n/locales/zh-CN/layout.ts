@@ -23,6 +23,7 @@ export default {
     toggleSubmenu: '展开或收起 {name} 的子分类'
   },
   topbar: {
+    clearSearch: '清空搜索',
     searchPlaceholder: '搜索资源、用户或内容...',
     // 在商城里这个框搜的是商品，占位符要说清楚，别让人以为搜的还是全站
     mallSearchPlaceholder: '搜索商城里的商品...',
@@ -139,7 +140,7 @@ export default {
     descriptionEmpty: '输入关键词开始搜索',
     emptyKeyword: '请在顶部搜索框输入关键词',
     empty: '没有找到相关结果',
-    viewAll: '查看全部 {count} 条',
+    loadFailed: '搜索暂时失败，请重试',
     pagePrev: '上一页',
     pageNext: '下一页',
     pageInfo: '第 {page}/{total} 页 · 共 {count} 条',
@@ -149,6 +150,7 @@ export default {
       music: '音乐',
       literature: '文学',
       gallery: '图库',
+      game: '游戏',
       topic: '帖子',
       user: '用户'
     }

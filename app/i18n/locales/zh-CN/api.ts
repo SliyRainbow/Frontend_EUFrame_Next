@@ -342,7 +342,6 @@ export default {
       updatePrivacySetting: "隐私设置保存失败"
     },
     search: {
-      fetchSearchOverview: "搜索概览加载失败",
       fetchSearchResult: "搜索结果加载失败",
       fetchSuggestions: "获取搜索建议失败"
     },

@@ -4,15 +4,19 @@
  * 字幕由本页带着 cookie 取下来再交给播放器（片源与字幕可能在媒体网关上），卸载时释放。
  */
 import { flushPromises, mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
+import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../../app/features/content/api/media-files'
 import type { VideoPlayerDTO, VideoPlayerSubtitle } from '../../../app/features/content/model/video-detail'
 
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
-vi.mock('../../../app/utils/media-file', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../app/utils/media-file')>(),
+vi.mock('../../../app/features/content/api/media-files', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../app/features/content/api/media-files')>(),
   loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
 }))
+const session = { sessionKey: ref('guest:1') }
+vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
 
@@ -23,7 +27,10 @@ interface MockArtplayer {
     subtitle?: Record<string, unknown>, plugins?: unknown[], autoMini?: boolean, autoPlayback?: boolean
     moreVideoAttr?: Record<string, unknown>, contextmenu?: Array<{ html: string }>
   }
+  url: string
   poster: string
+  currentTime: number
+  notice: { show: string }
   subtitle: { show: boolean, switch: ReturnType<typeof vi.fn> }
   setting: { find: (name: string) => unknown }
   switchUrl: ReturnType<typeof vi.fn>
@@ -40,12 +47,14 @@ const chinese: VideoPlayerSubtitle = { url: '/ep1.zh.ass', type: 'ass', label: '
 const tagged: VideoPlayerSubtitle = { url: '/ep1.en.srt', type: 'srt', label: '<b>English</b>' }
 
 describe('VideoPlayerPanel subtitles', () => {
+  beforeEach(() => { session.sessionKey.value = 'guest:1' })
+
   it('shows the first subtitle when playback starts and lists every one under settings', async () => {
     mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese, tagged] }) }, global })
     await flushPromises()
 
     const art = lastPlayer()
-    expect(art.option.subtitle).toMatchObject({ url: 'blob:/ep1.zh.ass', type: 'ass', escape: true })
+    expect(art.subtitle.switch).toHaveBeenCalledWith('blob:/ep1.zh.ass', expect.objectContaining({ type: 'ass', escape: true }))
     expect(subtitleSetting(art)?.selector.map(item => item.html)).toEqual(['关闭', '中文', '&lt;b&gt;English&lt;/b&gt;'])
   })
 
@@ -114,5 +123,178 @@ describe('VideoPlayerPanel subtitles', () => {
 
     expect(wrapper.find('[data-testid="danmaku-input-bar"]').exists()).toBe(false)
     expect(lastPlayer().option).toMatchObject({ plugins: [], autoMini: false, autoPlayback: false })
+  })
+
+  it('ignores late selections and keeps subtitles off when a pending selection finishes', async () => {
+    mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese, tagged] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    const setting = subtitleSetting(art)!
+    let finishOld!: (url: string) => void
+    let finishNew!: (url: string) => void
+    vi.mocked(loadSubtitleBlobUrl)
+      .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve }))
+    setting.onSelect(setting.selector[1]!)
+    setting.onSelect(setting.selector[2]!)
+    finishNew('blob:newest')
+    await flushPromises()
+    finishOld('blob:obsolete')
+    await flushPromises()
+    expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:newest', expect.anything())
+
+    let finishAfterOff!: (url: string) => void
+    vi.mocked(loadSubtitleBlobUrl).mockImplementationOnce(() => new Promise(resolve => { finishAfterOff = resolve }))
+    setting.onSelect(setting.selector[1]!)
+    setting.onSelect(setting.selector[0]!)
+    finishAfterOff('blob:after-off')
+    await flushPromises()
+    expect(art.subtitle.show).toBe(false)
+    expect(art.subtitle.switch).not.toHaveBeenCalledWith('blob:after-off', expect.anything())
+  })
+
+  it('revalidates a stable subtitle URL after switching sessions and releases stale blobs', async () => {
+    mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    vi.mocked(loadSubtitleBlobUrl).mockRejectedValueOnce(new MediaFileLoadError('unavailable', 10))
+    session.sessionKey.value = 'another-account:2'
+    expect(lastPlayer().subtitle.show).toBe(false)
+    await flushPromises()
+    expect(lastPlayer().subtitle.show).toBe(false)
+    expect(revoke).toHaveBeenCalledWith('blob:/ep1.zh.ass')
+    revoke.mockRestore()
+  })
+
+  it('keeps the video and playback position when the session is revalidated', async () => {
+    mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    art.currentTime = 23
+    const subtitleReads = vi.mocked(loadSubtitleBlobUrl).mock.calls.length
+
+    session.sessionKey.value = 'revalidated:2'
+    await flushPromises()
+
+    expect(lastPlayer()).toBe(art)
+    expect(art.switchUrl).not.toHaveBeenCalled()
+    expect(art.currentTime).toBe(23)
+    expect(vi.mocked(loadSubtitleBlobUrl).mock.calls.length).toBe(subtitleReads + 1)
+  })
+
+  it('updates subtitles without switching an unchanged video source', async () => {
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    art.currentTime = 19
+
+    await wrapper.setProps({ player: player({ subtitles: [tagged] }) })
+    await flushPromises()
+
+    expect(art.switchUrl).not.toHaveBeenCalled()
+    expect(art.currentTime).toBe(19)
+    expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:/ep1.en.srt', expect.objectContaining({ type: 'srt' }))
+  })
+
+  it('preserves the selected subtitle and off state while revalidating its permissions', async () => {
+    mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese, tagged] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    let setting = subtitleSetting(art)!
+    setting.onSelect(setting.selector[2]!)
+    await flushPromises()
+
+    session.sessionKey.value = 'revalidated:2'
+    await flushPromises()
+    expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:/ep1.en.srt', expect.anything())
+
+    setting = subtitleSetting(art)!
+    setting.onSelect(setting.selector[0]!)
+    const subtitleReads = vi.mocked(loadSubtitleBlobUrl).mock.calls.length
+    session.sessionKey.value = 'revalidated:3'
+    await flushPromises()
+    expect(art.subtitle.show).toBe(false)
+    expect(vi.mocked(loadSubtitleBlobUrl).mock.calls.length).toBe(subtitleReads)
+    expect(art.switchUrl).not.toHaveBeenCalled()
+  })
+
+  it('does not reload an episode twice when its source switch overlaps a session check', async () => {
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player() }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    let finishSwitch!: () => void
+    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
+      finishSwitch = () => { art.url = url; resolve() }
+    }))
+
+    await wrapper.setProps({ player: player({ sourceUrl: '/ep2.mp4' }) })
+    await flushPromises()
+    session.sessionKey.value = 'revalidated:2'
+    await flushPromises()
+    finishSwitch()
+    await flushPromises()
+
+    expect(art.url).toBe('/ep2.mp4')
+    expect(art.switchUrl.mock.calls.map(call => call[0])).toEqual(['/ep2.mp4'])
+  })
+
+  it('restores the requested episode after a superseded source switch completes', async () => {
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player() }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    let finishSwitch!: () => void
+    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
+      finishSwitch = () => { art.url = url; resolve() }
+    }))
+
+    await wrapper.setProps({ player: player({ sourceUrl: '/ep2.mp4' }) })
+    await flushPromises()
+    await wrapper.setProps({ player: player() })
+    finishSwitch()
+    await flushPromises()
+
+    expect(art.url).toBe('/ep1.mp4')
+    expect(art.switchUrl.mock.calls.map(call => call[0])).toEqual(['/ep2.mp4', '/ep1.mp4'])
+  })
+
+  it('explains a preview size limit without preventing video playback', async () => {
+    vi.mocked(loadSubtitleBlobUrl).mockRejectedValueOnce(new MediaFileLoadError('too-large', 10 * 1024 * 1024))
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    expect(lastPlayer().notice.show).toContain('10 MiB')
+    expect(wrapper.find('[data-testid="video-subtitle-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-player-skeleton"]').exists()).toBe(false)
+  })
+
+  it('reports subtitle failures through Artplayer and lets the viewer retry from settings', async () => {
+    vi.mocked(loadSubtitleBlobUrl).mockRejectedValueOnce(new MediaFileLoadError('unavailable', 10))
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    expect(art.notice.show).toContain('字幕加载失败')
+    expect(wrapper.find('[data-testid="video-subtitle-error"]').exists()).toBe(false)
+    expect(art.subtitle.show).toBe(false)
+
+    const setting = subtitleSetting(art)!
+    setting.onSelect(setting.selector[1]!)
+    await flushPromises()
+    expect(art.subtitle.show).toBe(true)
+    expect(art.subtitle.switch).toHaveBeenCalledWith('blob:/ep1.zh.ass', expect.anything())
+  })
+
+  it('does not let an obsolete subtitle failure overwrite the current player notice', async () => {
+    let fail!: (error: Error) => void
+    vi.mocked(loadSubtitleBlobUrl).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese] }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    await wrapper.setProps({ player: player({ sourceUrl: '/ep2.mp4' }) })
+    await flushPromises()
+    art.notice.show = 'Current playback notice'
+    fail(new MediaFileLoadError('unavailable', 10))
+    await flushPromises()
+
+    expect(art.notice.show).toBe('Current playback notice')
+    expect(art.subtitle.show).toBe(false)
   })
 })

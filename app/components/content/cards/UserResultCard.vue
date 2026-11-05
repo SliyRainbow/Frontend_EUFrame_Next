@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
@@ -16,40 +16,34 @@ const displayName = computed(() => {
   return t('user.fallbackName', { id: props.data.id })
 })
 
-const avatarStyle = computed(() => {
-  const seed = Array.from(String(props.data.id)).reduce((sum, char) => sum + char.charCodeAt(0), 0) * 47
-  const hue = ((seed % 360) + 360) % 360
-  return `background-image: linear-gradient(135deg, hsl(${hue} 60% 70%), hsl(${(hue + 30) % 360} 60% 85%));`
-})
-
-const initial = computed(() => {
-  const source = displayName.value
-  return source.length > 0 ? source.charAt(0).toUpperCase() : '?'
-})
-
 const avatarUrl = computed(() => safeImageUrl(props.data.avatar))
-const hasAvatarImage = computed(() => Boolean(avatarUrl.value))
+const avatarFailed = ref(false)
+watch(avatarUrl, () => { avatarFailed.value = false })
+const hasAvatarImage = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 </script>
 
 <template>
   <NuxtLink
     :to="`/user/${data.id}`"
     data-testid="user-result-link"
-    class="group block rounded-[var(--md-sys-shape-extra-large)] outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+    class="group block h-full rounded-[var(--md-sys-shape-extra-large)] outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
   >
     <article
       data-testid="user-result-card"
-      class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 transition-colors duration-200 group-hover:border-blue-200 dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
+      class="flex h-full items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 transition-colors duration-200 group-hover:border-blue-200 dark:border-slate-800 dark:bg-slate-900 dark:group-hover:border-blue-800"
     >
-      <div data-testid="user-result-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-white" :style="avatarStyle">
+      <div data-testid="user-result-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <img
           v-if="hasAvatarImage"
           :src="avatarUrl"
           :alt="displayName"
           class="size-full object-cover"
+          width="48"
+          height="48"
           loading="lazy"
+          @error="avatarFailed = true"
         >
-        <span v-else class="text-base font-bold">{{ initial }}</span>
+        <UIcon v-else data-testid="user-result-avatar-fallback" name="i-lucide-user" class="size-6" />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">

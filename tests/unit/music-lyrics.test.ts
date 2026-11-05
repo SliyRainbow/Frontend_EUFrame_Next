@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchMusicLyrics, findCurrentLyricIndex, parseMusicLyrics, resetMusicLyricsCache, safeLyricsUrl } from '../../app/utils/music-lyrics'
+import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/utils/music-lyrics'
+import { fetchMusicLyrics } from '../../app/features/content/api/media-files'
 
 describe('music lyrics utilities', () => {
-  beforeEach(() => resetMusicLyricsCache())
-
   it('preserves plain text lines as text', () => {
     const parsed = parseMusicLyrics({ format: 'plain', content: 'first\n<script>alert(1)</script>' })
     expect(parsed.mode).toBe('plain')
@@ -37,11 +36,11 @@ describe('music lyrics utilities', () => {
     expect(safeLyricsUrl('http://cdn.example/a.lrc', 'https://app.example/')).toBe('')
   })
 
-  it('loads UTF-8 lyric text and caches successful requests', async () => {
+  it('loads UTF-8 lyric text and revalidates each request, including no-store responses', async () => {
     const fetcher = vi.fn(async () => new Response('\uFEFF[00:01]Line', { status: 200 }))
     await expect(fetchMusicLyrics('/lyrics/a.lrc', { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })).resolves.toBe('[00:01]Line')
     await fetchMusicLyrics('/lyrics/a.lrc', { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })
-    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledTimes(2)
     // 站内的歌词要鉴权，旧站上传的还会跳到媒体网关：带上 cookie
     expect(fetcher).toHaveBeenCalledWith('https://app.example/lyrics/a.lrc', expect.objectContaining({ credentials: 'include' }))
   })
@@ -52,20 +51,12 @@ describe('music lyrics utilities', () => {
     expect(fetcher).toHaveBeenCalledWith('https://cdn.example/elsewhere.lrc', expect.objectContaining({ credentials: 'omit' }))
   })
 
-  it('evicts the oldest entries so the module-level cache cannot grow without bound', async () => {
-    const fetcher = vi.fn(async () => new Response('[00:01]Line', { status: 200 }))
-    const load = (name: string) => fetchMusicLyrics(`/lyrics/${name}.lrc`, { fetcher: fetcher as typeof fetch, locationHref: 'https://app.example/' })
-
-    // 上限 32：灌入 33 首后，最早的一首必须已被淘汰。
-    for (let index = 0; index < 33; index += 1) await load(`track-${index}`)
-    expect(fetcher).toHaveBeenCalledTimes(33)
-
-    // 最新一首仍命中缓存，不产生新请求。
-    await load('track-32')
-    expect(fetcher).toHaveBeenCalledTimes(33)
-
-    // 最早一首已被淘汰，需要重新请求。
-    await load('track-0')
-    expect(fetcher).toHaveBeenCalledTimes(34)
+  it('does not reuse lyrics from a previous request or authorization context', async () => {
+    const allowed = vi.fn(async () => new Response('private', { headers: { 'cache-control': 'no-store' } }))
+    const forbidden = vi.fn(async () => new Response(null, { status: 403 }))
+    const url = 'https://app.example/lyrics/private.lrc'
+    await expect(fetchMusicLyrics(url, { fetcher: allowed })).resolves.toBe('private')
+    await expect(fetchMusicLyrics(url, { fetcher: forbidden })).rejects.toMatchObject({ reason: 'unavailable' })
+    expect(forbidden).toHaveBeenCalledOnce()
   })
 })

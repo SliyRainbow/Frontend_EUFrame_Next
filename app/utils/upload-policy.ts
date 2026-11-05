@@ -16,15 +16,16 @@ export const UPLOAD_CATEGORIES: readonly UploadCategoryKey[] = [
  * 真正的拦截在上传接口，前端只是让作者早点知道。
  */
 export function defaultUploadRules(): Record<UploadCategoryKey, UploadRule> {
+  const image = { extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'], maxBytes: 25 * MB }
   return {
-    image: { extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'], maxBytes: 25 * MB },
+    image,
     video: { extensions: ['mp4', 'webm', 'ogv', 'mov'], maxBytes: 5 * GB },
     audio: { extensions: ['mp3', 'm4a', 'flac', 'ogg', 'wav', 'aac'], maxBytes: GB },
     subtitle: { extensions: ['vtt', 'srt', 'ttml'], maxBytes: 10 * MB },
     lyrics: { extensions: ['lrc', 'ttml', 'txt'], maxBytes: 10 * MB },
     archive: { extensions: ['zip', '7z', 'rar', 'apk'], maxBytes: 2 * GB },
     document: { extensions: ['pdf', 'txt'], maxBytes: 100 * MB },
-    siteImage: { extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'], maxBytes: 5 * MB }
+    siteImage: { ...image, extensions: [...image.extensions] }
   }
 }
 
@@ -32,7 +33,7 @@ export function defaultUploadRules(): Record<UploadCategoryKey, UploadRule> {
 export function normalizeUploadRules(value: unknown): Record<UploadCategoryKey, UploadRule> {
   const defaults = defaultUploadRules()
   const source = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {}
-  return Object.fromEntries(UPLOAD_CATEGORIES.map((category) => {
+  const rules = Object.fromEntries(UPLOAD_CATEGORIES.map((category) => {
     const raw = source[category] as Partial<Record<keyof UploadRule, unknown>> | null | undefined
     const extensions = Array.isArray(raw?.extensions)
       ? raw.extensions.filter((item): item is string => typeof item === 'string' && item.length > 0).map(item => item.toLowerCase())
@@ -42,6 +43,9 @@ export function normalizeUploadRules(value: unknown): Record<UploadCategoryKey, 
       : defaults[category].maxBytes
     return [category, { extensions, maxBytes }]
   })) as Record<UploadCategoryKey, UploadRule>
+  // 保留旧公开键，头像、Banner 与作品图片始终共用图片规则。
+  rules.siteImage = { ...rules.image, extensions: [...rules.image.extensions] }
+  return rules
 }
 
 /** 文件名的扩展名（小写），与后端取法一致：最后一个点之后的 1 到 10 位字母数字 */

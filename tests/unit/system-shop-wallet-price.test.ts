@@ -31,6 +31,9 @@ describe('system shop wallet price', () => {
     expect(canAfford(priced({ priceAmount: '0.08' }), 'BALANCE', { points: 0, balance: '0.08' })).toBe(true)
     expect(canAfford(priced(), 'POINTS', { points: 499, balance: '100' })).toBe(false)
     expect(canAfford(priced(), 'POINTS', { points: 500, balance: '0' })).toBe(true)
+    expect(canAfford(priced(), 'POINTS', { points: '499', balance: '0' })).toBe(false)
+    expect(canAfford(priced(), 'POINTS', { points: '500', balance: '0' })).toBe(true)
+    expect(canAfford(priced(), 'POINTS', { points: '9223372036854775807', balance: '0' })).toBe(true)
     // 不收的付法一律不够
     expect(canAfford(priced({ pricePoints: null }), 'POINTS', { points: 99999, balance: '0' })).toBe(false)
   })

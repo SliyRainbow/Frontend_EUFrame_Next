@@ -1,4 +1,4 @@
-import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useVideoDetail } from './useVideoDetail'
 import { useDanmakuWindow } from './useDanmakuWindow'
@@ -132,6 +132,14 @@ export function useVideoDetailPage() {
     apiBase: apiBase.value,
     authToken: authToken.value ?? undefined,
     getAuthToken: () => authToken.value,
+    prepareAuthToken: async () => {
+      if (!isAuthenticated.value) return null
+      const expected = session.sessionKey.value
+      const ticket = await session.ensureWebSocketTicket()
+      if (expected !== session.sessionKey.value) throw new DOMException('Session changed', 'AbortError')
+      if (!ticket) throw new Error('WebSocket ticket is unavailable')
+      return ticket
+    },
     deviceId: getOrCreateDeviceId() ?? undefined,
     onDanmaku: (msg) => {
       if (consumeOwnDanmakuFingerprint(msg.text, msg.time)) return
@@ -270,12 +278,9 @@ export function useVideoDetailPage() {
     showSkeleton
   } = useVideoDetailPresentation(detail, loaded)
 
-  onMounted(async () => {
+  onMounted(() => {
     pageMounted.value = true
     void loadDeferred()
-    if (isAuthenticated.value && !authToken.value) {
-      await session.ensureWebSocketTicket()
-    }
     void connectSocket()
     if (loaded.value) initializeActions()
     void refreshActions()
@@ -287,14 +292,12 @@ export function useVideoDetailPage() {
     if (pageMounted.value) void loadDeferred()
   })
 
-  watch(authToken, async (next, prev) => {
-    if (next === prev) return
-    if (!prev) return  // 首次填充 token，让 onMounted 的 connect 自然进行
-    try {
-      await disconnectSocket()
-    } catch (_e) {
-      // Reconnection still proceeds even if the previous socket is already closed.
-    }
+  onBeforeUnmount(() => { pageMounted.value = false })
+  watch(session.sessionKey, async () => {
+    if (!pageMounted.value) return
+    const expected = session.sessionKey.value
+    await disconnectSocket()
+    if (!pageMounted.value || expected !== session.sessionKey.value) return
     void connectSocket()
   })
 

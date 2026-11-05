@@ -11,6 +11,72 @@ function deferred<T>() {
 }
 
 describe('useVideoSocket', () => {
+  it('restores current subscriptions after reconnect and rejects frames from the previous episode', async () => {
+    const subscriptions: Array<{ destination: string, callback: (frame: { body: string }) => void }> = []
+    const raw: RawStompClientLike = {
+      connected: false, onConnect: undefined, onWebSocketError: undefined, onStompError: undefined,
+      activate() { this.connected = true; this.onConnect?.({}) },
+      deactivate() { this.connected = false },
+      subscribe(destination, callback) { subscriptions.push({ destination, callback }); return { unsubscribe() {} } },
+      publish() {}
+    }
+    let socket!: ReturnType<typeof useVideoSocket>
+    const episode = ref('42')
+    const onDanmaku = vi.fn()
+    const statsFetcher = vi.fn(async () => ({ watching: 1 }))
+    mount(defineComponent({ setup() {
+      socket = useVideoSocket(episode, { clientFactory: async () => raw, onDanmaku, statsFetcher })
+      return () => null
+    } }))
+    await socket.connect()
+    await flushPromises()
+    const oldStats = subscriptions[1]!.callback
+    const oldDanmaku = subscriptions[0]!.callback
+    raw.connected = false
+    raw.onWebSocketClose?.({})
+    expect(socket.connected.value).toBe(false)
+    episode.value = '43'
+    await flushPromises()
+    raw.connected = true
+    raw.onConnect?.({})
+    await flushPromises()
+    expect(subscriptions.slice(-2).map(item => item.destination)).toEqual(['/topic/video-episode.43', '/topic/video-episode.stats.43'])
+    subscriptions.at(-1)!.callback({ body: JSON.stringify({ watching: 4 }) })
+    oldStats({ body: JSON.stringify({ watching: 99 }) })
+    oldDanmaku({ body: JSON.stringify({ text: 'old episode', time: 1 }) })
+    expect(socket.watching.value).toBe(4)
+    expect(socket.connected.value).toBe(true)
+    expect(onDanmaku).not.toHaveBeenCalled()
+    window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }))
+    await flushPromises()
+    expect(socket.connected.value).toBe(false)
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await flushPromises()
+    expect(socket.connected.value).toBe(true)
+    expect(subscriptions.at(-1)?.destination).toBe('/topic/video-episode.stats.43')
+  })
+
+  it('does not restore a delayed watching snapshot after disconnect', async () => {
+    const snapshot = deferred<VideoEpisodeWatching>()
+    const raw: RawStompClientLike = {
+      connected: false, onConnect: undefined, onWebSocketError: undefined, onStompError: undefined,
+      activate() { this.connected = true; this.onConnect?.({}) }, deactivate() { this.connected = false },
+      subscribe() { return { unsubscribe() {} } }, publish() {}
+    }
+    let socket!: ReturnType<typeof useVideoSocket>
+    mount(defineComponent({ setup() {
+      socket = useVideoSocket(ref('42'), { clientFactory: async () => raw, statsFetcher: () => snapshot.promise })
+      return () => null
+    } }))
+    await socket.connect()
+    await flushPromises()
+    await socket.disconnect()
+    snapshot.resolve({ watching: 9 })
+    await flushPromises()
+    expect(socket.watching.value).toBe(0)
+    expect(socket.connected.value).toBe(false)
+  })
+
   it('forwards websocket configuration and does not let an older REST snapshot overwrite live stats', async () => {
     let statsHandler: ((frame: { body: string }) => void) | undefined
     let receiptHandler: ((frame?: unknown) => void) | undefined

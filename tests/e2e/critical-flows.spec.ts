@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 const ADMIN_ID = '9007199254740993'
 const AUTHOR_ID = '9007199254740994'
@@ -42,10 +43,12 @@ async function fulfillApi(route: Route, data: unknown) {
   })
 }
 
-async function installLoginMocks(page: Page) {
+async function installLoginMocks(page: Page, ticketRequested?: () => void) {
+  await mockAuthenticatedBackground(page, ticketRequested)
   let loginBody: unknown
   await page.route('**/api/auth/login', async (route) => {
     loginBody = route.request().postDataJSON()
+    await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -63,8 +66,8 @@ async function installLoginMocks(page: Page) {
   return () => loginBody
 }
 
-async function loginThroughUi(page: Page) {
-  const readLoginBody = await installLoginMocks(page)
+async function loginThroughUi(page: Page, ticketRequested?: () => void) {
+  const readLoginBody = await installLoginMocks(page, ticketRequested)
   await page.goto('/auth/login')
   await waitForAppHydration(page)
   await page.getByTestId('auth-login-account').fill('e2e-admin')
@@ -139,7 +142,13 @@ function articleDetail() {
           height: 720
         },
         poster: null,
-        subtitles: []
+        subtitles: [{
+          id: '4', languageTag: 'zh-CN', label: 'Chinese', format: 'ASS', defaultSubtitle: true, position: 0,
+          source: {
+            id: '4', url: '/api/content/media-assets/4/content', mimeType: 'text/plain',
+            byteSize: 0, durationMs: null, width: null, height: null
+          }
+        }]
       }]
     }
   }
@@ -166,7 +175,7 @@ test('login keeps the session in an HttpOnly cookie', async ({ page, context }) 
   await expect(page.getByTestId('app-shell')).toBeVisible()
 })
 
-test('content detail loads the player and preserves exact IDs', async ({ page }) => {
+test('content detail preserves exact IDs and retries subtitles through the real player settings', async ({ page }) => {
   await page.goto('/')
   // 必须等到可交互再点侧栏：hydration 前的 NuxtLink 是普通 <a>，整页跳转会让频道数据
   // 改由 Nitro 在服务端获取，下面这些 page.route mock 拦不到，视频卡片自然渲染不出来。
@@ -178,6 +187,13 @@ test('content detail loads the player and preserves exact IDs', async ({ page })
     size: 1
   }))
   await page.route(`**/api/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
+  let failSubtitle = true
+  await page.route('**/api/content/media-assets/4/content', route => route.fulfill(failSubtitle
+    ? { status: 403, body: '' }
+    : {
+        contentType: 'text/plain; charset=utf-8',
+        body: '[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,Subtitle regression\n'
+      }))
   await page.route('**/api/content/video-episodes/*/danmaku', route => fulfillApi(route, {
     items: [],
     nextCursor: null,
@@ -194,16 +210,23 @@ test('content detail loads the player and preserves exact IDs', async ({ page })
   await expect(page).toHaveURL(new RegExp(`/video/${ADMIN_ID}$`))
   await expect(page.getByTestId('video-detail-title')).toHaveText('E2E 播放器回归视频')
   await expect(page.getByTestId('video-player-panel')).toBeVisible()
+  await expect(page.locator('.art-video-player.art-notice-show .art-notice-inner'))
+    .toHaveText(/字幕加载失败|Subtitles could not be loaded/)
+  await expect(page.getByTestId('video-subtitle-error')).toHaveCount(0)
+
+  failSubtitle = false
+  await page.locator('.art-control-setting').click()
+  await page.locator('.art-setting-item[data-name="subtitle"]').click()
+  await page.locator('.art-setting-item.art-current').filter({ hasText: 'Chinese' }).click()
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => {
+    const cue = video.textTracks[0]?.cues?.[0]
+    return cue instanceof VTTCue ? cue.text : ''
+  })).toBe('Subtitle regression')
 })
 
 test('authenticated message and admin writes use backend contracts', async ({ page }) => {
-  await loginThroughUi(page)
-
   let ticketRequested = false
-  await page.route('**/api/auth/ws-ticket', async (route) => {
-    ticketRequested = true
-    await fulfillApi(route, { ticket: 'short-lived-e2e-ticket' })
-  })
+  await loginThroughUi(page, () => { ticketRequested = true })
   await page.route('**/api/messages/conversations', route => fulfillApi(route, []))
   await page.route('**/api/messages/unread-total', route => fulfillApi(route, { total: 0 }))
 

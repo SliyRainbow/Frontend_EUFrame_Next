@@ -7,7 +7,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
-import { fetchMusicLyrics, findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../utils/music-lyrics'
+import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../utils/music-lyrics'
+import { useMusicLyrics } from '../../../composables/content/useMusicLyrics'
 
 const props = withDefaults(defineProps<{
   trackId: string
@@ -18,33 +19,14 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ (e: 'seek', seconds: number): void }>()
 const { t } = useI18n()
-const loading = ref(false)
-const error = ref(false)
-const remoteContent = ref('')
+const { loading, error, content: remoteContent, load } = useMusicLyrics(() => props.trackId, () => props.source)
 const following = ref(true)
 const scroller = ref<HTMLElement | null>(null)
 const lineElements: HTMLElement[] = []
-let request = 0
 let manualTimer: ReturnType<typeof setTimeout> | null = null
 
 const parsed = computed(() => (props.source ? parseMusicLyrics(props.source, props.source.content ?? remoteContent.value) : { mode: 'plain' as const, lines: [] }))
 const activeIndex = computed(() => (parsed.value.mode === 'synced' ? findCurrentLyricIndex(parsed.value.lines, props.currentTime * 1000) : -1))
-
-async function load() {
-  const current = ++request
-  remoteContent.value = ''
-  error.value = false
-  if (!props.source?.url || props.source.content) return
-  loading.value = true
-  try {
-    const text = await fetchMusicLyrics(props.source.url)
-    if (current === request) remoteContent.value = text
-  } catch {
-    if (current === request) error.value = true
-  } finally {
-    if (current === request) loading.value = false
-  }
-}
 
 function lineRef(element: unknown, index: number) {
   if (element instanceof HTMLElement) lineElements[index] = element
@@ -77,11 +59,9 @@ function seek(line: MusicLyricLine) {
 watch(() => [props.trackId, props.source], () => {
   lineElements.length = 0
   following.value = true
-  void load()
 }, { immediate: true, deep: true })
 watch(activeIndex, () => void nextTick(() => scrollToCurrent()))
 onBeforeUnmount(() => {
-  request += 1
   if (manualTimer) clearTimeout(manualTimer)
 })
 </script>
@@ -93,8 +73,8 @@ onBeforeUnmount(() => {
       {{ t('music.lyrics.loading') }}
     </p>
     <div v-else-if="error" data-testid="music-lyrics-error" class="music-lyrics__state">
-      <span>{{ t('music.lyrics.loadFailed') }}</span>
-      <md-text-button @click="load">{{ t('music.lyrics.retry') }}</md-text-button>
+      <span>{{ t(error === 'too-large' ? 'music.lyrics.tooLarge' : 'music.lyrics.loadFailed') }}</span>
+      <md-text-button v-if="error !== 'too-large'" @click="load">{{ t('music.lyrics.retry') }}</md-text-button>
     </div>
     <p v-else-if="!parsed.lines.length" data-testid="music-lyrics-empty" class="music-lyrics__state">{{ t('music.lyrics.instrumental') }}</p>
     <div

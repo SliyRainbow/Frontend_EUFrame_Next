@@ -9,7 +9,7 @@
  */
 import { useI18n } from '#imports'
 import type { CheckoutPayMethod, CheckoutWallet, PayMethodOption } from '../../../features/commerce/model/checkout'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { compareAmounts, formatMoneyAmount } from '../../../utils/amount'
 
 defineProps<{
   options: PayMethodOption[]
@@ -44,7 +44,7 @@ function detailOf(option: PayMethodOption, wallet: CheckoutWallet): string {
   if (option.reason === 'insufficient') {
     // 现金类付法里夹着积分商品时，缺的可能是积分而不是余额
     const shortOfPoints = option.quote !== null && option.quote.points > 0
-      && wallet.points !== null && wallet.points < option.quote.points
+      && wallet.points !== null && (compareAmounts(String(wallet.points), String(option.quote.points)) ?? -1) < 0
     return shortOfPoints
       ? t('pages.checkout.methods.points.insufficient', values)
       : t(`pages.checkout.methods.${key}.insufficient`, values)

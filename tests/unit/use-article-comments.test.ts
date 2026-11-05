@@ -1,4 +1,4 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 import { useArticleComments } from '../../app/composables/content/useArticleComments'
 import type { ArticleCommentView } from '../../app/features/content/api/article-detail'
 
@@ -18,6 +18,41 @@ function comment(id: string, overrides: Partial<ArticleCommentView> = {}): Artic
 }
 
 describe('useArticleComments', () => {
+  it('discards a previous article submission and pagination without resetting a new in-flight submit', async () => {
+    const articleId = ref('first')
+    const values = ref<ArticleCommentView[]>([])
+    const cursor = ref<string | null>(null)
+    const hasMore = ref(true)
+    const success = vi.fn()
+    const completed: Array<(value: ArticleCommentView) => void> = []
+    let finishPage!: (page: { items: ArticleCommentView[], nextCursor: string | null, hasMore: boolean }) => void
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({ articleId,
+      comments: computed({ get: () => values.value, set: value => { values.value = value } }),
+      cursor, hasMore, apiBase: '', isAuthenticated: true, allowCreation: true, onLoginRequired: vi.fn(), onSubmitSuccess: success,
+      services: { post: () => new Promise(resolve => { completed.push(resolve) }),
+        fetchPage: () => new Promise(resolve => { finishPage = resolve }) }
+    }))!
+    const old = state.submit({ content: 'old' })
+    const oldPage = state.loadMore()
+    articleId.value = 'second'
+    values.value = [comment('current')]
+    await nextTick()
+    const current = state.submit({ content: 'new' })
+    completed[0]!(comment('obsolete'))
+    finishPage({ items: [comment('old-page')], nextCursor: 'stale', hasMore: false })
+    await Promise.all([old, oldPage])
+    expect(values.value.map(value => value.id)).toEqual(['current'])
+    expect(state.submitting.value).toBe(true)
+    expect(cursor.value).toBeNull()
+    expect(success).not.toHaveBeenCalled()
+    completed[1]!(comment('new'))
+    await current
+    expect(values.value.map(value => value.id)).toEqual(['new', 'current'])
+    expect(success).toHaveBeenCalledTimes(1)
+    scope.stop()
+  })
+
   it('shares root/reply insertion and comment count behavior across detail pages', async () => {
     const values = ref<ArticleCommentView[]>([comment('root')])
     const comments = computed({ get: () => values.value, set: value => { values.value = value } })

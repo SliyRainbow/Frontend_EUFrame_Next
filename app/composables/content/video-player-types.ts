@@ -34,6 +34,7 @@ export interface ArtplayerSubtitleOption {
 }
 
 export interface ArtplayerInstance {
+  notice: { show: string }
   destroy?: (removeHTML?: boolean) => void
   on?: (event: string, handler: (...args: unknown[]) => void) => void
   currentTime?: number

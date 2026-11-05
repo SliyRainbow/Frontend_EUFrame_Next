@@ -303,6 +303,7 @@ export default {
       },
       history: {
         title: '资金流水',
+        loadFailed: '流水加载失败，请重试',
         empty: '暂无记录'
       }
     }

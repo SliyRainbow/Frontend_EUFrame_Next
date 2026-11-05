@@ -560,7 +560,8 @@ export default {
     },
     links: { reveal: '获取链接', revealNamed: '获取「{name}」的链接', open: '打开链接', extractionCode: '提取码', copyCode: '复制提取码' },
     feedback: { started: '已开始下载所选资源' },
-    groups: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包' },
+    groups: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包', ebook: '小说电子书' },
+    ebook: { EPUB: 'EPUB · 支持章节目录', TXT: 'TXT · UTF-8 纯文本', MOBI: 'MOBI · 兼容 Kindle 阅读器', notice: '导出当前已发布的全部章节。EPUB 和 MOBI 包含目录；正文插图以文字说明保留。请选择适合阅读器的格式，生成可能需要一些时间。', failed: '电子书下载失败，请稍后重试' },
     resource: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包' }
   },
   taxonomy: {
@@ -635,7 +636,7 @@ export default {
     metadata: { views: '浏览', likes: '点赞' },
     player: { region: '播放器', previous: '上一首', next: '下一首', play: '播放', pause: '暂停', seek: '播放进度', volume: '音量', repeat: '循环模式：{mode}', mute: '静音', unmute: '取消静音', queue: '播放列表', expandQueue: '展开播放列表', collapseQueue: '收起播放列表', trackPosition: '第 {current} / {total} 首', openFull: '全屏播放', error: '音频播放失败，请尝试其他曲目', repeatModes: { off: '不循环', all: '列表循环', one: '单曲循环' } },
     source: { none: '这个作品暂时没有可播放的音频来源。' },
-    lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', retry: '重试', backToCurrent: '回到当前歌词' },
+    lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', tooLarge: '歌词超过 256 KiB，无法在播放器中预览。请使用较小的歌词文件。', retry: '重试', backToCurrent: '回到当前歌词' },
     detail: {
       loadFailed: '音乐详情加载失败', retry: '重新加载', emptyDescription: '暂无简介',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
@@ -655,7 +656,7 @@ export default {
       promotionTitle: '加入 EUFrame Pro 创作者计划',
       promotionSubtitle: '解锁 4K 原图下载、无限云存储空间、专属专题推荐。',
       // 播放器设置里的字幕项
-      subtitles: { label: '字幕', off: '关闭' },
+      subtitles: { label: '字幕', off: '关闭', tooLarge: '字幕超过 10 MiB，无法在播放器中预览。视频仍可播放，请使用较小的字幕文件。', loadFailed: '字幕加载失败，可在字幕设置中重新选择以重试。' },
       // 弹幕输入栏
       watchingSuffix: '人在看',
       danmakuCountPrefix: '弹幕',
@@ -744,7 +745,17 @@ export default {
     nav: {
       mobileLabel: '创作中心页面',
       groups: { workspace: '创作工作台', site: '站点' },
-      items: { home: '创作首页', content: '作品管理', topics: '我的帖子', data: '数据概览', new: '新建作品', returnHome: '返回主站' }
+      items: { home: '创作首页', content: '作品管理', topics: '我的帖子', media: '媒体库', data: '数据概览', new: '新建作品', returnHome: '返回主站' }
+    },
+    mediaLibrary: {
+      title: '媒体库', description: '查看和管理你上传的图片、视频、音频及其他文件。',
+      type: '文件类型', allTypes: '全部类型', status: '状态', refresh: '刷新', loadMore: '加载更多',
+      empty: '暂无符合条件的文件', loadFailed: '媒体库加载失败，请重试',
+      rename: '重命名', delete: '删除', filename: '文件名', extensionHint: '请保留原文件扩展名。重命名不会改变文件地址。',
+      protectedHint: '正在被作品、修订稿、头像或其他站内内容使用的文件，需要先解除引用再删除。', inUse: '使用中',
+      deleteConfirm: '确定删除「{name}」？删除后无法恢复，文件将从媒体库移除并清理。',
+      renameFailed: '重命名失败，请重试', deleteFailed: '删除失败，请重试',
+      statuses: { READY: '可用', UPLOADING: '上传中', PROCESSING: '处理中', FAILED: '失败', QUARANTINED: '已隔离' }
     },
     common: { notAvailable: '暂无' },
     publish: { VIDEO: '发布视频', MUSIC: '发布音乐', LITERATURE: '发布小说', GALLERY: '发布图集', GAME: '发布游戏', FORUM: '发布帖子' },
@@ -813,6 +824,8 @@ export default {
       }
     },
     mediaAsset: {
+      subtitlePreviewHint: '播放器预览字幕最多支持 10 MiB；较大的文件可保存，但不能在播放器中预览。',
+      lyricsPreviewHint: '播放器预览歌词最多支持 256 KiB；较大的文件可保存，但不能在播放器中预览。',
       upload: '上传', chooseLibrary: '从资源库选择', replaceUpload: '上传替换', replaceLibrary: '从资源库替换', remove: '移除', restoring: '正在恢复媒体信息', restoreFailed: '无法恢复该媒体，请重新选择或上传', previewLoading: '正在加载预览', previewFailed: '预览不可用',
       library: {
         title: { select: '媒体资源库', insert: '从资源库插入', add: '从资源库添加' },

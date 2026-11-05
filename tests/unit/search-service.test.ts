@@ -1,14 +1,12 @@
 import {
-  fetchSearchOverview,
   fetchSearchResult,
   fetchSuggestions,
   mapSearchContentToFeedItem,
-  type SearchOverview,
   type SearchPage,
   type SearchContentItem,
-  type SearchUser,
   type SearchFetcher
 } from '../../app/services/search/search'
+import { mapContentToMusicTrack } from '../../app/features/content/presentation/content-feed-mappers'
 
 function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
   return {
@@ -29,18 +27,17 @@ function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO')
   }
 }
 
-function user(id: number | string): SearchUser {
-  return {
-    id: String(id),
-    nickname: `用户 ${id}`,
-    username: `user_${id}`,
-    avatar: null,
-    bio: 'hi',
-    level: 3
-  }
-}
-
 describe('search service', () => {
+  it('preserves preview metadata and keeps empty music credits readable', () => {
+    const music: SearchContentItem = {
+      ...content(9, 'MUSIC'), coverWidth: 640, coverHeight: 480,
+      preview: { kind: 'MUSIC', artist: ' ', album: '', durationMs: 185000 },
+      publishedAt: '2026-11-05T00:00:00Z', commentCount: 12, favoriteCount: 3
+    }
+    const card = mapSearchContentToFeedItem(music)
+    expect(card).toMatchObject({ coverWidth: 640, coverHeight: 480, commentCount: 12, favoriteCount: 3, createdAt: music.publishedAt })
+    expect(mapContentToMusicTrack(card)).toMatchObject({ artist: '未知音乐人', album: '单曲', duration: '03:05' })
+  })
   describe('fetchSuggestions', () => {
     it('returns empty list when keyword is blank without calling backend', async () => {
       const fetcher = vi.fn()
@@ -60,62 +57,13 @@ describe('search service', () => {
       expect(items).toEqual(['一', '二'])
       expect(calls[0]).toEqual({
         url: '/api/search/suggest',
-        options: { baseURL: 'http://localhost:8080', query: { keyword: 'hello' } }
+        options: { baseURL: 'http://localhost:8080', credentials: 'include', query: { keyword: 'hello' } }
       })
     })
 
     it('throws when backend Result is not successful', async () => {
       const fetcher = vi.fn(async () => ({ code: 500, message: 'boom', data: [] }))
       await expect(fetchSuggestions('hi', { fetcher: fetcher as unknown as SearchFetcher })).rejects.toThrow('boom')
-    })
-  })
-
-  describe('fetchSearchOverview', () => {
-    it('returns an empty overview when keyword is blank without backend call', async () => {
-      const fetcher = vi.fn()
-      const overview = await fetchSearchOverview('', { fetcher })
-      expect(overview.videos).toEqual([])
-      expect(overview.userCount).toBe(0)
-      expect(fetcher).not.toHaveBeenCalled()
-    })
-
-    it('normalizes nullable fields from backend response', async () => {
-      const fetcher = vi.fn(async () => ({
-        code: 200,
-        data: {
-          videos: [content(1)],
-          musics: null,
-          galleries: undefined,
-          users: [user(2)],
-          videoCount: 12,
-          musicCount: null,
-          galleryCount: undefined,
-          userCount: 1
-        } as unknown as SearchOverview
-      }))
-
-      const overview = await fetchSearchOverview('rain', { fetcher: fetcher as unknown as SearchFetcher })
-
-      expect(overview.videos).toHaveLength(1)
-      expect(overview.musics).toEqual([])
-      expect(overview.galleries).toEqual([])
-      expect(overview.users[0]?.nickname).toBe('用户 2')
-      expect(overview.videoCount).toBe(12)
-      expect(overview.musicCount).toBe(0)
-      expect(overview.galleryCount).toBe(0)
-      expect(fetcher).toHaveBeenCalledWith('/api/search/overview', { query: { keyword: 'rain' } })
-    })
-
-    it('maps the novel group, and treats a backend without it as empty', async () => {
-      const withNovels = vi.fn(async () => ({ code: 200, data: { literatures: [content(5)], literatureCount: 7 } as unknown as SearchOverview }))
-      const overview = await fetchSearchOverview('rain', { fetcher: withNovels as unknown as SearchFetcher })
-      expect(overview.literatures.map(item => item.id)).toEqual(['5'])
-      expect(overview.literatureCount).toBe(7)
-
-      const older = vi.fn(async () => ({ code: 200, data: { videos: [] } as unknown as SearchOverview }))
-      const fallback = await fetchSearchOverview('rain', { fetcher: older as unknown as SearchFetcher })
-      expect(fallback.literatures).toEqual([])
-      expect(fallback.literatureCount).toBe(0)
     })
   })
 
@@ -142,8 +90,28 @@ describe('search service', () => {
       expect(page.totalElements).toBe(30)
       expect(page.content).toHaveLength(1)
       expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+        credentials: 'include',
         query: { keyword: 'star', type: 'VIDEO', page: 2, size: 20 }
       })
+    })
+
+    it('loads a mixed article page in backend order without dropping type-specific metadata', async () => {
+      const items: SearchContentItem[] = [
+        { ...content('9007199254740993', 'GAME'), preview: { kind: 'GAME', engine: 'Unity' } },
+        { ...content('9007199254740992', 'MUSIC'), preview: { kind: 'MUSIC', artist: 'Artist', album: 'Album', durationMs: 185000 } },
+        content(7, 'VIDEO')
+      ]
+      const fetcher = vi.fn(async () => ({ code: 200, data: {
+        content: items, totalElements: 23, totalPages: 2, number: 1, size: 20, first: false, last: true
+      } }))
+      const page = await fetchSearchResult<SearchContentItem>(
+        { keyword: ' mixed ', type: 'ALL', page: 2 }, { fetcher: fetcher as unknown as SearchFetcher }
+      )
+      expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+        credentials: 'include', query: { keyword: 'mixed', type: 'ALL', page: 2, size: 20 }
+      })
+      expect(page.content).toEqual(items)
+      expect(page.totalElements).toBe(23)
     })
 
     it('returns empty page when keyword is blank without backend call', async () => {

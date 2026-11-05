@@ -97,6 +97,12 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     runtime.client = createMessageSocketClient({
       wsBase: runtime.wsBase,
       authToken: auth.authToken.value ?? undefined,
+      prepareAuthToken: async () => {
+        const expected = auth.sessionKey.value
+        const ticket = await auth.ensureWebSocketTicket()
+        if (auth.sessionKey.value !== expected) throw new DOMException('Session changed', 'AbortError')
+        return ticket
+      },
       clientFactory: runtime.clientFactory
     })
     return runtime.client
@@ -131,28 +137,28 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     if (runtime.client && store.connected) return
 
     const client = ensureClient()
-    runtime.connectingPromise = client.connect()
+    const epoch = runtime.accountEpoch
+    runtime.unsubscribeReady?.()
+    runtime.unsubscribeReady = client.onReady(() => {
+      if (epoch !== runtime.accountEpoch || client !== runtime.client) return
+      store.connected = true
+      store.error = null
+      attachSubscriptions(client)
+    })
+    const pending = client.connect()
       .then(() => {
+        if (epoch !== runtime.accountEpoch || client !== runtime.client) return
         store.connected = true
-        if (runtime.unsubscribeReady) {
-          try { runtime.unsubscribeReady() } catch { /* noop */ }
-        }
-        if (typeof client.onReady === 'function') {
-          runtime.unsubscribeReady = client.onReady(() => {
-            store.connected = true
-            attachSubscriptions(client)
-          })
-        } else {
-          attachSubscriptions(client)
-        }
       })
       .catch((error) => {
+        if (epoch !== runtime.accountEpoch || client !== runtime.client) return
         store.error = error
         store.connected = false
       })
       .finally(() => {
-        runtime.connectingPromise = null
+        if (runtime.connectingPromise === pending) runtime.connectingPromise = null
       })
+    runtime.connectingPromise = pending
     return runtime.connectingPromise
   }
 

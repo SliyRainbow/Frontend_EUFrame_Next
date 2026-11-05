@@ -1,13 +1,7 @@
 <script setup lang="ts">
 /**
- * 我的资产：余额卡 + 积分卡 + 余额/积分流水 tab。
- *
- * AccountShell 由父路由 /account 提供，本页只渲染右侧主区。
- *
- * 流水切换不重新拉接口的实现：
- * - 进页时一次性拉两组数据（balance / points）各 20 条
- * - 切 tab 时只是切换显示哪一组，不动网络
- * - 翻页时只拉当前 tab 那一组的下一页
+ * 钱包页面：组合资产概览、按会话隔离的流水和充值回执。
+ * 首次加载余额流水，积分流水按需加载；已加载标签的缓存仅在当前会话内复用。
  */
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
@@ -17,11 +11,13 @@ import PaginationBar from '../../components/shared/PaginationBar.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import { fetchWalletHistory, type WalletTransactionType, type WalletTransactionVO } from '../../services/user/wallet'
+import type { WalletTransactionType } from '../../services/user/wallet'
+import { useWalletHistory } from '../../composables/user/useWalletHistory'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { ApiError, type SpringPage } from '../../services/http'
+import { ApiError } from '../../services/http'
 import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/wallet-recharge'
-import { isZeroAmount, formatMoneyAmount } from '../../utils/amount'
+import { isZeroAmount, formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
 import { rechargePayNoFromReturn } from '../../features/commerce/model/recharge-return'
 
 definePageMeta({
@@ -43,69 +39,19 @@ useSeo({
   robots: 'noindex,follow'
 })
 
-type WalletTab = 'BALANCE' | 'POINTS'
-
-interface TabState {
-  page: SpringPage<WalletTransactionVO> | null
-  current: number
-  pending: boolean
-}
-
-const PAGE_SIZE = 20
-const tabs: { key: WalletTab, labelKey: string }[] = [
+const tabs: { key: WalletTransactionType, labelKey: string }[] = [
   { key: 'BALANCE', labelKey: 'account.wallet.tabs.balance' },
   { key: 'POINTS',  labelKey: 'account.wallet.tabs.points' }
 ]
-const activeTab = ref<WalletTab>('BALANCE')
-
-const states: Record<WalletTab, TabState> = {
-  BALANCE: { page: null, current: 1, pending: false },
-  POINTS:  { page: null, current: 1, pending: false }
-}
-
-const balanceState = ref<TabState>(states.BALANCE)
-const pointsState = ref<TabState>(states.POINTS)
-
-const currentState = computed(() => activeTab.value === 'BALANCE' ? balanceState.value : pointsState.value)
-const items = computed(() => currentState.value.page?.content ?? [])
-const totalPages = computed(() => currentState.value.page?.totalPages ?? 0)
-const totalElements = computed(() => currentState.value.page?.totalElements ?? 0)
-const pending = computed(() => currentState.value.pending)
-
-async function loadTab(tab: WalletTab, page = 1) {
-  if (!isAuthenticated.value) return false
-  const ref$ = tab === 'BALANCE' ? balanceState : pointsState
-  ref$.value = { ...ref$.value, current: page, pending: true }
-  try {
-    const result = await fetchWalletHistory(
-      { page, size: PAGE_SIZE, type: tab },
-      { apiBase }
-    )
-    ref$.value = { page: result, current: page, pending: false }
-    return true
-  } catch {
-    ref$.value = { ...ref$.value, pending: false }
-    return false
-  }
-}
-
-function setTab(tab: WalletTab) {
-  activeTab.value = tab
-  // 首次切到这个 tab 才拉；之前拉过就直接展示缓存
-  const state = tab === 'BALANCE' ? balanceState.value : pointsState.value
-  if (!state.page && !state.pending) void loadTab(tab, 1)
-}
-
-function goToPage(page: number) {
-  void loadTab(activeTab.value, page)
-}
+const { activeTab, currentState, items, totalPages, totalElements, pending,
+  error: historyError, setTab, loadTab, goToPage } = useWalletHistory()
+const rechargeRequests = useRequestScope(sessionKey)
 
 onMounted(() => {
-  void loadTab('BALANCE', 1)
   void handleRechargeReturn()
 })
 
-// 提现/购买积分仍是占位（功能未上线，先告知"即将开放"）；充值已是真实流程
+// 普通用户提现和积分购买尚未开放；商户提现使用独立经营流程。
 const toastMessage = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 function showComingSoon() {
@@ -148,6 +94,7 @@ onScopeDispose(() => {
 })
 
 watch(sessionKey, () => {
+  rechargeSubmitting.value = false
   rechargeController?.abort()
   rechargeController = null
   stopRechargeRetry()
@@ -160,7 +107,7 @@ watch(sessionKey, () => {
   }
   receiptRefreshing.value = false
   receiptRefreshFailed.value = false
-  // 回到标签页会触发会话重验证；丢弃旧请求后重新确认同一回跳单号，不能直接遗忘它。
+  // 真正换会话后，丢弃旧请求并重新确认同一回跳单号，不能直接遗忘它。
   const expected = sessionKey.value
   queueMicrotask(() => {
     if (!rechargeScopeClosed && expected === sessionKey.value && isAuthenticated.value && !rechargeReceipt.value) {
@@ -181,18 +128,22 @@ function valueFromEvent(event: Event): string {
 }
 
 async function confirmRecharge() {
-  if (!rechargeAmountValid.value || rechargeSubmitting.value) return
+  if (!isAuthenticated.value || !rechargeAmountValid.value || rechargeSubmitting.value) return
+  const request = rechargeRequests.begin(true)
   rechargeSubmitting.value = true
   try {
-    const created = await createWalletRecharge(rechargeAmount.value.trim(), { apiBase })
+    const created = await createWalletRecharge(rechargeAmount.value.trim(), { apiBase, signal: request.signal })
+    if (!request.current()) return
     // payUrl 是服务端签好名的易支付外链：不解析不修改不过 safeUrl——
     // safeUrl 防的是 XSS 注入的不可信输入，这里的信任边界在后端（网关配置 + 签名）。
     window.location.assign(created.payUrl)
   } catch (error) {
     if (error instanceof ApiError) error.silent = true
+    if (!request.current()) return
     feedback.error(error instanceof Error ? error : t('account.wallet.recharge.failed'))
   } finally {
-    rechargeSubmitting.value = false
+    if (request.current()) rechargeSubmitting.value = false
+    request.finish()
   }
 }
 
@@ -274,40 +225,23 @@ function viewRechargeHistory() {
   historySection.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
-const balanceDisplay = computed(() => {
-  const v = profile.value?.balance
-  if (v == null) return '0'
-  const num = typeof v === 'string' ? Number(v) : v
-  if (!Number.isFinite(num)) return '0'
-  return Number.isInteger(num) ? String(num) : num.toFixed(2)
-})
-
-const pointsDisplay = computed(() => profile.value?.points ?? 0)
+const balanceDisplay = computed(() => formatMoneyAmount(profile.value?.balance ?? '0').replace(/\.00$/, ''))
+const pointsDisplay = computed(() => formatIntegerAmount(profile.value?.points ?? '0'))
 
 function formatAmount(type: WalletTransactionType, amount: string | number): string {
-  const num = typeof amount === 'string' ? Number(amount) : amount
-  const sign = num >= 0 ? '+' : ''
-  if (type === 'BALANCE') {
-    return `${sign}${num.toFixed(2)}`
-  }
-  return `${sign}${num}`
+  const value = type === 'BALANCE' ? formatMoneyAmount(amount) : formatIntegerAmount(amount)
+  return value === '—' || value.startsWith('-') ? value : `+${value}`
 }
 
 function amountTone(amount: string | number) {
-  const num = typeof amount === 'string' ? Number(amount) : amount
-  return num >= 0
+  const value = normalizeAmount(amount)
+  const sign = value === null ? null : compareAmounts(value, '0')
+  if (sign === null) return 'text-slate-500'
+  return sign >= 0
     ? 'text-emerald-600 dark:text-emerald-300'
     : 'text-rose-600 dark:text-rose-300'
 }
 
-// 兼容旧导入（如果有人外部 watch profile，刷新数据）
-watch(() => profile.value?.id, () => {
-  if (!profile.value) return
-  // 用户切换时重置缓存
-  balanceState.value = { page: null, current: 1, pending: false }
-  pointsState.value = { page: null, current: 1, pending: false }
-  void loadTab(activeTab.value, 1)
-})
 </script>
 
 <template>
@@ -409,6 +343,10 @@ watch(() => profile.value?.id, () => {
       </header>
 
       <div class="p-5">
+        <div v-if="historyError" role="alert" data-testid="wallet-history-error" class="mb-4 flex items-center justify-between gap-3 text-sm">
+          <span>{{ t('account.wallet.history.loadFailed') }}</span>
+          <md-text-button @click="loadTab(activeTab, currentState.current)">{{ t('common.retry') }}</md-text-button>
+        </div>
         <div v-if="pending && !items.length" class="py-16 text-center text-sm text-slate-400">{{ t('common.loading') }}</div>
         <div v-else-if="!items.length" class="flex flex-col items-center justify-center gap-3 py-16">
           <div class="grid size-32 place-items-center rounded-full bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600">

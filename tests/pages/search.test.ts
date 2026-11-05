@@ -2,18 +2,16 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
-import type { SearchOverview, SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser } from '../../app/services/search/search'
+import GameCard from '../../app/components/content/cards/GameCard.vue'
+import type { SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/services/search/search'
 
-const overviewState = vi.hoisted(() => ({
-  resolved: null as SearchOverview | null,
-  contentPage: null as SearchPageDTO<SearchContentItem> | null,
-  userPage: null as SearchPageDTO<SearchUser> | null,
+const searchState = vi.hoisted(() => ({
   pending: { value: false },
+  loaded: { value: true },
   error: { value: null as unknown },
-  overview: { value: null as SearchOverview | null },
   contentPageRef: { value: null as SearchPageDTO<SearchContentItem> | null },
   userPageRef: { value: null as SearchPageDTO<SearchUser> | null },
-  loadOverview: vi.fn(async (_kw: string) => {}),
+  topicPageRef: { value: null as SearchPageDTO<SearchTopicItem> | null },
   loadByType: vi.fn(async (_req: SearchResultRequest) => {}),
   reset: vi.fn()
 }))
@@ -23,14 +21,14 @@ vi.mock('../../app/composables/content/useSearch', async () => {
   return {
     ...actual,
     useSearchResults: () => ({
-      overview: overviewState.overview,
-      contentPage: overviewState.contentPageRef,
-      userPage: overviewState.userPageRef,
-      pending: overviewState.pending,
-      error: overviewState.error,
-      loadOverview: overviewState.loadOverview,
-      loadByType: overviewState.loadByType,
-      reset: overviewState.reset
+      contentPage: searchState.contentPageRef,
+      userPage: searchState.userPageRef,
+      topicPage: searchState.topicPageRef,
+      pending: searchState.pending,
+      loaded: searchState.loaded,
+      error: searchState.error,
+      loadByType: searchState.loadByType,
+      reset: searchState.reset
     })
   }
 })
@@ -42,21 +40,8 @@ const global = {
   }
 }
 
-function emptyOverview(): SearchOverview {
-  return {
-    videos: [],
-    musics: [],
-    literatures: [],
-    galleries: [],
-    topics: [],
-    users: [],
-    videoCount: 0,
-    musicCount: 0,
-    literatureCount: 0,
-    galleryCount: 0,
-    topicCount: 0,
-    userCount: 0
-  }
+function resultPage<T>(content: T[], total = content.length, number = 0): SearchPageDTO<T> {
+  return { content, totalElements: total, totalPages: Math.ceil(total / 20), number, size: 20, first: number === 0, last: (number + 1) * 20 >= total }
 }
 
 function videoContent(id: number | string): SearchContentItem {
@@ -89,14 +74,14 @@ function userItem(id: number | string): SearchUser {
 describe('SearchPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    overviewState.overview.value = emptyOverview()
-    overviewState.contentPageRef.value = null
-    overviewState.userPageRef.value = null
-    overviewState.pending.value = false
-    overviewState.error.value = null
-    overviewState.loadOverview.mockClear()
-    overviewState.loadByType.mockClear()
-    overviewState.reset.mockClear()
+    searchState.contentPageRef.value = null
+    searchState.userPageRef.value = null
+    searchState.topicPageRef.value = null
+    searchState.pending.value = false
+    searchState.error.value = null
+    searchState.loaded.value = true
+    searchState.loadByType.mockClear()
+    searchState.reset.mockClear()
   })
 
   it('renders empty keyword state when q is missing', async () => {
@@ -107,49 +92,55 @@ describe('SearchPage', () => {
     expect(wrapper.text()).toContain('请在顶部搜索框输入关键词')
   })
 
-  it('loads overview on mount when keyword present and renders four sections', async () => {
+  it('renders all five article cards in one feed in backend order with their specific metadata', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
-    const overview = emptyOverview()
-    overview.videos = [videoContent(1), videoContent(2)]
-    overview.videoCount = 30
-    overview.users = [userItem(7)]
-    overview.userCount = 5
-    overviewState.overview.value = overview
+    searchState.contentPageRef.value = resultPage<SearchContentItem>([
+      { ...videoContent(1), preview: { kind: 'VIDEO', durationMs: 125000 } },
+      { ...novelContent(2), preview: { kind: 'LITERATURE', wordCount: 4200, readingMinutes: 21 } },
+      { ...videoContent(3), type: 'MUSIC', preview: { kind: 'MUSIC', artist: '歌手', album: '专辑', durationMs: 185000 } },
+      { ...videoContent(4), type: 'GAME', preview: { kind: 'GAME', engine: 'Unity' } },
+      { ...videoContent(5), type: 'GALLERY', coverWidth: 600, coverHeight: 900, preview: { kind: 'GALLERY', layoutStyle: 'GRID', aspectRatio: '4:5' } }
+    ], 42)
 
     const wrapper = mount(SearchPage, { global })
     await nextTick()
     await nextTick()
 
-    expect(overviewState.loadOverview).toHaveBeenCalledWith('rain')
-    expect(wrapper.find('[data-testid="search-overview-video"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="search-overview-user"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="search-overview-music"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="search-overview-video-more"]').text()).toContain('30')
+    expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'ALL', page: 1, size: 20 })
+    const feed = wrapper.get('[data-testid="search-content-feed"]')
+    expect(feed.findAll('[data-testid="mixed-content-card"] a').map(card => card.attributes('href')))
+      .toEqual(['/video/1', '/literature/2', '/music/3', '/games/4', '/gallery/5'])
+    expect(feed.get('[data-testid="video-card"]').text()).toContain('02:05')
+    expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('4200字')
+    expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('21 分钟')
+    expect(feed.get('[data-testid="music-mini-card"]').text()).toContain('歌手 · 专辑')
+    expect(feed.get('[data-testid="music-mini-card-duration"]').text()).toBe('03:05')
+    expect(wrapper.getComponent(GameCard).props('data').engine).toBe('Unity')
+    expect(feed.find('[data-testid="gallery-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid^="search-overview-"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="search-pagination"]').exists()).toBe(true)
   })
 
   it('shows novels found by their work or chapter text, and lists them on their own tab', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
-    const overview = emptyOverview()
-    overview.literatures = [novelContent(3)]
-    overview.literatureCount = 12
-    overviewState.overview.value = overview
+    searchState.contentPageRef.value = resultPage([novelContent(3)])
 
     const wrapper = mount(SearchPage, { global })
     await nextTick()
     await nextTick()
 
-    const section = wrapper.get('[data-testid="search-overview-literature"]')
+    const section = wrapper.get('[data-testid="search-content-feed"]')
     expect(section.get('[data-testid="literature-book-card"]').attributes('href')).toBe('/literature/3')
     expect(section.text()).toContain('小说 3')
     // 搜索卡片不带字数与时长，书卡上不能凭空显示「1 分钟」
     expect(section.text()).not.toContain('分钟')
-    await wrapper.get('[data-testid="search-overview-literature-more"]').trigger('click')
+    await wrapper.get('[data-testid="search-tab-literature"]').trigger('click')
     expect(useRouter().push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain', tab: 'literature' } })
   })
 
   it('searches novels page by page on the literature tab', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'literature' } })
-    overviewState.contentPageRef.value = {
+    searchState.contentPageRef.value = {
       content: [novelContent(3), novelContent(4)], totalElements: 2, totalPages: 1, number: 0, size: 20, first: true, last: true
     }
 
@@ -157,22 +148,22 @@ describe('SearchPage', () => {
     await nextTick()
     await nextTick()
 
-    expect(overviewState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'LITERATURE', page: 1, size: 20 })
+    expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'LITERATURE', page: 1, size: 20 })
     expect(wrapper.get('[data-testid="search-literature-list"]').findAll('[data-testid="literature-book-card"]')).toHaveLength(2)
   })
 
-  it('navigates to vertical tab when "view all" is clicked', async () => {
-    setMockRoute({ path: '/search', query: { q: 'rain' } })
-    const overview = emptyOverview()
-    overview.videos = [videoContent(1)]
-    overview.videoCount = 9
-    overviewState.overview.value = overview
+  it('paginates the mixed feed and resets the page when switching categories', async () => {
+    setMockRoute({ path: '/search', query: { q: 'rain', page: '2' } })
+    searchState.contentPageRef.value = resultPage([videoContent(21)], 42, 1)
 
     const wrapper = mount(SearchPage, { global })
     await nextTick()
     await nextTick()
 
-    await wrapper.get('[data-testid="search-overview-video-more"]').trigger('click')
+    expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'ALL', page: 2, size: 20 })
+    await wrapper.get('[data-testid="search-pagination-next"]').trigger('click')
+    expect(useRouter().push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain', tab: undefined, page: '3' } })
+    await wrapper.get('[data-testid="search-tab-video"]').trigger('click')
 
     const router = useRouter()
     expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain', tab: 'video' } })
@@ -180,7 +171,7 @@ describe('SearchPage', () => {
 
   it('loads vertical content page when route specifies tab=video', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'video', page: '2' } })
-    overviewState.contentPageRef.value = {
+    searchState.contentPageRef.value = {
       content: [videoContent(1), videoContent(2)],
       totalElements: 50,
       totalPages: 3,
@@ -194,7 +185,7 @@ describe('SearchPage', () => {
     await nextTick()
     await nextTick()
 
-    expect(overviewState.loadByType).toHaveBeenCalledWith({
+    expect(searchState.loadByType).toHaveBeenCalledWith({
       keyword: 'rain',
       type: 'VIDEO',
       page: 2,
@@ -208,7 +199,7 @@ describe('SearchPage', () => {
 
   it('disables next button when on the last page', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'user', page: '3' } })
-    overviewState.userPageRef.value = {
+    searchState.userPageRef.value = {
       content: [userItem(1)],
       totalElements: 41,
       totalPages: 3,
@@ -226,9 +217,9 @@ describe('SearchPage', () => {
     expect(next.attributes('disabled')).toBeDefined()
   })
 
-  it('shows search empty state when overview is empty', async () => {
+  it('shows search empty state when the mixed result page is empty', async () => {
     setMockRoute({ path: '/search', query: { q: 'unknown' } })
-    overviewState.overview.value = emptyOverview()
+    searchState.contentPageRef.value = resultPage([])
 
     const wrapper = mount(SearchPage, { global })
     await nextTick()
@@ -239,7 +230,7 @@ describe('SearchPage', () => {
 
   it('marks the active tab according to the route query', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain', tab: 'gallery' } })
-    overviewState.contentPageRef.value = {
+    searchState.contentPageRef.value = {
       content: [],
       totalElements: 0,
       totalPages: 0,

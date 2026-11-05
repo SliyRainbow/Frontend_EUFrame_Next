@@ -58,6 +58,7 @@ const runsFiles = computed(() => hasLinks.value || allResources.value.some(resou
 /** 主媒介分组默认全选；它是不同平台的游戏包时互为替代（Windows 版、Mac 版），留给读者自己选 */
 function primarySelection(): Set<string> {
   const primary = props.groups[0]?.resources ?? []
+  if (primary.some(resource => resource.ebook)) return new Set(primary.filter(resource => resource.ebook?.format === 'EPUB').map(resource => resource.key))
   const platforms = new Set(primary.map(resource => resource.platform).filter(platform => platform && platform !== 'OTHER'))
   return new Set(platforms.size > 1 ? [] : primary.map(resource => resource.key))
 }
@@ -141,6 +142,7 @@ function confirm() {
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <p v-if="allResources.some(resource => resource.ebook)" class="mb-4 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.ebook.notice') }}</p>
           <p v-if="!allResources.length && !hasLinks" data-testid="download-empty" class="py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('download.dialog.empty') }}
           </p>

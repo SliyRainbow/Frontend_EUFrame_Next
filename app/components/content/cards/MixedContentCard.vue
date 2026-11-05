@@ -17,7 +17,7 @@ import type { ContentFeedItem } from '../../../features/content/model/content-fe
 const props = defineProps<{ item: ContentFeedItem }>()
 
 // 异构内容（一个列表里混着视频/文学/游戏/图集/音乐）的卡片分派：首页信息流、
-// 个人主页的作品与收藏都用它。直接复用各分区已有的卡片，不再维护 ReadingCard /
+// 综合搜索、个人主页的作品与收藏都用它。直接复用各分区已有的卡片，不再维护 ReadingCard /
 // VisualCard 这种"通用版"——之前两套并行造成"分区改了首页没跟"的不一致问题；
 // 后来个人主页又自己写了一份分派（UserContentCard），同样分叉了，已并回这里。
 //

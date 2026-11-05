@@ -20,7 +20,7 @@ export interface ContentMediaAssetApiOptions {
 }
 
 export interface ListMediaAssetsInput {
-  kind: MediaAssetKind
+  kind?: MediaAssetKind
   status?: MediaAssetStatus
   cursor?: string
   size?: number
@@ -77,6 +77,18 @@ export async function lookupMediaAssets(
     requestOptions(request, { ids: uniqueIds.join(',') })
   ), 'api.content.lookupMediaAssets')
   return assets.map(normalizeSummary)
+}
+
+export async function renameMediaAsset(assetId: string, filename: string, request: ContentMediaAssetApiOptions = {}): Promise<void> {
+  await unwrap(() => requestFetcher(request)<void>(`/api/content/media-assets/${encodeURIComponent(assetId)}`,
+    buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'PATCH', body: { filename } })
+  ), 'creator.mediaLibrary.renameFailed')
+}
+
+export async function deleteMediaAsset(assetId: string, request: ContentMediaAssetApiOptions = {}): Promise<void> {
+  await unwrap(() => requestFetcher(request)<void>(`/api/content/media-assets/${encodeURIComponent(assetId)}`,
+    buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'DELETE' })
+  ), 'creator.mediaLibrary.deleteFailed')
 }
 
 function isApiResult<T>(value: unknown): value is ApiResult<T> {
