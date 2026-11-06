@@ -5,7 +5,7 @@ import CommunityPage from '../../app/pages/community/index.vue'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/services/forum/forum'
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null) })
+  useAuthSession: () => ({ sessionKey: ref('guest'), isAuthenticated: ref(false), currentUser: ref(null) })
 }))
 
 const global = {

@@ -2,11 +2,15 @@
  * 版块关注：按意图走 PUT / DELETE（幂等），不翻转；成功后就地更新共享的版块目录，
  * 版块卡、发帖表单看到的是同一份。同一时刻只提交一次。
  */
-import { effectScope } from 'vue'
+import { effectScope, ref } from 'vue'
 import { useState } from '#imports'
 import { useForumBoards } from '../../app/composables/forum/useForumBoards'
 import { setForumBoardFollowing, type ForumBoard } from '../../app/services/forum/forum'
 import type { Fetcher } from '../../app/services/http'
+
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => ({ sessionKey: ref('board-user'), isAuthenticated: ref(true) })
+}))
 
 function recordingFetcher(respond: (method: string) => unknown) {
   const calls: Array<{ url: string, method: string }> = []

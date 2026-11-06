@@ -42,6 +42,7 @@ export interface ForumBoardModerator {
 export interface ForumModerationOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
 }
 
 /** 帖子上可执行的治理动作；与后端端点一一对应。 */
@@ -58,7 +59,7 @@ export type ForumTopicModerationAction =
 export function fetchModeratorScope(options: ForumModerationOptions = {}): Promise<ForumModeratorScope> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumModeratorScope>('/api/forum/moderation/scope', buildOptions({ apiBase: options.apiBase })),
+    () => fetcher<ForumModeratorScope>('/api/forum/moderation/scope', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.forum.fetchModeratorScope'
   )
 }
@@ -71,7 +72,7 @@ export function fetchBoardModerators(
   return unwrap(
     () => fetcher<ForumBoardModerator[]>(
       `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/moderators`,
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.forum.fetchBoardModerators'
   )
@@ -90,6 +91,7 @@ export function moderateTopic(
   return unwrap(
     () => fetcher<string>(`/api/forum/moderation/topics/${id}/${path}`, buildOptions({
       apiBase: options.apiBase,
+      signal: options.signal,
       method: 'POST',
       body
     })),
@@ -106,6 +108,7 @@ export function fetchModerationQueue(
   return unwrap(
     () => fetcher<ForumTopicPage>('/api/forum/moderation/queue', buildOptions({
       apiBase: options.apiBase,
+      signal: options.signal,
       query: { cursor: request.cursor, size: request.size }
     })),
     'api.forum.fetchModerationQueue'
@@ -122,7 +125,7 @@ export function applyForBoardModerator(
   return unwrap(
     () => fetcher<string>(
       `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/apply`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { reason: trimmed(reason) } })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { reason: trimmed(reason) } })
     ),
     'api.forum.applyForBoardModerator'
   )
@@ -138,7 +141,7 @@ export function moderateHighlightReply(
   return unwrap(
     () => fetcher<string>(
       `/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/highlight`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { value } })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { value } })
     ),
     'api.forum.moderateHighlightReply'
   )
@@ -155,7 +158,7 @@ export function moderateAcceptReply(
     () => fetcher<string>(
       `/api/forum/moderation/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: {} })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: {} })
     ),
     'api.forum.moderateAcceptReply'
   )
@@ -170,6 +173,7 @@ export function moderateDeleteReply(
   return unwrap(
     () => fetcher<string>(`/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`, buildOptions({
       apiBase: options.apiBase,
+      signal: options.signal,
       method: 'POST',
       body: { reason: trimmed(reason) }
     })),

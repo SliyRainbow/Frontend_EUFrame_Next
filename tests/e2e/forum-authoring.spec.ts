@@ -59,6 +59,15 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await expect(page.getByTestId('forum-topic-heading').getByRole('heading', { level: 1 })).toHaveText(publishedTitle)
   await expect(page.getByTestId('forum-rich-text')).toContainText('编辑后发布的正文。')
 
+  const follow = page.getByTestId('forum-board-card').getByTestId('board-follow-button')
+  await expect(follow).toHaveText('关注版块')
+  await follow.click()
+  await expect(follow).toHaveText('已关注')
+  await page.reload()
+  await expect(follow).toHaveText('已关注')
+  await follow.click()
+  await expect(follow).toHaveText('关注版块')
+
   const comments = page.getByTestId('forum-comment-panel')
   await comments.getByTestId('comment-input').fill('论坛完整流程验收回复。')
   await comments.getByTestId('comment-submit').click()

@@ -1,5 +1,5 @@
 /**
- * 版块目录：全局只拉一次（useState 跨组件共享、随 SSR payload 下发），版块变动频率极低。
+ * 版块目录：同一 Nuxt 应用及会话内共享；关注状态随账号变化重新读取。
  * 关注操作就地更新共享状态，版块卡/发帖表单都能即时反映。
  *
  * immediate: true（论坛页面用）时：
@@ -8,16 +8,25 @@
  * 默认 false，交互场景（发帖表单）按需自行调 load。
  * 服务端请求经 useRequestFetch 转发登录 cookie，保证 followed 关注状态正确。
  */
-import { computed, onMounted, onServerPrefetch } from 'vue'
-import { useRequestFetch, useRuntimeConfig, useState } from '#imports'
+import { computed, onMounted, onServerPrefetch, watch } from 'vue'
+import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../services/forum/forum'
 import type { Fetcher } from '../../services/http'
 
+interface BoardLoad { controller: AbortController; promise: Promise<void> }
+const activeLoads = new WeakMap<object, BoardLoad>()
+
 export function useForumBoards(options: { immediate?: boolean } = {}) {
+  const app = useNuxtApp()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
+  const { sessionKey, isAuthenticated } = useAuthSession()
+  const actions = useRequestScope(sessionKey)
 
+  const owner = useState<string>('forum-boards-owner', () => sessionKey.value)
   const boards = useState<ForumBoard[]>('forum-boards', () => [])
   const loaded = useState<boolean>('forum-boards-loaded', () => false)
   const pending = useState<boolean>('forum-boards-pending', () => false)
@@ -25,19 +34,51 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
   /** 存 i18n key 而不是文案：共享状态会随 SSR payload 下发，本地化交给消费方。 */
   const errorKey = useState<string | null>('forum-boards-error-key', () => null)
 
+  function synchronizeOwner() {
+    if (owner.value === sessionKey.value) return
+    activeLoads.get(app)?.controller.abort()
+    activeLoads.delete(app)
+    owner.value = sessionKey.value
+    boards.value = []
+    loaded.value = false
+    pending.value = false
+    following.value = false
+    errorKey.value = null
+  }
+  synchronizeOwner()
+  watch(sessionKey, () => {
+    synchronizeOwner()
+    if (options.immediate) void load()
+  }, { flush: 'sync' })
+
   async function load(force = false) {
-    if (pending.value || (loaded.value && !force)) return
+    synchronizeOwner()
+    const existing = activeLoads.get(app)
+    if (existing) return existing.promise
+    if (loaded.value && !force) return
+    const expected = sessionKey.value
+    const request: BoardLoad = { controller: new AbortController(), promise: Promise.resolve() }
+    const current = () => sessionKey.value === expected && !request.controller.signal.aborted && activeLoads.get(app) === request
+    activeLoads.set(app, request)
     pending.value = true
     errorKey.value = null
-    try {
-      boards.value = await fetchForumBoards({ apiBase, fetcher: requestFetch })
-      loaded.value = true
-    } catch (err) {
-      // loaded 保持 false：SSR 失败时客户端 onMounted 会自动重试
-      errorKey.value = (err as { messageKey?: string } | null)?.messageKey ?? 'api.forum.fetchForumBoards'
-    } finally {
-      pending.value = false
-    }
+    request.promise = (async () => {
+      try {
+        const result = await fetchForumBoards({ apiBase, fetcher: requestFetch, signal: request.controller.signal })
+        if (!current()) return
+        boards.value = result
+        loaded.value = true
+      } catch (err) {
+        // Failed reads remain retryable; obsolete sessions cannot update shared state.
+        if (current()) errorKey.value = (err as { messageKey?: string } | null)?.messageKey ?? 'api.forum.fetchForumBoards'
+      } finally {
+        if (activeLoads.get(app) === request) {
+          activeLoads.delete(app)
+          pending.value = false
+        }
+      }
+    })()
+    return request.promise
   }
 
   if (options.immediate) {
@@ -47,16 +88,22 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
 
   /** 关注或取消关注一个版块：调用方按版块卡上显示的状态说要哪一种（见 setForumBoardFollowing） */
   async function setFollowing(slug: string, follow: boolean) {
-    if (following.value) return
+    if (!isAuthenticated.value || following.value) return
+    const request = actions.begin()
+    const expected = sessionKey.value
     following.value = true
     try {
-      const status = await setForumBoardFollowing(slug, follow, { apiBase })
+      const status = await setForumBoardFollowing(slug, follow, { apiBase, signal: request.signal })
+      if (!request.current()) return
       boards.value = boards.value.map(board => board.slug === slug
         ? { ...board, followed: status.followed, followCount: status.count }
         : board)
       return status
+    } catch (failure) {
+      if (request.current()) throw failure
     } finally {
-      following.value = false
+      if (owner.value === expected) following.value = false
+      request.finish()
     }
   }
 
