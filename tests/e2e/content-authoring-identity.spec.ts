@@ -1,14 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
 
 test.skip(!process.env.EUFRAME_E2E_LIVE_BACKEND, 'Requires the disposable LiveBrowserSmokeIT backend fixture')
 
 test('two consecutive editor saves preserve track and lyric identity', async ({ page }) => {
-  await page.goto('/auth/login')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.getByTestId('auth-login-account').fill('browser-fixture')
-  await page.getByTestId('auth-login-password').fill('FixturePassword1234')
-  await page.getByTestId('auth-login-submit').click()
-  await expect(page).toHaveURL(/\/$/)
+  await loginLiveFixture(page)
 
   const original = await page.request.get('/api/content/articles/594/edit')
   expect(original.ok()).toBe(true)

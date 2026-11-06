@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
 
 test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires the disposable backend and actual media fixture')
 
@@ -24,12 +25,7 @@ test('authenticated focus preserves playback and network reconnection restores v
       }
     }
   })
-  await page.goto('/auth/login')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.getByTestId('auth-login-account').fill('browser-fixture')
-  await page.getByTestId('auth-login-password').fill('FixturePassword1234')
-  await page.getByTestId('auth-login-submit').click()
-  await expect(page).toHaveURL(/\/$/)
+  await loginLiveFixture(page)
   await page.goto('/video/976001')
   await expect(page.getByTestId('watching-count')).toHaveText(/^\s*1\s/, { timeout: 20_000 })
   const video = page.locator('video').first()
@@ -83,12 +79,7 @@ test('authenticated focus preserves playback and network reconnection restores v
 })
 
 test('focus does not restart search or erase the current wallet page', async ({ page }) => {
-  await page.goto('/auth/login')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.getByTestId('auth-login-account').fill('browser-fixture')
-  await page.getByTestId('auth-login-password').fill('FixturePassword1234')
-  await page.getByTestId('auth-login-submit').click()
-  await expect(page).toHaveURL(/\/$/)
+  await loginLiveFixture(page)
   await page.goto('/search?q=Browser&tab=video&page=2')
   await expect(page.getByTestId('video-card').first()).toBeVisible()
   let searchReads = 0

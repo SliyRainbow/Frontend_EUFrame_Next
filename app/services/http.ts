@@ -3,13 +3,11 @@
  *
  * 设计目标：把 fetcher 注入、credentials 透传、ApiResult 解包统一到一处。
  *
- * 鉴权方式：HttpOnly cookie。所有跨域请求都开启 credentials: 'include'，
- * 浏览器自动把 euframe_token cookie 带到后端；前端代码完全读不到 token，
- * 这是抵御 XSS 的核心防线（localStorage 存 token 在 XSS 下一击即破）。
+ * 浏览器默认使用 credentials: 'include' 携带 HttpOnly Cookie，脚本不读取长期令牌。
+ * HttpOnly 限制令牌被脚本读取；XSS 仍能发起同源请求，必须同时保持内容净化与 CSP。
  *
- * 头部 Authorization 兼容：buildOptions 仍接受 token 参数——目前留给 WebSocket
- * （STOMP 子协议无法发 cookie，必须用 header）和将来可能的非浏览器调用。
- * 普通 REST 调用不应再传 token。
+ * buildOptions 的 token 参数供显式的 Bearer 客户端使用，普通浏览器 REST 调用不传 token。
+ * WebSocket 的短期 STOMP ticket 由独立认证协议签发和传递。
  */
 
 export interface ApiResult<T> {
@@ -217,7 +215,7 @@ function failed(error: ApiError, options: UnwrapOptions & { notify?: boolean }):
 export interface BuildOptionsArgs {
   apiBase?: string
   /**
-   * 仅给非浏览器调用方（WebSocket STOMP 子协议、Node 脚本）用。
+   * 仅给显式的非 Cookie REST 调用方使用。
    * 浏览器走 cookie，不要再手写 Authorization 头。
    */
   token?: string

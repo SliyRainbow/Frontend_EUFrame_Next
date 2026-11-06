@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { loginLiveFixture } from '../fixtures/live-login'
 
 test.use({ locale: 'zh-CN' })
 test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Uses isolated media files and a disposable backend')
@@ -10,12 +11,7 @@ test('creator manages owned uploads and downloads published novels in reader for
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect((await context.request.get('/api/content/media-assets')).status()).toBe(401)
-  await page.goto('/auth/login')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.getByTestId('auth-login-account').fill('browser-fixture')
-  await page.getByTestId('auth-login-password').fill('FixturePassword1234')
-  await page.getByTestId('auth-login-submit').click()
-  await expect(page).toHaveURL(/\/$/)
+  await loginLiveFixture(page)
 
   await page.goto('/community/topic/977501')
   const heading = page.getByTestId('forum-topic-heading')

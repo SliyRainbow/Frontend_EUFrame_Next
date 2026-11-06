@@ -43,6 +43,8 @@ export default defineNuxtConfig({
   ignore: ['.euframe-cache/**'],
   devtools: { enabled: true },
   sourcemap: { client: false, server: false },
+  // Match package.json's Node runtime; monetary values use native bigint in SSR too.
+  nitro: { esbuild: { options: { target: 'node24' } } },
   modules: ['@nuxtjs/color-mode', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
   // The HTTPS address exposed by a development reverse proxy is a valid origin
   // even though the internal Nuxt listener itself uses HTTP on loopback.
@@ -194,6 +196,7 @@ export default defineNuxtConfig({
     const rules: Record<string, {
       proxy?: { to: string; fetchOptions: typeof passRedirects }
       redirect?: { to: string; statusCode: 301 }
+      headers?: Record<string, string>
     }> = {}
     for (const prefix of apiPrefixes) {
       // 前缀本身也可能就是接口（GET /api/recommendations、DELETE /api/view-history）。只挂 `/**` 的话，
@@ -205,6 +208,10 @@ export default defineNuxtConfig({
     // 商户经营从账号中心搬进了独立的 /merchant 平台。旧地址多半躺在某些人的收藏夹里，
     // 留一条 301 比让他们撞 404 强；301 而非 302 是因为这次搬迁是永久的。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
+    // These pages receive one-use OAuth tickets in their URLs.
+    for (const route of ['/auth/qq/bind', '/auth/qq/complete']) {
+      rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
+    }
     return rules
   })(),
   /**

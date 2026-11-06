@@ -17,7 +17,8 @@
  *
  * Nitro server $fetch 默认不带 incoming cookie，所以这里必须手动透传 headers.cookie。
  */
-import { useRequestHeaders, useState } from '#imports'
+import { setResponseHeader } from 'h3'
+import { useRequestEvent, useRequestHeaders, useState } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { carriesAccessCookie } from '../services/auth/boot-refresh'
 import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../services/user/profile'
@@ -35,6 +36,10 @@ export default defineNuxtPlugin({
     const cookie = useRequestHeaders(['cookie']).cookie
     // 游客没有会话可问：只带着主题、语言之类 cookie 的请求不必为它多打一次后端
     if (!cookie || !carriesAccessCookie(cookie)) return
+
+    // The SSR payload can contain account data even on a public route such as the home page.
+    const event = useRequestEvent()
+    if (event) setResponseHeader(event, 'cache-control', 'private, no-store')
 
     const session = useAuthSession()
     // 同一个 useState key（与 useCurrentUserProfile 内部对齐）

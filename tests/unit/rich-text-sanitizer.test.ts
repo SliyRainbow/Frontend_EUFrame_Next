@@ -140,6 +140,26 @@ describe('sanitizeRichText', () => {
     expect(richTextToPlainText(dirty)).toBe('address: x')
   })
 
+  it('bounds rendered nesting while preserving deep content for SSR, browser rendering and text previews', () => {
+    const depth = 12_000
+    const nested = '<span>'.repeat(depth) + '正文 &amp; text' + '</span>'.repeat(depth)
+    const source = `<p>before</p>${nested}<script>discard</script><p>after</p>`
+
+    const clean = sanitizeRichText(source)
+    expect(clean).toBe('<p>before</p>' + '<span>'.repeat(128) + '正文 &amp; text' + '</span>'.repeat(128) + '<p>after</p>')
+    expect(sanitizeRichText(clean)).toBe(clean)
+    expect(richTextToPlainText(source)).toBe('before正文 & textafter')
+  })
+
+  it('unwraps deeply nested unknown elements while preserving the descendant security policy', () => {
+    const source = '<section>'.repeat(12_000)
+      + '<a href="javascript:alert(1)">safe label</a><img src="data:text/html,attack" alt="image &amp; text">'
+      + '<script>discard</script>' + '</section>'.repeat(12_000)
+
+    expect(sanitizeRichText(source)).toBe('safe labelimage &amp; text')
+    expect(richTextToPlainText(source)).toBe('safe label')
+  })
+
   it('returns an empty string for empty input', () => {
     expect(sanitizeRichText('')).toBe('')
     expect(sanitizeRichText(null)).toBe('')

@@ -24,6 +24,8 @@ const IMAGE_DIMENSION = /^[0-9]{1,5}$/
 const LINK_REL = 'noopener noreferrer nofollow ugc'
 /** @ 提及标记：后端净化后 data-mention 必为纯数字用户 id。 */
 const MENTION_ID = /^[0-9]{1,19}$/
+/** Deeper containers are unwrapped; their text and descendants still pass through the sanitizer. */
+const MAX_RENDER_DEPTH = 128
 
 type Attributes = Record<string, string>
 type RichTextNode = ReturnType<typeof parseDocument>['children'][number]
@@ -48,39 +50,79 @@ function sanitizeHtml(html: string): string {
     lowerCaseTags: true,
     recognizeSelfClosing: true
   })
-  return serializeNodes(document.children)
+  return serializeNodes(document.children, false)
 }
 
-function serializeNodes(nodes: RichTextNode[]): string {
-  return nodes.map(serializeNode).join('')
+interface TraversalFrame {
+  nodes: RichTextNode[]
+  next: number
+  closing: string
+  depth: number
 }
 
-function serializeNode(node: RichTextNode): string {
-  if (node.type === 'text') return escapeHtmlText(node.data)
-  if (node.type !== 'tag' && node.type !== 'script') return ''
+/** Visit each node once without recursive calls or rebuilding every ancestor's body. */
+function serializeNodes(nodes: RichTextNode[], plainText: boolean): string {
+  const output: string[] = []
+  const stack: TraversalFrame[] = [{ nodes, next: 0, closing: '', depth: 0 }]
+  while (stack.length) {
+    const frame = stack[stack.length - 1]!
+    const node = frame.nodes[frame.next++]
+    if (!node) {
+      if (frame.closing) output.push(frame.closing)
+      stack.pop()
+      continue
+    }
+    if (node.type === 'text') {
+      output.push(plainText ? node.data : escapeHtmlText(node.data))
+      continue
+    }
+    if (node.type !== 'tag' && node.type !== 'script') continue
+    const element = node as RichTextElement
+    const tag = element.name.toLowerCase()
+    if (DROP_CONTENT_TAGS.has(tag)) continue
 
-  const element = node as RichTextElement
+    let closing = ''
+    if (!plainText && ALLOWED_TAGS.has(tag)) {
+      if (tag === 'img') {
+        output.push(serializeImage(element))
+        continue
+      }
+      if (VOID_TAGS.has(tag)) {
+        output.push(`<${tag}>`)
+        continue
+      }
+      const wrapper = frame.depth < MAX_RENDER_DEPTH ? elementWrapper(element) : null
+      if (wrapper) {
+        output.push(`<${wrapper.tag}${serializeAttributes(wrapper.attributes)}>`)
+        closing = `</${wrapper.tag}>`
+      }
+    }
+    stack.push({ nodes: element.children, next: 0, closing, depth: frame.depth + (closing ? 1 : 0) })
+  }
+  return output.join('')
+}
+
+interface ElementWrapper {
+  tag: string
+  attributes: Attributes
+}
+
+/** Mentions retain their internal-link contract across repeated sanitization. */
+function elementWrapper(element: RichTextElement): ElementWrapper | null {
   const tag = element.name.toLowerCase()
-  if (DROP_CONTENT_TAGS.has(tag)) return ''
-  if (!ALLOWED_TAGS.has(tag)) return serializeNodes(element.children)
-
-  if (tag === 'a') return serializeAnchor(element)
-  if (tag === 'img') return serializeImage(element)
-  if (tag === 'span') return serializeSpan(element)
-
-  const body = VOID_TAGS.has(tag) ? '' : serializeNodes(element.children)
-  return VOID_TAGS.has(tag) ? `<${tag}>` : `<${tag}>${body}</${tag}>`
-}
-
-function serializeAnchor(element: RichTextElement): string {
-  // 提及在首轮已被渲染成锚点；再次清洗时必须原样保留，否则会被当成外链加上 target/rel
-  const mentionId = element.attribs['data-mention'] ?? ''
-  if (MENTION_ID.test(mentionId)) return renderMention(mentionId, serializeNodes(element.children))
+  if (tag === 'a' || tag === 'span') {
+    const mentionId = element.attribs['data-mention'] ?? ''
+    if (MENTION_ID.test(mentionId)) {
+      return {
+        tag: 'a',
+        attributes: { href: `/user/${mentionId}`, class: 'rich-text-mention', 'data-mention': mentionId }
+      }
+    }
+  }
+  if (tag !== 'a') return { tag, attributes: {} }
 
   const href = sanitizeHref(element.attribs.href ?? '')
-  const body = serializeNodes(element.children)
-  if (!href) return body
-
+  if (!href) return null
   const attributes: Attributes = {
     href,
     rel: LINK_REL,
@@ -88,27 +130,7 @@ function serializeAnchor(element: RichTextElement): string {
   }
   const title = element.attribs.title
   if (title) attributes.title = title
-  return `<a${serializeAttributes(attributes)}>${body}</a>`
-}
-
-/**
- * span 只有一种带属性的用途：@ 提及。渲染成指向个人主页的站内链接，
- * 其余 span 一律退化为无属性容器（与既有行为一致）。
- */
-function serializeSpan(element: RichTextElement): string {
-  const body = serializeNodes(element.children)
-  const mentionId = element.attribs['data-mention'] ?? ''
-  return MENTION_ID.test(mentionId) ? renderMention(mentionId, body) : `<span>${body}</span>`
-}
-
-/** 提及锚点的唯一产出口，保证重复清洗结果稳定。 */
-function renderMention(userId: string, body: string): string {
-  const attributes: Attributes = {
-    href: `/user/${userId}`,
-    class: 'rich-text-mention',
-    'data-mention': userId
-  }
-  return `<a${serializeAttributes(attributes)}>${body}</a>`
+  return { tag: 'a', attributes }
 }
 
 function serializeImage(element: RichTextElement): string {
@@ -198,17 +220,7 @@ function sanitizeImageDimension(raw: string | undefined): string {
 
 function toPlainText(html: string): string {
   const document = parseDocument(html, { decodeEntities: true })
-  return collectText(document.children).trim()
-}
-
-function collectText(nodes: RichTextNode[]): string {
-  return nodes.map((node) => {
-    if (node.type === 'text') return node.data
-    if (node.type !== 'tag' && node.type !== 'script') return ''
-    const element = node as RichTextElement
-    if (DROP_CONTENT_TAGS.has(element.name.toLowerCase())) return ''
-    return collectText(element.children)
-  }).join('')
+  return serializeNodes(document.children, true).trim()
 }
 
 export interface RichTextSanitizerOptions {

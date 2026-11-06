@@ -30,6 +30,13 @@ NUXT_PUBLIC_SITE_URL=http://localhost:3000
 浏览器 REST 请求经 Nitro 的 `/api` 白名单代理访问后端，认证使用 HttpOnly Cookie。
 WebSocket 直接连接 `NUXT_PUBLIC_WS_BASE`，使用短期 ticket。私有 SSR 请求使用当前请求的凭据，
 账号状态和缓存不能作为进程级单例共享。后端 bigint ID 在前端保持字符串。
+携带访问会话 Cookie 的 SSR 页面返回 `Cache-Control: private, no-store`，包括含有用户状态的首页，
+防止浏览器或共享代理复用个性化 HTML 与 Nuxt payload。
+
+QQ 登录交接与绑定页面禁止缓存及 Referer 传递，并在挂载后从地址栏移除一次性票据；
+绑定仍需后端验证同一浏览器的 HttpOnly state Cookie。正文净化采用显式栈遍历，
+HTML 与纯文本摘要共用遍历逻辑，避免深层嵌套内容耗尽 SSR 或浏览器调用栈。
+最终 HTML 最多保留 128 层容器，超出层级展开容器并继续净化其内容，避免浏览器布局因极深 DOM 崩溃。
 
 上线后还需检查页面 CSP：`/api/system/storage/browser-origins` 返回的确切存储来源应出现在实际 HTML 的 `connect-src` 中。来源由 Nitro 在运行时读取并刷新；若接口有值但页面缺失，核对部署版本、服务进程的 `NUXT_API_PROXY_TARGET` 和 `[storage-origins]` 启动日志。否则浏览器会拦截直传及字幕等跨域读取，即使 S3 签名与桶 CORS 本身正常。不要通过关闭 CSP、放开全部 HTTPS 来源或开放私有桶规避问题。
 
@@ -55,6 +62,8 @@ Playwright 默认先执行生产构建，再启动预览服务，因此 CI 无�
 需要真实后端的浏览器用例通过 `EUFRAME_E2E_LIVE_BACKEND` 显式开启；默认 CI 使用接口夹具。
 媒体管理与小说下载的完整流程由后端 `LiveBrowserSmokeIT` 启动一次性数据库及真实接口，
 通过 `-Deuframe.browser-spec=creator-media-export.spec.ts` 选择用例；包含真实 MOBI 下载时需配置 `EUFRAME_EBOOK_CONVERTER`。
+`security-boundaries.spec.ts` 在同一隔离后端上验证桌面/移动端 QQ 绑定拒绝与成功流程、票据重用，以及深层正文的 SSR 和 hydration。
+QQ 上游交接使用合成票据，此用例不调用真实 QQ 服务。
 `r2-publication.spec.ts` 只由后端的 `LiveBrowserSmokeIT` 在显式 R2 测试模式下开启：真实生产构建、浏览器分片直传及一次网络重试、草稿保存、发布、展示和删除均使用一次性数据库；真实 R2 对象由后端夹具按上传会话清理。该用例关闭 trace、截图和录像，避免将临时上传许可或会话写入浏览器报告。
 
 ## 目录与清理
