@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
+
+test.use({ locale: 'zh-CN' })
+test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires the disposable backend')
+
+test('author saves, edits and publishes a draft, manages replies, then deletes the topic', async ({ page, context }, info) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await loginLiveFixture(page)
+  const response = await context.request.get('/api/forum/boards')
+  expect(response.status()).toBe(200)
+  const boards = (await response.json()).data as Array<{ slug: string, name: string, postAccess: string }>
+  const board = boards.find(item => ['ALL', 'SIGNIN'].includes(item.postAccess))!
+  expect(board).toBeDefined()
+
+  await page.goto('/creator/new?type=FORUM')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await page.getByTestId('editor-board').getByRole('combobox').click()
+  await page.getByRole('option', { name: board.name, exact: true }).click()
+  const title = `论坛创作验收 ${info.project.name}`
+  await page.getByTestId('editor-title').fill(title)
+  await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('初始草稿正文。')
+  const creating = page.waitForResponse(reply => reply.url().endsWith('/api/forum/topics') && reply.request().method() === 'POST')
+  await page.getByTestId('editor-save-draft').click()
+  const created = await creating
+  expect(created.status(), await created.text()).toBe(200)
+  const topicId = String((await created.json()).data.id)
+  await expect(page).toHaveURL(/\/creator\/topics$/)
+  await page.getByTestId('creator-topics-tab-DRAFT').click()
+  const draft = page.getByTestId('creator-topic-row').filter({ hasText: title })
+  await expect(draft).toHaveCount(1)
+  await draft.getByTestId('creator-topic-edit').click()
+  await expect(page.getByTestId('editor-title')).toHaveValue(title)
+  await expect(page.getByTestId('editor-content')).toContainText('初始草稿正文。')
+  const publishedTitle = `${title} 已修改`
+  await page.getByTestId('editor-title').fill(publishedTitle)
+  await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('编辑后发布的正文。')
+  await page.getByTestId('editor-submit').click()
+  await expect(page).toHaveURL(new RegExp(`/community/topic/${topicId}$`))
+  await expect(page.getByTestId('forum-topic-heading').getByRole('heading', { level: 1 })).toHaveText(publishedTitle)
+  await expect(page.getByTestId('forum-rich-text')).toContainText('编辑后发布的正文。')
+
+  const comments = page.getByTestId('forum-comment-panel')
+  await comments.getByTestId('comment-input').fill('论坛完整流程验收回复。')
+  await comments.getByTestId('comment-submit').click()
+  const reply = comments.getByTestId('comment-item').filter({ hasText: '论坛完整流程验收回复。' })
+  await expect(reply).toHaveCount(1)
+  const liking = page.waitForResponse(result => result.request().method() === 'POST' && /\/replies\/\d+\/reaction$/.test(result.url()))
+  await reply.getByTestId('comment-like-button').click()
+  expect((await liking).status()).toBe(200)
+  await page.reload()
+  await expect(reply).toHaveCount(1)
+  await reply.getByTestId('comment-delete-button').click()
+  await page.getByTestId('forum-confirm-submit').click()
+  await expect(reply).toHaveCount(0)
+
+  await page.getByTestId('forum-topic-delete').click()
+  await page.getByTestId('forum-confirm-submit').click()
+  await expect(page).toHaveURL(/\/community$/)
+  expect((await context.request.get(`/api/forum/topics/${topicId}`)).status()).toBe(404)
+  await page.goto('/creator/topics')
+  await expect(page.getByTestId('creator-topics-loading')).toHaveCount(0)
+  await expect(page.getByTestId('creator-topic-row').filter({ hasText: publishedTitle })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

@@ -3,11 +3,13 @@
  * 创作者中心·我的帖子：全部状态（草稿/待审/已发布/被驳回/已隐藏）的列表与管理。
  * 编辑统一跳创作者发帖编辑器（?topic=id 进入编辑模式）；草稿可直接发布；删除为软删。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
 import ForumConfirmDialog from '../../components/forum/ForumConfirmDialog.vue'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
   deleteForumTopic,
@@ -24,61 +26,83 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const feedback = useFeedback()
+const { sessionKey, isAuthenticated } = useAuthSession()
 
 useSeo({ title: () => t('forum.manage.title'), robots: 'noindex,nofollow' })
 
 const STATUS_TABS: Array<ForumTopicStatus | ''> = ['', 'PUBLISHED', 'PENDING', 'DRAFT', 'REJECTED', 'HIDDEN']
 
 const activeStatus = ref<ForumTopicStatus | ''>('')
+const accountIdentity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value]))
+const listIdentity = computed(() => JSON.stringify([accountIdentity.value, activeStatus.value]))
+const listScope = useRequestScope(listIdentity)
+const mutationScope = useRequestScope(accountIdentity)
 const items = ref<ForumTopicSummary[]>([])
 const nextCursor = ref<string | null>(null)
 const hasMore = ref(false)
 const pending = ref(false)
 const loadingMore = ref(false)
 const error = ref(false)
+const moreError = ref(false)
 /** 单条操作（发布/删除）请求中的帖子 id */
 const busyIds = ref<string[]>([])
 const confirmDeleteId = ref<string | null>(null)
 const confirmBusy = ref(false)
 
 async function load() {
-  pending.value = true
+  const request = listScope.begin(true)
+  items.value = []
+  nextCursor.value = null
+  hasMore.value = false
+  loadingMore.value = false
+  moreError.value = false
+  pending.value = false
   error.value = false
+  if (!isAuthenticated.value) { request.finish(); return }
+  pending.value = true
   try {
     const page = await fetchMyForumTopics(
       { status: activeStatus.value || undefined },
-      { apiBase }
+      { apiBase, signal: request.signal }
     )
+    if (!request.current()) return
     items.value = page.items
     nextCursor.value = page.nextCursor
     hasMore.value = page.hasMore
   } catch {
-    error.value = true
+    if (request.current()) error.value = true
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
 async function loadMore() {
-  if (!hasMore.value || !nextCursor.value || loadingMore.value) return
+  if (!isAuthenticated.value || pending.value || !hasMore.value || !nextCursor.value || loadingMore.value) return
+  const request = listScope.begin()
   loadingMore.value = true
+  moreError.value = false
   try {
     const page = await fetchMyForumTopics(
       { status: activeStatus.value || undefined, cursor: nextCursor.value },
-      { apiBase }
+      { apiBase, signal: request.signal }
     )
-    items.value = [...items.value, ...page.items]
+    if (!request.current()) return
+    const existing = new Set(items.value.map(item => item.id))
+    items.value = [...items.value, ...page.items.filter(item => !existing.has(item.id))]
     nextCursor.value = page.nextCursor
     hasMore.value = page.hasMore
+  } catch {
+    if (request.current()) moreError.value = true
   } finally {
-    loadingMore.value = false
+    if (request.current()) loadingMore.value = false
+    request.finish()
   }
 }
 
 function switchStatus(status: ForumTopicStatus | '') {
   if (activeStatus.value === status) return
   activeStatus.value = status
-  void load()
 }
 
 function statusClass(status: ForumTopicStatus): string {
@@ -86,14 +110,6 @@ function statusClass(status: ForumTopicStatus): string {
   if (status === 'REJECTED') return 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
   if (status === 'PENDING') return 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
   return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-}
-
-function withBusy(id: string, run: () => Promise<void>) {
-  if (busyIds.value.includes(id)) return
-  busyIds.value = [...busyIds.value, id]
-  void run().finally(() => {
-    busyIds.value = busyIds.value.filter(item => item !== id)
-  })
 }
 
 function openTopic(topic: ForumTopicSummary) {
@@ -108,36 +124,56 @@ function editTopic(topic: ForumTopicSummary) {
   void navigateTo(`/creator/new?type=FORUM&topic=${topic.id}`)
 }
 
-function publishTopic(topic: ForumTopicSummary) {
-  withBusy(topic.id, async () => {
-    try {
-      const detail = await publishForumTopic(topic.id, { apiBase })
-      feedback.success({
-        title: detail.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.manage.publishSuccess')
-      })
-      await load()
-    } catch { /* 全局 toast 兜底 */ }
-  })
+async function publishTopic(topic: ForumTopicSummary) {
+  if (!isAuthenticated.value || busyIds.value.includes(topic.id)) return
+  const request = mutationScope.begin()
+  busyIds.value = [...busyIds.value, topic.id]
+  try {
+    const detail = await publishForumTopic(topic.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    feedback.success({
+      title: detail.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.manage.publishSuccess')
+    })
+    await load()
+  } catch {
+    // API failures are displayed by the shared feedback handler.
+  } finally {
+    if (request.current()) busyIds.value = busyIds.value.filter(id => id !== topic.id)
+    request.finish()
+  }
 }
 
 async function confirmDelete() {
   const id = confirmDeleteId.value
-  if (!id || confirmBusy.value) return
+  if (!isAuthenticated.value || !id || confirmBusy.value || busyIds.value.includes(id)) return
+  const request = mutationScope.begin()
   confirmBusy.value = true
+  busyIds.value = [...busyIds.value, id]
   try {
-    await deleteForumTopic(id, { apiBase })
+    await deleteForumTopic(id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success({ title: t('forum.manage.deleteSuccess') })
-    items.value = items.value.filter(item => item.id !== id)
     confirmDeleteId.value = null
+    await load()
   } catch {
-    // 全局 toast 兜底
+    // API failures are displayed by the shared feedback handler.
   } finally {
-    confirmBusy.value = false
+    if (request.current()) {
+      confirmBusy.value = false
+      busyIds.value = busyIds.value.filter(item => item !== id)
+    }
+    request.finish()
   }
 }
 
 const empty = computed(() => !pending.value && !error.value && items.value.length === 0)
 
+watch(accountIdentity, () => {
+  busyIds.value = []
+  confirmDeleteId.value = null
+  confirmBusy.value = false
+}, { flush: 'sync' })
+watch(listIdentity, () => { void load() }, { flush: 'sync' })
 onMounted(() => { void load() })
 </script>
 
@@ -254,7 +290,10 @@ onMounted(() => { void load() })
         </div>
       </article>
 
-      <div v-if="hasMore" class="flex justify-center py-3">
+      <div v-if="hasMore" class="flex flex-col items-center gap-2 py-3">
+        <p v-if="moreError" data-testid="creator-topics-more-error" role="alert" class="text-sm text-rose-600 dark:text-rose-300">
+          {{ t('forum.loadFailed') }}
+        </p>
         <button
           type="button"
           data-testid="creator-topics-load-more"
