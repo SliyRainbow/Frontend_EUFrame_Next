@@ -11,7 +11,7 @@
  * 「详情」里是这家店的钱与处置记录。打开的店铺写在地址栏（`?id=`）：提现打款台的店铺名就是这样链过来的，
  * 刷新、转发链接都还在。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -23,6 +23,8 @@ import AdminMerchantDetailDialog from '../../../components/admin/commerce/AdminM
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   changeMerchantTier,
@@ -99,6 +101,16 @@ const tierReason = ref('')
 /** 正在看详情的店铺；null 即关闭。从列表打开时带上那一行，详情就不必再取一遍店铺。 */
 const viewingId = ref<string | null>(idFromQuery())
 const viewing = ref<AdminMerchant | null>(null)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, filter.value]))
+const tierReads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
+  pending.value = false; busy.value = false; tiers.value = []; tiersFailed.value = false
+  acting.value = null; tiering.value = null; viewing.value = null; viewingId.value = null
+  reason.value = ''; tierReason.value = ''; tierCode.value = ''; closeAcknowledged.value = false
+}, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
   key,
@@ -131,44 +143,52 @@ function handleError(error: unknown) {
   feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
-function fetchPage(pageNumber: number) {
+function fetchPage(pageNumber: number, signal: AbortSignal) {
   return fetchAdminMerchants({
     status: filter.value === 'ALL' ? null : filter.value,
     page: pageNumber,
     size: PAGE_SIZE
-  }, { apiBase })
+  }, { apiBase, signal })
 }
 
 async function load(nextPage = page.value) {
+  const request = reads.begin(true)
   pending.value = true
   try {
     let target = nextPage
-    let result = await fetchPage(target)
+    let result = await fetchPage(target, request.signal)
+    if (!request.current()) return
     // 处置后店铺可能离开了当前筛选，最后一页空了：退回新的最后一页
     if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
       target = result.totalPages
-      result = await fetchPage(target)
+      result = await fetchPage(target, request.signal)
     }
+    if (!request.current()) return
     rows.value = result.content
     page.value = target
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
 /** 分级是运营级小数据，进页取一次：列表里翻译分级代码、调整分级的选项都靠它。 */
 async function loadTiers() {
+  const request = tierReads.begin(true)
   try {
-    tiers.value = await fetchMerchantTiers({ apiBase })
+    const result = await fetchMerchantTiers({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    tiers.value = result
     tiersFailed.value = false
   } catch (error) {
+    if (!request.current()) return
     tiersFailed.value = true
     handleError(error)
-  }
+  } finally { request.finish() }
 }
 
 function switchFilter(next: string) {
@@ -217,20 +237,23 @@ function openAction(merchant: AdminMerchant, action: StatusAction) {
 async function confirmAction() {
   const target = acting.value
   if (!target || !actionValid.value || busy.value) return
+  const request = writes.begin()
   const { merchant, action } = target
   const text = reason.value.trim()
   busy.value = true
   try {
-    if (action === 'SUSPEND') await suspendMerchant(merchant.id, text, { apiBase })
-    else if (action === 'CLOSE') await closeMerchant(merchant.id, text, { apiBase })
-    else await reactivateMerchant(merchant.id, text || null, { apiBase })
+    if (action === 'SUSPEND') await suspendMerchant(merchant.id, text, { apiBase, signal: request.signal })
+    else if (action === 'CLOSE') await closeMerchant(merchant.id, text, { apiBase, signal: request.signal })
+    else await reactivateMerchant(merchant.id, text || null, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.actions.${action}.done`, { name: merchant.displayName }))
-    acting.value = null
+    if (acting.value === target) acting.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
@@ -244,16 +267,19 @@ function openTier(merchant: AdminMerchant) {
 async function confirmTier() {
   const target = tiering.value
   if (!target || !tierValid.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const updated = await changeMerchantTier(target.id, { tierCode: tierCode.value, reason: tierReason.value.trim() || null }, { apiBase })
+    const updated = await changeMerchantTier(target.id, { tierCode: tierCode.value, reason: tierReason.value.trim() || null }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.tier.done`, { name: target.displayName, tier: tierLabel(updated) }))
-    tiering.value = null
+    if (tiering.value === target) tiering.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 

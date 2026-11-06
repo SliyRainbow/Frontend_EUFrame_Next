@@ -14,12 +14,14 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import WalletPaymentPicker from '../system-shop/WalletPaymentPicker.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useWalletPayment } from '../../composables/system-shop/useWalletPayment'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { isStalePassOfferError, purchasePass } from '../../features/content-pass/api/content-pass'
 import type { MyPass, PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/content-pass'
 import { ratingHint, ratingLabel } from '../../features/content-pass/presentation/content-pass'
 import { isInsufficientFundsError } from '../../features/system-shop/api/wallet-errors'
 import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
-import type { ApiError } from '../../services/http'
+import { ApiError } from '../../services/http'
 
 const props = defineProps<{
   /** 要买的那一档；null 即关闭。 */
@@ -39,6 +41,8 @@ const { t, locale } = useI18n()
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const payment = useWalletPayment(() => props.offer)
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.offer?.id]))
 
 const busy = ref(false)
 const ageAttested = ref(false)
@@ -46,14 +50,22 @@ const acceptShorter = ref(false)
 const receipt = ref<PassPurchaseReceipt | null>(null)
 let idempotencyKey = ''
 
-watch(() => props.offer?.id ?? null, (offerId) => {
-  if (!offerId) return
-  idempotencyKey = crypto.randomUUID()
+watch(() => props.offer, (offer) => {
+  requests.invalidate()
+  busy.value = false
   receipt.value = null
   ageAttested.value = false
   acceptShorter.value = false
+  if (!offer) return
+  idempotencyKey = crypto.randomUUID()
   payment.reset()
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
+watch(sessionKey, () => {
+  busy.value = false
+  receipt.value = null
+  ageAttested.value = acceptShorter.value = false
+  emit('close')
+}, { flush: 'sync' })
 
 const title = computed(() => {
   if (receipt.value) return t('contentPass.purchase.successTitle')
@@ -100,20 +112,28 @@ async function buy() {
   const method = payment.method.value
   const price = payment.confirmedPrice()
   if (!offer || !method || price === null || !canBuy.value) return
+  const request = requests.begin()
+  if (!request.current()) return
   busy.value = true
   try {
-    receipt.value = await purchasePass({
+    const result = await purchasePass({
       planId: offer.id,
       paymentMethod: method,
       confirmedPrice: price,
       acceptShorterPass: acceptShorter.value,
       ageAttested: ageAttested.value,
       idempotencyKey
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    receipt.value = result
     feedback.success(t('contentPass.purchase.done', { name: offer.name }))
     emit('purchased', receipt.value)
     payment.settled()
   } catch (error) {
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     if (isStalePassOfferError(error)) {
       (error as ApiError).silent = true
       feedback.warning(t('contentPass.purchase.stale'))
@@ -125,7 +145,8 @@ async function buy() {
       payment.ranShort()
     }
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 </script>

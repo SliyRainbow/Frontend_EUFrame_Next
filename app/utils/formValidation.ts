@@ -65,18 +65,22 @@ export function validateLogin(v: LoginFormValues, t: Translator): string | null 
 }
 
 export interface RegisterFormValues {
-  nickname: string
+  username: string
+  nickname?: string
   email: string
   password: string
   confirmPassword: string
 }
 
 export function validateRegister(v: RegisterFormValues, t: Translator): string | null {
-  if (!v.nickname.trim() || !v.email.trim() || !v.password.trim()) {
+  if (!v.username.trim() || !v.email.trim() || !v.password.trim()) {
     return t('auth.errors.registerRequired')
   }
-  const nicknameErr = validateNickname(v.nickname, t)
-  if (nicknameErr) return nicknameErr
+  if (!/^[A-Za-z0-9_-]{3,30}$/.test(v.username.trim())) return t('auth.errors.usernameFormat')
+  if (v.nickname?.trim()) {
+    const nicknameErr = validateNickname(v.nickname.trim(), t)
+    if (nicknameErr) return nicknameErr
+  }
   const emailErr = validateEmail(v.email, t)
   if (emailErr) return emailErr
   const passwordErr = validatePassword(v.password, t)

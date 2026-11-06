@@ -22,6 +22,7 @@ export interface MessageCenterClientRuntime {
   readyPromise: Promise<void> | null
   readyUserId: string | null
   conversationLoadToken: number
+  historyLoadToken: number
   accountEpoch: number
   tempIdCounter: number
   fetcher?: MessageFetcher
@@ -45,6 +46,7 @@ function createRuntime(): MessageCenterClientRuntime {
   readyPromise: null,
   readyUserId: null,
   conversationLoadToken: 0,
+  historyLoadToken: 0,
   accountEpoch: 0,
   tempIdCounter: -1,
   fetcher: undefined,

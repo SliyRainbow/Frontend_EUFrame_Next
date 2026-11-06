@@ -6,13 +6,15 @@
  * 按钮该不该亮只看 model 的判定函数（buyerCanWithdraw / buyerCanEscalate / buyerCanShipReturn），
  * 后端仍是最终裁判：动作被 409 拒掉说明页面过时了，重拉一次，按钮跟着变。
  */
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import {
@@ -53,7 +55,11 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.afterSales.detailTitle'), robots: 'noindex,nofollow' })
 
-const afterSaleId = routeParamId(route.params.id)
+const afterSaleId = computed(() => routeParamId(route.params.id))
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, afterSaleId.value]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
 const detail = ref<AfterSaleDetail | null>(null)
 const pending = ref(false)
 const loadFailed = ref(false)
@@ -62,27 +68,22 @@ const busy = ref(false)
 /** 要二次确认的动作。 */
 const confirming = ref<'withdraw' | 'escalate' | null>(null)
 const shipForm = ref({ carrier: '', trackingNo: '' })
-let loadController: AbortController | null = null
-
-onScopeDispose(() => { loadController?.abort() })
-
 async function load() {
-  loadController?.abort()
-  const controller = new AbortController()
-  loadController = controller
+  const request = reads.begin(true)
   pending.value = true
   loadFailed.value = false
   try {
-    const result = await fetchMyAfterSale(afterSaleId, { apiBase, signal: controller.signal })
-    if (controller.signal.aborted) return
+    const result = await fetchMyAfterSale(afterSaleId.value, { apiBase, signal: request.signal })
+    if (!request.current()) return
     detail.value = result
   } catch (error) {
     // 页面自己画了重试块，不再弹全局提示
     if (error instanceof ApiError) error.silent = true
-    if (controller.signal.aborted) return
+    if (!request.current()) return
     loadFailed.value = true
   } finally {
-    if (loadController === controller) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -92,31 +93,34 @@ const afterSale = computed(() => detail.value?.afterSale ?? null)
  * 做一步，然后整单重拉：状态、期限、时间线、退款记录都以服务端为准。
  * 失败时后端的说法由全局错误钩子提示；409 说明页面过时了，同样重拉。
  */
-async function act(action: () => Promise<unknown>, doneKey: string, onDone?: () => void) {
-  if (busy.value) return
+async function act(action: (signal: AbortSignal) => Promise<unknown>, doneKey: string, onDone?: () => void) {
+  if (busy.value || !detail.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return
     feedback.success(t(doneKey))
     confirming.value = null
     onDone?.()
     await load()
   } catch (error) {
-    if (isAfterSaleConflict(error)) {
+    if (request.current() && isAfterSaleConflict(error)) {
       confirming.value = null
       void load()
     }
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 function confirmWithdraw() {
-  void act(() => withdrawAfterSale(afterSaleId, { apiBase }), 'pages.afterSales.withdraw.done')
+  void act(signal => withdrawAfterSale(afterSaleId.value, { apiBase, signal }), 'pages.afterSales.withdraw.done')
 }
 
 function confirmEscalate() {
-  void act(() => escalateAfterSale(afterSaleId, { apiBase }), 'pages.afterSales.escalate.done')
+  void act(signal => escalateAfterSale(afterSaleId.value, { apiBase, signal }), 'pages.afterSales.escalate.done')
 }
 
 const shipFormReady = computed(() =>
@@ -125,7 +129,7 @@ const shipFormReady = computed(() =>
 function submitShipReturn() {
   if (!shipFormReady.value) return
   const input = { carrier: shipForm.value.carrier.trim(), trackingNo: shipForm.value.trackingNo.trim() }
-  void act(() => shipAfterSaleReturn(afterSaleId, input, { apiBase }), 'pages.afterSales.shipReturn.done',
+  void act(signal => shipAfterSaleReturn(afterSaleId.value, input, { apiBase, signal }), 'pages.afterSales.shipReturn.done',
     () => { shipForm.value = { carrier: '', trackingNo: '' } })
 }
 
@@ -139,12 +143,13 @@ async function copyReturnAddress() {
   const sale = afterSale.value
   if (!sale?.returnReceiverAddress) return
   const text = [sale.returnReceiverName, sale.returnReceiverPhone, sale.returnReceiverAddress].filter(Boolean).join(' ')
+  const request = writes.begin()
   try {
     await navigator.clipboard.writeText(text)
-    feedback.success(t('pages.afterSales.returnAddress.copied'))
+    if (request.current()) feedback.success(t('pages.afterSales.returnAddress.copied'))
   } catch {
-    feedback.error(t('pages.afterSales.returnAddress.copyFailed'))
-  }
+    if (request.current()) feedback.error(t('pages.afterSales.returnAddress.copyFailed'))
+  } finally { request.finish() }
 }
 
 /** 每个状态一个图标。写成 Record<AfterSaleStatus, …>：将来加状态漏了这里编译就会红。 */
@@ -192,6 +197,13 @@ const shownNotes = computed(() => {
   return [sale.resolutionNote, tracking]
 })
 
+watch(identity, () => {
+  detail.value = null
+  pending.value = loadFailed.value = busy.value = false
+  confirming.value = null
+  shipForm.value = { carrier: '', trackingNo: '' }
+}, { flush: 'sync' })
+watch(identity, () => { if (isAuthenticated.value) void load() })
 onMounted(() => { void load() })
 </script>
 

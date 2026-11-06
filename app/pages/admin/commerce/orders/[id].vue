@@ -8,7 +8,7 @@
  * 左栏是这张单本身（买了什么、经过了哪些状态），右栏是围绕它的钱与人：收货、现金收款、售后、退款。
  * 只读；裁定与核对各有各的台，这里只给入口。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../../components/content/common/PageHeader.vue'
 import AdminCommerceStatus from '../../../../components/admin/commerce/AdminCommerceStatus.vue'
@@ -19,6 +19,8 @@ import OrderAmountSummary from '../../../../components/commerce/OrderAmountSumma
 import TrackingLink from '../../../../components/commerce/TrackingLink.vue'
 import { useFeedback } from '../../../../composables/ui/useFeedback'
 import { useSeo } from '../../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../../services/http'
 import { fetchAdminOrder } from '../../../../features/commerce/api/order-admin'
 import type { AfterSale, Refund } from '../../../../features/commerce/model/after-sale'
@@ -49,20 +51,32 @@ const orderId = computed(() => routeParamId(route.params.id as string | string[]
 const detail = ref<AdminOrderDetail | null>(null)
 /** 编号合法就从「加载中」起步：挂载前的第一帧不该闪一下「找不到这张订单」。 */
 const pending = ref(isValidId(orderId.value))
+const failed = ref(false)
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, orderId.value]))
+const reads = useRequestScope(identity)
+watch(identity, () => { detail.value = null; pending.value = false; failed.value = false }, { flush: 'sync' })
+watch(orderId, () => { void load() })
 
 const order = computed<Order | null>(() => detail.value?.order ?? null)
 const quantity = computed(() => order.value?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0)
 
 async function load() {
   if (!isValidId(orderId.value)) return
+  const request = reads.begin(true)
   pending.value = true
+  failed.value = false
   try {
-    detail.value = await fetchAdminOrder(orderId.value, { apiBase })
+    const result = await fetchAdminOrder(orderId.value, { apiBase, signal: request.signal })
+    if (request.current()) detail.value = result
   } catch (error) {
+    if (!request.current()) return
+    failed.value = true
     if (error instanceof ApiError) error.silent = true
     feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -135,6 +149,11 @@ onMounted(() => { void load() })
       class="grid min-h-48 place-items-center rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]"
     >
       <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
+    </div>
+
+    <div v-else-if="failed" role="alert" class="flex items-center justify-center gap-3 p-12 text-sm">
+      {{ t('admin.common.operationFailed') }}
+      <md-text-button data-testid="admin-order-detail-retry" @click="load">{{ t('common.retry') }}</md-text-button>
     </div>
 
     <div

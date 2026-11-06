@@ -64,7 +64,7 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
       <UIcon v-else name="i-lucide-image-off" class="size-7 text-[var(--md-sys-color-on-surface-variant)]" />
       <span v-if="used" class="library-option__used">{{ t('creator.mediaAsset.library.used') }}</span>
     </span>
-    <MediaAssetPreview v-else :asset="asset" compact defer />
+    <MediaAssetPreview v-else :asset="asset" compact defer :interactive="false" />
 
     <span v-if="isImage" class="library-option__caption">
       <span class="truncate" :title="asset.originalFilename">{{ asset.originalFilename }}</span>

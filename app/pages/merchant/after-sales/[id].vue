@@ -10,7 +10,7 @@
  * 工作台的 canFulfilOrders：被暂停的店照样要答复售后，关闭的店只能看。同意退货退款时店铺还没设
  * 退货地址，后端回 409 return_address_missing——就地说明并给去店铺设置的链接。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
@@ -21,6 +21,8 @@ import { useMerchantAfterSaleSummary } from '../../../composables/commerce/useMe
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { isAfterSaleConflict } from '../../../features/commerce/api/after-sale'
 import {
@@ -59,9 +61,14 @@ const apiBase = config.public.apiBase as string | undefined
 const merchant = useMerchantWorkspace()
 const summary = useMerchantAfterSaleSummary()
 
-const afterSaleId = routeParamId(route.params.id)
+const afterSaleId = computed(() => routeParamId(route.params.id))
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, afterSaleId.value]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
 const detail = ref<AfterSaleDetail | null>(null)
 const loaded = ref(false)
+const failed = ref(false)
 const busy = ref(false)
 const dialog = ref<'approve' | 'reject' | 'receive' | null>(null)
 const rejectNote = ref('')
@@ -70,32 +77,36 @@ const addressMissing = ref(false)
 
 const afterSale = computed(() => detail.value?.afterSale ?? null)
 
-/**
- * 载入售后。失败时停在骨架屏——与商户订单详情统一的失败表现（不画错误块，异常由全局钩子弹 toast）；
- * 必须自己 catch：`void load()` 抛出去就是一个没人接的 rejection。
- */
+/** Load a current-account snapshot; failed reads retain an explicit retry action. */
 async function load() {
+  const request = reads.begin(true)
+  failed.value = false
   try {
-    detail.value = await fetchMerchantAfterSale(afterSaleId, { apiBase })
+    const result = await fetchMerchantAfterSale(afterSaleId.value, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    detail.value = result
     loaded.value = true
   } catch {
-    loaded.value = false
-  }
+    if (request.current()) failed.value = true
+  } finally { request.finish() }
 }
 
 /** 做一步，然后整单重拉（状态、期限、时间线、退款记录都以服务端为准），侧栏的待办角标跟着刷新。 */
-async function act(action: () => Promise<unknown>, doneKey: string, onDone?: () => void) {
-  if (busy.value) return
+async function act(action: (signal: AbortSignal) => Promise<unknown>, doneKey: string, onDone?: () => void) {
+  if (busy.value || !detail.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return
     feedback.success(t(doneKey))
     dialog.value = null
     addressMissing.value = false
     onDone?.()
     await load()
-    void summary.refresh()
+    if (request.current()) void summary.refresh()
   } catch (error) {
+    if (!request.current()) return
     if (isReturnAddressMissingError(error)) {
       // 就地说明并给链接，不再弹一条后端原话的 toast
       if (error instanceof ApiError) error.silent = true
@@ -108,12 +119,13 @@ async function act(action: () => Promise<unknown>, doneKey: string, onDone?: () 
       void summary.refresh()
     }
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 function confirmApprove() {
-  void act(() => approveAfterSale(afterSaleId, { apiBase }), 'merchant.afterSales.approve.done')
+  void act(signal => approveAfterSale(afterSaleId.value, { apiBase, signal }), 'merchant.afterSales.approve.done')
 }
 
 const rejectReady = computed(() => {
@@ -124,12 +136,12 @@ const rejectReady = computed(() => {
 function confirmReject() {
   if (!rejectReady.value) return
   const note = rejectNote.value.trim()
-  void act(() => rejectAfterSale(afterSaleId, note, { apiBase }), 'merchant.afterSales.reject.done',
+  void act(signal => rejectAfterSale(afterSaleId.value, note, { apiBase, signal }), 'merchant.afterSales.reject.done',
     () => { rejectNote.value = '' })
 }
 
 function confirmReceive() {
-  void act(() => receiveAfterSaleReturn(afterSaleId, { apiBase }), 'merchant.afterSales.receive.done')
+  void act(signal => receiveAfterSaleReturn(afterSaleId.value, { apiBase, signal }), 'merchant.afterSales.receive.done')
 }
 
 /** Material Web 的输入事件取值；与站内其它表单页一致。 */
@@ -166,6 +178,13 @@ const shownNotes = computed(() => {
   return [sale.resolutionNote, tracking]
 })
 
+watch(identity, () => {
+  detail.value = null
+  loaded.value = failed.value = busy.value = addressMissing.value = false
+  dialog.value = null
+  rejectNote.value = ''
+}, { flush: 'sync' })
+watch(identity, () => { if (isAuthenticated.value) void load() })
 onMounted(() => { void load() })
 
 useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nofollow' })
@@ -173,7 +192,11 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
 <template>
   <section data-testid="merchant-after-sale-detail-page" class="space-y-5">
-    <div v-if="!loaded || !detail || !afterSale" data-testid="merchant-after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
+    <div v-if="failed" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="merchant-after-sale-detail-retry" @click="load">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!loaded || !detail || !afterSale" data-testid="merchant-after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-48 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>

@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { DANMAKU_MAX_LENGTH, escapeDanmakuForRender, sanitizeDanmaku } from '../../utils/sanitizeDanmaku'
+import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../utils/sanitizeDanmaku'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
@@ -247,7 +247,8 @@ export function useVideoPlayerPanel(
               if (text) {
                 const color = typeof danmu?.color === 'string' && danmu.color ? danmu.color : '#FFFFFF'
                 const mode = clampDanmakuMode(typeof danmu?.mode === 'number' ? danmu.mode : 0)
-                danmu.text = escapeDanmakuForRender(text)
+                // artplayer-plugin-danmuku 5 renders textContent; escaping here displays entities.
+                danmu.text = text
                 emit('danmaku-send', { text, color, mode })
               }
               return true
@@ -435,8 +436,7 @@ export function useVideoPlayerPanel(
       plugin.emit({
         text,
         color,
-        mode,
-        time: typeof instance?.currentTime === 'number' ? instance.currentTime : undefined
+        mode
       })
     } catch (err) {
       if (typeof console !== 'undefined') {
@@ -456,7 +456,7 @@ export function useVideoPlayerPanel(
     if (!text) return
     const color = danmakuColor.value
     const mode = danmakuMode.value
-    injectLocalDanmaku(escapeDanmakuForRender(text), color, mode)
+    injectLocalDanmaku(text, color, mode)
     emit('danmaku-send', { text, color, mode })
     draft.value = ''
     stylePanelOpen.value = false
@@ -477,9 +477,10 @@ export function useVideoPlayerPanel(
         text,
         color: payload.color || '#FFFFFF',
         mode: typeof payload.mode === 'number' ? clampDanmakuMode(payload.mode) : 0,
-        time: typeof payload.time === 'number' && Number.isFinite(payload.time)
-          ? payload.time
-          : (typeof instance?.currentTime === 'number' ? instance.currentTime : undefined)
+        // The plugin only schedules a 100 ms window around the viewer's playback clock.
+        // Keep future timeline points, but schedule late live events on the next frame window.
+        time: Math.max((instance?.currentTime ?? 0) + 0.5,
+          typeof payload.time === 'number' && Number.isFinite(payload.time) ? payload.time : 0)
       })
     } catch (err) {
       if (typeof console !== 'undefined') {

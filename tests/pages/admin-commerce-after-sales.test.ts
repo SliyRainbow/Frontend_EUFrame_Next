@@ -9,6 +9,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import AfterSalesPage from '../../app/pages/admin/commerce/after-sales.vue'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale, AfterSaleDetail, Refund } from '../../app/features/commerce/model/after-sale'
 
 const api = vi.hoisted(() => ({
@@ -109,6 +110,37 @@ async function openFromAddressBar(detail: AfterSaleDetail) {
   await flushPromises()
   return wrapper
 }
+
+it('can retry a failed detail request from the open dialog', async () => {
+  setMockRoute({ path: '/admin/commerce/after-sales', query: { id: '501' } })
+  api.fetchAdminAfterSales.mockResolvedValue(pageOf([]))
+  api.fetchAdminAfterSale.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(detailOf(afterSale()))
+  const wrapper = mount(AfterSalesPage, { global })
+  await flushPromises()
+  await wrapper.get('[data-testid="admin-after-sale-load-retry"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
+  wrapper.unmount()
+})
+
+it('does not finish an old platform decision in a new session', async () => {
+  api.fetchAdminAfterSales.mockResolvedValue(pageOf([]))
+  const wrapper = await openFromAddressBar(detailOf(afterSale()))
+  let finish!: (value: AfterSale) => void
+  api.upholdAfterSale.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  await wrapper.get('[data-testid="admin-after-sale-uphold"]').trigger('click')
+  await wrapper.get('[data-testid="admin-after-sale-confirm"]').trigger('click')
+  useAuthSession().invalidateSession()
+  await flushPromises()
+  const loads = api.fetchAdminAfterSale.mock.calls.length
+  feedback.success.mockClear()
+  finish(afterSale({ status: 'REFUNDED' }))
+  await flushPromises()
+  expect(feedback.success).not.toHaveBeenCalled()
+  expect(api.fetchAdminAfterSale).toHaveBeenCalledTimes(loads)
+  expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(false)
+  wrapper.unmount()
+})
 
 describe('AdminCommerceAfterSalesPage', () => {
   beforeEach(() => {

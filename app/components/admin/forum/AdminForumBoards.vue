@@ -3,13 +3,14 @@
  * 论坛管理·版块：列表 + 新建/编辑表单（slug 创建后锁定；版块只停用不物理删）。
  * 分类与阅读/发帖门槛（老站 plate_cat / allow_view / add_limit）都在同一张表单里改。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   createAdminForumBoard,
@@ -28,7 +29,9 @@ const POST_ACCESS: readonly AdminForumPostAccess[] = ['ALL', 'SIGNIN', 'VIP', 'M
 
 const { t } = useI18n()
 const feedback = useFeedback()
-const { isAdministrator } = useAuthSession()
+const { isAdministrator, sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
 
 const rows = ref<AdminForumBoard[]>([])
 const categories = ref<AdminForumBoardCategory[]>([])
@@ -51,6 +54,12 @@ const form = reactive({
   viewAccess: 'PUBLIC' as AdminForumViewAccess,
   postAccess: 'SIGNIN' as AdminForumPostAccess
 })
+watch(sessionKey, () => {
+  rows.value = []; categories.value = []; pending.value = false; saving.value = false
+  editing.value = null; managingModerators.value = null
+  Object.assign(form, { slug: '', name: '', description: '', icon: '', sort: 0, status: 'ACTIVE',
+    categoryId: '', viewAccess: 'PUBLIC', postAccess: 'SIGNIN' })
+}, { flush: 'sync' })
 
 /** 提交前把表单里的空串分类映射成后端的 null。 */
 function toPayload() {
@@ -79,16 +88,21 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
     // 分类是版块表单的下拉数据源，两者一起取，避免打开弹层时才发第二个请求
-    const [boards, cats] = await Promise.all([fetchAdminForumBoards(), fetchAdminForumBoardCategories()])
+    const [boards, cats] = await Promise.all([
+      fetchAdminForumBoards({ signal: request.signal }), fetchAdminForumBoardCategories({ signal: request.signal })
+    ])
+    if (!request.current()) return
     rows.value = boards
     categories.value = cats
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -122,21 +136,26 @@ function openEdit(board: AdminForumBoard) {
 
 async function save() {
   if (saving.value || !editing.value) return
+  const request = writes.begin()
+  const target = editing.value
   saving.value = true
   try {
-    if (editing.value === 'create') {
-      await createAdminForumBoard({ ...toPayload(), slug: form.slug })
+    if (target === 'create') {
+      await createAdminForumBoard({ ...toPayload(), slug: form.slug }, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.forum.boards.createSuccess'))
     } else {
-      await updateAdminForumBoard(editing.value.id, toPayload())
+      await updateAdminForumBoard(target.id, toPayload(), { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.forum.boards.updateSuccess'))
     }
-    editing.value = null
+    if (editing.value === target) editing.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 

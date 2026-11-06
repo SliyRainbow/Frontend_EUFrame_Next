@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useRequestScope } from '../ui/useRequestScope'
 import { fetchStorefrontProduct } from '../../features/commerce/api/storefront'
 import type { ProductSku, StorefrontProduct } from '../../features/commerce/model/storefront'
 
@@ -8,35 +9,42 @@ export interface UseStorefrontProductOptions {
   loader?: (productId: string) => Promise<StorefrontProduct>
 }
 
-/**
- * 商品详情的页面状态。
- *
- * <p>失败时 {@link product} 保持 null，页面因此一直停在骨架屏——这是站内详情页统一的
- * 失败表现：不画独立的错误块，异常只通过 toast 告知（toast 由 `unwrap` 交给
- * 全局错误钩子弹出）。页面不需要也不该自己再判一次错误。</p>
- */
+/** 商品详情随目标切换清空；失败提供重试，旧响应不能覆盖当前商品。 */
 export function useStorefrontProduct(options: UseStorefrontProductOptions = {}) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
-  const load = options.loader ?? ((productId: string) => fetchStorefrontProduct(productId, { apiBase }))
+  const load = (productId: string, signal: AbortSignal) => options.loader
+    ? options.loader(productId) : fetchStorefrontProduct(productId, { apiBase, signal })
 
   const product = ref<StorefrontProduct | null>(null)
+  const productId = ref('')
+  const requests = useRequestScope(productId)
   const pending = ref(false)
+  const failed = ref(false)
   /** 当前选中的规格 id。多规格商品进来先选中第一条可买的。 */
   const selectedSkuId = ref<string | null>(null)
 
   const selectedSku = computed<ProductSku | null>(() =>
     product.value?.skus.find((sku) => sku.id === selectedSkuId.value) ?? null)
 
-  async function fetchProduct(productId: string) {
+  async function fetchProduct(id: string) {
+    productId.value = id
+    const request = requests.begin(true)
+    product.value = null
+    selectedSkuId.value = null
+    failed.value = false
     pending.value = true
     try {
-      const loaded = await load(productId)
+      const loaded = await load(id, request.signal)
+      if (!request.current()) return
       product.value = loaded
       // 默认选中第一条还有货的规格；全都没货时退回第一条，让页面仍有价格可显示
       selectedSkuId.value = (loaded.skus.find(inStock) ?? loaded.skus[0])?.id ?? null
+    } catch {
+      if (request.current()) failed.value = true
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
@@ -44,7 +52,7 @@ export function useStorefrontProduct(options: UseStorefrontProductOptions = {}) 
     selectedSkuId.value = skuId
   }
 
-  return { product, pending, selectedSku, selectedSkuId, fetchProduct, selectSku }
+  return { product, pending, failed, selectedSku, selectedSkuId, fetchProduct, selectSku }
 }
 
 /** null 库存表示不限量。 */

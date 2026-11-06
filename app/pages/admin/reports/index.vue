@@ -7,7 +7,7 @@
  * （论坛管理里能恢复），作者可以一并禁言。作品的下架、删除要选原因分类、看清修订稿，
  * 交给审核台，这里只给入口。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -18,6 +18,8 @@ import { MUTE_DURATION_OPTIONS, muteUser } from '../../../services/admin/sanctio
 import { deleteAdminForumReply, hideAdminForumTopic } from '../../../services/admin/forum'
 import { deleteModerationComment } from '../../../features/content/api/comment-moderation'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import {
@@ -54,6 +56,9 @@ const note = ref('')
 /** 顺手禁言：只在「受理」且作者可查且尚未被禁言时给出这个选项。 */
 const muteAuthor = ref(false)
 const muteDays = ref<number | null>(3)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, targetType.value]))
+const writes = useRequestScope(() => JSON.stringify([sessionKey.value, handling.value?.report.id, handling.value?.action]))
 const canMuteAuthor = computed(() => {
   const target = handling.value
   if (!target || target.action !== 'resolve') return false
@@ -68,6 +73,17 @@ const TARGET_ACTIONS: Partial<Record<ReportTargetType, TargetAction>> = {
   TOPIC: 'hideTopic'
 }
 const actOnTarget = ref(false)
+watch(sessionKey, () => {
+  rows.value = []
+  page.value = 1
+  totalPages.value = totalElements.value = 0
+  pending.value = false
+  handling.value = null
+  busyId.value = null
+  note.value = ''
+  actOnTarget.value = muteAuthor.value = false
+  muteDays.value = 3
+}, { flush: 'sync' })
 const targetAction = computed<TargetAction | null>(() => {
   const target = handling.value
   if (!target || target.action !== 'resolve' || target.report.targetMissing) return null
@@ -81,11 +97,11 @@ const reviewDeskLink = computed(() => {
 /** 处置了内容就必须写说明：内容作者会在通知里看到它 */
 const noteRequired = computed(() => actOnTarget.value && targetAction.value !== null)
 
-function runTargetAction(action: TargetAction, report: AdminReportItem, reason: string): Promise<unknown> {
+function runTargetAction(action: TargetAction, report: AdminReportItem, reason: string, signal: AbortSignal): Promise<unknown> {
   switch (action) {
-    case 'deleteComment': return deleteModerationComment(report.targetId, reason)
-    case 'deleteReply': return deleteAdminForumReply(report.targetId, reason)
-    case 'hideTopic': return hideAdminForumTopic(report.targetId, reason)
+    case 'deleteComment': return deleteModerationComment(report.targetId, reason, { signal })
+    case 'deleteReply': return deleteAdminForumReply(report.targetId, reason, { signal })
+    case 'hideTopic': return hideAdminForumTopic(report.targetId, reason, { signal })
   }
 }
 
@@ -100,6 +116,7 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load(nextPage = 1, silent = false) {
+  const request = reads.begin(true)
   if (!silent) pending.value = true
   try {
     const result = await fetchAdminReports({
@@ -107,15 +124,17 @@ async function load(nextPage = 1, silent = false) {
       targetType: targetType.value || undefined,
       page: nextPage,
       size: 20
-    })
+    }, { signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     page.value = result.number + 1
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    if (!silent) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -171,46 +190,56 @@ async function confirmHandle() {
   if (!target || busyId.value) return
   const trimmedNote = note.value.trim()
   if (noteRequired.value && !trimmedNote) return
+  const request = writes.begin()
+  const chosenAction = noteRequired.value ? targetAction.value : null
+  const chosenMute = muteAuthor.value && canMuteAuthor.value
+  const chosenDays = muteDays.value
   busyId.value = target.report.id
   try {
     // 先处置内容再结单：内容没处置掉（比如网络断了）时举报单还开着，可以再来一次；
     // 内容已经不在了（别的编辑先删了：404 / 409）也算处置完，照常结单。
-    if (noteRequired.value && targetAction.value) {
+    if (chosenAction) {
       try {
-        await runTargetAction(targetAction.value, target.report, trimmedNote)
+        await runTargetAction(chosenAction, target.report, trimmedNote, request.signal)
       } catch (error) {
         if (!(error instanceof ApiError && (error.code === 404 || error.code === 409))) throw error
       }
     }
+    if (!request.current()) return
     await handleAdminReport(target.report.id, {
       action: target.action,
       note: trimmedNote || undefined
-    })
+    }, { signal: request.signal })
+    if (!request.current()) return
     // 禁言在工单处置之后单独发：即使禁言失败（比如对方已被别人禁了），
     // 工单也已经处理完，不会因为附加动作失败而让管理员重复处置一遍。
-    if (muteAuthor.value && canMuteAuthor.value && target.report.targetAuthorId) {
+    if (chosenMute && target.report.targetAuthorId) {
       try {
         await muteUser(target.report.targetAuthorId, {
-          days: muteDays.value,
+          days: chosenDays,
           reason: trimmedNote || t('admin.reports.muteDefaultReason')
-        })
+        }, { signal: request.signal })
+        if (!request.current()) return
         feedback.success(t('admin.reports.muteSuccess'))
       } catch (error) {
+        if (!request.current()) return
         handleError(error)
       }
     }
     feedback.success(target.action === 'dismiss'
       ? t('admin.reports.dismissSuccess')
-      : noteRequired.value && targetAction.value
-        ? t(`admin.reports.targetActions.${targetAction.value}.success`)
+      : chosenAction
+        ? t(`admin.reports.targetActions.${chosenAction}.success`)
         : t('admin.reports.resolveSuccess'))
     handling.value = null
+    busyId.value = null
     // 侧栏角标与本页看同一份计数，处置完立刻掉一个
     await Promise.all([load(page.value, true), reportBadge.refresh()])
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 

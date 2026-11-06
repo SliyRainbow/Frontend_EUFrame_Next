@@ -10,6 +10,7 @@ export default {
   common: {
     menu: 'Open menu',
     retry: 'Retry',
+    loadFailed: 'Could not load the data. Please try again.',
     smilies: {
       picker: 'Smilies',
       preview: '[smiley]'
@@ -109,7 +110,8 @@ export default {
       socialDivider: 'Or continue with'
     },
     register: {
-      nicknamePlaceholder: 'Enter nickname',
+      usernamePlaceholder: 'Username (3–30 letters, numbers, _ or -)',
+      nicknamePlaceholder: 'Display name (optional)',
       emailPlaceholder: 'Enter email',
       passwordPlaceholder: 'Enter password',
       confirmPlaceholder: 'Confirm password',
@@ -143,6 +145,7 @@ export default {
       reset: 'Forgot password'
     },
     errors: {
+      usernameFormat: 'Use 3–30 letters, numbers, underscores or hyphens for your username',
       loginRequired: 'Enter account and password',
       registerRequired: 'Complete account details',
       passwordMismatch: 'Passwords do not match',

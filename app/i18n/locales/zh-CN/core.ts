@@ -11,6 +11,7 @@ export default {
   common: {
     menu: '更多操作',
     retry: '重试',
+    loadFailed: '加载失败，请重试',
     smilies: {
       picker: '表情',
       preview: '[表情]'
@@ -111,7 +112,8 @@ export default {
       socialDivider: '或通过以下方式'
     },
     register: {
-      nicknamePlaceholder: '请输入昵称',
+      usernamePlaceholder: '用户名（3–30 位字母、数字、_ 或 -）',
+      nicknamePlaceholder: '昵称（选填，支持中文）',
       emailPlaceholder: '请输入邮箱',
       passwordPlaceholder: '请输入密码',
       confirmPlaceholder: '请再次输入密码',
@@ -145,6 +147,7 @@ export default {
       reset: '忘记密码'
     },
     errors: {
+      usernameFormat: '用户名需为 3–30 位字母、数字、下划线或短横线',
       loginRequired: '请输入账号和密码',
       registerRequired: '请填写注册信息',
       passwordMismatch: '两次输入的密码不一致',

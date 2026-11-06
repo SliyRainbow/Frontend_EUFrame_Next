@@ -1,4 +1,5 @@
 import { unwrap, type ApiResult } from '../../../services/http'
+import { decodeTransportText } from '../../../utils/html-escape'
 import type { VideoDanmakuDTO } from '../model/video-detail'
 
 export interface ApiVideoEpisodeDanmaku {
@@ -43,7 +44,7 @@ export interface VideoEpisodeDanmakuFetchOptions {
 
 export function mapApiVideoEpisodeDanmaku(item: ApiVideoEpisodeDanmaku): VideoDanmakuDTO {
   return {
-    text: typeof item.text === 'string' ? item.text : '',
+    text: typeof item.text === 'string' ? decodeTransportText(item.text) : '',
     time: typeof item.time === 'number' && Number.isFinite(item.time) ? Math.max(0, item.time) : 0,
     color: /^#[0-9A-Fa-f]{6}$/.test(item.color) ? item.color.toUpperCase() : '#FFFFFF',
     mode: item.mode === 1 ? 1 : item.mode === 2 ? 2 : 0

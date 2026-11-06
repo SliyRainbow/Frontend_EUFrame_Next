@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useAsyncData, useRuntimeConfig } from '#imports'
+import { useRequestScope } from '../ui/useRequestScope'
 import { AUTO_LOAD_MAX_ITEMS } from '../content/content-feed-runtime'
 import {
   fetchStorefrontCategories,
@@ -55,8 +56,8 @@ export function useStorefront(
   const apiBase = config.public.apiBase as string | undefined
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
 
-  const load = options.loader
-    ?? ((params: StorefrontProductQuery) => fetchStorefrontProducts(params, { apiBase }))
+  const load = (params: StorefrontProductQuery, signal?: AbortSignal) => options.loader
+    ? options.loader(params) : fetchStorefrontProducts(params, { apiBase, signal })
   const loadCategories = options.categoryLoader ?? (() => fetchStorefrontCategories({ apiBase }))
 
   /** 当前条件的完整查询参数；首屏与续页只差页码。 */
@@ -80,12 +81,16 @@ export function useStorefront(
   const tail = ref<StorefrontTail | null>(null)
   const loadingMore = ref(false)
   const autoLoadCeiling = ref(AUTO_LOAD_MAX_ITEMS)
+  const identity = computed(() => JSON.stringify([categoryId.value, sort.value, keyword.value]))
+  const tailRequests = useRequestScope(identity)
 
   // 第一页快照被替换（换条件/刷新）时丢弃深翻缓存，并把自动翻页配额还原
-  watch(data, () => {
+  watch([data, identity], () => {
+    tailRequests.invalidate()
+    loadingMore.value = false
     tail.value = null
     autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
-  })
+  }, { flush: 'sync' })
   watch([categoryId, sort, keyword], () => { void execute({ dedupe: 'cancel' }) })
 
   const items = computed(() => [...(data.value?.content ?? []), ...(tail.value?.items ?? [])])
@@ -111,12 +116,13 @@ export function useStorefront(
   async function loadMore() {
     const base = data.value
     if (!base || !hasMore.value || loadingMore.value || pending.value) return
+    const request = tailRequests.begin()
     loadingMore.value = true
     try {
       const next = (tail.value?.page ?? 1) + 1
-      const result = await load(queryFor(next))
+      const result = await load(queryFor(next), request.signal)
       // 等待期间第一页快照已被替换（换了条件）则丢弃本次结果
-      if (data.value !== base) return
+      if (!request.current() || data.value !== base) return
       tail.value = {
         items: [...(tail.value?.items ?? []), ...result.content],
         page: next,
@@ -124,7 +130,8 @@ export function useStorefront(
         totalElements: result.totalElements
       }
     } finally {
-      loadingMore.value = false
+      if (request.current()) loadingMore.value = false
+      request.finish()
     }
   }
 

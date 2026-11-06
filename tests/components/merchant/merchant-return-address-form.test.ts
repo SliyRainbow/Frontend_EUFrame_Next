@@ -7,6 +7,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MerchantReturnAddressForm from '../../../app/components/merchant/MerchantReturnAddressForm.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchReturnAddress: vi.fn(), saveReturnAddress: vi.fn() }))
 vi.mock('../../../app/features/commerce/api/merchant-after-sale', async (importOriginal) => ({
@@ -93,5 +94,31 @@ describe('MerchantReturnAddressForm', () => {
     await wrapper.get('[data-testid="merchant-return-address-retry"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="merchant-return-address-city"]').attributes('value')).toBe('杭州市')
+  })
+
+  it('discards a private address read that completes after logout', async () => {
+    let finish!: (address: typeof ADDRESS) => void
+    api.fetchReturnAddress.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantReturnAddressForm)
+    useAuthSession().invalidateSession()
+    finish(ADDRESS)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-return-address-form"]').exists()).toBe(false)
+    expect(api.fetchReturnAddress.mock.calls[0]![0].signal.aborted).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not restore a saved address or report success after logout', async () => {
+    let finish!: (address: typeof ADDRESS) => void
+    api.saveReturnAddress.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantReturnAddressForm)
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-return-address-form"]').trigger('submit')
+    useAuthSession().invalidateSession()
+    finish(ADDRESS)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-return-address-form"]').exists()).toBe(false)
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })

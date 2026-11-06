@@ -137,6 +137,83 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
 }
 
 describe('useMessageCenter', () => {
+  it('loads conversation list and history independently when their responses overlap', async () => {
+    setSession('tok')
+    let finish!: (result: unknown) => void
+    const history = new Promise(resolve => { finish = resolve })
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/api/messages/history') return history
+      if (url === '/api/messages/conversations') return { code: 200, data: [makeConversation({ otherUserId: '7' })] }
+      return { code: 200, data: { updated: 0 } }
+    }) as unknown as MessageFetcher
+    const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    const opening = center.openConversation('7')
+    await center.loadConversations()
+    finish({ code: 200, data: { list: [makeMessage({ id: '9007199254740993' })], hasMore: false } })
+    await opening
+    expect(center.activeMessages.value.map(message => message.id)).toEqual(['9007199254740993'])
+    expect(center.activePending.value).toBe(false)
+    expect(center.pending.value).toBe(false)
+  })
+
+  it('can retry a failed history request for the same conversation', async () => {
+    setSession('tok')
+    const fetcher = vi.fn().mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ code: 200, data: { list: [makeMessage()], hasMore: false } })
+      .mockResolvedValue({ code: 200, data: { updated: 0 } })
+    const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    await center.openConversation('7')
+    expect(center.activeError.value).toBeTruthy()
+    await center.openConversation('7')
+    expect(center.activeError.value).toBeNull()
+    expect(center.activeMessages.value).toHaveLength(1)
+  })
+
+  it('uses the oldest persisted ID for history pagination while messages arrive, and retries without losing it', async () => {
+    setSession('tok')
+    let historyCalls = 0
+    const fetcher = vi.fn(async (url: string) => {
+      if (url !== '/api/messages/history') return { code: 200, data: { updated: 0 } }
+      historyCalls += 1
+      if (historyCalls === 2) throw new Error('offline')
+      return { code: 200, data: { list: historyCalls === 1
+        ? [makeMessage({ id: '10' }), makeMessage({ id: '11' })]
+        : [makeMessage({ id: '9' }), makeMessage({ id: '10' })], hasMore: historyCalls === 1 } }
+    })
+    const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher: fetcher as unknown as MessageFetcher })
+    await center.openConversation('7')
+    await center.loadEarlierMessages()
+    expect(center.activeError.value).toBeTruthy()
+    expect(center.activeHasMore.value).toBe(true)
+    center.activeMessages.value.push(makeMessage({ id: '12' }))
+    await center.loadEarlierMessages()
+    const reads = fetcher.mock.calls.filter(([url]) => url === '/api/messages/history') as unknown as [string, { query: Record<string, unknown> }][]
+    expect(reads[1]![1].query.beforeId).toBe('10')
+    expect(reads[2]![1].query.beforeId).toBe('10')
+    expect(center.activeMessages.value.map(message => message.id)).toEqual(['9', '10', '11', '12'])
+    expect(center.activeHasMore.value).toBe(false)
+    expect(center.activeError.value).toBeNull()
+  })
+
+  it('drops earlier history after closing the conversation', async () => {
+    setSession('tok')
+    let finish!: (value: unknown) => void
+    const old = new Promise(resolve => { finish = resolve })
+    let calls = 0
+    const fetcher = vi.fn(async (url: string) => {
+      if (url !== '/api/messages/history') return { code: 200, data: { updated: 0 } }
+      return ++calls === 1 ? { code: 200, data: { list: [makeMessage({ id: '10' })], hasMore: true } } : old
+    }) as unknown as MessageFetcher
+    const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    await center.openConversation('7')
+    const earlier = center.loadEarlierMessages()
+    center.closeConversation()
+    finish({ code: 200, data: { list: [makeMessage({ id: '9' })], hasMore: false } })
+    await earlier
+    expect(center.activeMessages.value).toEqual([])
+    expect(center.activeLoadingMore.value).toBe(false)
+  })
+
   it('loads conversations beyond the first 100 without dropping the existing page', async () => {
     setSession('tok')
     const first = Array.from({ length: 100 }, (_, i) => makeConversation({ otherUserId: String(i + 100) }))

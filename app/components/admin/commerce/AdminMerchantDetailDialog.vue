@@ -15,6 +15,8 @@ import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import MerchantAvatar from '../../commerce/MerchantAvatar.vue'
 import { ApiError } from '../../../services/http'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import {
   fetchAdminMerchant,
   fetchMerchantEvents,
@@ -53,6 +55,11 @@ const fundsFailed = ref(false)
 const events = ref<MerchantEvent[]>([])
 const eventsPending = ref(false)
 const eventsFailed = ref(false)
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.merchantId]))
+const shopReads = useRequestScope(identity)
+const fundReads = useRequestScope(identity)
+const eventReads = useRequestScope(identity)
 
 const tierByCode = computed(() => new Map(props.tiers.map((tier) => [tier.code, tier])))
 
@@ -61,8 +68,8 @@ const title = computed(() => {
   return props.merchantId ? t(`${PAGE}.detail.loadingTitle`, { id: props.merchantId }) : ''
 })
 
-watch(() => props.merchantId, (id) => {
-  shop.value = props.merchant?.id === id ? props.merchant : null
+function clear() {
+  shop.value = null
   shopFailed.value = false
   funds.value = null
   fundsPending.value = false
@@ -70,6 +77,11 @@ watch(() => props.merchantId, (id) => {
   events.value = []
   eventsPending.value = false
   eventsFailed.value = false
+}
+watch(sessionKey, clear, { flush: 'sync' })
+watch(() => props.merchantId, (id) => {
+  clear()
+  shop.value = props.merchant?.id === id ? props.merchant : null
   if (!id) return
   if (!shop.value) void loadShop(id)
   void loadFunds(id)
@@ -82,38 +94,46 @@ function quiet(error: unknown) {
 }
 
 async function loadShop(id: string) {
+  const request = shopReads.begin(true)
+  shopFailed.value = false
   try {
-    const result = await fetchAdminMerchant(id, { apiBase })
-    if (props.merchantId === id) shop.value = result
+    const result = await fetchAdminMerchant(id, { apiBase, signal: request.signal })
+    if (request.current()) shop.value = result
   } catch (error) {
     quiet(error)
-    if (props.merchantId === id) shopFailed.value = true
-  }
+    if (request.current()) shopFailed.value = true
+  } finally { request.finish() }
 }
 
 async function loadFunds(id: string) {
+  const request = fundReads.begin(true)
   fundsPending.value = true
+  fundsFailed.value = false
   try {
-    const result = await fetchMerchantFunds(id, { apiBase })
-    if (props.merchantId === id) funds.value = result
+    const result = await fetchMerchantFunds(id, { apiBase, signal: request.signal })
+    if (request.current()) funds.value = result
   } catch (error) {
     quiet(error)
-    if (props.merchantId === id) fundsFailed.value = true
+    if (request.current()) fundsFailed.value = true
   } finally {
-    if (props.merchantId === id) fundsPending.value = false
+    if (request.current()) fundsPending.value = false
+    request.finish()
   }
 }
 
 async function loadEvents(id: string) {
+  const request = eventReads.begin(true)
   eventsPending.value = true
+  eventsFailed.value = false
   try {
-    const result = await fetchMerchantEvents(id, { apiBase })
-    if (props.merchantId === id) events.value = result
+    const result = await fetchMerchantEvents(id, { apiBase, signal: request.signal })
+    if (request.current()) events.value = result
   } catch (error) {
     quiet(error)
-    if (props.merchantId === id) eventsFailed.value = true
+    if (request.current()) eventsFailed.value = true
   } finally {
-    if (props.merchantId === id) eventsPending.value = false
+    if (request.current()) eventsPending.value = false
+    request.finish()
   }
 }
 

@@ -5,10 +5,12 @@
  * 任免只有管理员能做（后端把这组端点放在 /api/admin/** 下），版主自己不能发展下线。
  * 选人复用站内用户搜索（与 @ 提及同一个接口），避免让管理员手填用户 id。
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import { ApiError } from '../../../services/http'
 import { fetchSearchResult, type SearchUser } from '../../../services/search/search'
@@ -27,6 +29,11 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.board?.id]))
+const reads = useRequestScope(identity)
+const searches = useRequestScope(identity)
+const writes = useRequestScope(identity)
 
 const moderators = ref<AdminForumModerator[]>([])
 const loading = ref(false)
@@ -38,8 +45,6 @@ const searching = ref(false)
 
 const SEARCH_DEBOUNCE_MS = 250
 let timer: ReturnType<typeof setTimeout> | null = null
-/** 只认最后一次请求的结果，避免慢响应覆盖快响应 */
-let sequence = 0
 
 function clearTimer() {
   if (timer) {
@@ -50,76 +55,99 @@ function clearTimer() {
 
 onBeforeUnmount(clearTimer)
 
-watch(() => props.board, (board) => {
+watch(identity, () => {
   clearTimer()
   keyword.value = ''
   candidates.value = []
   moderators.value = []
-  if (board) void load(board.id)
-}, { immediate: true })
+  loading.value = false
+  searching.value = false
+  saving.value = false
+  if (props.board && isAuthenticated.value) void load(props.board.id)
+}, { immediate: true, flush: 'sync' })
 
 async function load(boardId: string) {
+  const request = reads.begin(true)
   loading.value = true
   try {
-    moderators.value = await fetchAdminForumModerators(boardId, { apiBase })
+    const result = await fetchAdminForumModerators(boardId, { apiBase, signal: request.signal })
+    if (request.current()) moderators.value = result
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    loading.value = false
+    if (request.current()) loading.value = false
+    request.finish()
   }
 }
 
 watch(keyword, (value) => {
   clearTimer()
+  searches.invalidate()
+  candidates.value = []
+  searching.value = false
   const term = value.trim()
-  if (term.length < 1) {
-    candidates.value = []
-    return
-  }
+  if (!term || !props.board || !isAuthenticated.value) return
   timer = setTimeout(() => void search(term), SEARCH_DEBOUNCE_MS)
-})
+}, { flush: 'sync' })
 
 async function search(term: string) {
-  const ticket = ++sequence
+  const request = searches.begin(true)
   searching.value = true
   try {
-    const page = await fetchSearchResult<SearchUser>({ keyword: term, type: 'USER', page: 1, size: 6 }, { apiBase })
-    if (ticket === sequence) candidates.value = page.content
+    const page = await fetchSearchResult<SearchUser>({ keyword: term, type: 'USER', page: 1, size: 6 }, { apiBase, signal: request.signal })
+    if (request.current()) candidates.value = page.content
   } catch {
-    if (ticket === sequence) candidates.value = []
+    if (request.current()) candidates.value = []
   } finally {
-    if (ticket === sequence) searching.value = false
+    if (request.current()) searching.value = false
+    request.finish()
   }
 }
 
 async function grant(user: SearchUser) {
   const board = props.board
-  if (!board || saving.value) return
+  if (!board || !isAuthenticated.value || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
-    feedback.success(await grantAdminForumModerator(board.id, user.id, { apiBase }))
+    const message = await grantAdminForumModerator(board.id, user.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    feedback.success(message)
     keyword.value = ''
     candidates.value = []
     await load(board.id)
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
 async function revoke(person: AdminForumModerator) {
   const board = props.board
-  if (!board || saving.value) return
+  if (!board || !isAuthenticated.value || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
-    feedback.success(await revokeAdminForumModerator(board.id, person.userId, { apiBase }))
+    const message = await revokeAdminForumModerator(board.id, person.userId, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    feedback.success(message)
     await load(board.id)
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
+}
+
+function close() {
+  clearTimer()
+  reads.invalidate()
+  searches.invalidate()
+  writes.invalidate()
+  emit('close')
 }
 
 function report(error: unknown) {
@@ -140,7 +168,7 @@ function valueFromEvent(event: Event): string {
     data-testid="admin-forum-moderators-dialog"
     icon="i-lucide-shield-check"
     :title="t('admin.forum.moderators.title', { board: board?.name ?? '' })"
-    @close="emit('close')"
+    @close="close"
   >
     <div class="grid gap-4">
       <!-- 现任版主 -->
@@ -198,7 +226,7 @@ function valueFromEvent(event: Event): string {
     </div>
 
     <template #actions>
-      <md-text-button type="button" @click="emit('close')">
+      <md-text-button type="button" @click="close">
         {{ t('admin.forum.boards.form.cancel') }}
       </md-text-button>
     </template>

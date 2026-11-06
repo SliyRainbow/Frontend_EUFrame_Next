@@ -6,7 +6,7 @@ import {
   type OrderEventApiRecord
 } from './order-mapping'
 import type { OrderQuote } from '../model/checkout'
-import type { Order, OrderEvent, PaymentMethod } from '../model/order'
+import type { Order, OrderEvent, OrderStatus, PaymentMethod } from '../model/order'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
@@ -158,7 +158,7 @@ function mapOrderQuote(view: OrderQuoteApiView): OrderQuote {
 }
 
 export async function fetchOrders(
-  params: { page: number; size: number },
+  params: { page: number; size: number; status?: OrderStatus | null },
   options: OrderRequestOptions = {}
 ): Promise<OrderPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -166,7 +166,7 @@ export async function fetchOrders(
     () => fetcher<Omit<OrderPage, 'content'> & { content: OrderApiView[] }>(BASE_PATH, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
-      query: { page: params.page, size: params.size }
+      query: { page: params.page, size: params.size, ...(params.status ? { status: params.status } : {}) }
     })),
     'api.commerce.fetchOrders'
   )

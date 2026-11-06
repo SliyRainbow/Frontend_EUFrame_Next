@@ -3,6 +3,7 @@ import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
+import { useRequestScope } from '../ui/useRequestScope'
 import { useMessageCenter } from './useMessageCenter'
 import { fetchUserProfile } from '../../services/user/profile'
 import { formatMessageTime } from '../../utils/message-time'
@@ -14,7 +15,8 @@ export function useMessagesPage() {
   const { t } = useI18n()
   const route = useRoute()
   const router = useRouter()
-  const { isAuthenticated, currentUser } = useAuthSession()
+  const config = useRuntimeConfig()
+  const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
   const { goToAuthPage } = useAuthNavigation()
   const center = useMessageCenter()
 
@@ -27,6 +29,9 @@ export function useMessagesPage() {
     const raw = (route.query as Record<string, string | string[] | undefined>)[key]
     return Array.isArray(raw) ? raw[0] : raw
   }
+  const navigation = useRequestScope(() => JSON.stringify([sessionKey.value, queryValue('with')]))
+  let disposed = false
+  let scrollFrame: number | null = null
 
   // A plain /messages navigation must start at the list. Deep links retain the requested chat.
   if (!queryValue('with') && center.activeOtherUserId.value !== null) {
@@ -61,57 +66,89 @@ export function useMessagesPage() {
   }
 
   function pinScrollToBottom() {
+    cancelScroll()
     if (!messageScroll.value) return
     let attempts = 0
     let lastHeight = -1
     const tick = () => {
+      scrollFrame = null
       const element = messageScroll.value
-      if (!element) return
+      if (disposed || !element) return
       element.scrollTop = element.scrollHeight
       if (element.scrollHeight === lastHeight && attempts >= 1) return
       lastHeight = element.scrollHeight
       attempts += 1
-      if (attempts < 8) requestAnimationFrame(tick)
+      if (attempts < 8) scrollFrame = requestAnimationFrame(tick)
     }
-    requestAnimationFrame(tick)
+    scrollFrame = requestAnimationFrame(tick)
+  }
+
+  function cancelScroll() {
+    if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
+    scrollFrame = null
   }
 
   async function selectConversation(otherUserId: string) {
-    showChatOnMobile.value = true
-    await center.openConversation(otherUserId)
-    pinScrollToBottom()
+    const request = navigation.begin(true)
+    try {
+      showChatOnMobile.value = true
+      await center.openConversation(otherUserId)
+      if (request.current()) pinScrollToBottom()
+    } finally { request.finish() }
   }
 
   async function consumeConversationDeepLink() {
-    const value = queryValue('with')
-    if (!value) return
-    const otherUserId = value.trim()
-    if (!isValidId(otherUserId) || otherUserId === myId.value) return
-
-    let avatar: string | null = null
-    let displayName = queryValue('name')
+    const request = navigation.begin(true)
     try {
-      const profile = await fetchUserProfile(otherUserId, { apiBase: useRuntimeConfig().public.apiBase })
-      avatar = profile.avatar
-      displayName = profile.nickname || displayName
-    } catch {
-      // A deep link must still open when the public profile request is unavailable.
-    }
-    center.seedConversation(otherUserId, displayName, avatar)
-    activeTab.value = 'chats'
-    await selectConversation(otherUserId)
-    void router.replace({ path: '/messages' })
+      await center.ensureReady()
+      if (!request.current()) return
+      const otherUserId = queryValue('with')?.trim()
+      if (!otherUserId || !isValidId(otherUserId) || otherUserId === myId.value) return
+
+      let avatar: string | null = null
+      let displayName = queryValue('name')
+      try {
+        const profile = await fetchUserProfile(otherUserId, { apiBase: config.public.apiBase, signal: request.signal })
+        avatar = profile.avatar
+        displayName = profile.nickname || displayName
+      } catch {
+        // The conversation can still open when the public profile is unavailable.
+      }
+      if (!request.current()) return
+      center.seedConversation(otherUserId, displayName, avatar)
+      activeTab.value = 'chats'
+      showChatOnMobile.value = true
+      await center.openConversation(otherUserId)
+      if (!request.current()) return
+      pinScrollToBottom()
+      void router.replace({ path: '/messages' })
+    } finally { request.finish() }
   }
 
   function backToList() {
+    navigation.invalidate()
     showChatOnMobile.value = false
     center.closeConversation()
+  }
+
+  async function loadEarlierMessages() {
+    const expectedSession = sessionKey.value
+    const otherUserId = center.activeOtherUserId.value
+    const element = messageScroll.value
+    const previousHeight = element?.scrollHeight ?? 0
+    const previousTop = element?.scrollTop ?? 0
+    await center.loadEarlierMessages()
+    await nextTick()
+    if (disposed || expectedSession !== sessionKey.value || otherUserId !== center.activeOtherUserId.value) return
+    if (element && element === messageScroll.value) element.scrollTop = previousTop + element.scrollHeight - previousHeight
   }
 
   let burstTimer: number | null = null
   function triggerSendBurst() {
     sendBurst.value = false
+    const expectedSession = sessionKey.value
     void nextTick(() => {
+      if (disposed || sessionKey.value !== expectedSession) return
       sendBurst.value = true
       if (burstTimer !== null) window.clearTimeout(burstTimer)
       burstTimer = window.setTimeout(() => {
@@ -135,30 +172,40 @@ export function useMessagesPage() {
   }
 
   onBeforeUnmount(() => {
+    disposed = true
+    cancelScroll()
     if (burstTimer !== null) window.clearTimeout(burstTimer)
   })
 
-  watch(activeMessages, async () => {
+  watch(sessionKey, () => {
+    draft.value = ''
+    showChatOnMobile.value = false
+    activeTab.value = 'chats'
+    sendBurst.value = false
+    if (burstTimer !== null) window.clearTimeout(burstTimer)
+    burstTimer = null
+    cancelScroll()
+  }, { flush: 'sync' })
+
+  watch(center.activeOtherUserId, () => {
+    draft.value = ''
+    cancelScroll()
+  }, { flush: 'sync' })
+
+  watch(() => activeMessages.value.at(-1)?.id, async () => {
     await nextTick()
-    scrollToBottom()
+    if (!disposed) scrollToBottom()
   })
 
   watch(
-    center.initializedUserId,
-    async (initializedUserId) => {
-      if (!initializedUserId && isAuthenticated.value) await center.ensureReady()
-      if (center.initializedUserId.value) await consumeConversationDeepLink()
+    [sessionKey, () => queryValue('with')],
+    async () => {
+      // Chat history/socket state is initialized in the browser. An unawaited SSR
+      // watcher must not issue private requests or resume outside the request's Nuxt context.
+      if (typeof window === 'undefined') return
+      if (isAuthenticated.value) await consumeConversationDeepLink()
     },
     { immediate: true }
-  )
-
-  watch(
-    () => queryValue('with'),
-    async (next) => {
-      if (!next || !isAuthenticated.value) return
-      await center.ensureReady()
-      await consumeConversationDeepLink()
-    }
   )
 
   return {
@@ -178,6 +225,7 @@ export function useMessagesPage() {
     formatTime,
     selectConversation,
     backToList,
+    loadEarlierMessages,
     onSubmit
   }
 }

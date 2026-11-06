@@ -9,8 +9,10 @@
  * <p>能不能改看工作台的 canFulfilOrders（被暂停的店仍要处理售后，所以照样能改；关闭的店只读），
  * 由页面通过 readonly 传进来。</p>
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { fetchReturnAddress, saveReturnAddress } from '../../features/commerce/api/merchant-after-sale'
 import {
@@ -30,6 +32,10 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey, isAuthenticated } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+let mounted = false
 
 type AddressForm = { [K in keyof ReturnAddress]: string }
 
@@ -66,34 +72,48 @@ function valueFromEvent(event: Event): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   failed.value = false
   try {
-    const address = await fetchReturnAddress({ apiBase })
+    const address = await fetchReturnAddress({ apiBase, signal: request.signal })
+    if (!request.current()) return
     form.value = address ? toForm(address) : emptyForm()
     saved.value = address !== null
     loaded.value = true
   } catch {
     // 全局错误钩子已提示；给一个重试入口，而不是让店主对着一张空表单以为还没设
-    failed.value = true
-  }
+    if (request.current()) failed.value = true
+  } finally { request.finish() }
 }
 
 async function submit() {
-  if (props.readonly || !ready.value || saving.value) return
+  if (!loaded.value || props.readonly || !ready.value || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
-    const stored = await saveReturnAddress(normalizeReturnAddress(form.value), { apiBase })
+    const stored = await saveReturnAddress(normalizeReturnAddress(form.value), { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
     form.value = toForm(stored)
     saved.value = true
     feedback.success(t('merchant.settings.returnAddress.saved'))
   } catch {
     // 后端的说法（电话格式不对之类）由全局错误钩子提示；表单内容留着好改
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
-onMounted(() => { void load() })
+watch(sessionKey, () => {
+  form.value = emptyForm()
+  saved.value = false
+  loaded.value = false
+  failed.value = false
+  saving.value = false
+  if (mounted && isAuthenticated.value) void load()
+}, { flush: 'sync' })
+onMounted(() => { mounted = true; void load() })
 </script>
 
 <template>

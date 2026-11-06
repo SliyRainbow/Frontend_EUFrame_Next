@@ -9,13 +9,15 @@
  * 待办卡片之后跟一张「可提现」：结算到手、能提出来的钱，点进去就是资金页。
  * 它与资金页读同一个接口（结算概况），不在这里另算。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
 import MerchantSuspendedNotice from '../../components/merchant/MerchantSuspendedNotice.vue'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useMerchantOrderSummary } from '../../composables/commerce/useMerchantOrderSummary'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { fetchSettlementSummary } from '../../features/commerce/api/merchant-finance'
 import type { OrderStatus } from '../../features/commerce/model/order'
 import { moneyLabel } from '../../features/commerce/presentation/merchant-finance'
@@ -27,16 +29,21 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const merchant = useMerchantWorkspace()
 const summary = useMerchantOrderSummary()
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
 
 /** 可提现金额；没取到时为 null，卡片写「—」而不是「¥0.00」（不把「查不到」说成「没有钱」）。 */
 const availableAmount = ref<string | null>(null)
+watch(sessionKey, () => { availableAmount.value = null }, { flush: 'sync' })
 
 async function loadAvailable() {
+  const request = reads.begin(true)
   try {
-    availableAmount.value = (await fetchSettlementSummary({ apiBase })).availableAmount
+    const result = await fetchSettlementSummary({ apiBase, signal: request.signal })
+    if (request.current()) availableAmount.value = result.availableAmount
   } catch {
     // 全局错误钩子已提示；卡片照常可点，进资金页再看
-  }
+  } finally { request.finish() }
 }
 
 /** 待办卡片：顺序即处理优先级——先发货，再看在途，最后才是流水式的已完成。 */
@@ -83,8 +90,13 @@ useSeo({
     <!-- 停用提示常驻在最上方：店主必须先知道店铺不能经营，再去看待办 -->
     <MerchantSuspendedNotice />
 
-    <div v-if="!summary.loaded.value" data-testid="merchant-dashboard-skeleton" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+    <div v-if="summary.pending.value && !summary.loaded.value" data-testid="merchant-dashboard-skeleton" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
       <div v-for="placeholder in 4" :key="placeholder" class="ef-shimmer h-28 rounded-[var(--md-sys-shape-large)]" />
+    </div>
+
+    <div v-else-if="!summary.loaded.value" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="merchant-dashboard-retry" @click="summary.refresh">{{ t('common.retry') }}</md-text-button>
     </div>
 
     <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

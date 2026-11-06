@@ -6,6 +6,8 @@
  */
 import { useMerchantApplication } from '../../app/composables/commerce/useMerchantApplication'
 import type { MerchantApplication } from '../../app/features/commerce/model/merchant-application'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
+import { effectScope } from 'vue'
 
 function application(overrides: Partial<MerchantApplication> = {}): MerchantApplication {
   return {
@@ -120,5 +122,45 @@ describe('useMerchantApplication', () => {
 
     expect(state.status.value).toBe('REJECTED')
     expect(state.application.value?.reviewNote).toBe('缺少联系方式')
+  })
+
+  it('ignores an old submit and clears private application state after logout', async () => {
+    const scope = effectScope()
+    const pending = deferred<MerchantApplication>()
+    const state = scope.run(() => useMerchantApplication({ loader: async () => null, submitter: () => pending.promise }))!
+    await state.refresh()
+    const submitting = state.submit({ shopName: 'private', intendedProducts: 'private' })
+    useAuthSession().invalidateSession()
+    expect(state.submitting.value).toBe(false)
+    pending.resolve(application())
+    expect(await submitting).toBe(false)
+    expect(state.application.value).toBeNull()
+    expect(state.canSubmit.value).toBe(false)
+    scope.stop()
+  })
+
+  it('keeps a withdrawal result when an earlier refresh completes later', async () => {
+    const scope = effectScope()
+    const pending = deferred<MerchantApplication | null>()
+    const loader = vi.fn().mockResolvedValueOnce(application()).mockReturnValueOnce(pending.promise)
+    const state = scope.run(() => useMerchantApplication({ loader, withdrawer: async () => application({ status: 'WITHDRAWN' }) }))!
+    await state.refresh()
+    const reading = state.refresh()
+    await state.withdraw()
+    pending.resolve(application())
+    await reading
+    expect(state.status.value).toBe('WITHDRAWN')
+    expect(state.loading.value).toBe(false)
+    scope.stop()
+  })
+
+  it('marks a failed lookup for retry and recovers without pretending no application exists', async () => {
+    const state = useMerchantApplication({ loader: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(application()) })
+    await state.refresh()
+    expect(state.failed.value).toBe(true)
+    expect(state.canSubmit.value).toBe(false)
+    await state.refresh()
+    expect(state.failed.value).toBe(false)
+    expect(state.status.value).toBe('PENDING')
   })
 })

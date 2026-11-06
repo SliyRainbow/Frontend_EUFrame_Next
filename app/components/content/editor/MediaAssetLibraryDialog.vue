@@ -9,6 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMediaAssetCatalog } from '../../../composables/content/useMediaAssetCatalog'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import type { MediaAssetKind, MediaAssetSummary } from '../../../features/content/model/media-asset'
 import MediaAssetLibraryOption from './MediaAssetLibraryOption.vue'
 
@@ -41,6 +42,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { sessionKey } = useAuthSession()
 const panel = ref<HTMLElement | null>(null)
 const picked = ref<MediaAssetSummary[]>([])
 const catalog = useMediaAssetCatalog({ kind: computed(() => props.kind) })
@@ -118,6 +120,10 @@ watch(() => props.kind, () => {
   picked.value = []
   void catalog.reload()
 })
+watch(sessionKey, () => {
+  picked.value = []
+  if (props.open) close()
+}, { flush: 'sync' })
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {

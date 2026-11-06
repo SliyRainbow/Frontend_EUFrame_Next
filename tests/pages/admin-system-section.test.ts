@@ -4,10 +4,11 @@
  * 钉住：有没保存的修改时测试邮件要等保存；密码这类只写不读的字段保存成功后清出输入框，
  * 和重新打开页面时一样，保存完马上就能发测试邮件；「重置」也不会把刚存的明文翻回来。
  */
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import SettingsSectionPage from '../../app/pages/admin/system/[section].vue'
+const sessionKey = ref('admin-a')
 
 const api = vi.hoisted(() => ({ fetchAllAdminSystemConfigs: vi.fn(), saveAdminSystemConfig: vi.fn() }))
 vi.mock('../../app/services/admin/system', async (importOriginal) => ({
@@ -17,8 +18,8 @@ vi.mock('../../app/services/admin/system', async (importOriginal) => ({
 
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const { ref } = await import('vue')
-  const session = { isAdministrator: ref(true) }
-  return { useAuthSession: () => session }
+  const isAdministrator = ref(true)
+  return { useAuthSession: () => ({ isAdministrator, sessionKey }) }
 })
 
 const site = vi.hoisted(() => ({ refresh: vi.fn(), broadcast: vi.fn() }))
@@ -85,6 +86,43 @@ describe('admin system settings section', () => {
     api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'mail_config', configValue: { ...savedMail } }])
     api.saveAdminSystemConfig.mockResolvedValue(undefined)
     site.refresh.mockResolvedValue(undefined)
+  })
+
+  it('blocks saving defaults after a failed load, then enables saving after retry', async () => {
+    api.fetchAllAdminSystemConfigs.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="field-smtpHost"]').attributes('disabled')).toBe('true')
+    expect(wrapper.get('[data-testid="settings-save"]').attributes('disabled')).toBe('true')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
+    await wrapper.findAll('md-outlined-button').find(button => button.text().includes('刷新'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="field-smtpHost"]').attributes('disabled')).toBe('false')
+    expect(wrapper.get('[data-testid="settings-save"]').attributes('disabled')).toBe('false')
+    expect(fieldValue(wrapper, 'field-smtpHost')).toBe('smtp.example.test')
+    wrapper.unmount()
+  })
+
+  it('clears a secret draft on session change and discards an old save before broadcasting settings', async () => {
+    let finish!: () => void
+    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await typeInto(wrapper, 'field-smtpPassword', 'private-password')
+    await wrapper.get('form').trigger('submit')
+    sessionKey.value = `${sessionKey.value}-next`
+    await flushPromises()
+    expect(fieldValue(wrapper, 'field-smtpPassword')).toBe('')
+    finish()
+    await flushPromises()
+    expect(site.refresh).not.toHaveBeenCalled()
+    expect(site.broadcast).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('clears a saved password from the form so the test mail can be sent right away', async () => {

@@ -23,6 +23,8 @@ import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import AdminCommerceTimeline from './AdminCommerceTimeline.vue'
 import AdminCopyableText from './AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   denyAfterSale,
@@ -63,6 +65,10 @@ const { t, locale } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.afterSaleId]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
 
 type Step = 'view' | 'uphold' | 'deny' | 'retry'
 
@@ -91,12 +97,16 @@ const noteValid = computed(() => {
   return length <= AFTER_SALE_TEXT_MAX_LENGTH
 })
 
-watch(() => props.afterSaleId, (id) => {
+watch(identity, () => {
   detail.value = null
+  loading.value = busy.value = false
   step.value = 'view'
   note.value = ''
+}, { flush: 'sync' })
+watch(() => props.afterSaleId, (id) => {
   if (id) void load(id)
 }, { immediate: true })
+watch(sessionKey, close, { flush: 'sync' })
 
 function handleError(error: unknown) {
   // 弹层里就地提示，置 silent 阻止全局 http-errors 插件再弹一次
@@ -105,15 +115,17 @@ function handleError(error: unknown) {
 }
 
 async function load(id: string) {
+  const request = reads.begin(true)
   loading.value = true
   try {
-    const result = await fetchAdminAfterSale(id, { apiBase })
+    const result = await fetchAdminAfterSale(id, { apiBase, signal: request.signal })
     // 加载途中换了一张（或关掉了）就丢掉这份结果
-    if (props.afterSaleId === id) detail.value = result
+    if (request.current()) detail.value = result
   } catch (error) {
-    if (props.afterSaleId === id) handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    if (props.afterSaleId === id) loading.value = false
+    if (request.current()) loading.value = false
+    request.finish()
   }
 }
 
@@ -132,6 +144,8 @@ function back() {
 }
 
 function close() {
+  reads.invalidate()
+  writes.invalidate()
   emit('close')
 }
 
@@ -170,18 +184,21 @@ async function settle(result: AfterSale, message: string) {
   if (props.afterSaleId) await load(props.afterSaleId)
 }
 
-async function run(action: (id: string) => Promise<AfterSale>, message: (result: AfterSale) => string) {
+async function run(action: (id: string, signal: AbortSignal) => Promise<AfterSale>, message: (result: AfterSale) => string) {
   const id = afterSale.value?.id
   if (!id || busy.value || !noteValid.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const result = await action(id)
+    const result = await action(id, request.signal)
+    if (!request.current()) return
     await settle(result, message(result))
   } catch (error) {
     // 失败时留在确认这一步，管理员可以改了再试，或者返回
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
@@ -189,13 +206,13 @@ function confirm() {
   switch (step.value) {
     case 'uphold':
       return run(
-        (id) => upholdAfterSale(id, note.value.trim() || null, { apiBase }),
+        (id, signal) => upholdAfterSale(id, note.value.trim() || null, { apiBase, signal }),
         (result) => t(`${PAGE}.upheld.${upheldOutcome(result)}`))
     case 'deny':
-      return run((id) => denyAfterSale(id, note.value.trim(), { apiBase }), () => t(`${PAGE}.denied`))
+      return run((id, signal) => denyAfterSale(id, note.value.trim(), { apiBase, signal }), () => t(`${PAGE}.denied`))
     case 'retry':
       return run(
-        (id) => retryAfterSaleRefund(id, { apiBase }),
+        (id, signal) => retryAfterSaleRefund(id, { apiBase, signal }),
         (result) => (result.status === 'REFUNDED' ? t(`${PAGE}.retried.refunded`) : t(`${PAGE}.retried.pending`)))
     default:
       return undefined
@@ -225,7 +242,10 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
   >
     <div v-if="!afterSale" class="grid min-h-40 place-items-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
       <md-circular-progress v-if="loading" indeterminate :aria-label="t('admin.common.loading')" />
-      <p v-else data-testid="admin-after-sale-load-failed">{{ t(`${PAGE}.detail.loadFailed`) }}</p>
+      <div v-else data-testid="admin-after-sale-load-failed">
+        <p>{{ t(`${PAGE}.detail.loadFailed`) }}</p>
+        <md-text-button v-if="props.afterSaleId" data-testid="admin-after-sale-load-retry" @click="load(props.afterSaleId)">{{ t('common.retry') }}</md-text-button>
+      </div>
     </div>
 
     <!-- 确认这一步：说清会发生什么，驳回还要写理由；摘要只留裁定要看的几样 -->

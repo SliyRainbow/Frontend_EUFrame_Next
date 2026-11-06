@@ -6,6 +6,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import StorageLocationManager from '../../../app/components/admin/storage/StorageLocationManager.vue'
 import type { StorageAdapterField, StorageLocation } from '../../../app/services/admin/storage'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
   fetchStorageAdapters: vi.fn(),
@@ -105,7 +106,7 @@ describe('StorageLocationManager', () => {
       locationCode: 'r2-primary',
       deliveryMode: 'provider-presign',
       deliveryBaseUrl: ''
-    }))
+    }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
   })
 
   it('fills in the default key version when a location starts using the gateway', async () => {
@@ -177,7 +178,7 @@ describe('StorageLocationManager', () => {
       locationCode: 'next-bucket', displayName: 'Next bucket', providerKind: 's3', defaultUpload: false,
       settings: expect.objectContaining({ endpoint: 'https://new.example.com' }),
       secrets: { secretAccessKey: 'new-test-key' }
-    }))
+    }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(location.settings.endpoint).toBe('https://acct.r2.cloudflarestorage.com')
   })
 
@@ -190,5 +191,32 @@ describe('StorageLocationManager', () => {
     ;(endpoint.element as HTMLElement & { value: string }).value = 'https://storage.example.test'
     await endpoint.trigger('input')
     expect(endpoint.attributes('disabled')).toBe('false')
+  })
+
+  it('offers a retry after failed configuration reads and does not expose an empty save form', async () => {
+    api.fetchStorageLocations.mockRejectedValueOnce(new Error('unavailable'))
+    const wrapper = mount(StorageLocationManager, { global })
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.get('[data-testid="storage-load-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not refresh or refill secrets after a saved request completes in a different account', async () => {
+    let resolve!: (value: StorageLocation) => void
+    api.saveStorageLocation.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(StorageLocationManager, { global })
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    useAuthSession().invalidateSession()
+    resolve(location)
+    await flushPromises()
+    expect(api.saveStorageLocation.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(api.fetchStorageLocations).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('[data-location-code="r2-primary"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -12,7 +12,7 @@
  *     草稿初值 = 已存值 ∪ schema 默认值，保证未配置项也有合理初值且可见。
  *   - 非法 section 参数（人为改 URL）回退到首个分组，避免空白页。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import StorageLocationManager from '../../../components/admin/storage/StorageLocationManager.vue'
@@ -23,6 +23,7 @@ import { systemSettingsSchema, type SettingsField, type SettingsSection } from '
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -37,7 +38,9 @@ const route = useRoute()
 const sys = useAdminSystemConfig()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
-const { isAdministrator } = useAuthSession()
+const { isAdministrator, sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
 
 const sections = systemSettingsSchema
 const activeEntry = computed<AdminSettingsEntry | undefined>(() => {
@@ -126,6 +129,7 @@ function buildAllDrafts() {
 
 // 同步初始化草稿，保证 SSR 首次渲染时各组 draft 已存在（onMounted 仅客户端执行）。
 buildAllDrafts()
+watch(sessionKey, () => { savingKey.value = null; buildAllDrafts() }, { flush: 'sync' })
 
 function handleError(err: unknown) {
   if (err instanceof ApiError) err.silent = true
@@ -133,13 +137,14 @@ function handleError(err: unknown) {
 }
 
 async function reload() {
+  const request = reads.begin(true)
   try {
     await sys.loadAll()
+    if (request.current() && sys.loaded.value) buildAllDrafts()
   } catch (err) {
-    handleError(err)
+    if (request.current()) handleError(err)
   } finally {
-    // 即使加载失败也用 schema 默认值建草稿，保证表单可用。
-    buildAllDrafts()
+    request.finish()
   }
 }
 
@@ -152,30 +157,34 @@ const PUBLIC_SECTIONS = new Set(['content_policy', 'download_policy', 'user_poli
 
 async function saveSection(section: SettingsSection) {
   const draft = drafts[section.key]
-  if (!draft) return
+  if (!draft || !sys.loaded.value || sys.pending.value || savingKey.value) return
+  const request = writes.begin()
   const visibleValue = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
   const secretFields = section.fields.filter(field => field.sensitive).map(field => field.key)
   savingKey.value = section.key
   try {
-    await sys.save({
+    const saved = await sys.save({
       configKey: section.key,
       configName: t(activeEntry.value?.labelKey ?? `admin.system.sections.${section.key}.title`),
       description: t(activeEntry.value?.descriptionKey ?? `admin.system.sections.${section.key}.desc`),
       configValue: visibleValue
     }, secretFields)
+    if (!request.current() || !saved) return
     // 存好的密钥清出输入框，和重新打开页面时一样；留着的话表单一直算「有未保存的修改」，测试邮件发不了
     for (const key of secretFields) draft[key] = ''
     // 这几组会改公开站点设置（评论开关、网盘白名单、注册是否验证邮箱、邮件能不能用）：刷新后前台立即跟上
     if (PUBLIC_SECTIONS.has(section.key)) {
       await siteSettings.refresh()
+      if (!request.current()) return
       // 只在保存与公开设置刷新均成功后通知其它标签页，避免传播尚未可读的状态。
       if (siteSettings.loaded.value && !siteSettings.error.value) broadcastSiteSettingsChanged()
     }
     feedback.success(t('admin.common.saveSuccess'))
   } catch (err) {
-    handleError(err)
+    if (request.current()) handleError(err)
   } finally {
-    savingKey.value = null
+    if (request.current()) savingKey.value = null
+    request.finish()
   }
 }
 
@@ -199,6 +208,9 @@ function fieldReadOnly(field: SettingsField): boolean {
 }
 const sectionStatus = computed(() => activeSection.value?.status ?? 'active')
 const sectionReadOnly = computed(() => ['planned', 'presentation'].includes(sectionStatus.value))
+// Disable the Material hosts as well as the fieldset: custom elements can upgrade
+// before Vue hydration attaches handlers and fieldset state reaches their shadow inputs.
+const formDisabled = computed(() => sectionReadOnly.value || !sys.loaded.value || sys.pending.value || savingKey.value !== null)
 
 onMounted(() => {
   void reload()
@@ -243,7 +255,7 @@ onMounted(() => {
       </header>
 
       <form class="space-y-4" @submit.prevent="!sectionReadOnly && saveSection(activeSection)">
-        <fieldset :disabled="sectionReadOnly" class="space-y-5">
+        <fieldset :disabled="formDisabled" class="space-y-5">
         <div class="grid gap-5 sm:grid-cols-2">
           <div
             v-for="field in activeSection.fields"
@@ -262,7 +274,7 @@ onMounted(() => {
               <md-switch
                 :selected="Boolean(drafts[activeSection.key]?.[field.key])"
                 :data-testid="`field-${field.key}`"
-                :disabled="fieldReadOnly(field)"
+                :disabled="formDisabled || fieldReadOnly(field)"
                 @change="updateBoolean(activeSection.key, field.key, $event)"
               />
             </label>
@@ -277,7 +289,7 @@ onMounted(() => {
                 :label="fieldLabel(activeSection, field)"
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
-                :disabled="fieldReadOnly(field)"
+                :disabled="formDisabled || fieldReadOnly(field)"
                 @change="updateField(activeSection.key, field, $event)"
               >
                 <md-select-option v-for="opt in field.options" :key="opt.value" :value="opt.value"><div slot="headline">{{ t(opt.labelKey) }}</div></md-select-option>
@@ -291,7 +303,7 @@ onMounted(() => {
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
                 rows="3"
-                :disabled="fieldReadOnly(field)"
+                :disabled="formDisabled || fieldReadOnly(field)"
                 :supporting-text="field.hasHelp ? fieldHelp(activeSection, field) : ''"
                 @input="updateField(activeSection.key, field, $event)"
               />
@@ -303,7 +315,7 @@ onMounted(() => {
                 :label="fieldLabel(activeSection, field)"
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
-                :disabled="fieldReadOnly(field)"
+                :disabled="formDisabled || fieldReadOnly(field)"
                 :placeholder="field.sensitive ? t('admin.system.sensitivePlaceholder') : ''"
                 :supporting-text="field.hasHelp ? fieldHelp(activeSection, field) : ''"
                 @input="updateField(activeSection.key, field, $event)"
@@ -314,13 +326,13 @@ onMounted(() => {
 
         </fieldset>
         <div class="flex items-center justify-end gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
-          <md-outlined-button type="button" :disabled="savingKey === activeSection.key" @click="resetSection(activeSection)">
+          <md-outlined-button type="button" :disabled="formDisabled" @click="resetSection(activeSection)">
             {{ t('admin.system.reset') }}
           </md-outlined-button>
           <md-filled-button
             type="submit"
             data-testid="settings-save"
-            :disabled="sectionReadOnly || savingKey === activeSection.key"
+            :disabled="formDisabled"
           >
             <UIcon v-if="savingKey === activeSection.key" slot="icon" name="i-lucide-loader-2" class="animate-spin" />
             {{ t('admin.common.save') }}

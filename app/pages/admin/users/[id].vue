@@ -8,7 +8,7 @@
  *
  * 详情读取通过路由参数 id；composable 不内置 watch route，因此在 onMounted 显式调一次。
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import UserSanctionPanel from '../../../components/admin/users/UserSanctionPanel.vue'
@@ -64,6 +64,7 @@ useSeo({
 onMounted(() => {
   void reload()
 })
+watch(userId, () => { void reload() })
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
@@ -100,6 +101,7 @@ function valueFromEvent(event: Event): string {
 
     <div v-else-if="!detail.user.value" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t('admin.common.empty') }}
+      <md-text-button v-if="detail.error.value" data-testid="admin-user-retry" @click="reload">{{ t('common.retry') }}</md-text-button>
     </div>
 
     <div

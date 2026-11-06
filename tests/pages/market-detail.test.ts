@@ -60,6 +60,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
 const detail = {
   product: ref<StorefrontProduct | null>(null),
   pending: ref(false),
+  failed: ref(false),
   selectedSkuId: ref<string | null>('s1'),
   fetchProduct: vi.fn(),
   selectSku(id: string) { detail.selectedSkuId.value = id }
@@ -76,9 +77,9 @@ vi.mock('../../app/composables/commerce/useStorefrontProduct', () => ({
 // 与上面的 detail 同理：模块级对象 + 惰性执行的 vi.mock 工厂，ref 在工厂执行时可用。
 // 注意工厂里不能「直接返回模块级对象本身」（() => cartApi）——那会在被 mock 模块
 // 首次 import 时就求值，此时模块体还没跑完，必炸 TDZ；包一层闭包让求值发生在调用时。
-const authState = { isAuthenticated: ref(true) }
+const authState = { isAuthenticated: ref(true), sessionKey: ref('buyer') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: authState.isAuthenticated })
+  useAuthSession: () => authState
 }))
 const goToAuthPage = vi.fn()
 vi.mock('../../app/composables/auth/useAuthNavigation', () => ({
@@ -209,7 +210,7 @@ describe('MarketDetailPage', () => {
 
     expect(cartApi.addCartItem).toHaveBeenCalledWith(
       { skuId: 's1', quantity: 2 },
-      { apiBase: 'http://localhost:8080' }
+      { apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }
     )
     expect(feedback.success).toHaveBeenCalledOnce()
     // 数量变了会起价格拨动动画（gsap 350ms），等它落定再收尾，免得 teardown 时还有挂起的定时器

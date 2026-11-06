@@ -5,13 +5,15 @@
  * 离线评估只能拿历史互动回放，这里是真实流量：哪一路点得多、哪一路曝光多却没人点，是调排序权重的线上依据。
  * 曝光、点击都按人去重（服务端做），这里只负责按时段取数、算合计与点击率。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import StatCard from '../StatCard.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { fetchRecommendationMetrics } from '../../../features/recommendation/api/recommendation-metrics-admin'
 import {
@@ -32,6 +34,9 @@ const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const days = ref<number>(14)
 const metrics = ref<HomeFeedMetrics | null>(null)
 const pending = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, days.value]))
+watch(sessionKey, () => { metrics.value = null; pending.value = false }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => RANGES.map(range => ({
   key: String(range),
@@ -77,15 +82,19 @@ function rate(value: number | null): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    metrics.value = await fetchRecommendationMetrics(days.value, { apiBase })
+    const result = await fetchRecommendationMetrics(days.value, { apiBase, signal: request.signal })
+    if (request.current()) metrics.value = result
   } catch (error) {
+    if (!request.current()) return
     // 页面已用 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
     if (error instanceof ApiError) error.silent = true
     feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 

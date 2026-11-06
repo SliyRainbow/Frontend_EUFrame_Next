@@ -67,7 +67,7 @@ export async function fetchAdminLevels(options: AdminServiceOptions = {}): Promi
   return unwrap(
     () => fetcher<AdminLevelRule[]>(
       '/api/admin/growth/levels',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminLevels'
   )
@@ -81,7 +81,7 @@ export async function saveAdminLevel(
   await unwrap(
     () => fetcher<void>(
       '/api/admin/growth/levels',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: rule })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: rule })
     ),
     'api.admin.saveAdminLevel'
   )
@@ -95,7 +95,7 @@ export async function deleteAdminLevel(
   await unwrap(
     () => fetcher<void>(
       `/api/admin/growth/levels/${id}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
     'api.admin.deleteAdminLevel'
   )
@@ -108,7 +108,7 @@ export async function fetchAdminTasks(options: AdminServiceOptions = {}): Promis
   return unwrap(
     () => fetcher<AdminTaskRule[]>(
       '/api/admin/growth/tasks',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminTasks'
   )
@@ -122,7 +122,7 @@ export async function saveAdminTask(
   await unwrap(
     () => fetcher<void>(
       '/api/admin/growth/tasks',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: rule })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: rule })
     ),
     'api.admin.saveAdminTask'
   )
@@ -136,7 +136,7 @@ export async function deleteAdminTask(
   await unwrap(
     () => fetcher<void>(
       `/api/admin/growth/tasks/${id}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE' })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
     'api.admin.deleteAdminTask'
   )
@@ -151,7 +151,7 @@ export async function fetchAdminSignInConfigs(
   return unwrap(
     () => fetcher<AdminSignInConfig[]>(
       '/api/admin/growth/signin',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminSignInConfigs'
   )
@@ -166,7 +166,7 @@ export async function saveAdminSignInConfigs(
   await unwrap(
     () => fetcher<void>(
       '/api/admin/growth/signin',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: configs })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: configs })
     ),
     'api.admin.saveAdminSignInConfigs'
   )
@@ -183,7 +183,7 @@ export async function adjustAdminUserGrowth(
   await unwrap(
     () => fetcher<void>(
       `/api/admin/growth/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/adjust`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.adjustAdminUserGrowth'
   )

@@ -9,7 +9,7 @@
  * 匿名只对公众匿名：处置台总是显示作者，并标出"匿名"，
  * 否则无从判断是不是同一个人在刷差评。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -19,6 +19,9 @@ import EvaluationStars from '../../../components/commerce/EvaluationStars.vue'
 import EvaluationPhotos from '../../../components/commerce/EvaluationPhotos.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { ApiError } from '../../../services/http'
 import {
   fetchAdminEvaluations,
   hideEvaluation,
@@ -53,6 +56,17 @@ const busyId = ref<string | null>(null)
 
 const hiding = ref<ModerationEvaluation | null>(null)
 const reason = ref('')
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, visibility.value, page.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
+  pending.value = false; busyId.value = null; hiding.value = null; reason.value = ''
+}, { flush: 'sync' })
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'evaluation', label: t('admin.evaluations.columns.evaluation') },
@@ -66,14 +80,19 @@ function valueFromEvent(event: Event): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    const result = await fetchAdminEvaluations({ visibility: visibility.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchAdminEvaluations({ visibility: visibility.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
+  } catch (error) {
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -90,15 +109,22 @@ function changePage(next: number) {
 }
 
 /** 处置后重拉：带筛选时该行已离开当前列表，总数与分页都会变（与商品处置台同一做法）。 */
-async function dispatch(target: ModerationEvaluation, action: () => Promise<unknown>, successKey: string) {
-  if (busyId.value) return
+async function dispatch(target: ModerationEvaluation, action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
+  if (busyId.value) return false
+  const request = writes.begin()
   busyId.value = target.id
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return false
     feedback.success(t(successKey))
     await load()
+    return request.current()
+  } catch (error) {
+    if (request.current()) handleError(error)
+    return false
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
@@ -111,12 +137,12 @@ async function confirmHide() {
   const target = hiding.value
   const text = reason.value.trim()
   if (!target || !text) return
-  await dispatch(target, () => hideEvaluation(target.id, text, { apiBase }), 'admin.evaluations.hidden')
-  hiding.value = null
+  const changed = await dispatch(target, signal => hideEvaluation(target.id, text, { apiBase, signal }), 'admin.evaluations.hidden')
+  if (changed && hiding.value === target) hiding.value = null
 }
 
 function unhide(row: ModerationEvaluation) {
-  void dispatch(row, () => unhideEvaluation(row.id, { apiBase }), 'admin.evaluations.unhidden')
+  void dispatch(row, signal => unhideEvaluation(row.id, { apiBase, signal }), 'admin.evaluations.unhidden')
 }
 
 onMounted(() => { void load() })

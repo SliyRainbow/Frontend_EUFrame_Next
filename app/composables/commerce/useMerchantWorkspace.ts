@@ -4,32 +4,24 @@
  * 商户平台的路由守卫、layout 页头、各页面的停用判断都读同一份——
  * 每处各拉一次既多几轮往返，也会出现「守卫放行了、页头却说没有店铺」这种自相矛盾。
  *
- * 缓存策略与 useSiteSettings 同构：useState 承载状态、同一 promise 去重并发请求、
- * 失败不标记 loaded 以便重试。
+ * 会话资源统一处理共享读取、并发去重、换号清空和失败重试。
  */
-import { computed } from 'vue'
-import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#imports'
+import { computed, getCurrentScope, onScopeDispose, watch } from 'vue'
+import { useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { fetchMyShop, updateShopProfile } from '../../features/commerce/api/merchant-workspace'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useSessionResource } from '../auth/useSessionResource'
+import { useRequestScope, type ScopedRequest } from '../ui/useRequestScope'
 import type { Fetcher } from '../../services/http'
 import type { MerchantWorkspace, ShopProfileInput } from '../../features/commerce/model/merchant-workspace'
 
-/**
- * 并发去重用的在途请求，按 Nuxt 应用实例隔离。
- *
- * <p>不能放 useState：Promise 不可序列化，进 SSR 载荷会在水合时炸掉。也不能是模块级变量：
- * 服务端所有请求共用同一份模块，两个用户同时打开商户后台，后到的会搭上先到那人的在途请求、
- * 自己的状态却没人填。服务端每个请求一个应用实例，按它存进 WeakMap（与 useSiteSettings 同一做法）。</p>
- */
-const activeRequests = new WeakMap<object, Promise<void>>()
-
 export interface UseMerchantWorkspaceOptions {
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: () => Promise<MerchantWorkspace | null>
-  updater?: (input: ShopProfileInput) => Promise<MerchantWorkspace>
+  loader?: (signal: AbortSignal) => Promise<MerchantWorkspace | null>
+  updater?: (input: ShopProfileInput, signal: AbortSignal) => Promise<MerchantWorkspace>
 }
 
 export function useMerchantWorkspace(options: UseMerchantWorkspaceOptions = {}) {
-  const nuxtApp = useNuxtApp()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   /*
@@ -40,13 +32,16 @@ export function useMerchantWorkspace(options: UseMerchantWorkspaceOptions = {}) 
    */
   const sessionFetcher = useRequestFetch() as Fetcher
 
-  const load = options.loader ?? (() => fetchMyShop({ apiBase, fetcher: sessionFetcher }))
-  const send = options.updater ?? ((input: ShopProfileInput) => updateShopProfile(input, { apiBase }))
-
-  const workspace = useState<MerchantWorkspace | null>('merchant-workspace', () => null)
-  const loaded = useState<boolean>('merchant-workspace-loaded', () => false)
-  const pending = useState<boolean>('merchant-workspace-pending', () => false)
+  const load = options.loader ?? ((signal: AbortSignal) => fetchMyShop({ apiBase, fetcher: sessionFetcher, signal }))
+  const send = options.updater ?? ((input: ShopProfileInput, signal: AbortSignal) => updateShopProfile(input, { apiBase, signal }))
+  const resource = useSessionResource<MerchantWorkspace | null>('merchant-workspace', () => null, load)
+  const { value: workspace, loaded, pending, refresh, ensureLoaded, reset } = resource
+  const { sessionKey } = useAuthSession()
+  const writes = useRequestScope(() => `${sessionKey.value}:${resource.generation.value}`)
   const saving = useState<boolean>('merchant-workspace-saving', () => false)
+  let inFlight: ScopedRequest | null = null
+  watch(resource.generation, () => { saving.value = false; inFlight = null }, { flush: 'sync' })
+  if (getCurrentScope()) onScopeDispose(() => { if (inFlight) saving.value = false })
 
   /** 是不是商户。null 与「还没加载」是两回事，所以要配合 loaded 一起读。 */
   const isMerchant = computed(() => workspace.value !== null)
@@ -62,47 +57,24 @@ export function useMerchantWorkspace(options: UseMerchantWorkspaceOptions = {}) 
    */
   const canFulfilOrders = computed(() => workspace.value === null || workspace.value.canFulfilOrders)
 
-  async function refresh(): Promise<void> {
-    const existing = activeRequests.get(nuxtApp)
-    if (existing) return existing
-    const request = (async () => {
-      pending.value = true
-      try {
-        workspace.value = await load()
-        loaded.value = true
-      } catch {
-        // 失败不标记 loaded，ensureLoaded 后续可重试；错误提示由全局钩子负责。
-        // 这里刻意不把 workspace 清空——一次网络抖动不该让页面以为用户失去了店铺。
-        loaded.value = false
-      } finally {
-        pending.value = false
-        activeRequests.delete(nuxtApp)
-      }
-    })()
-    activeRequests.set(nuxtApp, request)
-    return request
-  }
-
-  /** 尚未成功加载时拉取；已加载则直接返回，不重复往返。 */
-  async function ensureLoaded(): Promise<void> {
-    if (loaded.value) return
-    await refresh()
-  }
-
-  async function saveProfile(input: ShopProfileInput): Promise<void> {
-    if (saving.value) return
+  async function saveProfile(input: ShopProfileInput): Promise<boolean> {
+    if (saving.value) return false
+    const request = writes.begin()
+    inFlight = request
     saving.value = true
     try {
-      workspace.value = await send(input)
+      const result = await send(input, request.signal)
+      if (!request.current()) return false
+      resource.replace(result)
+      return true
+    } catch (failure) {
+      if (request.current()) throw failure
+      return false
     } finally {
-      saving.value = false
+      if (request.current()) saving.value = false
+      if (inFlight === request) inFlight = null
+      request.finish()
     }
-  }
-
-  /** 登出等场景下清空，避免换账号后仍显示上一个人的店铺。 */
-  function reset(): void {
-    workspace.value = null
-    loaded.value = false
   }
 
   return {

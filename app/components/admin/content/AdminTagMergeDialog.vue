@@ -11,6 +11,8 @@ import { useI18n } from '#imports'
 import AdminSearchField from '../AdminSearchField.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { fetchAdminContentTags } from '../../../features/content/api/content-tag-admin'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import type { AdminContentTag, ContentTagRef } from '../../../features/content/model/content-tag'
 
 const props = defineProps<{
@@ -33,30 +35,35 @@ const candidates = ref<AdminContentTag[]>([])
 const searching = ref(false)
 const searched = ref(false)
 const selected = ref<ContentTagRef | null>(null)
-let searchSequence = 0
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.source?.id]))
+const searches = useRequestScope(identity)
 
 const title = computed(() => props.source ? t('admin.contentTags.merge.title', { name: props.source.name }) : '')
 
-watch(() => props.source?.id, () => {
+watch(identity, () => {
   keyword.value = ''
   candidates.value = []
   searched.value = false
   selected.value = null
-})
+  searching.value = false
+}, { flush: 'sync' })
 
 async function search(value: string) {
   const query = value.trim()
-  const sequence = ++searchSequence
+  searches.invalidate()
   selected.value = null
   if (!query) {
     candidates.value = []
     searched.value = false
+    searching.value = false
     return
   }
+  const request = searches.begin()
   searching.value = true
   try {
-    const page = await fetchAdminContentTags({ keyword: query, page: 1, size: CANDIDATE_LIMIT + 1 }, { apiBase: props.apiBase })
-    if (sequence !== searchSequence) return
+    const page = await fetchAdminContentTags({ keyword: query, page: 1, size: CANDIDATE_LIMIT + 1 }, { apiBase: props.apiBase, signal: request.signal })
+    if (!request.current()) return
     candidates.value = page.items
       .filter(tag => tag.canonical === null && tag.id !== props.source?.id)
       .slice(0, CANDIDATE_LIMIT)
@@ -64,7 +71,8 @@ async function search(value: string) {
   } catch {
     // 提示由全局 http 钩子负责；候选保持原样
   } finally {
-    if (sequence === searchSequence) searching.value = false
+    if (request.current()) searching.value = false
+    request.finish()
   }
 }
 </script>

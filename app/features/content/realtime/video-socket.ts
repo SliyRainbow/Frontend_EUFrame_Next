@@ -14,6 +14,7 @@
 import type { RawStompClientLike } from '../../../services/stomp-types'
 import { bearerHeader, createRawStompClient } from '../../../services/stomp-client'
 import { normalizeId, type ApiId } from '../../../utils/id'
+import { decodeTransportText } from '../../../utils/html-escape'
 import type { VideoEpisodeWatching } from '../model/video-episode-stats'
 interface BackendDanmakuDTO {
   text: string
@@ -126,7 +127,7 @@ function normalizeOptionalId(value: ApiId | null | undefined, field: string): st
 
 /** 历史弹幕规整：与 video-detail.ts 中的 BackendDanmakuDTO → VideoDanmakuDTO 对齐 */
 export function normalizeBackendDanmaku(raw: BackendDanmakuDTO | VideoSocketDanmaku): VideoSocketDanmaku {
-  const text = typeof raw.text === 'string' ? raw.text : ''
+  const text = typeof raw.text === 'string' ? decodeTransportText(raw.text) : ''
   const time = typeof raw.time === 'number' && Number.isFinite(raw.time) ? raw.time : 0
   const color = typeof raw.color === 'string' && raw.color.trim()
     ? raw.color.startsWith('#') ? raw.color : `#${raw.color}`

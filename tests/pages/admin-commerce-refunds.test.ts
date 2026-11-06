@@ -11,6 +11,7 @@ import RefundsPage from '../../app/pages/admin/commerce/refunds.vue'
 import type { Refund } from '../../app/features/commerce/model/after-sale'
 import type { CashPayment } from '../../app/features/commerce/model/order-admin'
 import { ApiError } from '../../app/services/http'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const refundApi = vi.hoisted(() => ({
   fetchAdminRefunds: vi.fn(),
@@ -241,5 +242,25 @@ describe('AdminCommerceRefundsPage', () => {
     expect(feedback.warning).toHaveBeenCalledWith('退款结果不明，已转到「结果不明」：请到通道后台核对后记下结论。')
     expect(orderApi.fetchRefundsDue).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-refunds-return-dialog"]').exists()).toBe(false)
+  })
+
+  it('clears a refund decision on logout and ignores its late completion', async () => {
+    let resolve!: (value: Refund) => void
+    refundApi.resolveRefund.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(RefundsPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="admin-refunds-resolve-9001"]').trigger('click')
+    await choose(wrapper, 'refunded')
+    await typeInto(wrapper, 'admin-refunds-resolve-note', '已核对支付通道')
+    await wrapper.get('[data-testid="admin-refunds-resolve-confirm"]').trigger('click')
+    useAuthSession().invalidateSession()
+    resolve(refund({ status: 'SUCCEEDED' }))
+    await flushPromises()
+    expect(refundApi.resolveRefund.mock.calls[0]![2].signal.aborted).toBe(true)
+    expect(wrapper.find('[data-testid="admin-refunds-resolve-dialog"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('RF20260930080000abcd1234')
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(refundApi.fetchAdminRefunds).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

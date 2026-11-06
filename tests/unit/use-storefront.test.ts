@@ -230,4 +230,24 @@ describe('useStorefront', () => {
     expect(calls).toBe(1)
     expect(state.categories.value).toHaveLength(1)
   })
+
+  it('discards an old next page before the replacement first page has arrived', async () => {
+    let finishOld!: (value: StorefrontProductPage) => void
+    let finishNew!: (value: StorefrontProductPage) => void
+    const { sort, state } = setup({ loader: async params => {
+      if (params.sort === 'price_asc') return new Promise(resolve => { finishNew = resolve })
+      if (params.page === 2) return new Promise(resolve => { finishOld = resolve })
+      return page([product('old-first')], 2)
+    } })
+    await flushPromises()
+    const more = state.loadMore()
+    sort.value = 'price_asc'
+    await flushPromises()
+    finishOld(page([product('old-tail')], 2))
+    await more
+    expect(state.items.value.map(item => item.id)).not.toContain('old-tail')
+    finishNew(page([product('new-first')], 1))
+    await flushPromises()
+    expect(state.items.value.map(item => item.id)).toEqual(['new-first'])
+  })
 })

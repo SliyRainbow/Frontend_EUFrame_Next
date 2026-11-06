@@ -8,7 +8,7 @@
  * 条件写在地址栏里（status / merchantId / orderNo）：店铺管理里的「订单」就是带着 merchantId 链过来的。
  * 「待退回的款项」不在这里另做一份，入口链到退款核对台的那一栏。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../../components/admin/AdminListToolbar.vue'
@@ -18,6 +18,8 @@ import AdminCommerceStatus from '../../../../components/admin/commerce/AdminComm
 import MerchantAvatar from '../../../../components/commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../../composables/ui/useFeedback'
 import { useSeo } from '../../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../../services/http'
 import { fetchAdminOrders, fetchRefundsDue } from '../../../../features/commerce/api/order-admin'
 import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../../features/commerce/model/order'
@@ -61,6 +63,13 @@ const totalElements = ref(0)
 const pending = ref(false)
 /** 待退回的款项有几笔：入口上标出来，有钱等着退时一眼看得到。 */
 const dueCount = ref(0)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, filter.value, merchantId.value, orderNo.value]))
+const countReads = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
+  pending.value = false; dueCount.value = 0; orderNo.value = ''; orderNoInput.value = ''
+}, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
   key,
@@ -89,6 +98,7 @@ function handleError(error: unknown) {
 }
 
 async function load(nextPage = page.value) {
+  const request = reads.begin(true)
   pending.value = true
   try {
     const result = await fetchAdminOrders({
@@ -97,25 +107,29 @@ async function load(nextPage = page.value) {
       orderNo: orderNo.value || null,
       page: nextPage,
       size: PAGE_SIZE
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     page.value = nextPage
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
 /** 入口上的计数是增强信息：取不到就不标数字，不打扰（不弹错误）。 */
 async function loadDueCount() {
+  const request = countReads.begin(true)
   try {
-    dueCount.value = (await fetchRefundsDue({ page: 1, size: 1 }, { apiBase })).totalElements
+    const result = await fetchRefundsDue({ page: 1, size: 1 }, { apiBase, signal: request.signal })
+    if (request.current()) dueCount.value = result.totalElements
   } catch (error) {
     if (error instanceof ApiError) error.silent = true
-  }
+  } finally { request.finish() }
 }
 
 function applyFilters() {

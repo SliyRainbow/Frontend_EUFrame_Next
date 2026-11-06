@@ -6,8 +6,10 @@
  * 改运费不影响已经下的单——运费在开单那一刻就算进了订单。运费是卖价的一部分：
  * 店铺暂停或关闭期间能看不能改，由页面经 readonly 传进来。</p>
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { fetchShippingPolicy, saveShippingPolicy } from '../../features/commerce/api/merchant-promotion'
 import {
@@ -24,8 +26,13 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey, isAuthenticated } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+let mounted = false
 
-const form = ref<ShippingPolicyForm>({ feeAmount: '0', feePoints: '0', freeOverAmount: '', freeOverPoints: '' })
+const emptyForm = (): ShippingPolicyForm => ({ feeAmount: '0', feePoints: '0', freeOverAmount: '', freeOverPoints: '' })
+const form = ref<ShippingPolicyForm>(emptyForm())
 const loaded = ref(false)
 const failed = ref(false)
 const saving = ref(false)
@@ -47,30 +54,45 @@ function valueFromEvent(event: Event): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   failed.value = false
   try {
-    form.value = shippingPolicyToForm(await fetchShippingPolicy({ apiBase }))
+    const result = await fetchShippingPolicy({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    form.value = shippingPolicyToForm(result)
     loaded.value = true
   } catch {
     // 全局错误钩子已提示；给重试入口，而不是让店主对着一张全 0 的表单以为是包邮
-    failed.value = true
-  }
+    if (request.current()) failed.value = true
+  } finally { request.finish() }
 }
 
 async function submit() {
-  if (props.readonly || problem.value || saving.value) return
+  if (!loaded.value || props.readonly || problem.value || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
-    form.value = shippingPolicyToForm(await saveShippingPolicy(shippingPolicyFromForm(form.value), { apiBase }))
+    const result = await saveShippingPolicy(shippingPolicyFromForm(form.value), { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
+    form.value = shippingPolicyToForm(result)
     feedback.success(t('merchant.settings.shipping.saved'))
   } catch {
     // 后端的说法由全局错误钩子提示；表单内容留着好改
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
-onMounted(() => { void load() })
+watch(sessionKey, () => {
+  form.value = emptyForm()
+  loaded.value = false
+  failed.value = false
+  saving.value = false
+  if (mounted && isAuthenticated.value) void load()
+}, { flush: 'sync' })
+onMounted(() => { mounted = true; void load() })
 </script>
 
 <template>

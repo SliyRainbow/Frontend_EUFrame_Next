@@ -8,6 +8,8 @@
 import { useMerchantProducts } from '../../app/composables/commerce/useMerchantProducts'
 import type { ProductPage } from '../../app/features/commerce/api/merchant-product'
 import type { Product, ProductSku } from '../../app/features/commerce/model/product'
+import { effectScope } from 'vue'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 function sku(overrides: Partial<ProductSku> = {}): ProductSku {
   return {
@@ -59,6 +61,82 @@ function deferred<T>() {
 }
 
 describe('useMerchantProducts', () => {
+  it('keeps the latest filter when list responses arrive out of order', async () => {
+    const scope = effectScope()
+    const first = deferred<ProductPage>()
+    const second = deferred<ProductPage>()
+    const state = scope.run(() => useMerchantProducts({
+      loader: ({ status }) => status === 'LISTED' ? second.promise : first.promise
+    }))!
+    try {
+      const initial = state.refresh()
+      const filtered = state.switchStatus('LISTED')
+      second.resolve(page([product({ id: '2', status: 'LISTED' })]))
+      await filtered
+      first.resolve(page([product({ id: '1', status: 'DRAFT' })]))
+      await initial
+      expect(state.products.value.map(item => item.id)).toEqual(['2'])
+      expect(state.pending.value).toBe(false)
+    } finally { scope.stop() }
+  })
+
+  it('clears private data and discards a completed write after the session changes', async () => {
+    const scope = effectScope()
+    const delayed = deferred<Product>()
+    const state = scope.run(() => useMerchantProducts({
+      loader: async () => page([product()]),
+      updater: () => delayed.promise
+    }))!
+    try {
+      await state.refresh()
+      const saving = state.editListing('1', { title: 'Old account', categoryId: null, imageUrls: [], attributes: [] })
+      useAuthSession().invalidateSession()
+      expect(state.products.value).toEqual([])
+      delayed.resolve(product({ title: 'Old account' }))
+      expect(await saving).toBeNull()
+      expect(state.products.value).toEqual([])
+      expect(state.busyId.value).toBeNull()
+    } finally { scope.stop() }
+  })
+
+  it('does not let a pre-mutation refresh restore stale stock or listing data', async () => {
+    const scope = effectScope()
+    const delayed = deferred<ProductPage>()
+    let loads = 0
+    const updated = product({ title: 'Updated' })
+    const state = scope.run(() => useMerchantProducts({
+      loader: () => ++loads === 2 ? delayed.promise : Promise.resolve(page([loads === 1 ? product() : updated])),
+      updater: async () => updated
+    }))!
+    try {
+      await state.refresh()
+      const refreshing = state.refresh()
+      await state.editListing('1', { title: 'Updated', categoryId: null, imageUrls: [], attributes: [] })
+      delayed.resolve(page([product()]))
+      await refreshing
+      expect(state.products.value[0]?.title).toBe('Updated')
+      expect(state.pending.value).toBe(false)
+    } finally { scope.stop() }
+  })
+
+  it('settles failed loads so a caller can retry without an unhandled rejection', async () => {
+    const scope = effectScope()
+    let fail = true
+    const state = scope.run(() => useMerchantProducts({ loader: async () => {
+      if (fail) throw new Error('offline')
+      return page([product()])
+    } }))!
+    try {
+      await state.refresh()
+      expect(state.loadFailed.value).toBe(true)
+      expect(state.isEmpty.value).toBe(false)
+      fail = false
+      await state.refresh()
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.products.value).toHaveLength(1)
+    } finally { scope.stop() }
+  })
+
   it('reports emptiness only after the first load settles', async () => {
     const state = useMerchantProducts({ loader: async () => page([]) })
 

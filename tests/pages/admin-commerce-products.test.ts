@@ -9,6 +9,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ProductsPage from '../../app/pages/admin/commerce/products.vue'
 import type { AdminProduct } from '../../app/features/commerce/model/product'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
   fetchAdminProducts: vi.fn(),
@@ -88,9 +89,25 @@ describe('AdminCommerceProductsPage', () => {
     await wrapper.get('[data-testid="admin-products-approve-1"]').trigger('click')
     await flushPromises()
 
-    expect(api.approveProduct).toHaveBeenCalledWith('1', '', { apiBase: 'http://localhost:8080' })
+    expect(api.approveProduct).toHaveBeenCalledWith('1', '', expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }))
     expect(feedback.success).toHaveBeenCalledOnce()
     expect(api.fetchAdminProducts).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards an approval response from the previous account without reloading or announcing it', async () => {
+    let resolve!: (value: AdminProduct) => void
+    api.approveProduct.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(ProductsPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="admin-products-approve-1"]').trigger('click')
+    useAuthSession().invalidateSession()
+    resolve(product({ status: 'LISTED' }))
+    await flushPromises()
+    expect(api.approveProduct.mock.calls[0]![2].signal.aborted).toBe(true)
+    expect(api.fetchAdminProducts).toHaveBeenCalledTimes(1)
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="admin-products-approve-1"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
 
@@ -238,7 +255,7 @@ describe('AdminCommerceProductsPage · edit keeps the category', () => {
 
     expect(api.editProductAsAdmin).toHaveBeenCalledWith('1', {
       title: '帆布托特包', subtitle: '双面印刷', description: null, coverUrl: null, categoryId: '2'
-    }, { apiBase: 'http://localhost:8080' })
+    }, expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }))
   })
 
   it('offers only active categories, children under their parent, plus uncategorised', async () => {

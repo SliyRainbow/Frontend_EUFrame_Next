@@ -8,6 +8,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AfterSaleRequestDialog from '../../../app/components/commerce/AfterSaleRequestDialog.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { ApiError } from '../../../app/services/http'
 import type { AfterSaleType } from '../../../app/features/commerce/model/after-sale'
 import type { Order } from '../../../app/features/commerce/model/order'
@@ -149,5 +150,28 @@ describe('AfterSaleRequestDialog', () => {
     await wrapper.setProps({ open: true })
 
     expect(wrapper.get('[data-testid="after-sale-request-reason"]').attributes('value')).toBe('还没写完')
+  })
+
+  it.each(['logout', 'order', 'reopen', 'unmount'])('ignores an old submission after %s', async (change) => {
+    let finish!: (result: unknown) => void
+    afterSaleApi.requestAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
+    await typeReason(wrapper, '旧订单的原因')
+    await submitButton(wrapper).trigger('click')
+    if (change === 'logout') useAuthSession().invalidateSession()
+    else if (change === 'order') await wrapper.setProps({ order: order({ id: '43' }) })
+    else if (change === 'reopen') {
+      await wrapper.setProps({ open: false })
+      await wrapper.setProps({ open: true })
+    } else wrapper.unmount()
+    finish({ id: '77' })
+    await flushPromises()
+    expect(wrapper.emitted('submitted')).toBeUndefined()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(afterSaleApi.requestAfterSale.mock.calls[0]![1].signal.aborted).toBe(true)
+    if (change === 'logout' || change === 'order') {
+      expect(wrapper.get('[data-testid="after-sale-request-reason-count"]').text()).toBe('0/500')
+    }
+    if (change !== 'unmount') wrapper.unmount()
   })
 })

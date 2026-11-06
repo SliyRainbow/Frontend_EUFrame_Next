@@ -57,11 +57,11 @@ const taskEnvironment = {
   ...(task === 'dev' ? { NODE_OPTIONS: devNodeOptions() } : {})
 }
 
-function run(bin, args) {
+function run(bin, args, environment = taskEnvironment) {
   return new Promise((resolveRun, rejectRun) => {
     const child = spawn(process.execPath, [bin, ...args], {
       cwd: projectRoot,
-      env: taskEnvironment,
+      env: environment,
       stdio: 'inherit'
     })
     child.once('error', rejectRun)
@@ -89,6 +89,14 @@ if (task === 'typecheck') {
     }
   }
 } else {
+  // Vue's standalone TypeScript transform follows the root tsconfig references,
+  // even when the production bundle has its own buildDir. Prepare missing IDE
+  // configs once; never rebuild an existing dev cache while its server is running.
+  if (task !== 'dev' && ['app', 'server', 'shared', 'node'].some(project =>
+    !existsSync(resolve(projectRoot, '.nuxt', `tsconfig.${project}.json`)))) {
+    const prepareCode = await run(nuxtBin, ['prepare'], { ...taskEnvironment, EUFRAME_NUXT_BUILD_DIR: '.nuxt' })
+    if (prepareCode !== 0) process.exit(prepareCode)
+  }
   exitCode = await run(nuxtBin, [task, ...extraArgs])
 }
 

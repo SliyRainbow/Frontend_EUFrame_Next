@@ -6,7 +6,7 @@
  * 而 /admin/forum 那一段被 SecurityConfig 限成 EDITOR，版主也进不去。
  * 处置动作不在这里做——点进帖子详情，那里有完整的治理菜单和上下文。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
@@ -14,6 +14,8 @@ import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
 import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { fetchModerationQueue } from '../../services/forum/moderation'
 import type { ForumTopicSummary } from '../../services/forum/forum'
 
@@ -25,6 +27,9 @@ const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('forum.moderation.queue.title'), robots: 'noindex,nofollow' })
 
 const { hasAnyAuthority, load } = useForumModeration()
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+let mounted = false
 
 const items = ref<ForumTopicSummary[]>([])
 const cursor = ref<string | null>(null)
@@ -36,30 +41,54 @@ const failed = ref(false)
 const empty = computed(() => !pending.value && !failed.value && items.value.length === 0)
 
 async function loadPage(append = false) {
+  if (!hasAnyAuthority.value || (append && (pending.value || loadingMore.value || !hasMore.value))) return
+  const request = reads.begin(true)
   if (append) loadingMore.value = true
   else pending.value = true
   failed.value = false
   try {
-    const page = await fetchModerationQueue({ cursor: append ? cursor.value ?? undefined : undefined }, { apiBase })
+    const page = await fetchModerationQueue({ cursor: append ? cursor.value ?? undefined : undefined }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     items.value = append ? [...items.value, ...page.items] : page.items
     cursor.value = page.nextCursor
     hasMore.value = page.hasMore
   } catch {
-    failed.value = true
+    if (request.current()) failed.value = true
   } finally {
-    pending.value = false
-    loadingMore.value = false
+    if (request.current()) {
+      pending.value = false
+      loadingMore.value = false
+    }
+    request.finish()
   }
 }
 
-onMounted(async () => {
+async function initialize() {
+  const request = reads.begin(true)
   // 权限先就位：没有任何治理权限时不必发队列请求（后端也会 403）
-  await load()
-  if (!hasAnyAuthority.value) {
-    pending.value = false
-    return
+  try {
+    await load(true)
+    if (!request.current()) return
+    if (hasAnyAuthority.value) await loadPage()
+    else pending.value = false
+  } finally {
+    request.finish()
   }
-  await loadPage()
+}
+
+watch(sessionKey, () => {
+  items.value = []
+  cursor.value = null
+  hasMore.value = false
+  pending.value = mounted
+  loadingMore.value = false
+  failed.value = false
+  if (mounted) void initialize()
+}, { flush: 'sync' })
+
+onMounted(() => {
+  mounted = true
+  void initialize()
 })
 </script>
 

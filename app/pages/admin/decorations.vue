@@ -15,6 +15,8 @@ import AdminDecorationDialog from '../../components/admin/AdminDecorationDialog.
 import DecorationPreview from '../../components/decoration/DecorationPreview.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { deleteCatalogItem, fetchCatalog, type CatalogItem } from '../../features/decoration/api/decoration-admin'
 import { DECORATION_KINDS, type DecorationKind } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
@@ -40,6 +42,13 @@ const dialogOpen = ref(false)
 const editing = ref<CatalogItem | null>(null)
 const deleting = ref<CatalogItem | null>(null)
 const deletingBusy = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, kind.value, page.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  items.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
+  pending.value = false; deletingBusy.value = false; deleting.value = null; editing.value = null; dialogOpen.value = false
+}, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'preview', label: t('admin.decorations.columns.preview'), width: '9rem' },
@@ -51,16 +60,19 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    const result = await fetchCatalog({ kind: kind.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchCatalog({ kind: kind.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     items.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch {
     // 全局错误钩子已提示
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -94,16 +106,19 @@ function deleteBlocker(item: CatalogItem): string | null {
 async function confirmDelete() {
   const target = deleting.value
   if (!target || deletingBusy.value) return
+  const request = writes.begin()
   deletingBusy.value = true
   try {
-    await deleteCatalogItem(target.id, { apiBase })
+    await deleteCatalogItem(target.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.decorations.deleted', { name: target.name }))
-    deleting.value = null
+    if (deleting.value === target) deleting.value = null
     void load()
   } catch {
     // 全局错误钩子已提示（刚好有人买了、或刚被上架）
   } finally {
-    deletingBusy.value = false
+    if (request.current()) deletingBusy.value = false
+    request.finish()
   }
 }
 

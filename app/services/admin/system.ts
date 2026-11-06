@@ -31,7 +31,7 @@ export async function fetchAllAdminSystemConfigs(
   const list = await unwrap(
     () => fetcher<AdminSysConfig[] | null>(
       '/api/admin/system/configs',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAllAdminSystemConfigs'
   )
@@ -46,7 +46,7 @@ export async function fetchAdminSystemConfig(
   return unwrap(
     () => fetcher<AdminSysConfig | null>(
       `/api/admin/system/config/${encodeURIComponent(key)}`,
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminSystemConfig'
   )
@@ -60,7 +60,7 @@ export async function saveAdminSystemConfig(
   await unwrap(
     () => fetcher<void>(
       '/api/admin/system/config',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: config })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: config, signal: options.signal })
     ),
     'api.admin.saveAdminSystemConfig'
   )
@@ -81,7 +81,7 @@ export async function fetchAdminUploadCategories(
   const list = await unwrap(
     () => fetcher<AdminUploadCategory[] | null>(
       '/api/admin/system/upload-policy/catalog',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminUploadCategories'
   )
@@ -111,7 +111,7 @@ export async function sendAdminTestMail(
   const result = await unwrap(
     () => fetcher<MailTestResult>(
       '/api/admin/system/mail/test',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { recipient } })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { recipient }, signal: options.signal })
     ),
     'api.admin.sendAdminTestMail'
   )

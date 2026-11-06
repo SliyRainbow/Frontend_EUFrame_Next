@@ -3,13 +3,15 @@
  * 论坛管理·帖子：状态筛选 + 标题搜索 + 审核（通过/驳回）+ 处置（置顶/精华/锁定/隐藏/恢复/删除）。
  * 待审帖行内直接给"通过/驳回"；其余状态给处置按钮组。所有动作走 services/admin/forum。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import Pagination from '../Pagination.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope, type ScopedRequest } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   deleteAdminForumTopic,
@@ -42,6 +44,13 @@ const busyId = ref<string | null>(null)
 /** 驳回弹层状态：目标行 + 原因输入 */
 const rejecting = ref<AdminForumTopicItem | null>(null)
 const rejectReason = ref('')
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, keyword.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
+  pending.value = false; busyId.value = null; rejecting.value = null; rejectReason.value = ''; keyword.value = ''
+}, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'id', label: t('admin.forum.topics.columns.id'), width: '5rem' },
@@ -58,6 +67,7 @@ const columns = computed<AdminTableColumn[]>(() => [
  * 否则每次操作整张表都会被骨架/spinner 顶掉再画回来，肉眼就是"闪一下"。
  */
 async function load(nextPage = 1, silent = false) {
+  const request = reads.begin(true)
   if (!silent) pending.value = true
   try {
     const result = await fetchAdminForumTopics({
@@ -65,15 +75,17 @@ async function load(nextPage = 1, silent = false) {
       keyword: keyword.value.trim() || undefined,
       page: nextPage,
       size: 20
-    })
+    }, { signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     page.value = result.number + 1
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    if (!silent) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -104,17 +116,19 @@ function handleError(error: unknown) {
   feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
-function withBusy(id: string, run: () => Promise<void>) {
+function withBusy(id: string, run: (request: ScopedRequest) => Promise<void>) {
   if (busyId.value) return
+  const request = writes.begin()
   busyId.value = id
-  void run()
-    .catch(handleError)
-    .finally(() => { busyId.value = null })
+  void run(request)
+    .catch(error => { if (request.current()) handleError(error) })
+    .finally(() => { if (request.current()) busyId.value = null; request.finish() })
 }
 
 function approve(row: AdminForumTopicItem) {
-  withBusy(row.id, async () => {
-    await reviewAdminForumTopic(row.id, { action: 'approve' })
+  withBusy(row.id, async request => {
+    await reviewAdminForumTopic(row.id, { action: 'approve' }, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.topics.approveSuccess'))
     await load(page.value, true)
   })
@@ -128,10 +142,11 @@ function openReject(row: AdminForumTopicItem) {
 function confirmReject() {
   const row = rejecting.value
   if (!row) return
-  withBusy(row.id, async () => {
-    await reviewAdminForumTopic(row.id, { action: 'reject', reason: rejectReason.value.trim() || undefined })
+  withBusy(row.id, async request => {
+    await reviewAdminForumTopic(row.id, { action: 'reject', reason: rejectReason.value.trim() || undefined }, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.topics.rejectSuccess'))
-    rejecting.value = null
+    if (rejecting.value === row) rejecting.value = null
     await load(page.value, true)
   })
 }
@@ -148,8 +163,9 @@ function patchRow(id: string, patch: Partial<AdminForumTopicItem>) {
 function togglePin(row: AdminForumTopicItem) {
   // 置顶三态轮转：NONE → BOARD → GLOBAL → NONE
   const next = row.pinnedScope === 'NONE' ? 'BOARD' : row.pinnedScope === 'BOARD' ? 'GLOBAL' : 'NONE'
-  withBusy(row.id, async () => {
-    await moderateAdminForumTopic(row.id, { pinnedScope: next })
+  withBusy(row.id, async request => {
+    await moderateAdminForumTopic(row.id, { pinnedScope: next }, { signal: request.signal })
+    if (!request.current()) return
     patchRow(row.id, { pinnedScope: next })
     feedback.success(t(`admin.forum.topics.pinned.${next}`))
   })
@@ -157,8 +173,9 @@ function togglePin(row: AdminForumTopicItem) {
 
 function toggleFeatured(row: AdminForumTopicItem) {
   const next = !row.featured
-  withBusy(row.id, async () => {
-    await moderateAdminForumTopic(row.id, { featured: next })
+  withBusy(row.id, async request => {
+    await moderateAdminForumTopic(row.id, { featured: next }, { signal: request.signal })
+    if (!request.current()) return
     patchRow(row.id, { featured: next })
     feedback.success(t(next ? 'admin.forum.topics.featuredOn' : 'admin.forum.topics.featuredOff'))
   })
@@ -166,32 +183,36 @@ function toggleFeatured(row: AdminForumTopicItem) {
 
 function toggleLocked(row: AdminForumTopicItem) {
   const next = !row.locked
-  withBusy(row.id, async () => {
-    await moderateAdminForumTopic(row.id, { locked: next })
+  withBusy(row.id, async request => {
+    await moderateAdminForumTopic(row.id, { locked: next }, { signal: request.signal })
+    if (!request.current()) return
     patchRow(row.id, { locked: next })
     feedback.success(t(next ? 'admin.forum.topics.lockedOn' : 'admin.forum.topics.lockedOff'))
   })
 }
 
 function hide(row: AdminForumTopicItem) {
-  withBusy(row.id, async () => {
-    await hideAdminForumTopic(row.id)
+  withBusy(row.id, async request => {
+    await hideAdminForumTopic(row.id, undefined, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.topics.hideSuccess'))
     await load(page.value, true)
   })
 }
 
 function restore(row: AdminForumTopicItem) {
-  withBusy(row.id, async () => {
-    await restoreAdminForumTopic(row.id)
+  withBusy(row.id, async request => {
+    await restoreAdminForumTopic(row.id, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.topics.restoreSuccess'))
     await load(page.value, true)
   })
 }
 
 function remove(row: AdminForumTopicItem) {
-  withBusy(row.id, async () => {
-    await deleteAdminForumTopic(row.id)
+  withBusy(row.id, async request => {
+    await deleteAdminForumTopic(row.id, undefined, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.topics.deleteSuccess'))
     await load(page.value, true)
   })

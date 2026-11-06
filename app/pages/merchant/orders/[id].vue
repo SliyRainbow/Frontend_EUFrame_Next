@@ -9,7 +9,7 @@
  * 买家申请了退款、店主还没处理完（model 的 holdsShipment）时发货按钮禁用，并给去处理售后的链接；
  * 后端同样会拒（409 after_sale_pending），撞上时重拉并提示——售后可能是在这一页打开之后才申请的。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import OrderAmountSummary from '../../../components/commerce/OrderAmountSummary.vue'
@@ -19,6 +19,8 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useMerchantOrderSummary } from '../../../composables/commerce/useMerchantOrderSummary'
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   fetchMerchantOrderDetail,
@@ -47,15 +49,29 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const summary = useMerchantOrderSummary()
 const merchant = useMerchantWorkspace()
+const { sessionKey, isAuthenticated } = useAuthSession()
 
 const orderId = computed(() => String(route.params.id ?? ''))
 const detail = ref<MerchantOrderDetail | null>(null)
 const loaded = ref(false)
+const loadFailed = ref(false)
+const pending = ref(false)
 const shipDialogOpen = ref(false)
 const shipping = ref(false)
 const shipForm = ref({ carrier: '', trackingNo: '', note: '' })
 /** 这张单的售后（新的在前）。取不到时是空表：发货照给，后端仍会把关。 */
 const afterSales = ref<AfterSale[]>([])
+const identity = computed(() => JSON.stringify([sessionKey.value, orderId.value]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
+
+watch(identity, () => {
+  detail.value = null
+  afterSales.value = []
+  loaded.value = loadFailed.value = pending.value = shipping.value = shipDialogOpen.value = false
+  shipForm.value = { carrier: '', trackingNo: '', note: '' }
+}, { flush: 'sync' })
+watch(identity, () => { if (isAuthenticated.value) void load() })
 
 const order = computed(() => detail.value?.order.order ?? null)
 /** 挡着发货的那张售后（规则在 model）：买家要退款，店主还没答复、平台还没裁定，或已经在退款。 */
@@ -69,30 +85,34 @@ function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
-/**
- * 载入订单。
- *
- * 失败时保持 `loaded=false`，页面停在骨架屏——与站内其它详情页统一的失败表现
- * （不画错误块，异常由全局钩子弹 toast）。这里必须自己 catch：`void load()`
- * 抛出去就是一个没人接的 rejection。
- */
+/** Detail and its optional after-sales share the same order/session and refresh generation. */
 async function load() {
+  const request = reads.begin(true)
+  if (!request.current()) return
+  const target = orderId.value
+  pending.value = true
+  loadFailed.value = false
   try {
-    detail.value = await fetchMerchantOrderDetail(orderId.value, { apiBase })
+    const result = await fetchMerchantOrderDetail(target, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    detail.value = result
     loaded.value = true
-    // 没付过款的单不会有售后，省一次请求
-    if (detail.value.order.order.paidAt) void loadAfterSales()
-    else afterSales.value = []
-  } catch {
-    loaded.value = false
-  }
-}
-
-async function loadAfterSales() {
-  try {
-    afterSales.value = await fetchMerchantOrderAfterSales(orderId.value, { apiBase })
-  } catch {
-    // 全局错误钩子已提示；售后区不画，订单本身照常可看
+    afterSales.value = []
+    if (result.order.order.paidAt) {
+      try {
+        const sales = await fetchMerchantOrderAfterSales(target, { apiBase, signal: request.signal })
+        if (request.current()) afterSales.value = sales
+      } catch (failure) {
+        // The order remains readable; the backend still enforces shipment holds.
+        if (!request.current() && failure instanceof ApiError) failure.silent = true
+      }
+    }
+  } catch (failure) {
+    if (request.current()) loadFailed.value = true
+    else if (failure instanceof ApiError) failure.silent = true
+  } finally {
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -103,18 +123,25 @@ function openShipDialog() {
 
 async function confirmShip() {
   if (!shipFormReady.value || shipping.value) return
+  const request = writes.begin()
+  if (!request.current()) return
   shipping.value = true
   try {
     await shipMerchantOrder(orderId.value, {
       carrier: shipForm.value.carrier.trim(),
       trackingNo: shipForm.value.trackingNo.trim(),
       note: shipForm.value.note.trim() || null
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     shipDialogOpen.value = false
     // 重拉而不是就地拼：发货会同时产生一条状态事件，拼出来的轨迹会缺这一条
     await load()
-    void summary.refresh()
+    if (request.current()) void summary.refresh()
   } catch (error) {
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     // 买家刚申请了退款：说清楚为什么发不了，重拉之后发货按钮会禁用并给出售后链接
     if (isAfterSalePendingError(error)) {
       if (error instanceof ApiError) error.silent = true
@@ -123,7 +150,8 @@ async function confirmShip() {
       await load()
     }
   } finally {
-    shipping.value = false
+    if (request.current()) shipping.value = false
+    request.finish()
   }
 }
 
@@ -134,13 +162,16 @@ useSeo({ title: () => t('merchant.orderDetail.title'), robots: 'noindex,nofollow
 
 <template>
   <section data-testid="merchant-order-detail-page" class="space-y-5">
-    <!-- 取不到数据一直停在骨架屏，异常靠全局 toast——与站内详情页统一的失败表现 -->
-    <div v-if="!loaded || !order" data-testid="merchant-order-detail-skeleton" class="space-y-4" aria-hidden="true">
+    <div v-if="loadFailed" role="alert" data-testid="merchant-order-detail-error" class="flex items-center gap-3 py-6 text-sm">
+      {{ t('common.loadFailed') }}
+      <md-text-button :disabled="pending || undefined" data-testid="merchant-order-detail-retry" @click="load">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-if="!loaded && !loadFailed" data-testid="merchant-order-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-48 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <template v-else>
+    <template v-else-if="order">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-1">
           <h1 class="font-mono text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ order.orderNo }}</h1>

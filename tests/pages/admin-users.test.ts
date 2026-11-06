@@ -76,7 +76,7 @@ describe('admin users', () => {
     // 资金、成长两个表单只给管理员，这里的查看者只是审核员：至少有账号信息那一个
     expect(wrapper.find('form').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-user-sanctions"]').exists()).toBe(true)
-    expect(sanctions.fetchUserSanctions).toHaveBeenCalledWith('2', { limit: 20 })
+    expect(sanctions.fetchUserSanctions).toHaveBeenCalledWith('2', expect.objectContaining({ limit: 20 }))
 
     await wrapper.get('[data-testid="admin-user-comments"]').trigger('click')
     expect(navigateTo).toHaveBeenCalledWith({ path: '/admin/comments', query: { userId: '2' } })

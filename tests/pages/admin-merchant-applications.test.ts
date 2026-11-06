@@ -70,7 +70,7 @@ describe('AdminMerchantApplicationsPage', () => {
     await wrapper.get('[data-testid="admin-merchant-approve-1"]').trigger('click')
     await flushPromises()
 
-    expect(api.approveMerchantApplication).toHaveBeenCalledWith('1', '', { apiBase: 'http://localhost:8080' })
+    expect(api.approveMerchantApplication).toHaveBeenCalledWith('1', '', expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }))
     expect(feedback.success).toHaveBeenCalledOnce()
     expect(api.fetchMerchantApplications).toHaveBeenCalledTimes(2)
   })

@@ -275,4 +275,33 @@ describe('AdminCommerceOrderDetailPage', () => {
     await wrapper.get('[data-testid="admin-order-detail-back"]').trigger('click')
     expect(navigateTo).toHaveBeenCalledWith('/admin/commerce/orders')
   })
+
+  it('loads a new route target and discards a slower previous order with private shipping data', async () => {
+    setMockRoute({ path: '/admin/commerce/orders/42', params: { id: '42' } })
+    let resolve!: (value: ReturnType<typeof detail>) => void
+    api.fetchAdminOrder.mockReturnValueOnce(new Promise(res => { resolve = res }))
+    const wrapper = mount(OrderDetailPage, { global })
+    await flushPromises()
+    api.fetchAdminOrder.mockResolvedValue({ ...detail(), order: { ...detail().order, id: '43', orderNo: 'CURRENT-ORDER' } })
+    setMockRoute({ path: '/admin/commerce/orders/43', params: { id: '43' } })
+    await flushPromises()
+    resolve(detail())
+    await flushPromises()
+    expect(api.fetchAdminOrder.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(wrapper.get('[data-testid="admin-order-detail-summary"]').text()).toContain('CURRENT-ORDER')
+    expect(wrapper.get('[data-testid="admin-order-detail-summary"]').text()).not.toContain('EU20260922001')
+    wrapper.unmount()
+  })
+
+  it('offers a retry when reading the order fails', async () => {
+    setMockRoute({ path: '/admin/commerce/orders/42', params: { id: '42' } })
+    api.fetchAdminOrder.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(detail())
+    const wrapper = mount(OrderDetailPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="admin-order-detail-missing"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="admin-order-detail-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="admin-order-detail-summary"]').text()).toContain('EU20260922001')
+    wrapper.unmount()
+  })
 })

@@ -100,14 +100,15 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     expect(detail.status()).toBe(200)
     expect((await detail.json()).data.status).toBe('PUBLISHED')
     test.info().annotations.push({ type: 'R2 smoke', description: 'article published in the disposable database' })
-    const readback = await page.evaluate(async (assetId) => {
-      const response = await fetch(`/api/content/media-assets/${assetId}/content`)
+    const readback = await test.step('read the complete R2 object through the authorized browser route', () => page.evaluate(async (assetId) => {
+      const response = await fetch(`/api/content/media-assets/${assetId}/content`, { signal: AbortSignal.timeout(60_000) })
       const content = await response.arrayBuffer()
       const digest = await crypto.subtle.digest('SHA-256', content)
       return { status: response.status, bytes: content.byteLength,
         sha256: Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('') }
-    }, session.assetId)
+    }, session.assetId))
     expect(readback).toEqual({ status: 200, bytes: payload.length, sha256: expectedHash })
+    test.info().annotations.push({ type: 'R2 smoke', description: 'complete object readback hash verified' })
     await page.goto(`/gallery/${articleId}`)
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     const image = page.getByRole('img', { name: title, exact: true }).first()

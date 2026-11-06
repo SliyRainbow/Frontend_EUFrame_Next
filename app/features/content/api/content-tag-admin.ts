@@ -27,6 +27,7 @@ interface ApiAliasResult {
 
 export interface ContentTagAdminRequestOptions {
   apiBase?: string
+  signal?: AbortSignal
   fetcher?: Fetcher
 }
 
@@ -42,7 +43,7 @@ export async function fetchAdminContentTags(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
     () => fetcher<SpringPage<ApiAdminContentTag>>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
+      apiBase: options.apiBase, signal: options.signal,
       query: { keyword: request.keyword?.trim() || undefined, page: request.page, size: request.size }
     })),
     'api.admin.fetchAdminContentTags'
@@ -63,7 +64,7 @@ export async function fetchAdminContentTags(
 export async function fetchContentTagAliases(tagId: ApiId, options: ContentTagAdminRequestOptions = {}): Promise<ContentTagRef[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const aliases = await unwrap(
-    () => fetcher<ApiContentTagRef[]>(tagPath(tagId, 'aliases'), buildOptions({ apiBase: options.apiBase })),
+    () => fetcher<ApiContentTagRef[]>(tagPath(tagId, 'aliases'), buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.admin.fetchContentTagAliases'
   )
   return (aliases ?? []).map(mapContentTagRef)
@@ -77,7 +78,7 @@ export async function aliasContentTag(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     () => fetcher<ApiAliasResult>(tagPath(tagId, 'alias'), buildOptions({
-      apiBase: options.apiBase,
+      apiBase: options.apiBase, signal: options.signal,
       method: 'PUT',
       body: { canonicalTagId: normalizeId(canonicalTagId, 'canonical tag id') }
     })),
@@ -93,7 +94,7 @@ export async function aliasContentTag(
 export async function removeContentTagAlias(tagId: ApiId, options: ContentTagAdminRequestOptions = {}): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    () => fetcher<null>(tagPath(tagId, 'alias'), buildOptions({ apiBase: options.apiBase, method: 'DELETE' })),
+    () => fetcher<null>(tagPath(tagId, 'alias'), buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })),
     'api.admin.removeContentTagAlias'
   )
 }

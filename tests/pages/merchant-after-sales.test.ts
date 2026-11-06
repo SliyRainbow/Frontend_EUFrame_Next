@@ -12,6 +12,7 @@ import MerchantAfterSalesPage from '../../app/pages/merchant/after-sales/index.v
 import MerchantAfterSaleDetailPage from '../../app/pages/merchant/after-sales/[id].vue'
 import { useMerchantAfterSaleSummary } from '../../app/composables/commerce/useMerchantAfterSaleSummary'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { ApiError } from '../../app/services/http'
 import type { AfterSale, AfterSaleDetail, AfterSaleEvent } from '../../app/features/commerce/model/after-sale'
 import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
@@ -304,11 +305,41 @@ describe('MerchantAfterSaleDetailPage', () => {
     expect(wrapper.find('[data-testid="merchant-after-sale-approve"]').exists()).toBe(false)
   })
 
-  it('stays on the skeleton when the request cannot be loaded', async () => {
-    api.fetchMerchantAfterSale.mockRejectedValue(new Error('boom'))
+  it('offers a retry when the request cannot be loaded', async () => {
+    api.fetchMerchantAfterSale.mockRejectedValueOnce(new Error('boom')).mockResolvedValue(detail(afterSale()))
     const wrapper = mount(MerchantAfterSaleDetailPage, { global })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="merchant-after-sale-detail-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-after-sale-detail-skeleton"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="merchant-after-sale-detail-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="merchant-after-sale-status"]').text()).toBe('待答复')
+  })
+
+  it('does not restore a private detail from a read completing after logout', async () => {
+    let finish!: (value: AfterSaleDetail) => void
+    api.fetchMerchantAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantAfterSaleDetailPage, { global })
+    useAuthSession().invalidateSession()
+    finish(detail(afterSale()))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-after-sale-reason"]').exists()).toBe(false)
+    expect(api.fetchMerchantAfterSale.mock.calls[0]![1].signal.aborted).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not reload or report an approval from a previous account', async () => {
+    let finish!: (value: AfterSale) => void
+    api.approveAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = await mountWith(detail(afterSale()))
+    await wrapper.get('[data-testid="merchant-after-sale-approve"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-after-sale-approve-confirm"]').trigger('click')
+    useAuthSession().invalidateSession()
+    finish(afterSale({ status: 'REFUNDING' }))
+    await flushPromises()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(api.fetchMerchantAfterSale).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="merchant-after-sale-reason"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -18,7 +18,8 @@ vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession:
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
 
 async function fill(wrapper: ReturnType<typeof mount>) {
-  await wrapper.get('[data-testid="auth-register-nickname"]').setValue('pony_fan')
+  await wrapper.get('[data-testid="auth-register-username"]').setValue('pony-fan')
+  await wrapper.get('[data-testid="auth-register-nickname"]').setValue('小马爱好者')
   await wrapper.get('[data-testid="auth-register-email"]').setValue('pony@example.test')
   await wrapper.get('[data-testid="auth-register-password"]').setValue('Password123')
   await wrapper.get('[data-testid="auth-register-confirm"]').setValue('Password123')
@@ -44,7 +45,24 @@ describe('AuthRegisterForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(session.register).toHaveBeenCalledWith({ nickname: 'pony_fan', email: 'pony@example.test', password: 'Password123' })
+    expect(session.register).toHaveBeenCalledWith({ username: 'pony-fan', nickname: '小马爱好者', email: 'pony@example.test', password: 'Password123' })
+  })
+
+  it.each(['ab', 'a'.repeat(31), '中文用户名'])('rejects an invalid login username before sending a registration: %s', async username => {
+    const wrapper = mount(AuthRegisterForm, { global })
+    await fill(wrapper)
+    await wrapper.get('[data-testid="auth-register-username"]').setValue(username)
+    await wrapper.get('form').trigger('submit')
+    expect(session.register).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('用户名需为 3–30 位')
+  })
+
+  it('allows registration without a display name', async () => {
+    const wrapper = mount(AuthRegisterForm, { global })
+    await fill(wrapper)
+    await wrapper.get('[data-testid="auth-register-nickname"]').setValue('')
+    await wrapper.get('form').trigger('submit')
+    expect(session.register).toHaveBeenCalledWith({ username: 'pony-fan', email: 'pony@example.test', password: 'Password123' })
   })
 
   it('asks for the emailed code when the site requires email verification', async () => {
@@ -70,7 +88,7 @@ describe('AuthRegisterForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(session.register).toHaveBeenCalledWith({
-      nickname: 'pony_fan', email: 'pony@example.test', password: 'Password123', code: '654321'
+      username: 'pony-fan', nickname: '小马爱好者', email: 'pony@example.test', password: 'Password123', code: '654321'
     })
   })
 })

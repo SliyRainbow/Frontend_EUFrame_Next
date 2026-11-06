@@ -13,7 +13,7 @@
  * 申请、撤回之后重拉概况与提现记录；后端说页面过时（409，或下限刚被调高）时关掉对话框，
  * 三样与提现记录一起重拉，后端的说法由全局错误钩子提示。
  */
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import MerchantPayoutAccountForm from '../../components/merchant/MerchantPayoutAccountForm.vue'
@@ -25,6 +25,9 @@ import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { ApiError } from '../../services/http'
 import {
   cancelWithdrawal,
   fetchPayoutAccount,
@@ -55,6 +58,10 @@ const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const merchant = useMerchantWorkspace()
+const { sessionKey, isAuthenticated } = useAuthSession()
+const overviewRequests = useRequestScope(sessionKey)
+const fundRequests = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
 
 const PAGE = 'merchant.finance'
 const PAGE_SIZE = 20
@@ -72,29 +79,43 @@ const overviewLoaded = ref(false)
 const overviewFailed = ref(false)
 
 async function loadOverview() {
+  const request = overviewRequests.begin(true)
+  const fundsRequest = fundRequests.begin(true)
+  if (!request.current()) return
   overviewFailed.value = false
   try {
     const [nextFunds, nextAccount, nextPolicy] = await Promise.all([
-      fetchSettlementSummary({ apiBase }),
-      fetchPayoutAccount({ apiBase }),
-      fetchWithdrawalPolicy({ apiBase })
+      fetchSettlementSummary({ apiBase, signal: fundsRequest.signal }),
+      fetchPayoutAccount({ apiBase, signal: request.signal }),
+      fetchWithdrawalPolicy({ apiBase, signal: request.signal })
     ])
-    funds.value = nextFunds
+    if (!request.current()) return
+    if (fundsRequest.current()) funds.value = nextFunds
     account.value = nextAccount
     policy.value = nextPolicy
     overviewLoaded.value = true
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示；已经有数时留着旧的，首屏取不到才给重试
-    overviewFailed.value = !overviewLoaded.value
+    if (request.current()) overviewFailed.value = !overviewLoaded.value
+    else if (error instanceof ApiError) error.silent = true
+  } finally {
+    request.finish()
+    fundsRequest.finish()
   }
 }
 
 /** 申请、撤回之后变的只有钱的数，收款账户与提现规则不用重取。 */
 async function refreshFunds() {
+  const request = fundRequests.begin(true)
+  if (!request.current()) return
   try {
-    funds.value = await fetchSettlementSummary({ apiBase })
-  } catch {
+    const result = await fetchSettlementSummary({ apiBase, signal: request.signal })
+    if (request.current()) funds.value = result
+  } catch (error) {
     // 全局错误钩子已提示；留着旧的数
+    if (!request.current() && error instanceof ApiError) error.silent = true
+  } finally {
+    request.finish()
   }
 }
 
@@ -120,7 +141,8 @@ const shopNotice = computed(() => merchant.suspended.value
 // ---------------------------------------------------------------------------
 
 /** 一个分页列表的状态；两个标签各一份，互不牵连。页码对外 1 起。 */
-function pagedRecords<T>(fetchPage: (page: number) => Promise<MerchantFinancePage<T>>) {
+function pagedRecords<T>(fetchPage: (page: number, signal: AbortSignal) => Promise<MerchantFinancePage<T>>) {
+  const requests = useRequestScope(sessionKey)
   const items = shallowRef<T[]>([])
   const page = ref(1)
   const totalPages = ref(0)
@@ -130,30 +152,41 @@ function pagedRecords<T>(fetchPage: (page: number) => Promise<MerchantFinancePag
   /** 还没取到过就失败了：给重试。取到过之后翻页失败就留着上一页。 */
   const failed = ref(false)
   const pending = ref(false)
+  watch(sessionKey, () => {
+    items.value = []
+    page.value = 1
+    totalPages.value = totalElements.value = 0
+    loaded.value = failed.value = pending.value = false
+  }, { flush: 'sync' })
 
   async function load(next: number = page.value) {
+    const request = requests.begin(true)
+    if (!request.current()) return
     pending.value = true
     failed.value = false
     try {
-      const result = await fetchPage(next)
+      const result = await fetchPage(next, request.signal)
+      if (!request.current()) return
       items.value = result.content
       page.value = next
       totalPages.value = result.totalPages
       totalElements.value = result.totalElements
       loaded.value = true
-    } catch {
+    } catch (error) {
       // 全局错误钩子已提示
-      failed.value = !loaded.value
+      if (request.current()) failed.value = !loaded.value
+      else if (error instanceof ApiError) error.silent = true
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
   return { items, page, totalPages, totalElements, loaded, failed, pending, load }
 }
 
-const withdrawals = pagedRecords(page => fetchWithdrawals({ page, size: PAGE_SIZE }, { apiBase }))
-const settlements = pagedRecords(page => fetchSettlements({ page, size: PAGE_SIZE }, { apiBase }))
+const withdrawals = pagedRecords((page, signal) => fetchWithdrawals({ page, size: PAGE_SIZE }, { apiBase, signal }))
+const settlements = pagedRecords((page, signal) => fetchSettlements({ page, size: PAGE_SIZE }, { apiBase, signal }))
 
 type RecordTab = 'withdrawals' | 'settlements'
 /** 顺序即标签顺序：店主来这一页多半是为了提现，提现记录在前。 */
@@ -184,8 +217,18 @@ const withdrawalOpen = ref(false)
 /** 正在确认撤回的那一笔。 */
 const cancelling = ref<Withdrawal | null>(null)
 const cancelBusy = ref(false)
+watch(sessionKey, () => {
+  funds.value = account.value = policy.value = null
+  overviewLoaded.value = overviewFailed.value = accountFormOpen.value = withdrawalOpen.value = cancelBusy.value = false
+  cancelling.value = null
+  activeTab.value = 'withdrawals'
+}, { flush: 'sync' })
+watch(sessionKey, () => {
+  if (isAuthenticated.value) { void loadOverview(); void withdrawals.load(1) }
+})
 
 function onAccountSaved(saved: PayoutAccount) {
+  overviewRequests.invalidate()
   account.value = saved
   accountFormOpen.value = false
 }
@@ -207,13 +250,20 @@ function onWithdrawalStale() {
 async function confirmCancel() {
   const target = cancelling.value
   if (!target || cancelBusy.value) return
+  const request = writes.begin()
+  if (!request.current()) return
   cancelBusy.value = true
   try {
-    await cancelWithdrawal(target.id, { apiBase })
+    await cancelWithdrawal(target.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.withdrawals.cancel.done`))
     cancelling.value = null
     await Promise.all([refreshFunds(), withdrawals.load()])
   } catch (error) {
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     // 平台刚开始打款（409 processing）或已经办结：页面过时了，重拉之后撤回按钮跟着收起
     if (isWithdrawalStale(error)) {
       cancelling.value = null
@@ -221,7 +271,8 @@ async function confirmCancel() {
       void withdrawals.load()
     }
   } finally {
-    cancelBusy.value = false
+    if (request.current()) cancelBusy.value = false
+    request.finish()
   }
 }
 

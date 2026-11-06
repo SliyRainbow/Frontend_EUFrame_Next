@@ -26,6 +26,7 @@ import type { ChatMessageDTO } from './message-service'
 import type { RawStompClientLike } from '../stomp-types'
 import { bearerHeader, createRawStompClient } from '../stomp-client'
 import { isValidId, normalizeId, type ApiId } from '../../utils/id'
+import { decodeTransportText } from '../../utils/html-escape'
 
 export interface MessageSocketSendPayload {
   receiverId: ApiId
@@ -256,7 +257,8 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
           ...payload,
           id: normalizeId(payload.id as ApiId, 'message id'),
           senderId: normalizeId(payload.senderId as ApiId, 'sender id'),
-          receiverId: normalizeId(payload.receiverId as ApiId, 'receiver id')
+          receiverId: normalizeId(payload.receiverId as ApiId, 'receiver id'),
+          content: decodeTransportText(payload.content)
         })
       } catch {
         return

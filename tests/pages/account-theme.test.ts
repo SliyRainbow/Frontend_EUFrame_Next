@@ -8,6 +8,7 @@ import ThemePage from '../../app/pages/account/theme.vue'
 import { useThemeEditor } from '../../app/composables/theme/useThemeEditor'
 import { normalizeThemeSettings } from '../../app/features/theme/model/theme-settings'
 import { themeFileOf } from '../../app/features/theme/model/theme-file'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchMyTheme: vi.fn(), saveMyTheme: vi.fn(), resetMyTheme: vi.fn() }))
 vi.mock('../../app/features/theme/api/theme', async importOriginal => ({
@@ -51,6 +52,22 @@ describe('account theme page', () => {
     for (const spy of Object.values(api)) spy.mockReset()
     for (const spy of Object.values(feedback)) spy.mockReset()
     profile.setTheme.mockReset()
+  })
+
+  it('clears the private theme and ignores a late pause result after logout', async () => {
+    api.fetchMyTheme.mockResolvedValue(stored(true))
+    let resolve!: (value: ReturnType<typeof stored>) => void
+    api.saveMyTheme.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="account-theme-toggle"]').trigger('click')
+    useAuthSession().invalidateSession()
+    expect(api.saveMyTheme.mock.calls[0]![1].signal.aborted).toBe(true)
+    resolve(stored(false))
+    await flushPromises()
+    expect(profile.setTheme).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="account-theme-status"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('invites making a theme when there is none', async () => {

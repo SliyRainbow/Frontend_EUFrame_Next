@@ -159,7 +159,7 @@ describe('useAuthSession', () => {
 
     const { useAuthSession, AUTH_SESSION_STORAGE_KEY } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
-    await session.register({ nickname: 'new', email: 'n@e.com', password: 'pw' })
+    await session.register({ username: 'new', email: 'n@e.com', password: 'pw' })
 
     expect(session.authToken.value).toBeNull()
     expect(session.currentUser.value?.id).toBe('99')

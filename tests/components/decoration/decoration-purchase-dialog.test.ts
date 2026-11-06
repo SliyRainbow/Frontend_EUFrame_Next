@@ -10,6 +10,7 @@ import { resetNuxtImportMocks } from '#imports'
 import DecorationPurchaseDialog from '../../../app/components/decoration/DecorationPurchaseDialog.vue'
 import { ApiError } from '../../../app/services/http'
 import type { DecorationItem } from '../../../app/features/decoration/model/decoration'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ purchaseDecoration: vi.fn(), equipDecoration: vi.fn() }))
 vi.mock('../../../app/features/decoration/api/decoration', async importOriginal => ({
@@ -69,6 +70,39 @@ describe('DecorationPurchaseDialog', () => {
     for (const spy of Object.values(feedback)) spy.mockClear()
     wallet.current = { points: 300, balance: '10.00', avatar: null, nickname: '小马' }
     wallet.setDecorations.mockClear()
+  })
+
+  it('drops a purchase result after the same item has been closed and reopened', async () => {
+    let resolve!: (receipt: typeof RECEIPT) => void
+    api.purchaseDecoration.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mountDialog()
+    await wrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
+    await wrapper.setProps({ item: null })
+    await wrapper.setProps({ item: FRAME })
+    resolve(RECEIPT)
+    await flushPromises()
+    expect(wrapper.emitted('purchased')).toBeUndefined()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="decoration-purchase-receipt"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('never applies the previous account appearance after the session changes', async () => {
+    api.purchaseDecoration.mockResolvedValue(RECEIPT)
+    let resolve!: (appearance: { avatarFrame: null; title: null }) => void
+    api.equipDecoration.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mountDialog()
+    await wrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="decoration-purchase-wear"]').trigger('click')
+    feedback.success.mockClear()
+    useAuthSession().invalidateSession()
+    expect(api.equipDecoration.mock.calls[0]![1].signal.aborted).toBe(true)
+    resolve({ avatarFrame: null, title: null })
+    await flushPromises()
+    expect(wallet.setDecorations).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('lists each way to pay and picks the first one the wallet can cover', () => {

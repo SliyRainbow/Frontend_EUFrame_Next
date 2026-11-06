@@ -59,21 +59,21 @@ export interface SaveStorageLocation {
 export async function fetchStorageAdapters(options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return (await unwrap(() => fetcher<StorageAdapterDescriptor[] | null>(
-    '/api/admin/system/storage/adapters', buildOptions({ apiBase: options.apiBase })
+    '/api/admin/system/storage/adapters', buildOptions({ apiBase: options.apiBase, signal: options.signal })
   ), 'api.admin.fetchStorageAdapters')) ?? []
 }
 
 export async function fetchStorageDeliveryModes(options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return (await unwrap(() => fetcher<StorageDeliveryMode[] | null>(
-    '/api/admin/system/storage/delivery-modes', buildOptions({ apiBase: options.apiBase })
+    '/api/admin/system/storage/delivery-modes', buildOptions({ apiBase: options.apiBase, signal: options.signal })
   ), 'api.admin.fetchStorageDeliveryModes')) ?? []
 }
 
 export async function fetchStorageLocations(options: AdminServiceOptions = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return (await unwrap(() => fetcher<StorageLocation[] | null>(
-    '/api/admin/system/storage/locations', buildOptions({ apiBase: options.apiBase })
+    '/api/admin/system/storage/locations', buildOptions({ apiBase: options.apiBase, signal: options.signal })
   ), 'api.admin.fetchStorageLocations')) ?? []
 }
 
@@ -81,7 +81,7 @@ export async function saveStorageLocation(payload: SaveStorageLocation, options:
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<StorageLocation>(
     '/api/admin/system/storage/locations',
-    buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
+    buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
   ), 'api.admin.saveStorageLocation')
 }
 
@@ -89,6 +89,6 @@ export async function testStorageLocation(code: string, options: AdminServiceOpt
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(() => fetcher<void>(
     `/api/admin/system/storage/locations/${encodeURIComponent(code)}/test`,
-    buildOptions({ apiBase: options.apiBase, method: 'POST' })
+    buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })
   ), 'api.admin.testStorageLocation')
 }

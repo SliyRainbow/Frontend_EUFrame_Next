@@ -1,5 +1,6 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   fetchEvaluationSummary,
   fetchProductEvaluations,
@@ -23,20 +24,18 @@ const DEFAULT_PAGE_SIZE = 10
  * <p>客户端加载：评价在详情页的折叠线以下，商品详情本身也是进页后才取的，
  * 为它单独做服务端渲染不划算。</p>
  *
- * <p>换筛选时丢弃在途结果：先点「差评」再立刻点「有图」，慢回来的差评列表不能盖掉有图列表。
- * 用递增的请求序号判断，而不是比较筛选值——同一个筛选连点两次也是两次请求。</p>
- *
- * <p>失败不往外抛：接口错误已由全局错误钩子弹过 toast，这里只负责把状态摆对——
- * 列表取不到就退回骨架屏（与站内详情页"取不到就停在骨架"的约定一致），
- * 翻页取不到就留着已有的几条和"查看更多"按钮，点一下就是重试。</p>
+ * <p>请求属于当前商品和筛选；切换或卸载时取消旧请求。首屏失败提供重试，
+ * 翻页失败保留已有列表，点“查看更多”可重试。</p>
  */
 export function useProductEvaluations(options: UseProductEvaluationsOptions = {}) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
-  const loadPage = options.pageLoader
-    ?? ((productId, filter, page, size) => fetchProductEvaluations(productId, { filter, page, size }, { apiBase }))
-  const loadSummary = options.summaryLoader ?? ((productId) => fetchEvaluationSummary(productId, { apiBase }))
+  const loadPage = (id: string, filter: EvaluationFilter, page: number, signal: AbortSignal) => options.pageLoader
+    ? options.pageLoader(id, filter, page, pageSize)
+    : fetchProductEvaluations(id, { filter, page, size: pageSize }, { apiBase, signal })
+  const loadSummary = (id: string, signal: AbortSignal) => options.summaryLoader
+    ? options.summaryLoader(id) : fetchEvaluationSummary(id, { apiBase, signal })
 
   const summary = ref<EvaluationSummary | null>(null)
   const items = ref<PublicEvaluation[]>([])
@@ -46,60 +45,78 @@ export function useProductEvaluations(options: UseProductEvaluationsOptions = {}
   const loading = ref(false)
   const loadingMore = ref(false)
   const loaded = ref(false)
-  let productId = ''
-  let requestSeq = 0
+  const failed = ref(false)
+  const productId = ref('')
+  const identity = computed(() => JSON.stringify([productId.value, filter.value]))
+  const pages = useRequestScope(identity)
+  const summaries = useRequestScope(productId)
+  watch(identity, () => {
+    items.value = []
+    page.value = totalPages.value = 0
+    loading.value = loadingMore.value = loaded.value = failed.value = false
+  }, { flush: 'sync' })
 
   const hasMore = computed(() => loaded.value && page.value < totalPages.value)
 
   /** 进页：汇总与第一页并行取。汇总失败不连累列表，反之亦然——两块各自显示各自的状态。 */
   async function load(id: string) {
-    productId = id
+    if (productId.value !== id) {
+      productId.value = id
+      summary.value = null
+      filter.value = 'all'
+    }
     await Promise.all([refreshSummary(), reload()])
   }
 
   async function refreshSummary() {
-    if (!productId) return
+    if (!productId.value) return
+    const request = summaries.begin(true)
     try {
-      summary.value = await loadSummary(productId)
+      const result = await loadSummary(productId.value, request.signal)
+      if (request.current()) summary.value = result
     } catch {
       // 汇总缺席时标题不带条数、chip 不带数字，列表照常可用
-    }
+    } finally { request.finish() }
   }
 
   async function reload() {
-    if (!productId) return
-    const seq = ++requestSeq
+    if (!productId.value) return
+    const request = pages.begin(true)
+    failed.value = false
+    loadingMore.value = false
     loading.value = true
     try {
-      const result = await loadPage(productId, filter.value, 1, pageSize)
-      if (seq !== requestSeq) return
+      const result = await loadPage(productId.value, filter.value, 1, request.signal)
+      if (!request.current()) return
       items.value = result.content
       page.value = 1
       totalPages.value = result.totalPages
       loaded.value = true
     } catch {
-      if (seq === requestSeq) loaded.value = false
+      if (request.current()) failed.value = true
     } finally {
-      if (seq === requestSeq) loading.value = false
+      if (request.current()) loading.value = false
+      request.finish()
     }
   }
 
   async function loadMore() {
-    if (!productId || loadingMore.value || loading.value || !hasMore.value) return
-    const seq = requestSeq
+    if (!productId.value || loadingMore.value || loading.value || !hasMore.value) return
+    const request = pages.begin()
     loadingMore.value = true
     try {
       const next = page.value + 1
-      const result = await loadPage(productId, filter.value, next, pageSize)
+      const result = await loadPage(productId.value, filter.value, next, request.signal)
       // 等待期间换了筛选：这一页属于旧列表，丢弃
-      if (seq !== requestSeq) return
+      if (!request.current()) return
       items.value = [...items.value, ...result.content]
       page.value = next
       totalPages.value = result.totalPages
     } catch {
       // 已有的几条留着，按钮还在，点一下就是重试
     } finally {
-      loadingMore.value = false
+      if (request.current()) loadingMore.value = false
+      request.finish()
     }
   }
 
@@ -110,7 +127,7 @@ export function useProductEvaluations(options: UseProductEvaluationsOptions = {}
     return reload()
   }
 
-  return { summary, items, filter, loading, loadingMore, loaded, hasMore, load, loadMore, switchFilter }
+  return { summary, items, filter, loading, loadingMore, loaded, failed, hasMore, load, reload, loadMore, switchFilter }
 }
 
 /** 页面持有、传给评价区与购买面板共用的那份状态。 */

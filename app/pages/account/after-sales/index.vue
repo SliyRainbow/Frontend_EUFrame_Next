@@ -6,11 +6,13 @@
  * 主区顶上的标签切换两页。售后总是从某张订单发起的，所以这里只列、不给申请入口——申请在订单详情里。
  * 每张卡片说清楚这一步在等谁、期限是什么时候，点进去处理。
  */
-import { onMounted, onScopeDispose, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import EmptyState from '../../../components/content/common/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { fetchMyAfterSales } from '../../../features/commerce/api/after-sale'
 import type { AfterSale } from '../../../features/commerce/model/after-sale'
@@ -40,19 +42,23 @@ const pending = ref(false)
 /** 首屏判据用 loaded 而不是 pending：SSR 阶段 onMounted 还没跑，用 pending 判会先画成「没有售后」。 */
 const loaded = ref(false)
 const loadFailed = ref(false)
-let loadController: AbortController | null = null
-
-onScopeDispose(() => { loadController?.abort() })
+const { sessionKey, isAuthenticated } = useAuthSession()
+const reads = useRequestScope(computed(() => JSON.stringify([sessionKey.value, page.value])))
+watch(sessionKey, () => {
+  afterSales.value = []
+  page.value = 1
+  totalPages.value = totalElements.value = 0
+  pending.value = loaded.value = loadFailed.value = false
+}, { flush: 'sync' })
+watch(sessionKey, () => { if (isAuthenticated.value) void load() })
 
 async function load() {
-  loadController?.abort()
-  const controller = new AbortController()
-  loadController = controller
+  const request = reads.begin(true)
   pending.value = true
   loadFailed.value = false
   try {
-    const result = await fetchMyAfterSales({ page: page.value, size: PAGE_SIZE }, { apiBase, signal: controller.signal })
-    if (controller.signal.aborted) return
+    const result = await fetchMyAfterSales({ page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     afterSales.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
@@ -60,10 +66,11 @@ async function load() {
   } catch (error) {
     // 页面自己画了重试块，不再弹全局提示
     if (error instanceof ApiError) error.silent = true
-    if (controller.signal.aborted) return
+    if (!request.current()) return
     loadFailed.value = true
   } finally {
-    if (loadController === controller) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 

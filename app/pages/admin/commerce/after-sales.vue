@@ -7,7 +7,7 @@
  *
  * 地址栏带 `?id=` 时直接打开那张售后：订单详情里的「售后」就是这样链过来的，刷新、转发链接都还在。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
@@ -16,6 +16,8 @@ import Pagination from '../../../components/admin/Pagination.vue'
 import AdminCommerceStatus from '../../../components/admin/commerce/AdminCommerceStatus.vue'
 import AdminAfterSaleDetailDialog from '../../../components/admin/commerce/AdminAfterSaleDetailDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import { fetchAdminAfterSales } from '../../../features/commerce/api/after-sale-admin'
@@ -62,6 +64,15 @@ const totalElements = ref(0)
 const pending = ref(false)
 /** 正在看的售后；null 即弹层关闭。 */
 const viewingId = ref<string | null>(idFromQuery())
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(computed(() => JSON.stringify([sessionKey.value, filter.value])))
+watch(sessionKey, () => {
+  rows.value = []
+  viewingId.value = null
+  totalPages.value = totalElements.value = 0
+  pending.value = false
+  page.value = 1
+}, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
   key,
@@ -84,32 +95,36 @@ function handleError(error: unknown) {
   feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
-function fetchPage(pageNumber: number) {
+function fetchPage(pageNumber: number, signal: AbortSignal) {
   return fetchAdminAfterSales({
     status: filter.value === 'ALL' ? null : filter.value,
     page: pageNumber,
     size: PAGE_SIZE
-  }, { apiBase })
+  }, { apiBase, signal })
 }
 
 async function load(nextPage = page.value) {
+  const request = reads.begin(true)
   pending.value = true
   try {
     let target = nextPage
-    let result = await fetchPage(target)
+    let result = await fetchPage(target, request.signal)
+    if (!request.current()) return
     // 裁定后这张单离开了「待裁定」，最后一页可能空了：退回新的最后一页，而不是停在一张空表上
     if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
       target = result.totalPages
-      result = await fetchPage(target)
+      result = await fetchPage(target, request.signal)
+      if (!request.current()) return
     }
     rows.value = result.content
     page.value = target
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 

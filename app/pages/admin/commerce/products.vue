@@ -15,7 +15,7 @@
  * 修改是整体替换（标题、副标题、详情、封面、分类一起提交）：表单不带分类就等于每改一次都把分类清空，
  * 所以分类必须预填当前值、原样提交。分类列表取不到时保留原分类提交，宁可不让改分类，也不能悄悄清掉它。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -26,6 +26,8 @@ import AdminProductCategorySelect from '../../../components/admin/commerce/Admin
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   approveProduct,
@@ -89,6 +91,22 @@ const deleting = ref<AdminProduct | null>(null)
 
 /** 正在详情弹层里查看的商品。 */
 const viewing = ref<AdminProduct | null>(null)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const writes = useRequestScope(sessionKey)
+const categoryReads = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
+  pending.value = false; busyId.value = null; reasonTarget.value = null; reason.value = ''
+  editing.value = null; deleting.value = null; viewing.value = null
+  editForm.value = { title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' }
+  categories.value = null; categoriesLoading.value = false; categoriesFailed.value = false; categoryNotice.value = null
+}, { flush: 'sync' })
+
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'product', label: t('admin.products.columns.product') },
@@ -104,14 +122,19 @@ function valueFromEvent(event: Event): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    const result = await fetchAdminProducts({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchAdminProducts({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
+  } catch (error) {
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -128,24 +151,31 @@ function changePage(next: number) {
 }
 
 /** 处置后该行通常已离开当前队列，重拉而不是本地删：总数与分页都会变。 */
-async function dispatch(target: AdminProduct, action: () => Promise<unknown>, successKey: string) {
-  if (busyId.value) return
+async function dispatch(target: AdminProduct, action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
+  if (busyId.value) return false
+  const request = writes.begin()
   busyId.value = target.id
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return false
     feedback.success(t(successKey, { title: target.title }))
     await load()
+    return request.current()
+  } catch (error) {
+    if (request.current()) handleError(error)
+    return false
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
 function approve(row: AdminProduct) {
-  void dispatch(row, () => approveProduct(row.id, '', { apiBase }), 'admin.products.approved')
+  void dispatch(row, signal => approveProduct(row.id, '', { apiBase, signal }), 'admin.products.approved')
 }
 
 function reinstate(row: AdminProduct) {
-  void dispatch(row, () => reinstateProduct(row.id, '', { apiBase }), 'admin.products.reinstated')
+  void dispatch(row, signal => reinstateProduct(row.id, '', { apiBase, signal }), 'admin.products.reinstated')
 }
 
 function openReason(row: AdminProduct, action: 'reject' | 'suspend') {
@@ -159,27 +189,32 @@ async function confirmReason() {
   const text = reason.value.trim()
   if (!target || !text) return
   const action = reasonAction.value
-  await dispatch(target,
-    () => (action === 'reject'
-      ? rejectProduct(target.id, text, { apiBase })
-      : suspendProduct(target.id, text, { apiBase })),
+  const changed = await dispatch(target,
+    signal => (action === 'reject'
+      ? rejectProduct(target.id, text, { apiBase, signal })
+      : suspendProduct(target.id, text, { apiBase, signal })),
     action === 'reject' ? 'admin.products.rejected' : 'admin.products.suspended')
-  reasonTarget.value = null
+  if (changed && reasonTarget.value === target) reasonTarget.value = null
 }
 
 /** 取全量分类；失败时记下，编辑表单据此保留原分类、提示管理员。 */
 async function ensureCategories(): Promise<AdminProductCategory[] | null> {
   if (categories.value) return categories.value
+  const request = categoryReads.begin(true)
   categoriesLoading.value = true
   try {
-    categories.value = await fetchAdminCategories({ apiBase })
+    const result = await fetchAdminCategories({ apiBase, signal: request.signal })
+    if (!request.current()) return null
+    categories.value = result
     categoriesFailed.value = false
   } catch (error) {
     // 表单里就地说明「保留原分类」，不再弹全局错误
     if (error instanceof ApiError) error.silent = true
+    if (!request.current()) return null
     categoriesFailed.value = true
   } finally {
-    categoriesLoading.value = false
+    if (request.current()) categoriesLoading.value = false
+    request.finish()
   }
   return categories.value
 }
@@ -207,22 +242,22 @@ async function openEdit(row: AdminProduct) {
 async function confirmEdit() {
   const target = editing.value
   if (!target || !editForm.value.title.trim() || categoriesLoading.value) return
-  await dispatch(target, () => editProductAsAdmin(target.id, {
+  const changed = await dispatch(target, signal => editProductAsAdmin(target.id, {
     title: editForm.value.title.trim(),
     subtitle: editForm.value.subtitle.trim() || null,
     description: editForm.value.description.trim() || null,
     coverUrl: editForm.value.coverUrl.trim() || null,
     // 整体替换：不带分类就等于清空，所以总是原样或按新选择带上
     categoryId: editForm.value.categoryId || null
-  }, { apiBase }), 'admin.products.edited')
-  editing.value = null
+  }, { apiBase, signal }), 'admin.products.edited')
+  if (changed && editing.value === target) editing.value = null
 }
 
 async function confirmDelete() {
   const target = deleting.value
   if (!target) return
-  await dispatch(target, () => deleteProductAsAdmin(target.id, { apiBase }), 'admin.products.deleted')
-  deleting.value = null
+  const changed = await dispatch(target, signal => deleteProductAsAdmin(target.id, { apiBase, signal }), 'admin.products.deleted')
+  if (changed && deleting.value === target) deleting.value = null
 }
 
 /** 列表缩略图：封面优先，没有封面用图册首张；都没有就画占位图标。 */
@@ -232,12 +267,8 @@ function thumbnailOf(row: AdminProduct): string {
 
 /** 在详情弹层里看完直接处置：通过走原流程；驳回要填理由，换到理由对话框。 */
 async function approveFromDetail(row: AdminProduct) {
-  try {
-    await dispatch(row, () => approveProduct(row.id, '', { apiBase }), 'admin.products.approved')
-    viewing.value = null
-  } catch {
-    // 全局错误钩子已提示；弹层留着，审核员可以改为驳回或直接关掉
-  }
+  const changed = await dispatch(row, signal => approveProduct(row.id, '', { apiBase, signal }), 'admin.products.approved')
+  if (changed && viewing.value === row) viewing.value = null
 }
 
 function rejectFromDetail(row: AdminProduct) {

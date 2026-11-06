@@ -46,7 +46,8 @@ export interface LoginRequestDTO {
 }
 
 export interface RegisterRequestDTO {
-  nickname: string
+  username: string
+  nickname?: string
   email: string
   password: string
   /** 后台要求注册验证邮箱时必填：发到这个邮箱的 6 位验证码 */
@@ -114,10 +115,10 @@ export async function loginWithPassword(payload: LoginRequestDTO, options: AuthS
 
 export async function registerAccount(payload: RegisterRequestDTO, options: AuthServiceOptions = {}): Promise<AuthSessionDTO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  // 注册：后端要求 username/email/password；这里把前端的 nickname 字段直接当 username 提交，
-  // 后端在 AuthService 里会把同样的值写到 nickname 上。
+  // Login identity and display name have separate validation and persistence rules.
   const registerBody = {
-    username: payload.nickname,
+    username: payload.username.trim(),
+    ...(payload.nickname?.trim() ? { nickname: payload.nickname.trim() } : {}),
     email: payload.email,
     password: payload.password,
     ...(payload.code ? { code: payload.code.trim() } : {})
@@ -127,7 +128,7 @@ export async function registerAccount(payload: RegisterRequestDTO, options: Auth
     'api.auth.registerAccount'
   )
   // 注册成功后立刻登录；长期凭据由后端写入 HttpOnly cookie。
-  return loginWithPassword({ account: payload.email || payload.nickname, password: payload.password }, options)
+  return loginWithPassword({ account: payload.email || payload.username, password: payload.password }, options)
 }
 
 /** 注册前往邮箱发验证码；只有后台要求注册验证邮箱时可用 */

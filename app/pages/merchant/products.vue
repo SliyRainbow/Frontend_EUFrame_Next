@@ -13,7 +13,7 @@
  *
  * 商品编辑是整体替换：图册、参数、分类都要原样带回去，漏传一项就等于把它清空。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import ProductCategoryPicker from '../../components/commerce/ProductCategoryPicker.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
@@ -24,6 +24,7 @@ import ProductMediaEditor from '../../components/merchant/ProductMediaEditor.vue
 import { useMerchantProducts } from '../../composables/commerce/useMerchantProducts'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import type { ProductListingInput, SkuInput } from '../../features/commerce/api/merchant-product'
 import {
   isPlatformDecision,
@@ -46,6 +47,7 @@ definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 const { t } = useI18n()
 const shop = useMerchantProducts()
 const merchant = useMerchantWorkspace()
+const { sessionKey } = useAuthSession()
 
 /** 正在设限时折扣的商品；null 即对话框关着。 */
 const flashSaleProduct = ref<{ id: string; title: string } | null>(null)
@@ -135,9 +137,11 @@ function toListingInput(): ProductListingInput {
 async function saveProduct() {
   if (!productFormReady.value) return
   const target = editingProduct.value
-  if (target) await shop.editListing(target.id, toListingInput())
-  else await shop.createDraft(toListingInput())
-  productFormOpen.value = false
+  const editing = form.value
+  try {
+    const saved = target ? await shop.editListing(target.id, toListingInput()) : await shop.createDraft(toListingInput())
+    if (saved && form.value === editing) productFormOpen.value = false
+  } catch { /* The API error hook reports failure; keep the form for retry. */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -205,9 +209,26 @@ async function saveSku() {
     stockQuantity: optionalNumber(skuForm.value.stockQuantity),
     position: skuForm.value.position
   }
-  await shop.saveSku(product.id, input)
-  skuFormOpen.value = false
+  const editing = skuForm.value
+  try {
+    const saved = await shop.saveSku(product.id, input)
+    if (saved && skuForm.value === editing) skuFormOpen.value = false
+  } catch { /* Keep the specification form for retry. */ }
 }
+
+async function applyProductAction(action: Promise<unknown>) {
+  try { await action } catch { /* The API error hook owns the notice. */ }
+}
+
+watch(sessionKey, () => {
+  productFormOpen.value = skuFormOpen.value = false
+  editingProduct.value = skuOwner.value = null
+  editingSku.value = null
+  flashSaleProduct.value = null
+  form.value = emptyForm()
+  skuForm.value = { skuCode: '', displayName: '', imageUrl: '', priceAmount: '', pricePoints: '',
+    originalAmount: '', stockQuantity: '', position: 0 }
+}, { flush: 'sync' })
 
 // ---------------------------------------------------------------------------
 
@@ -272,7 +293,12 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
       首屏骨架：判据是「还没加载完」而不是「正在加载」。SSR 阶段 onMounted 尚未执行、
       pending 还是 false，用 pending 判会让首屏直接渲染成空态。与 account/merchant.vue 一致。
     -->
-    <div v-if="!shop.loaded.value && !shop.products.value.length" class="space-y-3" aria-hidden="true">
+    <div v-if="shop.loadFailed.value" role="alert" data-testid="merchant-products-error" class="flex items-center gap-3 py-6 text-sm">
+      {{ t('common.loadFailed') }}
+      <md-text-button :disabled="shop.pending.value || undefined" @click="shop.refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+
+    <div v-if="!shop.loaded.value && !shop.loadFailed.value" class="space-y-3" aria-hidden="true">
       <div v-for="n in 3" :key="n" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-extra-large)]" />
     </div>
 
@@ -357,13 +383,13 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
                 </md-text-button>
                 <md-text-button
                   :disabled="shop.busyId.value !== null || undefined"
-                  @click="shop.changeSkuActive(product.id, sku.id, !sku.active)"
+                  @click="applyProductAction(shop.changeSkuActive(product.id, sku.id, !sku.active))"
                 >
                   {{ sku.active ? t('merchant.products.deactivateSku') : t('merchant.products.activateSku') }}
                 </md-text-button>
                 <md-text-button
                   :disabled="shop.busyId.value !== null || !merchantMayEdit(product.status) || undefined"
-                  @click="shop.removeSku(product.id, sku.id)"
+                  @click="applyProductAction(shop.removeSku(product.id, sku.id))"
                 >
                   {{ t('merchant.products.deleteSku') }}
                 </md-text-button>
@@ -390,7 +416,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
             v-if="product.status === 'LISTED'"
             :data-testid="`merchant-products-delist-${product.id}`"
             :disabled="shop.busyId.value !== null || undefined"
-            @click="shop.delist(product.id)"
+            @click="applyProductAction(shop.delist(product.id))"
           >
             {{ t('merchant.products.delist') }}
           </md-outlined-button>
@@ -398,7 +424,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
             v-else-if="merchantMayList(product.status)"
             :data-testid="`merchant-products-submit-${product.id}`"
             :disabled="!product.skus.some(s => s.active) || shop.busyId.value !== null || undefined"
-            @click="shop.submitForListing(product.id)"
+            @click="applyProductAction(shop.submitForListing(product.id))"
           >
             {{ t('merchant.products.submit') }}
           </md-filled-button>

@@ -54,7 +54,7 @@ export async function fetchUserSanctions(
   const records = await unwrap(
     () => fetcher<ApiSanctionRecord[]>(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/sanctions`,
-      buildOptions({ apiBase: options.apiBase, query: { limit: options.limit } })
+      buildOptions({ apiBase: options.apiBase, query: { limit: options.limit }, signal: options.signal })
     ),
     'api.admin.fetchUserSanctions'
   )
@@ -72,6 +72,7 @@ export async function muteUser(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/mute`,
       buildOptions({
         apiBase: options.apiBase,
+        signal: options.signal,
         method: 'POST',
         body: {
           // 永久禁言不传 days，后端据此判定
@@ -90,7 +91,7 @@ export async function unmuteUser(userId: ApiId, options: AdminServiceOptions = {
   await unwrap(
     () => fetcher<string>(
       `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/unmute`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST' })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })
     ),
     'api.admin.unmuteUser'
   )

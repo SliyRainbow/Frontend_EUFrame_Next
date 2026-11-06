@@ -13,6 +13,7 @@ import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchant
 import { ApiError } from '../../app/services/http'
 import type { AfterSale } from '../../app/features/commerce/model/after-sale'
 import type { Order } from '../../app/features/commerce/model/order'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const merchantOrderApi = vi.hoisted(() => ({
   fetchMerchantOrders: vi.fn(),
@@ -340,14 +341,50 @@ describe('MerchantOrderDetailPage', () => {
     expect(wrapper.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(true)
   })
 
-  it('stays on the skeleton when the order cannot be loaded', async () => {
-    // 与站内其它详情页统一的失败表现：不画错误块，异常靠全局 toast
+  it('replaces a failed load with an actionable retry and recovers the order', async () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockRejectedValue(new Error('boom'))
 
     const wrapper = mount(MerchantOrderDetailPage, { global })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="merchant-order-detail-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-order-detail-skeleton"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="merchant-order-detail-error"]').text()).toContain('加载失败')
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    await wrapper.get('[data-testid="merchant-order-detail-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-order-detail-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="merchant-order-detail-page"]').text()).toContain('EU20260922001')
+  })
+
+  it('discards a late detail response after logout and aborts its request', async () => {
+    let release!: (value: unknown) => void
+    merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise(resolve => { release = resolve }))
+    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const signal = merchantOrderApi.fetchMerchantOrderDetail.mock.calls[0]![1].signal as AbortSignal
+    useAuthSession().invalidateSession()
+    expect(signal.aborted).toBe(true)
+    release({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-order-detail-shipment"]').exists()).toBe(false)
+    expect(afterSaleApi.fetchMerchantOrderAfterSales).not.toHaveBeenCalled()
+  })
+
+  it('does not reload another session or show success after a stale shipment finishes', async () => {
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    let release!: (value: Order) => void
+    merchantOrderApi.shipMerchantOrder.mockReturnValue(new Promise(resolve => { release = resolve }))
+    const wrapper = mount(MerchantOrderDetailPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-order-detail-ship"]').trigger('click')
+    await setFieldValue(wrapper, 'merchant-order-detail-carrier', '顺丰')
+    await setFieldValue(wrapper, 'merchant-order-detail-tracking-no', 'TEST1')
+    await wrapper.get('form').trigger('submit')
+    useAuthSession().invalidateSession()
+    release(order({ status: 'SHIPPED' }))
+    await flushPromises()
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledTimes(1)
+    expect(merchantOrderApi.fetchMerchantOrderSummary).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="merchant-order-detail-shipment"]').exists()).toBe(false)
   })
 
   it('says how the buyer paid, and nothing before the order is paid', async () => {

@@ -40,6 +40,7 @@ export interface ContentTaxonomyCatalog {
 
 export interface ContentTaxonomyOptions {
   apiBase?: string
+  signal?: AbortSignal
   fetcher?: Fetcher
   type?: ContentType
   activeOnly?: boolean
@@ -78,7 +79,7 @@ function mapCatalog(value: ContentTaxonomyCatalog & { dimensions?: ApiDimension[
 export async function fetchContentTaxonomy(options: ContentTaxonomyOptions = {}): Promise<ContentTaxonomyCatalog> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(() => fetcher<ContentTaxonomyCatalog>('/api/content/taxonomy', buildOptions({
-    apiBase: options.apiBase,
+    apiBase: options.apiBase, signal: options.signal,
     query: { type: options.type, activeOnly: options.activeOnly ?? true }
   })), 'api.content.fetchContentTaxonomy')
   return mapCatalog(result as ContentTaxonomyCatalog & { dimensions?: ApiDimension[] })

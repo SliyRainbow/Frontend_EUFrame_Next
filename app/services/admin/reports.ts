@@ -73,6 +73,7 @@ export async function fetchAdminReports(
   const page = await unwrap(
     () => fetcher<SpringPage<ApiReportItem>>('/api/admin/reports', buildOptions({
       apiBase: options.apiBase,
+      signal: options.signal,
       query: {
         status: request.status,
         targetType: request.targetType,
@@ -104,7 +105,7 @@ export async function handleAdminReport(
   await unwrap(
     () => fetcher<string>(
       `/api/admin/reports/${encodeURIComponent(normalizeId(id, 'report id'))}/handle`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.handleAdminReport'
   )

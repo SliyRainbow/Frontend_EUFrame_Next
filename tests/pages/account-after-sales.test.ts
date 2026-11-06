@@ -11,6 +11,7 @@ import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import AfterSalesPage from '../../app/pages/account/after-sales/index.vue'
 import AfterSaleDetailPage from '../../app/pages/account/after-sales/[id].vue'
 import { ApiError } from '../../app/services/http'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../../app/features/commerce/model/after-sale'
 
 const afterSaleApi = vi.hoisted(() => ({
@@ -83,6 +84,18 @@ describe('AccountAfterSalesPage', () => {
     for (const mock of Object.values(afterSaleApi)) mock.mockReset()
   })
 
+  it('does not restore private requests from a list finishing after logout', async () => {
+    let finish!: (value: ReturnType<typeof pageOf>) => void
+    afterSaleApi.fetchMyAfterSales.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(AfterSalesPage, { global })
+    useAuthSession().invalidateSession()
+    finish(pageOf([afterSale()]))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="after-sales-card-5"]').exists()).toBe(false)
+    expect(afterSaleApi.fetchMyAfterSales.mock.calls[0]![1].signal.aborted).toBe(true)
+    wrapper.unmount()
+  })
+
   it('lists each request with who it is waiting on, the deadline and the refund', async () => {
     afterSaleApi.fetchMyAfterSales.mockResolvedValue(pageOf([
       afterSale(),
@@ -139,6 +152,21 @@ describe('AccountAfterSaleDetailPage', () => {
     await flushPromises()
     return wrapper
   }
+
+  it('does not reload or notify after a withdrawal crosses an account change', async () => {
+    let finish!: (value: AfterSale) => void
+    afterSaleApi.withdrawAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = await mountWith(detail(afterSale()))
+    await wrapper.get('[data-testid="after-sale-detail-withdraw"]').trigger('click')
+    await wrapper.get('[data-testid="after-sale-withdraw-confirm"]').trigger('click')
+    useAuthSession().invalidateSession()
+    finish(afterSale({ status: 'WITHDRAWN' }))
+    await flushPromises()
+    expect(afterSaleApi.fetchMyAfterSale).toHaveBeenCalledTimes(1)
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="after-sale-detail-reason"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
 
   it('shows a fresh request: whom it waits on, the deadline, the refund and the request itself', async () => {
     const wrapper = await mountWith(detail(afterSale()))

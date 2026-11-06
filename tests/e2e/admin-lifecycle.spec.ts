@@ -1,0 +1,137 @@
+import { expect, test, type Page } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
+
+test.use({ locale: 'zh-CN' })
+test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires disposable administrator/editor accounts')
+
+async function field(page: Page, id: string, value: string) {
+  await page.getByTestId(id).locator('input, textarea').fill(value)
+}
+
+async function action(page: Page, path: string, click: () => Promise<void>, method = 'POST') {
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === method && new URL(response.url()).pathname === path), click()
+  ])
+  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  return (await response.json()).data
+}
+
+test('administrator settings and editor governance persist with separate role permissions', async ({ page: admin, browser, baseURL }, info) => {
+  test.setTimeout(180_000)
+  admin.setDefaultTimeout(15_000)
+  const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
+  const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: admin.viewportSize(),
+    isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch) })
+  const errors: string[] = []
+  try {
+    const editor = await context.newPage()
+    editor.setDefaultTimeout(15_000)
+    for (const page of [admin, editor]) page.on('pageerror', error => errors.push(error.message))
+    await loginLiveFixture(admin, `review_admin_${device}`)
+    await loginLiveFixture(editor, `review_editor_${device}`)
+
+    await test.step('editor access is enforced on API reads and writes', async () => {
+      for (const path of ['/api/admin/system/storage/locations', '/api/admin/commerce/orders', '/api/admin/growth/levels',
+        '/api/admin/forum/moderator-applications']) {
+        expect((await editor.request.get(path)).status(), path).toBe(403)
+      }
+      const configs = (await (await editor.request.get('/api/admin/system/configs')).json()).data
+      expect(configs.every((config: { configKey: string }) => config.configKey === 'announcement')).toBe(true)
+      const forbidden = await editor.request.post('/api/admin/system/config', {
+        headers: { 'X-EUFrame-CSRF': '1' }, data: { configKey: 'announcement', configValue: { maintenanceMode: true } }
+      })
+      expect(forbidden.status()).toBe(403)
+      await editor.goto('/admin')
+      await expect(editor.getByTestId('admin-dashboard')).toBeVisible()
+      await expect(editor.getByTestId('admin-dashboard').locator('a[href="/admin/commerce/refunds"]')).toHaveCount(0)
+    })
+
+    await test.step('editor creates a taxonomy dimension and term and merges a tag alias', async () => {
+      await editor.goto('/admin/content/taxonomy')
+      await editor.getByTestId('admin-taxonomy-dimension-create').click()
+      await field(editor, 'admin-taxonomy-dimension-key', `acceptance-${device}`)
+      await field(editor, 'admin-taxonomy-dimension-name-zh', `验收维度 ${device}`)
+      await editor.getByTestId('admin-taxonomy-dimension-dialog').getByRole('textbox', { name: '英文名称' }).fill(`Acceptance ${device}`)
+      const dimension = await action(editor, '/api/admin/content/taxonomy/dimensions',
+        () => editor.getByTestId('admin-taxonomy-dimension-save').click())
+      const card = editor.getByTestId('admin-taxonomy-dimension').filter({ hasText: `验收维度 ${device}` })
+      await card.getByTestId('admin-taxonomy-term-create').click()
+      await field(editor, 'admin-taxonomy-term-key', 'sample')
+      await field(editor, 'admin-taxonomy-term-name-zh', `验收子类 ${device}`)
+      await editor.getByTestId('admin-taxonomy-term-dialog').getByRole('textbox', { name: '英文名称' }).fill(`Sample ${device}`)
+      await action(editor, `/api/admin/content/taxonomy/dimensions/${dimension.id}/terms`,
+        () => editor.getByTestId('admin-taxonomy-term-save').click())
+      await editor.reload()
+      await expect(card).toContainText(`验收子类 ${device}`)
+
+      const tags = (await (await editor.request.get(`/api/admin/content/tags?keyword=${device}&size=50`)).json()).data.content
+      const canonical = tags.find((tag: { name: string }) => tag.name === `规范标签 ${device}`)
+      const alias = tags.find((tag: { name: string }) => tag.name === `别名标签 ${device}`)
+      expect(canonical).toBeTruthy()
+      expect(alias).toBeTruthy()
+      await editor.goto('/admin/content/tags')
+      await editor.getByTestId('admin-content-tags-search').locator('input').fill(device)
+      await editor.getByTestId('admin-content-tags-search').locator('input').press('Enter')
+      await editor.getByTestId(`admin-content-tag-merge-${alias.id}`).click()
+      await editor.getByTestId('admin-tag-merge-search').locator('input').fill(`规范标签 ${device}`)
+      await editor.getByTestId('admin-tag-merge-search').locator('input').press('Enter')
+      await editor.getByTestId(`admin-tag-merge-candidate-${canonical.id}`).click()
+      await action(editor, `/api/admin/content/tags/${alias.id}/alias`, () => editor.getByTestId('admin-tag-merge-confirm').click(), 'PUT')
+      await expect(editor.getByTestId('admin-tag-merge-dialog')).toHaveCount(0)
+      await expect(editor.getByTestId(`admin-content-tag-unalias-${alias.id}`)).toBeVisible()
+      await action(editor, `/api/admin/content/tags/${alias.id}/alias`, () => editor.getByTestId(`admin-content-tag-unalias-${alias.id}`).click(), 'DELETE')
+      await expect(editor.getByTestId(`admin-content-tag-merge-${alias.id}`)).toBeVisible()
+    })
+
+    await test.step('administrator edits growth rules and restores the original persisted value', async () => {
+      await admin.goto('/admin/growth')
+      const row = admin.getByTestId('admin-growth-page').locator('tbody tr').first()
+      const name = row.locator('md-outlined-text-field').nth(2).locator('input')
+      await expect(name).toBeVisible()
+      const original = await name.inputValue()
+      await name.fill(`验收等级 ${device}`)
+      await action(admin, '/api/admin/growth/levels', () => row.getByRole('button', { name: '保存', exact: true }).click())
+      await admin.reload()
+      await expect(name).toHaveValue(`验收等级 ${device}`)
+      await name.fill(original)
+      await action(admin, '/api/admin/growth/levels', () => row.getByRole('button', { name: '保存', exact: true }).click())
+    })
+
+    await test.step('configuration and upload policy use saved values and can recover from failed reads', async () => {
+      const original = (await (await admin.request.get('/api/admin/system/config/site_basic')).json()).data
+      await admin.goto('/admin/system/site-basics')
+      await field(admin, 'field-slogan', `验收标语 ${device}`)
+      await action(admin, '/api/admin/system/config', () => admin.getByTestId('settings-save').click())
+      await admin.reload()
+      await expect(admin.getByTestId('field-slogan').locator('input')).toHaveValue(`验收标语 ${device}`)
+      expect((await admin.request.post('/api/admin/system/config', {
+        headers: { 'X-EUFrame-CSRF': '1' }, data: original ?? { configKey: 'site_basic', configValue: {} }
+      })).status()).toBe(200)
+
+      await admin.route('**/api/admin/system/config/upload_policy', route => route.fulfill({
+        status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, data: null })
+      }))
+      await admin.goto('/admin/system/upload-policy')
+      const policy = admin.getByTestId('upload-policy-editor')
+      await expect(policy.getByRole('button', { name: '重试', exact: true })).toBeVisible()
+      await expect(policy.locator('form')).toHaveCount(0)
+      await admin.unroute('**/api/admin/system/config/upload_policy')
+      await policy.getByRole('button', { name: '重试', exact: true }).click()
+      const size = policy.getByTestId('upload-size-subtitle').locator('input')
+      await expect(size).toBeVisible()
+      const oldSize = await size.inputValue()
+      await size.fill(oldSize === '11' ? '12' : '11')
+      await action(admin, '/api/admin/system/config', () => policy.getByRole('button', { name: '保存', exact: true }).click())
+      await admin.reload()
+      await expect(size).toHaveValue(oldSize === '11' ? '12' : '11')
+      await size.fill(oldSize)
+      await action(admin, '/api/admin/system/config', () => policy.getByRole('button', { name: '保存', exact: true }).click())
+
+      await admin.goto('/admin/system/storage')
+      await admin.locator('[data-location-code="local"]').click()
+      await action(admin, '/api/admin/system/storage/locations/local/test',
+        () => admin.getByRole('button', { name: '连接测试', exact: true }).click())
+    })
+    expect(errors).toEqual([])
+  } finally { await context.close() }
+})

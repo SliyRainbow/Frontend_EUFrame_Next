@@ -1,0 +1,81 @@
+import { expect, test, type Page } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
+
+test.use({ locale: 'zh-CN' })
+test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires disposable accounts, PostgreSQL and the real message broker')
+
+async function send(page: Page, text: string) {
+  await expect(page.getByTestId('messages-chat-input')).toBeEnabled()
+  await page.getByTestId('messages-chat-input').fill(text)
+  await page.getByTestId('messages-chat-send').click()
+  const bubble = page.locator('[data-testid^="messages-bubble-"]').filter({ hasText: text })
+  await expect(bubble).toHaveAttribute('data-pending', 'false')
+  return bubble
+}
+
+test('private chats deliver, acknowledge, restore history and isolate a third account', async ({ page: sender, browser, baseURL }, info) => {
+  test.setTimeout(100_000)
+  const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
+  const options = { baseURL, locale: 'zh-CN', viewport: sender.viewportSize(),
+    isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch) }
+  const receiverContext = await browser.newContext(options)
+  const outsiderContext = await browser.newContext(options)
+  const receiver = await receiverContext.newPage()
+  const outsider = await outsiderContext.newPage()
+  const errors: string[] = []
+  for (const page of [sender, receiver, outsider]) {
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(15_000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  }
+  try {
+    await loginLiveFixture(sender, `chat_sender_${device}`)
+    await loginLiveFixture(receiver, `chat_receiver_${device}`)
+    const senderId = String((await (await sender.request.get('/api/users/me')).json()).data.id)
+    const receiverId = String((await (await receiver.request.get('/api/users/me')).json()).data.id)
+    await receiver.goto('/messages')
+    await expect(receiver.getByTestId(`messages-conversation-unread-${senderId}`)).toHaveText('35')
+    await sender.goto(`/messages?with=${receiverId}`)
+    await expect(sender.getByTestId('messages-chat-header')).toContainText(`chat_receiver_${device}`)
+    await expect(sender.locator('[data-testid^="messages-bubble-"]')).toHaveCount(30)
+    await sender.getByTestId('messages-load-earlier').click()
+    await expect(sender.locator('[data-testid^="messages-bubble-"]')).toHaveCount(35)
+    await expect(sender.getByTestId('messages-load-earlier')).toHaveCount(0)
+
+    const text = `实时私信 ${device} & <b>纯文本</b> &lt;`
+    const sent = await send(sender, text)
+    await expect(sent.locator('b')).toHaveCount(0)
+    await expect(receiver.getByTestId(`messages-conversation-unread-${senderId}`)).toHaveText('36')
+    // Fail the history transport once, then retry against the actual backend.
+    await receiver.route('**/api/messages/history?**', route => route.abort('failed'))
+    await receiver.getByTestId(`messages-conversation-${senderId}`).click()
+    await expect(receiver.getByTestId('messages-history-retry')).toBeVisible()
+    await receiver.unroute('**/api/messages/history?**')
+    await receiver.getByTestId('messages-history-retry').click()
+    await expect(receiver.locator('[data-testid^="messages-bubble-"]').filter({ hasText: text })).toBeVisible()
+    await expect(sent.locator('[title="已读"]')).toBeVisible()
+    const reply = `回复成功 ${device}`
+    await send(receiver, reply)
+    await expect(sender.locator('[data-testid^="messages-bubble-"]').filter({ hasText: reply })).toBeVisible()
+    await receiver.reload()
+    await receiver.getByTestId(`messages-conversation-${senderId}`).click()
+    await expect(receiver.locator('[data-testid^="messages-bubble-"]').filter({ hasText: reply })).toBeVisible()
+    await receiver.getByTestId('messages-load-earlier').click()
+    await expect(receiver.locator('[data-testid^="messages-bubble-"]')).toHaveCount(37)
+    expect((await (await receiver.request.get('/api/messages/unread-total')).json()).data.total).toBe(0)
+
+    await loginLiveFixture(outsider, `chat_outsider_${device}`)
+    for (const target of [senderId, receiverId]) {
+      const history = await outsider.request.get(`/api/messages/history?withUserId=${target}`)
+      expect(history.status()).toBe(200)
+      expect((await history.json()).data.list).toEqual([])
+    }
+    expect((await outsider.request.get(`/api/messages/history?withUserId=${senderId}&beforeId=0`)).status()).toBe(400)
+    await outsider.goto('/messages')
+    await expect(outsider.getByTestId('messages-empty')).toBeVisible()
+    expect(errors).toEqual([])
+  } finally {
+    await receiverContext.close()
+    await outsiderContext.close()
+  }
+})

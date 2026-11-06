@@ -100,7 +100,7 @@ describe('AdminCommerceCategoriesPage', () => {
     expect(api.createCategory).toHaveBeenCalledWith(
       // 空描述与空父分类要归一成 null，而不是把空串发给后端
       expect.objectContaining({ slug: 'badges', displayName: '徽章', description: null, parentId: null }),
-      { apiBase: 'http://localhost:8080' }
+      expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) })
     )
     expect(feedback.success).toHaveBeenCalledOnce()
     // 成功后重拉列表并关掉对话框
@@ -116,7 +116,7 @@ describe('AdminCommerceCategoriesPage', () => {
     await wrapper.get('[data-testid="admin-categories-toggle-1"]').trigger('click')
     await flushPromises()
 
-    expect(api.deactivateCategory).toHaveBeenCalledWith('1', { apiBase: 'http://localhost:8080' })
+    expect(api.deactivateCategory).toHaveBeenCalledWith('1', expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }))
     expect(api.activateCategory).not.toHaveBeenCalled()
     expect(feedback.success).toHaveBeenCalledOnce()
   })
@@ -135,7 +135,7 @@ describe('AdminCommerceCategoriesPage', () => {
     await wrapper.get('[data-testid="admin-categories-delete-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(api.deleteCategory).toHaveBeenCalledWith('10', { apiBase: 'http://localhost:8080' })
+    expect(api.deleteCategory).toHaveBeenCalledWith('10', expect.objectContaining({ apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }))
     expect(feedback.success).toHaveBeenCalledOnce()
     expect(api.fetchAdminCategories).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-categories-delete-dialog"]').exists()).toBe(false)

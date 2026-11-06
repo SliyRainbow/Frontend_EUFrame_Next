@@ -4,17 +4,21 @@
  * 穿戴之后后端返回自己的新样子，就地换进当前用户的资料：头像框、头衔立刻生效，
  * 不必整份重拉资料。衣柜列表里的「穿戴中」同步改，不再请求一次。
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { equipDecoration, fetchWardrobe, unequipDecoration } from '../../features/decoration/api/decoration'
 import type { Appearance, DecorationKind, WardrobeItem } from '../../features/decoration/model/decoration'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
+import { useRequestScope } from '../ui/useRequestScope'
+import { ApiError } from '../../services/http'
 
 export function useWardrobe() {
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
-  const { isAuthenticated } = useAuthSession()
+  const { isAuthenticated, sessionKey } = useAuthSession()
   const currentProfile = useCurrentUserProfile()
+  const reads = useRequestScope(sessionKey)
+  const writes = useRequestScope(sessionKey)
 
   const items = ref<WardrobeItem[]>([])
   const loaded = ref(false)
@@ -22,18 +26,32 @@ export function useWardrobe() {
   /** 正在穿戴、卸下的那一件（卸下时是那一种）：只禁用它的按钮。 */
   const busyKey = ref<string | null>(null)
 
+  watch(sessionKey, () => {
+    items.value = []
+    loaded.value = failed.value = false
+    busyKey.value = null
+  }, { flush: 'sync' })
+  watch(sessionKey, () => { if (isAuthenticated.value) void load() })
+
   async function load() {
+    const request = reads.begin(true)
     if (!isAuthenticated.value) {
       items.value = []
       loaded.value = true
+      request.finish()
       return
     }
     failed.value = false
     try {
-      items.value = await fetchWardrobe({ apiBase })
+      const result = await fetchWardrobe({ apiBase, signal: request.signal })
+      if (!request.current()) return
+      items.value = result
       loaded.value = true
-    } catch {
-      failed.value = true
+    } catch (error) {
+      if (request.current()) failed.value = true
+      else if (error instanceof ApiError) error.silent = true
+    } finally {
+      request.finish()
     }
   }
 
@@ -48,26 +66,33 @@ export function useWardrobe() {
     currentProfile.setDecorations(appearance)
   }
 
-  async function run(key: string, action: () => Promise<Appearance>): Promise<boolean> {
+  async function run(key: string, action: (signal: AbortSignal) => Promise<Appearance>): Promise<boolean> {
     if (busyKey.value) return false
+    const request = writes.begin()
+    if (!request.current()) return false
     busyKey.value = key
     try {
-      apply(await action())
+      const appearance = await action(request.signal)
+      if (!request.current()) return false
+      reads.invalidate()
+      apply(appearance)
       return true
-    } catch {
+    } catch (error) {
       // 全局错误钩子已提示（已过期、已不拥有……）
+      if (!request.current() && error instanceof ApiError) error.silent = true
       return false
     } finally {
-      busyKey.value = null
+      if (request.current()) busyKey.value = null
+      request.finish()
     }
   }
 
   function equip(entry: WardrobeItem) {
-    return run(entry.item.id, () => equipDecoration(entry.item.id, { apiBase }))
+    return run(entry.item.id, signal => equipDecoration(entry.item.id, { apiBase, signal }))
   }
 
   function unequip(kind: DecorationKind) {
-    return run(kind, () => unequipDecoration(kind, { apiBase }))
+    return run(kind, signal => unequipDecoration(kind, { apiBase, signal }))
   }
 
   return {

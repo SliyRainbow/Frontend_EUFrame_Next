@@ -12,6 +12,7 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
 import { normalizeId, type ApiId } from '../../utils/id'
+import { decodeTransportText } from '../../utils/html-escape'
 
 /** 历史命名保留：消息域的 fetcher 类型其实就是通用 Fetcher，给老调用方一个稳定 import 名。 */
 export type MessageFetcher = Fetcher
@@ -53,12 +54,13 @@ type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId'> 
 }
 
 function mapConversation(value: ApiConversationDTO): ConversationDTO {
-  return { ...value, otherUserId: normalizeId(value.otherUserId, 'other user id') }
+  return { ...value, lastMessage: decodeTransportText(value.lastMessage), otherUserId: normalizeId(value.otherUserId, 'other user id') }
 }
 
 function mapChatMessage(value: ApiChatMessageDTO): ChatMessageDTO {
   return {
     ...value,
+    content: decodeTransportText(value.content),
     id: normalizeId(value.id, 'message id'),
     senderId: normalizeId(value.senderId, 'sender id'),
     receiverId: normalizeId(value.receiverId, 'receiver id')
@@ -106,6 +108,8 @@ export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<
 
 export interface FetchHistoryRequest {
   withUserId: ApiId
+  /** Exclusive cursor for older messages; concurrent arrivals do not shift this boundary. */
+  beforeId?: ApiId
   page?: number
   size?: number
 }
@@ -122,6 +126,7 @@ export async function fetchHistory(
         apiBase: options.apiBase,
         query: {
           withUserId: normalizeId(request.withUserId, 'other user id'),
+          beforeId: request.beforeId == null ? undefined : normalizeId(request.beforeId, 'message cursor'),
           page: request.page,
           size: request.size
         }

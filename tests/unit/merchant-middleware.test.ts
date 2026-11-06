@@ -11,11 +11,12 @@
  * 真正的权限判定在后端（每个用例都按店主身份查），这里只决定把人送去哪。
  */
 import { navigateTo, resetNuxtImportMocks, useNuxtApp } from '#imports'
+import { ref } from 'vue'
 import merchantMiddleware from '../../app/middleware/merchant'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
 
-const authState = vi.hoisted(() => ({ isAuthenticated: { value: false } }))
+const authState = { isAuthenticated: ref(false), sessionKey: ref('A') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
   useAuthSession: () => authState
 }))

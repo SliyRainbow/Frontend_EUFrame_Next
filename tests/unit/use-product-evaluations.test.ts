@@ -5,6 +5,7 @@
  * 换筛选时丢掉慢回来的旧结果（按请求序号而不是按筛选值判断）、
  * 以及失败后状态摆对——列表失败退回骨架，翻页失败留着已有几条等重试。
  */
+import { effectScope } from 'vue'
 import { useProductEvaluations } from '../../app/composables/commerce/useProductEvaluations'
 import type { EvaluationPage } from '../../app/features/commerce/api/product-evaluation'
 import type {
@@ -119,8 +120,9 @@ describe('useProductEvaluations', () => {
     })
     await withoutList.load('113')
     expect(withoutList.summary.value).toEqual(SUMMARY)
-    // 列表取不到就停在骨架（站内详情页的统一失败表现），而不是冒充"还没有评价"
+    // 失败提供重试，不能冒充“还没有评价”。
     expect(withoutList.loaded.value).toBe(false)
+    expect(withoutList.failed.value).toBe(true)
     expect(withoutList.loading.value).toBe(false)
   })
 
@@ -147,5 +149,40 @@ describe('useProductEvaluations', () => {
     await evaluations.switchFilter('all')
 
     expect(pageLoader).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not mix a previous product summary or list into the current product', async () => {
+    const oldSummary = deferred<EvaluationSummary>()
+    const oldPage = deferred<EvaluationPage<PublicEvaluation>>()
+    const scope = effectScope()
+    const state = scope.run(() => useProductEvaluations({
+      pageLoader: async id => id === 'old' ? oldPage.promise : pageOf(['new']),
+      summaryLoader: async id => id === 'old' ? oldSummary.promise : { ...SUMMARY, total: 1 }
+    }))!
+    const old = state.load('old')
+    await state.load('new')
+    oldSummary.resolve(SUMMARY)
+    oldPage.resolve(pageOf(['old']))
+    await old
+    expect(state.summary.value?.total).toBe(1)
+    expect(state.items.value.map(item => item.id)).toEqual(['new'])
+    scope.stop()
+  })
+
+  it('discards pending results on disposal and retries a failed first page', async () => {
+    const slow = deferred<EvaluationPage<PublicEvaluation>>()
+    const pageLoader = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(pageOf(['retry']))
+      .mockReturnValueOnce(slow.promise)
+    const scope = effectScope()
+    const state = scope.run(() => useProductEvaluations({ pageLoader, summaryLoader: async () => SUMMARY }))!
+    await state.load('113')
+    expect(state.failed.value).toBe(true)
+    await state.reload()
+    expect(state.failed.value).toBe(false)
+    const pending = state.reload()
+    scope.stop()
+    slow.resolve(pageOf(['disposed']))
+    await pending
+    expect(state.items.value.map(item => item.id)).toEqual(['retry'])
   })
 })

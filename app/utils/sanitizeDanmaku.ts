@@ -6,12 +6,10 @@
  *   - 控制字符：移除零宽字符 / 双向覆盖等可被滥用做 UI 欺骗的码点
  *   - 换行折叠：弹幕是单行体，多行内容压成空格
  *
- * 不做转义/编码：渲染层用 {{ }} 已经自动 HTML 转义；这一层只确保"内容本身"是合规的。
+ * 不做转义/编码：播放器插件使用 textContent；这一层只确保"内容本身"是合规的。
  *
  * 返回 null 表示"不该发出去"——空白、纯控制字符、超长截断后仍空。
  */
-import { escapeHtml } from './html-escape'
-
 export const DANMAKU_MAX_LENGTH = 100
 
 /** 不允许出现的字符集合 */
@@ -29,9 +27,4 @@ export function sanitizeDanmaku(input: unknown): string | null {
   // 清洗后又变空的不允许发
   text = text.trim()
   return text || null
-}
-
-/** 与后端 HtmlEscapeUtil 保持一致；只用于播放器渲染，发送给后端的仍是清洗后的原文。 */
-export function escapeDanmakuForRender(input: string): string {
-  return escapeHtml(input)
 }

@@ -97,7 +97,11 @@ const showSkeleton = computed(() =>
       />
     </div>
 
-    <div v-if="showSkeleton" data-testid="product-evaluations-skeleton" class="mt-4 space-y-4" aria-hidden="true">
+    <div v-if="evaluations.failed.value" role="alert" class="mt-4 space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="product-evaluations-retry" @click="evaluations.reload">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="showSkeleton" data-testid="product-evaluations-skeleton" class="mt-4 space-y-4" aria-hidden="true">
       <div v-for="index in 2" :key="index" class="flex gap-3">
         <div class="ef-shimmer size-9 rounded-full" />
         <div class="flex-1 space-y-2">

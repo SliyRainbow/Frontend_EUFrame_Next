@@ -5,6 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import UserSanctionPanel from '../../../app/components/admin/users/UserSanctionPanel.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { AdminSanctionRecord } from '../../../app/services/admin/sanctions'
 
 const api = vi.hoisted(() => ({ fetchUserSanctions: vi.fn(), muteUser: vi.fn(), unmuteUser: vi.fn() }))
@@ -33,6 +34,34 @@ async function typeReason(wrapper: ReturnType<typeof mount>, value: string) {
 }
 
 describe('UserSanctionPanel', () => {
+  it('discards a delayed mute after changing the administrator session', async () => {
+    api.fetchUserSanctions.mockResolvedValue([])
+    let finish!: (value: AdminSanctionRecord) => void
+    api.muteUser.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(UserSanctionPanel, { props: { userId: '9' }, global })
+    await flushPromises()
+    await typeReason(wrapper, 'audit')
+    await wrapper.get('form').trigger('submit')
+    useAuthSession().invalidateSession()
+    finish(record({ active: true }))
+    await flushPromises()
+    expect(api.fetchUserSanctions).toHaveBeenCalledTimes(1)
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('audit')
+    wrapper.unmount()
+  })
+
+  it('does not describe an unavailable sanction history as an unrestricted account', async () => {
+    api.fetchUserSanctions.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([record({ active: true })])
+    const wrapper = mount(UserSanctionPanel, { props: { userId: '9' }, global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="admin-user-mute-state"]').exists()).toBe(false)
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.get('[data-testid="admin-sanctions-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="admin-user-mute-state"]').text()).toContain('刷屏')
+    wrapper.unmount()
+  })
   beforeEach(() => {
     resetNuxtImportMocks()
     for (const mock of Object.values(api)) mock.mockReset()
@@ -58,7 +87,7 @@ describe('UserSanctionPanel', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(api.muteUser).toHaveBeenCalledWith('9', { days: 7, reason: '连续发广告' })
+    expect(api.muteUser).toHaveBeenCalledWith('9', { days: 7, reason: '连续发广告' }, expect.anything())
     expect(feedback.success).toHaveBeenCalledWith('已禁言')
     expect(api.fetchUserSanctions).toHaveBeenCalledTimes(2)
   })
@@ -77,7 +106,7 @@ describe('UserSanctionPanel', () => {
     await wrapper.get('[data-testid="admin-user-unmute"]').trigger('click')
     await flushPromises()
 
-    expect(api.unmuteUser).toHaveBeenCalledWith('9')
+    expect(api.unmuteUser).toHaveBeenCalledWith('9', expect.anything())
     expect(feedback.success).toHaveBeenCalledWith('已解除禁言')
   })
 

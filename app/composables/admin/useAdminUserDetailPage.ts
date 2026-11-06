@@ -1,11 +1,12 @@
-import { computed, reactive, ref, type Ref } from 'vue'
-import { useI18n } from '#imports'
+import { computed, reactive, ref, watch, type Ref } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useAdminUserDetail } from './useAdminUsers'
-import { useAdminGrowth } from './useAdminGrowth'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import { useFeedback } from '../ui/useFeedback'
 import { ApiError } from '../../services/http'
 import type { AdminUserUpdatePayload, AdminWalletUpdatePayload } from '../../services/admin/users'
-import type { AdminGrowthAdjustPayload, AdminGrowthAdjustType } from '../../services/admin/growth'
+import { adjustAdminUserGrowth, type AdminGrowthAdjustPayload, type AdminGrowthAdjustType } from '../../services/admin/growth'
 import { isValidId } from '../../utils/id'
 
 interface ProfileForm {
@@ -29,10 +30,19 @@ interface GrowthForm {
 
 export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
   const { t } = useI18n()
-  const detail = useAdminUserDetail()
-  const growth = useAdminGrowth()
+  const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+  const detail = useAdminUserDetail(userId)
   const feedback = useFeedback()
   const hasValidUserId = computed(() => isValidId(userId.value))
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([sessionKey.value, userId.value]))
+  const reads = useRequestScope(identity)
+  const writes = useRequestScope(identity)
+  const retryKeys = new Map<string, string>()
+  function operationKey(signature: string) {
+    if (!retryKeys.has(signature)) retryKeys.set(signature, crypto.randomUUID())
+    return retryKeys.get(signature)!
+  }
 
   const profileForm = reactive<ProfileForm>({
     username: '',
@@ -46,6 +56,13 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
   const profileSaving = ref(false)
   const walletSaving = ref(false)
   const growthSaving = ref(false)
+  watch(identity, () => {
+    Object.assign(profileForm, { username: '', password: '', role: 'USER', status: 'ACTIVE' })
+    Object.assign(walletForm, { balance: '', points: '', reason: '' })
+    Object.assign(growthForm, { amount: '', type: 'POINTS', reason: '' })
+    profileSaving.value = walletSaving.value = growthSaving.value = false
+    retryKeys.clear()
+  }, { flush: 'sync' })
 
   const roleOptions: NonNullable<AdminUserUpdatePayload['role']>[] = [
     'USER', 'EDITOR', 'MERCHANT', 'VIP', 'ADMIN'
@@ -67,16 +84,18 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
 
   async function reload() {
     if (!hasValidUserId.value) return
+    const request = reads.begin(true)
     try {
       await detail.load(userId.value)
-      syncProfileForm()
+      if (request.current()) syncProfileForm()
     } catch (error) {
-      handleError(error)
-    }
+      if (request.current()) handleError(error)
+    } finally { request.finish() }
   }
 
   async function submitProfile() {
-    if (!hasValidUserId.value) return
+    if (!hasValidUserId.value || profileSaving.value || !detail.user.value) return
+    const request = writes.begin()
     const payload: AdminUserUpdatePayload = {
       username: profileForm.username.trim() || undefined,
       role: profileForm.role,
@@ -88,27 +107,26 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
     profileSaving.value = true
     try {
       await detail.update(userId.value, payload)
+      if (!request.current()) return
       syncProfileForm()
       feedback.success(t('admin.common.saveSuccess'))
     } catch (error) {
-      handleError(error)
+      if (request.current()) handleError(error)
     } finally {
-      profileSaving.value = false
+      if (request.current()) profileSaving.value = false
+      request.finish()
     }
   }
 
   async function submitWallet() {
-    if (!hasValidUserId.value) return
+    if (!hasValidUserId.value || walletSaving.value || !detail.user.value) return
     const reason = walletForm.reason.trim()
     if (!reason) {
       feedback.warning(t('admin.users.form.reasonPlaceholder'))
       return
     }
 
-    const payload: AdminWalletUpdatePayload = {
-      reason,
-      idempotencyKey: crypto.randomUUID()
-    }
+    const payload: AdminWalletUpdatePayload = { reason, idempotencyKey: '' }
     const balance = walletForm.balance.trim()
     if (balance) payload.balance = balance
     const points = walletForm.points.trim()
@@ -118,22 +136,28 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
       return
     }
 
+    const signature = JSON.stringify(['wallet', payload.balance, payload.points, reason])
+    payload.idempotencyKey = operationKey(signature)
+    const request = writes.begin()
     walletSaving.value = true
     try {
       await detail.adjustWallet(userId.value, payload)
+      if (!request.current()) return
+      retryKeys.delete(signature)
       walletForm.balance = ''
       walletForm.points = ''
       walletForm.reason = ''
       feedback.success(t('admin.common.saveSuccess'))
     } catch (error) {
-      handleError(error)
+      if (request.current()) handleError(error)
     } finally {
-      walletSaving.value = false
+      if (request.current()) walletSaving.value = false
+      request.finish()
     }
   }
 
   async function submitGrowth() {
-    if (!hasValidUserId.value) return
+    if (!hasValidUserId.value || growthSaving.value || !detail.user.value) return
     const amount = Number(growthForm.amount)
     if (!Number.isFinite(amount) || amount === 0) {
       feedback.warning(t('admin.common.operationFailed'))
@@ -145,29 +169,35 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
       return
     }
 
+    const signature = JSON.stringify(['growth', amount, growthForm.type, reason])
     const payload: AdminGrowthAdjustPayload = {
       amount,
       type: growthForm.type,
       reason,
-      idempotencyKey: crypto.randomUUID()
+      idempotencyKey: operationKey(signature)
     }
+    const request = writes.begin()
+    const targetId = userId.value
     growthSaving.value = true
     try {
-      await growth.adjustUser(userId.value, payload)
+      await adjustAdminUserGrowth(targetId, payload, { apiBase, signal: request.signal })
+      if (!request.current()) return
+      retryKeys.delete(signature)
       growthForm.amount = ''
       growthForm.reason = ''
-      await detail.load(userId.value)
+      await detail.load(targetId)
+      if (!request.current()) return
       feedback.success(t('admin.common.saveSuccess'))
     } catch (error) {
-      handleError(error)
+      if (request.current()) handleError(error)
     } finally {
-      growthSaving.value = false
+      if (request.current()) growthSaving.value = false
+      request.finish()
     }
   }
 
   return {
     detail,
-    growth,
     hasValidUserId,
     profileForm,
     walletForm,

@@ -15,12 +15,14 @@ import WalletPaymentPicker from '../system-shop/WalletPaymentPicker.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useWalletPayment } from '../../composables/system-shop/useWalletPayment'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { equipDecoration, isDecorationPriceChangedError, purchaseDecoration } from '../../features/decoration/api/decoration'
 import { isInsufficientFundsError } from '../../features/system-shop/api/wallet-errors'
 import type { DecorationItem, Ownership, PurchaseReceipt } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
 import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
-import type { ApiError } from '../../services/http'
+import { ApiError } from '../../services/http'
 
 const props = defineProps<{
   /** 要买的装扮；null 即关闭。 */
@@ -40,6 +42,8 @@ const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const currentProfile = useCurrentUserProfile()
 const payment = useWalletPayment(() => props.item)
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.item?.id]))
 
 const busy = ref(false)
 const receipt = ref<PurchaseReceipt | null>(null)
@@ -49,25 +53,41 @@ const profile = computed(() => currentProfile.profile.value)
 const canBuy = computed(() => !!props.item && props.ownership !== 'permanent'
   && !!payment.selected.value?.affordable && !busy.value)
 
-watch(() => props.item?.id ?? null, (itemId) => {
-  if (!itemId) return
-  idempotencyKey = crypto.randomUUID()
+watch(() => props.item, (item) => {
+  requests.invalidate()
+  busy.value = false
   receipt.value = null
+  if (!item) return
+  idempotencyKey = crypto.randomUUID()
   payment.reset()
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
+watch(sessionKey, () => {
+  busy.value = false
+  receipt.value = null
+  emit('close')
+}, { flush: 'sync' })
 
 async function buy() {
   const item = props.item
   const method = payment.method.value
   const price = payment.confirmedPrice()
   if (!item || !method || price === null || !canBuy.value) return
+  const request = requests.begin()
+  if (!request.current()) return
   busy.value = true
   try {
-    receipt.value = await purchaseDecoration({ itemId: item.id, paymentMethod: method, confirmedPrice: price, idempotencyKey }, { apiBase })
+    const result = await purchaseDecoration({ itemId: item.id, paymentMethod: method, confirmedPrice: price, idempotencyKey },
+      { apiBase, signal: request.signal })
+    if (!request.current()) return
+    receipt.value = result
     feedback.success(t('decoration.purchase.done', { name: item.name }))
     emit('purchased', receipt.value)
     payment.settled()
   } catch (error) {
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     if (isDecorationPriceChangedError(error)) {
       (error as ApiError).silent = true
       feedback.warning(t('decoration.purchase.priceChanged'))
@@ -79,22 +99,29 @@ async function buy() {
       payment.ranShort()
     }
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 async function wearNow() {
   const item = props.item
   if (!item || busy.value) return
+  const request = requests.begin()
+  if (!request.current()) return
   busy.value = true
   try {
-    currentProfile.setDecorations(await equipDecoration(item.id, { apiBase }))
+    const appearance = await equipDecoration(item.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    currentProfile.setDecorations(appearance)
     feedback.success(t('decoration.wardrobe.equipped', { name: item.name }))
     emit('close')
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示
+    if (!request.current() && error instanceof ApiError) error.silent = true
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 </script>

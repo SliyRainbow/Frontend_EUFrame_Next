@@ -5,7 +5,7 @@
  * 用户用钱包里的积分或余额买；成人指导及以上只卖给声明已满 18 周岁的人。改价、改时长不影响已经卖出的；
  * 删除只对没上架、也没卖出过的开放——卖出过的有购买记录引用着，只能下架。套餐是运营级小数据，不分页。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
@@ -13,6 +13,8 @@ import DataTable, { type AdminTableColumn } from '../../components/admin/DataTab
 import AdminContentPassPlanDialog from '../../components/admin/AdminContentPassPlanDialog.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { deletePassPlan, fetchPassPlans, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
 import { ratingLabel } from '../../features/content-pass/presentation/content-pass'
 import { durationLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
@@ -30,6 +32,13 @@ const dialogOpen = ref(false)
 const editing = ref<PassPlan | null>(null)
 const deleting = ref<PassPlan | null>(null)
 const deletingBusy = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  plans.value = []; pending.value = false; deletingBusy.value = false
+  deleting.value = null; editing.value = null; dialogOpen.value = false
+}, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'name', label: t('admin.contentPassPlans.columns.name') },
@@ -41,13 +50,16 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    plans.value = await fetchPassPlans({ apiBase })
+    const result = await fetchPassPlans({ apiBase, signal: request.signal })
+    if (request.current()) plans.value = result
   } catch {
     // 全局错误钩子已提示
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -76,16 +88,19 @@ function deleteBlocker(plan: PassPlan): string | null {
 async function confirmDelete() {
   const target = deleting.value
   if (!target || deletingBusy.value) return
+  const request = writes.begin()
   deletingBusy.value = true
   try {
-    await deletePassPlan(target.id, { apiBase })
+    await deletePassPlan(target.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.contentPassPlans.deleted', { name: target.name }))
-    deleting.value = null
+    if (deleting.value === target) deleting.value = null
     void load()
   } catch {
     // 全局错误钩子已提示（刚好有人买了、或刚被上架）
   } finally {
-    deletingBusy.value = false
+    if (request.current()) deletingBusy.value = false
+    request.finish()
   }
 }
 

@@ -31,11 +31,6 @@ function makeClientId(): string {
   return `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function currentAccountId(): string | null {
-  const id = useAuthSession().currentUser.value?.id
-  return id == null ? null : String(id)
-}
-
 function normalizeChatMessage(message: ChatMessageDTO): ChatMessageDTO {
   const raw = message as ChatMessageDTO & { id: ApiId; senderId: ApiId; receiverId: ApiId }
   return {
@@ -52,6 +47,11 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const auth = useAuthSession()
   const config = useRuntimeConfig()
   const runtime = useMessageCenterClientRuntime()
+
+  function currentAccountId(): string | null {
+    const id = auth.currentUser.value?.id
+    return id == null ? null : String(id)
+  }
 
   // 测试可在首个 facade 调用时注入；生产调用不传 options，不会覆盖已有配置。
   const hasOverrides = Boolean(options.fetcher || options.clientOverride || options.clientFactory || options.apiBase !== undefined)
@@ -233,18 +233,20 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
 
   async function openConversation(otherUserId: ApiId) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
-    if (store.activeOtherUserId === normalizedOtherUserId) return
-    const loadToken = ++runtime.conversationLoadToken
+    if (store.activeOtherUserId === normalizedOtherUserId && (store.activePending || !store.activeError)) return
+    const loadToken = ++runtime.historyLoadToken
     store.activeOtherUserId = normalizedOtherUserId
     store.activeMessages = []
     store.activeError = null
+    store.activeHasMore = false
+    store.activeLoadingMore = false
     const accountId = currentAccountId()
     if (!accountId) return
     const epoch = runtime.accountEpoch
     store.activePending = true
     try {
       const page = await fetchHistory({ withUserId: normalizedOtherUserId, page: 0, size: 30 }, buildServiceOptions())
-      if (loadToken !== runtime.conversationLoadToken || epoch !== runtime.accountEpoch) return
+      if (loadToken !== runtime.historyLoadToken || epoch !== runtime.accountEpoch) return
       if (store.activeOtherUserId !== normalizedOtherUserId || accountId !== currentAccountId()) return
 
       const realIds = new Set<string>()
@@ -263,8 +265,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
           merged.push(message)
         }
       }
-      merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      merged.sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1)
       store.activeMessages = [...merged, ...stragglers]
+      store.activeHasMore = page.hasMore
 
       const target = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
       if (target && target.unreadCount > 0) {
@@ -274,16 +277,42 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       }
       void markConversationAsRead(normalizedOtherUserId, buildServiceOptions()).catch(() => undefined)
     } catch (error) {
-      if (loadToken === runtime.conversationLoadToken && epoch === runtime.accountEpoch) store.activeError = error
+      if (loadToken === runtime.historyLoadToken && epoch === runtime.accountEpoch) store.activeError = error
     } finally {
-      if (loadToken === runtime.conversationLoadToken && epoch === runtime.accountEpoch) store.activePending = false
+      if (loadToken === runtime.historyLoadToken && epoch === runtime.accountEpoch) store.activePending = false
+    }
+  }
+
+  async function loadEarlierMessages() {
+    const otherUserId = store.activeOtherUserId
+    const accountId = currentAccountId()
+    const beforeId = store.activeMessages.find(message => !message.pending)?.id
+    if (!accountId || !otherUserId || !beforeId || !store.activeHasMore || store.activePending || store.activeLoadingMore) return
+    const epoch = runtime.accountEpoch
+    const token = ++runtime.historyLoadToken
+    const current = () => epoch === runtime.accountEpoch && accountId === currentAccountId()
+      && token === runtime.historyLoadToken && otherUserId === store.activeOtherUserId
+    store.activeLoadingMore = true
+    store.activeError = null
+    try {
+      const page = await fetchHistory({ withUserId: otherUserId, beforeId, page: 0, size: 30 }, buildServiceOptions())
+      if (!current()) return
+      const existing = new Set(store.activeMessages.map(message => message.id))
+      store.activeMessages = [...page.list.map(normalizeChatMessage).filter(message => !existing.has(message.id)), ...store.activeMessages]
+      store.activeHasMore = page.hasMore
+    } catch (error) {
+      if (current()) store.activeError = error
+    } finally {
+      if (current()) store.activeLoadingMore = false
     }
   }
 
   function closeConversation() {
-    runtime.conversationLoadToken += 1
+    runtime.historyLoadToken += 1
     store.activeOtherUserId = null
     store.activeMessages = []
+    store.activePending = store.activeLoadingMore = store.activeHasMore = false
+    store.activeError = null
   }
 
   function seedConversation(otherUserId: ApiId, displayName?: string, avatar?: string | null) {
@@ -387,6 +416,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     loadConversations,
     refreshUnreadTotal,
     openConversation,
+    loadEarlierMessages,
     closeConversation,
     seedConversation,
     sendMessage,

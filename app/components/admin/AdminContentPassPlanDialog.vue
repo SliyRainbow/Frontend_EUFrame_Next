@@ -9,6 +9,8 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import ListingFields from './system-shop/ListingFields.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
 import { PASS_RATINGS, type PassRating } from '../../features/content-pass/model/content-pass'
 import {
@@ -36,9 +38,14 @@ const form = ref<PassPlanForm>(emptyPassPlanForm())
 const saving = ref(false)
 /** 点过一次保存才亮出错误：刚打开的空表单不该一片红。 */
 const attempted = ref(false)
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.open, props.editing?.id]))
+const writes = useRequestScope(identity)
+watch(identity, () => { saving.value = false; attempted.value = false }, { flush: 'sync' })
+watch(sessionKey, () => { form.value = emptyPassPlanForm() }, { flush: 'sync' })
 
 watch(() => [props.open, props.editing] as const, ([open, editing]) => {
-  if (!open) return
+  if (!open) { form.value = emptyPassPlanForm(); return }
   form.value = editing ? passPlanFormOf(editing) : emptyPassPlanForm()
   attempted.value = false
 }, { immediate: true })
@@ -52,19 +59,23 @@ function chooseRating(rating: PassRating) {
 
 async function save() {
   attempted.value = true
-  if (problem.value || saving.value) return
+  if (!props.open || problem.value || saving.value) return
+  const request = writes.begin()
+  const editing = props.editing
   saving.value = true
   try {
     const draft = passPlanDraftOf(form.value)
-    const saved = props.editing
-      ? await updatePassPlan(props.editing.id, draft, { apiBase })
-      : await createPassPlan(draft, { apiBase })
-    feedback.success(t(props.editing ? 'admin.contentPassPlans.updated' : 'admin.contentPassPlans.created'))
+    const saved = editing
+      ? await updatePassPlan(editing.id, draft, { apiBase, signal: request.signal })
+      : await createPassPlan(draft, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    feedback.success(t(editing ? 'admin.contentPassPlans.updated' : 'admin.contentPassPlans.created'))
     emit('saved', saved)
   } catch {
     // 后端的说法由全局错误钩子提示；对话框留着好改
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 </script>

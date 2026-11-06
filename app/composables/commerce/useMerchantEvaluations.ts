@@ -1,14 +1,16 @@
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { fetchMerchantEvaluations, replyEvaluation } from '../../features/commerce/api/merchant-evaluation'
 import type { EvaluationPage } from '../../features/commerce/api/product-evaluation'
 import type { EvaluationReplyFilter, PublicEvaluation } from '../../features/commerce/model/evaluation'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 
 export interface UseMerchantEvaluationsOptions {
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: (params: { replied: EvaluationReplyFilter; page: number; size: number }) => Promise<EvaluationPage<PublicEvaluation>>
-  replier?: (evaluationId: string, content: string) => Promise<PublicEvaluation>
+  loader?: (params: { replied: EvaluationReplyFilter; page: number; size: number }, signal: AbortSignal) => Promise<EvaluationPage<PublicEvaluation>>
+  replier?: (evaluationId: string, content: string, signal: AbortSignal) => Promise<PublicEvaluation>
 }
 
 const DEFAULT_PAGE_SIZE = 20
@@ -26,10 +28,10 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
   const apiBase = config.public.apiBase as string | undefined
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
 
-  const load = options.loader ?? ((params: { replied: EvaluationReplyFilter; page: number; size: number }) =>
-    fetchMerchantEvaluations(params, { apiBase }))
-  const reply = options.replier ?? ((evaluationId: string, content: string) =>
-    replyEvaluation(evaluationId, content, { apiBase }))
+  const load: NonNullable<UseMerchantEvaluationsOptions['loader']> = options.loader ?? ((params, signal) =>
+    fetchMerchantEvaluations(params, { apiBase, signal }))
+  const reply = options.replier ?? ((evaluationId: string, content: string, signal: AbortSignal) =>
+    replyEvaluation(evaluationId, content, { apiBase, signal }))
 
   const evaluations = ref<PublicEvaluation[]>([])
   const replied = ref<EvaluationReplyFilter>('all')
@@ -38,19 +40,37 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
   const totalElements = ref(0)
   const pending = ref(false)
   const loaded = ref(false)
+  const failed = ref(false)
   /** 正在回复的评价 id；只锁那一条的按钮。 */
   const busyId = ref<string | null>(null)
+  const { sessionKey, isAuthenticated } = useAuthSession()
+  const identity = computed(() => JSON.stringify([sessionKey.value, replied.value, page.value]))
+  const reads = useRequestScope(identity)
+  const writes = useRequestScope(identity)
+  watch(identity, () => {
+    evaluations.value = []
+    totalPages.value = totalElements.value = 0
+    pending.value = loaded.value = failed.value = false
+    busyId.value = null
+  }, { flush: 'sync' })
+  watch(sessionKey, () => { if (isAuthenticated.value) void refresh() })
 
   async function refresh(): Promise<void> {
+    const request = reads.begin(true)
     pending.value = true
+    failed.value = false
     try {
-      const result = await load({ replied: replied.value, page: page.value, size: pageSize })
+      const result = await load({ replied: replied.value, page: page.value, size: pageSize }, request.signal)
+      if (!request.current()) return
       evaluations.value = result.content
       totalPages.value = result.totalPages
       totalElements.value = result.totalElements
       loaded.value = true
+    } catch {
+      if (request.current()) failed.value = true
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
@@ -70,18 +90,26 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
   /** 回复；成功返回 true。一条评价只能回复一次，服务端对重复回复给 409。 */
   async function replyTo(evaluationId: string, content: string): Promise<boolean> {
     if (busyId.value) return false
+    const request = writes.begin()
     busyId.value = evaluationId
     try {
-      const updated = await reply(evaluationId, content)
+      const updated = await reply(evaluationId, content, request.signal)
+      if (!request.current()) return false
+      reads.invalidate()
+      pending.value = false
       evaluations.value = evaluations.value.map((item) => (item.id === evaluationId ? updated : item))
       return true
+    } catch (failure) {
+      if (request.current()) throw failure
+      return false
     } finally {
-      busyId.value = null
+      if (request.current()) busyId.value = null
+      request.finish()
     }
   }
 
   return {
-    evaluations, replied, page, totalPages, totalElements, pending, loaded, busyId,
+    evaluations, replied, page, totalPages, totalElements, pending, loaded, failed, busyId,
     refresh, filterBy, goToPage, replyTo
   }
 }

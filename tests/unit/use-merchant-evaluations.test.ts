@@ -7,6 +7,8 @@
 import { useMerchantEvaluations } from '../../app/composables/commerce/useMerchantEvaluations'
 import type { EvaluationPage } from '../../app/features/commerce/api/product-evaluation'
 import type { EvaluationReplyFilter, PublicEvaluation } from '../../app/features/commerce/model/evaluation'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
+import { effectScope } from 'vue'
 
 function evaluation(id: string, reply: PublicEvaluation['reply'] = null): PublicEvaluation {
   return {
@@ -28,6 +30,12 @@ function evaluation(id: string, reply: PublicEvaluation['reply'] = null): Public
 
 function pageOf(items: PublicEvaluation[]): EvaluationPage<PublicEvaluation> {
   return { content: items, totalElements: items.length, totalPages: 3, number: 1, size: 20 }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
 }
 
 describe('useMerchantEvaluations', () => {
@@ -62,7 +70,7 @@ describe('useMerchantEvaluations', () => {
 
     expect(await evaluations.replyTo('2', '已为你补发')).toBe(true)
 
-    expect(replier).toHaveBeenCalledWith('2', '已为你补发')
+    expect(replier).toHaveBeenCalledWith('2', '已为你补发', expect.any(AbortSignal))
     expect(evaluations.evaluations.value.map((item) => item.id)).toEqual(['1', '2'])
     expect(evaluations.evaluations.value[1]?.reply?.content).toBe('已为你补发')
     expect(loader).toHaveBeenCalledTimes(1)
@@ -83,5 +91,33 @@ describe('useMerchantEvaluations', () => {
     await expect(first).rejects.toThrow('409')
     expect(evaluations.busyId.value).toBeNull()
     expect(replier).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the new filter after an older page finishes', async () => {
+    const scope = effectScope()
+    const old = deferred<EvaluationPage<PublicEvaluation>>()
+    const loader = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValueOnce(pageOf([evaluation('current')]))
+    const state = scope.run(() => useMerchantEvaluations({ loader }))!
+    const first = state.refresh()
+    await state.filterBy('replied')
+    old.resolve(pageOf([evaluation('old')]))
+    await first
+    expect(state.evaluations.value.map(item => item.id)).toEqual(['current'])
+    expect(loader.mock.calls[0]![1].aborted).toBe(true)
+    scope.stop()
+  })
+
+  it('does not report a reply as successful after logout', async () => {
+    const scope = effectScope()
+    const old = deferred<PublicEvaluation>()
+    const state = scope.run(() => useMerchantEvaluations({ loader: async () => pageOf([evaluation('1')]), replier: () => old.promise }))!
+    await state.refresh()
+    const replying = state.replyTo('1', 'private reply')
+    useAuthSession().invalidateSession()
+    expect(state.evaluations.value).toEqual([])
+    expect(state.busyId.value).toBeNull()
+    old.resolve(evaluation('1', { content: 'private reply', repliedAt: '' }))
+    expect(await replying).toBe(false)
+    scope.stop()
   })
 })

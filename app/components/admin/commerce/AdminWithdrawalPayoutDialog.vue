@@ -21,11 +21,13 @@
  * <p>改状态的请求（认领、登记、驳回）不论弹窗还开不开着，结果都要报：成功提示并发 changed 让页面重拉；
  * 撞上 409/404（别人先认领、已经办结、不在了）提示后同样重拉并关掉弹窗。</p>
  */
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminCopyableText from './AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   isWithdrawalStale,
@@ -62,6 +64,8 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(sessionKey)
 
 type Step = 'confirm' | 'loading' | 'payout' | 'paid' | 'reject'
 
@@ -115,6 +119,8 @@ watch(() => props.withdrawal, (withdrawal) => {
   reset()
   if (withdrawal && props.mode === 'continue') void claim()
 }, { immediate: true })
+watch(sessionKey, () => { session += 1; reset(); emit('close') }, { flush: 'sync' })
+onScopeDispose(() => { session += 1; reset() })
 
 function handleError(error: unknown) {
   // 弹窗里就地提示，置 silent 阻止全局 http-errors 插件再弹一次
@@ -133,11 +139,13 @@ async function claim() {
   const target = props.withdrawal
   if (!target || busy.value) return
   const opened = session
+  const request = requests.begin()
   const claiming = props.mode === 'start'
   busy.value = true
   step.value = 'loading'
   try {
-    const result = await startWithdrawalPayout(target.id, { apiBase })
+    const result = await startWithdrawalPayout(target.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     // 认领已经在后端生效：不管弹窗还开不开着，列表都该重拉
     if (claiming) emit('changed')
     // 弹窗已经关了（或换了一笔）：这份账户直接丢掉，不留在任何地方
@@ -146,6 +154,7 @@ async function claim() {
     step.value = 'payout'
     void loadFunds(result.withdrawal.merchantId, opened)
   } catch (error) {
+    if (!request.current()) return
     handleError(error)
     if (isWithdrawalStale(error)) settleStale(opened)
     else if (opened === session) {
@@ -154,22 +163,25 @@ async function claim() {
       else emit('close')
     }
   } finally {
-    if (opened === session) busy.value = false
+    if (request.current() && opened === session) busy.value = false
+    request.finish()
   }
 }
 
 async function loadFunds(merchantId: string, opened: number) {
+  const request = requests.begin()
   fundsPending.value = true
   fundsFailed.value = false
   try {
-    const result = await fetchMerchantFunds(merchantId, { apiBase })
-    if (opened === session) funds.value = result
+    const result = await fetchMerchantFunds(merchantId, { apiBase, signal: request.signal })
+    if (request.current() && opened === session) funds.value = result
   } catch (error) {
     // 核对是辅助信息：只在核对区说明，不弹全局错误
     if (error instanceof ApiError) error.silent = true
-    if (opened === session) fundsFailed.value = true
+    if (request.current() && opened === session) fundsFailed.value = true
   } finally {
-    if (opened === session) fundsPending.value = false
+    if (request.current() && opened === session) fundsPending.value = false
+    request.finish()
   }
 }
 
@@ -184,6 +196,8 @@ function back() {
 }
 
 function close() {
+  session += 1
+  reset()
   emit('close')
 }
 
@@ -192,34 +206,38 @@ function valueFromEvent(event: Event): string {
 }
 
 /** 登记与驳回：成功提示、重拉、关掉；页面过时了同样重拉并关掉；别的失败留在这一步可以改了再试。 */
-async function finish(action: (id: string) => Promise<AdminWithdrawal>, doneKey: string) {
+async function finish(action: (id: string, signal: AbortSignal) => Promise<AdminWithdrawal>, doneKey: string) {
   const target = payout.value?.withdrawal
   if (!target || busy.value) return
   const opened = session
+  const request = requests.begin()
   busy.value = true
   try {
-    const result = await action(target.id)
+    const result = await action(target.id, request.signal)
+    if (!request.current()) return
     feedback.success(t(doneKey, { withdrawalNo: result.withdrawalNo }))
     emit('changed')
     if (opened === session) emit('close')
   } catch (error) {
+    if (!request.current()) return
     handleError(error)
     if (isWithdrawalStale(error)) settleStale(opened)
   } finally {
-    if (opened === session) busy.value = false
+    if (request.current() && opened === session) busy.value = false
+    request.finish()
   }
 }
 
 function submitPaid() {
   if (!referenceValid.value) return
   const text = reference.value.trim()
-  return finish((id) => markWithdrawalPaid(id, text, { apiBase }), `${PAGE}.payout.paid.done`)
+  return finish((id, signal) => markWithdrawalPaid(id, text, { apiBase, signal }), `${PAGE}.payout.paid.done`)
 }
 
 function submitReject() {
   if (!reasonValid.value) return
   const text = reason.value.trim()
-  return finish((id) => rejectWithdrawal(id, text, { apiBase }), `${PAGE}.reject.done`)
+  return finish((id, signal) => rejectWithdrawal(id, text, { apiBase, signal }), `${PAGE}.reject.done`)
 }
 
 function money(amount: string | null): string {

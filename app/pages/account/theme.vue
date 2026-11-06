@@ -14,6 +14,9 @@ import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { ApiError } from '../../services/http'
 import { fetchMyTheme, resetMyTheme, saveMyTheme, type MyTheme } from '../../features/theme/api/theme'
 import { parseThemeFile, THEME_FILE_MAX_BYTES, THEME_FILE_NAME, themeFileOf } from '../../features/theme/model/theme-file'
 
@@ -24,6 +27,10 @@ const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const feedback = useFeedback()
 const profile = useCurrentUserProfile()
 const editor = useThemeEditor()
+const { sessionKey, isAuthenticated } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+const imports = useRequestScope(sessionKey)
 
 useSeo({ title: () => t('theme.page.title'), robots: 'noindex,nofollow' })
 
@@ -33,45 +40,70 @@ const failed = ref(false)
 const busy = ref(false)
 const confirmingReset = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+watch(sessionKey, () => {
+  mine.value = null
+  loaded.value = failed.value = busy.value = confirmingReset.value = false
+}, { flush: 'sync' })
+watch(sessionKey, () => { if (isAuthenticated.value) void load() })
 
 async function load() {
+  const request = reads.begin(true)
+  if (!request.current()) return
   failed.value = false
   try {
-    mine.value = await fetchMyTheme({ apiBase })
+    const result = await fetchMyTheme({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    mine.value = result
     loaded.value = true
-  } catch {
-    failed.value = true
+  } catch (error) {
+    if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
+  } finally {
+    request.finish()
   }
 }
 
 /** 暂停：设置留着，整站回到站点默认；继续：再用起来。 */
 async function setEnabled(enabled: boolean) {
   if (!mine.value || busy.value) return
+  const request = writes.begin()
+  if (!request.current()) return
   busy.value = true
   try {
-    mine.value = await saveMyTheme({ enabled, settings: mine.value.settings }, { apiBase })
+    const result = await saveMyTheme({ enabled, settings: mine.value.settings }, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
+    mine.value = result
     profile.setTheme(enabled ? mine.value.settings : null)
     feedback.success(t(enabled ? 'theme.page.resumed' : 'theme.page.paused'))
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示
+    if (!request.current() && error instanceof ApiError) error.silent = true
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 async function reset() {
   confirmingReset.value = false
   if (busy.value) return
+  const request = writes.begin()
+  if (!request.current()) return
   busy.value = true
   try {
-    await resetMyTheme({ apiBase })
+    await resetMyTheme({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
     mine.value = null
     profile.setTheme(null)
     feedback.success(t('theme.page.removed'))
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示
+    if (!request.current() && error instanceof ApiError) error.silent = true
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
@@ -90,12 +122,20 @@ async function importFile(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const settings = file.size <= THEME_FILE_MAX_BYTES ? parseThemeFile(await file.text()) : null
-  if (!settings) {
-    feedback.error(t('theme.page.importInvalid'))
-    return
+  const request = imports.begin(true)
+  try {
+    const settings = file.size <= THEME_FILE_MAX_BYTES ? parseThemeFile(await file.text()) : null
+    if (!request.current()) return
+    if (!settings) {
+      feedback.error(t('theme.page.importInvalid'))
+      return
+    }
+    if (await editor.start(settings) && request.current()) feedback.info(t('theme.page.imported'))
+  } catch {
+    if (request.current()) feedback.error(t('theme.page.importInvalid'))
+  } finally {
+    request.finish()
   }
-  if (await editor.start(settings)) feedback.info(t('theme.page.imported'))
 }
 
 onMounted(() => { void load() })

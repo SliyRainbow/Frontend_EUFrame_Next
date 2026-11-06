@@ -4,12 +4,13 @@
  * 三组规则后端接口形态一致（GET 列表 / POST 新增或更新 / DELETE 单个；签到例外是整集替换）；
  * 前端也用一份 composable 让 UI 一次性 load + edit + persist，避免分散三个 hook。
  *
- * 用户成长干预（adjust）放在用户详情页，逻辑短平直接；这里也提供导出方便复用。
+ * 用户成长干预放在用户详情页；此处只负责规则。
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
-  adjustAdminUserGrowth,
   deleteAdminLevel,
   deleteAdminTask,
   fetchAdminLevels,
@@ -18,12 +19,10 @@ import {
   saveAdminLevel,
   saveAdminSignInConfigs,
   saveAdminTask,
-  type AdminGrowthAdjustPayload,
   type AdminLevelRule,
   type AdminSignInConfig,
   type AdminTaskRule
 } from '../../services/admin/growth'
-import type { ApiId } from '../../utils/id'
 
 export function useAdminGrowth() {
   const config = useRuntimeConfig()
@@ -35,56 +34,75 @@ export function useAdminGrowth() {
 
   const pending = ref(false)
   const error = ref<unknown>(null)
-
-  async function loadLevels() {
-    levels.value = await fetchAdminLevels({ apiBase })
-  }
-  async function loadTasks() {
-    tasks.value = await fetchAdminTasks({ apiBase })
-  }
-  async function loadSignIn() {
-    signInConfigs.value = await fetchAdminSignInConfigs({ apiBase })
-  }
+  const loaded = ref(false)
+  const { sessionKey } = useAuthSession()
+  const reads = useRequestScope(sessionKey)
+  const writes = useRequestScope(sessionKey)
+  watch(sessionKey, () => {
+    levels.value = []; tasks.value = []; signInConfigs.value = []
+    pending.value = false; loaded.value = false; error.value = null
+  }, { flush: 'sync' })
 
   async function loadAll() {
+    const request = reads.begin(true)
     pending.value = true
+    loaded.value = false
     error.value = null
     try {
-      await Promise.all([loadLevels(), loadTasks(), loadSignIn()])
+      const [nextLevels, nextTasks, nextSignIn] = await Promise.all([
+        fetchAdminLevels({ apiBase, signal: request.signal }),
+        fetchAdminTasks({ apiBase, signal: request.signal }),
+        fetchAdminSignInConfigs({ apiBase, signal: request.signal })
+      ])
+      if (!request.current()) return false
+      levels.value = nextLevels; tasks.value = nextTasks; signInConfigs.value = nextSignIn
+      loaded.value = true
+      return true
     } catch (err) {
+      if (!request.current()) return false
       error.value = err
       throw err
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
   async function persistLevel(rule: AdminLevelRule) {
-    await saveAdminLevel(rule, { apiBase })
-    await loadLevels()
+    return change(signal => saveAdminLevel(rule, { apiBase, signal }), fetchAdminLevels, value => { levels.value = value })
   }
   async function removeLevel(id: number) {
-    await deleteAdminLevel(id, { apiBase })
-    await loadLevels()
+    return change(signal => deleteAdminLevel(id, { apiBase, signal }), fetchAdminLevels, value => { levels.value = value })
   }
 
   async function persistTask(rule: AdminTaskRule) {
-    await saveAdminTask(rule, { apiBase })
-    await loadTasks()
+    return change(signal => saveAdminTask(rule, { apiBase, signal }), fetchAdminTasks, value => { tasks.value = value })
   }
   async function removeTask(id: number) {
-    await deleteAdminTask(id, { apiBase })
-    await loadTasks()
+    return change(signal => deleteAdminTask(id, { apiBase, signal }), fetchAdminTasks, value => { tasks.value = value })
   }
 
   /** 签到配置后端 POST 整集替换；调用方传当前完整列表 */
   async function persistSignIn(configs: AdminSignInConfig[]) {
-    await saveAdminSignInConfigs(configs, { apiBase })
-    await loadSignIn()
+    return change(signal => saveAdminSignInConfigs(configs, { apiBase, signal }), fetchAdminSignInConfigs,
+      value => { signInConfigs.value = value })
   }
 
-  async function adjustUser(userId: ApiId, payload: AdminGrowthAdjustPayload) {
-    await adjustAdminUserGrowth(userId, payload, { apiBase })
+  async function change<T>(save: (signal: AbortSignal) => Promise<void>,
+    reload: (options: { apiBase?: string, signal: AbortSignal }) => Promise<T>, apply: (value: T) => void) {
+    if (!loaded.value) return false
+    const request = writes.begin()
+    try {
+      await save(request.signal)
+      if (!request.current()) return false
+      const result = await reload({ apiBase, signal: request.signal })
+      if (!request.current()) return false
+      apply(result)
+      return true
+    } catch (err) {
+      if (request.current()) throw err
+      return false
+    } finally { request.finish() }
   }
 
   return {
@@ -93,15 +111,12 @@ export function useAdminGrowth() {
     signInConfigs: computed(() => signInConfigs.value),
     pending,
     error,
+    loaded,
     loadAll,
-    loadLevels,
-    loadTasks,
-    loadSignIn,
     persistLevel,
     removeLevel,
     persistTask,
     removeTask,
-    persistSignIn,
-    adjustUser
+    persistSignIn
   }
 }

@@ -3,7 +3,7 @@
  * 内容审核与管理：待审队列（新投稿与修订稿，先提交的在前）与全部作品；点开一篇进审核台。
  * 从队列里处理完一篇（通过或驳回）自动打开下一篇；?review=作品ID 直接打开那一篇（仪表盘的待办由此进来）。
  */
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
@@ -14,6 +14,8 @@ import ReviewWorkbench from '../../../components/admin/review/ReviewWorkbench.vu
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
 import { useReviewWorkbench } from '../../../composables/admin/useReviewWorkbench'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { ModeratorRevisionPayload } from '../../../features/content/api/content-review'
 import {
@@ -36,11 +38,14 @@ const router = useRouter()
 const list = useAdminContentList()
 const desk = useReviewWorkbench()
 const feedback = useFeedback()
+const { sessionKey } = useAuthSession()
+const transitions = useRequestScope(sessionKey)
 
 useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
 /** 正在填原因的处置；note 是审核台上写的内部备注 */
 const moderation = ref<{ action: ModerationAction, note?: string } | null>(null)
+watch(sessionKey, () => { moderation.value = null }, { flush: 'sync' })
 /** 这一篇是从待审队列打开的：处理完自动打开下一篇 */
 const openedFromQueue = ref(false)
 const workspaceDirection = ref<'forward' | 'back'>('forward')
@@ -110,6 +115,7 @@ function contentScroller(): HTMLElement | null {
 }
 
 async function openReview(id: string, fromQueue: boolean) {
+  transitions.invalidate()
   workspaceDirection.value = 'forward'
   if (!showingWorkspace.value) listScrollTop.value = contentScroller()?.scrollTop ?? 0
   openedFromQueue.value = fromQueue
@@ -122,6 +128,8 @@ async function openReview(id: string, fromQueue: boolean) {
 }
 
 function closeReview() {
+  transitions.invalidate()
+  moderation.value = null
   workspaceDirection.value = 'back'
   desk.close()
   if (route.query.review) void router.replace({ query: { ...route.query, review: undefined } })
@@ -138,16 +146,20 @@ async function afterWorkspaceEnter() {
  * 否则回到列表。
  */
 async function afterDecision(done: ContentReviewDetail) {
-  if (openedFromQueue.value && list.view.value === 'queue') {
-    const next = await list.reloadQueueAndFindNext(done.id)
-    if (next) {
-      await openReview(next.id, true)
-      contentScroller()?.scrollTo({ top: 0 })
-      return
+  const request = transitions.begin(true)
+  try {
+    if (openedFromQueue.value && list.view.value === 'queue') {
+      const next = await list.reloadQueueAndFindNext(done.id)
+      if (!request.current()) return
+      if (next) {
+        await openReview(next.id, true)
+        return
+      }
     }
-  }
-  closeReview()
-  await reload()
+    if (!request.current()) return
+    closeReview()
+    await reload()
+  } finally { request.finish() }
 }
 
 async function approve(note?: string) {

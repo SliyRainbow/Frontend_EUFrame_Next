@@ -30,7 +30,7 @@ export interface AdminTaxonomyTermPayload {
 }
 
 function apiOptions(options: AdminServiceOptions) {
-  return { apiBase: options.apiBase, fetcher: options.fetcher }
+  return { apiBase: options.apiBase, fetcher: options.fetcher, signal: options.signal }
 }
 
 export async function fetchAdminTaxonomy(

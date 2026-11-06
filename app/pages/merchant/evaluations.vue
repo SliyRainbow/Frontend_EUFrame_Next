@@ -11,7 +11,7 @@
  * 系统默认好评没有「回复」：买家什么也没说，服务端也不收（它们本就不在「待回复」里）。
  * 店铺被平台停用时也没有「回复」：停用的店只读，后端同样拒绝。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
@@ -21,6 +21,7 @@ import { useMerchantEvaluations } from '../../composables/commerce/useMerchantEv
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import {
   EVALUATION_REPLY_MAX_LENGTH,
   type EvaluationReplyFilter
@@ -40,6 +41,11 @@ const REPLY_FILTERS: EvaluationReplyFilter[] = ['all', 'unreplied', 'replied']
 const replyingId = ref<string | null>(null)
 const replyDraft = ref('')
 const replyReady = computed(() => replyDraft.value.trim().length > 0)
+const { sessionKey } = useAuthSession()
+watch([sessionKey, evaluations.replied, evaluations.page], () => {
+  replyingId.value = null
+  replyDraft.value = ''
+}, { flush: 'sync' })
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
@@ -92,7 +98,11 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
       />
     </div>
 
-    <div v-if="!evaluations.loaded.value" data-testid="merchant-evaluations-skeleton" class="space-y-3" aria-hidden="true">
+    <div v-if="evaluations.failed.value" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="merchant-evaluations-retry" @click="evaluations.refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!evaluations.loaded.value" data-testid="merchant-evaluations-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-28 rounded-[var(--md-sys-shape-large)]" />
     </div>
 

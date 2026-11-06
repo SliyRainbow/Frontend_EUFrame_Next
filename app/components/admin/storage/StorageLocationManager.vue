@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   fetchStorageAdapters, fetchStorageDeliveryModes, fetchStorageLocations, saveStorageLocation, testStorageLocation,
@@ -24,6 +26,23 @@ const saving = ref(false)
 const testing = ref(false)
 const existing = ref(false)
 const draft = reactive<SaveStorageLocation>(emptyDraft())
+const loaded = ref(false)
+const loadFailed = ref(false)
+const editVersion = ref(0)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(() => JSON.stringify([sessionKey.value, editVersion.value]))
+watch(sessionKey, () => {
+  adapters.value = []; deliveryModes.value = []; locations.value = []
+  loading.value = false; loaded.value = false; loadFailed.value = false
+  createNew()
+}, { flush: 'sync' })
+
+function changeEditor() {
+  editVersion.value += 1
+  saving.value = false
+  testing.value = false
+}
 
 const adapter = computed(() => adapters.value.find(item => item.providerKind === draft.providerKind))
 const deliveryFields = computed(() => deliveryModes.value.find(mode => mode.code === draft.deliveryMode)?.fields ?? [])
@@ -88,6 +107,7 @@ function deliveryLabel(code: string) {
 }
 
 function edit(location: StorageLocation) {
+  changeEditor()
   existing.value = true
   selectedCode.value = location.locationCode
   Object.assign(draft, {
@@ -99,6 +119,7 @@ function edit(location: StorageLocation) {
 }
 
 function createNew() {
+  changeEditor()
   existing.value = false
   selectedCode.value = ''
   Object.assign(draft, emptyDraft())
@@ -107,6 +128,7 @@ function createNew() {
 }
 
 function createFromCurrent() {
+  changeEditor()
   const source = { ...draft, settings: { ...draft.settings } }
   existing.value = false
   selectedCode.value = ''
@@ -116,25 +138,39 @@ function createFromCurrent() {
 }
 
 async function load() {
+  const request = reads.begin(true)
+  const opened = editVersion.value
   loading.value = true
+  loaded.value = false
+  loadFailed.value = false
   try {
     const [adapterList, modeList, locationList] = await Promise.all([
-      fetchStorageAdapters(), fetchStorageDeliveryModes(), fetchStorageLocations()
+      fetchStorageAdapters({ signal: request.signal }), fetchStorageDeliveryModes({ signal: request.signal }),
+      fetchStorageLocations({ signal: request.signal })
     ])
+    if (!request.current()) return
     adapters.value = adapterList
     deliveryModes.value = modeList
     locations.value = locationList
-    const retained = selectedLocation.value ?? locationList[0]
-    if (retained) edit(retained)
-    else createNew()
+    loaded.value = true
+    if (opened === editVersion.value) {
+      const retained = selectedLocation.value ?? locationList[0]
+      if (retained) edit(retained)
+      else createNew()
+    }
   } catch (error) {
+    if (!request.current()) return
+    loadFailed.value = true
     report(error)
   } finally {
-    loading.value = false
+    if (request.current()) loading.value = false
+    request.finish()
   }
 }
 
 async function save() {
+  if (!loaded.value || loading.value || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
     // 其它交付方式残留的设置照发：后端只收当前适配器与交付方式认得的字段
@@ -143,27 +179,35 @@ async function save() {
       deliveryBaseUrl: usesGateway.value ? draft.deliveryBaseUrl : '',
       settings: { ...draft.settings },
       secrets: { ...draft.secrets }
-    })
+    }, { signal: request.signal })
+    if (!request.current()) return
+    // 保存返回后清除已提交的明文密钥；列表刷新失败也不能把它留在表单中。
+    draft.secrets = {}
+    const updated = await fetchStorageLocations({ signal: request.signal })
+    if (!request.current()) return
+    locations.value = updated
     feedback.success(t('storageAdmin.saved'))
-    await load()
     edit(saved)
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
 async function testConnection() {
-  if (!existing.value) return
+  if (!loaded.value || !existing.value || testing.value || saving.value) return
+  const request = writes.begin()
   testing.value = true
   try {
-    await testStorageLocation(draft.locationCode)
-    feedback.success(t('storageAdmin.testSuccess'))
+    await testStorageLocation(draft.locationCode, { signal: request.signal })
+    if (request.current()) feedback.success(t('storageAdmin.testSuccess'))
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    testing.value = false
+    if (request.current()) testing.value = false
+    request.finish()
   }
 }
 
@@ -197,12 +241,16 @@ onMounted(load)
           <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('storageAdmin.title') }}</h2>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.description') }}</p>
         </div>
-        <md-filled-button class="shrink-0" type="button" @click="createNew">
+        <md-filled-button class="shrink-0" type="button" :disabled="!loaded" @click="createNew">
           <UIcon slot="icon" name="i-lucide-plus" />{{ t('storageAdmin.create') }}
         </md-filled-button>
       </div>
       <div v-if="loading" class="grid min-h-32 place-items-center">
         <md-circular-progress indeterminate :aria-label="t('common.loading')" />
+      </div>
+      <div v-else-if="loadFailed" role="alert" class="p-4 text-sm">
+        {{ t('admin.common.operationFailed') }}
+        <md-text-button data-testid="storage-load-retry" @click="load">{{ t('common.retry') }}</md-text-button>
       </div>
       <md-list v-else class="storage-list" :aria-label="t('storageAdmin.title')">
         <md-list-item
@@ -237,7 +285,7 @@ onMounted(load)
       </md-list>
     </aside>
 
-    <form class="storage-editor rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-6" @submit.prevent="save">
+    <form v-if="loaded" class="storage-editor rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-6" @submit.prevent="save">
       <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">

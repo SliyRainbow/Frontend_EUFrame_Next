@@ -6,8 +6,10 @@
  *
  * configValue 是 JSON map，具体字段由前端 schema 描述并渲染。
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   fetchAllAdminSystemConfigs,
   saveAdminSystemConfig,
@@ -22,22 +24,38 @@ export function useAdminSystemConfig() {
   const configs = ref<Record<string, Record<string, unknown>>>({})
   const pending = ref(false)
   const error = ref<unknown>(null)
+  const loaded = ref(false)
+  const { sessionKey } = useAuthSession()
+  const reads = useRequestScope(sessionKey)
+  const writes = useRequestScope(sessionKey)
+  watch(sessionKey, () => {
+    configs.value = {}
+    pending.value = loaded.value = false
+    error.value = null
+  }, { flush: 'sync' })
 
   async function loadAll() {
+    const request = reads.begin(true)
     pending.value = true
+    loaded.value = false
     error.value = null
     try {
-      const list = await fetchAllAdminSystemConfigs({ apiBase })
+      const list = await fetchAllAdminSystemConfigs({ apiBase, signal: request.signal })
+      if (!request.current()) return false
       const next: Record<string, Record<string, unknown>> = {}
       for (const item of list) {
         next[item.configKey] = item.configValue ?? {}
       }
       configs.value = next
+      loaded.value = true
+      return true
     } catch (err) {
+      if (!request.current()) return false
       error.value = err
       throw err
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
@@ -51,6 +69,8 @@ export function useAdminSystemConfig() {
    *   缓存里也记成空串，不在页面内存里留着明文
    */
   async function save(next: AdminSysConfig, secretFields: readonly string[] = []) {
+    if (!loaded.value || pending.value) return false
+    const request = writes.begin()
     const stored = getSection(next.configKey)
     const merged: Record<string, unknown> = {
       ...stored,
@@ -58,17 +78,22 @@ export function useAdminSystemConfig() {
     }
     for (const field of secretFields) merged[field] = ''
     // 只提交当前视图的字段；公告与维护共用配置记录，不能把缓存中的维护字段带入公告请求。
-    await saveAdminSystemConfig(next, { apiBase })
-    // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。
-    configs.value = {
-      ...configs.value,
-      [next.configKey]: merged
-    }
+    try {
+      await saveAdminSystemConfig(next, { apiBase, signal: request.signal })
+      if (!request.current()) return false
+      // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。
+      configs.value = { ...configs.value, [next.configKey]: merged }
+      return true
+    } catch (err) {
+      if (request.current()) throw err
+      return false
+    } finally { request.finish() }
   }
 
   return {
     configs,
     pending,
+    loaded,
     error,
     loadAll,
     getSection,

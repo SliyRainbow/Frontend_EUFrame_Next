@@ -8,13 +8,15 @@
  * 删除是有意识地"放过商品"的操作：分类没了，其下商品落回未分类而不是被连带删掉，
  * 删除确认文案必须把这一点讲清楚，否则管理员会因为担心误删商品而不敢删。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   activateCategory,
@@ -57,6 +59,14 @@ const deleting = ref<AdminProductCategory | null>(null)
 
 /** 拍平后的表格行：顶层 → 其子分类，各按 position（同位保持后端下发的 id 序）。 */
 const rows = ref<AdminProductCategoryRow[]>([])
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  categories.value = []; rows.value = []; pending.value = false; saving.value = false; busyId.value = null
+  editing.value = null; deleting.value = null
+  form.value = { slug: '', displayName: '', description: '', parentId: '', position: 0 }
+}, { flush: 'sync' })
 
 const byId = computed(() => new Map(categories.value.map((category) => [category.id, category])))
 
@@ -108,15 +118,18 @@ function handleError(error: unknown) {
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    const list = await fetchAdminCategories({ apiBase })
+    const list = await fetchAdminCategories({ apiBase, signal: request.signal })
+    if (!request.current()) return
     categories.value = list
     rows.value = flattenCategoryTree(list)
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -125,19 +138,22 @@ async function load() {
  * 启停会影响子分类的可售状态、删除会改变拍平结果，本地改不如重拉可靠。
  * 返回是否成功，让调用方决定要不要关对话框（失败时留着对话框才能原地重试）。
  */
-async function dispatch(target: AdminProductCategory, action: () => Promise<unknown>, successKey: string): Promise<boolean> {
+async function dispatch(target: AdminProductCategory, action: (signal: AbortSignal) => Promise<unknown>, successKey: string): Promise<boolean> {
   if (busyId.value) return false
+  const request = writes.begin()
   busyId.value = target.id
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return false
     feedback.success(t(successKey, { name: target.displayName }))
     await load()
-    return true
+    return request.current()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
     return false
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
@@ -161,6 +177,7 @@ function openEdit(row: AdminProductCategory) {
 async function confirmForm() {
   const mode = editing.value
   if (mode === null || saving.value || !formIsValid.value) return
+  const request = writes.begin()
   const input: CategoryFormInput = {
     slug: form.value.slug.trim(),
     displayName: form.value.displayName.trim(),
@@ -172,25 +189,28 @@ async function confirmForm() {
   saving.value = true
   try {
     if (mode === 'create') {
-      await createCategory(input, { apiBase })
+      await createCategory(input, { apiBase, signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.categories.created', { name: input.displayName }))
     } else {
-      await updateCategory(mode.id, input, { apiBase })
+      await updateCategory(mode.id, input, { apiBase, signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.categories.updated', { name: input.displayName }))
     }
-    editing.value = null
+    if (editing.value === mode) editing.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
 function toggleActive(row: AdminProductCategory) {
   void dispatch(
     row,
-    () => (row.active ? deactivateCategory(row.id, { apiBase }) : activateCategory(row.id, { apiBase })),
+    signal => (row.active ? deactivateCategory(row.id, { apiBase, signal }) : activateCategory(row.id, { apiBase, signal })),
     row.active ? 'admin.categories.deactivated' : 'admin.categories.activated'
   )
 }
@@ -198,7 +218,7 @@ function toggleActive(row: AdminProductCategory) {
 async function confirmDelete() {
   const target = deleting.value
   if (!target) return
-  if (await dispatch(target, () => deleteCategory(target.id, { apiBase }), 'admin.categories.deleted')) {
+  if (await dispatch(target, signal => deleteCategory(target.id, { apiBase, signal }), 'admin.categories.deleted') && deleting.value === target) {
     deleting.value = null
   }
 }

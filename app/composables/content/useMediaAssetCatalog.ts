@@ -1,13 +1,15 @@
 import {
   computed,
-  onScopeDispose,
   ref,
   shallowRef,
   toValue,
+  watch,
   type MaybeRefOrGetter,
   type Ref
 } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import { listMediaAssets } from '../../features/content/api/content-media-assets'
 import type { MediaAssetKind, MediaAssetSummary } from '../../features/content/model/media-asset'
 import type { Fetcher } from '../../services/http'
@@ -38,10 +40,12 @@ export function useMediaAssetCatalog(options: UseMediaAssetCatalogOptions): UseM
   const pending = ref(false)
   const error = shallowRef<Error | null>(null)
   const initialized = ref(false)
-  let generation = 0
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([sessionKey.value, toValue(options.kind)]))
+  const requests = useRequestScope(identity)
 
   function reset(): void {
-    generation += 1
+    requests.invalidate()
     items.value = []
     nextCursor.value = undefined
     pending.value = false
@@ -51,7 +55,7 @@ export function useMediaAssetCatalog(options: UseMediaAssetCatalogOptions): UseM
 
   async function loadMore(): Promise<void> {
     if (pending.value || (initialized.value && !nextCursor.value)) return
-    const requestGeneration = generation
+    const request = requests.begin()
     pending.value = true
     error.value = null
     try {
@@ -62,9 +66,10 @@ export function useMediaAssetCatalog(options: UseMediaAssetCatalogOptions): UseM
         size: options.size ?? 30
       }, {
         apiBase: options.apiBase ?? config.public.apiBase as string | undefined,
+        signal: request.signal,
         ...(options.fetcher ? { fetcher: options.fetcher } : {})
       })
-      if (requestGeneration !== generation) return
+      if (!request.current()) return
 
       const byId = new Map(items.value.map(asset => [asset.id, asset]))
       page.items.forEach(asset => byId.set(asset.id, asset))
@@ -72,10 +77,11 @@ export function useMediaAssetCatalog(options: UseMediaAssetCatalogOptions): UseM
       nextCursor.value = page.nextCursor
       initialized.value = true
     } catch (reason) {
-      if (requestGeneration !== generation) return
+      if (!request.current()) return
       error.value = reason instanceof Error ? reason : new Error(String(reason))
     } finally {
-      if (requestGeneration === generation) pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
@@ -84,9 +90,7 @@ export function useMediaAssetCatalog(options: UseMediaAssetCatalogOptions): UseM
     await loadMore()
   }
 
-  onScopeDispose(() => {
-    generation += 1
-  })
+  watch(identity, reset, { flush: 'sync' })
 
   return {
     items,

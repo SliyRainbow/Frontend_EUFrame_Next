@@ -10,6 +10,7 @@ import { resetNuxtImportMocks } from '#imports'
 import ContentPassPurchaseDialog from '../../../app/components/content-pass/ContentPassPurchaseDialog.vue'
 import { ApiError } from '../../../app/services/http'
 import type { MyPass, PassPlanOffer } from '../../../app/features/content-pass/model/content-pass'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ purchasePass: vi.fn() }))
 vi.mock('../../../app/features/content-pass/api/content-pass', async importOriginal => ({
@@ -78,6 +79,40 @@ describe('ContentPassPurchaseDialog', () => {
     api.purchasePass.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
     wallet.current = { points: 800, balance: '10.00' }
+  })
+
+  it('does not show a completed payment or refresh a new session after logout', async () => {
+    let resolve!: (receipt: typeof RECEIPT) => void
+    api.purchasePass.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mountDialog(offer({ ageAttestationRequired: false, shortensCurrent: false }))
+    await confirmButton(wrapper).trigger('click')
+    const signal = api.purchasePass.mock.calls[0]![1].signal as AbortSignal
+    wallet.refresh.mockClear()
+    useAuthSession().invalidateSession()
+    expect(signal.aborted).toBe(true)
+    resolve(RECEIPT)
+    await flushPromises()
+    expect(wrapper.emitted('purchased')).toBeUndefined()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wallet.refresh).not.toHaveBeenCalled()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('does not let an old receipt replace a reopened purchase', async () => {
+    let resolve!: (receipt: typeof RECEIPT) => void
+    api.purchasePass.mockReturnValue(new Promise(res => { resolve = res }))
+    const target = offer({ ageAttestationRequired: false, shortensCurrent: false })
+    const wrapper = mountDialog(target)
+    await confirmButton(wrapper).trigger('click')
+    await wrapper.setProps({ offer: null })
+    await wrapper.setProps({ offer: target })
+    resolve(RECEIPT)
+    await flushPromises()
+    expect(wrapper.emitted('purchased')).toBeUndefined()
+    expect(wrapper.find('[data-testid="content-pass-purchase-receipt"]').exists()).toBe(false)
+    expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('says how the upgrade ends sooner and waits for both consents', async () => {

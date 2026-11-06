@@ -6,6 +6,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
 import { sendAdminTestMail, type MailTestResult } from '../../../services/admin/system'
 
@@ -24,6 +26,9 @@ const feedback = useFeedback()
 const recipient = ref(props.defaultRecipient)
 const busy = ref(false)
 const result = ref<(MailTestResult & { recipient: string }) | null>(null)
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(sessionKey)
+watch(sessionKey, () => { recipient.value = ''; result.value = null; busy.value = false }, { flush: 'sync' })
 
 watch(() => props.defaultRecipient, (next, previous) => {
   // 还没动过收件地址时跟着发件邮箱走
@@ -39,15 +44,19 @@ function valueFromEvent(event: Event): string {
 async function send() {
   const to = recipient.value.trim()
   if (!valid.value || busy.value || props.dirty) return
+  const request = requests.begin()
   busy.value = true
   result.value = null
   try {
-    result.value = { ...await sendAdminTestMail(to), recipient: to }
+    const response = await sendAdminTestMail(to, { signal: request.signal })
+    if (request.current()) result.value = { ...response, recipient: to }
   } catch (error) {
+    if (!request.current()) return
     if (error instanceof ApiError) error.silent = true
     feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 </script>

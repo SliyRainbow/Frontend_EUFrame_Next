@@ -6,13 +6,15 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
+import { ref } from 'vue'
 import DashboardPage from '../../app/pages/admin/index.vue'
 import { ApiError } from '../../app/services/http'
 
 const session = vi.hoisted(() => ({ administrator: true }))
+const sessionKey = ref('admin:1')
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const { ref } = await import('vue')
-  return { useAuthSession: () => ({ isAdministrator: ref(session.administrator) }) }
+  return { useAuthSession: () => ({ isAdministrator: ref(session.administrator), sessionKey }) }
 })
 
 const dashboard = vi.hoisted(() => ({ load: vi.fn() }))
@@ -77,6 +79,7 @@ describe('AdminDashboardPage · shop to-dos', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     session.administrator = true
+    sessionKey.value = 'admin:1'
     for (const mock of [...Object.values(afterSaleApi), ...Object.values(refundApi), ...Object.values(withdrawalApi), dashboard.load]) {
       mock.mockReset()
     }
@@ -137,5 +140,18 @@ describe('AdminDashboardPage · shop to-dos', () => {
     expect(wrapper.find('a[href="/admin/commerce/after-sales"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/admin/commerce/refunds"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/admin/commerce/withdrawals"]').exists()).toBe(false)
+  })
+
+  it('discards previous account commerce counts after a session change', async () => {
+    let resolve!: (value: ReturnType<typeof total>) => void
+    afterSaleApi.fetchAdminAfterSales.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(DashboardPage, { global })
+    await flushPromises()
+    sessionKey.value = 'admin:2'
+    resolve(total(99))
+    await flushPromises()
+    expect(afterSaleApi.fetchAdminAfterSales.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(wrapper.get('a[href="/admin/commerce/after-sales"]').text()).not.toContain('99')
+    wrapper.unmount()
   })
 })

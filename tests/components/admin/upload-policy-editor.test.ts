@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UploadPolicyEditor from '../../../app/components/admin/system/UploadPolicyEditor.vue'
 import type { AdminUploadCategory } from '../../../app/services/admin/system'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
   fetchAdminUploadCategories: vi.fn(),
@@ -66,6 +67,21 @@ describe('UploadPolicyEditor', () => {
     site.broadcast.mockReset()
     feedback.success.mockReset()
     feedback.error.mockReset()
+  })
+
+  it('does not refresh public settings after a save from a previous account', async () => {
+    let resolve!: () => void
+    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>(res => { resolve = res }))
+    const wrapper = await mountEditor()
+    await wrapper.get('form').trigger('submit')
+    useAuthSession().invalidateSession()
+    resolve()
+    await flushPromises()
+    expect(api.saveAdminSystemConfig.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(site.refresh).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('form').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('shows one global list and shared image size controls', async () => {

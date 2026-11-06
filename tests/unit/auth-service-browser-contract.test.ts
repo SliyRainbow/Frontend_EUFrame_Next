@@ -74,7 +74,7 @@ describe('browser auth service contract', () => {
       .mockResolvedValueOnce({ code: 200, data: { ...userData, email: 'demo@example.com', role: 'USER' } })
       .mockResolvedValueOnce({ code: 200, data: userData })
 
-    const session = await registerAccount({ nickname: 'demo', email: 'demo@example.com', password: 'password1' }, { fetcher })
+    const session = await registerAccount({ username: 'demo', email: 'demo@example.com', password: 'password1' }, { fetcher })
 
     expect(fetcher).toHaveBeenCalledTimes(2)
     expect(session.user.id).toBe('7')

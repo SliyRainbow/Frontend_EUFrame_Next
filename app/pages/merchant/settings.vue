@@ -47,23 +47,24 @@ const formReady = computed(() => Boolean(form.value.displayName.trim()))
 
 /** 载入完成（或保存后）把服务端的值灌进表单，而不是在模板里双向绑 workspace。 */
 watch(() => merchant.workspace.value, (workspace) => {
-  if (!workspace) return
   form.value = {
-    displayName: workspace.displayName,
-    summary: workspace.summary ?? '',
-    logoUrl: workspace.logoUrl ?? ''
+    displayName: workspace?.displayName ?? '',
+    summary: workspace?.summary ?? '',
+    logoUrl: workspace?.logoUrl ?? ''
   }
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 
 async function handleSubmit() {
   if (!formReady.value) return
-  await merchant.saveProfile({
+  try {
+    const saved = await merchant.saveProfile({
     displayName: form.value.displayName.trim(),
     // 空串与「没填」在后端是同一件事（会被归一成 null），这里统一送 null 更直白
     summary: form.value.summary.trim() || null,
     logoUrl: form.value.logoUrl || null
-  })
-  feedback.success(t('merchant.settings.saved'))
+    })
+    if (saved) feedback.success(t('merchant.settings.saved'))
+  } catch { /* Current request errors are reported by the HTTP feedback hook. */ }
 }
 
 onMounted(() => { void merchant.ensureLoaded() })
@@ -82,12 +83,17 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
 
     <MerchantSuspendedNotice />
 
-    <div v-if="!merchant.loaded.value" data-testid="merchant-settings-skeleton" class="space-y-4" aria-hidden="true">
+    <div v-if="merchant.pending.value && !merchant.loaded.value" data-testid="merchant-settings-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-14 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <template v-else>
+    <div v-else-if="!merchant.loaded.value" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="merchant-settings-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+
+    <template v-else-if="merchant.workspace.value">
       <!-- 只读概览：分级与状态由平台决定，摆在这里是为了让店主知道，而不是让他改 -->
       <dl
         data-testid="merchant-settings-overview"

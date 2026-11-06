@@ -6,7 +6,7 @@
  * 刷新、转发链接都还在；用户详情页的「查看 TA 的评论」就是这样进来的。
  * 删除附原因，作者会在通知里看到；删掉的留在「已删除」里，谁删的、为什么删都查得到。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar from '../../../components/admin/AdminListToolbar.vue'
@@ -15,6 +15,8 @@ import Pagination from '../../../components/admin/Pagination.vue'
 import CommentDeleteDialog from '../../../components/admin/comments/CommentDeleteDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { deleteModerationComment, fetchModerationComments } from '../../../features/content/api/comment-moderation'
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/comment-moderation'
@@ -51,6 +53,13 @@ const totalElements = ref(0)
 const pending = ref(false)
 const deleting = ref<ModerationComment | null>(null)
 const busy = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, keyword.value, articleId.value, userId.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
+  pending.value = false; busy.value = false; deleting.value = null; keyword.value = ''; keywordInput.value = ''
+}, { flush: 'sync' })
 
 const tabs = computed(() => STATUSES.map(key => ({ key, label: t(`${PAGE}.tabs.${key}`) })))
 const columns = computed<AdminTableColumn[]>(() => [
@@ -76,7 +85,7 @@ function handleError(error: unknown) {
   feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
-function fetchPage(pageNumber: number) {
+function fetchPage(pageNumber: number, signal: AbortSignal) {
   return fetchModerationComments({
     status: status.value,
     keyword: keyword.value,
@@ -84,25 +93,29 @@ function fetchPage(pageNumber: number) {
     userId: userId.value,
     page: pageNumber,
     size: PAGE_SIZE
-  })
+  }, { signal })
 }
 
 async function load(nextPage = page.value) {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    let result = await fetchPage(nextPage)
+    let result = await fetchPage(nextPage, request.signal)
+    if (!request.current()) return
     // 删掉最后一页的最后一条后这一页空了：退回新的最后一页，而不是停在一张空表上
     if (result.content.length === 0 && result.totalPages > 0 && nextPage > result.totalPages) {
-      result = await fetchPage(result.totalPages)
+      result = await fetchPage(result.totalPages, request.signal)
     }
+    if (!request.current()) return
     rows.value = result.content
     page.value = result.number + 1
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -139,16 +152,19 @@ function filterBy(key: 'articleId' | 'userId', value: string) {
 async function confirmDelete(reason: string) {
   const target = deleting.value
   if (!target || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const deletion = await deleteModerationComment(target.id, reason)
+    const deletion = await deleteModerationComment(target.id, reason, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.deleted`, { count: deletion.deletedCount }))
-    deleting.value = null
+    if (deleting.value === target) deleting.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 

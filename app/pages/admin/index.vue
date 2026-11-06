@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
 import StatCard from '../../components/admin/StatCard.vue'
@@ -7,6 +7,7 @@ import { useAdminDashboard } from '../../composables/admin/useAdminDashboard'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { fetchAdminAfterSales } from '../../features/commerce/api/after-sale-admin'
 import { fetchAdminRefunds } from '../../features/commerce/api/refund-admin'
 import { fetchAdminWithdrawals } from '../../features/commerce/api/withdrawal-admin'
@@ -17,7 +18,8 @@ import { ApiError } from '../../services/http'
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
 
 const { t, locale } = useI18n()
-const { isAdministrator } = useAuthSession()
+const { isAdministrator, sessionKey } = useAuthSession()
+const todoReads = useRequestScope(() => JSON.stringify([sessionKey.value, isAdministrator.value]))
 const { stats, pendingContents, recentUsers, pending, error, lastUpdated, load } = useAdminDashboard()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
@@ -30,6 +32,9 @@ const apiBase = config.public.apiBase as string | undefined
 const commerceTodo = ref<{ escalated: number | null, unknownRefunds: number | null, queuedWithdrawals: number | null }>({
   escalated: null, unknownRefunds: null, queuedWithdrawals: null
 })
+watch([sessionKey, isAdministrator], () => {
+  commerceTodo.value = { escalated: null, unknownRefunds: null, queuedWithdrawals: null }
+}, { flush: 'sync' })
 
 function quietCount(request: Promise<{ totalElements: number }>): Promise<number | null> {
   return request.then((page) => page.totalElements, (reason: unknown) => {
@@ -41,12 +46,15 @@ function quietCount(request: Promise<{ totalElements: number }>): Promise<number
 
 async function loadCommerceTodo() {
   if (!isAdministrator.value) return
-  const [escalated, unknownRefunds, queuedWithdrawals] = await Promise.all([
-    quietCount(fetchAdminAfterSales({ status: 'ESCALATED', page: 1, size: 1 }, { apiBase })),
-    quietCount(fetchAdminRefunds({ status: 'UNKNOWN', page: 1, size: 1 }, { apiBase })),
-    quietCount(fetchAdminWithdrawals({ status: 'REQUESTED', page: 1, size: 1 }, { apiBase }))
-  ])
-  commerceTodo.value = { escalated, unknownRefunds, queuedWithdrawals }
+  const request = todoReads.begin(true)
+  try {
+    const [escalated, unknownRefunds, queuedWithdrawals] = await Promise.all([
+      quietCount(fetchAdminAfterSales({ status: 'ESCALATED', page: 1, size: 1 }, { apiBase, signal: request.signal })),
+      quietCount(fetchAdminRefunds({ status: 'UNKNOWN', page: 1, size: 1 }, { apiBase, signal: request.signal })),
+      quietCount(fetchAdminWithdrawals({ status: 'REQUESTED', page: 1, size: 1 }, { apiBase, signal: request.signal }))
+    ])
+    if (request.current()) commerceTodo.value = { escalated, unknownRefunds, queuedWithdrawals }
+  } finally { request.finish() }
 }
 
 /** 待办入口的说明：有几件写几件，没有就说没有，取不到就退回入口本身的说明。 */
@@ -158,8 +166,7 @@ function refreshAll() {
 }
 
 onMounted(() => {
-  if (!stats.value) void reload()
-  // 统计有缓存（useState），待办计数没有：每次进仪表盘都取最新的
+  void reload()
   void loadCommerceTodo()
 })
 </script>

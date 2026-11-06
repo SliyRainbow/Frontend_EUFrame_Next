@@ -6,7 +6,7 @@
  *   - 三组数据共用一个 composable，UI 用 tab 切换分栏；视觉上像一个独立子模块，但不引入
  *     子路由——换 tab 不应触发整页 SSR 拉取，路由参数也无需保存（管理员每次进来都从头看）。
  *   - 行编辑用"草稿副本 + 存档替换"模式：drafts.levels 是当前可编辑数组；保存时拿单条提交，
- *     成功后 composable 里 reload，会用后端权威数据覆盖整个 drafts。这避免了"前端字段类型
+ *     成功后 composable 里 reload，会用后端权威数据覆盖对应分组。这避免了"前端字段类型
  *     和后端校验冲突时草稿和真实状态不一致"的难调试场景。
  *   - 签到走整集替换：保存按钮放在表格上方，提交整个 drafts.signIn。
  */
@@ -14,6 +14,8 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import { useAdminGrowth } from '../../../composables/admin/useAdminGrowth'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
@@ -53,6 +55,12 @@ const drafts = reactive<{
 const busy = ref(false)
 const tabOrder: Tab[] = ['levels', 'tasks', 'signin']
 const deleteTarget = ref<{ kind: 'level' | 'task', index: number } | null>(null)
+const { sessionKey } = useAuthSession()
+const operations = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  drafts.levels = []; drafts.tasks = []; drafts.signIn = []
+  busy.value = false; deleteTarget.value = null
+}, { flush: 'sync' })
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
@@ -93,27 +101,28 @@ function handleError(err: unknown) {
   feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
 }
 
-function syncDrafts() {
-  drafts.levels = growth.levels.value.map((r) => ({ ...r }))
-  drafts.tasks = growth.tasks.value.map((r) => ({ ...r }))
-  drafts.signIn = growth.signInConfigs.value.map((r) => ({ ...r }))
+async function reload() {
+  await run(growth.loadAll)
 }
 
-async function reload() {
+async function run(action: () => Promise<boolean>, message?: string) {
+  if (busy.value) return
+  const request = operations.begin()
   busy.value = true
   try {
-    await growth.loadAll()
-    syncDrafts()
+    const changed = await action()
+    if (request.current() && changed && message) feedback.success(t(message))
   } catch (err) {
-    handleError(err)
+    if (request.current()) handleError(err)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
-watch(growth.levels, syncDrafts)
-watch(growth.tasks, syncDrafts)
-watch(growth.signInConfigs, syncDrafts)
+watch(growth.levels, value => { drafts.levels = value.map(rule => ({ ...rule })) })
+watch(growth.tasks, value => { drafts.tasks = value.map(rule => ({ ...rule })) })
+watch(growth.signInConfigs, value => { drafts.signIn = value.map(rule => ({ ...rule })) })
 
 // ============ Levels ============
 function addLevel() {
@@ -122,15 +131,7 @@ function addLevel() {
 async function saveLevel(idx: number) {
   const rule = drafts.levels[idx]
   if (!rule) return
-  busy.value = true
-  try {
-    await growth.persistLevel(rule)
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    busy.value = false
-  }
+  await run(() => growth.persistLevel({ ...rule }), 'admin.common.saveSuccess')
 }
 async function deleteLevel(idx: number) {
   const rule = drafts.levels[idx]
@@ -139,15 +140,8 @@ async function deleteLevel(idx: number) {
     drafts.levels.splice(idx, 1)
     return
   }
-  busy.value = true
-  try {
-    await growth.removeLevel(rule.id)
-    feedback.success(t('admin.common.deleteSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    busy.value = false
-  }
+  const id = rule.id
+  await run(() => growth.removeLevel(id), 'admin.common.deleteSuccess')
 }
 
 // ============ Tasks ============
@@ -166,15 +160,7 @@ function addTask() {
 async function saveTask(idx: number) {
   const rule = drafts.tasks[idx]
   if (!rule) return
-  busy.value = true
-  try {
-    await growth.persistTask(rule)
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    busy.value = false
-  }
+  await run(() => growth.persistTask({ ...rule }), 'admin.common.saveSuccess')
 }
 async function deleteTask(idx: number) {
   const rule = drafts.tasks[idx]
@@ -183,15 +169,8 @@ async function deleteTask(idx: number) {
     drafts.tasks.splice(idx, 1)
     return
   }
-  busy.value = true
-  try {
-    await growth.removeTask(rule.id)
-    feedback.success(t('admin.common.deleteSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    busy.value = false
-  }
+  const id = rule.id
+  await run(() => growth.removeTask(id), 'admin.common.deleteSuccess')
 }
 
 // ============ Sign-in ============
@@ -208,15 +187,7 @@ function removeSignInDay(idx: number) {
   drafts.signIn.splice(idx, 1)
 }
 async function saveSignInAll() {
-  busy.value = true
-  try {
-    await growth.persistSignIn(drafts.signIn)
-    feedback.success(t('admin.common.saveSuccess'))
-  } catch (err) {
-    handleError(err)
-  } finally {
-    busy.value = false
-  }
+  await run(() => growth.persistSignIn(drafts.signIn.map(rule => ({ ...rule }))), 'admin.common.saveSuccess')
 }
 
 onMounted(() => {
@@ -241,7 +212,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
+    <p v-if="growth.error.value" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ t('admin.common.operationFailed') }}</p>
+    <div v-if="growth.loaded.value" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
       <md-tabs :active-tab-index="tabOrder.indexOf(activeTab)" @change="onTabChange">
         <md-secondary-tab v-for="tab in tabOrder" :key="tab" :active="activeTab === tab">{{ t(`admin.growth.tabs.${tab}`) }}</md-secondary-tab>
       </md-tabs>

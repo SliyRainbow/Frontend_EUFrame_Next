@@ -1,7 +1,9 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import { useFeedback } from '../ui/useFeedback'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   checkoutOrders,
   isOrderAlreadyPaidError,
@@ -54,10 +56,10 @@ const QUOTE_DEBOUNCE_MS = 300
 
 export interface UseCheckoutOptions {
   /** 以下均为测试注入用；生产走默认实现。 */
-  checkout?: (input: CheckoutInput) => Promise<Order[]>
+  checkout?: (input: CheckoutInput, signal?: AbortSignal) => Promise<Order[]>
   quote?: (input: QuoteInput, signal: AbortSignal) => Promise<OrderQuote[]>
-  pay?: (orderId: string, method: CheckoutPayMethod) => Promise<PayResult>
-  loadAddresses?: () => Promise<ShippingAddress[]>
+  pay?: (orderId: string, method: CheckoutPayMethod, signal?: AbortSignal) => Promise<PayResult>
+  loadAddresses?: (signal?: AbortSignal) => Promise<ShippingAddress[]>
   navigate?: (to: string) => unknown
   /** 跳转到易支付；默认 window.location.assign。 */
   redirect?: (url: string) => void
@@ -84,12 +86,16 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const { profile, refresh: refreshProfile } = useCurrentUserProfile()
+  const { sessionKey } = useAuthSession()
 
-  const checkout = options.checkout ?? ((input: CheckoutInput) => checkoutOrders(input, { apiBase }))
+  const checkout: NonNullable<UseCheckoutOptions['checkout']> = options.checkout
+    ?? ((input, signal) => checkoutOrders(input, { apiBase, signal }))
   const requestQuote = options.quote
     ?? ((input: QuoteInput, signal: AbortSignal) => quoteOrders(input, { apiBase, signal }))
-  const pay = options.pay ?? ((orderId: string, method: CheckoutPayMethod) => payOrder(orderId, method, { apiBase }))
-  const loadAddresses = options.loadAddresses ?? (() => fetchMyAddresses({ apiBase }))
+  const pay: NonNullable<UseCheckoutOptions['pay']> = options.pay
+    ?? ((orderId, method, signal) => payOrder(orderId, method, { apiBase, signal }))
+  const loadAddresses: NonNullable<UseCheckoutOptions['loadAddresses']> = options.loadAddresses
+    ?? (signal => fetchMyAddresses({ apiBase, signal }))
   const navigate = options.navigate ?? ((to: string) => navigateTo(to))
   const redirect = options.redirect ?? ((url: string) => { window.location.assign(url) })
 
@@ -115,6 +121,9 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
 
   /** 每次打开都是一次新的结算：同样的条目隔一会儿再买，也要重新报价。 */
   const openCount = ref(0)
+  const identity = computed(() => JSON.stringify([sessionKey.value, openCount.value, source.value !== null]))
+  const openingRequests = useRequestScope(identity)
+  const writes = useRequestScope(identity)
   const quoteInput = computed<QuoteInput | null>(() => {
     const current = source.value
     if (!current) return null
@@ -140,6 +149,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     quoteController?.abort()
     quoteController = null
   }
+  onScopeDispose(cancelPendingQuote)
 
   async function refreshQuote(key: string, input: QuoteInput) {
     quoteController?.abort()
@@ -203,17 +213,25 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     addresses.value.find((address) => address.id === selectedAddressId.value) ?? null)
 
   async function refreshAddresses() {
+    const request = openingRequests.begin()
     try {
-      addresses.value = await loadAddresses()
+      const result = await loadAddresses(request.signal)
+      if (!request.current()) return
+      addresses.value = result
       selectedAddressId.value = addresses.value.find((address) => address.defaultAddress)?.id
         ?? addresses.value[0]?.id
         ?? null
-    } catch {
+    } catch (failure) {
+      if (!request.current()) {
+        if (failure instanceof ApiError) failure.silent = true
+        return
+      }
       // 全局错误钩子已提示；地址簿取不到时按"没有地址"处理，提交会被拦下并给出管理地址的入口
       addresses.value = []
       selectedAddressId.value = null
     } finally {
-      addressesLoaded.value = true
+      if (request.current()) addressesLoaded.value = true
+      request.finish()
     }
   }
 
@@ -295,6 +313,17 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
 
   const idempotencyKeys = new Map<string, string>()
 
+  watch(sessionKey, close, { flush: 'sync' })
+  watch(identity, () => {
+    cancelPendingQuote()
+    addresses.value = []
+    selectedAddressId.value = null
+    addressesLoaded.value = walletSettled.value = submitting.value = false
+    orderQuotes.value = null
+    quotedKey.value = quoteError.value = null
+    idempotencyKeys.clear()
+  }, { flush: 'sync' })
+
   function open(next: CheckoutSource) {
     source.value = next
     if (next.kind === 'direct') {
@@ -311,7 +340,11 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     idempotencyKeys.clear()
     void refreshAddresses()
     // 余额与积分以最新为准：缓存里的资料本就不含这两项
-    void refreshProfile().catch(() => undefined).finally(() => { walletSettled.value = true })
+    const request = openingRequests.begin()
+    void refreshProfile().catch(() => undefined).finally(() => {
+      if (request.current()) walletSettled.value = true
+      request.finish()
+    })
   }
 
   function close() {
@@ -351,30 +384,39 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   async function submit(): Promise<void> {
     const method = payMethod.value
     if (!canSubmit.value || !method) return
+    const request = writes.begin()
+    if (!request.current()) return
     submitting.value = true
     try {
-      const orders = await checkout(checkoutInput())
+      const orders = await checkout(checkoutInput(), request.signal)
+      if (!request.current()) return
       const cashPayUrls: string[] = []
       let unpaid = 0
       for (const order of orders) {
+        if (!request.current()) return
         if (!canPay(order)) continue
         try {
           if (method === 'POINTS') {
-            await pay(order.id, 'POINTS')
+            await pay(order.id, 'POINTS', request.signal)
           } else if (isCashPayable(order)) {
-            const result = await pay(order.id, method)
+            const result = await pay(order.id, method, request.signal)
             if (method === 'CASH' && result.payUrl) cashPayUrls.push(result.payUrl)
           } else if (isPointsPayable(order)) {
             // 只收积分的那张单在现金类付法下照旧用积分付掉
-            await pay(order.id, 'POINTS')
+            await pay(order.id, 'POINTS', request.signal)
           }
         } catch (error) {
+          if (!request.current()) {
+            if (error instanceof ApiError) error.silent = true
+            return
+          }
           // 具体原因（余额不足、网关未配置……）全局错误钩子已提示；这张单留在订单中心继续付。
           // 已付清（买家在早先打开的支付页付过，后端刚核实到）不算没付：随后打开的订单页会显示已付款
           if (!isOrderAlreadyPaidError(error)) unpaid++
         }
       }
 
+      if (!request.current()) return
       if (method === 'CASH' && cashPayUrls.length === 1 && unpaid === 0) {
         // payUrl 是服务端签好名的外链，原样跳转（信任边界在后端，见 PayResult 的注释）
         redirect(cashPayUrls[0]!)
@@ -384,6 +426,10 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       else feedback.success(t(cashPayUrls.length > 1 ? 'pages.checkout.submittedSplit' : 'pages.checkout.submitted'))
       await navigate(orders.length === 1 ? `/account/orders/${orders[0]!.id}` : '/account/orders')
     } catch (error) {
+      if (!request.current()) {
+        if (error instanceof ApiError) error.silent = true
+        return
+      }
       // 价格在买家看过报价之后变了：后端什么都没动，重新报价、请买家看过新金额再提交
       if (isPriceChangedError(error)) {
         (error as ApiError).silent = true
@@ -392,7 +438,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       }
       // 其余（库存不足、地址无效……）由全局错误钩子提示；弹窗留着，改完可以直接再提交
     } finally {
-      submitting.value = false
+      if (request.current()) submitting.value = false
+      request.finish()
     }
   }
 

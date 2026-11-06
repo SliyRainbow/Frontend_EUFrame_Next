@@ -28,7 +28,7 @@ export async function fetchAdminDashboardStats(
   return unwrap(
     () => fetcher<AdminDashboardStats>(
       '/api/admin/dashboard/stats',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminDashboardStats'
   )

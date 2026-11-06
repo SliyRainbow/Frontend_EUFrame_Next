@@ -21,6 +21,7 @@ import type {
   WithdrawalPolicy
 } from '../../app/features/commerce/model/settlement'
 import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
   fetchSettlementSummary: vi.fn(),
@@ -148,6 +149,54 @@ describe('MerchantFinancePage', () => {
     for (const mock of Object.values(api)) mock.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
     serve()
+  })
+
+  it('clears financial data on logout and ignores a pending private overview', async () => {
+    let resolve!: (value: MerchantFunds) => void
+    api.fetchSettlementSummary.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(MerchantFinancePage, { global })
+    await flushPromises()
+    useAuthSession().invalidateSession()
+    resolve(funds())
+    await flushPromises()
+    expect(api.fetchSettlementSummary.mock.calls[0]![0].signal.aborted).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-finance-available"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="merchant-finance-account-details"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not send follow-up finance reads for the previous account after cancellation returns', async () => {
+    serve({ withdrawals: [withdrawal()] })
+    let resolve!: (value: Withdrawal) => void
+    api.cancelWithdrawal.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="merchant-withdrawal-cancel-5"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-finance-cancel-confirm"]').trigger('click')
+    useAuthSession().invalidateSession()
+    resolve(withdrawal({ status: 'CANCELLED' }))
+    await flushPromises()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(api.fetchSettlementSummary).toHaveBeenCalledTimes(1)
+    expect(api.fetchWithdrawals).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="merchant-withdrawal-5"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('clears a payout form on logout and ignores the previous save result', async () => {
+    let resolve!: (value: PayoutAccount) => void
+    api.savePayoutAccount.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="merchant-finance-account-edit"]').trigger('click')
+    await fill(wrapper, 'merchant-payout-account-holder', '旧账户')
+    await fill(wrapper, 'merchant-payout-account-no', 'old@example.test')
+    await wrapper.get('[data-testid="merchant-payout-account-save"]').trigger('click')
+    useAuthSession().invalidateSession()
+    resolve(ALIPAY)
+    await flushPromises()
+    expect(api.savePayoutAccount.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="merchant-finance-account-details"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('leads with what can be withdrawn, then what is on its way, with the totals and the rule as secondary', async () => {

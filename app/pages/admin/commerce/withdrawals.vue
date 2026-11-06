@@ -14,7 +14,7 @@
  *
  * 当前栏与页码写在地址栏（`?status=&page=`）：刷新、转发链接都还在。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -25,6 +25,7 @@ import AdminCopyableText from '../../../components/admin/commerce/AdminCopyableT
 import AdminWithdrawalPayoutDialog from '../../../components/admin/commerce/AdminWithdrawalPayoutDialog.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import {
@@ -56,7 +57,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
-const { currentUser } = useAuthSession()
+const { currentUser, sessionKey } = useAuthSession()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
@@ -91,6 +92,16 @@ const payingOut = ref<{ withdrawal: AdminWithdrawal, mode: 'start' | 'continue' 
 /** 直接驳回一笔还在排队的提现（不必取账户）。 */
 const rejecting = ref<AdminWithdrawal | null>(null)
 const rejectReason = ref('')
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value]))
+const writes = useRequestScope(() => JSON.stringify([sessionKey.value, rejecting.value?.id]))
+watch(sessionKey, () => {
+  rows.value = []
+  payingOut.value = rejecting.value = null
+  rejectReason.value = ''
+  page.value = 1
+  totalPages.value = totalElements.value = 0
+  pending.value = busy.value = false
+}, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => STATUSES.map((key) => ({
   key,
@@ -137,33 +148,36 @@ function syncQuery() {
   void router.replace({ query: { ...route.query, status: nextStatus, page: nextPage } })
 }
 
-function fetchPage(target: WithdrawalStatus, pageNumber: number) {
-  return fetchAdminWithdrawals({ status: target, page: pageNumber, size: PAGE_SIZE }, { apiBase })
+function fetchPage(target: WithdrawalStatus, pageNumber: number, signal: AbortSignal) {
+  return fetchAdminWithdrawals({ status: target, page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
 }
 
 async function load(nextPage = page.value) {
   const current = status.value
+  const request = reads.begin(true)
   pending.value = true
   try {
     let target = nextPage
-    let result = await fetchPage(current, target)
+    let result = await fetchPage(current, target, request.signal)
+    if (!request.current()) return
     // 处置完一笔它就离开了这一栏，最后一页可能空了：退回新的最后一页（整栏都空了就回第一页，地址栏跟着改）
     const lastPage = Math.max(1, result.totalPages)
     if (result.content.length === 0 && target > lastPage) {
       target = lastPage
-      if (result.totalPages > 0) result = await fetchPage(current, target)
+      if (result.totalPages > 0) result = await fetchPage(current, target, request.signal)
     }
     // 加载途中换了栏就丢掉这份结果
-    if (status.value !== current) return
+    if (!request.current()) return
     rows.value = result.content
     page.value = target
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
     syncQuery()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    if (status.value === current) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -200,21 +214,27 @@ function openReject(row: AdminWithdrawal) {
 async function confirmReject() {
   const target = rejecting.value
   if (!target || !rejectValid.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const result = await rejectWithdrawal(target.id, rejectReason.value.trim(), { apiBase })
+    const result = await rejectWithdrawal(target.id, rejectReason.value.trim(), { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.reject.done`, { withdrawalNo: result.withdrawalNo }))
     rejecting.value = null
+    busy.value = false
     await load()
   } catch (error) {
+    if (!request.current()) return
     handleError(error)
     // 店主刚撤回、别人先驳回或先认领了：这一笔已经不是排队中，关掉对话框、重拉
     if (isWithdrawalStale(error)) {
       rejecting.value = null
+      busy.value = false
       void load()
     }
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 

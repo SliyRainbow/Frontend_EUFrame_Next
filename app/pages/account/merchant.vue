@@ -7,12 +7,13 @@
  * 为什么入驻在账号中心而不是 /market 下：它是账号能力的开通，
  * 与钱包、成长值同级；开通之后的经营入口才属于商户后台。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
 import { useMerchantApplication } from '../../composables/commerce/useMerchantApplication'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchant-application'
 
 definePageMeta({
@@ -26,6 +27,8 @@ const workspace = useMerchantWorkspace()
 
 const shopName = ref('')
 const intendedProducts = ref('')
+const { sessionKey } = useAuthSession()
+watch(sessionKey, () => { shopName.value = ''; intendedProducts.value = '' }, { flush: 'sync' })
 
 /** Material Web 的输入事件取值；与站内其它表单页一致。 */
 function valueFromEvent(event: Event): string {
@@ -56,11 +59,16 @@ const statusTone = computed(() => {
 
 async function handleSubmit() {
   if (!formReady.value) return
-  await merchant.submit({ shopName: trimmedShopName.value, intendedProducts: trimmedProducts.value })
-  if (merchant.status.value === 'PENDING') {
-    shopName.value = ''
-    intendedProducts.value = ''
-  }
+  try {
+    if (await merchant.submit({ shopName: trimmedShopName.value, intendedProducts: trimmedProducts.value })) {
+      shopName.value = ''
+      intendedProducts.value = ''
+    }
+  } catch { /* The HTTP feedback hook reports the current failure. */ }
+}
+
+async function handleWithdraw() {
+  try { await merchant.withdraw() } catch { /* Keep the current application available for retry. */ }
 }
 
 onMounted(() => {
@@ -84,7 +92,11 @@ useSeo({
     </header>
 
     <!-- 首屏骨架：与站内其它账号页一致，取不到数据不显示空表单误导用户填写 -->
-    <div v-if="!merchant.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
+    <div v-if="merchant.failed.value" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="account-merchant-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!merchant.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-extra-large)]" />
       <div class="ef-shimmer h-56 w-full rounded-[var(--md-sys-shape-extra-large)]" />
     </div>
@@ -127,7 +139,7 @@ useSeo({
           data-testid="account-merchant-withdraw"
           class="mt-4"
           :disabled="merchant.withdrawing.value || undefined"
-          @click="merchant.withdraw()"
+          @click="handleWithdraw"
         >
           {{ merchant.withdrawing.value ? t('account.merchant.withdrawing') : t('account.merchant.withdraw') }}
         </md-outlined-button>

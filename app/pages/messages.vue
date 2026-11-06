@@ -5,6 +5,7 @@ import PageHeader from '../components/content/common/PageHeader.vue'
 import SmileyPicker from '../components/common/SmileyPicker.vue'
 import SmileyText from '../components/common/SmileyText.vue'
 import { useMessagesPage } from '../composables/messaging/useMessagesPage'
+import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useNotifications } from '../composables/messaging/useNotifications'
 import { safeImageUrl } from '../composables/ui/useSafeUrl'
 import { notificationDestination } from '../composables/messaging/notification-destination'
@@ -29,12 +30,14 @@ const {
   formatTime,
   selectConversation,
   backToList,
+  loadEarlierMessages,
   onSubmit
 } = useMessagesPage()
 
 // 互动通知：首次切到"互动"tab 才加载
 const notifications = useNotifications()
-watch([activeTab, isAuthenticated], ([tab, authed]) => {
+const { sessionKey } = useAuthSession()
+watch([activeTab, isAuthenticated, sessionKey], ([tab, authed]) => {
   if (tab === 'interactions' && authed) void notifications.load()
 }, { immediate: true })
 
@@ -127,6 +130,10 @@ async function openNotification(item: NotificationItem) {
             <li v-if="center.pending.value && center.conversations.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </li>
+            <li v-else-if="center.error.value" class="px-4 py-6 text-center text-xs text-slate-400">
+              <p role="alert">{{ t('messages.loadFailed') }}</p>
+              <md-text-button data-testid="messages-list-retry" @click="center.ensureReady().then(() => center.loadConversations())">{{ t('common.retry') }}</md-text-button>
+            </li>
             <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty" class="px-4 py-10 text-center text-xs text-slate-400">
               {{ t('messages.empty') }}
             </li>
@@ -197,7 +204,11 @@ async function openNotification(item: NotificationItem) {
                 {{ t('messages.notifications.markAll') }}
               </button>
             </div>
-            <p v-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+            <div v-if="notifications.failed.value" role="alert" class="space-y-2 px-4 py-6 text-center text-sm">
+              <p>{{ t('common.loadFailed') }}</p>
+              <md-text-button data-testid="notifications-retry" @click="notifications.load(true)">{{ t('common.retry') }}</md-text-button>
+            </div>
+            <p v-else-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </p>
             <p v-else-if="notifications.items.value.length === 0" data-testid="notifications-empty" class="px-4 py-10 text-center text-xs text-slate-400">
@@ -339,9 +350,18 @@ async function openNotification(item: NotificationItem) {
           <p v-if="center.activePending.value && activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.loading') }}
           </p>
+          <div v-else-if="center.activeError.value" class="text-center text-xs text-slate-400">
+            <p role="alert">{{ t('messages.loadFailed') }}</p>
+            <md-text-button v-if="activeMessages.length === 0 && center.activeOtherUserId.value" data-testid="messages-history-retry" @click="selectConversation(center.activeOtherUserId.value)">{{ t('common.retry') }}</md-text-button>
+          </div>
           <p v-else-if="activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.chatEmpty') }}
           </p>
+          <div v-if="center.activeHasMore.value" class="mb-3 text-center">
+            <md-text-button data-testid="messages-load-earlier" :disabled="center.activeLoadingMore.value" @click="loadEarlierMessages">
+              {{ t(center.activeLoadingMore.value ? 'messages.loading' : 'messages.loadEarlier') }}
+            </md-text-button>
+          </div>
           <TransitionGroup
             name="bubble"
             tag="div"

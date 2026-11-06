@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { lookupMediaAssets } from '../../../features/content/api/content-media-assets'
 import {
   MEDIA_ASSET_KIND_BY_FIELD,
@@ -48,7 +50,16 @@ const acceptedTypes = computed(() => policy.accept(props.kind))
 const uploadClosed = computed(() => policy.closed(props.kind))
 const mediaKind = computed(() => MEDIA_ASSET_KIND_BY_FIELD[props.kind])
 const uploadBusy = computed(() => Boolean(current.value && ['initializing', 'uploading', 'completing', 'canceling'].includes(current.value.status)))
-let restoreGeneration = 0
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.kind]))
+const reads = useRequestScope(identity)
+const uploads = useRequestScope(identity)
+watch(identity, () => {
+  selectedAsset.value = null
+  currentTaskId.value = null
+  libraryOpen.value = restoring.value = restoreFailed.value = false
+  rejection.value = ''
+}, { flush: 'sync' })
 
 function optimisticAsset(task: MediaUploadTaskView, assetId: string): MediaAssetSummary {
   return {
@@ -75,22 +86,24 @@ function openLibrary(): void {
 }
 
 async function restoreAsset(assetId: string, optimistic?: MediaAssetSummary): Promise<void> {
-  const generation = ++restoreGeneration
+  const request = reads.begin(true)
   selectedAsset.value = optimistic ?? null
   restoring.value = !optimistic
   restoreFailed.value = false
   try {
     const [asset] = await lookupMediaAssets([assetId], {
-      apiBase: config.public.apiBase as string | undefined
+      apiBase: config.public.apiBase as string | undefined,
+      signal: request.signal
     })
-    if (generation !== restoreGeneration || props.modelValue !== assetId) return
+    if (!request.current() || props.modelValue !== assetId) return
     if (asset) selectedAsset.value = asset
     else if (!optimistic) restoreFailed.value = true
   } catch {
-    if (generation !== restoreGeneration || props.modelValue !== assetId) return
+    if (!request.current() || props.modelValue !== assetId) return
     if (!optimistic) restoreFailed.value = true
   } finally {
-    if (generation === restoreGeneration) restoring.value = false
+    if (request.current()) restoring.value = false
+    request.finish()
   }
 }
 
@@ -124,25 +137,34 @@ async function selected(event: Event): Promise<void> {
     ? recover(file, recoverable, mediaKind.value)
     : createTask(file, mediaKind.value)
   currentTaskId.value = task.id
+  const request = uploads.begin(true)
   try {
     await task.start()
+    if (!request.current() || currentTaskId.value !== task.id) return
     const view = tasks.value.find(item => item.id === task.id)
     if (view) await completeTask(view)
   } catch {
     // UploadTask exposes a sanitized error and keeps retry controls available below.
-  }
+  } finally { request.finish() }
 }
 
-function retry(task: MediaUploadTaskView): void {
-  void task.task.start().then(async () => {
+async function retry(task: MediaUploadTaskView): Promise<void> {
+  const request = uploads.begin(true)
+  try {
+    await task.task.start()
+    if (!request.current() || currentTaskId.value !== task.id) return
     const view = tasks.value.find(item => item.id === task.id) ?? task
     await completeTask(view)
-  }).catch(() => undefined)
+  } catch {
+    // UploadTask owns retry/error presentation.
+  } finally { request.finish() }
 }
 
 function selectFromLibrary(asset: MediaAssetSummary): void {
-  restoreGeneration += 1
+  reads.invalidate()
+  uploads.invalidate()
   selectedAsset.value = asset
+  restoring.value = false
   restoreFailed.value = false
   currentTaskId.value = null
   emit('update:modelValue', asset.id)
@@ -150,8 +172,10 @@ function selectFromLibrary(asset: MediaAssetSummary): void {
 }
 
 function remove(): void {
-  restoreGeneration += 1
+  reads.invalidate()
+  uploads.invalidate()
   selectedAsset.value = null
+  restoring.value = false
   restoreFailed.value = false
   currentTaskId.value = null
   emit('update:modelValue', '')
@@ -159,13 +183,17 @@ function remove(): void {
 
 watch(() => props.modelValue, (assetId) => {
   if (!assetId) {
-    restoreGeneration += 1
+    reads.invalidate()
+    uploads.invalidate()
+    currentTaskId.value = null
     selectedAsset.value = null
     restoring.value = false
     restoreFailed.value = false
     return
   }
   if (selectedAsset.value?.id === assetId) return
+  uploads.invalidate()
+  currentTaskId.value = null
   void restoreAsset(assetId)
 }, { immediate: true })
 </script>

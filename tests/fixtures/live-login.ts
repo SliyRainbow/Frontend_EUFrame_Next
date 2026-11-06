@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /** Shared content fixtures use one owner. Respect its real login cooldown across desktop/mobile scenarios. */
-export async function loginLiveFixture(page: Page): Promise<void> {
+export async function loginLiveFixture(page: Page, account = 'browser-fixture', password = 'FixturePassword1234'): Promise<void> {
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.getByTestId('auth-login-account').fill('browser-fixture')
-  await page.getByTestId('auth-login-password').fill('FixturePassword1234')
+  await page.getByTestId('auth-login-account').fill(account)
+  await page.getByTestId('auth-login-password').fill(password)
   let deadline = 0
   for (;;) {
     const pending = page.waitForResponse(response =>

@@ -60,6 +60,8 @@ export default {
     },
     empty: 'No conversations yet',
     loadMore: 'Load more conversations',
+    loadEarlier: 'Load earlier messages',
+    loadFailed: 'Messages could not be loaded. Please try again.',
     loading: 'Loading...',
     placeholder: 'Pick a conversation to start chatting',
     chatEmpty: 'Say hi to start the conversation',

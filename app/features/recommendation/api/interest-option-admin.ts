@@ -16,6 +16,7 @@ export const MAX_INTEREST_OPTIONS = 60
 
 export interface InterestOptionAdminRequestOptions {
   apiBase?: string
+  signal?: AbortSignal
   fetcher?: Fetcher
 }
 
@@ -26,7 +27,7 @@ function mapOptions(options: Array<{ tagId: ApiId, name: string }> | null | unde
 export async function fetchInterestOptions(options: InterestOptionAdminRequestOptions = {}): Promise<ContentTagRef[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return mapOptions(await unwrap(
-    () => fetcher<Array<{ tagId: ApiId, name: string }>>(PATH, buildOptions({ apiBase: options.apiBase })),
+    () => fetcher<Array<{ tagId: ApiId, name: string }>>(PATH, buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.admin.fetchInterestOptions'
   ))
 }
@@ -38,7 +39,7 @@ export async function saveInterestOptions(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return mapOptions(await unwrap(
     () => fetcher<Array<{ tagId: ApiId, name: string }>>(PATH, buildOptions({
-      apiBase: options.apiBase,
+      apiBase: options.apiBase, signal: options.signal,
       method: 'PUT',
       body: { tagIds: tagIds.map(id => normalizeId(id, 'tag id')) }
     })),

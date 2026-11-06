@@ -4,6 +4,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MailTestPanel from '../../../app/components/admin/system/MailTestPanel.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ sendAdminTestMail: vi.fn() }))
 vi.mock('../../../app/services/admin/system', async (importOriginal) => ({
@@ -27,7 +28,7 @@ describe('MailTestPanel', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(api.sendAdminTestMail).toHaveBeenCalledWith('support@example.test')
+    expect(api.sendAdminTestMail).toHaveBeenCalledWith('support@example.test', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     const result = wrapper.get('[data-testid="mail-test-result"]')
     expect(result.attributes('data-delivered')).toBe('true')
     expect(result.text()).toContain('support@example.test')
@@ -67,6 +68,20 @@ describe('MailTestPanel', () => {
     // 未升级的自定义元素一旦有了 value 属性，Vue 改为写属性而不是特性，这里读属性
     expect((wrapper.get('[data-testid="mail-test-recipient"]').element as HTMLInputElement).value).toBe('me@example.test')
     await wrapper.get('form').trigger('submit')
-    expect(api.sendAdminTestMail).toHaveBeenCalledWith('me@example.test')
+    expect(api.sendAdminTestMail).toHaveBeenCalledWith('me@example.test', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  })
+
+  it('clears the recipient and discards the previous account mail result', async () => {
+    let resolve!: (value: { delivered: boolean }) => void
+    api.sendAdminTestMail.mockReturnValue(new Promise(res => { resolve = res }))
+    const wrapper = mount(MailTestPanel, { props: { defaultRecipient: 'private@example.test' }, global })
+    await wrapper.get('form').trigger('submit')
+    useAuthSession().invalidateSession()
+    resolve({ delivered: true })
+    await flushPromises()
+    expect(api.sendAdminTestMail.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(wrapper.find('[data-testid="mail-test-result"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="mail-test-recipient"]').attributes('value')).toBe('')
+    wrapper.unmount()
   })
 })

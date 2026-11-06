@@ -10,6 +10,7 @@ import { resetNuxtImportMocks } from '#imports'
 import ReportsPage from '../../app/pages/admin/reports/index.vue'
 import { ApiError } from '../../app/services/http'
 import type { AdminReportItem } from '../../app/services/admin/reports'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const reports = vi.hoisted(() => ({ fetchAdminReports: vi.fn(), handleAdminReport: vi.fn() }))
 vi.mock('../../app/services/admin/reports', () => reports)
@@ -62,6 +63,23 @@ async function typeNote(wrapper: ReturnType<typeof mount>, value: string) {
 }
 
 describe('AdminReportsPage handling', () => {
+  it('stops the content-removal, report-resolution and sanction chain after logout', async () => {
+    let finish!: () => void
+    targets.deleteModerationComment.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = await mountWith(report())
+    await wrapper.get('[data-testid="admin-report-resolve"]').trigger('click')
+    await wrapper.get('[data-testid="admin-report-target-toggle"]').trigger('change')
+    await typeNote(wrapper, 'audit')
+    await wrapper.get('[data-testid="admin-report-confirm"]').trigger('click')
+    useAuthSession().invalidateSession()
+    finish()
+    await flushPromises()
+    expect(reports.handleAdminReport).not.toHaveBeenCalled()
+    expect(targets.muteUser).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="admin-report-dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
   beforeEach(() => {
     resetNuxtImportMocks()
     for (const mock of [...Object.values(reports), ...Object.values(targets), badge.refresh]) mock.mockReset()
@@ -81,8 +99,8 @@ describe('AdminReportsPage handling', () => {
     await wrapper.get('[data-testid="admin-report-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(targets.deleteModerationComment).toHaveBeenCalledWith('501', '站外引流')
-    expect(reports.handleAdminReport).toHaveBeenCalledWith('31', { action: 'resolve', note: '站外引流' })
+    expect(targets.deleteModerationComment).toHaveBeenCalledWith('501', '站外引流', expect.anything())
+    expect(reports.handleAdminReport).toHaveBeenCalledWith('31', { action: 'resolve', note: '站外引流' }, expect.anything())
     expect(targets.deleteModerationComment.mock.invocationCallOrder[0])
       .toBeLessThan(reports.handleAdminReport.mock.invocationCallOrder[0]!)
     expect(feedback.success).toHaveBeenCalledWith('举报已处理，评论已删除')
@@ -130,7 +148,7 @@ describe('AdminReportsPage handling', () => {
     await wrapper.get('[data-testid="admin-report-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(targets[action]).toHaveBeenCalledWith('88', '人身攻击')
+    expect(targets[action]).toHaveBeenCalledWith('88', '人身攻击', expect.anything())
     expect(feedback.success).toHaveBeenCalledWith(success)
   })
 
@@ -142,7 +160,7 @@ describe('AdminReportsPage handling', () => {
     await flushPromises()
 
     expect(targets.deleteModerationComment).not.toHaveBeenCalled()
-    expect(reports.handleAdminReport).toHaveBeenCalledWith('31', { action: 'resolve', note: undefined })
+    expect(reports.handleAdminReport).toHaveBeenCalledWith('31', { action: 'resolve', note: undefined }, expect.anything())
     expect(feedback.success).toHaveBeenCalledWith('举报已处理')
   })
 

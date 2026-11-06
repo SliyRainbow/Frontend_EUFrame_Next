@@ -8,6 +8,8 @@
 import { useMerchantOrders } from '../../app/composables/commerce/useMerchantOrders'
 import type { MerchantOrder, MerchantOrderPage } from '../../app/features/commerce/api/merchant-order'
 import type { Order, OrderStatus } from '../../app/features/commerce/model/order'
+import { effectScope } from 'vue'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 function order(id: string, status: OrderStatus = 'PAID'): Order {
   return {
@@ -50,6 +52,58 @@ function pageOf(orders: MerchantOrder[]): MerchantOrderPage {
 }
 
 describe('useMerchantOrders', () => {
+  it('keeps the newest filter and ignores a late list from the previous filter', async () => {
+    const scope = effectScope()
+    let release!: (page: MerchantOrderPage) => void
+    const stale = new Promise<MerchantOrderPage>(resolve => { release = resolve })
+    const state = scope.run(() => useMerchantOrders({ loader: async ({ status }) => status === 'SHIPPED'
+      ? pageOf([{ order: order('2', 'SHIPPED'), buyerName: 'Current' }]) : stale }))!
+    try {
+      const first = state.refresh()
+      await state.filterBy('SHIPPED')
+      release(pageOf([{ order: order('1'), buyerName: 'Old' }]))
+      await first
+      expect(state.orders.value.map(item => item.order.id)).toEqual(['2'])
+    } finally { scope.stop() }
+  })
+
+  it('clears private addresses immediately and discards shipping from a previous session', async () => {
+    const scope = effectScope()
+    let release!: (value: Order) => void
+    const stale = new Promise<Order>(resolve => { release = resolve })
+    const state = scope.run(() => useMerchantOrders({
+      loader: async () => pageOf([{ order: order('1'), buyerName: 'Private' }]), shipper: () => stale
+    }))!
+    try {
+      await state.refresh()
+      const shipping = state.shipOrder('1', { carrier: 'Test', trackingNo: 'TEST' })
+      useAuthSession().invalidateSession()
+      expect(state.orders.value).toEqual([])
+      release(order('1', 'SHIPPED'))
+      expect(await shipping).toBeNull()
+      expect(state.busyId.value).toBeNull()
+      expect(state.orders.value).toEqual([])
+    } finally { scope.stop() }
+  })
+
+  it('catches list failures and allows retry without claiming the list is empty', async () => {
+    const scope = effectScope()
+    let offline = true
+    const state = scope.run(() => useMerchantOrders({ loader: async () => {
+      if (offline) throw new Error('offline')
+      return pageOf([{ order: order('1'), buyerName: null }])
+    } }))!
+    try {
+      await state.refresh()
+      expect(state.loadFailed.value).toBe(true)
+      expect(state.loaded.value).toBe(false)
+      offline = false
+      await state.refresh()
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.orders.value).toHaveLength(1)
+    } finally { scope.stop() }
+  })
+
   it('starts unloaded so the first paint shows a skeleton, not an empty state', () => {
     const merchantOrders = useMerchantOrders({ loader: async () => pageOf([]) })
 

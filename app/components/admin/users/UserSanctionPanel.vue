@@ -8,6 +8,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   MUTE_DURATION_OPTIONS,
@@ -35,6 +37,18 @@ const loading = ref(false)
 const busy = ref(false)
 const days = ref<number | null>(3)
 const reason = ref('')
+const failed = ref(false)
+const loaded = ref(false)
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.userId]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
+watch(identity, () => {
+  records.value = []
+  reason.value = ''
+  days.value = 3
+  loading.value = busy.value = loaded.value = failed.value = false
+}, { flush: 'sync' })
 
 const active = computed(() => records.value.find(record => record.active) ?? null)
 
@@ -44,41 +58,50 @@ function handleError(error: unknown) {
 }
 
 async function load() {
+  const request = reads.begin(true)
   loading.value = true
+  failed.value = false
   try {
-    records.value = await fetchUserSanctions(props.userId, { limit: HISTORY_LIMIT })
+    const result = await fetchUserSanctions(props.userId, { limit: HISTORY_LIMIT, signal: request.signal })
+    if (!request.current()) return
+    records.value = result
+    loaded.value = true
   } catch (error) {
+    if (!request.current()) return
+    failed.value = true
     handleError(error)
   } finally {
-    loading.value = false
+    if (request.current()) loading.value = false
+    request.finish()
   }
 }
 
-async function run(action: () => Promise<unknown>, successKey: string) {
-  if (busy.value) return
+async function run(action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
+  if (busy.value || !loaded.value || failed.value || props.blockedReason) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return
+    reason.value = ''
     feedback.success(t(successKey))
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 function mute() {
   const text = reason.value.trim()
   if (!text) return
-  void run(async () => {
-    await muteUser(props.userId, { days: days.value, reason: text })
-    reason.value = ''
-  }, 'admin.sanctions.muted')
+  void run(signal => muteUser(props.userId, { days: days.value, reason: text }, { signal }), 'admin.sanctions.muted')
 }
 
 function unmute() {
-  void run(() => unmuteUser(props.userId), 'admin.sanctions.unmuted')
+  void run(signal => unmuteUser(props.userId, { signal }), 'admin.sanctions.unmuted')
 }
 
 /** 单选 chip 点当前项会自行翻转，按权威状态回写（同举报中心） */
@@ -129,7 +152,12 @@ onMounted(() => { void load() })
       <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.sanctions.description') }}</p>
     </div>
 
+    <div v-if="failed" role="alert">
+      <p>{{ t('admin.common.operationFailed') }}</p>
+      <md-text-button data-testid="admin-sanctions-retry" @click="load">{{ t('common.retry') }}</md-text-button>
+    </div>
     <div
+      v-else-if="loaded"
       data-testid="admin-user-mute-state"
       :class="[
         'flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm',
@@ -151,7 +179,7 @@ onMounted(() => { void load() })
     <p v-if="blockedReason" data-testid="admin-user-mute-blocked" class="m-0 text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t(`admin.sanctions.${blockedReason}`) }}
     </p>
-    <form v-else class="space-y-3" @submit.prevent="mute">
+    <form v-else-if="loaded && !failed" class="space-y-3" @submit.prevent="mute">
       <md-chip-set :aria-label="t('admin.sanctions.durationLabel')">
         <md-filter-chip
           v-for="option in MUTE_DURATION_OPTIONS" :key="option ?? 'forever'" :data-mute-days="option ?? 'forever'"

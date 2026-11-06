@@ -18,6 +18,8 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import EvaluationStars from './EvaluationStars.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { ApiError } from '../../services/http'
 import { submitEvaluation } from '../../features/commerce/api/product-evaluation'
@@ -51,20 +53,30 @@ const imageUrls = ref<string[]>([])
 const anonymous = ref(false)
 const submitting = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+const { sessionKey } = useAuthSession()
+const owner = computed(() => JSON.stringify([sessionKey.value, props.orderId]))
+const identity = computed(() => JSON.stringify([owner.value, props.line?.id ?? null]))
+const requests = useRequestScope(identity)
+watch(identity, () => { submitting.value = false }, { flush: 'sync' })
 
 /** 草稿属于哪一行：重开同一行保留，换一行才清空。 */
 let draftLineId: string | null = null
-watch(() => props.line?.id, (id) => {
-  if (!id || id === draftLineId) return
-  draftLineId = id
+function clearDraft() {
+  draftLineId = null
   score.value = 0
   content.value = ''
   imageUrls.value = []
   anonymous.value = false
-}, { immediate: true })
+}
+watch(owner, clearDraft, { flush: 'sync' })
+watch(() => props.line?.id, (id) => {
+  if (!id || id === draftLineId) return
+  clearDraft()
+  draftLineId = id
+}, { immediate: true, flush: 'sync' })
 
 const remainingSlots = computed(() => EVALUATION_MAX_IMAGES - imageUrls.value.length)
-const canSubmit = computed(() => score.value >= 1 && !submitting.value && !uploading.value)
+const canSubmit = computed(() => props.line !== null && score.value >= 1 && !submitting.value && !uploading.value)
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
@@ -74,21 +86,27 @@ async function pickImages(event: Event) {
   const input = event.target as HTMLInputElement
   const picked = [...(input.files ?? [])]
   input.value = ''
+  if (!props.line || uploading.value) return
+  const request = requests.begin()
   const accepted = picked.slice(0, remainingSlots.value)
   if (accepted.length < picked.length) {
     feedback.warning(t('pages.orders.evaluation.photoLimit', { max: EVALUATION_MAX_IMAGES }))
   }
   // 逐张传：一张失败不影响其余几张，顺序也与选择顺序一致
-  for (const file of accepted) {
-    try {
-      const url = await upload(file)
-      if (imageUrls.value.length < EVALUATION_MAX_IMAGES) imageUrls.value = [...imageUrls.value, url]
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
-      if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
+  try {
+    for (const file of accepted) {
+      if (!request.current()) return
+      try {
+        const url = await upload(file)
+        if (!request.current()) return
+        if (imageUrls.value.length < EVALUATION_MAX_IMAGES) imageUrls.value = [...imageUrls.value, url]
+      } catch (error) {
+        if (!request.current() || (error instanceof DOMException && error.name === 'AbortError')) return
+        // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
+        if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
+      }
     }
-  }
+  } finally { request.finish() }
 }
 
 function removeImage(index: number) {
@@ -98,6 +116,7 @@ function removeImage(index: number) {
 async function submit() {
   const line = props.line
   if (!line || !canSubmit.value) return
+  const request = requests.begin()
   submitting.value = true
   try {
     const text = content.value.trim()
@@ -106,14 +125,16 @@ async function submit() {
       content: text || null,
       imageUrls: imageUrls.value,
       anonymous: anonymous.value
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     draftLineId = null
     feedback.success(t('pages.orders.evaluation.submitted'))
     emit('submitted', evaluation)
   } catch {
     // 已评过、订单未完成、内容不合规……后端的具体说法由全局错误钩子提示；草稿留着好改
   } finally {
-    submitting.value = false
+    if (request.current()) submitting.value = false
+    request.finish()
   }
 }
 </script>

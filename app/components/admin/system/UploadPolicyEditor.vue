@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一套全局后缀名单，按媒体类别配置大小；头像与 Banner 共用图片大小。 */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import {
   fetchAdminSystemConfig,
@@ -10,6 +10,8 @@ import {
 } from '../../../services/admin/system'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
 import { uploadSizeLabel } from '../../../utils/upload-policy'
 import type { UploadCategoryKey } from '../../../types/system'
@@ -29,6 +31,15 @@ const selectedExtensions = ref<string[]>([])
 const loading = ref(false)
 const loadFailed = ref(false)
 const saving = ref(false)
+const loaded = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  categories.value = []; selectedExtensions.value = []; extensionMode.value = 'ALLOWLIST'
+  for (const key of Object.keys(sizes) as UploadCategoryKey[]) delete sizes[key]
+  loading.value = false; loaded.value = false; saving.value = false; loadFailed.value = false
+}, { flush: 'sync' })
 
 const supportedFormats = computed(() => [...new Set(categories.value.flatMap(category => category.formats))])
 const allowedFormats = computed(() => supportedFormats.value.filter(format =>
@@ -38,13 +49,17 @@ const formatsLabel = computed(() => t(extensionMode.value === 'ALLOWLIST' ? 'adm
 const invalidSizes = computed(() => categories.value.filter(category => !validSize(category)))
 
 async function load() {
+  if (saving.value) return
+  const request = reads.begin(true)
   loading.value = true
+  loaded.value = false
   loadFailed.value = false
   try {
     const [catalog, current] = await Promise.all([
-      fetchAdminUploadCategories({ apiBase }),
-      fetchAdminSystemConfig(CONFIG_KEY, { apiBase })
+      fetchAdminUploadCategories({ apiBase, signal: request.signal }),
+      fetchAdminSystemConfig(CONFIG_KEY, { apiBase, signal: request.signal })
     ])
+    if (!request.current()) return
     categories.value = catalog.filter(category => category.key !== 'siteImage')
     // 配置读取端已将旧分类规则转换为统一格式，前端不重复实现迁移规则。
     const value = current?.configValue ?? {}
@@ -60,11 +75,14 @@ async function load() {
         ? typeof storedSize === 'number' ? storedSize : Number.NaN
         : category.defaultMaxSizeMb
     }
+    loaded.value = true
   } catch (error) {
+    if (!request.current()) return
     loadFailed.value = true
     report(error)
   } finally {
-    loading.value = false
+    if (request.current()) loading.value = false
+    request.finish()
   }
 }
 
@@ -109,7 +127,8 @@ function resetAll() {
 }
 
 async function save() {
-  if (saving.value || invalidSizes.value.length) return
+  if (!loaded.value || loading.value || saving.value || invalidSizes.value.length) return
+  const request = writes.begin()
   saving.value = true
   try {
     const configValue = {
@@ -122,14 +141,17 @@ async function save() {
       configName: t('admin.system.entries.upload-policy.title'),
       description: t('admin.system.entries.upload-policy.desc'),
       configValue
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     await siteSettings.refresh()
+    if (!request.current()) return
     if (siteSettings.loaded.value && !siteSettings.error.value) broadcastSiteSettingsChanged()
     feedback.success(t('admin.system.upload.saved'))
   } catch (error) {
-    report(error)
+    if (request.current()) report(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
@@ -159,7 +181,7 @@ onMounted(() => { void load() })
       <md-text-button type="button" @click="load">{{ t('admin.system.upload.retry') }}</md-text-button>
     </div>
 
-    <form v-else class="space-y-5" @submit.prevent="save">
+    <form v-else-if="loaded" class="space-y-5" @submit.prevent="save">
       <fieldset class="min-w-0 space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4">
         <legend class="sr-only">{{ t('admin.system.upload.globalFormats') }}</legend>
         <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.system.upload.globalFormats') }}</h3>

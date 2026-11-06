@@ -11,6 +11,8 @@ import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { formatMessageTime } from '../../../utils/message-time'
 import {
@@ -32,6 +34,12 @@ const status = ref<AdminForumApplicationStatus | 'ALL'>('PENDING')
 /** 处置弹层：目标申请 + 决定；null 关闭 */
 const deciding = ref<{ target: AdminForumModeratorApplication, decision: 'approve' | 'reject' } | null>(null)
 const note = ref('')
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; pending.value = false; saving.value = false; deciding.value = null; note.value = ''
+}, { flush: 'sync' })
 
 const statusTabs = computed(() => STATUS_FILTERS.map(key => ({
   key,
@@ -48,13 +56,16 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    rows.value = await fetchAdminForumModeratorApplications(status.value === 'ALL' ? undefined : status.value)
+    const result = await fetchAdminForumModeratorApplications(status.value === 'ALL' ? undefined : status.value, { signal: request.signal })
+    if (request.current()) rows.value = result
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -71,17 +82,20 @@ function openDecision(target: AdminForumModeratorApplication, decision: 'approve
 async function confirmDecision() {
   const current = deciding.value
   if (!current || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
     const message = await handleAdminForumModeratorApplication(
-      current.target.id, current.decision, note.value.trim() || undefined)
+      current.target.id, current.decision, note.value.trim() || undefined, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(message)
-    deciding.value = null
+    if (deciding.value === current) deciding.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 

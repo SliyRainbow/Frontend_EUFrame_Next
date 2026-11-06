@@ -13,12 +13,14 @@
  *
  * 目录一次性拉全（含停用项，activeOnly=false），按分区在前端过滤。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   createAdminTaxonomyDimension,
@@ -76,6 +78,15 @@ const termForm = reactive({
   active: true,
   position: 0
 })
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  dimensions.value = []; pending.value = false; saving.value = false
+  editingDimension.value = null; editingTerm.value = null
+  Object.assign(dimensionForm, { key: '', nameZh: '', nameEn: '', description: '', selectionMode: 'MULTI', active: true, position: 0 })
+  Object.assign(termForm, { key: '', nameZh: '', nameEn: '', description: '', parentId: '', active: true, position: 0 })
+}, { flush: 'sync' })
 
 const activeDomainIndex = computed(() => Math.max(0, TYPES.indexOf(activeDomain.value)))
 
@@ -112,14 +123,16 @@ function parentOptions(dimension: ContentTaxonomyDimension, exclude: ContentTaxo
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    const catalog = await fetchAdminTaxonomy()
-    dimensions.value = catalog.dimensions
+    const catalog = await fetchAdminTaxonomy(undefined, { signal: request.signal })
+    if (request.current()) dimensions.value = catalog.dimensions
   } catch (error) {
-    handleError(error, t('admin.taxonomy.loadFailed'))
+    if (request.current()) handleError(error, t('admin.taxonomy.loadFailed'))
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -157,6 +170,8 @@ function openEditDimension(dimension: ContentTaxonomyDimension) {
 
 async function saveDimension() {
   if (saving.value || !editingDimension.value) return
+  const request = writes.begin()
+  const target = editingDimension.value
   const payload = {
     key: dimensionForm.key.trim(),
     nameZh: dimensionForm.nameZh.trim(),
@@ -168,20 +183,23 @@ async function saveDimension() {
   }
   saving.value = true
   try {
-    if (editingDimension.value === 'create') {
+    if (target === 'create') {
       // 新建维度落到当前选中的分区。
-      await createAdminTaxonomyDimension(activeDomain.value, payload)
+      await createAdminTaxonomyDimension(activeDomain.value, payload, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.taxonomy.dimensionCreated'))
     } else {
-      await updateAdminTaxonomyDimension(editingDimension.value.id, payload)
+      await updateAdminTaxonomyDimension(target.id, payload, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.taxonomy.dimensionSaved'))
     }
-    editingDimension.value = null
+    if (editingDimension.value === target) editingDimension.value = null
     await load()
   } catch (error) {
-    handleError(error, t('admin.taxonomy.saveFailed'))
+    if (request.current()) handleError(error, t('admin.taxonomy.saveFailed'))
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
@@ -215,6 +233,7 @@ function openEditTerm(dimension: ContentTaxonomyDimension, term: ContentTaxonomy
 async function saveTerm() {
   const context = editingTerm.value
   if (saving.value || !context) return
+  const request = writes.begin()
   const payload = {
     key: termForm.key.trim(),
     nameZh: termForm.nameZh.trim(),
@@ -227,18 +246,21 @@ async function saveTerm() {
   saving.value = true
   try {
     if (!context.term) {
-      await createAdminTaxonomyTerm(context.dimension.id, payload)
+      await createAdminTaxonomyTerm(context.dimension.id, payload, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.taxonomy.termCreated'))
     } else {
-      await updateAdminTaxonomyTerm(context.term.id, payload)
+      await updateAdminTaxonomyTerm(context.term.id, payload, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.taxonomy.termSaved'))
     }
-    editingTerm.value = null
+    if (editingTerm.value === context) editingTerm.value = null
     await load()
   } catch (error) {
-    handleError(error, t('admin.taxonomy.saveFailed'))
+    if (request.current()) handleError(error, t('admin.taxonomy.saveFailed'))
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 

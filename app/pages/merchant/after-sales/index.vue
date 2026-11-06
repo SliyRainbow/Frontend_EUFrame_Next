@@ -9,7 +9,7 @@
  * 「这一张要不要我动手」只看 model 的 merchantCanAnswer / merchantCanReceiveReturn，
  * 店铺还能不能履约看工作台的 canFulfilOrders（被暂停的店照样要答复售后，关闭的不能）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import EmptyState from '../../../components/content/common/EmptyState.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
@@ -17,6 +17,8 @@ import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useMerchantAfterSaleSummary } from '../../../composables/commerce/useMerchantAfterSaleSummary'
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { fetchMerchantAfterSales } from '../../../features/commerce/api/merchant-after-sale'
 import {
   merchantCanAnswer,
@@ -55,6 +57,16 @@ const totalElements = ref(0)
 const pending = ref(false)
 /** 首屏判据用 loaded 而不是 pending（SSR 阶段 onMounted 还没跑，与站内其它列表同一约定）。 */
 const loaded = ref(false)
+const failed = ref(false)
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const reads = useRequestScope(identity)
+watch(identity, () => {
+  afterSales.value = []
+  totalPages.value = totalElements.value = 0
+  pending.value = loaded.value = failed.value = false
+}, { flush: 'sync' })
+watch(sessionKey, () => { if (isAuthenticated.value) void refresh() })
 
 function filterKey(filter: Filter): string {
   return (filter ?? 'all').toLowerCase()
@@ -67,17 +79,21 @@ function filterLabel(filter: Filter): string {
 }
 
 async function refresh() {
+  const request = reads.begin(true)
   pending.value = true
+  failed.value = false
   try {
-    const result = await fetchMerchantAfterSales({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchMerchantAfterSales({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     afterSales.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
     loaded.value = true
   } catch {
-    // 全局错误钩子已提示；首屏取不到就停在骨架上（与订单详情同一失败表现）
+    if (request.current()) failed.value = true
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -131,7 +147,11 @@ useSeo({ title: () => t('merchant.afterSales.title'), robots: 'noindex,nofollow'
       />
     </div>
 
-    <div v-if="!loaded" data-testid="merchant-after-sales-skeleton" class="space-y-3" aria-hidden="true">
+    <div v-if="failed" role="alert" class="space-y-3 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="merchant-after-sales-retry" @click="refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!loaded" data-testid="merchant-after-sales-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-32 rounded-[var(--md-sys-shape-large)]" />
     </div>
 

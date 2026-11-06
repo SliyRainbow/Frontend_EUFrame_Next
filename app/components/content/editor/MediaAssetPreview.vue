@@ -8,9 +8,12 @@ const props = withDefaults(defineProps<{
   asset: MediaAssetSummary
   defer?: boolean
   compact?: boolean
+  /** Selection cards cannot contain a second interactive control inside their button. */
+  interactive?: boolean
 }>(), {
   defer: false,
-  compact: false
+  compact: false,
+  interactive: true
 })
 
 const { t, locale } = useI18n()
@@ -123,6 +126,7 @@ onBeforeUnmount(() => observer?.disconnect())
     <div
       class="relative grid w-full place-items-center overflow-hidden bg-[var(--md-sys-color-surface-container-high)]"
       :class="compact ? 'aspect-video min-h-24' : 'aspect-video min-h-32 max-h-72'"
+      :inert="!interactive"
     >
       <img
         v-if="previewType === 'image' && access.url.value && !mediaFailed"
@@ -136,7 +140,7 @@ onBeforeUnmount(() => observer?.disconnect())
         v-else-if="previewType === 'video' && access.url.value && !mediaFailed"
         :src="access.url.value"
         class="size-full object-contain"
-        controls
+        :controls="interactive"
         preload="metadata"
         @error="previewError"
       />
@@ -144,7 +148,7 @@ onBeforeUnmount(() => observer?.disconnect())
         v-else-if="previewType === 'audio' && access.url.value && !mediaFailed"
         :src="access.url.value"
         class="w-[calc(100%-2rem)] max-w-lg"
-        controls
+        :controls="interactive"
         preload="metadata"
         @error="previewError"
       />

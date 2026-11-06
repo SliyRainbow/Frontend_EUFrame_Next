@@ -11,7 +11,7 @@
  *
  * 当前栏写在地址栏（`?tab=`）：刷新、转发链接都还在。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -20,6 +20,8 @@ import DataTable, { type AdminTableColumn } from '../../../components/admin/Data
 import Pagination from '../../../components/admin/Pagination.vue'
 import AdminCopyableText from '../../../components/admin/commerce/AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
 import {
@@ -72,6 +74,19 @@ const resolutionNote = ref('')
 
 /** 手动退回一笔没能入账的现金。 */
 const returning = ref<CashPayment | null>(null)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, tab.value]))
+const writes = useRequestScope(() => JSON.stringify([sessionKey.value, resolving.value?.id, returning.value?.payNo]))
+watch(sessionKey, () => {
+  refundRows.value = []
+  dueRows.value = []
+  resolving.value = returning.value = null
+  conclusion.value = null
+  resolutionNote.value = ''
+  page.value = 1
+  totalPages.value = totalElements.value = 0
+  pending.value = busy.value = false
+}, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => TABS.map((key) => ({ key, label: t(`${PAGE}.tabs.${key}`) })))
 
@@ -105,34 +120,37 @@ function handleError(error: unknown) {
   feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
-function fetchPage(pageNumber: number) {
+function fetchPage(pageNumber: number, signal: AbortSignal) {
   return tab.value === 'due'
-    ? fetchRefundsDue({ page: pageNumber, size: PAGE_SIZE }, { apiBase })
-    : fetchAdminRefunds({ status: tab.value === 'unknown' ? 'UNKNOWN' : 'FAILED', page: pageNumber, size: PAGE_SIZE }, { apiBase })
+    ? fetchRefundsDue({ page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
+    : fetchAdminRefunds({ status: tab.value === 'unknown' ? 'UNKNOWN' : 'FAILED', page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
 }
 
 async function load(nextPage = page.value) {
   const current = tab.value
+  const request = reads.begin(true)
   pending.value = true
   try {
     let target = nextPage
-    let result = await fetchPage(target)
+    let result = await fetchPage(target, request.signal)
+    if (!request.current()) return
     // 处置完一笔它就离开了这一栏，最后一页可能空了：退回新的最后一页
     if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
       target = result.totalPages
-      result = await fetchPage(target)
+      result = await fetchPage(target, request.signal)
     }
     // 加载途中换了栏就丢掉这份结果
-    if (tab.value !== current) return
+    if (!request.current()) return
     if (current === 'due') dueRows.value = result.content as CashPayment[]
     else refundRows.value = result.content as Refund[]
     page.value = target
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    if (tab.value === current) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -188,26 +206,32 @@ async function confirmResolve() {
   const target = resolving.value
   const chosen = conclusion.value
   if (!target || !chosen || !resolutionValid.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await resolveRefund(target.id, { refunded: chosen === 'refunded', note: resolutionNote.value.trim() }, { apiBase })
+    await resolveRefund(target.id, { refunded: chosen === 'refunded', note: resolutionNote.value.trim() }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t(`${PAGE}.resolve.done.${chosen}.${target.afterSaleId ? 'afterSale' : 'unapplied'}`, { refundNo: target.refundNo }))
     resolving.value = null
+    busy.value = false
     await load()
   } catch (error) {
     // 409 superseded（这笔钱后来又发起过退款）等：后端的说明直接提示，对话框留着
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 async function confirmReturn() {
   const target = returning.value
   if (!target || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const refund = await returnUnappliedPayment(target.payNo, { apiBase })
+    const refund = await returnUnappliedPayment(target.payNo, { apiBase, signal: request.signal })
+    if (!request.current()) return
     // 现金退款当场就可能有结论：退成了、没退成（钱没动），或结果不明（要去核对）
     switch (refund.status) {
       case 'SUCCEEDED':
@@ -223,11 +247,13 @@ async function confirmReturn() {
         feedback.info(t(`${PAGE}.due.returned.processing`))
     }
     returning.value = null
+    busy.value = false
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 

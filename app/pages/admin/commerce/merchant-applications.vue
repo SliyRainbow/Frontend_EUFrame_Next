@@ -7,7 +7,7 @@
  *
  * 驳回强制填理由：申请人拿不到理由就只能反复盲目重交，审核量反而更大。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -15,6 +15,9 @@ import DataTable, { type AdminTableColumn } from '../../../components/admin/Data
 import Pagination from '../../../components/admin/Pagination.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { ApiError } from '../../../services/http'
 import {
   approveMerchantApplication,
   fetchMerchantApplications,
@@ -45,6 +48,17 @@ const busyId = ref<string | null>(null)
 
 const rejecting = ref<MerchantApplicationReviewItem | null>(null)
 const rejectReason = ref('')
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
+  pending.value = false; busyId.value = null; rejecting.value = null; rejectReason.value = ''
+}, { flush: 'sync' })
+function handleError(error: unknown) {
+  if (error instanceof ApiError) error.silent = true
+  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'shopName', label: t('admin.merchantApplications.columns.shopName'), width: '14rem' },
@@ -60,15 +74,20 @@ function valueFromEvent(event: Event): string {
 }
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
     const result = await fetchMerchantApplications(
-      { status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase })
+      { status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     rows.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
+  } catch (error) {
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -86,14 +105,19 @@ function changePage(next: number) {
 
 async function approve(row: MerchantApplicationReviewItem) {
   if (busyId.value) return
+  const request = writes.begin()
   busyId.value = row.id
   try {
-    await approveMerchantApplication(row.id, '', { apiBase })
+    await approveMerchantApplication(row.id, '', { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.merchantApplications.approved', { shop: row.shopName }))
     // 处置后该行已离开当前队列，重拉而不是本地删：总数与分页都会变。
     await load()
+  } catch (error) {
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
@@ -105,14 +129,19 @@ function openReject(row: MerchantApplicationReviewItem) {
 async function confirmReject() {
   const target = rejecting.value
   if (!target || !rejectReason.value.trim() || busyId.value) return
+  const request = writes.begin()
   busyId.value = target.id
   try {
-    await rejectMerchantApplication(target.id, rejectReason.value.trim(), { apiBase })
+    await rejectMerchantApplication(target.id, rejectReason.value.trim(), { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.merchantApplications.rejected', { shop: target.shopName }))
-    rejecting.value = null
+    if (rejecting.value === target) rejecting.value = null
     await load()
+  } catch (error) {
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 

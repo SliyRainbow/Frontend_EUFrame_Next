@@ -12,6 +12,9 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WithdrawalsPage from '../../app/pages/admin/commerce/withdrawals.vue'
 import type { AdminWithdrawal, MerchantFunds, WithdrawalPayout } from '../../app/features/commerce/model/settlement'
 import { ApiError } from '../../app/services/http'
+import { ref } from 'vue'
+
+const sessionKey = ref('admin-1')
 
 const withdrawalApi = vi.hoisted(() => ({
   fetchAdminWithdrawals: vi.fn(),
@@ -31,7 +34,7 @@ vi.mock('../../app/features/commerce/api/merchant-admin', () => merchantApi)
 const session = vi.hoisted(() => ({ userId: '1' as string | null }))
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const { ref } = await import('vue')
-  return { useAuthSession: () => ({ currentUser: ref(session.userId === null ? null : { id: session.userId }) }) }
+  return { useAuthSession: () => ({ sessionKey, currentUser: ref(session.userId === null ? null : { id: session.userId }) }) }
 })
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
@@ -126,6 +129,38 @@ function storedEverywhere(): string {
 }
 
 describe('AdminCommerceWithdrawalsPage', () => {
+  it('discards a full payout account arriving after the administrator session changes', async () => {
+    let finish!: (value: WithdrawalPayout) => void
+    withdrawalApi.startWithdrawalPayout.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = await mountOn('PROCESSING', [mine()])
+    await click(wrapper, 'admin-withdrawals-continue-7001')
+    const loads = withdrawalApi.fetchAdminWithdrawals.mock.calls.length
+    sessionKey.value = `${sessionKey.value}-next`
+    finish(payoutOf(mine()))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain(ACCOUNT_NO)
+    expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledTimes(loads)
+    expect(merchantApi.fetchMerchantFunds).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="admin-withdrawal-payout-dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not reload withdrawals or announce an old rejection after logout', async () => {
+    let finish!: (value: AdminWithdrawal) => void
+    withdrawalApi.rejectWithdrawal.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = await mountOn(null, [withdrawal()])
+    await click(wrapper, 'admin-withdrawals-reject-7001')
+    await typeInto(wrapper, 'admin-withdrawals-reject-reason', '核对不符')
+    await click(wrapper, 'admin-withdrawals-reject-confirm')
+    sessionKey.value = `${sessionKey.value}-next`
+    const loads = withdrawalApi.fetchAdminWithdrawals.mock.calls.length
+    finish(withdrawal({ status: 'REJECTED' }))
+    await flushPromises()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledTimes(loads)
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     resetNuxtImportMocks()
     session.userId = '1'

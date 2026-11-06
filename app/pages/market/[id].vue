@@ -8,15 +8,14 @@
  * 下方通栏依次是商品参数、买家评价、商品详情。选中带图的规格时主图联动切换成规格图。
  * 信息列不再被挤成窄条——22rem 的侧栏放不下购买面板。
  *
- * 失败表现与站内其它详情页一致——取不到数据就一直停在骨架屏，
- * 不画独立的错误块，异常只通过 toast 告知（toast 由 `unwrap` 交给全局错误钩子弹出）。
+ * 加载失败提供就地重试；商品和账号切换后不接收旧请求的结果。
  *
  * 购买操作是真实链路：加入购物车调购物车接口（同规格后端自动合并数量），
  * 立即购买在本页弹出确认订单（CheckoutDialog，可在弹窗里换规格、改数量）。
  * 未登录时点这两个按钮跳登录页（带 redirect）。
  * 数量选择是真实的前端状态（下单时要用），不是摆设。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import { useI18n, useRoute, useRuntimeConfig } from '#imports'
 import ProductEvaluationSection from '../../components/commerce/ProductEvaluationSection.vue'
@@ -31,6 +30,7 @@ import { useProductEvaluations } from '../../composables/commerce/useProductEval
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { addCartItem } from '../../features/commerce/api/cart'
@@ -46,13 +46,16 @@ const { t } = useI18n()
 const route = useRoute()
 const detail = useStorefrontProduct()
 const evaluations = useProductEvaluations()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 const productId = computed(() => String(route.params.id ?? ''))
+const identity = computed(() => JSON.stringify([sessionKey.value, productId.value]))
+const writes = useRequestScope(identity)
+const favoriteReads = useRequestScope(identity)
 const coverUrl = computed(() => safeImageUrl(detail.product.value?.coverUrl ?? null))
 
 /**
@@ -185,6 +188,7 @@ const pointsTarget = computed(() => {
 
 /** gsap 拨动的承载对象；首次赋值直接落位，不做从 0 开始的拉霸。 */
 const tweenState = reactive({ money: 0, points: 0 })
+onScopeDispose(() => { gsap.killTweensOf(tweenState) })
 const priceSettled = ref(false)
 
 watch([moneyTarget, pointsTarget], ([money, points]) => {
@@ -250,11 +254,15 @@ async function addToCart() {
     return
   }
   addingToCart.value = true
+  const request = writes.begin()
   try {
-    await addCartItem({ skuId: sku.id, quantity: quantity.value }, { apiBase })
-    feedback.success(t('pages.market.detail.addedToCart'))
+    await addCartItem({ skuId: sku.id, quantity: quantity.value }, { apiBase, signal: request.signal })
+    if (request.current()) feedback.success(t('pages.market.detail.addedToCart'))
+  } catch {
+    // API errors are presented by the global request hook.
   } finally {
-    addingToCart.value = false
+    if (request.current()) addingToCart.value = false
+    request.finish()
   }
 }
 
@@ -273,14 +281,15 @@ const togglingFavorite = ref(false)
 
 async function loadFavoriteState(id: string) {
   if (!isAuthenticated.value || !id) return
+  const request = favoriteReads.begin(true)
   try {
-    const ids = await fetchFavoritedProductIds([id], { apiBase })
-    favorited.value = ids.includes(id)
+    const ids = await fetchFavoritedProductIds([id], { apiBase, signal: request.signal })
+    if (request.current()) favorited.value = ids.includes(id)
   } catch {
     // 心形的初始状态取不到不该打断看商品：保持空心，点一下仍然能收藏
     // （服务端幂等，重复收藏不会出错）。全局错误钩子已经提示过了。
-    favorited.value = false
-  }
+    if (request.current()) favorited.value = false
+  } finally { request.finish() }
 }
 
 async function toggleFavorite() {
@@ -291,14 +300,20 @@ async function toggleFavorite() {
     return
   }
   togglingFavorite.value = true
+  favoriteReads.invalidate()
+  const request = writes.begin()
   try {
     // PUT/DELETE 幂等：服务端返回的是「操作后的状态」，直接用它而不是自己取反，
     // 这样两个页签同时点也不会把心形弄反。
-    favorited.value = favorited.value
-      ? await unfavoriteProduct(product.id, { apiBase })
-      : await favoriteProduct(product.id, { apiBase })
+    const result = favorited.value
+      ? await unfavoriteProduct(product.id, { apiBase, signal: request.signal })
+      : await favoriteProduct(product.id, { apiBase, signal: request.signal })
+    if (request.current()) favorited.value = result
+  } catch {
+    // Keep the last confirmed state; the same action can be retried.
   } finally {
-    togglingFavorite.value = false
+    if (request.current()) togglingFavorite.value = false
+    request.finish()
   }
 }
 
@@ -325,7 +340,7 @@ function buyNow() {
  * 并行发出去只会多弹两条一样的错误提示。评价在折叠线以下，晚一个往返看不出来。
  */
 watch(() => detail.product.value?.id, (id) => {
-  if (id) void evaluations.load(id)
+  void evaluations.load(id ?? '')
 }, { immediate: true })
 
 /** 购买面板上的评分入口：有评价才出现，点了滚到评价区。 */
@@ -338,11 +353,18 @@ function scrollToEvaluations() {
   document.getElementById('evaluations')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-onMounted(() => {
+function loadProduct() {
   if (!productId.value) return
   void detail.fetchProduct(productId.value)
   void loadFavoriteState(productId.value)
-})
+}
+watch(identity, () => {
+  favorited.value = togglingFavorite.value = addingToCart.value = false
+  checkoutSource.value = null
+}, { flush: 'sync' })
+watch(productId, loadProduct)
+watch(sessionKey, () => { void loadFavoriteState(productId.value) })
+onMounted(loadProduct)
 
 useSeo({
   title: () => detail.product.value?.title ?? t('pages.market.title'),
@@ -352,9 +374,12 @@ useSeo({
 
 <template>
   <div data-testid="market-detail-page">
-    <!-- 骨架屏同时承担"加载中"与"加载失败"两种状态：站内详情页统一不画错误块 -->
+    <div v-if="detail.failed.value" role="alert" class="space-y-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-6 text-sm">
+      <p>{{ t('common.loadFailed') }}</p>
+      <md-text-button data-testid="market-detail-retry" @click="loadProduct">{{ t('common.retry') }}</md-text-button>
+    </div>
     <div
-      v-if="!detail.product.value"
+      v-else-if="!detail.product.value"
       data-testid="market-detail-skeleton"
       class="grid gap-8 lg:grid-cols-[26rem_minmax(0,1fr)]"
       aria-hidden="true"

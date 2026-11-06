@@ -13,6 +13,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { isAfterSaleConflict, requestAfterSale } from '../../features/commerce/api/after-sale'
 import {
   AFTER_SALE_TEXT_MAX_LENGTH,
@@ -47,6 +49,15 @@ const apiBase = config.public.apiBase as string | undefined
 const type = ref<AfterSaleType | null>(null)
 const reason = ref('')
 const submitting = ref(false)
+const { sessionKey } = useAuthSession()
+const owner = computed(() => JSON.stringify([sessionKey.value, props.order.id]))
+const identity = computed(() => JSON.stringify([owner.value, props.open]))
+const requests = useRequestScope(identity)
+watch(identity, () => { submitting.value = false }, { flush: 'sync' })
+watch(owner, () => {
+  reason.value = ''
+  type.value = props.types.length === 1 ? props.types[0]! : null
+}, { flush: 'sync' })
 
 /** 允许的类型变了（或第一次打开）：只有一种就选上，选中的那种不再允许就清掉。 */
 watch(() => [props.open, props.types] as const, ([open, types]) => {
@@ -56,7 +67,7 @@ watch(() => [props.open, props.types] as const, ([open, types]) => {
 }, { immediate: true })
 
 const reasonLength = computed(() => reason.value.trim().length)
-const canSubmit = computed(() => type.value !== null
+const canSubmit = computed(() => props.open && type.value !== null
   && props.types.includes(type.value)
   && reasonLength.value > 0
   && reasonLength.value <= AFTER_SALE_TEXT_MAX_LENGTH
@@ -77,22 +88,25 @@ function typeKey(value: AfterSaleType): string {
 async function submit() {
   const chosen = type.value
   if (!chosen || !canSubmit.value) return
+  const request = requests.begin()
   submitting.value = true
   try {
     const afterSale = await requestAfterSale({
       orderId: props.order.id,
       type: chosen,
       reason: reason.value.trim()
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     reason.value = ''
     feedback.success(t('pages.afterSales.request.submitted'))
     emit('submitted', afterSale)
   } catch (error) {
     // 后端的说法（这张单已有进行中的售后、次数用完……）由全局错误钩子提示；草稿留着。
     // 409 说明页面是按旧状态画的，让页面重拉，按钮才会跟着变
-    if (isAfterSaleConflict(error)) emit('stale')
+    if (request.current() && isAfterSaleConflict(error)) emit('stale')
   } finally {
-    submitting.value = false
+    if (request.current()) submitting.value = false
+    request.finish()
   }
 }
 </script>

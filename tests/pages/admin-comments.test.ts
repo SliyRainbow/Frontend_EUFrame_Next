@@ -77,7 +77,7 @@ describe('AdminCommentsPage', () => {
 
     expect(api.fetchModerationComments).toHaveBeenCalledWith({
       status: 'visible', keyword: '', articleId: '', userId: '', page: 1, size: 20
-    })
+    }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0]!.text()).toContain('2 条回复')
@@ -95,14 +95,14 @@ describe('AdminCommentsPage', () => {
     await flushPromises()
 
     // 不是合法编号的条件直接忽略，不拿去查
-    expect(api.fetchModerationComments).toHaveBeenCalledWith(expect.objectContaining({ userId: '9', articleId: '' }))
+    expect(api.fetchModerationComments).toHaveBeenCalledWith(expect.objectContaining({ userId: '9', articleId: '' }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(wrapper.get('[data-testid="admin-comments-filter-user"]').attributes('label')).toBe('作者：夜流')
     expect(wrapper.find('[data-testid="admin-comments-filter-article"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="admin-comments-filter-user"]').trigger('remove')
     await flushPromises()
 
-    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ userId: '', page: 1 }))
+    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ userId: '', page: 1 }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ userId: undefined }) })
   })
 
@@ -113,7 +113,7 @@ describe('AdminCommentsPage', () => {
     await wrapper.get('[data-testid="admin-comments-only-article-501"]').trigger('click')
     await flushPromises()
 
-    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ articleId: '77', page: 1 }))
+    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ articleId: '77', page: 1 }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ articleId: '77' }) })
   })
 
@@ -132,7 +132,7 @@ describe('AdminCommentsPage', () => {
     await wrapper.get('[data-testid="comment-delete-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(api.deleteModerationComment).toHaveBeenCalledWith('501', '广告引流到站外群')
+    expect(api.deleteModerationComment).toHaveBeenCalledWith('501', '广告引流到站外群', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(feedback.success).toHaveBeenCalledWith('已删除 3 条评论')
     expect(api.fetchModerationComments).toHaveBeenCalledTimes(2)
   })
@@ -159,7 +159,7 @@ describe('AdminCommentsPage', () => {
     await tabs.trigger('change')
     await flushPromises()
 
-    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'deleted', page: 1 }))
+    expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'deleted', page: 1 }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     const row = wrapper.get('tbody tr')
     expect(row.text()).toContain('审核员乙 删除于')
     expect(row.text()).toContain('广告引流')

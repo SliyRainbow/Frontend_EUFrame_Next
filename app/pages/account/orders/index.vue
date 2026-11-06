@@ -4,19 +4,19 @@
  *
  * AccountShell 由父路由 /account 提供，本页只渲染右侧主区。
  *
- * 状态筛选说明：后端列表接口（GET /api/commerce/orders）目前只有 page/size，
- * 没有 status 参数，所以筛选 chip 只能作用于当前已加载的这一页——
- * 这是已知限制，后端补上 status 参数后应改回服务端筛选。
+ * 状态筛选与分页在服务端完成，计数与列表使用相同的买家、状态条件。
  *
  * 支付/取消的可用性判定只在 model/order.ts 的 canPay/canCancel/isPointsPayable 一处。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import EmptyState from '../../../components/content/common/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserProfile'
 import { ApiError } from '../../../services/http'
@@ -32,7 +32,7 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.orders.title'), robots: 'noindex,nofollow' })
 
-const STATUS_FILTERS: OrderStatus[] = ['PENDING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED', 'REFUNDED']
+const STATUS_FILTERS: OrderStatus[] = ['PENDING_PAYMENT', 'PAID', 'SHIPPED', 'FULFILLED', 'CANCELLED', 'REFUNDED']
 /** 已经结束、不会再往下走的单（取消了、退款了）：徽标用中性色。 */
 const CLOSED_STATUSES: ReadonlySet<OrderStatus> = new Set(['CANCELLED', 'REFUNDED'])
 const PAGE_SIZE = 20
@@ -44,30 +44,52 @@ const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
 const loaded = ref(false)
+const loadFailed = ref(false)
 /** 正在处置的订单 id：只禁用那一张卡片的按钮。 */
 const busyId = ref<string | null>(null)
 const cancelling = ref<Order | null>(null)
 
-/** 见文件头：status 只能客户端过滤当前页。 */
-const visibleOrders = computed(() =>
-  status.value === null ? orders.value : orders.value.filter((order) => order.status === status.value))
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(sessionKey)
+watch(identity, () => {
+  orders.value = []
+  totalPages.value = totalElements.value = 0
+  pending.value = loaded.value = loadFailed.value = false
+}, { flush: 'sync' })
+watch(sessionKey, () => {
+  page.value = 1
+  busyId.value = null
+  cancelling.value = null
+}, { flush: 'sync' })
+watch(sessionKey, () => { if (isAuthenticated.value) void load() })
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
-    const result = await fetchOrders({ page: page.value, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchOrders({ page: page.value, size: PAGE_SIZE, status: status.value }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     orders.value = result.content
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
     loaded.value = true
+  } catch (error) {
+    if (error instanceof ApiError) error.silent = true
+    if (request.current()) loadFailed.value = true
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
 function switchStatus(next: OrderStatus | null) {
   if (status.value === next) return
   status.value = next
+  page.value = 1
+  void load()
 }
 
 function changePage(next: number) {
@@ -84,22 +106,25 @@ function handleError(error: unknown) {
 }
 
 /** 处置后订单状态已变，重拉而不是本地改：总额/状态/事件都以服务端为准。 */
-async function dispatch(order: Order, action: () => Promise<unknown>, successKey: string) {
+async function dispatch(order: Order, action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
   if (busyId.value) return
+  const request = writes.begin()
   busyId.value = order.id
   try {
-    await action()
+    await action(request.signal)
+    if (!request.current()) return
     feedback.success(t(successKey, { no: order.orderNo }))
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
 function payWithPoints(order: Order) {
-  void dispatch(order, () => payOrder(order.id, 'POINTS', { apiBase }), 'pages.orders.paid')
+  void dispatch(order, signal => payOrder(order.id, 'POINTS', { apiBase, signal }), 'pages.orders.paid')
 }
 
 /**
@@ -109,9 +134,11 @@ function payWithPoints(order: Order) {
  */
 async function payWithCash(order: Order) {
   if (busyId.value) return
+  const request = writes.begin()
   busyId.value = order.id
   try {
-    const result = await payOrder(order.id, 'CASH', { apiBase })
+    const result = await payOrder(order.id, 'CASH', { apiBase, signal: request.signal })
+    if (!request.current()) return
     if (result.payUrl) {
       window.location.assign(result.payUrl)
       return
@@ -119,9 +146,10 @@ async function payWithCash(order: Order) {
     // 现金支付应当总带回跳转地址（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
@@ -140,14 +168,16 @@ function balanceSufficientFor(order: Order): boolean {
 
 /** 余额支付：即时扣钱包余额并结算，不跳转。 */
 function payWithBalance(order: Order) {
-  void dispatch(order, () => payOrder(order.id, 'BALANCE', { apiBase }), 'pages.orders.paid')
+  void dispatch(order, signal => payOrder(order.id, 'BALANCE', { apiBase, signal }), 'pages.orders.paid')
 }
 
 async function confirmCancel() {
   const target = cancelling.value
   if (!target) return
-  await dispatch(target, () => cancelOrder(target.id, { apiBase }), 'pages.orders.cancelled')
-  cancelling.value = null
+  const request = writes.begin()
+  await dispatch(target, signal => cancelOrder(target.id, { apiBase, signal }), 'pages.orders.cancelled')
+  if (request.current() && cancelling.value === target) cancelling.value = null
+  request.finish()
 }
 
 function statusLabel(value: OrderStatus): string {
@@ -207,15 +237,19 @@ onMounted(() => {
       />
     </div>
 
-    <div v-if="pending && !loaded" data-testid="orders-skeleton" class="mt-4 space-y-3" aria-hidden="true">
+    <div v-if="loadFailed" role="alert" class="mt-4 space-y-3 text-sm">
+      <p>{{ t('pages.orders.loadFailed') }}</p>
+      <md-text-button data-testid="orders-retry" @click="load">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-else-if="!loaded" data-testid="orders-skeleton" class="mt-4 space-y-3" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <EmptyState v-else-if="loaded && !visibleOrders.length" :message="t('pages.orders.empty')" />
+    <EmptyState v-else-if="loaded && !orders.length" :message="t('pages.orders.empty')" />
 
     <section v-else class="mt-4 space-y-3">
       <article
-        v-for="order in visibleOrders"
+        v-for="order in orders"
         :key="order.id"
         :data-testid="`orders-card-${order.id}`"
         class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4"

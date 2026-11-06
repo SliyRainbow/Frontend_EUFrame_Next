@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DANMAKU_MAX_LENGTH, escapeDanmakuForRender, sanitizeDanmaku } from '../../app/utils/sanitizeDanmaku'
+import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../app/utils/sanitizeDanmaku'
 
 describe('sanitizeDanmaku', () => {
   it('returns null for non-string / empty / whitespace-only input', () => {
@@ -38,8 +38,7 @@ describe('sanitizeDanmaku', () => {
     expect(sanitizeDanmaku('哈哈哈 awesome 弹幕 🚀')).toBe('哈哈哈 awesome 弹幕 🚀')
   })
 
-  it('matches the backend HTML escaping used for persisted and echoed danmaku', () => {
-    expect(escapeDanmakuForRender(`<a x="1">Tom & Jerry's</a>`))
-      .toBe('&lt;a x=&quot;1&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;')
+  it('preserves markup as literal text for the plugin textContent renderer', () => {
+    expect(sanitizeDanmaku(`<a x="1">Tom & Jerry's</a>`)).toBe(`<a x="1">Tom & Jerry's</a>`)
   })
 })

@@ -10,7 +10,7 @@
  * 列表不逐单去取售后（那是 N 次请求）；买家申请了退款还没处理完的单，发货时后端回 409 after_sale_pending，
  * 这里说明原因并重拉，详情页会禁用发货并给出售后链接。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute } from '#imports'
 import EmptyState from '../../../components/content/common/EmptyState.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
@@ -20,6 +20,7 @@ import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useMerchantOrders } from '../../../composables/commerce/useMerchantOrders'
 import { useMerchantOrderSummary } from '../../../composables/commerce/useMerchantOrderSummary'
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
@@ -40,6 +41,7 @@ const feedback = useFeedback()
 const orders = useMerchantOrders()
 const summary = useMerchantOrderSummary()
 const merchant = useMerchantWorkspace()
+const { sessionKey } = useAuthSession()
 
 /** 顺序即店主的处理动线：先待发货，再在途，其余按生命周期排。 */
 const STATUS_FILTERS: (OrderStatus | null)[] =
@@ -56,6 +58,10 @@ function valueFromEvent(event: Event): string {
 
 const shipping = ref<Order | null>(null)
 const shipForm = ref({ carrier: '', trackingNo: '', note: '' })
+watch(sessionKey, () => {
+  shipping.value = null
+  shipForm.value = { carrier: '', trackingNo: '', note: '' }
+}, { flush: 'sync' })
 
 const shipFormReady = computed(() =>
   Boolean(shipForm.value.carrier.trim()) && Boolean(shipForm.value.trackingNo.trim()))
@@ -69,11 +75,12 @@ async function confirmShip() {
   const order = shipping.value
   if (!order || !shipFormReady.value) return
   try {
-    await orders.shipOrder(order.id, {
+    const shipped = await orders.shipOrder(order.id, {
       carrier: shipForm.value.carrier.trim(),
       trackingNo: shipForm.value.trackingNo.trim(),
       note: shipForm.value.note.trim() || null
     })
+    if (!shipped || shipping.value !== order) return
   } catch (error) {
     // 买家申请了退款还没处理完：说清楚为什么发不了；其余错误由全局错误钩子提示，对话框留着好改
     if (isAfterSalePendingError(error)) {
@@ -127,12 +134,16 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
       />
     </div>
 
-    <div v-if="!orders.loaded.value" data-testid="merchant-orders-skeleton" class="space-y-3" aria-hidden="true">
+    <div v-if="orders.loadFailed.value" role="alert" data-testid="merchant-orders-error" class="flex items-center gap-3 py-6 text-sm">
+      {{ t('common.loadFailed') }}
+      <md-text-button :disabled="orders.pending.value || undefined" @click="orders.refresh">{{ t('common.retry') }}</md-text-button>
+    </div>
+    <div v-if="!orders.loaded.value && !orders.loadFailed.value" data-testid="merchant-orders-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-32 rounded-[var(--md-sys-shape-large)]" />
     </div>
 
     <EmptyState
-      v-else-if="orders.orders.value.length === 0"
+      v-else-if="orders.loaded.value && !orders.loadFailed.value && orders.orders.value.length === 0"
       data-testid="merchant-orders-empty"
       :message="t('merchant.orders.empty')"
     />

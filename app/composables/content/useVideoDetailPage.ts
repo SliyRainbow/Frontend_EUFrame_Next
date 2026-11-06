@@ -22,7 +22,6 @@ import {
 } from '../../features/content/api/article-actions'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/content-video-detail'
 import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
-import { escapeDanmakuForRender } from '../../utils/sanitizeDanmaku'
 import { useContentDetailFailureNotice } from './useContentDetailFailureNotice'
 import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
@@ -183,7 +182,7 @@ export function useVideoDetailPage() {
       return
     }
     const time = playerPanelRef.value?.getCurrentTime?.() ?? 0
-    rememberOwnDanmaku(escapeDanmakuForRender(text), time)
+    rememberOwnDanmaku(text, time)
     try {
       sendDanmaku({ text, time, color: payload.color, mode: payload.mode })
     } catch (err) {

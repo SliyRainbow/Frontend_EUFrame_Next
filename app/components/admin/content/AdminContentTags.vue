@@ -8,7 +8,7 @@
  *
  * 兴趣引导的选项也是从标签里挑的，所以放在同一页：表格每一行都能加入 / 移出引导，上方一块调顺序。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
 import AdminSearchField from '../AdminSearchField.vue'
@@ -17,6 +17,8 @@ import Pagination from '../Pagination.vue'
 import AdminInterestOptionsEditor from './AdminInterestOptionsEditor.vue'
 import AdminTagMergeDialog from './AdminTagMergeDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   aliasContentTag,
@@ -51,6 +53,17 @@ const optionIds = computed(() => new Set(options.value.map(option => option.id))
 
 const merging = ref<AdminContentTag | null>(null)
 const mergePending = ref(false)
+const optionsLoaded = ref(false)
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, keyword.value]))
+const optionReads = useRequestScope(sessionKey)
+const aliasReads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  page.value = { items: [], page: 1, totalPages: 0, totalElements: 0 }
+  keyword.value = ''; pending.value = false; busyId.value = null; aliases.value = {}
+  options.value = []; optionsLoaded.value = false; savingOptions.value = false; merging.value = null; mergePending.value = false
+}, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'name', label: t('admin.contentTags.columns.name') },
@@ -66,37 +79,54 @@ function handleError(error: unknown) {
 }
 
 async function loadTags(target = page.value.page) {
+  const request = reads.begin(true)
+  aliasReads.invalidate()
+  busyId.value = null
   pending.value = true
   try {
-    page.value = await fetchAdminContentTags({ keyword: keyword.value, page: target, size: PAGE_SIZE }, { apiBase })
+    const result = await fetchAdminContentTags({ keyword: keyword.value, page: target, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    page.value = result
     aliases.value = {}
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
 async function loadOptions() {
+  if (savingOptions.value) return
+  const request = optionReads.begin(true)
+  optionsLoaded.value = false
   try {
-    options.value = await fetchInterestOptions({ apiBase })
+    const result = await fetchInterestOptions({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    options.value = result
+    optionsLoaded.value = true
   } catch (error) {
-    handleError(error)
-  }
+    if (request.current()) handleError(error)
+  } finally { request.finish() }
 }
 
 async function saveOptions(next: ContentTagRef[]) {
-  if (savingOptions.value) return
+  if (!optionsLoaded.value || savingOptions.value || mergePending.value) return
+  optionReads.invalidate()
+  const request = writes.begin()
   const previous = options.value
   savingOptions.value = true
   options.value = next
   try {
-    options.value = await saveInterestOptions(next.map(option => option.id), { apiBase })
+    const result = await saveInterestOptions(next.map(option => option.id), { apiBase, signal: request.signal })
+    if (request.current()) options.value = result
   } catch (error) {
+    if (!request.current()) return
     options.value = previous
     handleError(error)
   } finally {
-    savingOptions.value = false
+    if (request.current()) savingOptions.value = false
+    request.finish()
   }
 }
 
@@ -111,6 +141,7 @@ function toggleOption(tag: AdminContentTag) {
 }
 
 async function toggleAliases(tag: AdminContentTag) {
+  if (busyId.value) return
   if (aliases.value[tag.id]) {
     const next = { ...aliases.value }
     delete next[tag.id]
@@ -118,22 +149,27 @@ async function toggleAliases(tag: AdminContentTag) {
     return
   }
   busyId.value = tag.id
+  const request = aliasReads.begin()
   try {
-    aliases.value = { ...aliases.value, [tag.id]: await fetchContentTagAliases(tag.id, { apiBase }) }
+    const result = await fetchContentTagAliases(tag.id, { apiBase, signal: request.signal })
+    if (request.current()) aliases.value = { ...aliases.value, [tag.id]: result }
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
 async function confirmMerge(canonical: ContentTagRef) {
   const source = merging.value
-  if (!source || mergePending.value) return
+  if (!source || mergePending.value || savingOptions.value) return
+  const request = writes.begin()
   mergePending.value = true
   try {
-    const result = await aliasContentTag(source.id, canonical.id, { apiBase })
-    merging.value = null
+    const result = await aliasContentTag(source.id, canonical.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    if (merging.value === source) merging.value = null
     feedback.success({
       title: t('admin.contentTags.merge.done', {
         alias: result.alias.name, canonical: result.canonical.name, count: result.movedArticles
@@ -142,22 +178,27 @@ async function confirmMerge(canonical: ContentTagRef) {
     // 被并掉的若是引导选项，服务端读的时候已换成规范标签：两份都重取
     await Promise.all([loadTags(), loadOptions()])
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    mergePending.value = false
+    if (request.current()) mergePending.value = false
+    request.finish()
   }
 }
 
 async function removeAlias(tag: AdminContentTag) {
+  if (busyId.value) return
+  const request = writes.begin()
   busyId.value = tag.id
   try {
-    await removeContentTagAlias(tag.id, { apiBase })
+    await removeContentTagAlias(tag.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     feedback.success({ title: t('admin.contentTags.aliasRemoved', { name: tag.name }) })
     await loadTags()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busyId.value = null
+    if (request.current()) busyId.value = null
+    request.finish()
   }
 }
 
@@ -180,7 +221,8 @@ onMounted(() => {
       :description="t('admin.contentTags.description')"
     />
 
-    <AdminInterestOptionsEditor :options="options" :saving="savingOptions" @change="saveOptions" />
+    <AdminInterestOptionsEditor v-if="optionsLoaded" :options="options" :saving="savingOptions || mergePending" @change="saveOptions" />
+    <md-text-button v-else data-testid="admin-interest-options-retry" @click="loadOptions">{{ t('admin.common.reload') }}</md-text-button>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
       <AdminSearchField
@@ -256,7 +298,7 @@ onMounted(() => {
           <template v-else>
             <md-text-button
               :data-testid="`admin-content-tag-option-${(row as AdminContentTag).id}`"
-              :disabled="savingOptions || undefined"
+              :disabled="!optionsLoaded || savingOptions || mergePending || undefined"
               @click="toggleOption(row as AdminContentTag)"
             >
               {{ optionIds.has((row as AdminContentTag).id) ? t('admin.contentTags.options.leave') : t('admin.contentTags.options.join') }}

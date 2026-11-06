@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import OrderLineEvaluationDialog from '../../../app/components/commerce/OrderLineEvaluationDialog.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { OrderLine } from '../../../app/features/commerce/model/order'
 
 const evaluationApi = vi.hoisted(() => ({ submitEvaluation: vi.fn() }))
@@ -177,5 +178,41 @@ describe('OrderLineEvaluationDialog', () => {
     // 草稿若被清空，Vue 会把这个属性改成空串
     expect((wrapper.get('[data-testid="order-evaluation-content"]').element as HTMLInputElement).value).toBe('没收到货')
     expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  it.each(['logout', 'order', 'line', 'reopen', 'unmount'])('discards an old evaluation after %s', async (change) => {
+    let finish!: (result: unknown) => void
+    evaluationApi.submitEvaluation.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
+    await wrapper.get('[data-testid="evaluation-star-4"]').trigger('click')
+    await typeInto(wrapper, 'order-evaluation-content', '旧订单评价')
+    await submitButton(wrapper).trigger('click')
+    if (change === 'logout') useAuthSession().invalidateSession()
+    else if (change === 'order') await wrapper.setProps({ orderId: '43' })
+    else if (change === 'line') await wrapper.setProps({ line: line({ id: '1002' }) })
+    else if (change === 'reopen') {
+      await wrapper.setProps({ line: null })
+      await wrapper.setProps({ line: line() })
+    } else wrapper.unmount()
+    finish({ id: '5', orderLineId: '1001', score: 4 })
+    await flushPromises()
+    expect(wrapper.emitted('submitted')).toBeUndefined()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(evaluationApi.submitEvaluation.mock.calls[0]![3].signal.aborted).toBe(true)
+    if (['logout', 'order', 'line'].includes(change)) expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
+    if (change !== 'unmount') wrapper.unmount()
+  })
+
+  it('does not add an old photo to another line or continue uploading the old selection', async () => {
+    let finish!: (url: string) => void
+    uploader.upload.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
+    await pickFiles(wrapper, [image('old.png'), image('never-upload.png')])
+    await wrapper.setProps({ line: line({ id: '1002' }) })
+    finish('https://cdn.example.com/old.png')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="order-evaluation-photo-remove-"]')).toHaveLength(0)
+    expect(uploader.upload).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

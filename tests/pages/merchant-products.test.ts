@@ -29,6 +29,7 @@ vi.mock('../../app/composables/commerce/useMerchantProducts', async () => {
       totalElements: vueRef(shop.products.length),
       pending: vueRef(false),
       loaded: vueRef(true),
+      loadFailed: vueRef(false),
       creating: vueRef(false),
       busyId: vueRef(null),
       isEmpty: computed(() => shop.products.length === 0),

@@ -14,6 +14,8 @@ import ListingFields from './system-shop/ListingFields.vue'
 import DecorationPreview from '../decoration/DecorationPreview.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { createCatalogItem, updateCatalogItem, type CatalogItem } from '../../features/decoration/api/decoration-admin'
 import {
   TITLE_MAX_LENGTH,
@@ -47,9 +49,15 @@ const saving = ref(false)
 const attempted = ref(false)
 const uploadError = ref<string | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.open, props.editing?.id]))
+const writes = useRequestScope(identity)
+const uploads = useRequestScope(() => JSON.stringify([identity.value, kind.value]))
+watch(identity, () => { saving.value = false; attempted.value = false; uploadError.value = null }, { flush: 'sync' })
+watch(sessionKey, () => { form.value = emptyCatalogForm(); kind.value = 'AVATAR_FRAME' }, { flush: 'sync' })
 
 watch(() => [props.open, props.editing] as const, ([open, editing]) => {
-  if (!open) return
+  if (!open) { form.value = emptyCatalogForm(); return }
   kind.value = editing?.kind ?? 'AVATAR_FRAME'
   form.value = editing ? catalogFormOf(editing) : emptyCatalogForm()
   attempted.value = false
@@ -84,31 +92,38 @@ async function onImagePicked(event: Event) {
   const file = target.files?.[0]
   target.value = ''
   if (!file) return
+  const request = uploads.begin(true)
   try {
-    look('imageUrl', await uploader.upload(file))
+    const url = await uploader.upload(file)
+    if (request.current()) look('imageUrl', url)
   } catch (reason) {
+    if (!request.current()) return
     if (reason instanceof DOMException && reason.name === 'AbortError') return
     // 就地显示在图片旁边；标 silent 让全局钩子别再弹一次
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     uploadError.value = resolveErrorMessage(reason, t, 'admin.decorations.form.uploadFailed')
-  }
+  } finally { request.finish() }
 }
 
 async function save() {
   attempted.value = true
-  if (problem.value || saving.value) return
+  if (!props.open || problem.value || saving.value || uploader.uploading.value) return
+  const request = writes.begin()
+  const editing = props.editing
   saving.value = true
   try {
     const draft = catalogDraftOf(kind.value, form.value)
-    const saved = props.editing
-      ? await updateCatalogItem(props.editing.id, draft, { apiBase })
-      : await createCatalogItem(kind.value, draft, { apiBase })
-    feedback.success(t(props.editing ? 'admin.decorations.updated' : 'admin.decorations.created'))
+    const saved = editing
+      ? await updateCatalogItem(editing.id, draft, { apiBase, signal: request.signal })
+      : await createCatalogItem(kind.value, draft, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    feedback.success(t(editing ? 'admin.decorations.updated' : 'admin.decorations.created'))
     emit('saved', saved)
   } catch {
     // 后端的说法由全局错误钩子提示；对话框留着好改
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 </script>

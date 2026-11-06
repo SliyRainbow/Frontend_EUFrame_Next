@@ -11,6 +11,7 @@ import MerchantFlashSaleDialog from '../../../app/components/merchant/MerchantFl
 import MerchantShippingForm from '../../../app/components/merchant/MerchantShippingForm.vue'
 import MerchantSpendDiscountForm from '../../../app/components/merchant/MerchantSpendDiscountForm.vue'
 import { fromLocalDateTimeInput } from '../../../app/utils/local-date-time'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
   fetchShippingPolicy: vi.fn(),
@@ -79,6 +80,20 @@ describe('MerchantShippingForm', () => {
     expect(wrapper.find('[data-testid="merchant-shipping-save"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="merchant-shipping-feeAmount"]').attributes('disabled')).toBeDefined()
   })
+
+  it('discards a shipping policy save after the account changes', async () => {
+    let finish!: (policy: unknown) => void
+    api.saveShippingPolicy.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantShippingForm, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-shipping-form"]').trigger('submit')
+    useAuthSession().invalidateSession()
+    finish({ feeAmount: '8.00', feePoints: 80, freeOverAmount: null, freeOverPoints: null })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-shipping-form"]').exists()).toBe(false)
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })
 
 describe('MerchantSpendDiscountForm', () => {
@@ -127,6 +142,21 @@ describe('MerchantSpendDiscountForm', () => {
     expect(feedback.success).toHaveBeenCalledWith('满减已撤掉')
     expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw"]').exists()).toBe(false)
   })
+
+  it('discards a cancelled offer response after logout', async () => {
+    api.fetchSpendDiscount.mockResolvedValue({ tiers: [{ threshold: '100', discount: '10' }], startsAt: null, endsAt: null })
+    let finish!: () => void
+    api.cancelSpendDiscount.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantSpendDiscountForm, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
+    useAuthSession().invalidateSession()
+    finish()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-spend-discount-form"]').exists()).toBe(false)
+    expect(feedback.success).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })
 
 describe('MerchantFlashSaleDialog', () => {
@@ -174,5 +204,22 @@ describe('MerchantFlashSaleDialog', () => {
     await flushPromises()
     expect(api.cancelFlashSale).toHaveBeenCalledWith('31', expect.anything())
     expect(feedback.success).toHaveBeenCalledWith('限时折扣已结束')
+  })
+
+  it('does not close a different product when ending the previous product offer completes', async () => {
+    api.fetchFlashSale.mockResolvedValueOnce({ productId: '31', rate: '0.8', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
+    let finish!: () => void
+    api.cancelFlashSale.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantFlashSaleDialog, { props: { product: PRODUCT }, global })
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-flash-sale-end"]').trigger('click')
+    await wrapper.setProps({ product: { id: '32', title: '另一个商品' } })
+    await flushPromises()
+    finish()
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(api.cancelFlashSale.mock.calls[0]![1].signal.aborted).toBe(true)
+    wrapper.unmount()
   })
 })

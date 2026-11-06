@@ -47,11 +47,11 @@ describe('verification code api', () => {
 
   it('sends the registration code along with the account only when there is one', async () => {
     const withCode = fetcherReturning({ id: 7, username: 'pony' }, { id: 7, username: 'pony' })
-    await registerAccount({ nickname: 'pony', email: 'pony@example.test', password: 'Password1', code: '654321' }, { fetcher: withCode })
+    await registerAccount({ username: 'pony', email: 'pony@example.test', password: 'Password1', code: '654321' }, { fetcher: withCode })
     expect(call(withCode).body).toEqual({ username: 'pony', email: 'pony@example.test', password: 'Password1', code: '654321' })
 
     const withoutCode = fetcherReturning({ id: 7, username: 'pony' }, { id: 7, username: 'pony' })
-    await registerAccount({ nickname: 'pony', email: 'pony@example.test', password: 'Password1' }, { fetcher: withoutCode })
+    await registerAccount({ username: 'pony', email: 'pony@example.test', password: 'Password1' }, { fetcher: withoutCode })
     expect(call(withoutCode).body).toEqual({ username: 'pony', email: 'pony@example.test', password: 'Password1' })
   })
 

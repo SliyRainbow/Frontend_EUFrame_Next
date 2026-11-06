@@ -9,10 +9,13 @@
  * <p>后端说页面过时（409：已有一笔在处理、可提现不够……；或 400：下限刚被平台调高）时通知页面重拉，
  * 后端的说法照常由全局错误钩子提示。误关后再打开，填了一半的金额还在；提交成功才清空。</p>
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { ApiError } from '../../services/http'
 import { isWithdrawalStale, requestWithdrawal } from '../../features/commerce/api/merchant-finance'
 import {
   withdrawalAmountProblem,
@@ -51,6 +54,14 @@ const DIALOG = 'merchant.finance.withdraw'
 
 const amount = ref('')
 const submitting = ref(false)
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.open]))
+watch(() => props.open, () => { submitting.value = false }, { flush: 'sync' })
+watch(sessionKey, () => {
+  amount.value = ''
+  submitting.value = false
+  emit('close')
+}, { flush: 'sync' })
 
 const problem = computed(() => withdrawalAmountProblem(amount.value, props.funds.availableAmount, props.policy))
 
@@ -76,17 +87,25 @@ function valueFromEvent(event: Event): string {
 
 async function submit() {
   if (!canSubmit.value) return
+  const request = requests.begin()
+  if (!request.current()) return
   submitting.value = true
   try {
-    const withdrawal = await requestWithdrawal(amount.value.trim(), { apiBase })
+    const withdrawal = await requestWithdrawal(amount.value.trim(), { apiBase, signal: request.signal })
+    if (!request.current()) return
     amount.value = ''
     feedback.success(t(`${DIALOG}.submitted`))
     emit('submitted', withdrawal)
   } catch (error) {
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     // 已有一笔在处理、可提现不够、下限刚调高……页面是按旧数画的：让页面重拉，按钮跟着变
     if (isWithdrawalStale(error)) emit('stale')
   } finally {
-    submitting.value = false
+    if (request.current()) submitting.value = false
+    request.finish()
   }
 }
 </script>

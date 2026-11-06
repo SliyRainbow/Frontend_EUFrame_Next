@@ -21,6 +21,8 @@ export interface MessageCenterState {
   activeOtherUserId: string | null
   activeMessages: ChatMessageDTO[]
   activePending: boolean
+  activeLoadingMore: boolean
+  activeHasMore: boolean
   activeError: unknown
   connected: boolean
   /** 完成初次连接 + readiness REST 的账号；可安全进入 Nuxt hydration payload。 */
@@ -38,6 +40,8 @@ export const useMessageCenterStore = defineStore('message-center', {
     activeOtherUserId: null,
     activeMessages: [],
     activePending: false,
+    activeLoadingMore: false,
+    activeHasMore: false,
     activeError: null,
     connected: false,
     initializedUserId: null

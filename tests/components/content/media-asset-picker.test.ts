@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MediaAssetField from '../../../app/components/content/editor/MediaAssetField.vue'
 import MediaAssetLibraryDialog from '../../../app/components/content/editor/MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from '../../../app/components/content/editor/MediaAssetPreview.vue'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { MediaAssetSummary } from '../../../app/features/content/model/media-asset'
 import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
@@ -140,6 +141,41 @@ afterEach(() => {
 })
 
 describe('MediaAssetField', () => {
+  it('does not restore asset metadata from a previous session', async () => {
+    let finish!: (value: MediaAssetSummary[]) => void
+    lookupMediaAssets.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountField({ modelValue: '1' })
+    useAuthSession().invalidateSession()
+    finish([asset({ id: '1', originalFilename: 'private.png' })])
+    await flushPromises()
+    expect(wrapper.find('[data-testid="preview-stub"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="media-asset-restoring"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['session', 'kind', 'unmount'] as const)('does not select a completed upload after %s changes', async (change) => {
+    let finish!: () => void
+    const file = new File(['video'], 'private.mp4', { type: 'video/mp4' })
+    const task = { id: 'delayed', file, start: vi.fn(() => new Promise<void>(resolve => { finish = resolve })),
+      completion: { assetId: 'private' } }
+    createTask.mockImplementation(() => {
+      uploadTasks.value = [{ id: task.id, task, fileName: file.name, byteSize: file.size }]
+      return task
+    })
+    const wrapper = mountField({ kind: 'video' })
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    if (change === 'session') useAuthSession().invalidateSession()
+    if (change === 'kind') await wrapper.setProps({ kind: 'image' })
+    if (change === 'unmount') wrapper.unmount()
+    finish()
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('asset-picked')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('shows upload and library actions without exposing an ID input', () => {
     const wrapper = mountField()
     expect(wrapper.get('[data-testid="media-asset-upload"]').text()).toContain('上传')

@@ -6,9 +6,11 @@
  * 包邮门槛按减过之后的金额判断——这些都在后端算，这里只管把设置填对（规则与后端同口径，见 model/promotion）。
  * 满减由店铺承担。店铺暂停或关闭期间能看不能改。</p>
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import DateTimeField from '../ui/DateTimeField.vue'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import {
   cancelSpendDiscount,
@@ -31,6 +33,10 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey, isAuthenticated } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+let mounted = false
 
 /** 服务端现在的那一份；没设为 null。 */
 const current = ref<SpendDiscount | null>(null)
@@ -65,13 +71,16 @@ function fill(discount: SpendDiscount | null) {
 }
 
 async function load() {
+  const request = reads.begin(true)
   failed.value = false
   try {
-    fill(await fetchSpendDiscount({ apiBase }))
+    const result = await fetchSpendDiscount({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    fill(result)
     loaded.value = true
   } catch {
-    failed.value = true
-  }
+    if (request.current()) failed.value = true
+  } finally { request.finish() }
 }
 
 function addTier() {
@@ -83,33 +92,47 @@ function removeTier(index: number) {
 }
 
 async function save() {
-  if (props.readonly || problem.value || busy.value) return
+  if (!loaded.value || props.readonly || problem.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    fill(await saveSpendDiscount(draft.value, { apiBase }))
+    const result = await saveSpendDiscount(draft.value, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
+    fill(result)
     feedback.success(t('merchant.promotions.spendDiscount.saved'))
   } catch {
     // 后端的说法由全局错误钩子提示；表单内容留着好改
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 async function withdraw() {
-  if (props.readonly || !current.value || busy.value) return
+  if (!loaded.value || props.readonly || !current.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await cancelSpendDiscount({ apiBase })
+    await cancelSpendDiscount({ apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
     fill(null)
     feedback.success(t('merchant.promotions.spendDiscount.withdrawn'))
   } catch {
     // 全局错误钩子已提示
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
-onMounted(() => { void load() })
+watch(sessionKey, () => {
+  fill(null)
+  loaded.value = failed.value = busy.value = false
+  if (mounted && isAuthenticated.value) void load()
+}, { flush: 'sync' })
+onMounted(() => { mounted = true; void load() })
 </script>
 
 <template>

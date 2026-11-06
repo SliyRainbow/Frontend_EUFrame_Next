@@ -49,8 +49,10 @@ function state(overrides: { summary?: EvaluationSummary | null, items?: PublicEv
     loading: ref(overrides.loading ?? false),
     loadingMore: ref(false),
     loaded: ref(overrides.loaded ?? true),
+    failed: ref(false),
     hasMore: computed(() => hasMore.value),
     load: vi.fn(async () => undefined),
+    reload: vi.fn(async () => undefined),
     loadMore: vi.fn(async () => undefined),
     switchFilter: vi.fn(async () => undefined)
   } as unknown as ProductEvaluationsState

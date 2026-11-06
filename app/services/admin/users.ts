@@ -88,6 +88,7 @@ export async function fetchAdminUsers(
       '/api/admin/users',
       buildOptions({
         apiBase: options.apiBase,
+        signal: options.signal,
         query: {
           keyword: query.keyword,
           page: query.page,
@@ -108,7 +109,7 @@ export async function fetchAdminUserDetail(
   const user = await unwrap(
     () => fetcher<AdminUserApiView>(
       `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}`,
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminUserDetail'
   )
@@ -124,7 +125,7 @@ export async function updateAdminUser(
   await unwrap(
     () => fetcher<string>(
       `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/update`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.updateAdminUser'
   )
@@ -139,7 +140,7 @@ export async function updateAdminUserWallet(
   await unwrap(
     () => fetcher<string>(
       `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/wallet`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.updateAdminUserWallet'
   )

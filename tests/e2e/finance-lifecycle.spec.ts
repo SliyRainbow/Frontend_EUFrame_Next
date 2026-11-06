@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test'
+import { loginLiveFixture } from '../fixtures/live-login'
+
+test.use({ locale: 'zh-CN' })
+test.skip(process.env.EUFRAME_E2E_FINANCE_PHASE !== '1', 'Runs after commerce acceptance and the isolated settlement hold is advanced')
+
+async function field(page: Page, id: string, value: string) {
+  await page.getByTestId(id).locator('input, textarea').fill(value)
+}
+
+async function action(page: Page, method: string, path: string, click: () => Promise<void>) {
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === method
+      && new URL(response.url()).pathname === path, { timeout: 15_000 }),
+    click()
+  ])
+  expect(response.ok(), await response.text()).toBe(true)
+  return (await response.json()).data
+}
+
+test('settled funds support withdrawal cancellation, rejection and a synthetic manual payout record', async ({ page: seller, browser, baseURL }, info) => {
+  test.setTimeout(120_000)
+  const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
+  const adminContext = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: seller.viewportSize(),
+    isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch) })
+  try {
+    const admin = await adminContext.newPage()
+    const errors: string[] = []
+    for (const page of [seller, admin]) {
+      page.setDefaultTimeout(15_000)
+      page.on('pageerror', error => errors.push(error.message))
+    }
+    await loginLiveFixture(seller, `acceptance_seller_${device}`)
+    await loginLiveFixture(admin, `acceptance_admin_${device}`)
+    await seller.goto('/merchant/finance')
+    await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
+    const summary = (await (await seller.request.get('/api/commerce/merchant/settlements/summary')).json()).data
+    expect(Number(summary.settledCommissionAmount)).toBe(0.5)
+    expect(Number(summary.settledNetAmount)).toBe(9.5)
+    expect(Number(summary.settledOrders)).toBe(2)
+    expect(Number(summary.settledPoints)).toBe(90)
+    expect(Number((await (await seller.request.get('/api/users/me')).json()).data.points)).toBe(90)
+
+    await seller.getByTestId('merchant-finance-account-edit').click()
+    await field(seller, 'merchant-payout-account-holder', '合成测试收款人')
+    await field(seller, 'merchant-payout-account-no', `acceptance-${device}@example.test`)
+    const account = await action(seller, 'PUT', '/api/commerce/merchant/payout-account',
+      () => seller.getByTestId('merchant-payout-account-save').click())
+    expect(account.accountMask).not.toContain(`acceptance-${device}`)
+    await expect(seller.getByTestId('merchant-payout-account-dialog')).toHaveCount(0)
+
+    async function withdraw(amount: string): Promise<string> {
+      await seller.getByTestId('merchant-finance-apply').click()
+      await field(seller, 'merchant-withdrawal-amount', amount)
+      const created = await action(seller, 'POST', '/api/commerce/merchant/withdrawals',
+        () => seller.getByTestId('merchant-withdrawal-submit').click())
+      await expect(seller.getByTestId('merchant-withdrawal-dialog')).toHaveCount(0)
+      return String(created.id)
+    }
+
+    const cancelled = await withdraw('2.00')
+    await seller.getByTestId(`merchant-withdrawal-cancel-${cancelled}`).click()
+    await seller.getByTestId('merchant-finance-cancel-confirm').click()
+    await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
+
+    const rejected = await withdraw('3.00')
+    await admin.goto('/admin/commerce/withdrawals')
+    await admin.getByTestId(`admin-withdrawals-reject-${rejected}`).click()
+    await field(admin, 'admin-withdrawals-reject-reason', '验收驳回释放可提现余额。')
+    await action(admin, 'POST', `/api/admin/commerce/withdrawals/${rejected}/reject`,
+      () => admin.getByTestId('admin-withdrawals-reject-confirm').click())
+    await seller.reload()
+    await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
+    await expect(seller.getByTestId(`merchant-withdrawal-rejected-${rejected}`)).toContainText('验收驳回')
+
+    const paid = await withdraw('4.00')
+    await admin.reload()
+    await admin.getByTestId(`admin-withdrawals-start-${paid}`).click()
+    const payout = await action(admin, 'POST', `/api/admin/commerce/withdrawals/${paid}/payout`,
+      () => admin.getByTestId('admin-withdrawal-payout-claim').click())
+    expect(payout.accountNo).toBe(`acceptance-${device}@example.test`)
+    const cancelAfterClaim = await seller.request.post(`/api/commerce/merchant/withdrawals/${paid}/cancel`, {
+      headers: { 'X-EUFrame-CSRF': '1' }
+    })
+    expect(cancelAfterClaim.status()).toBe(409)
+    await admin.getByTestId('admin-withdrawal-payout-to-paid').click()
+    await field(admin, 'admin-withdrawal-payout-reference', `TEST-NO-TRANSFER-${device}`)
+    await action(admin, 'POST', `/api/admin/commerce/withdrawals/${paid}/paid`,
+      () => admin.getByTestId('admin-withdrawal-payout-submit').click())
+    await seller.reload()
+    await expect(seller.getByTestId('merchant-finance-available')).toContainText('5.50')
+    await expect(seller.getByTestId(`merchant-withdrawal-reference-${paid}`)).toContainText(`TEST-NO-TRANSFER-${device}`)
+    const finalFunds = (await (await seller.request.get('/api/commerce/merchant/settlements/summary')).json()).data
+    expect(Number(finalFunds.withdrawnAmount)).toBe(4)
+    expect(Number(finalFunds.withdrawingAmount)).toBe(0)
+    expect(errors).toEqual([])
+  } finally { await adminContext.close() }
+})

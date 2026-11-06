@@ -14,6 +14,9 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { ApiError } from '../../services/http'
 import { savePayoutAccount } from '../../features/commerce/api/merchant-finance'
 import {
   PAYOUT_ACCOUNT_NO_MAX_LENGTH,
@@ -48,15 +51,24 @@ const holderName = ref('')
 const accountNo = ref('')
 const bankName = ref('')
 const saving = ref(false)
+const { sessionKey } = useAuthSession()
+const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.open]))
+watch(sessionKey, () => {
+  holderName.value = accountNo.value = bankName.value = ''
+  saving.value = false
+  emit('close')
+}, { flush: 'sync' })
 
 /** 打开时从当前账户重新开始：方式与开户行预填，户名与账号留空（只有打码后的值）。 */
 watch(() => props.open, (open) => {
+  saving.value = false
+  holderName.value = accountNo.value = ''
   if (!open) return
   method.value = props.account?.method ?? 'ALIPAY'
   holderName.value = ''
   accountNo.value = ''
   bankName.value = props.account?.bankName ?? ''
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 
 const isBankCard = computed(() => method.value === 'BANK_CARD')
 
@@ -83,6 +95,8 @@ function valueFromEvent(event: Event): string {
 
 async function submit() {
   if (!ready.value || saving.value) return
+  const request = requests.begin()
+  if (!request.current()) return
   saving.value = true
   try {
     const saved = await savePayoutAccount({
@@ -90,16 +104,19 @@ async function submit() {
       holderName: holderName.value.trim(),
       accountNo: accountNo.value.trim(),
       bankName: isBankCard.value ? bankName.value.trim() : null
-    }, { apiBase })
+    }, { apiBase, signal: request.signal })
+    if (!request.current()) return
     // 完整账号不再留在表单里：保存之后这里只认打码后的样子
     holderName.value = ''
     accountNo.value = ''
     feedback.success(t(`${FORM}.saved`))
     emit('saved', saved)
-  } catch {
+  } catch (error) {
     // 后端的说法（账号格式不对之类）由全局错误钩子提示；表单内容留着好改
+    if (!request.current() && error instanceof ApiError) error.silent = true
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 </script>

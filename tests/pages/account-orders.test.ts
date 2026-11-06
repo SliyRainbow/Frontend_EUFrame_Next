@@ -14,6 +14,7 @@ import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import OrdersPage from '../../app/pages/account/orders/index.vue'
 import OrderDetailPage from '../../app/pages/account/orders/[id].vue'
 import { ApiError } from '../../app/services/http'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale } from '../../app/features/commerce/model/after-sale'
 import type { Order, OrderLine } from '../../app/features/commerce/model/order'
 
@@ -165,14 +166,50 @@ describe('AccountOrdersPage', () => {
     expect(wrapper.find('[data-testid="orders-cancel-44"]').exists()).toBe(false)
   })
 
-  it('filters the loaded page by status chip', async () => {
+  it('requests status filtering from the server, including orders outside the previous page', async () => {
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
 
+    orderApi.fetchOrders.mockResolvedValue(pageOf([order({ id: '99', status: 'PAID' })]))
     await wrapper.get('[data-testid="orders-filter-paid"]').trigger('click')
+    await flushPromises()
 
     expect(wrapper.findAll('article').length).toBe(1)
-    expect(wrapper.find('[data-testid="orders-card-44"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="orders-card-99"]').exists()).toBe(true)
+    expect(orderApi.fetchOrders).toHaveBeenLastCalledWith({ page: 1, size: 20, status: 'PAID' }, expect.anything())
+  })
+
+  it('discards an old list after a filter change and exposes retry on failure', async () => {
+    let finish!: (value: ReturnType<typeof pageOf>) => void
+    orderApi.fetchOrders.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(OrdersPage, { global })
+    orderApi.fetchOrders.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('[data-testid="orders-filter-paid"]').trigger('click')
+    await flushPromises()
+    finish(pageOf(threeOrders()))
+    await flushPromises()
+    expect(wrapper.findAll('article')).toHaveLength(0)
+    orderApi.fetchOrders.mockResolvedValue(pageOf([order({ id: '99', status: 'PAID' })]))
+    await wrapper.get('[data-testid="orders-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="orders-card-99"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('clears private orders and ignores a payment completing after logout', async () => {
+    let finish!: (value: unknown) => void
+    orderApi.payOrder.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="orders-pay-42"]').trigger('click')
+    useAuthSession().invalidateSession()
+    finish({ order: order({ status: 'PAID' }), payUrl: null })
+    await flushPromises()
+    expect(wrapper.findAll('article')).toHaveLength(0)
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(orderApi.fetchOrders).toHaveBeenCalledTimes(1)
+    expect(orderApi.payOrder.mock.calls[0]![2].signal.aborted).toBe(true)
+    wrapper.unmount()
   })
 
   it('pays a pending points order and reloads', async () => {

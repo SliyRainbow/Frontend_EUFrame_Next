@@ -3,11 +3,13 @@
  * 论坛管理·版块分类（老站 plate_cat）：列表 + 新建/改名/删除。
  * 删除分类不会连带删版块——外键是 ON DELETE SET NULL，它们只是变回"未分类"。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
   createAdminForumBoardCategory,
@@ -28,6 +30,13 @@ const editing = ref<'create' | AdminForumBoardCategory | null>(null)
 const removing = ref<AdminForumBoardCategory | null>(null)
 
 const form = reactive({ slug: '', name: '', sort: 0 })
+const { sessionKey } = useAuthSession()
+const reads = useRequestScope(sessionKey)
+const writes = useRequestScope(sessionKey)
+watch(sessionKey, () => {
+  rows.value = []; pending.value = false; saving.value = false; editing.value = null; removing.value = null
+  Object.assign(form, { slug: '', name: '', sort: 0 })
+}, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'id', label: t('admin.forum.categories.columns.id'), width: '4rem' },
@@ -39,13 +48,16 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 async function load() {
+  const request = reads.begin(true)
   pending.value = true
   try {
-    rows.value = await fetchAdminForumBoardCategories()
+    const result = await fetchAdminForumBoardCategories({ signal: request.signal })
+    if (request.current()) rows.value = result
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -66,37 +78,45 @@ function openEdit(category: AdminForumBoardCategory) {
 
 async function save() {
   if (saving.value || !editing.value) return
+  const request = writes.begin()
+  const target = editing.value
   saving.value = true
   try {
-    if (editing.value === 'create') {
-      await createAdminForumBoardCategory({ slug: form.slug, name: form.name, sort: form.sort })
+    if (target === 'create') {
+      await createAdminForumBoardCategory({ slug: form.slug, name: form.name, sort: form.sort }, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.forum.categories.createSuccess'))
     } else {
-      await updateAdminForumBoardCategory(editing.value.id, { name: form.name, sort: form.sort })
+      await updateAdminForumBoardCategory(target.id, { name: form.name, sort: form.sort }, { signal: request.signal })
+      if (!request.current()) return
       feedback.success(t('admin.forum.categories.updateSuccess'))
     }
-    editing.value = null
+    if (editing.value === target) editing.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 
 async function confirmRemove() {
   const target = removing.value
   if (!target || saving.value) return
+  const request = writes.begin()
   saving.value = true
   try {
-    await deleteAdminForumBoardCategory(target.id)
+    await deleteAdminForumBoardCategory(target.id, { signal: request.signal })
+    if (!request.current()) return
     feedback.success(t('admin.forum.categories.deleteSuccess'))
-    removing.value = null
+    if (removing.value === target) removing.value = null
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    saving.value = false
+    if (request.current()) saving.value = false
+    request.finish()
   }
 }
 

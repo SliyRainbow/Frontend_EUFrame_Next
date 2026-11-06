@@ -61,6 +61,8 @@ export default {
     },
     empty: '暂无会话',
     loadMore: '加载更多会话',
+    loadEarlier: '查看更早的消息',
+    loadFailed: '消息加载失败，请重试',
     loading: '加载中...',
     placeholder: '选一个会话开始聊吧',
     chatEmpty: '还没有消息，先打个招呼吧',

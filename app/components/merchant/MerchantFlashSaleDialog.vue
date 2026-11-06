@@ -10,6 +10,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import DateTimeField from '../ui/DateTimeField.vue'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { cancelFlashSale, fetchFlashSale, saveFlashSale } from '../../features/commerce/api/merchant-promotion'
 import {
@@ -33,6 +35,10 @@ const { t } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
+const { sessionKey } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, props.product?.id]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
 
 /** 新设折扣的默认时长：一周。 */
 const DEFAULT_DAYS = 7
@@ -67,53 +73,73 @@ function fill(sale: FlashSale | null) {
 }
 
 async function load(productId: string) {
+  const request = reads.begin(true)
   loaded.value = false
   failed.value = false
   try {
-    const sale = await fetchFlashSale(productId, { apiBase })
-    if (props.product?.id !== productId) return
+    const sale = await fetchFlashSale(productId, { apiBase, signal: request.signal })
+    if (!request.current()) return
     fill(sale)
     loaded.value = true
   } catch {
-    failed.value = true
-  }
+    if (request.current()) failed.value = true
+  } finally { request.finish() }
 }
 
-watch(() => props.product?.id ?? null, (productId) => {
-  if (productId) void load(productId)
-}, { immediate: true })
+watch(identity, () => {
+  fill(null)
+  loaded.value = failed.value = busy.value = false
+  if (props.product) void load(props.product.id)
+}, { immediate: true, flush: 'sync' })
+watch(sessionKey, close, { flush: 'sync' })
+
+function close() {
+  reads.invalidate()
+  writes.invalidate()
+  busy.value = false
+  emit('close')
+}
 
 async function save() {
   const product = props.product
   const rate = rateFromTenths(tenths.value)
   const starts = fromLocalDateTimeInput(startsAt.value)
   const ends = fromLocalDateTimeInput(endsAt.value)
-  if (!product || problem.value || !rate || !starts || !ends || busy.value) return
+  if (!loaded.value || !product || problem.value || !rate || !starts || !ends || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    fill(await saveFlashSale(product.id, { rate, startsAt: starts, endsAt: ends }, { apiBase }))
+    const result = await saveFlashSale(product.id, { rate, startsAt: starts, endsAt: ends }, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
+    fill(result)
     feedback.success(t('merchant.promotions.flashSale.saved'))
     emit('close')
   } catch {
     // 后端的说法由全局错误钩子提示；对话框留着好改
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 async function end() {
   const product = props.product
-  if (!product || !current.value || busy.value) return
+  if (!loaded.value || !product || !current.value || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    await cancelFlashSale(product.id, { apiBase })
+    await cancelFlashSale(product.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    reads.invalidate()
     fill(null)
     feedback.success(t('merchant.promotions.flashSale.ended'))
     emit('close')
   } catch {
     // 全局错误钩子已提示
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 </script>
@@ -124,7 +150,7 @@ async function end() {
     :title="t('merchant.promotions.flashSale.title')"
     icon="i-lucide-zap"
     data-testid="merchant-flash-sale-dialog"
-    @close="emit('close')"
+    @close="close"
   >
     <div class="space-y-4">
       <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
@@ -178,7 +204,7 @@ async function end() {
       >
         {{ t('merchant.promotions.flashSale.end') }}
       </md-text-button>
-      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
+      <md-text-button @click="close">{{ t('common.cancel') }}</md-text-button>
       <md-filled-button
         data-testid="merchant-flash-sale-save"
         :disabled="!loaded || problem !== null || busy || undefined"

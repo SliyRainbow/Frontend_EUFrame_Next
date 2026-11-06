@@ -2,8 +2,10 @@
  * 后台内容列表：待审队列（新投稿与修订稿排在一起，先提交的在前）与按状态查看的全部作品。
  * 队列按提交先后处理，不做关键词搜索；作品列表可以按标题搜。
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import { fetchAdminContentList, fetchReviewQueue } from '../../features/content/api/content-review'
 import type { ArticleStatus } from '../../features/content/model/content-article'
 import type { AdminContentItem, ReviewQueueItem } from '../../features/content/model/content-review'
@@ -27,7 +29,16 @@ export function useAdminContentList() {
   const queue = ref<SpringPage<ReviewQueueItem> | null>(null)
   const works = ref<SpringPage<AdminContentItem> | null>(null)
   const pending = ref(false)
-  let latestRequest = 0
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([sessionKey.value, view.value, keyword.value, currentPage.value]))
+  const reads = useRequestScope(identity)
+  const decisions = useRequestScope(sessionKey)
+  watch(sessionKey, () => {
+    queue.value = works.value = null
+    keyword.value = ''
+    currentPage.value = 1
+    pending.value = false
+  }, { flush: 'sync' })
 
   const page = computed(() => view.value === 'queue' ? queue.value : works.value)
   const queueItems = computed(() => queue.value?.content ?? [])
@@ -37,23 +48,26 @@ export function useAdminContentList() {
 
   /** 只认最后一次请求的结果：连续切换筛选时，先发出的请求晚回来不能盖掉后来的 */
   async function load() {
-    const request = ++latestRequest
+    const request = reads.begin(true)
     pending.value = true
     try {
       if (view.value === 'queue') {
-        const result = await fetchReviewQueue({ page: currentPage.value, size: PAGE_SIZE }, { apiBase })
-        if (request === latestRequest) queue.value = result
+        const result = await fetchReviewQueue({ page: currentPage.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+        if (request.current()) queue.value = result
       } else {
         const result = await fetchAdminContentList({
           status: STATUS_OF_VIEW[view.value],
           keyword: keyword.value.trim() || undefined,
           page: currentPage.value,
           size: PAGE_SIZE
-        }, { apiBase })
-        if (request === latestRequest) works.value = result
+        }, { apiBase, signal: request.signal })
+        if (request.current()) works.value = result
       }
+    } catch (error) {
+      if (request.current()) throw error
     } finally {
-      if (request === latestRequest) pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
@@ -80,13 +94,16 @@ export function useAdminContentList() {
    * 这一页处理空了就回到上一页再找。
    */
   async function reloadQueueAndFindNext(processedId: string): Promise<ReviewQueueItem | null> {
-    await load()
-    if (view.value !== 'queue') return null
-    if (!queueItems.value.length && currentPage.value > 1) {
-      currentPage.value -= 1
+    const request = decisions.begin(true)
+    try {
       await load()
-    }
-    return queueItems.value.find(item => item.id !== processedId) ?? null
+      if (!request.current() || view.value !== 'queue') return null
+      if (!queueItems.value.length && currentPage.value > 1) {
+        currentPage.value -= 1
+        await load()
+      }
+      return request.current() ? queueItems.value.find(item => item.id !== processedId) ?? null : null
+    } finally { request.finish() }
   }
 
   return {

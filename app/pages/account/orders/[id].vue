@@ -8,7 +8,7 @@
  * 售后：付过款的单才去取这张单的售后。有进行中的（或最近一次的）就摆一张售后卡片；能不能申请看
  * model 的 afterSaleTypesFor，再加上「没有进行中的、次数没用完」——这两条要看售后列表，取到之前不给按钮。
  */
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import AfterSaleRequestDialog from '../../../components/commerce/AfterSaleRequestDialog.vue'
 import OrderItems from '../../../components/commerce/OrderItems.vue'
@@ -18,6 +18,8 @@ import OrderLineEvaluationDialog from '../../../components/commerce/OrderLineEva
 import OrderTimeline from '../../../components/commerce/OrderTimeline.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserProfile'
 import { ApiError } from '../../../services/http'
@@ -70,26 +72,31 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.orders.detailTitle'), robots: 'noindex,nofollow' })
 
-const orderId = routeParamId(route.params.id)
+const orderId = computed(() => routeParamId(route.params.id))
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, orderId.value]))
+const reads = useRequestScope(identity)
+const writes = useRequestScope(identity)
+const evaluationReads = useRequestScope(identity)
+const afterSaleReads = useRequestScope(identity)
 const order = ref<Order | null>(null)
 const events = ref<OrderEvent[]>([])
 const pending = ref(false)
 const busy = ref(false)
 const cancelling = ref(false)
 const loadFailed = ref(false)
-let loadController: AbortController | null = null
-
-onScopeDispose(() => { loadController?.abort() })
 
 async function load() {
-  loadController?.abort()
-  const controller = new AbortController()
-  loadController = controller
+  const request = reads.begin(true)
+  evaluationReads.invalidate()
+  afterSaleReads.invalidate()
+  evaluationsByLine.value = null
+  afterSales.value = null
   pending.value = true
   loadFailed.value = false
   try {
-    const detail = await fetchOrderDetail(orderId, { apiBase, signal: controller.signal })
-    if (controller.signal.aborted) return
+    const detail = await fetchOrderDetail(orderId.value, { apiBase, signal: request.signal })
+    if (!request.current()) return
     order.value = detail.order
     events.value = detail.events
     if (detail.order.status === 'FULFILLED') void loadEvaluations(detail.order.id)
@@ -98,10 +105,11 @@ async function load() {
     else afterSales.value = []
   } catch (error) {
     if (error instanceof ApiError) error.silent = true
-    if (controller.signal.aborted) return
+    if (!request.current()) return
     loadFailed.value = true
   } finally {
-    if (loadController === controller) pending.value = false
+    if (request.current()) pending.value = false
+    request.finish()
   }
 }
 
@@ -114,31 +122,35 @@ function handleError(error: unknown) {
 }
 
 /** 处置后重拉：状态、时间线与总额都以服务端为准。 */
-async function dispatch(action: () => Promise<unknown>, successKey: string) {
+async function dispatch(action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
   if (busy.value || !order.value) return
+  const request = writes.begin()
+  const orderNo = order.value.orderNo
   busy.value = true
   try {
-    await action()
-    feedback.success(t(successKey, { no: order.value.orderNo }))
+    await action(request.signal)
+    if (!request.current()) return
+    feedback.success(t(successKey, { no: orderNo }))
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
 function payWithPoints() {
   const current = order.value
   if (!current) return
-  void dispatch(() => payOrder(current.id, 'POINTS', { apiBase }), 'pages.orders.paid')
+  void dispatch(signal => payOrder(current.id, 'POINTS', { apiBase, signal }), 'pages.orders.paid')
 }
 
 /** 确认收货：订单的终点。超过确认期限时后端的定时任务会代为确认。 */
 function confirmReceipt() {
   const current = order.value
   if (!current) return
-  void dispatch(() => confirmOrderReceipt(current.id, { apiBase }), 'pages.orders.receiptConfirmed')
+  void dispatch(signal => confirmOrderReceipt(current.id, { apiBase, signal }), 'pages.orders.receiptConfirmed')
 }
 
 /**
@@ -148,9 +160,11 @@ function confirmReceipt() {
 async function payWithCash() {
   const current = order.value
   if (!current || busy.value) return
+  const request = writes.begin()
   busy.value = true
   try {
-    const result = await payOrder(current.id, 'CASH', { apiBase })
+    const result = await payOrder(current.id, 'CASH', { apiBase, signal: request.signal })
+    if (!request.current()) return
     if (result.payUrl) {
       window.location.assign(result.payUrl)
       return
@@ -158,9 +172,10 @@ async function payWithCash() {
     // 现金支付应当总带回跳转地址（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
     await load()
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    busy.value = false
+    if (request.current()) busy.value = false
+    request.finish()
   }
 }
 
@@ -179,7 +194,7 @@ function balanceSufficient(): boolean {
 function payWithBalance() {
   const current = order.value
   if (!current) return
-  void dispatch(() => payOrder(current.id, 'BALANCE', { apiBase }), 'pages.orders.paid')
+  void dispatch(signal => payOrder(current.id, 'BALANCE', { apiBase, signal }), 'pages.orders.paid')
 }
 
 /**
@@ -189,24 +204,29 @@ function payWithBalance() {
 const syncing = ref(false)
 async function syncPaymentStatus() {
   if (syncing.value || !order.value) return
+  const request = writes.begin()
   syncing.value = true
   try {
-    await syncPayment(order.value.id, { apiBase })
+    await syncPayment(order.value.id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     // 状态变了会有新的事件留痕，整单重拉而不是只换 order
     await load()
-    feedback.success(t('pages.orders.synced'))
+    if (request.current()) feedback.success(t('pages.orders.synced'))
   } catch (error) {
-    handleError(error)
+    if (request.current()) handleError(error)
   } finally {
-    syncing.value = false
+    if (request.current()) syncing.value = false
+    request.finish()
   }
 }
 
 async function confirmCancel() {
   const current = order.value
   if (!current) return
-  await dispatch(() => cancelOrder(current.id, { apiBase }), 'pages.orders.cancelled')
-  cancelling.value = false
+  const request = writes.begin()
+  await dispatch(signal => cancelOrder(current.id, { apiBase, signal }), 'pages.orders.cancelled')
+  if (request.current()) cancelling.value = false
+  request.finish()
 }
 
 // ---------------------------------------------------------------------------
@@ -218,12 +238,14 @@ const evaluationsByLine = ref<ReadonlyMap<string, MyEvaluation> | null>(null)
 const evaluatingLine = ref<OrderLine | null>(null)
 
 async function loadEvaluations(id: string) {
+  const request = evaluationReads.begin(true)
   try {
-    const list = await fetchMyOrderEvaluations(id, { apiBase })
+    const list = await fetchMyOrderEvaluations(id, { apiBase, signal: request.signal })
+    if (!request.current()) return
     evaluationsByLine.value = new Map(list.map((evaluation) => [evaluation.orderLineId, evaluation]))
   } catch {
     // 取不到就不画评价格；全局错误钩子已提示，订单本身照常可看
-  }
+  } finally { request.finish() }
 }
 
 function onEvaluationSubmitted(evaluation: MyEvaluation) {
@@ -240,11 +262,13 @@ const afterSales = ref<AfterSale[] | null>(null)
 const requestingAfterSale = ref(false)
 
 async function loadAfterSales(id: string) {
+  const request = afterSaleReads.begin(true)
   try {
-    afterSales.value = await fetchOrderAfterSales(id, { apiBase })
+    const result = await fetchOrderAfterSales(id, { apiBase, signal: request.signal })
+    if (request.current()) afterSales.value = result
   } catch {
     // 取不到就不画售后区；全局错误钩子已提示，订单本身照常可看
-  }
+  } finally { request.finish() }
 }
 
 const openAfterSale = computed(() => afterSales.value?.find((item) => isAfterSaleOpen(item.status)) ?? null)
@@ -315,13 +339,26 @@ const priceAlternatives = computed(() => order.value && isCashPayable(order.valu
 
 async function copyOrderNo() {
   if (!order.value) return
+  const request = writes.begin()
   try {
     await navigator.clipboard.writeText(order.value.orderNo)
+    if (!request.current()) return
     feedback.success(t('pages.orders.copied'))
   } catch {
-    feedback.error(t('pages.orders.copyFailed'))
-  }
+    if (request.current()) feedback.error(t('pages.orders.copyFailed'))
+  } finally { request.finish() }
 }
+
+watch(identity, () => {
+  order.value = null
+  events.value = []
+  evaluationsByLine.value = null
+  evaluatingLine.value = null
+  afterSales.value = null
+  requestingAfterSale.value = false
+  pending.value = busy.value = cancelling.value = syncing.value = loadFailed.value = false
+}, { flush: 'sync' })
+watch(identity, () => { if (isAuthenticated.value) void load() })
 
 onMounted(() => {
   void load()

@@ -137,6 +137,7 @@ export interface UserUpdatePayload {
 export interface ProfileServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
   /** 不传则匿名访问；公开 /api/users/{id} 也建议带上（后端用以填充 followed 字段） */
   token?: string
 }
@@ -157,7 +158,7 @@ export async function fetchUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token })),
+    () => fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token, signal: options.signal })),
     'api.user.fetchUserProfile'
   ).then(mapUserProfile)
 }

@@ -9,7 +9,8 @@
  * 下单带上确认过的每单合计，后端说价格变了就重新报价、请买家再确认。
  */
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { effectScope, ref, type EffectScope } from 'vue'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { resetNuxtImportMocks } from '#imports'
 import { useCheckout, type CheckoutSource } from '../../app/composables/commerce/useCheckout'
 import { ApiError } from '../../app/services/http'
@@ -80,6 +81,9 @@ function cartItem(overrides: Partial<CartItem> = {}): CartItem {
   }
 }
 
+const scopes: EffectScope[] = []
+afterEach(() => { for (const scope of scopes.splice(0)) scope.stop() })
+
 function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
   // 后端按行定价：替身照弹窗此刻的分组报价（不收运费、不减），用例需要运费满减时自己换
   let state: ReturnType<typeof useCheckout> | null = null
@@ -92,7 +96,9 @@ function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
     redirect: vi.fn(),
     ...overrides
   }
-  state = useCheckout(deps)
+  const scope = effectScope()
+  scopes.push(scope)
+  state = scope.run(() => useCheckout(deps))!
   return { checkout: state, deps }
 }
 
@@ -104,6 +110,57 @@ describe('useCheckout', () => {
     profileState.profile = ref({ balance: '100.00', points: 0 })
     profileState.refresh.mockReset().mockResolvedValue(null)
     for (const spy of Object.values(feedback)) spy.mockClear()
+  })
+
+  it('does not pay or navigate when the account changes while checkout is pending', async () => {
+    let release!: (value: Order[]) => void
+    const { checkout, deps } = setup({ checkout: vi.fn(() => new Promise<Order[]>(resolve => { release = resolve })) })
+    checkout.open(DIRECT)
+    await flushPromises()
+    const submitting = checkout.submit()
+    useAuthSession().invalidateSession()
+    expect(checkout.source.value).toBeNull()
+    expect(checkout.addresses.value).toEqual([])
+    release([order('9001')])
+    await submitting
+    expect(deps.pay).not.toHaveBeenCalled()
+    expect(deps.navigate).not.toHaveBeenCalled()
+    expect(deps.redirect).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+  })
+
+  it('stops between split payments if the session changes during the first payment', async () => {
+    let release!: (value: { order: Order; payUrl: null }) => void
+    const { checkout, deps } = setup({
+      checkout: vi.fn(async () => [order('9001'), order('9002')]),
+      pay: vi.fn(() => new Promise<{ order: Order; payUrl: null }>(resolve => { release = resolve }))
+    })
+    checkout.open(DIRECT)
+    await flushPromises()
+    const submitting = checkout.submit()
+    await flushPromises()
+    useAuthSession().invalidateSession()
+    release({ order: order('9001'), payUrl: null })
+    await submitting
+    expect(deps.pay).toHaveBeenCalledTimes(1)
+    expect(deps.navigate).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+  })
+
+  it('discards an address response from a closed checkout and keeps the reopened checkout', async () => {
+    let release!: (value: ShippingAddress[]) => void
+    let calls = 0
+    const { checkout } = setup({ loadAddresses: () => ++calls === 1
+      ? new Promise<ShippingAddress[]>(resolve => { release = resolve }) : Promise.resolve([address('new')]) })
+    checkout.open(DIRECT)
+    await flushPromises()
+    checkout.close()
+    checkout.open(DIRECT)
+    await flushPromises()
+    release([address('old')])
+    await flushPromises()
+    expect(checkout.addresses.value.map(item => item.id)).toEqual(['new'])
+    expect(checkout.selectedAddressId.value).toBe('new')
   })
 
   it('waits for the wallet before choosing a default payment method', async () => {
@@ -202,8 +259,8 @@ describe('useCheckout', () => {
       items: [{ skuId: 's1', quantity: 2 }], addressId: 'a2', idempotencyKey: expect.any(String),
       // 买家确认过的金额：后端下单时重新定价，对不上就拒单
       confirmedTotals: [{ merchantId: '41', totalAmount: '60.00', totalPoints: 0 }]
-    })
-    expect(deps.pay).toHaveBeenCalledWith('9001', 'BALANCE')
+    }, expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenCalledWith('9001', 'BALANCE', expect.any(AbortSignal))
     expect(feedback.success).toHaveBeenCalledWith('支付成功')
     expect(deps.navigate).toHaveBeenCalledWith('/account/orders/9001')
   })
@@ -239,10 +296,10 @@ describe('useCheckout', () => {
 
     await checkout.submit()
 
-    expect(deps.pay).toHaveBeenCalledWith('9001', 'CASH')
-    expect(deps.pay).toHaveBeenCalledWith('9003', 'CASH')
-    expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS')
-    expect(deps.checkout).toHaveBeenCalledWith(expect.objectContaining({ cartItemIds: ['11', '12', '13'], addressId: 'a2' }))
+    expect(deps.pay).toHaveBeenCalledWith('9001', 'CASH', expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenCalledWith('9003', 'CASH', expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS', expect.any(AbortSignal))
+    expect(deps.checkout).toHaveBeenCalledWith(expect.objectContaining({ cartItemIds: ['11', '12', '13'], addressId: 'a2' }), expect.any(AbortSignal))
     // 一个浏览器跳不了两个网关：去订单中心逐单付
     expect(deps.redirect).not.toHaveBeenCalled()
     expect(feedback.success).toHaveBeenCalledWith('下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付')
