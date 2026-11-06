@@ -76,6 +76,7 @@ async function onFile(event: Event) {
     if (!isThemeImageUrl(url)) throw new Error(t('theme.background.imageRejected'))
     updateHero({ image: url })
   } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') return
     uploadError.value = resolveErrorMessage(reason, t, 'theme.background.uploadFailed')
   }
 }

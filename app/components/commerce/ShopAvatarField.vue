@@ -57,6 +57,7 @@ async function onCropped(blob: Blob) {
   try {
     emit('update:modelValue', await upload(new File([blob], 'shop-avatar.jpg', { type: blob.type })))
   } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') return
     // 错误就地显示在头像旁边；标 silent 让全局钩子别再弹一次同样的 toast
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     error.value = resolveErrorMessage(reason, t, 'merchant.settings.avatar.uploadFailed')

@@ -6,10 +6,12 @@
  * `/api/content/media-assets/{id}/content`，每次由内容端点鉴权交付，没有能拿去别处直接打开的直链。
  * 默认公开展示（存好即是公开素材）；只给自己看的图（主题背景）传 `visibility: 'private'`。
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useUploadPolicy } from '../system/useUploadPolicy'
+import { useRequestScope } from './useRequestScope'
+import type { UploadTask } from '../../runtime/media-upload.client'
 import { mediaAssetContentUrl } from '../../utils/media-asset-url'
 
 export interface UploadOptions {
@@ -20,16 +22,24 @@ export interface UploadOptions {
 }
 
 export function useFileUpload() {
-  const { isAuthenticated } = useAuthSession()
+  const { isAuthenticated, sessionKey } = useAuthSession()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const policy = useUploadPolicy()
 
-  const uploading = ref(false)
+  const identity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value]))
+  const requests = useRequestScope(identity)
+  const activeCount = ref(0)
+  const uploading = computed(() => activeCount.value > 0)
   const error = ref<unknown>(null)
   const lastUrl = ref<string | null>(null)
   /** 选文件框的 accept，随站点设置更新 */
   const accept = computed(() => policy.accept('siteImage'))
+  watch(identity, () => {
+    activeCount.value = 0
+    error.value = null
+    lastUrl.value = null
+  }, { flush: 'sync' })
 
   async function upload(file: File, opts: UploadOptions = {}): Promise<string> {
     if (!isAuthenticated.value) throw new Error('未登录')
@@ -42,12 +52,18 @@ export function useFileUpload() {
         throw e
       }
     }
-    uploading.value = true
+    const operation = requests.begin()
+    if (!operation.current()) { operation.finish(); throw new DOMException('Upload canceled', 'AbortError') }
+    let task: UploadTask | undefined
+    const dispose = () => { task?.dispose() }
+    operation.signal.addEventListener('abort', dispose, { once: true })
+    activeCount.value++
     error.value = null
     try {
       // 上传管线只在浏览器里用得到，不进服务端渲染的包
       const { UploadTask } = await import('../../runtime/media-upload.client')
-      const task = new UploadTask(file, {
+      if (!operation.current()) throw new DOMException('Upload canceled', 'AbortError')
+      task = new UploadTask(file, {
         mediaKind: 'IMAGE',
         purpose: opts.visibility === 'private' ? 'PRIVATE_IMAGE' : 'PUBLIC_IMAGE',
         apiBase,
@@ -55,16 +71,20 @@ export function useFileUpload() {
         storage: null
       })
       await task.start()
+      if (!operation.current()) throw new DOMException('Upload canceled', 'AbortError')
       const assetId = task.completion?.assetId
       if (task.status !== 'completed' || !assetId) throw task.error ?? new Error('图片上传失败')
       const url = mediaAssetContentUrl(assetId)
       lastUrl.value = url
       return url
     } catch (err) {
+      if (!operation.current()) throw new DOMException('Upload canceled', 'AbortError')
       error.value = err
       throw err
     } finally {
-      uploading.value = false
+      if (operation.current()) activeCount.value--
+      operation.signal.removeEventListener('abort', dispose)
+      operation.finish()
     }
   }
 

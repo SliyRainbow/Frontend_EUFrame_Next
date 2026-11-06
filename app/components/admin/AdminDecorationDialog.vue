@@ -87,6 +87,7 @@ async function onImagePicked(event: Event) {
   try {
     look('imageUrl', await uploader.upload(file))
   } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') return
     // 就地显示在图片旁边；标 silent 让全局钩子别再弹一次
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     uploadError.value = resolveErrorMessage(reason, t, 'admin.decorations.form.uploadFailed')

@@ -205,6 +205,7 @@ async function pickImages(event: Event) {
     try {
       attachments.value = [...attachments.value, await upload(file)]
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       // 接口错误全局钩子已提示；格式、大小这类本地预检不经过钩子，要自己说
       if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : String(error))
     }

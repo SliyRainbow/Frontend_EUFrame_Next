@@ -97,6 +97,7 @@ async function onFile(event: Event) {
     const image = background.value.image
     background.value = { ...background.value, style: 'IMAGE', image: { url, fit: image?.fit ?? 'COVER', position: image?.position ?? 'CENTER' } }
   } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') return
     uploadError.value = resolveErrorMessage(reason, t, 'theme.background.uploadFailed')
   }
 }

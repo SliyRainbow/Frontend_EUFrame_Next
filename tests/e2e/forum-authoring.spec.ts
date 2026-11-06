@@ -23,6 +23,21 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   const title = `论坛创作验收 ${info.project.name}`
   await page.getByTestId('editor-title').fill(title)
   await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('初始草稿正文。')
+  const cover = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 64
+    const draw = canvas.getContext('2d')!
+    draw.fillStyle = '#4568ab'
+    draw.fillRect(0, 0, 64, 64)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByTestId('editor-cover-upload').click()
+  await (await choosing).setFiles({ name: 'forum-cover.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64') })
+  const coverImage = page.locator('.forum-field-cover img')
+  await expect(coverImage).toHaveAttribute('src', /\/api\/content\/media-assets\/\d+\/content$/)
+  const coverUrl = await coverImage.getAttribute('src')
   const creating = page.waitForResponse(reply => reply.url().endsWith('/api/forum/topics') && reply.request().method() === 'POST')
   await page.getByTestId('editor-save-draft').click()
   const created = await creating
@@ -35,6 +50,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await draft.getByTestId('creator-topic-edit').click()
   await expect(page.getByTestId('editor-title')).toHaveValue(title)
   await expect(page.getByTestId('editor-content')).toContainText('初始草稿正文。')
+  await expect(coverImage).toHaveAttribute('src', coverUrl!)
   const publishedTitle = `${title} 已修改`
   await page.getByTestId('editor-title').fill(publishedTitle)
   await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('编辑后发布的正文。')

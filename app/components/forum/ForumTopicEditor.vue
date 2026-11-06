@@ -13,8 +13,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
 import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useRequestScope } from '../../composables/ui/useRequestScope'
 import {
   createForumTopic,
   fetchForumTopic,
@@ -41,11 +43,15 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const feedback = useFeedback()
 const { boards, load: loadBoards } = useForumBoards()
+const { sessionKey, isAuthenticated } = useAuthSession()
+const identity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value, props.topicId]))
+const requests = useRequestScope(identity)
 
 const editing = computed(() => !!props.topicId)
 /** 编辑目标的当前状态；null 表示还没加载完 */
 const loadedStatus = ref<ForumTopicStatus | null>(null)
 const loadingTopic = ref(false)
+const topicLoadFailed = ref(false)
 const isDraftTarget = computed(() => loadedStatus.value === 'DRAFT')
 /** 已发布/待审/被驳回：版块、类型与投票锁定，只能改正文域字段 */
 const structureLocked = computed(() => editing.value && loadedStatus.value !== null && !isDraftTarget.value)
@@ -67,8 +73,11 @@ const pollKind = ref<ForumPollKind>('SINGLE')
 const pollDuration = ref(0)
 const pollOptions = ref<string[]>(['', ''])
 const submitting = ref(false)
+const savingDraft = ref(false)
 const formError = ref<string | null>(null)
 const coverFileInput = ref<HTMLInputElement | null>(null)
+const canWrite = computed(() => isAuthenticated.value && !loadingTopic.value
+  && (!editing.value || loadedStatus.value !== null) && !submitting.value && !savingDraft.value && !coverUploading.value)
 
 const hasContent = computed(() => content.value.replace(/<[^>]*>/g, '').trim().length > 0)
 const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
@@ -98,12 +107,40 @@ watch(pollKind, (kind) => {
   }
 })
 
-onMounted(async () => {
-  await loadBoards()
-  if (props.topicId) {
-    loadingTopic.value = true
-    try {
-      const detail = await fetchForumTopic(props.topicId, { apiBase })
+function resetForm() {
+  loadedStatus.value = null
+  loadingTopic.value = false
+  topicLoadFailed.value = false
+  board.value = ''
+  type.value = 'DISCUSSION'
+  title.value = ''
+  coverImage.value = ''
+  content.value = ''
+  viewAccess.value = 'PUBLIC'
+  topicName.value = ''
+  tagInput.value = ''
+  tags.value = []
+  pollEnabled.value = false
+  pollKind.value = 'SINGLE'
+  pollDuration.value = 0
+  pollOptions.value = ['', '']
+  submitting.value = false
+  savingDraft.value = false
+  formError.value = null
+}
+
+async function loadTopic() {
+  const request = requests.begin(true)
+  const target = props.topicId
+  resetForm()
+  if (!isAuthenticated.value) { request.finish(); return }
+  loadingTopic.value = true
+  try {
+    await loadBoards()
+    if (!request.current()) return
+    if (target) {
+      const detail = await fetchForumTopic(target, { apiBase, signal: request.signal })
+      if (!request.current()) return
       loadedStatus.value = detail.status
       board.value = detail.boardSlug
       type.value = detail.type
@@ -119,15 +156,22 @@ onMounted(async () => {
         pollKind.value = detail.poll.kind
         pollOptions.value = detail.poll.options.map(option => option.label)
       }
-    } catch (err) {
-      if (err instanceof ApiError) err.silent = true
-      formError.value = resolveErrorMessage(err, t, 'forum.editor.loadFailed')
-    } finally {
-      loadingTopic.value = false
     }
+    if (!board.value) board.value = boards.value[0]?.slug ?? ''
+  } catch (err) {
+    if (err instanceof ApiError) err.silent = true
+    if (request.current()) {
+      topicLoadFailed.value = true
+      formError.value = resolveErrorMessage(err, t, 'forum.editor.loadFailed')
+    }
+  } finally {
+    if (request.current()) loadingTopic.value = false
+    request.finish()
   }
-  if (!board.value) board.value = boards.value[0]?.slug ?? ''
-})
+}
+
+watch(identity, () => { void loadTopic() }, { flush: 'sync' })
+onMounted(() => { void loadTopic() })
 
 function addTag() {
   const name = tagInput.value.trim()
@@ -147,14 +191,17 @@ function removeTag(name: string) {
 
 async function onCoverPicked(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file || coverUploading.value) return
+  if (!file || !canWrite.value) return
+  const request = requests.begin()
   try {
-    coverImage.value = await uploadCover(file)
+    const url = await uploadCover(file)
+    if (request.current()) coverImage.value = url
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    feedback.error({ title: resolveErrorMessage(err, t, 'forum.loadFailed') })
+    if (request.current()) feedback.error({ title: resolveErrorMessage(err, t, 'forum.loadFailed') })
   } finally {
-    if (coverFileInput.value) coverFileInput.value.value = ''
+    if (request.current() && coverFileInput.value) coverFileInput.value.value = ''
+    request.finish()
   }
 }
 
@@ -194,11 +241,15 @@ function buildUpdatePayload(): UpdateForumTopicPayload {
 
 /** 主按钮：新建=发布；草稿编辑=保存并发布；其余编辑=保存修改。 */
 async function submit() {
-  if (submitting.value || !validateForm()) return
+  if (!canWrite.value || !validateForm()) return
+  const request = requests.begin()
+  const target = props.topicId
+  const status = loadedStatus.value
+  const options = { apiBase, signal: request.signal }
   submitting.value = true
   formError.value = null
   try {
-    if (!editing.value) {
+    if (!target) {
       const created = await createForumTopic({
         board: board.value,
         title: title.value.trim(),
@@ -209,17 +260,20 @@ async function submit() {
         tags: tags.value,
         viewAccess: viewAccess.value,
         poll: buildPollSpec()
-      }, { apiBase })
+      }, options)
+      if (!request.current()) return
       feedback.success({
         title: created.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
-      await navigateTo(`/community/topic/${created.id}`)
+      await navigateTo(created.status === 'PUBLISHED' ? `/community/topic/${created.id}` : '/creator/topics')
       return
     }
 
-    await updateForumTopic(props.topicId!, buildUpdatePayload(), { apiBase })
-    if (isDraftTarget.value) {
-      const published = await publishForumTopic(props.topicId!, { apiBase })
+    await updateForumTopic(target, buildUpdatePayload(), options)
+    if (!request.current()) return
+    if (status === 'DRAFT') {
+      const published = await publishForumTopic(target, options)
+      if (!request.current()) return
       feedback.success({
         title: published.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
@@ -227,24 +281,26 @@ async function submit() {
       return
     }
     feedback.success({ title: t('forum.editor.updateSuccess') })
-    await navigateTo(loadedStatus.value === 'PUBLISHED' ? `/community/topic/${props.topicId}` : '/creator/topics')
+    await navigateTo(status === 'PUBLISHED' ? `/community/topic/${target}` : '/creator/topics')
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
+    if (request.current()) formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
   } finally {
-    submitting.value = false
+    if (request.current()) submitting.value = false
+    request.finish()
   }
 }
 
-const savingDraft = ref(false)
-
 /** 存草稿：新建 → draft=true 落库进"我的帖子"；草稿编辑 → 保存后保持草稿。 */
 async function saveDraft() {
-  if (savingDraft.value || submitting.value || !validateForm()) return
+  if (!canWrite.value || structureLocked.value || !validateForm()) return
+  const request = requests.begin()
+  const target = props.topicId
+  const options = { apiBase, signal: request.signal }
   savingDraft.value = true
   formError.value = null
   try {
-    if (!editing.value) {
+    if (!target) {
       await createForumTopic({
         board: board.value,
         title: title.value.trim(),
@@ -256,17 +312,19 @@ async function saveDraft() {
         viewAccess: viewAccess.value,
         poll: buildPollSpec(),
         draft: true
-      }, { apiBase })
+      }, options)
     } else {
-      await updateForumTopic(props.topicId!, buildUpdatePayload(), { apiBase })
+      await updateForumTopic(target, buildUpdatePayload(), options)
     }
+    if (!request.current()) return
     feedback.success({ title: t('forum.editor.draftSaved') })
     await navigateTo('/creator/topics')
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
-    formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
+    if (request.current()) formError.value = resolveErrorMessage(err, t, 'forum.loadFailed')
   } finally {
-    savingDraft.value = false
+    if (request.current()) savingDraft.value = false
+    request.finish()
   }
 }
 
@@ -567,6 +625,9 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
         <p v-if="formError" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
           <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
           {{ formError }}
+          <button v-if="topicLoadFailed" data-testid="editor-retry" type="button" class="shrink-0 underline" @click="loadTopic">
+            {{ t('forum.retry') }}
+          </button>
         </p>
       </section>
     </main>
@@ -581,7 +642,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             data-testid="editor-save-draft"
             type="button"
             class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] disabled:opacity-50"
-            :disabled="savingDraft || submitting || loadingTopic"
+            :disabled="!canWrite"
             @click="saveDraft"
           >
             <UIcon :name="savingDraft ? 'i-lucide-loader-circle' : 'i-lucide-save'" class="size-4" :class="savingDraft ? 'animate-spin motion-reduce:animate-none' : ''" />
@@ -591,7 +652,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             data-testid="editor-submit"
             type="button"
             class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-50"
-            :disabled="submitting || savingDraft || loadingTopic"
+            :disabled="!canWrite"
             @click="submit"
           >
             <UIcon :name="submitting ? 'i-lucide-loader-circle' : 'i-lucide-send'" class="size-4" :class="submitting ? 'animate-spin motion-reduce:animate-none' : ''" />

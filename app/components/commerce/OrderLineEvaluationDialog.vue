@@ -84,6 +84,7 @@ async function pickImages(event: Event) {
       const url = await upload(file)
       if (imageUrls.value.length < EVALUATION_MAX_IMAGES) imageUrls.value = [...imageUrls.value, url]
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
       if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
     }
