@@ -220,8 +220,8 @@ async function signOut() {
       class="user-menu-trigger w-full"
       :data-collapsed="String(collapsed)"
       :class="[
-        'flex h-12 items-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors duration-300 ease-out hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
-        collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+        'flex h-12 items-center justify-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
+        collapsed ? 'gap-0 px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
       :aria-expanded="open"
@@ -245,20 +245,20 @@ async function signOut() {
           class="size-4"
         />
       </span>
-      <Transition name="user-detail">
-        <span v-if="!collapsed" class="min-w-0 flex-1">
-          <span class="block truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
-          <span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
-        </span>
-      </Transition>
-      <Transition name="user-detail">
-        <UIcon
-          v-if="!collapsed"
-          name="i-lucide-chevron-down"
-          class="size-4 text-slate-400 transition-transform motion-reduce:transition-none"
-          :class="open ? 'rotate-180' : ''"
-        />
-      </Transition>
+      <span
+        :aria-hidden="collapsed ? 'true' : undefined"
+        class="user-menu__detail min-w-0 flex-1"
+        :class="{ 'user-menu__detail--rail': collapsed }"
+      >
+        <span class="block truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ isAuthenticated ? currentUser?.nickname : t('userMenu.signInRegister') }}</span>
+        <span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ isAuthenticated ? `ID: ${currentUser?.id}` : t('userMenu.signedOutSubtitle') }}</span>
+      </span>
+      <UIcon
+        :aria-hidden="collapsed ? 'true' : undefined"
+        name="i-lucide-chevron-down"
+        class="user-menu__chevron size-4 shrink-0 text-slate-400"
+        :class="[open ? 'rotate-180' : '', collapsed ? 'user-menu__chevron--rail' : '']"
+      />
     </button>
   </div>
 </template>
@@ -268,15 +268,42 @@ async function signOut() {
   box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
 }
 
-.user-detail-enter-active,
-.user-detail-leave-active {
-  transition: opacity 160ms ease, transform 160ms ease;
+/*
+ * 收展动画（与 AppSidebar 同一套节奏）：侧栏宽度由 AppShell 的 --sidebar-width 过渡，
+ * 这里让触发按钮的内边距、间距一起走，文字与箭头把宽度收到 0 而不是直接 v-if 消失，
+ * 头像才会连续地滑到轨道中央，而不是先跳一下再居中。
+ */
+.user-menu-trigger {
+  transition:
+    padding 300ms var(--md-motion-emphasized),
+    gap 300ms var(--md-motion-emphasized),
+    background-color 300ms ease-out,
+    color 300ms ease-out;
 }
 
-.user-detail-enter-from,
-.user-detail-leave-to {
+.user-menu__detail {
+  max-width: 100%;
+  transition:
+    max-width 300ms var(--md-motion-emphasized),
+    opacity 200ms linear;
+}
+
+.user-menu__detail--rail {
+  max-width: 0;
   opacity: 0;
-  transform: translateX(-0.25rem);
+}
+
+.user-menu__chevron {
+  transition:
+    width 300ms var(--md-motion-emphasized),
+    opacity 200ms linear,
+    transform 300ms var(--md-motion-emphasized);
+  overflow: hidden;
+}
+
+.user-menu__chevron--rail {
+  width: 0;
+  opacity: 0;
 }
 
 /* 弹窗：从下方向上划入（translateY 正值 → 0）+ 淡入，关闭时反向 */
@@ -292,10 +319,11 @@ async function signOut() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .user-detail-enter-active,
-  .user-detail-leave-active,
   .user-panel-enter-active,
-  .user-panel-leave-active {
+  .user-panel-leave-active,
+  .user-menu-trigger,
+  .user-menu__detail,
+  .user-menu__chevron {
     transition: none;
   }
 }

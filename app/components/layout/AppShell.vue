@@ -192,11 +192,13 @@ function closeMobileSidebar() {
 <style scoped>
 /*
  * --sidebar-width 已在上方 script 里用 CSS.registerProperty 注册为 <length>，
- * 因此这里可以对它做平滑过渡（340ms + power3.out，与旧 GSAP 动画节奏一致）。
- * grid-template-columns 本身含 minmax()，无法直接 transition。
+ * 因此这里可以对它做平滑过渡。grid-template-columns 本身含 minmax()，无法直接 transition。
+ *
+ * 时长与曲线跟侧栏内部的收展动画（AppSidebar 的 .sidebar-brand / .sidebar-row 等）
+ * 对齐成同一个 300ms + MD3 emphasized，宽度和里面的内容才会一起停。
  */
 .app-shell {
-  transition: --sidebar-width 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: --sidebar-width 300ms var(--md-motion-emphasized);
 }
 
 @media (prefers-reduced-motion: reduce) {

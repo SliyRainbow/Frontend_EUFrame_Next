@@ -99,10 +99,13 @@ describe('AppSidebar', () => {
 
     expect(wrapper.get('[data-testid="app-sidebar"]').attributes('data-collapsed')).toBe('true')
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-50', 'overflow-hidden', 'lg:overflow-visible']))
-    expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-1', 'px-2']))
-    expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('style')).toContain('display: none')
+    // 折叠态靠内边距把按钮推到轨道中线（内边距能跟着宽度过渡，换 justify 会瞬移）
+    expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toContain('sidebar-brand--rail')
+    // logo 不再 v-show，而是把宽度收到 0：这样收/展时按钮是平移过去而不是跳过去
+    expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('data-rail')).toBe('true')
+    expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('aria-hidden')).toBe('true')
     expect(wrapper.get('[data-testid="sidebar-toggle"]').element.tagName).toBe('MD-FILLED-ICON-BUTTON')
-    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['sidebar-toggle', 'ml-0']))
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['sidebar-toggle', 'ml-auto']))
     // 折叠态：按钮说的是「展开」，箭头通过 180° 旋转指向右侧
     expect(wrapper.get('[data-testid="sidebar-toggle"]').attributes('aria-label')).toBe('展开侧边栏')
     expect(wrapper.get('[data-testid="sidebar-toggle"]').attributes('title')).toBe('展开侧边栏')
@@ -110,6 +113,9 @@ describe('AppSidebar', () => {
     expect(wrapper.find('[data-testid="sidebar-brand-name"]').exists()).toBe(false)
     expect(wrapper.get('[data-nav-key="home"]').attributes('aria-label')).toBe('首页')
     expect(wrapper.get('[data-nav-key="home"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'px-0']))
+    // 文字留在 DOM 里收宽度（不是 v-if 拔掉），因此读屏要跳过它
+    expect(wrapper.get('[data-nav-key="home"] .sidebar-label').classes()).toContain('sidebar-label--rail')
+    expect(wrapper.get('[data-nav-key="home"] .sidebar-label').attributes('aria-hidden')).toBe('true')
     expect(wrapper.get('[data-testid="user-menu-trigger"]').attributes('data-collapsed')).toBe('true')
   })
 
@@ -587,7 +593,9 @@ describe('UserMenu', () => {
       expect(wrapper.get('[data-nav-key="video"]').element.tagName).toBe('A')
       expect(wrapper.get('[data-nav-key="video"]').attributes('href')).toBe('/video')
       expect(wrapper.find('[data-nav-toggle="video"]').exists()).toBe(false)
-      expect(wrapper.find('[data-nav-submenu="video"]').exists()).toBe(false)
+      // 子菜单留在 DOM 里但收起（display:none）：直接 v-if 拔掉会让下面整列瞬间上移，
+      // 收展动画里那一跳就是这么来的
+      expect(wrapper.get('[data-nav-submenu="video"]').attributes('style')).toContain('display: none')
     })
   })
 })

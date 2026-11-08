@@ -177,15 +177,16 @@ function changeTheme(value: ThemeMode) {
     <div
       data-testid="sidebar-brand"
       :class="[
-        'flex h-16 items-center border-b border-slate-100 dark:border-slate-800',
-        collapsed ? 'justify-center gap-1 px-2' : 'gap-3 px-4'
+        'sidebar-brand flex h-16 items-center overflow-hidden border-b border-slate-100 dark:border-slate-800',
+        collapsed ? 'sidebar-brand--rail' : 'gap-3 px-4'
       ]"
     >
+      <!-- 不 v-show：收展时让 logo 的宽度和透明度一起走完动画，按钮才会平移到中间，而不是瞬间换位 -->
       <div
-        v-show="!collapsed"
         data-testid="sidebar-logo"
-        style="width: 8rem"
-        class="flex size-9 shrink-0 items-center overflow-hidden"
+        :data-rail="String(collapsed)"
+        :aria-hidden="collapsed ? 'true' : undefined"
+        class="sidebar-brand__logo flex size-9 shrink-0 items-center overflow-hidden"
       >
         <img
           :src="brandLogo"
@@ -202,8 +203,7 @@ function changeTheme(value: ThemeMode) {
       <md-filled-icon-button
         data-testid="sidebar-toggle"
         type="button"
-        class="sidebar-toggle"
-        :class="collapsed ? 'ml-0' : 'ml-auto'"
+        class="sidebar-toggle ml-auto"
         :title="toggleLabel"
         :aria-label="toggleLabel"
         @click="emit('toggleCollapse')"
@@ -216,33 +216,40 @@ function changeTheme(value: ThemeMode) {
       </md-filled-icon-button>
     </div>
 
-    <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
+    <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
       <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
-        <Transition name="sidebar-detail">
-          <div v-if="!collapsed" class="px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
-            {{ t(group.labelKey) }}
-          </div>
-        </Transition>
+        <!-- 分组标题跟着收成 0 高度，而不是直接 v-if 拔掉：拔掉会让下面整列导航瞬间上移 -->
+        <div
+          :aria-hidden="collapsed ? 'true' : undefined"
+          class="sidebar-group-title px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400"
+          :class="{ 'sidebar-group-title--rail': collapsed }"
+        >
+          {{ t(group.labelKey) }}
+        </div>
         <template v-for="item in group.items" :key="item.key">
           <!--
-            有二级菜单且侧栏展开：一行拆成两个点击区。
+            有二级菜单：一行拆成两个点击区。
 
             标签区是直达链接，点击进入分区首页（等价于子菜单里的「全部分类」），
             省掉「先展开再点全部」这一步；右侧箭头是独立按钮，只负责收展。
-            整行做成一个按钮会让父项失去直达能力，而折叠态（下面的 v-else 分支）
-            却仍是链接——同一入口在两种状态下语义不一致。
+            整行做成一个按钮会让父项失去直达能力。
+
+            折叠态不再换一套 DOM（原来父项会整体换成图标链接，收展时等于闪一下），
+            而是复用同一行：文字与箭头收起，只留居中图标。
 
             进入分区后由 route.path 的 watch 自动展开子菜单，因此链接本身不需要
             再手动开合。
           -->
-          <div v-if="hasChildren(item) && !collapsed" class="mb-1.5">
+          <div v-if="hasChildren(item)" class="mb-1.5">
             <div class="flex items-center gap-1">
               <NuxtLink
                 :to="item.to"
                 :data-nav-key="item.key"
+                :aria-label="itemLabel(item)"
                 :data-active="isParentActive(item) ? 'true' : 'false'"
                 :class="[
-                  'flex h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                  'sidebar-row relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
+                  collapsed ? 'gap-0 px-0' : 'gap-3 px-3',
                   isParentActive(item)
                     ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
                     : 'text-slate-600 dark:text-slate-300'
@@ -255,33 +262,43 @@ function changeTheme(value: ThemeMode) {
                   :name="sidebarIcon(item, isParentActive(item))"
                   class="size-5 shrink-0"
                 />
-                <span class="min-w-0 flex-1 truncate">{{ itemLabel(item) }}</span>
+                <span
+                  :aria-hidden="collapsed ? 'true' : undefined"
+                  class="sidebar-label min-w-0 flex-1 truncate"
+                  :class="{ 'sidebar-label--rail': collapsed }"
+                >{{ itemLabel(item) }}</span>
                 <span
                   v-if="badgeCount(item) > 0"
                   :data-nav-badge="item.key"
-                  class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white"
+                  :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
+                  :class="collapsed
+                    ? 'absolute right-2.5 top-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900'
+                    : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white'"
                 >
-                  {{ badgeLabel(badgeCount(item)) }}
+                  {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
                 </span>
               </NuxtLink>
-              <button
-                type="button"
-                :data-nav-toggle="item.key"
-                :aria-expanded="openKeys.has(item.key)"
-                :aria-controls="submenuId(item)"
-                :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
-                class="grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                @click="toggleItem(item)"
-              >
-                <UIcon
-                  name="i-lucide-chevron-down"
-                  :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
-                />
-              </button>
+              <Transition name="sidebar-detail">
+                <button
+                  v-if="!collapsed"
+                  type="button"
+                  :data-nav-toggle="item.key"
+                  :aria-expanded="openKeys.has(item.key)"
+                  :aria-controls="submenuId(item)"
+                  :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
+                  class="grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  @click="toggleItem(item)"
+                >
+                  <UIcon
+                    name="i-lucide-chevron-down"
+                    :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
+                  />
+                </button>
+              </Transition>
             </div>
             <Transition name="sidebar-submenu">
               <div
-                v-show="openKeys.has(item.key)"
+                v-show="openKeys.has(item.key) && !collapsed"
                 :id="submenuId(item)"
                 :data-nav-submenu="item.key"
                 class="mt-1 ml-5 space-y-1 pl-2"
@@ -305,15 +322,15 @@ function changeTheme(value: ThemeMode) {
             </Transition>
           </div>
 
-          <!-- 叶子项，或折叠态（父项退化为图标直达链接） -->
+          <!-- 叶子项 -->
           <NuxtLink
             v-else
             :to="item.to"
             :data-nav-key="item.key"
             :aria-label="itemLabel(item)"
             :class="[
-              'relative mb-1.5 flex h-11 items-center rounded-xl text-[0.9375rem] text-slate-600 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
-              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              'sidebar-row relative mb-1.5 flex h-11 items-center justify-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
+              collapsed ? 'gap-0 px-0' : 'gap-3 px-3'
             ]"
             active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
             @click="emit('navigate')"
@@ -324,9 +341,11 @@ function changeTheme(value: ThemeMode) {
               :name="sidebarIcon(item, isParentActive(item))"
               class="size-5 shrink-0"
             />
-            <Transition name="sidebar-detail">
-              <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ itemLabel(item) }}</span>
-            </Transition>
+            <span
+              :aria-hidden="collapsed ? 'true' : undefined"
+              class="sidebar-label min-w-0 flex-1 truncate"
+              :class="{ 'sidebar-label--rail': collapsed }"
+            >{{ itemLabel(item) }}</span>
             <!-- 折叠态只剩图标，放不下数字，退化成一个红点表示"这里有待办" -->
             <span
               v-if="badgeCount(item) > 0"
@@ -380,6 +399,91 @@ function changeTheme(value: ThemeMode) {
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-toggle__icon {
+    transition: none;
+  }
+}
+
+/*
+ * 收展动画。
+ *
+ * 宽度由 AppShell 的 --sidebar-width 过渡驱动（340ms），这里负责让「里面的东西」
+ * 用同一段时间跟着走，而不是在 t=0 瞬间换布局：
+ *   - 品牌 logo 宽度 8rem → 0 且淡出，收展按钮因此平移到中/右侧，而不是跳过去；
+ *   - 导航文字宽度收到 0（不是 v-if 拔掉），行内剩余空间随之变大，图标靠
+ *     justify-center 连续地移到轨道中央；
+ *   - 行的 padding / gap、分组标题的高度也一起过渡，避免整列跳一下。
+ */
+.sidebar-brand {
+  transition:
+    padding 300ms var(--md-motion-emphasized),
+    gap 300ms var(--md-motion-emphasized);
+}
+
+.sidebar-brand__logo {
+  width: 8rem;
+  transition:
+    width 300ms var(--md-motion-emphasized),
+    opacity 200ms linear;
+}
+
+.sidebar-brand__logo[data-rail='true'] {
+  width: 0;
+  opacity: 0;
+}
+
+/*
+ * 折叠态的右侧内边距 = (轨道宽 - 按钮宽) / 2：按钮靠 ml-auto 贴着右边，
+ * 于是它正好落在 5.25rem 轨道的水平中线上。用内边距而不是 justify-center 换对齐，
+ * 是因为内边距会跟着宽度一起过渡；换 justify 会在动画第一帧把按钮甩到中间去。
+ */
+.sidebar-brand--rail {
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+  padding-right: calc((5.25rem - 2.5rem) / 2);
+}
+
+.sidebar-row {
+  transition:
+    padding 300ms var(--md-motion-emphasized),
+    gap 300ms var(--md-motion-emphasized),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.sidebar-label {
+  max-width: 100%;
+  transition:
+    max-width 300ms var(--md-motion-emphasized),
+    opacity 200ms linear;
+}
+
+.sidebar-label--rail {
+  max-width: 0;
+  opacity: 0;
+}
+
+.sidebar-group-title {
+  max-height: 3rem;
+  overflow: hidden;
+  transition:
+    max-height 300ms var(--md-motion-emphasized),
+    opacity 160ms linear,
+    padding 300ms var(--md-motion-emphasized);
+}
+
+.sidebar-group-title--rail {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-brand,
+  .sidebar-brand__logo,
+  .sidebar-row,
+  .sidebar-label,
+  .sidebar-group-title {
     transition: none;
   }
 }
