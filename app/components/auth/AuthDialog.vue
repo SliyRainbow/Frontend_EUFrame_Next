@@ -11,7 +11,7 @@ import { safeInternalRoute } from '../../composables/ui/useSafeUrl'
 const { t } = useI18n()
 const route = useRoute()
 const { authDialog, closeAuthDialog, switchAuthMode } = useAuthDialog()
-const { isAuthenticated } = useAuthSession()
+const { currentUser } = useAuthSession()
 
 const mode = computed(() => authDialog.value.mode)
 const modeKey = computed(() => mode.value === 'forgot-password' ? 'forgotPassword' : mode.value)
@@ -25,9 +25,9 @@ function finishAuth() {
   if (target !== route.fullPath) void navigateTo(target, { replace: true })
 }
 
-// Session restoration in another tab also completes an open authentication dialog.
-watch(isAuthenticated, (authenticated) => {
-  if (authenticated) finishAuth()
+// The login response has no role; wait for /users/me before running route guards.
+watch(() => currentUser.value?.role, (role) => {
+  if (role) finishAuth()
 })
 watch(() => route.fullPath, closeAuthDialog)
 </script>

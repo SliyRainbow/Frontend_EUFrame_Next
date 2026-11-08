@@ -3,9 +3,10 @@
  */
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import AuthDialog from '../../../app/components/auth/AuthDialog.vue'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
+import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const global = {
   stubs: {
@@ -18,6 +19,7 @@ describe('AuthDialog', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     useAuthDialog().closeAuthDialog()
+    useAuthSession().invalidateSession()
   })
 
   it('stays out of the DOM until an entry opens it', () => {
@@ -52,5 +54,31 @@ describe('AuthDialog', () => {
 
     await wrapper.get('.modal-dialog__close').trigger('click')
     expect(dialog.authDialog.value.open).toBe(false)
+  })
+
+  it('waits for the role projection before resuming a protected destination', async () => {
+    setMockRoute({ path: '/video/678', query: {} })
+    mount(AuthDialog, { global })
+    const dialog = useAuthDialog()
+    const session = useAuthSession()
+    dialog.openAuthDialog('login', { redirect: '/admin' })
+    session.currentUser.value = { id: '42', username: 'editor', nickname: 'Editor', email: '', avatarUrl: '', avatarGradient: '', role: '' }
+    await nextTick()
+    expect(dialog.authDialog.value.open).toBe(true)
+    expect(navigateTo).not.toHaveBeenCalled()
+    session.currentUser.value = { ...session.currentUser.value, role: 'EDITOR' }
+    await nextTick()
+    expect(dialog.authDialog.value.open).toBe(false)
+    expect(navigateTo).toHaveBeenCalledWith('/admin', { replace: true })
+  })
+
+  it('clears a pending destination when the reader leaves the page', async () => {
+    setMockRoute({ path: '/video/678', query: {} })
+    mount(AuthDialog, { global })
+    const dialog = useAuthDialog()
+    dialog.openAuthDialog()
+    setMockRoute({ path: '/music/1' })
+    await nextTick()
+    expect(dialog.authDialog.value).toEqual({ open: false, mode: 'login', redirect: '' })
   })
 })
