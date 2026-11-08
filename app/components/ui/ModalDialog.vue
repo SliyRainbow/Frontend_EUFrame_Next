@@ -1,17 +1,8 @@
 <script setup lang="ts">
-/**
- * 站内通用弹层：管理后台、商户后台与商城（确认订单等）共用。
- *
- * 不用 md-dialog：它内部的原生 <dialog> 在本站的 AppShell（h-screen overflow-hidden +
- * 内层 overflow-auto）里定位不可靠，会贴到视口左上角并把顶部内容切掉。
- * 这里自绘遮罩与卡片，只保证几件事——固定定位铺满视口、居中、内容过高时卡片内部滚动、
- * 开合有过渡、打开时焦点进卡片（Esc 立刻能关）、关上后焦点回到打开它的那个控件；
- * 卡片里的控件仍然全部使用 Material Web 组件。
- */
+/** Shared modal with viewport bounds, keyboard containment, and focus restoration. */
 import { nextTick, ref, watch } from 'vue'
 
-// 根节点是 Teleport，透传属性无处可落（Vue 会直接丢掉并告警），
-// 所以显式关掉继承、手动绑到卡片元素上——调用方给的 data-testid 才能真正出现在 DOM 里。
+// Forward attributes to the dialog card rather than the Teleport root.
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
@@ -20,14 +11,11 @@ const props = withDefaults(defineProps<{
   icon?: string
   /** 卡片最大宽度，默认 28rem；表单较宽时可调。 */
   maxWidth?: string
-  /** 右上角关闭按钮：没有底部操作区、只能靠遮罩或 Esc 关掉的弹层需要显式入口。 */
+  /** Whether to show a close button in the upper-right corner. */
   closable?: boolean
   /** 关闭按钮的无障碍名称。 */
   closeLabel?: string
-  /**
-   * 标题栏。登录这类自绘版式（左图右表单）把标题放进正文自己排版，
-   * 关掉后 `title` 仍然作为卡片的 aria-label。
-   */
+  /** Hide the header for custom layouts; title remains the accessible label. */
   header?: boolean
   /** 底部操作区：没有操作按钮的弹层可以关掉，省掉一段空白内边距。 */
   footer?: boolean
@@ -51,12 +39,39 @@ const TRANSITION_MS = { enter: 320, leave: 160 }
 const card = ref<HTMLElement | null>(null)
 let returnFocusTo: HTMLElement | null = null
 
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+    return
+  }
+  const element = card.value
+  if (!element || event.key !== 'Tab') return
+  const controls = [...element.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex], md-icon-button, md-filled-icon-button, md-text-button, md-filled-button, md-outlined-button')]
+    .filter(control => control.tabIndex !== -1 && !control.hasAttribute('disabled') && !control.closest('[inert]') && control.getClientRects().length > 0)
+  const first = controls[0]
+  const last = controls.at(-1)
+  const active = document.activeElement
+  if (!first || !last) {
+    event.preventDefault()
+    element.focus()
+  } else if (event.shiftKey && (active === first || active === element)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || active === element)) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 watch(() => props.open, async (open) => {
   if (typeof document === 'undefined') return
   if (open) {
     const active = document.activeElement
     returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
     await nextTick()
+    if (!props.open) return
     // 卡片里已有控件抢到焦点（自动聚焦的输入框之类）就不去打扰
     if (card.value && !card.value.contains(document.activeElement)) card.value.focus({ preventScroll: true })
     return
@@ -78,7 +93,7 @@ watch(() => props.open, async (open) => {
         v-if="open"
         class="modal-dialog__scrim"
         @click.self="emit('close')"
-        @keydown.esc="emit('close')"
+        @keydown="handleKeydown"
       >
         <div
           ref="card"
@@ -118,7 +133,7 @@ watch(() => props.open, async (open) => {
             <slot />
           </div>
 
-          <footer v-if="footer" class="modal-dialog__actions">
+          <footer v-if="footer && $slots.actions" class="modal-dialog__actions">
             <slot name="actions" />
           </footer>
         </div>
@@ -133,6 +148,8 @@ watch(() => props.open, async (open) => {
   inset: 0;
   z-index: 60;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 1rem;
   background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 45%, transparent);
@@ -142,6 +159,7 @@ watch(() => props.open, async (open) => {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   /* 内容再高也不越出视口，超出部分在卡片内滚动——这是原先顶部被切掉的根因 */
   max-height: min(90vh, 48rem);
   /* 分栏版式的图片要贴着圆角裁切，别把直角漏出来 */
@@ -157,6 +175,7 @@ watch(() => props.open, async (open) => {
 }
 .modal-dialog__header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.75rem;
   padding: 1.5rem 1.5rem 0.5rem;
@@ -186,12 +205,15 @@ watch(() => props.open, async (open) => {
 }
 .modal-dialog__title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.125rem;
   font-weight: 700;
 }
 .modal-dialog__body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   padding: 0.5rem 1.5rem 1rem;
 }
@@ -201,6 +223,7 @@ watch(() => props.open, async (open) => {
 }
 .modal-dialog__actions {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.5rem 1.5rem 1.25rem;

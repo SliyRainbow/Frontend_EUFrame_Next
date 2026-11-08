@@ -1,8 +1,7 @@
 /**
  * 登录弹窗主体：三种模式共用一套外框，切换模式只换中间的表单，不导航、不重新打开弹窗。
  */
-import { mount } from '@vue/test-utils'
-import { flushPromises } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useI18n } from '#imports'
 import AuthPanel from '../../../app/components/auth/AuthPanel.vue'
@@ -28,7 +27,7 @@ describe('AuthPanel', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     setMockRoute({ path: '/community', query: {} })
-    useAuthSession().logout()
+    useAuthSession().invalidateSession()
     useAuthDialog().openAuthDialog('login')
   })
 
@@ -51,15 +50,13 @@ describe('AuthPanel', () => {
   })
 
   it('switches between login, register and reset inside the same dialog', async () => {
-    const dialog = useAuthDialog()
     const wrapper = mount(AuthPanel, { props: { mode: 'login' }, global })
 
     await wrapper.get('[data-testid="auth-link-register"]').trigger('click')
-    expect(dialog.authDialog.value.mode).toBe('register')
-    expect(dialog.authDialog.value.open).toBe(true)
+    expect(wrapper.emitted('modeChange')?.[0]).toEqual(['register'])
 
     await wrapper.get('[data-testid="auth-link-forgot-password"]').trigger('click')
-    expect(dialog.authDialog.value.mode).toBe('forgot-password')
+    expect(wrapper.emitted('modeChange')?.[1]).toEqual(['forgot-password'])
   })
 
   it('crossfades modes and hands the slot height over to the incoming form', async () => {
@@ -88,7 +85,7 @@ describe('AuthPanel', () => {
     const register = mount(AuthPanel, { props: { mode: 'register' }, global })
     expect(register.get('[data-testid="auth-register-form"]')).toBeTruthy()
     await register.get('[data-testid="auth-link-login"]').trigger('click')
-    expect(useAuthDialog().authDialog.value.mode).toBe('login')
+    expect(register.emitted('modeChange')?.[0]).toEqual(['login'])
 
     const forgot = mount(AuthPanel, { props: { mode: 'forgot-password' }, global })
     expect(forgot.get('[data-testid="auth-reset-form"]')).toBeTruthy()

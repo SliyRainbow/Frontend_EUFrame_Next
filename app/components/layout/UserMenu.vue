@@ -268,11 +268,7 @@ async function signOut() {
   box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
 }
 
-/*
- * 收展动画（与 AppSidebar 同一套节奏）：侧栏宽度由 AppShell 的 --sidebar-width 过渡，
- * 这里让触发按钮的内边距、间距一起走，文字与箭头把宽度收到 0 而不是直接 v-if 消失，
- * 头像才会连续地滑到轨道中央，而不是先跳一下再居中。
- */
+/* Match sidebar sizing transitions while retaining a stable avatar element. */
 .user-menu-trigger {
   transition:
     padding 300ms var(--md-motion-emphasized),

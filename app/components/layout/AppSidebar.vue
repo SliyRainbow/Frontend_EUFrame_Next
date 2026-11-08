@@ -181,7 +181,7 @@ function changeTheme(value: ThemeMode) {
         collapsed ? 'sidebar-brand--rail' : 'gap-3 px-4'
       ]"
     >
-      <!-- 不 v-show：收展时让 logo 的宽度和透明度一起走完动画，按钮才会平移到中间，而不是瞬间换位 -->
+      <!-- Retain the logo element while animating its width. -->
       <div
         data-testid="sidebar-logo"
         :data-rail="String(collapsed)"
@@ -208,7 +208,7 @@ function changeTheme(value: ThemeMode) {
         :aria-label="toggleLabel"
         @click="emit('toggleCollapse')"
       >
-        <!-- 同一个图标转 180°：折叠态朝右（提示展开），展开态朝左（提示收起） -->
+        <!-- Rotate the existing icon to indicate the next action. -->
         <UIcon
           name="i-lucide-chevron-left"
           :class="['sidebar-toggle__icon', collapsed ? 'sidebar-toggle__icon--rail' : '']"
@@ -218,7 +218,7 @@ function changeTheme(value: ThemeMode) {
 
     <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
       <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
-        <!-- 分组标题跟着收成 0 高度，而不是直接 v-if 拔掉：拔掉会让下面整列导航瞬间上移 -->
+        <!-- Animate group labels without replacing navigation elements. -->
         <div
           :aria-hidden="collapsed ? 'true' : undefined"
           class="sidebar-group-title px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400"
@@ -227,19 +227,7 @@ function changeTheme(value: ThemeMode) {
           {{ t(group.labelKey) }}
         </div>
         <template v-for="item in group.items" :key="item.key">
-          <!--
-            有二级菜单：一行拆成两个点击区。
-
-            标签区是直达链接，点击进入分区首页（等价于子菜单里的「全部分类」），
-            省掉「先展开再点全部」这一步；右侧箭头是独立按钮，只负责收展。
-            整行做成一个按钮会让父项失去直达能力。
-
-            折叠态不再换一套 DOM（原来父项会整体换成图标链接，收展时等于闪一下），
-            而是复用同一行：文字与箭头收起，只留居中图标。
-
-            进入分区后由 route.path 的 watch 自动展开子菜单，因此链接本身不需要
-            再手动开合。
-          -->
+          <!-- The parent link navigates; its adjacent button controls the submenu. -->
           <div v-if="hasChildren(item)" class="mb-1.5">
             <div class="flex items-center gap-1">
               <NuxtLink
@@ -373,9 +361,7 @@ function changeTheme(value: ThemeMode) {
 </template>
 
 <style scoped>
-/* 侧栏收展按钮：用 MD3 filled icon button，但把容器换成中性色——
-   filled 默认的 primary 对「收 / 展侧栏」这种辅助动作太重，中性容器既有可见的
-   点击面，又不会跟左侧品牌争注意力。悬停时容器上叠一层 primary 状态层、箭头同色加深。 */
+/* Use neutral Material color roles for the sidebar disclosure control. */
 .sidebar-toggle {
   --md-filled-icon-button-container-color: var(--md-sys-color-surface-container-high);
   --md-filled-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
@@ -388,7 +374,7 @@ function changeTheme(value: ThemeMode) {
   flex: none;
 }
 
-/* 折叠 / 展开只转箭头，不换图标——换图标是硬切，转过去能读成同一个控件的两个状态 */
+/* Preserve the icon node throughout the rotation. */
 .sidebar-toggle__icon {
   transition: transform 300ms var(--md-motion-emphasized);
 }
@@ -403,16 +389,7 @@ function changeTheme(value: ThemeMode) {
   }
 }
 
-/*
- * 收展动画。
- *
- * 宽度由 AppShell 的 --sidebar-width 过渡驱动（340ms），这里负责让「里面的东西」
- * 用同一段时间跟着走，而不是在 t=0 瞬间换布局：
- *   - 品牌 logo 宽度 8rem → 0 且淡出，收展按钮因此平移到中/右侧，而不是跳过去；
- *   - 导航文字宽度收到 0（不是 v-if 拔掉），行内剩余空间随之变大，图标靠
- *     justify-center 连续地移到轨道中央；
- *   - 行的 padding / gap、分组标题的高度也一起过渡，避免整列跳一下。
- */
+/* Match the shell's 300 ms width transition for all collapsing content. */
 .sidebar-brand {
   transition:
     padding 300ms var(--md-motion-emphasized),
@@ -431,11 +408,7 @@ function changeTheme(value: ThemeMode) {
   opacity: 0;
 }
 
-/*
- * 折叠态的右侧内边距 = (轨道宽 - 按钮宽) / 2：按钮靠 ml-auto 贴着右边，
- * 于是它正好落在 5.25rem 轨道的水平中线上。用内边距而不是 justify-center 换对齐，
- * 是因为内边距会跟着宽度一起过渡；换 justify 会在动画第一帧把按钮甩到中间去。
- */
+/* Center the 2.5rem control within the collapsed 5.25rem navigation rail. */
 .sidebar-brand--rail {
   gap: 0.25rem;
   padding-left: 0.5rem;

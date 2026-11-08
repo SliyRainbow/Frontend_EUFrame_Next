@@ -12,6 +12,7 @@ import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 
 /**
  * 全站统一的布局外壳：左侧栏 + 顶栏 + 主体 slot + 页脚。
@@ -118,6 +119,7 @@ onMounted(() => {
 
 // 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起，关了编辑器不再看见它挡在那儿
 watch(useThemeEditor().open, (open) => { if (open) closeMobileSidebar() })
+watch(useAuthDialog().authDialog, ({ open }) => { if (open) closeMobileSidebar() })
 
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
@@ -190,13 +192,7 @@ function closeMobileSidebar() {
 </template>
 
 <style scoped>
-/*
- * --sidebar-width 已在上方 script 里用 CSS.registerProperty 注册为 <length>，
- * 因此这里可以对它做平滑过渡。grid-template-columns 本身含 minmax()，无法直接 transition。
- *
- * 时长与曲线跟侧栏内部的收展动画（AppSidebar 的 .sidebar-brand / .sidebar-row 等）
- * 对齐成同一个 300ms + MD3 emphasized，宽度和里面的内容才会一起停。
- */
+/* Animate the registered width property with the same timing as sidebar contents. */
 .app-shell {
   transition: --sidebar-width 300ms var(--md-motion-emphasized);
 }

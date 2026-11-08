@@ -77,7 +77,7 @@ watch(() => route.query.compose, (value) => {
 
 function openComposer() {
   if (isAuthenticated.value) navigateTo('/creator/new?type=FORUM')
-  else openAuthDialog('login')
+  else openAuthDialog('login', { redirect: '/creator/new?type=FORUM' })
 }
 
 async function onFollowBoard() {
