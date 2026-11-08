@@ -101,8 +101,12 @@ describe('AppSidebar', () => {
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-50', 'overflow-hidden', 'lg:overflow-visible']))
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-1', 'px-2']))
     expect(wrapper.get('[data-testid="sidebar-logo"]').attributes('style')).toContain('display: none')
-    expect(wrapper.get('[data-testid="sidebar-toggle"]').element.tagName).toBe('MD-ICON-BUTTON')
-    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(['ml-0'])
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').element.tagName).toBe('MD-FILLED-ICON-BUTTON')
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').classes()).toEqual(expect.arrayContaining(['sidebar-toggle', 'ml-0']))
+    // 折叠态：按钮说的是「展开」，箭头通过 180° 旋转指向右侧
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').attributes('aria-label')).toBe('展开侧边栏')
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').attributes('title')).toBe('展开侧边栏')
+    expect(wrapper.get('[data-testid="sidebar-toggle"] .sidebar-toggle__icon').classes()).toContain('sidebar-toggle__icon--rail')
     expect(wrapper.find('[data-testid="sidebar-brand-name"]').exists()).toBe(false)
     expect(wrapper.get('[data-nav-key="home"]').attributes('aria-label')).toBe('首页')
     expect(wrapper.get('[data-nav-key="home"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'px-0']))
@@ -116,6 +120,10 @@ describe('AppSidebar', () => {
       },
       global
     })
+
+    // 展开态：按钮说的是「收起」，箭头不做旋转
+    expect(wrapper.get('[data-testid="sidebar-toggle"]').attributes('aria-label')).toBe('收起侧边栏')
+    expect(wrapper.get('[data-testid="sidebar-toggle"] .sidebar-toggle__icon').classes()).not.toContain('sidebar-toggle__icon--rail')
 
     await wrapper.get('[data-testid="sidebar-toggle"]').trigger('click')
 

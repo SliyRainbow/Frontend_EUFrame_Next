@@ -19,7 +19,10 @@ export default {
       market: 'Market'
     },
     /** Accessible label for the submenu disclosure button; {name} is the parent item. */
-    toggleSubmenu: 'Expand or collapse {name} subcategories'
+    toggleSubmenu: 'Expand or collapse {name} subcategories',
+    /** Sidebar collapse toggle: doubles as tooltip and accessible name, flips with state. */
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar'
   },
   topbar: {
     clearSearch: 'Clear search',

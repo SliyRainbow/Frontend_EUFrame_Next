@@ -20,7 +20,10 @@ export default {
       market: '周边商城'
     },
     /** 二级菜单收展按钮的无障碍标签；{name} 是一级项名称，如「视频」。 */
-    toggleSubmenu: '展开或收起 {name} 的子分类'
+    toggleSubmenu: '展开或收起 {name} 的子分类',
+    /** 侧栏收展按钮：兼作悬停提示与无障碍名称，随当前状态变化。 */
+    collapseSidebar: '收起侧边栏',
+    expandSidebar: '展开侧边栏'
   },
   topbar: {
     clearSearch: '清空搜索',

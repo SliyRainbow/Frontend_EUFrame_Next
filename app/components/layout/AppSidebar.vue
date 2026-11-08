@@ -37,6 +37,8 @@ const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : 
 // Keep the bundled brand mark as the default so the sidebar never falls back
 // to the browser favicon when public site settings do not provide a logo.
 const brandLogo = computed(() => safeImageUrl(site.value.logoUrl, '/logo.png'))
+// 收展按钮的可读名：折叠时是「展开」，展开时是「收起」，同时用作悬停提示
+const toggleLabel = computed(() => t(props.collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar'))
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 
@@ -197,15 +199,21 @@ function changeTheme(value: ThemeMode) {
           {{ brandName }}
         </div>
       </Transition>
-      <md-icon-button
+      <md-filled-icon-button
         data-testid="sidebar-toggle"
         type="button"
+        class="sidebar-toggle"
         :class="collapsed ? 'ml-0' : 'ml-auto'"
-        :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :title="toggleLabel"
+        :aria-label="toggleLabel"
         @click="emit('toggleCollapse')"
       >
-        <UIcon :name="collapsed ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" />
-      </md-icon-button>
+        <!-- 同一个图标转 180°：折叠态朝右（提示展开），展开态朝左（提示收起） -->
+        <UIcon
+          name="i-lucide-chevron-left"
+          :class="['sidebar-toggle__icon', collapsed ? 'sidebar-toggle__icon--rail' : '']"
+        />
+      </md-filled-icon-button>
     </div>
 
     <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
@@ -276,7 +284,7 @@ function changeTheme(value: ThemeMode) {
                 v-show="openKeys.has(item.key)"
                 :id="submenuId(item)"
                 :data-nav-submenu="item.key"
-                class="mt-1 ml-5 space-y-1 border-l border-slate-200 pl-2 dark:border-slate-700"
+                class="mt-1 ml-5 space-y-1 pl-2"
               >
                 <NuxtLink
                   v-for="child in item.children"
@@ -346,6 +354,36 @@ function changeTheme(value: ThemeMode) {
 </template>
 
 <style scoped>
+/* 侧栏收展按钮：用 MD3 filled icon button，但把容器换成中性色——
+   filled 默认的 primary 对「收 / 展侧栏」这种辅助动作太重，中性容器既有可见的
+   点击面，又不会跟左侧品牌争注意力。悬停时容器上叠一层 primary 状态层、箭头同色加深。 */
+.sidebar-toggle {
+  --md-filled-icon-button-container-color: var(--md-sys-color-surface-container-high);
+  --md-filled-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-filled-icon-button-hover-icon-color: var(--md-sys-color-primary);
+  --md-filled-icon-button-focus-icon-color: var(--md-sys-color-primary);
+  --md-filled-icon-button-pressed-icon-color: var(--md-sys-color-primary);
+  --md-filled-icon-button-hover-state-layer-color: var(--md-sys-color-primary);
+  --md-filled-icon-button-pressed-state-layer-color: var(--md-sys-color-primary);
+  --md-filled-icon-button-icon-size: 1.25rem;
+  flex: none;
+}
+
+/* 折叠 / 展开只转箭头，不换图标——换图标是硬切，转过去能读成同一个控件的两个状态 */
+.sidebar-toggle__icon {
+  transition: transform 300ms var(--md-motion-emphasized);
+}
+
+.sidebar-toggle__icon--rail {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-toggle__icon {
+    transition: none;
+  }
+}
+
 /* 二级菜单展开时导航区会超出高度、触发滚动条。
    - scrollbar-gutter: stable 让滚动槽常驻，滚动条出现/消失都不再改变内容宽度，
      消除"展开子菜单时侧栏文字被向内挤压"的抖动；
