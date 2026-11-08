@@ -20,9 +20,27 @@ const props = withDefaults(defineProps<{
   icon?: string
   /** 卡片最大宽度，默认 28rem；表单较宽时可调。 */
   maxWidth?: string
+  /** 右上角关闭按钮：没有底部操作区、只能靠遮罩或 Esc 关掉的弹层需要显式入口。 */
+  closable?: boolean
+  /** 关闭按钮的无障碍名称。 */
+  closeLabel?: string
+  /**
+   * 标题栏。登录这类自绘版式（左图右表单）把标题放进正文自己排版，
+   * 关掉后 `title` 仍然作为卡片的 aria-label。
+   */
+  header?: boolean
+  /** 底部操作区：没有操作按钮的弹层可以关掉，省掉一段空白内边距。 */
+  footer?: boolean
+  /** 正文去掉内边距，交给插槽自己铺满卡片（分栏版式用）。 */
+  flush?: boolean
 }>(), {
   icon: '',
-  maxWidth: '28rem'
+  maxWidth: '28rem',
+  closable: false,
+  closeLabel: '',
+  header: true,
+  footer: true,
+  flush: false
 })
 
 const emit = defineEmits<{ close: [] }>()
@@ -72,16 +90,35 @@ watch(() => props.open, async (open) => {
           tabindex="-1"
           :style="{ maxWidth }"
         >
-          <header class="modal-dialog__header">
+          <header v-if="header" class="modal-dialog__header">
             <UIcon v-if="icon" :name="icon" class="size-6 text-[var(--md-sys-color-primary)]" />
             <h2 class="modal-dialog__title">{{ title }}</h2>
+            <button
+              v-if="closable"
+              type="button"
+              class="modal-dialog__close"
+              :aria-label="closeLabel || title"
+              @click="emit('close')"
+            >
+              <UIcon name="i-lucide-x" class="size-5" />
+            </button>
           </header>
+          <!-- 没有标题栏时关闭按钮浮在卡片右上角，仍然要给鼠标和读屏一个出口 -->
+          <button
+            v-else-if="closable"
+            type="button"
+            class="modal-dialog__close modal-dialog__close--floating"
+            :aria-label="closeLabel || title"
+            @click="emit('close')"
+          >
+            <UIcon name="i-lucide-x" class="size-5" />
+          </button>
 
-          <div class="modal-dialog__body">
+          <div class="modal-dialog__body" :class="{ 'modal-dialog__body--flush': flush }">
             <slot />
           </div>
 
-          <footer class="modal-dialog__actions">
+          <footer v-if="footer" class="modal-dialog__actions">
             <slot name="actions" />
           </footer>
         </div>
@@ -101,11 +138,14 @@ watch(() => props.open, async (open) => {
   background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 45%, transparent);
 }
 .modal-dialog {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   /* 内容再高也不越出视口，超出部分在卡片内滚动——这是原先顶部被切掉的根因 */
   max-height: min(90vh, 48rem);
+  /* 分栏版式的图片要贴着圆角裁切，别把直角漏出来 */
+  overflow: hidden;
   border-radius: var(--md-sys-shape-extra-large, 1.75rem);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
@@ -121,6 +161,29 @@ watch(() => props.open, async (open) => {
   gap: 0.75rem;
   padding: 1.5rem 1.5rem 0.5rem;
 }
+.modal-dialog__close {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 160ms var(--md-motion-emphasized);
+}
+.modal-dialog__close:hover {
+  background: var(--md-sys-color-surface-container-highest);
+}
+.modal-dialog__close--floating {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  margin-left: 0;
+}
 .modal-dialog__title {
   margin: 0;
   font-size: 1.125rem;
@@ -131,6 +194,10 @@ watch(() => props.open, async (open) => {
   min-height: 0;
   overflow-y: auto;
   padding: 0.5rem 1.5rem 1rem;
+}
+/* 分栏版式：左右两栏自己贴边，内边距由栏内负责 */
+.modal-dialog__body--flush {
+  padding: 0;
 }
 .modal-dialog__actions {
   display: flex;

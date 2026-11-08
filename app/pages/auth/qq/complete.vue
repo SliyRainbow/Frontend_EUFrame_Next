@@ -5,11 +5,13 @@ import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
 import { publishSessionChange } from '../../../services/auth/session-events'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { safeInternalRoute } from '../../../composables/ui/useSafeUrl'
 
 const route = useRoute()
 const config = useRuntimeConfig()
 const session = useAuthSession()
+const { openAuthDialog } = useAuthDialog()
 const { t } = useI18n()
 const failed = ref(false)
 useSeoMeta({ robots: 'noindex,nofollow', referrer: 'no-referrer' })
@@ -31,6 +33,6 @@ onMounted(async () => {
 <template>
   <div class="mx-auto max-w-md p-6" role="status">
     <p>{{ failed ? t('feedback.loginExpired') : t('common.loading') }}</p>
-    <NuxtLink v-if="failed" to="/auth/login">{{ t('auth.login.submit') }}</NuxtLink>
+    <button v-if="failed" type="button" @click="openAuthDialog('login')">{{ t('auth.login.submit') }}</button>
   </div>
 </template>

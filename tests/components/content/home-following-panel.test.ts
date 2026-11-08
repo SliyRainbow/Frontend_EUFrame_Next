@@ -12,6 +12,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick, ref, type Ref } from 'vue'
 import HomeFollowingPanel from '../../../app/components/content/home/HomeFollowingPanel.vue'
+import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import type {
   FollowingAuthor,
   FollowingEntry,
@@ -188,7 +189,9 @@ describe('HomeFollowingPanel', () => {
     const wrapper = panel()
     await nextTick()
 
-    expect(wrapper.get('[data-testid="following-signin-link"]').attributes('href')).toBe('/auth/login')
+    await wrapper.get('[data-testid="following-signin-link"]').trigger('click')
+    expect(useAuthDialog().authDialog.value.open).toBe(true)
+    expect(useAuthDialog().authDialog.value.mode).toBe('login')
     expect(timeline.ensureLoaded).not.toHaveBeenCalled()
     expect(timeline.ensureSuggestedCreators).not.toHaveBeenCalled()
   })

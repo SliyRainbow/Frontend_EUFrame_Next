@@ -5,6 +5,7 @@ import { resetNuxtImportMocks, useRouter } from '#imports'
 import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
 import CheckInPopover from '../../../app/components/layout/CheckInPopover.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import type { SignInCalendarVO } from '../../../app/services/user/growth'
 
 const global = {
@@ -150,9 +151,9 @@ describe('CheckInPopover', () => {
     session.currentUser.value = null
   })
 
-  it('shows guest button and routes to login when clicked while signed out', async () => {
+  it('shows guest button and opens the login dialog when clicked while signed out', async () => {
     const wrapper = mount(CheckInPopover, { global })
-    const router = useRouter()
+    const dialog = useAuthDialog()
 
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
 
@@ -165,7 +166,8 @@ describe('CheckInPopover', () => {
 
     await action.trigger('click')
 
-    expect(router.push).toHaveBeenCalledWith({ path: '/auth/login' })
+    expect(dialog.authDialog.value.open).toBe(true)
+    expect(dialog.authDialog.value.mode).toBe('login')
   })
 
   it('renders the real month grid for the signed-in user with today highlighted', async () => {

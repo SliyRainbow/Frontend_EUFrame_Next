@@ -8,7 +8,7 @@
 import { computed, ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import VerificationCodeField from './VerificationCodeField.vue'
-import { authPagePath } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -22,6 +22,7 @@ const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
 const cooldown = useResendCooldown()
+const { switchAuthMode } = useAuthDialog()
 
 const step = ref<'email' | 'reset' | 'done'>('email')
 const email = ref('')
@@ -137,9 +138,9 @@ function changeEmail() {
 
     <div v-else data-testid="auth-reset-done" class="space-y-4 text-center">
       <p class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.done') }}</p>
-      <NuxtLink data-testid="auth-reset-login" :to="authPagePath('login')" class="inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-blue-600 text-sm font-black text-white hover:bg-blue-500">
+      <button data-testid="auth-reset-login" type="button" class="inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-blue-600 text-sm font-black text-white hover:bg-blue-500" @click="switchAuthMode('login')">
         {{ t('auth.reset.goLogin') }}
-      </NuxtLink>
+      </button>
     </div>
   </div>
 </template>

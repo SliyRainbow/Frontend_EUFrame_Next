@@ -2,12 +2,13 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useRouter, useState } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
 import { ADMIN_REPORTS_BADGE_KEY, adminNavigationGroups } from '../../../app/config/admin-navigation'
 import { creatorNavigationGroups } from '../../../app/config/creator-navigation'
 import UserMenu from '../../../app/components/layout/UserMenu.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 
 const emojiPattern = /\p{Extended_Pictographic}/u
 const global = {
@@ -462,7 +463,7 @@ describe('UserMenu', () => {
       },
       global
     })
-    const router = useRouter()
+    const dialog = useAuthDialog()
 
     expect(wrapper.get('[data-testid="user-menu-trigger"]').text()).toContain('登录 / 注册')
 
@@ -470,7 +471,8 @@ describe('UserMenu', () => {
     expect(wrapper.find('[data-testid="user-menu-register"]').exists()).toBe(false)
     await wrapper.get('[data-testid="user-menu-login"]').trigger('click')
 
-    expect(router.push).toHaveBeenCalledWith({ path: '/auth/login' })
+    expect(dialog.authDialog.value.open).toBe(true)
+    expect(dialog.authDialog.value.mode).toBe('login')
   })
 
   it('renders the signed-out account entry from i18n messages', async () => {

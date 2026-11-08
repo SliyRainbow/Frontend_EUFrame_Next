@@ -5,6 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AuthResetPasswordForm from '../../../app/components/auth/AuthResetPasswordForm.vue'
+import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 import { ApiError } from '../../../app/services/http'
 
@@ -68,7 +69,9 @@ describe('AuthResetPasswordForm', () => {
 
     expect(api.resetPasswordWithCode).toHaveBeenCalledWith(
       { email: 'reader@example.test', code: '123456', password: 'newPassword1' }, expect.anything())
-    expect(wrapper.get('[data-testid="auth-reset-login"]').attributes('href')).toBe('/auth/login')
+    // 「去登录」是弹窗内切模式，不再跳转页面
+    await wrapper.get('[data-testid="auth-reset-login"]').trigger('click')
+    expect(useAuthDialog().authDialog.value.mode).toBe('login')
   })
 
   it('lets the code be requested again once the countdown ends', async () => {

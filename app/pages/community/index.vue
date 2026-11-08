@@ -17,6 +17,7 @@ import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useForumTopics } from '../../composables/forum/useForumTopics'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { ForumTopicFilter, ForumTopicSort } from '../../services/forum/forum'
 
@@ -33,6 +34,7 @@ const FILTER_TABS: Array<{ key: ForumTopicFilter, labelKey: string }> = [
 const { t } = useI18n()
 const route = useRoute()
 const { isAuthenticated } = useAuthSession()
+const { openAuthDialog } = useAuthDialog()
 
 useSeo({
   title: () => t('seo.forum.index.title'),
@@ -74,12 +76,13 @@ watch(() => route.query.compose, (value) => {
 }, { immediate: true })
 
 function openComposer() {
-  navigateTo(isAuthenticated.value ? '/creator/new?type=FORUM' : '/auth/login')
+  if (isAuthenticated.value) navigateTo('/creator/new?type=FORUM')
+  else openAuthDialog('login')
 }
 
 async function onFollowBoard() {
   if (!isAuthenticated.value) {
-    navigateTo('/auth/login')
+    openAuthDialog('login')
     return
   }
   if (currentBoard.value) await setBoardFollowing(currentBoard.value.slug, !currentBoard.value.followed)

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref } from 'vue'
 import { useHead, useRoute, useRouter } from '#imports'
 import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
+import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 import { applyPendingLayoutScroll } from './utils/layout-scroll'
 import { createSameLayoutPageTransition, isCrossLayoutNavigation } from './utils/route-transition'
@@ -128,6 +129,9 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
   <!-- 全局 toast 出口：useFeedback / 全局错误钩子最终都喂到这一个 UToaster。
        挂在 app 根防止跨布局重复实例化。 -->
   <UToaster />
+  <!-- 全站唯一的登录弹窗：挂在 app 根，跨 layout / 跨路由都不会被卸载，
+       入口一律通过 useAuthDialog().openAuthDialog() 打开。 -->
+  <AuthDialog />
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
   <MusicImmersiveOverlay />

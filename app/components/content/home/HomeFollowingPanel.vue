@@ -23,6 +23,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useFollowingTimeline } from '../../../composables/feed/useFollowingTimeline'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -45,6 +46,7 @@ const props = defineProps<{ active: boolean }>()
 
 const { t } = useI18n()
 const { isAuthenticated } = useAuthSession()
+const { openAuthDialog } = useAuthDialog()
 const timeline = useFollowingTimeline()
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
@@ -180,11 +182,12 @@ function react(entry: FollowingEntry) {
     >
       <UIcon name="i-lucide-user-round-plus" class="size-10" />
       <p class="text-sm">{{ t('feed.following.signIn.message') }}</p>
-      <NuxtLink
-        to="/auth/login"
+      <button
+        type="button"
         data-testid="following-signin-link"
         class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:border-blue-200 hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
-      >{{ t('feed.following.signIn.action') }}</NuxtLink>
+        @click="openAuthDialog('login')"
+      >{{ t('feed.following.signIn.action') }}</button>
     </div>
 
     <div v-else class="flex items-start justify-center gap-6">

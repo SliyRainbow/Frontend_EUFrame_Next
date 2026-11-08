@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
-import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 import { submitReport, type ReportReason, type ReportTargetType } from '../../services/moderation/report'
 
@@ -16,13 +17,14 @@ export interface ReportTargetRef {
  *
  * 作品页、帖子页、评论区、个人主页都要一套"点举报 → 选原因 → 提交"的流程，
  * 差别只在 targetType/targetId，所以收敛到这里，页面只管把目标传进来。
- * 未登录时直接跳登录页——后端也会拦，但先在前端给出明确去向。
+ * 未登录时直接打开登录弹窗——后端也会拦，但先在前端给出明确去向。
  */
 export function useReportDialog() {
   const { t } = useI18n()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const { isAuthenticated } = useAuthSession()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
 
   const target = ref<ReportTargetRef | null>(null)
@@ -33,7 +35,7 @@ export function useReportDialog() {
 
   function open(next: ReportTargetRef) {
     if (!isAuthenticated.value) {
-      void navigateTo('/auth/login')
+      openAuthDialog('login')
       return
     }
     target.value = next

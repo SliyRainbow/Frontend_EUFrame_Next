@@ -23,6 +23,7 @@ import { useForumBoards } from '../../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../../composables/forum/useForumModeration'
 import { useForumTopic } from '../../../composables/forum/useForumTopic'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { usePublicProfile } from '../../../composables/user/usePublicProfile'
 import { useFollow } from '../../../composables/user/useFollow'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -41,6 +42,7 @@ const router = useRouter()
 const { t } = useI18n()
 const feedback = useFeedback()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
+const { openAuthDialog } = useAuthDialog()
 
 // 页面实例在帖子间复用（相关帖子跳转只换路由参数），id 必须保持响应式
 const topicId = computed(() => routeParamId(route.params.id))
@@ -152,7 +154,7 @@ function handlePageAction({ key }: { key: string }) {
   }
   if (key === 'score' || key === 'scoreDown' || key === 'favorite') {
     if (!isAuthenticated.value) {
-      navigateTo('/auth/login')
+      openAuthDialog('login')
       return
     }
     if (key === 'favorite') void toggleFavorite()
@@ -194,7 +196,7 @@ const authorView = computed<ArticleAuthorView>(() => {
 /** 按作者卡片上显示的状态说要哪一种；先改过去，失败改回（提示由全局 http 钩子负责） */
 async function handleFollowToggle() {
   if (!isAuthenticated.value) {
-    navigateTo('/auth/login')
+    openAuthDialog('login')
     return
   }
   if (!authorId.value || followBusy.value) return
@@ -380,7 +382,7 @@ watch(pageIdentity, () => {
 
 function openReport(target: 'topic' | string) {
   if (!isAuthenticated.value) {
-    navigateTo('/auth/login')
+    openAuthDialog('login')
     return
   }
   reportTarget.value = target
@@ -412,7 +414,7 @@ async function onSubmitReport(payload: { reason: ReportReason, detail: string })
 
 async function onFollowBoard() {
   if (!isAuthenticated.value) {
-    navigateTo('/auth/login')
+    openAuthDialog('login')
     return
   }
   if (board.value) await setBoardFollowing(board.value.slug, !board.value.followed)
@@ -565,13 +567,14 @@ const typeBadge = computed(() => {
         <p class="text-sm text-slate-500 dark:text-slate-400">
           {{ t(`forum.topic.gate.${topic.viewAccess}`) }}
         </p>
-        <NuxtLink
+        <button
           v-if="!isAuthenticated"
-          to="/auth/login"
+          type="button"
           class="rounded-full bg-blue-600 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-700"
+          @click="openAuthDialog('login')"
         >
           {{ t('forum.topic.gate.signinAction') }}
-        </NuxtLink>
+        </button>
       </div>
 
       <section v-else class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
