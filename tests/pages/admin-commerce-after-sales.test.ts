@@ -27,6 +27,7 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 // Teleport 打桩后弹层内容渲染在 wrapper 内，才能用 data-testid 查询
 const global = {
   stubs: {
+    ClientOnly: { template: '<slot />' },
     UIcon: { props: ['name'], template: '<span :name="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     Teleport: true

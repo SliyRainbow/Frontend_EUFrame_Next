@@ -247,6 +247,8 @@ onMounted(() => { mounted = true; void load(1) })
       @update:model-value="load($event)"
     />
 
-    <AdminAfterSaleDetailDialog :after-sale-id="viewingId" @close="closeDetail" @changed="load()" />
+    <ClientOnly>
+      <AdminAfterSaleDetailDialog :after-sale-id="viewingId" @close="closeDetail" @changed="load()" />
+    </ClientOnly>
   </section>
 </template>
