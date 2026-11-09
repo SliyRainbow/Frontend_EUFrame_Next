@@ -2,6 +2,8 @@ export interface MusicTrackData {
   id: string
   rank: number
   title: string
+  author: string
+  avatarUrl?: string | null
   artist: string
   album: string
   summary: string

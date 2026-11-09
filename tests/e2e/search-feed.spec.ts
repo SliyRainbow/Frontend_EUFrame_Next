@@ -7,7 +7,7 @@ const types: SearchContentItem['type'][] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GAL
 const items: SearchContentItem[] = Array.from({ length: 25 }, (_, index) => {
   const type = types[index % types.length]!
   return {
-    id: String(980000 + index), authorId: '980100', authorNickname: '搜索作者', authorAvatar: null,
+    id: String(980000 + index), authorId: '980100', authorNickname: '搜索作者', authorAvatar: '/search-author.svg',
     title: `混合结果 ${index + 1} ${type}`, summary: '各类型共享分区卡片，按搜索结果顺序排列。',
     coverUrl: null, coverWidth: 600, coverHeight: 900, type, rating: 'GENERAL', tags: ['搜索'],
     viewCount: 1200, likeCount: 12, createdAt: '2026-11-05T00:00:00Z', updatedAt: '2026-11-05T00:00:00Z',
@@ -21,6 +21,7 @@ const items: SearchContentItem[] = Array.from({ length: 25 }, (_, index) => {
 
 test('mixed search uses the category cards in a responsive feed and paginates all articles together', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/search-author.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#75678d"/><circle cx="20" cy="20" r="12" fill="#e9d8ac"/></svg>' }))
   const requests: Array<{ type: string, page: number }> = []
   let overviewRequests = 0
   page.on('request', request => { if (request.url().includes('/api/search/overview')) overviewRequests++ })
@@ -46,7 +47,9 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   for (const card of ['video-card', 'music-mini-card', 'literature-book-card', 'gallery-card', 'game-card']) {
     await expect(feed.getByTestId(card)).toHaveCount(4)
   }
-  await expect(feed.getByTestId('music-mini-card-meta').first()).toHaveText('搜索歌手 · 搜索专辑')
+  await expect(feed.getByTestId('music-mini-card-meta').first()).toHaveText('搜索作者')
+  await expect(feed.getByTestId('music-mini-card-avatar').first()).toHaveAttribute('src', '/search-author.svg')
+  await expect(feed.getByTestId('music-mini-card').first()).not.toContainText('搜索歌手')
   await expect(feed.getByTestId('music-mini-card-duration').first()).toHaveText('03:05')
   await expect(feed.getByTestId('literature-book-card').first()).toContainText('4200字')
   await expect(page.locator('[data-testid^="search-overview-"]')).toHaveCount(0)

@@ -22,7 +22,7 @@ function subtitle(id: string, overrides: Partial<VideoSubtitle> = {}): VideoSubt
 
 function episode(id: string, overrides: Partial<VideoEpisode> = {}): VideoEpisode {
   return {
-    id, title: `第 ${id} 集`, position: Number(id), preview: false,
+    id, title: `第 ${id} 集`, position: Number(id),
     source: { ...media(`video-${id}`, `/video/${id}.mp4`), mimeType: 'video/mp4', durationMs: 60_000 },
     poster: null, subtitles: [], ...overrides
   }

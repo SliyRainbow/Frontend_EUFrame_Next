@@ -1,15 +1,11 @@
 <script setup lang="ts">
-/**
- * 一档在卖的通行证套餐：分级、时长、标价，以及买下会怎样（开通到哪天、续到哪天、升级后到哪天）。
- * 不能买的照样列出来，写明为什么（已永久拥有、持有更高分级、未满 18 周岁……），没有按钮。
- */
+/** 高级通行证套餐卡片：显示时长、价格、兑换结果或不可兑换原因。 */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { PassPlanOffer } from '../../features/content-pass/model/content-pass'
 import {
   planActionLabel,
   ratingHint,
-  ratingLabel,
   unavailableLabel
 } from '../../features/content-pass/presentation/content-pass'
 import { durationLabel, expiryLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
@@ -35,7 +31,7 @@ const outcome = computed(() => (props.offer.change === null
       <div class="min-w-0">
         <h3 class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ offer.name }}</h3>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          {{ ratingLabel(offer.rating, t) }} · {{ durationLabel(offer.durationDays, t) }}
+          {{ durationLabel(offer.durationDays, t) }}
         </p>
       </div>
       <span

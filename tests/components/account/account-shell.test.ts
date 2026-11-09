@@ -18,8 +18,7 @@ const global = {
     UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     AccountHero: true,
-    AccountStatsCard: true,
-    AccountWalletCard: true
+    AccountStatsCard: true
   }
 }
 
@@ -84,5 +83,32 @@ describe('AccountShell navigation', () => {
 
     await menuButton(wrapper, '浏览与推荐').trigger('click')
     expect(router.push).toHaveBeenCalledWith('/account/history')
+  })
+
+  it.each(['balance', 'points'])('opens %s records from another account page without carrying its filters', async (asset) => {
+    setMockRoute({ path: '/account/orders', query: { status: 'FULFILLED' } })
+    const wrapper = mount(AccountShell, { global })
+
+    await wrapper.get(`[data-testid="account-wallet-${asset}"]`).trigger('click')
+
+    expect(useRouter().push).toHaveBeenCalledWith({
+      path: '/account/wallet', query: asset === 'points' ? { tab: 'points' } : {}
+    })
+  })
+
+  it('switches assets on the wallet page while preserving an unconfirmed recharge', async () => {
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R42' } })
+    const wrapper = mount(AccountShell, { global })
+
+    await wrapper.get('[data-testid="account-wallet-points"]').trigger('click')
+    expect(useRouter().push).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: '/account/wallet', query: { payNo: 'R42', tab: 'points' }
+    }))
+
+    setMockRoute({ query: { payNo: 'R42', tab: 'points' } })
+    await wrapper.get('[data-testid="account-wallet-balance"]').trigger('click')
+    expect(useRouter().push).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: '/account/wallet', query: { payNo: 'R42' }
+    }))
   })
 })

@@ -1,3 +1,4 @@
+import type { DownloadPolicy, ContentDownloadsView } from '../model/content-download-settings'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safe-url'
 import { unwrap, type ApiResult } from '../../../services/http'
 import type { ArticleTypedContent, ContentArticleDetail, ContentArticleType, GamePackage, MediaSource } from '../model/content-article'
@@ -22,7 +23,6 @@ interface ApiVideoContent {
     id: ApiId
     title: string
     position: number
-    preview: boolean
     source: ApiMediaSource
     poster: ApiMediaSource | null
     subtitles: Array<{ id: ApiId; languageTag: string; label: string | null; format: 'VTT' | 'SRT' | 'ASS' | 'SSA' | 'TTML'; defaultSubtitle: boolean; position: number; source: ApiMediaSource }>
@@ -64,7 +64,7 @@ interface ApiGameContent {
     notes: string | null
     position: number
     packages: Array<{ id: ApiId; label: string | null; fileName: string | null; platform: string; architecture: string; position: number; source: ApiMediaSource }>
-    links: Array<{ id: ApiId; label: string; platform: string; host: string | null; position: number; url: string | null; extractionCode: string | null }>
+    links: Array<{ id: ApiId; label: string; platform: string; host: string | null; position: number; url: string | null; extractionCode: string | null, downloadPolicy?: DownloadPolicy }>
   }>
 }
 
@@ -78,6 +78,7 @@ export interface ApiContentArticleDetail {
   title: string
   summary: string | null
   bodyHtml: string
+  downloads?: ContentDownloadsView | null
   rating: ContentArticleDetail['rating']
   publishedAt: string | null
   updatedAt: string
@@ -151,7 +152,6 @@ function mapTypedContent(content: ApiTypedContent, complete: boolean): ArticleTy
             id: childId(episode.id),
             title: episode.title,
             position: episode.position,
-            preview: episode.preview,
             source: requiredMedia(episode.source),
             poster: media(episode.poster, true),
             subtitles: [...episode.subtitles]
@@ -250,7 +250,7 @@ function mapGameContent(
       }),
       links: byPosition(release.links).map(link => ({
         id: childId(link.id), label: link.label, platform: gamePlatform(link.platform), host: link.host ?? '',
-        position: link.position, url: link.url, extractionCode: link.extractionCode
+        position: link.position, url: link.url, extractionCode: link.extractionCode, downloadPolicy: link.downloadPolicy
       }))
     }))
   }
@@ -265,6 +265,7 @@ export function mapApiContentArticle(
     slug: payload.slug, title: payload.title, summary: payload.summary ?? '', bodyHtml: payload.bodyHtml, rating: payload.rating,
     publishedAt: payload.publishedAt, updatedAt: payload.updatedAt, version: payload.version, tags: [...payload.tags],
     taxonomy: (payload.taxonomy ?? []).map(term => ({ ...term, termId: id(term.termId) })),
+    downloads: payload.downloads,
     cover: media(payload.cover, true),
     author: payload.author ? { id: id(payload.author.id), displayName: payload.author.displayName, avatarUrl: safeImageUrl(payload.author.avatarUrl) } : null,
     stats: { ...payload.stats }, content: mapTypedContent(payload.content, options.complete === true)

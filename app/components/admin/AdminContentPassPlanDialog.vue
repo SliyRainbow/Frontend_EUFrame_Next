@@ -1,9 +1,5 @@
 <script setup lang="ts">
-/**
- * 新建或编辑一档内容通行证套餐：分级，加上系统商城共用的名称、标价、时长、上下架与排序（ListingFields）。
- *
- * 改价、改时长、改分级都不影响已经卖出的：买家的分级与到期时间在购买时就算定了。
- */
+/** 编辑高级通行证套餐；名称按时长确定，标价与上下架复用系统商城表单。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -12,7 +8,6 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
-import { PASS_RATINGS, type PassRating } from '../../features/content-pass/model/content-pass'
 import {
   emptyPassPlanForm,
   passPlanDraftOf,
@@ -20,7 +15,6 @@ import {
   passPlanFormProblem,
   type PassPlanForm
 } from '../../features/content-pass/model/plan-form'
-import { ratingHint, ratingLabel } from '../../features/content-pass/presentation/content-pass'
 
 const props = defineProps<{
   open: boolean
@@ -53,8 +47,9 @@ watch(() => [props.open, props.editing] as const, ([open, editing]) => {
 const problem = computed(() => passPlanFormProblem(form.value))
 const shownProblem = computed(() => (attempted.value ? problem.value : null))
 
-function chooseRating(rating: PassRating) {
-  form.value = { ...form.value, rating }
+function chooseDuration(durationDays: string) {
+  form.value = { ...form.value, durationDays, permanent: false,
+    name: t(durationDays === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName') }
 }
 
 async function save() {
@@ -89,26 +84,16 @@ async function save() {
     data-testid="admin-content-pass-plan-dialog"
     @close="emit('close')"
   >
-    <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-content-pass-plan">
-      <div class="space-y-2">
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('admin.contentPassPlans.form.rating') }}</p>
-        <div class="flex flex-wrap gap-2">
-          <md-filter-chip
-            v-for="rating in PASS_RATINGS"
-            :key="rating"
-            :data-testid="`admin-content-pass-plan-rating-${rating.toLowerCase()}`"
-            :label="ratingLabel(rating, t)"
-            :selected="form.rating === rating || undefined"
-            @click="chooseRating(rating)"
-          />
+    <ListingFields v-model:form="form" :problem="shownProblem" name-readonly test-id-prefix="admin-content-pass-plan">
+      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.description') }}</p>
+      <template #duration>
+        <div class="space-y-2">
+          <p class="text-sm font-medium">{{ t('admin.systemShop.form.durationDays') }}</p>
+          <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.systemShop.form.durationDays')">
+            <md-filter-chip v-for="duration in ['30', '15']" :key="duration" :data-testid="`admin-content-pass-plan-duration-${duration}`" :label="`${t(duration === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName')} · ${duration}d`" :selected="form.durationDays === duration || undefined" @click="chooseDuration(duration)" />
+          </div>
         </div>
-        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ ratingHint(form.rating, t) }}</p>
-        <p
-          v-if="form.rating !== 'TEEN'"
-          data-testid="admin-content-pass-plan-adult-hint"
-          class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]"
-        >{{ t('admin.contentPassPlans.form.adultHint') }}</p>
-      </div>
+      </template>
     </ListingFields>
 
     <template #actions>

@@ -111,10 +111,16 @@ const reportArticleId = computed(() => {
           :type="detail.type"
           :loading="!hasTitle"
           :title="detail.title"
+          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="titleLikeCount"
-        />
+        >
+          <template #meta>
+            <span v-if="detail.episodes.length" data-testid="video-detail-episode-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-video" class="size-4" />{{ t('contentMeta.episodes', { count: detail.episodes.length }) }}</span>
+            <span v-if="detail.totalDuration" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-4" />{{ t('contentMeta.duration', { duration: detail.totalDuration }) }}</span>
+          </template>
+        </ContentDetailHeader>
 
         <VideoPlayerPanel
           ref="playerPanelRef"
@@ -144,15 +150,10 @@ const reportArticleId = computed(() => {
           <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
         </div>
 
-        <section v-if="hasDescription" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+        <section v-if="hasDescription" data-testid="video-detail-description" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
           <!-- 文章正文统一通过 ArticleRichText 的白名单清洗后渲染。 -->
-          <ArticleRichText v-if="detail.description" :html="detail.description">
-            <template #empty>
-              {{ t('video.detail.emptyDescription') }}
-            </template>
-          </ArticleRichText>
-          <p v-else class="text-slate-400 dark:text-slate-500">{{ t('video.detail.emptyDescription') }}</p>
-          <div v-if="detail.taxonomy?.length" class="mt-4 flex flex-wrap gap-2.5" data-testid="video-detail-taxonomy">
+          <ArticleRichText v-if="detail.description" :html="detail.description" />
+          <div v-if="detail.taxonomy?.length" class="flex flex-wrap gap-2.5" :class="{ 'mt-4': detail.description }" data-testid="video-detail-taxonomy">
             <NuxtLink
               v-for="term in detail.taxonomy"
               :key="term.termId"
@@ -162,7 +163,7 @@ const reportArticleId = computed(() => {
               {{ categoryLabel(term) }}
             </NuxtLink>
           </div>
-          <ContentTagList v-if="detail.tags.length" class="mt-4" :tags="detail.tags" />
+          <ContentTagList v-if="detail.tags.length" :class="{ 'mt-4': detail.description || detail.taxonomy?.length }" :tags="detail.tags" />
         </section>
         <!-- 简介/标签骨架：跟真简介区域同高，避免加载完成后页面突然抖动 -->
         <section

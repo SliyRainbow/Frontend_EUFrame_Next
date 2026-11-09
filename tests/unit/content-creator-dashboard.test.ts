@@ -8,6 +8,8 @@ import {
 } from '../../app/features/content/api/content-creator-dashboard'
 import { useCreatorDashboard } from '../../app/composables/content/useCreatorDashboard'
 import { useCreatorWorks } from '../../app/composables/content/useCreatorWorks'
+import { useAuthSession } from '../../app/composables/auth/useAuthSession'
+import { effectScope } from 'vue'
 
 const work: CreatorWorkItem = {
   id: '9223372036854775806',
@@ -72,6 +74,19 @@ describe('creator dashboard API', () => {
 
 describe('creator composables', () => {
   beforeEach(() => resetNuxtImportMocks())
+
+  it('discards account statistics if the session changes while the request is in flight', async () => {
+    let resolve!: (value: CreatorDashboard) => void
+    const scope = effectScope()
+    const state = scope.run(() => useCreatorDashboard({ fetchDashboard: () => new Promise(settle => { resolve = settle }) }))!
+    const pending = state.load()
+    useAuthSession().invalidateSession()
+    resolve(dashboard)
+    await pending
+    expect(state.dashboard.value).toBeNull()
+    expect(state.pending.value).toBe(false)
+    scope.stop()
+  })
 
   it('recognizes a zero-data dashboard', async () => {
     const emptyDashboard: CreatorDashboard = {

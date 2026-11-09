@@ -226,7 +226,7 @@ function toCommentView(reply: ForumReply): ArticleCommentView {
     content: commentHtmlToText(reply.contentHtml),
     // 过一遍展示层清洗：把 span[data-mention] 渲染成指向个人主页的链接（与帖子正文一致），
     // 顺带给 v-html 加一层前端白名单——后端已净化，这里是纵深防御。
-    contentHtml: sanitizeRichText(reply.contentHtml),
+    contentHtml: sanitizeRichText(reply.contentHtml, { renderSmilies: true }),
     postedAt: formatMessageTime(reply.createdAt),
     likes: reply.likeCount,
     isLiked: reply.liked,

@@ -20,8 +20,8 @@ describe('content article mapper', () => {
     const detail = mapApiContentArticle(base({
       kind: 'VIDEO',
       episodes: [
-        { id: 12, title: 'Episode 2', position: 1, preview: false, source: video(102, 'https://cdn.example/2.mp4'), poster: null, subtitles: [] },
-        { id: 11, title: 'Episode 1', position: 0, preview: false, source: video(101, 'https://cdn.example/1.mp4'), poster: null, subtitles: [
+        { id: 12, title: 'Episode 2', position: 1, source: video(102, 'https://cdn.example/2.mp4'), poster: null, subtitles: [] },
+        { id: 11, title: 'Episode 1', position: 0, source: video(101, 'https://cdn.example/1.mp4'), poster: null, subtitles: [
           { id: 21, languageTag: 'zh-CN', label: null, format: 'VTT', defaultSubtitle: true, position: 0, source: { ...video(103, 'https://cdn.example/1.vtt'), mimeType: 'text/vtt' } }
         ] }
       ]
@@ -56,7 +56,7 @@ describe('content article mapper', () => {
 
   it('rejects unsafe required media URLs', () => {
     expect(() => mapApiContentArticle(base({
-      kind: 'VIDEO', episodes: [{ id: 1, title: 'Episode', position: 0, preview: false, source: video(1, 'javascript:alert(1)'), poster: null, subtitles: [] }]
+      kind: 'VIDEO', episodes: [{ id: 1, title: 'Episode', position: 0, source: video(1, 'javascript:alert(1)'), poster: null, subtitles: [] }]
     }))).toThrow('内容媒体地址无效')
   })
 
@@ -65,8 +65,8 @@ describe('content article mapper', () => {
     const payload = base({
       kind: 'VIDEO',
       episodes: [
-        { id: 11, title: 'Episode 1', position: 0, preview: false, source: unavailable, poster: null, subtitles: [] },
-        { id: null, title: 'New episode', position: 1, preview: false, source: video(106, 'https://cdn.example/new.mp4'), poster: null, subtitles: [] }
+        { id: 11, title: 'Episode 1', position: 0, source: unavailable, poster: null, subtitles: [] },
+        { id: null, title: 'New episode', position: 1, source: video(106, 'https://cdn.example/new.mp4'), poster: null, subtitles: [] }
       ]
     } as unknown as ApiContentArticleDetail['content'])
 

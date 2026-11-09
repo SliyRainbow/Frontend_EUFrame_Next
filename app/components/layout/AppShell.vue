@@ -9,6 +9,7 @@ import ThemeEditorPanel from '../theme/ThemeEditorPanel.vue'
 import type { NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
+import { provideFooterDock } from '../../composables/ui/useFooterDock'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
@@ -36,6 +37,10 @@ const shellMode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+const contentElement = ref<HTMLElement | null>(null)
+const footerDock = ref<HTMLElement | null>(null)
+const footerActions = ref<HTMLElement | null>(null)
+const { hidden: footerHidden, height: footerHeight, reveal: revealFooter } = provideFooterDock(contentElement, footerDock, footerActions)
 
 // 前台侧栏进站时收不收起，听用户主题的；之后手动开合只在这次浏览里算数，主题改了（编辑时）就跟着改
 const theme = useUserTheme()
@@ -74,7 +79,9 @@ if (import.meta.client) {
  * 绑定值始终与 isCollapsed 一致，配合下方 @property 注册做平滑过渡。
  */
 const sidebarWidthStyle = computed(() => ({
-  '--sidebar-width': isCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH
+  '--sidebar-width': isCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+  '--footer-dock-height': `${footerHeight.value}px`,
+  '--footer-dock-visible-height': footerHidden.value ? '0px' : `${footerHeight.value}px`
 }))
 
 function toggleDesktopSidebar() {
@@ -141,6 +148,7 @@ function closeMobileSidebar() {
       'lg:grid',
       'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]'
     ]"
+    @keydown.tab="revealFooter"
   >
     <div data-testid="desktop-sidebar-region" class="relative z-50 hidden h-full min-h-0 lg:block">
       <AppSidebar
@@ -174,19 +182,22 @@ function closeMobileSidebar() {
         @navigate="closeMobileSidebar"
       />
     </div>
-    <div data-testid="app-frame" class="flex h-screen min-w-0 flex-col">
+    <div data-testid="app-frame" class="app-frame relative flex h-screen min-w-0 flex-col">
       <GlobalAnnouncement />
       <AppTopbar :mode="shellMode" :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
-      <main data-testid="app-content" class="min-h-0 min-w-0 flex-1 overflow-auto p-4 [scroll-padding-bottom:calc(6rem+env(safe-area-inset-bottom))] sm:p-5 sm:[scroll-padding-bottom:1.25rem]">
+      <main ref="contentElement" data-testid="app-content" class="app-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
         <slot />
       </main>
-      <!-- 全局迷你播放条：文档流内常驻视口底部；音频本体在 runtime 单例，不随 shell 卸载停止 -->
+      <!-- 全局迷你播放条按页脚可见高度避让；音频不随 shell 卸载停止 -->
       <ClientOnly>
         <MiniPlayerBar />
         <!-- 主题编辑器：常驻外壳，换页不关，改的时候整站实时跟着变 -->
         <ThemeEditorPanel />
       </ClientOnly>
-      <AppFooter />
+      <div ref="footerDock" data-testid="app-footer-dock" class="app-footer-dock" :data-hidden="footerHidden" :inert="footerHidden">
+        <div ref="footerActions" data-testid="footer-actions" class="footer-actions lg:hidden" />
+        <AppFooter />
+      </div>
     </div>
   </div>
 </template>
@@ -196,9 +207,30 @@ function closeMobileSidebar() {
 .app-shell {
   transition: --sidebar-width 300ms var(--md-motion-emphasized);
 }
+.app-footer-dock {
+  flex-shrink: 0;
+  background: var(--md-sys-color-surface);
+}
+.footer-actions:empty { display: none; }
+@media (max-width: 1023px) {
+  .app-shell, .app-frame { height: 100dvh; }
+  .app-content {
+    padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+    scroll-padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+  }
+  .app-footer-dock {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 30;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    transition: transform 180ms ease;
+  }
+  .app-footer-dock[data-hidden="true"] { transform: translateY(100%); }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell {
+  .app-shell, .app-footer-dock {
     transition: none;
   }
 }

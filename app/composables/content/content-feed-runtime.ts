@@ -173,7 +173,7 @@ export function deleteRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string)
 /**
  * 查看者变了（登录、登出、换账号）：作废全部列表。
  *
- * 列表内容随查看者而变——分级上限（有通行证的人看得到 TEEN 及以上）、个性化推荐。沿用上一个人的缓存，
+ * 列表内容随查看者而变——ADULT 访问权限、个性化推荐。沿用上一个人的缓存，
  * 轻则看漏，重则把受分级限制的作品、别人的推荐留给下一个坐到这台电脑前的人。
  * 作废后 getCachedData 不再返回旧数据，下一次 ensureLoaded 重取；在途请求随代次推进一并作废。
  */

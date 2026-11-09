@@ -48,14 +48,14 @@ const TEEN_FOR_A_YEAR: MyPass = {
 
 function offer(overrides: Partial<PassPlanOffer> = {}): PassPlanOffer {
   return {
-    id: '3', name: '成人月卡', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: '6.00',
-    ageAttestationRequired: true, change: 'UPGRADE', resultingExpiresAt: '2026-11-04T08:00:00Z', shortensCurrent: true,
+    id: '3', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: '6.00',
+    ageAttestationRequired: true, change: 'EXTEND', resultingExpiresAt: '2026-11-04T08:00:00Z', shortensCurrent: false,
     unavailableReason: null, ...overrides
   }
 }
 
 const RECEIPT = {
-  purchaseNo: 'P20261005080000abcd1234', planId: '3', rating: 'ADULT' as const, change: 'UPGRADE' as const,
+  purchaseNo: 'P20261005080000abcd1234', planId: '3', rating: 'ADULT' as const, change: 'EXTEND' as const,
   paymentMethod: 'POINTS' as const, paidPoints: 500, paidAmount: null, expiresAt: '2026-11-04T08:00:00Z'
 }
 
@@ -115,18 +115,12 @@ describe('ContentPassPurchaseDialog', () => {
     wrapper.unmount()
   })
 
-  it('says how the upgrade ends sooner and waits for both consents', async () => {
+  it('shows premium access and requires the age attestation without an upgrade prompt', async () => {
     const wrapper = mountDialog()
-
-    expect(wrapper.get('[data-testid="content-pass-purchase-result"]').text()).toBe('买下后：仅限成人通行证，有效期至 2026/11/04')
-    expect(wrapper.get('[data-testid="content-pass-purchase-shorter"]').text())
-      .toContain('你现在的青少年通行证有效期至 2027/09/01；升级后仅限成人通行证有效期至 2026/11/04')
+    expect(wrapper.find('[data-testid="content-pass-purchase-shorter"]').exists()).toBe(false)
     expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
     await check(wrapper, 'content-pass-age-attested')
-    expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
-    await check(wrapper, 'content-pass-accept-shorter')
     expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined()
-    expect(confirmButton(wrapper).text()).toBe('确认支付 500 积分')
   })
 
   it('asks for nothing extra when buying a teen pass that does not cut anything short', () => {
@@ -142,7 +136,6 @@ describe('ContentPassPurchaseDialog', () => {
       .mockResolvedValueOnce(RECEIPT)
     const wrapper = mountDialog()
     await check(wrapper, 'content-pass-age-attested')
-    await check(wrapper, 'content-pass-accept-shorter')
 
     await confirmButton(wrapper).trigger('click')
     await flushPromises()
@@ -150,7 +143,7 @@ describe('ContentPassPurchaseDialog', () => {
     await flushPromises()
 
     const [first, second] = api.purchasePass.mock.calls.map(call => call[0])
-    expect(first).toMatchObject({ planId: '3', paymentMethod: 'POINTS', confirmedPrice: '500', acceptShorterPass: true, ageAttested: true })
+    expect(first).toMatchObject({ planId: '3', paymentMethod: 'POINTS', confirmedPrice: '500', acceptShorterPass: false, ageAttested: true })
     expect(second.idempotencyKey).toBe(first.idempotencyKey)
     expect(wrapper.emitted('purchased')).toEqual([[RECEIPT]])
     expect(wrapper.get('[data-testid="content-pass-purchase-receipt"]').text()).toContain('购买单号 P20261005080000abcd1234')

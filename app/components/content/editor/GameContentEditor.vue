@@ -72,7 +72,7 @@ function value(event: Event): string {
         <h2 class="text-base font-semibold">{{ t('creator.game.infoSection') }}</h2>
         <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.infoDescription') }}</p>
       </header>
-      <div class="grid gap-4 md:grid-cols-3">
+      <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
         <label class="space-y-1.5">
           <span class="text-sm font-medium">{{ t('creator.game.developer') }}</span>
           <input data-testid="game-developer" :value="developer" maxlength="200" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="emit('update:developer', value($event))">

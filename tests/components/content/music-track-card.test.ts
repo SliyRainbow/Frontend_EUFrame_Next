@@ -12,6 +12,7 @@ const sample = {
   id: 'music-track-1',
   rank: 1,
   title: '夏日的风',
+  author: '发布者',
   artist: '林夕',
   album: '同名专辑',
   duration: '03:42',

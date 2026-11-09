@@ -2,7 +2,7 @@
 /**
  * 全站迷你播放条：放过歌、还没关的时候贴在右下角，换页不打断播放。
  * 默认收成贴边的一小块，只露封面（在放时角上有均衡器标记）；点开显示曲名和播放、下一首、收起、关闭，
- * 点曲名打开全屏播放。手机上抬高一截，让开详情页底部的操作栏。
+ * 点曲名打开全屏播放。手机上跟随页脚实际高度避让，页脚收起后贴近底部。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -70,7 +70,7 @@ function openFullPlayer() {
 .mini-player {
   position: fixed;
   right: 0;
-  bottom: 8.5rem;
+  bottom: calc(var(--footer-dock-visible-height, 0px) + 0.75rem + env(safe-area-inset-bottom));
   z-index: 75;
   color: var(--md-sys-color-on-surface);
 }

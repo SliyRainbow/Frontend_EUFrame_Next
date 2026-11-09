@@ -1,3 +1,4 @@
+import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
 import { createPlaceholderContentActions } from './article-view'
@@ -49,6 +50,7 @@ export interface GameDetailDTO {
   liked: boolean
   collected: boolean
   tags: string[]
+  facts?: ContentFact[]
   coverUrl: string
   coverWidth?: number | null
   coverHeight?: number | null

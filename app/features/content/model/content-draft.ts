@@ -4,6 +4,7 @@
  * 本文件是草稿模型的统一入口（类型、创建、校验、序列化），各品类的细节在 content-draft-<品类>.ts，
  * 这里只做通用字段与按 type 分派。新增品类时 ContentDraft 联合类型加一支，下面三个 switch 会逼着补齐。
  */
+import { serializeDownloadSettings, type ContentDownloadSettings } from './content-download-settings'
 import { pushId, pushLength, pushRequired, type ContentDraftValidationIssue, type ContentDraftValidationMode } from './content-draft-rules'
 import { createGalleryContent, serializeGalleryContent, validateGalleryContent, type GalleryContent, type GalleryWritePayload } from './content-draft-gallery'
 import {
@@ -72,6 +73,7 @@ interface ContentDraftBase {
   title: string
   summary: string
   bodyHtml: string
+  downloads?: ContentDownloadSettings
   coverAssetId: string
   tags: string[]
   /** 选中的子分类 term id（字符串，与其它 id 字段一致；后端按 type 与维度模式校验）。 */
@@ -123,6 +125,7 @@ export interface ContentArticleWriteRequest {
   title: string
   summary: string
   bodyHtml: string
+  downloads?: ContentDownloadSettings
   coverAssetId?: string
   tags: string[]
   taxonomyTermIds: string[]
@@ -143,6 +146,7 @@ function baseDraft(): ContentDraftBase {
     title: '',
     summary: '',
     bodyHtml: '',
+    downloads: { resources: [], ebookPolicy: 'ALLOW' },
     coverAssetId: '',
     tags: [],
     taxonomyTermIds: [],
@@ -220,6 +224,7 @@ export function serializeContentDraft(draft: ContentDraft, status: ContentWriteS
     title: draft.title.trim(),
     summary: draft.summary.trim(),
     bodyHtml: draft.bodyHtml,
+    downloads: serializeDownloadSettings(draft),
     ...(coverAssetId ? { coverAssetId } : {}),
     tags: normalizeDraftTags(draft.tags),
     taxonomyTermIds: [...new Set((draft.taxonomyTermIds ?? []).filter(id => id && id.trim()))]

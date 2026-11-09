@@ -208,6 +208,7 @@ export default defineNuxtConfig({
     // 商户经营从账号中心搬进了独立的 /merchant 平台。旧地址多半躺在某些人的收藏夹里，
     // 留一条 301 比让他们撞 404 强；301 而非 302 是因为这次搬迁是永久的。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
+    rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
     // These pages receive one-use OAuth tickets in their URLs.
     for (const route of ['/auth/qq/bind', '/auth/qq/complete']) {
       rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }

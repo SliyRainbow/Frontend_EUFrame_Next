@@ -12,6 +12,7 @@ export default {
     menu: '更多操作',
     retry: '重试',
     loadFailed: '加载失败，请重试',
+    commentSort: '评论排序',
     smilies: {
       picker: '表情',
       preview: '[表情]'
@@ -185,8 +186,12 @@ export default {
     }
   },
   footer: {
+    quote: '一言',
+    nextQuote: '换一句',
     copyright: '© EUFrameNext',
-    terms: '服务条款',
+    navigation: '站点信息与帮助',
+    about: '关于我们',
+    terms: '用户协议',
     privacy: '隐私政策',
     contact: '联系我们'
   },

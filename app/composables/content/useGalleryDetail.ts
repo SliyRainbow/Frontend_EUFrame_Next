@@ -24,6 +24,7 @@ export interface UseGalleryDetailOptions extends Omit<FetchArticleDetailOptions,
   recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: GalleryDetailDTO | Ref<GalleryDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
+  viewerKey?: Ref<string>
 }
 
 /** 图集详情：共享骨架（useContentDetail）+ 图集自己的取数与延迟分区（评论、推荐）。 */
@@ -39,6 +40,7 @@ export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDe
       requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
       initialDetail: options.initialDetail,
       autoLoadOnIdChange: options.autoLoadOnIdChange,
+    viewerKey: options.viewerKey,
       mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
       deferredSections: {
         comments: {

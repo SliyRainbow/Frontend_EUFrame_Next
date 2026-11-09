@@ -137,6 +137,7 @@ export async function purchasePass(
 export function isStalePassOfferError(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.code !== 409) return false
   return error.messageKey === 'content_pass.price_changed'
+    || error.messageKey === 'content_pass.plan_retired'
     || error.messageKey === 'content_pass.shorter_pass_unconfirmed'
     || error.messageKey === 'content_pass.already_permanent'
     || error.messageKey === 'content_pass.higher_rating_held'

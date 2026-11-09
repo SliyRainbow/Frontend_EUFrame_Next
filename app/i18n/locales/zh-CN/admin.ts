@@ -79,7 +79,7 @@ export default {
     },
     contentPassPlans: {
       title: '通行证套餐',
-      description: '用户中心卖哪几档内容通行证、各自多少天、多少钱。改价、改时长不影响已经卖出的；卖出过的只能下架。',
+      description: '管理高级通行证的30天和15天套餐及价格。两种套餐权限相同；已售记录保留原成交信息。',
       create: '新建套餐',
       createTitle: '新建套餐',
       editTitle: '编辑套餐',
@@ -108,7 +108,7 @@ export default {
       },
       form: {
         rating: '分级',
-        adultHint: '成人指导与仅限成人只卖给声明已满 18 周岁的用户；资料里生日未满 18 岁的看不到购买按钮。'
+        adultHint: '高级通行证仅向已满18周岁的用户开放。'
       }
     },
     decorations: {
@@ -1578,12 +1578,18 @@ export default {
         'mall-policy': { title: '商城策略', desc: '货币、积分兑换与交易规则' },
         'mall-payment': { title: '商城支付', desc: '易支付现金通道的网关与商户凭据' },
         'site-basics': { title: '站点基础', desc: '站点名称、品牌、备案与版权信息' },
+        'site-quotes': { title: '底栏一言', desc: '维护站内句库，在页脚展示句子与可选出处；空句库自动隐藏' },
         'feature-modules': { title: '功能模块', desc: '控制公开站点的内容模块入口' },
         storage: { title: '存储', desc: '上传、CDN 与对象存储配置' },
         mail: { title: '邮件', desc: '验证码与通知的 SMTP 服务配置' },
         'third-party-login': { title: '第三方登录', desc: '配置 QQ OAuth 登录与已有账号绑定' },
         announcement: { title: '公告', desc: '配置面向全站用户的公告内容' },
         maintenance: { title: '维护', desc: '配置维护模式与维护提示' }
+      },
+      quotes: {
+        add: '添加句子', count: '{count} / {max} 条', text: '第 {number} 句', source: '出处（选填）',
+        remove: '删除第 {number} 句', empty: '句库还空着，添加一句喜欢的话吧。',
+        invalid: '请填写不重复的句子，每句最多 200 字，出处最多 80 字，句库最多 200 条。'
       },
       sensitivePlaceholder: '出于安全已隐藏；留空表示不修改',
       mailTest: {
@@ -1641,6 +1647,7 @@ export default {
         announcement: { title: '公告与维护', desc: '全站公告与维护模式' }
       },
       fields: {
+        site_quotes: { enabled: '启用底栏一言', entries: '句库' },
         site_basic: {
           siteName: '站点名称',
           siteUrl: '站点地址',

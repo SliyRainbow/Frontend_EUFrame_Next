@@ -5,12 +5,7 @@ type Translate = (key: string, params?: Record<string, unknown>) => string
 
 const PREFIX = 'contentPass'
 
-/** 分级名：青少年、成人指导、仅限成人。 */
-export function ratingLabel(rating: PassRating, t: Translate): string {
-  return t(`${PREFIX}.ratings.${rating}.label`)
-}
-
-/** 这一级放开到哪：「可浏览青少年及以下分级的作品」。 */
+/** 当前套餐的访问范围说明；旧类型仅用于读取既有记录。 */
 export function ratingHint(rating: PassRating, t: Translate): string {
   return t(`${PREFIX}.ratings.${rating}.hint`)
 }

@@ -25,8 +25,7 @@ const props = defineProps<{ item: ContentFeedItem }>()
 // 瀑布流**，不能放进等高的 CSS grid：grid 会把同一行拉成一样高，横版文学卡被撑出
 // 大片空白，视频/游戏卡的 h-full 也会跟着被拉长。
 //
-// 文学卡用横版（左小封面 + 右文本）。竖版在瀑布流宽列里 3:4 封面会被拉得过高，
-// 视觉上压过周围的视频/图集封面；横版用 w-20 固定小封面，宽窄列都稳。
+// 文学卡按自身宽度切换横排与上下排，首页窄列和分区列表复用同一个组件。
 // 音乐的分区卡是列表行（MusicTrackCard），放进瀑布流格子里不成形，
 // 单独有 [MusicMiniCard](./MusicMiniCard.vue) 兜底。
 type Variant = 'video' | 'gallery' | 'game' | 'literature' | 'music'

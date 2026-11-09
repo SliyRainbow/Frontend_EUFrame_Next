@@ -2,13 +2,14 @@
  * 钱包流水服务：对接 euframe-user 的余额/积分流水端点。
  *
  * 后端契约：
- *   GET /api/users/me/wallet/history?page&size&type
+ *   GET /api/users/me/wallet/records?page&size&type
  *     -> Result<SpringPage<WalletTransactionVO>>
  *
- * type 可选筛选 'BALANCE' | 'POINTS'；不传则返回全部。
+ * BALANCE 合并充值状态与收支；未入账充值的 amount 为 null。POINTS 只含积分收支。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../http'
 import { normalizeId, type ApiId } from '../../utils/id'
+import type { WalletRechargeStatus } from '../../features/commerce/api/wallet-recharge'
 
 export type WalletTransactionType = 'BALANCE' | 'POINTS'
 
@@ -17,7 +18,9 @@ export interface WalletTransactionVO {
   userId: string
   type: WalletTransactionType
   /** 金额。BALANCE 用 BigDecimal 字符串，POINTS 用整数；前端按 type 做格式化 */
-  amount: string | number
+  amount: string | number | null
+  balanceAfter?: string | null
+  recharge?: { payNo: string; status: WalletRechargeStatus; channel: string; amount: string } | null
   description: string | null
   createTime: string
 }
@@ -60,7 +63,7 @@ export async function fetchWalletHistory(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<WalletTransactionApiDTO>>(
-      '/api/users/me/wallet/history',
+      '/api/users/me/wallet/records',
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,

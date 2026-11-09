@@ -24,7 +24,6 @@ export interface VideoEpisodeDraft {
   title: string
   videoAssetId: string
   posterAssetId: string
-  preview: boolean
   subtitles: VideoSubtitleDraft[]
 }
 
@@ -39,7 +38,6 @@ export interface VideoWritePayload {
     position: number
     videoAssetId: string
     posterAssetId?: string
-    preview: boolean
     subtitles: Array<{
       subtitleId?: string
       assetId: string
@@ -56,12 +54,11 @@ export function createVideoContent(): VideoContent {
   return { episodes: [] }
 }
 
-export function createVideoEpisode(position = 0): VideoEpisodeDraft {
+export function createVideoEpisode(): VideoEpisodeDraft {
   return {
     title: '',
     videoAssetId: '',
     posterAssetId: '',
-    preview: position === 0,
     subtitles: []
   }
 }
@@ -95,7 +92,6 @@ export function serializeVideoContent(video: VideoContent): VideoWritePayload {
       position,
       videoAssetId: episode.videoAssetId.trim(),
       ...(optionalId(episode.posterAssetId) ? { posterAssetId: optionalId(episode.posterAssetId) } : {}),
-      preview: episode.preview,
       subtitles: episode.subtitles.map((subtitle, subtitlePosition) => ({
         ...(subtitle.subtitleId ? { subtitleId: subtitle.subtitleId.trim() } : {}),
         assetId: subtitle.assetId.trim(),

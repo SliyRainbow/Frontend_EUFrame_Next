@@ -54,7 +54,7 @@ export function useContentDownload(options: { interDownloadDelayMs?: number, ide
   }
 
   async function download(resources: DownloadResource[]) {
-    if (downloading.value || !resources.length) return
+    if (downloading.value || !resources.length || resources.some(resource => resource.allowed === false)) return
     if (!isAuthenticated.value) {
       void goToAuthPage('login')
       return
@@ -71,7 +71,7 @@ export function useContentDownload(options: { interDownloadDelayMs?: number, ide
           triggerBrowserDownload(url, file.filename)
           blobTimers.set(url, setTimeout(() => { URL.revokeObjectURL(url); blobTimers.delete(url) }, 60_000))
         } else {
-          const grant = await fetchDownloadUrl(resource.assetId, { apiBase, signal: request.signal })
+          const grant = await fetchDownloadUrl(resource.assetId, { apiBase, articleId: resource.articleId, signal: request.signal })
           if (!request.current()) return
           triggerBrowserDownload(grant.url)
         }

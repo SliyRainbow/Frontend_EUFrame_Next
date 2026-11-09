@@ -1,10 +1,5 @@
 <script setup lang="ts">
-/**
- * 内容通行证套餐：用户中心卖哪几档、各自放开到哪个分级、多少天、多少钱。
- *
- * 用户用钱包里的积分或余额买；成人指导及以上只卖给声明已满 18 周岁的人。改价、改时长不影响已经卖出的；
- * 删除只对没上架、也没卖出过的开放——卖出过的有购买记录引用着，只能下架。套餐是运营级小数据，不分页。
- */
+/** 高级通行证套餐管理：配置15天或30天套餐的价格与上下架，已售记录保留成交信息。 */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
@@ -16,7 +11,6 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { deletePassPlan, fetchPassPlans, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
-import { ratingLabel } from '../../features/content-pass/presentation/content-pass'
 import { durationLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
 
 definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
@@ -42,7 +36,6 @@ watch(sessionKey, () => {
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'name', label: t('admin.contentPassPlans.columns.name') },
-  { key: 'rating', label: t('admin.contentPassPlans.columns.rating') },
   { key: 'price', label: t('admin.contentPassPlans.columns.price') },
   { key: 'status', label: t('admin.contentPassPlans.columns.status') },
   { key: 'purchases', label: t('admin.contentPassPlans.columns.purchases'), align: 'right' },
@@ -132,10 +125,6 @@ onMounted(() => { void load() })
       <template #cell-name="{ row }">
         <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ (row as PassPlan).name }}</p>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ durationLabel((row as PassPlan).durationDays, t) }}</p>
-      </template>
-
-      <template #cell-rating="{ row }">
-        <span class="text-sm text-[var(--md-sys-color-on-surface)]">{{ ratingLabel((row as PassPlan).rating, t) }}</span>
       </template>
 
       <template #cell-price="{ row }">

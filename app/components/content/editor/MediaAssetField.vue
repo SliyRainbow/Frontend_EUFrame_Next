@@ -13,16 +13,19 @@ import { useMediaUpload, type MediaUploadTaskView } from '../../../composables/c
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from './MediaAssetPreview.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
 
 const props = withDefaults(defineProps<{
   modelValue: string
   label: string
   kind?: MediaAssetFieldKind
   required?: boolean
+  layout?: 'card' | 'row'
   testId?: string
 }>(), {
   kind: 'image',
   required: false,
+  layout: 'card',
   testId: 'media-asset-field'
 })
 
@@ -36,7 +39,10 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const input = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
+const previewOpen = ref(false)
 const selectedAsset = shallowRef<MediaAssetSummary | null>(null)
+const canPreview = computed(() => selectedAsset.value?.previewable
+  && ['IMAGE', 'VIDEO', 'AUDIO'].includes(selectedAsset.value.kind))
 /** 选的文件不合上传设置时的原因（格式或大小），就地告诉作者 */
 const rejection = ref('')
 const restoring = ref(false)
@@ -58,6 +64,7 @@ watch(identity, () => {
   selectedAsset.value = null
   currentTaskId.value = null
   libraryOpen.value = restoring.value = restoreFailed.value = false
+  previewOpen.value = false
   rejection.value = ''
 }, { flush: 'sync' })
 
@@ -78,10 +85,12 @@ function optimisticAsset(task: MediaUploadTaskView, assetId: string): MediaAsset
 }
 
 function chooseFile(): void {
+  previewOpen.value = false
   input.value?.click()
 }
 
 function openLibrary(): void {
+  previewOpen.value = false
   libraryOpen.value = true
 }
 
@@ -172,6 +181,7 @@ function selectFromLibrary(asset: MediaAssetSummary): void {
 }
 
 function remove(): void {
+  previewOpen.value = false
   reads.invalidate()
   uploads.invalidate()
   selectedAsset.value = null
@@ -182,6 +192,7 @@ function remove(): void {
 }
 
 watch(() => props.modelValue, (assetId) => {
+  previewOpen.value = false
   if (!assetId) {
     reads.invalidate()
     uploads.invalidate()
@@ -199,7 +210,7 @@ watch(() => props.modelValue, (assetId) => {
 </script>
 
 <template>
-  <div :data-testid="props.testId" class="space-y-1.5">
+  <div :data-testid="props.testId" class="media-asset-field min-w-0 space-y-1.5" :class="{ 'media-asset-field--row': layout === 'row' }">
     <label class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
       {{ label }}<span v-if="required" aria-hidden="true" class="text-[var(--md-sys-color-error)]"> *</span>
     </label>
@@ -208,9 +219,12 @@ watch(() => props.modelValue, (assetId) => {
       {{ t(kind === 'subtitle' ? 'creator.mediaAsset.subtitlePreviewHint' : 'creator.mediaAsset.lyricsPreviewHint') }}
     </p>
 
-    <div v-if="selectedAsset" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
-      <MediaAssetPreview :asset="selectedAsset" />
-      <div class="flex items-center justify-end gap-1 border-t border-[var(--md-sys-color-outline-variant)] px-2 py-1.5">
+    <div v-if="selectedAsset" class="media-asset-field__control media-asset-field__selection overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+      <MediaAssetPreview class="min-w-0 flex-1" :asset="selectedAsset" :layout="layout" defer />
+      <div class="media-asset-field__actions flex shrink-0 items-center justify-end gap-1 px-2 py-1.5">
+        <button v-if="layout === 'row' && canPreview" type="button" data-testid="media-asset-open-preview" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('creator.mediaAsset.openPreview')" :aria-label="t('creator.mediaAsset.openPreview')" @click="previewOpen = true">
+          <UIcon name="i-lucide-eye" class="size-4" />
+        </button>
         <button type="button" data-testid="media-asset-replace-upload" :disabled="uploadBusy || uploadClosed" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :title="t('creator.mediaAsset.replaceUpload')" :aria-label="t('creator.mediaAsset.replaceUpload')" @click="chooseFile">
           <UIcon name="i-lucide-upload" class="size-4" />
         </button>
@@ -223,17 +237,15 @@ watch(() => props.modelValue, (assetId) => {
       </div>
     </div>
 
-    <div v-else-if="restoring" data-testid="media-asset-restoring" class="flex min-h-32 items-center justify-center gap-2 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-sm text-[var(--md-sys-color-on-surface-variant)]">
+    <div v-else-if="restoring" data-testid="media-asset-restoring" class="media-asset-field__control flex items-center justify-center gap-2 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-sm text-[var(--md-sys-color-on-surface-variant)]" :class="{ 'min-h-32': layout === 'card' }">
       <span class="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
       {{ t('creator.mediaAsset.restoring') }}
     </div>
 
-    <div v-else class="grid min-h-32 place-items-center rounded-lg border border-dashed border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-4 text-center">
-      <div>
-        <UIcon :name="kind === 'image' ? 'i-lucide-image-plus' : kind === 'video' ? 'i-lucide-file-video' : kind === 'audio' ? 'i-lucide-file-audio' : kind === 'archive' ? 'i-lucide-file-archive' : 'i-lucide-file-plus'" class="mx-auto size-7 text-[var(--md-sys-color-on-surface-variant)]" />
-        <p v-if="restoreFailed" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ t('creator.mediaAsset.restoreFailed') }}</p>
-        <p v-if="rejection" role="alert" data-testid="media-asset-rejection" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ rejection }}</p>
-        <div class="mt-3 flex flex-wrap justify-center gap-2">
+    <div v-else class="media-asset-field__control media-asset-field__empty grid place-items-center rounded-lg border border-dashed border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-3 text-center" :class="{ 'min-h-32': layout === 'card' }">
+      <div :class="{ 'w-full': layout === 'row' }">
+        <UIcon v-if="layout === 'card'" :name="kind === 'image' ? 'i-lucide-image-plus' : kind === 'video' ? 'i-lucide-file-video' : kind === 'audio' ? 'i-lucide-file-audio' : kind === 'archive' ? 'i-lucide-file-archive' : 'i-lucide-file-plus'" class="mx-auto size-7 text-[var(--md-sys-color-on-surface-variant)]" />
+        <div class="media-asset-field__choices flex flex-wrap justify-center gap-2" :class="{ 'mt-3': layout === 'card' }">
           <button type="button" data-testid="media-asset-upload" :disabled="uploadBusy || uploadClosed" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-40" @click="chooseFile">
             <UIcon name="i-lucide-upload" class="size-4" />
             {{ t('creator.mediaAsset.upload') }}
@@ -243,9 +255,13 @@ watch(() => props.modelValue, (assetId) => {
             {{ t('creator.mediaAsset.chooseLibrary') }}
           </button>
         </div>
-        <p data-testid="media-asset-rules" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
+        <p v-if="layout === 'card'" data-testid="media-asset-rules" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
       </div>
     </div>
+
+    <p v-if="layout === 'row' && !selectedAsset && !restoring" data-testid="media-asset-rules" class="px-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
+    <p v-if="!selectedAsset && restoreFailed" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ t('creator.mediaAsset.restoreFailed') }}</p>
+    <p v-if="rejection" role="alert" data-testid="media-asset-rejection" class="text-xs text-[var(--md-sys-color-error)]">{{ rejection }}</p>
 
     <div v-if="current && current.status !== 'completed'" class="space-y-1" data-testid="media-upload-task">
       <div class="h-1.5 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]">
@@ -270,5 +286,21 @@ watch(() => props.modelValue, (assetId) => {
       @update:open="libraryOpen = $event"
       @select="selectFromLibrary"
     />
+    <ModalDialog :open="previewOpen" :title="t('creator.mediaAsset.openPreview')" max-width="56rem" data-testid="media-asset-preview-dialog" @close="previewOpen = false">
+      <MediaAssetPreview v-if="previewOpen && selectedAsset" :key="selectedAsset.id" :asset="selectedAsset" layout="preview">
+        <template #actions>
+          <button type="button" class="h-8 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-highest)]" @click="previewOpen = false">{{ t('common.close') }}</button>
+        </template>
+      </MediaAssetPreview>
+    </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.media-asset-field__actions { border-top: 1px solid var(--md-sys-color-outline-variant); }
+.media-asset-field--row .media-asset-field__control { min-height: 6rem; }
+.media-asset-field--row .media-asset-field__selection { display: flex; align-items: center; }
+.media-asset-field--row .media-asset-field__actions { border-top: 0; gap: 0; padding-inline: 0 0.25rem; }
+.media-asset-field--row .media-asset-field__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 22rem; margin-inline: auto; }
+.media-asset-field--row .media-asset-field__choices button { height: auto; min-height: 2.5rem; justify-content: center; padding: 0.375rem 0.5rem; line-height: 1.25rem; }
+</style>

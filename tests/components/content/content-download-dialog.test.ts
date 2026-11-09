@@ -16,6 +16,23 @@ function groups(): DownloadResourceGroup[] {
 }
 
 describe('ContentDownloadDialog', () => {
+  it('excludes locked files from select-all and clears a selection when permission is revoked', async () => {
+    const initial = groups()
+    initial[1]!.resources[0]!.allowed = false
+    initial[1]!.resources[0]!.policy = 'PASS'
+    const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: initial }, global })
+    expect(wrapper.findAll('[data-testid="download-resource-row"]')[1]!.attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="download-toggle-all"]').trigger('click')
+    await wrapper.get('[data-testid="download-toggle-all"]').trigger('click')
+    await wrapper.get('[data-testid="download-confirm"]').trigger('click')
+    expect((wrapper.emitted('download')![0]![0] as Array<{ assetId: string }>).map(item => item.assetId)).toEqual(['1'])
+    const revoked = groups()
+    revoked.forEach(group => group.resources.forEach(resource => { resource.allowed = false; resource.policy = 'DISABLED' }))
+    await wrapper.setProps({ groups: revoked })
+    expect(wrapper.get('[data-testid="download-confirm"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('[data-testid="download-resource-row"]').every(row => row.attributes('aria-pressed') === 'false')).toBe(true)
+  })
+
   it('renders every resource but preselects only the first (primary) group', () => {
     const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: groups() }, global })
     const rows = wrapper.findAll('[data-testid="download-resource-row"]')

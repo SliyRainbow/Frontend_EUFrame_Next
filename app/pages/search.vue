@@ -31,14 +31,16 @@ const queryText = (key: string) => {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? ''
 }
 const keyword = computed(() => queryText('q'))
-const activeTab = computed<SearchTabKey>(() => TABS.find(tab => tab.key === queryText('tab'))?.key ?? 'all')
+const tag = computed(() => queryText('tag'))
+const tabs = computed(() => tag.value ? TABS.filter(tab => !['topic', 'user'].includes(tab.key)) : TABS)
+const activeTab = computed<SearchTabKey>(() => tabs.value.find(tab => tab.key === queryText('tab'))?.key ?? 'all')
 const currentPage = computed(() => {
   const page = Number(queryText('page') || '1')
   return Number.isSafeInteger(page) && page > 0 ? page : 1
 })
 
 useSeo({
-  title: () => keyword.value ? t('seo.search.titleWithQuery', { q: keyword.value }) : t('seo.search.title'),
+  title: () => tag.value ? t('contentMeta.tagged', { tag: tag.value }) : keyword.value ? t('seo.search.titleWithQuery', { q: keyword.value }) : t('seo.search.title'),
   robots: 'noindex,follow'
 })
 
@@ -53,15 +55,15 @@ const contentType = computed(() => {
 })
 
 function gotoTab(tab: SearchTabKey) {
-  if (tab !== activeTab.value) void router.push({ path: '/search', query: { q: keyword.value, tab: tab === 'all' ? undefined : tab } })
+  if (tab !== activeTab.value) void router.push({ path: '/search', query: { q: keyword.value || undefined, tag: tag.value || undefined, tab: tab === 'all' ? undefined : tab } })
 }
 function gotoPage(page: number) {
   if (page < 1 || page > totalPages.value || page === currentPage.value || search.pending.value) return
-  void router.push({ path: '/search', query: { q: keyword.value, tab: activeTab.value === 'all' ? undefined : activeTab.value, page: String(page) } })
+  void router.push({ path: '/search', query: { q: keyword.value || undefined, tag: tag.value || undefined, tab: activeTab.value === 'all' ? undefined : activeTab.value, page: String(page) } })
 }
 function reload() {
-  if (!keyword.value) { search.reset(); return }
-  return search.loadByType({ keyword: keyword.value, type: SEARCH_TAB_TYPE_MAP[activeTab.value], page: currentPage.value, size: PAGE_SIZE })
+  if (!keyword.value && !tag.value) { search.reset(); return }
+  return search.loadByType({ keyword: keyword.value, ...(tag.value ? { tag: tag.value } : {}), type: SEARCH_TAB_TYPE_MAP[activeTab.value], page: currentPage.value, size: PAGE_SIZE })
 }
 
 // Keep a stable result region; fast requests never flash a skeleton or an empty music container.
@@ -74,7 +76,7 @@ watch(() => search.pending.value, pending => {
 }, { flush: 'sync' })
 onScopeDispose(() => { clearTimeout(loadingTimer) })
 
-watch(() => [keyword.value, activeTab.value, currentPage.value, sessionKey.value], () => { void reload() }, { flush: 'sync' })
+watch(() => [keyword.value, tag.value, activeTab.value, currentPage.value, sessionKey.value], () => { void reload() }, { flush: 'sync' })
 if (siteSettings.loaded.value && !siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
 onMounted(() => {
   void reload()
@@ -86,10 +88,14 @@ onMounted(() => {
 
 <template>
   <div data-testid="search-page">
-    <PageHeader icon="i-lucide-search" :title="t('search.title')" :description="keyword ? t('search.description', { keyword }) : t('search.descriptionEmpty')" />
+    <PageHeader icon="i-lucide-search" :title="tag ? t('contentMeta.tagged', { tag }) : t('search.title')" :description="keyword ? t('search.description', { keyword }) : tag ? '' : t('search.descriptionEmpty')" />
+    <div v-if="tag" data-testid="search-tag-filter" class="my-4 flex items-center gap-2 text-sm text-[var(--md-sys-color-primary)]">
+      <UIcon name="i-lucide-tag" class="size-4" />{{ t('contentMeta.tagged', { tag }) }}
+      <NuxtLink :to="{ path: '/search', query: { q: keyword || undefined } }" :aria-label="t('contentMeta.clearTag')" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container)]"><UIcon name="i-lucide-x" class="size-4" /></NuxtLink>
+    </div>
     <nav data-testid="search-tabs" class="mt-2 flex flex-wrap items-center gap-2">
       <button
-        v-for="tab in TABS" :key="tab.key" type="button" :data-testid="`search-tab-${tab.key}`" :data-active="String(tab.key === activeTab)"
+        v-for="tab in tabs" :key="tab.key" type="button" :data-testid="`search-tab-${tab.key}`" :data-active="String(tab.key === activeTab)"
         :class="['inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
           tab.key === activeTab ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
             : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300']"
@@ -99,7 +105,7 @@ onMounted(() => {
       </button>
     </nav>
     <section class="mt-6 min-h-48" :aria-busy="search.pending.value">
-      <EmptyState v-if="!keyword" :message="t('search.emptyKeyword')" />
+      <EmptyState v-if="!keyword && !tag" :message="t('search.emptyKeyword')" />
       <div v-else-if="search.error.value" data-testid="search-error" role="alert" class="flex min-h-48 items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
         <span>{{ t('search.loadFailed') }}</span>
         <md-text-button data-testid="search-retry" @click="reload">{{ t('common.retry') }}</md-text-button>

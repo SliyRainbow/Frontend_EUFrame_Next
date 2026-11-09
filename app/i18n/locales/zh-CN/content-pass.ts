@@ -4,15 +4,18 @@
  */
 export default {
   contentPass: {
-    title: '内容通行证',
-    description: '通行证放开更高分级作品的浏览，用积分或余额购买；到期后恢复为站点默认的浏览范围。',
+    title: '内容权限',
+    premiumName: '高级通行证',
+    temporaryName: '临时高级通行证',
+    description: '全年龄和青少年作品无需通行证；仅 ADULT 作品需要有效高级通行证。两种套餐权限相同，区别在于有效期，续期会顺延剩余时间。',
     loadFailed: '通行证信息加载失败',
     plansTitle: '在售套餐',
+    history: { title: '购买记录', link: '在订单与售后中查看购买记录', empty: '暂无购买记录', failed: '购买记录加载失败', redemption: '兑换码兑换' },
     noPlans: '暂时没有在售的通行证套餐',
     ratings: {
       TEEN: { label: '青少年', hint: '可浏览青少年及以下分级的作品' },
       MATURE: { label: '成人指导', hint: '可浏览成人指导及以下分级的作品' },
-      ADULT: { label: '仅限成人', hint: '可浏览全部分级的作品' }
+      ADULT: { label: '高级通行证', hint: '有效期内可访问 ADULT 作品' }
     },
     methods: {
       LEGACY_VIP: '老站会员迁移',
@@ -20,11 +23,11 @@ export default {
       PURCHASE: '购买'
     },
     status: {
-      title: '{rating}通行证',
+      title: '高级通行证',
       active: '生效中',
       expired: '已过期',
       none: '还没有通行证',
-      noneHint: '现在能看站点默认分级范围内的作品；开通通行证可以看到更多。'
+      noneHint: '非 ADULT 作品无需通行证；兑换高级通行证后可访问 ADULT 作品。'
     },
     plan: {
       result: '买下后：{expiry}'
@@ -36,7 +39,8 @@ export default {
       unavailable: '不可购买'
     },
     unavailable: {
-      ALREADY_PERMANENT: '你已永久拥有这一分级的通行证',
+      ALREADY_PERMANENT: '你已永久拥有高级通行证，无需再次兑换',
+      PLAN_RETIRED: '该套餐已停止销售，请重新选择',
       HIGHER_RATING_HELD: '你持有更高分级的通行证',
       PERMANENT_LOWER_HELD: '你持有永久通行证，升级请选择永久套餐',
       RENEWAL_LIMIT: '有效期最多攒到十年，用掉一些再续',
@@ -45,11 +49,8 @@ export default {
     purchase: {
       title: '开通通行证',
       renewTitle: '续期通行证',
-      upgradeTitle: '升级通行证',
       successTitle: '已开通',
-      result: '买下后：{rating}通行证，{expiry}',
-      shorter: '你现在的{current}通行证{currentExpiry}；升级后{rating}通行证{newExpiry}，比原来更早到期，到期后不再保留{current}通行证。',
-      acceptShorter: '我知道升级后会更早到期，仍要升级',
+      result: '兑换后：{name}，{expiry}',
       ageHint: '这一档包含成人分级的作品，只向已满 18 周岁的用户开放。',
       ageAttestation: '我确认已年满 18 周岁',
       done: '已买下「{name}」',

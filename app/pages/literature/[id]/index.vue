@@ -45,7 +45,7 @@ import ContentDownloadDialog from '../../../components/content/detail/ContentDow
 const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
@@ -74,7 +74,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-  computed(() => `literature-detail:${id.value}`),
+  computed(() => `literature-detail:${id.value}:${sessionKey.value}`),
   async (_nuxtApp, context) => {
     try {
       return await fetchPageBase(id.value, { apiBase: apiBase.value, fetcher: requestFetch, signal: context.signal })
@@ -98,6 +98,7 @@ const commentsFetcher = async (articleId: string, options: FetchArticleDetailOpt
 const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useLiteratureDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
+  viewerKey: sessionKey,
   fetcher: fetchPageBase,
   commentsFetcher,
   autoLoadOnIdChange: false
@@ -116,7 +117,7 @@ const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.v
 // 这样五类详情页在失败时的结构完全一致（不会出现某些页面还露着播放器/评论区）。
 const showSkeleton = computed(() => !loaded.value)
 const hasAuthor = computed(() => Boolean(detail.value.author.id))
-const hasIntro = computed(() => Boolean(richTextToPlainText(detail.value.bodyHtml).trim()) || /<img\b/i.test(detail.value.bodyHtml))
+const hasIntro = computed(() => Boolean(richTextToPlainText(detail.value.bodyHtml).trim()) || /<(?:img\b|div\b[^>]*data-hide-locked)/i.test(detail.value.bodyHtml))
 const formattedWords = computed(() => new Intl.NumberFormat(locale.value).format(detail.value.wordCount))
 /** 多章作品从第一章读起；只有一章时正文就在作品页上，不需要入口 */
 const firstChapterPath = computed(() => {
@@ -169,7 +170,10 @@ const {
   count: () => detail.value.commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
-  onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
+  onSubmitSuccess: () => {
+    feedback.success(t('feedback.actions.commentPosted'))
+    void refreshInitialDetail()
+  },
   onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
 })
@@ -214,6 +218,7 @@ const contentDownload = useContentDownload({ identity: id })
           test-id-prefix="literature-detail"
           :type="detail.type"
           :title="detail.title"
+          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="actionCount('like') ?? detail.likes"

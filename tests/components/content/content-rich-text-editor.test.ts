@@ -27,6 +27,16 @@ function selectAll(wrapper: Awaited<ReturnType<typeof mountEditor>>) {
 }
 
 describe('ContentRichTextEditor', () => {
+  it('keeps a newly wrapped whole document active so its disclosure title can be edited', async () => {
+    const wrapper = await mountEditor('<p>Selected text</p>')
+    selectAll(wrapper)
+    await wrapper.get('[data-testid="body-editor-collapse"]').trigger('click')
+    const input = wrapper.get('[data-testid="body-editor-collapse-title"]')
+    await input.setValue('New title')
+    expect(exposedEditor(wrapper).getHTML()).toContain('<summary>New title</summary>')
+    wrapper.unmount()
+  })
+
   it('roundtrips supported HTML through the Tiptap document', async () => {
     const html = '<h2>Heading</h2><p>Hello <strong>world</strong> and <u>friends</u>.</p>'
     const wrapper = await mountEditor(html)

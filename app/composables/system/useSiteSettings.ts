@@ -15,9 +15,11 @@ import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../services/system/site-settings'
 import { toErrorMessage } from '../../utils/error-message'
 import { defaultUploadRules, normalizeUploadRules } from '../../utils/upload-policy'
+import { normalizeSiteQuotes } from '../../features/system/model/site-quotes'
 
 export function defaultPublicSettings(): PublicSiteSettings {
   return {
+    quotes: { enabled: false, entries: [] },
     site: {
       siteName: 'EUFrame',
       siteUrl: '',
@@ -81,8 +83,10 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
   const source = recordSection(value)
   const oauth = recordSection(source.oauth)
   const content = recordSection(source.content)
+  const quotes = recordSection(source.quotes)
 
   return {
+    quotes: { enabled: quotes.enabled === true, entries: normalizeSiteQuotes(quotes.entries) },
     site: { ...defaults.site, ...recordSection(source.site) },
     modules: { ...defaults.modules, ...recordSection(source.modules) },
     registration: { ...defaults.registration, ...recordSection(source.registration) },

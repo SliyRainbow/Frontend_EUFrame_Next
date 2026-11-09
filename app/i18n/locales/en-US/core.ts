@@ -11,6 +11,7 @@ export default {
     menu: 'Open menu',
     retry: 'Retry',
     loadFailed: 'Could not load the data. Please try again.',
+    commentSort: 'Comment order',
     smilies: {
       picker: 'Smilies',
       preview: '[smiley]'
@@ -183,9 +184,13 @@ export default {
     }
   },
   footer: {
+    quote: 'A thought for today',
+    nextQuote: 'Another quote',
     copyright: '© EUFrameNext',
-    terms: 'Terms',
-    privacy: 'Privacy',
+    navigation: 'Site information and help',
+    about: 'About us',
+    terms: 'User agreement',
+    privacy: 'Privacy policy',
     contact: 'Contact'
   },
   feedback: {

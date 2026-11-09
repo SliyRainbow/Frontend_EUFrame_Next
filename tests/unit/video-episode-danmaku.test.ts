@@ -62,8 +62,8 @@ describe('正式内容 episode danmaku', () => {
       updatedAt: '2026-07-19T00:00:00Z', version: 3, tags: ['tag'], taxonomy: [], cover: null, author: null,
       stats: { views: 1, likes: 2, comments: 3, favorites: 4 },
       content: { kind: 'VIDEO', episodes: [
-        { id: '11', title: 'One', position: 0, preview: false, source: { id: '101', url: 'https://cdn.example/1.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 1000, width: null, height: null }, poster: null, subtitles: [] },
-        { id: '12', title: 'Two', position: 1, preview: false, source: { id: '102', url: 'https://cdn.example/2.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 2000, width: null, height: null }, poster: null, subtitles: [] }
+        { id: '11', title: 'One', position: 0, source: { id: '101', url: 'https://cdn.example/1.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 1000, width: null, height: null }, poster: null, subtitles: [] },
+        { id: '12', title: 'Two', position: 1, source: { id: '102', url: 'https://cdn.example/2.mp4', mimeType: 'video/mp4', byteSize: 1, durationMs: 2000, width: null, height: null }, poster: null, subtitles: [] }
       ] }
     }
 

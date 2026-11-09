@@ -2,6 +2,7 @@
 /* eslint-disable vue/no-v-html -- centralized allow-list sanitizer is the only HTML render boundary */
 /** 文章正文的唯一 HTML 渲染入口，统一执行 URL 与标签白名单清洗。 */
 import { computed } from 'vue'
+import { useI18n } from '#imports'
 import { sanitizeRichText } from '../../../features/content/presentation/rich-text-sanitizer'
 
 const props = withDefaults(defineProps<{
@@ -16,8 +17,24 @@ const props = withDefaults(defineProps<{
   variant: 'default'
 })
 
-const safeHtml = computed(() => sanitizeRichText(props.html, { asPlainText: props.plain }))
+const { t } = useI18n()
+const safeHtml = computed(() => sanitizeRichText(props.html, {
+  asPlainText: props.plain,
+  hiddenLabels: Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)]))
+}))
 const isEmpty = computed(() => !safeHtml.value.trim())
+
+function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
+  if (event instanceof KeyboardEvent && !['Enter', ' '].includes(event.key)) return
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-spoiler]') : null
+  if (!target || !(event.currentTarget instanceof Element) || !event.currentTarget.contains(target)) return
+  if (target.hasAttribute('data-revealed') && event.target instanceof Element && event.target.closest('a')) return
+  // Interactive children must not navigate while the spoiler is concealed.
+  event.preventDefault()
+  const revealed = target.getAttribute('aria-expanded') !== 'true'
+  target.setAttribute('aria-expanded', String(revealed))
+  target.toggleAttribute('data-revealed', revealed)
+}
 </script>
 
 <template>
@@ -32,16 +49,33 @@ const isEmpty = computed(() => !safeHtml.value.trim())
     v-else
     data-testid="article-rich-text"
     :class="['article-rich-text leading-relaxed', variant === 'reading' ? 'article-rich-text--reading' : '']"
+    @click="toggleSpoiler"
+    @keydown="toggleSpoiler"
     v-html="safeHtml"
   />
 </template>
 
 <style scoped>
 /* 清洗后语义标签的统一正文排版。 */
-/* 长网址、长英文串放不下时断开：老站正文里常贴整条链接，手机上会把正文撑出屏幕 */
+/* Long URLs and unbroken text must fit the reading column. */
 .article-rich-text {
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
 }
+.article-rich-text :deep(p) { margin-block: 0 1em; }
+.article-rich-text :deep(h1), .article-rich-text :deep(h2), .article-rich-text :deep(h3),
+.article-rich-text :deep(h4), .article-rich-text :deep(h5), .article-rich-text :deep(h6) {
+  margin-block: 1.5em 0.65em;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.article-rich-text :deep(h1) { font-size: 1.6em; }
+.article-rich-text :deep(h2) { font-size: 1.35em; }
+.article-rich-text :deep(h3) { font-size: 1.15em; }
+.article-rich-text :deep(pre) { max-width: 100%; overflow-x: auto; padding: 1em; background: var(--md-sys-color-surface-container-low); border-radius: 8px; }
+.article-rich-text :deep(pre code) { padding: 0; background: none; }
+.article-rich-text :deep(hr) { margin-block: 1.5em; border-color: var(--md-sys-color-outline-variant); }
+.article-rich-text :deep(details [data-details-body] > :last-child) { margin-bottom: 0; }
 /* 正文放在带内边距的区块里：开头的标题、段落不再叠一层上外边距 */
 .article-rich-text > :deep(:first-child) {
   margin-top: 0;
@@ -78,7 +112,7 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 }
 .article-rich-text :deep(ul) { list-style: disc; }
 .article-rich-text :deep(ol) { list-style: decimal; }
-.article-rich-text :deep(blockquote) {
+.article-rich-text :deep(blockquote:not([data-tone])) {
   margin: 0.5em 0;
   padding-left: 0.75em;
   color: var(--md-sys-color-on-surface-variant);
@@ -115,7 +149,7 @@ const isEmpty = computed(() => !safeHtml.value.trim())
 .article-rich-text--reading :deep(h1) { font-size: 1.65em; }
 .article-rich-text--reading :deep(h2) { font-size: 1.4em; }
 .article-rich-text--reading :deep(h3) { font-size: 1.2em; }
-.article-rich-text--reading :deep(blockquote) {
+.article-rich-text--reading :deep(blockquote:not([data-tone])) {
   margin: 1.5em 0;
   padding: 0.75em 1em;
   border-left: 3px solid var(--md-sys-color-primary);

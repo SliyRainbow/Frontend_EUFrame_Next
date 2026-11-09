@@ -11,6 +11,7 @@ import ArticleRichText from '../../../../components/content/detail/ArticleRichTe
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
 import ModalDialog from '../../../../components/ui/ModalDialog.vue'
+import { useAuthSession } from '../../../../composables/auth/useAuthSession'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useViewHistoryRecording } from '../../../../composables/recommendation/useViewHistoryRecording'
 import {
@@ -27,6 +28,7 @@ import { richTextToPlainText } from '../../../../features/content/presentation/r
 import { isValidId, routeParamId } from '../../../../utils/id'
 
 const { t, locale } = useI18n()
+const { sessionKey } = useAuthSession()
 const route = useRoute()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetcher : undefined
@@ -71,12 +73,12 @@ const [
   { data: chapter, error: chapterError, refresh: refreshChapter }
 ] = await Promise.all([
   useAsyncData(
-    () => `literature-reader-work:${articleId.value}`,
+    () => `literature-reader-work:${articleId.value}:${sessionKey.value}`,
     () => loadWork(articleId.value),
     { getCachedData: (key, nuxtApp, context) => context.cause === 'refresh:manual' ? undefined : nuxtApp.payload.data[key] ?? nuxtApp.static.data[key] }
   ),
   useAsyncData(
-    () => `literature-reader-chapter:${articleId.value}:${chapterId.value}`,
+    () => `literature-reader-chapter:${articleId.value}:${chapterId.value}:${sessionKey.value}`,
     () => loadChapter(articleId.value, chapterId.value)
   )
 ])

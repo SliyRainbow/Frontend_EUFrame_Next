@@ -46,7 +46,7 @@ export function summarizeRevisionChanges(
 function typedChanges(current: ContentArticleDetail['content'], proposed: ContentArticleDetail['content']): ReviewChange[] {
   if (current.kind === 'VIDEO' && proposed.kind === 'VIDEO') {
     return itemChanges('episode', current.episodes, proposed.episodes, episode => episode.title, episode => fingerprint([
-      episode.title, episode.preview, episode.source.id, episode.poster?.id,
+      episode.title, episode.source.id, episode.poster?.id,
       episode.subtitles.map(subtitle => [subtitle.languageTag, subtitle.label, subtitle.format, subtitle.defaultSubtitle, subtitle.source.id])
     ]))
   }

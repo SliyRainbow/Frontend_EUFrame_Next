@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Extension, type EditorOptions } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import Underline from '@tiptap/extension-underline'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { useI18n } from '#imports'
@@ -11,6 +11,8 @@ import UMdMenu, { type UMdMenuItem } from '../../UMdMenu.vue'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MentionPicker from './MentionPicker.vue'
 import { MentionNode } from '../../../features/content/editor/mention-node'
+import { CollapsibleContent, HiddenContent, QuoteTone, ScriptMarks, Spoiler } from '../../../features/content/editor/rich-text-blocks'
+import { HIDDEN_CONTENT_RULES, QUOTE_TONES, isHiddenContentRule, isQuoteTone } from '../../../features/content/model/rich-text-blocks'
 import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import {
@@ -30,6 +32,8 @@ const props = withDefaults(defineProps<{
   testId?: string
   /** 开启 @ 提及。默认关闭：只有后端白名单放行 span[data-mention] 的域（论坛）才该打开。 */
   mentions?: boolean
+  /** Article bodies and literature chapters support server-enforced hidden blocks. */
+  hiddenContent?: boolean
   /** 图片能力，见 RichTextImageMode。创建后不随 props 变化（上传能力在 setup 时决定）。 */
   images?: RichTextImageMode
   /** 空编辑区里的提示文字，留空时用通用的正文提示 */
@@ -40,6 +44,7 @@ const props = withDefaults(defineProps<{
   error: false,
   testId: 'rich-text-editor',
   mentions: false,
+  hiddenContent: false,
   images: 'preserve',
   placeholder: ''
 })
@@ -98,7 +103,7 @@ const editorOptions = {
   editable: !props.disabled,
   extensions: [
     StarterKit.configure({
-      heading: { levels: [1, 2, 3] },
+      heading: { levels: [1, 2, 3, 4, 5, 6] },
       link: false,
       underline: false
     }),
@@ -108,10 +113,15 @@ const editorOptions = {
       openOnClick: false
     }),
     Underline,
+    QuoteTone,
+    CollapsibleContent,
+    Spoiler,
+    ...ScriptMarks,
+    ...(props.hiddenContent ? [HiddenContent] : []),
     // 图片节点始终注册：没有它，原有正文里的图片在解析时就被丢掉，保存即写回
     RichTextImage,
     maxLengthExtension,
-    // 未开启提及时不注册节点：文章正文里出现 span[data-hide] 之类会被后端白名单丢掉
+    // Mentions are a separate forum capability.
     ...(props.mentions ? [MentionNode] : [])
   ],
   editorProps: {
@@ -153,6 +163,53 @@ const imageSources = computed<UMdMenuItem[]>(() => [
   { key: 'upload', label: t('creator.editor.richText.imageUpload'), icon: 'i-lucide-upload' },
   { key: 'library', label: t('creator.editor.richText.imageLibrary'), icon: 'i-lucide-images' }
 ])
+const quoteColors = computed<UMdMenuItem[]>(() => QUOTE_TONES.map(key => ({ key, label: t(`creator.editor.richText.quoteTones.${key}`) })))
+const hiddenRules = computed<UMdMenuItem[]>(() => [
+  ...HIDDEN_CONTENT_RULES.map(key => ({ key, label: t(`creator.editor.richText.hiddenRules.${key}`), icon: 'i-lucide-lock' })),
+  { key: 'remove', label: t('creator.editor.richText.removeHidden'), icon: 'i-lucide-lock-open' }
+])
+const hiddenLabels = computed(() => Object.fromEntries(HIDDEN_CONTENT_RULES.map(rule => [
+  `--hidden-${rule}-label`, JSON.stringify(t(`creator.editor.richText.hiddenRules.${rule}`))
+])))
+
+function chooseQuoteColor(item: UMdMenuItem) {
+  if (!editor.value || !isQuoteTone(item.key)) return
+  const chain = editor.value.chain().focus()
+  if (!editor.value.isActive('blockquote')) chain.setBlockquote()
+  chain.updateAttributes('blockquote', { tone: item.key }).run()
+}
+
+function chooseHiddenRule(item: UMdMenuItem) {
+  if (!editor.value) return
+  const chain = editor.value.chain().focus()
+  if (item.key === 'remove') chain.lift('hiddenContent').run()
+  else if (isHiddenContentRule(item.key)) {
+    if (editor.value.isActive('hiddenContent')) chain.updateAttributes('hiddenContent', { rule: item.key }).run()
+    else chain.wrapIn('hiddenContent', { rule: item.key }).run()
+  }
+}
+function toggleCollapse() {
+  if (!editor.value) return
+  const chain = editor.value.chain().focus()
+  if (editor.value.isActive('collapsibleContent')) chain.lift('collapsibleContent').run()
+  else chain.wrapIn('collapsibleContent', { title: t('creator.editor.richText.collapseDefault') })
+    .command(({ tr }) => {
+      let position: number | undefined
+      tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos) => {
+        if (position === undefined && node.type.name === 'collapsibleContent') position = pos + 1
+        return position === undefined
+      })
+      if (position !== undefined) tr.setSelection(TextSelection.near(tr.doc.resolve(position)))
+      return true
+    }).run()
+}
+
+function updateCollapseTitle(event: Event) {
+  editor.value?.commands.updateAttributes('collapsibleContent', {
+    title: (event.target as HTMLInputElement).value || t('creator.editor.richText.collapseDefault')
+  })
+}
+
 const unsupportedImageNames = computed(() => new Intl.ListFormat(locale.value, { type: 'conjunction' })
   .format(imageUpload?.unsupported.value ?? []))
 
@@ -275,6 +332,7 @@ function insertMention(user: { id: string, label: string }) {
   <div
     :data-testid="`${testId}-field`"
     class="rich-text-editor"
+    :style="hiddenLabels"
     :class="{ 'rich-text-editor--error': hasError, 'rich-text-editor--disabled': disabled }"
   >
     <div
@@ -316,6 +374,18 @@ function insertMention(user: { id: string, label: string }) {
       <button :data-testid="`${testId}-blockquote`" type="button" :class="buttonClass(isActive('blockquote'))" :disabled="disabled || !editor" :title="t('creator.editor.richText.blockquote')" :aria-label="t('creator.editor.richText.blockquote')" :aria-pressed="isActive('blockquote')" @click="editor?.chain().focus().toggleBlockquote().run()">
         <UIcon name="i-lucide-quote" class="size-5" />
       </button>
+      <UMdMenu :items="quoteColors" :disabled="disabled || !editor" :aria-label="t('creator.editor.richText.quoteColor')" :title="t('creator.editor.richText.quoteColor')" :test-id="`${testId}-quote-color`" trigger-class="rich-text-editor__tool rich-text-editor__tool--menu" @select="chooseQuoteColor">
+        <template #trigger><UIcon name="i-lucide-palette" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" /></template>
+      </UMdMenu>
+      <UMdMenu v-if="hiddenContent" :items="hiddenRules" :disabled="disabled || !editor" :aria-label="t('creator.editor.richText.hiddenContent')" :title="t('creator.editor.richText.hiddenContent')" :test-id="`${testId}-hidden`" trigger-class="rich-text-editor__tool rich-text-editor__tool--menu" @select="chooseHiddenRule">
+        <template #trigger><UIcon name="i-lucide-lock-keyhole" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" /></template>
+      </UMdMenu>
+      <button :data-testid="`${testId}-collapse`" type="button" :class="buttonClass(isActive('collapsibleContent'))" :disabled="disabled || !editor" :title="t('creator.editor.richText.collapse')" :aria-label="t('creator.editor.richText.collapse')" :aria-pressed="isActive('collapsibleContent')" @click="toggleCollapse">
+        <UIcon name="i-lucide-panel-top-close" class="size-5" />
+      </button>
+      <button :data-testid="`${testId}-spoiler`" type="button" :class="buttonClass(isActive('spoiler'))" :disabled="disabled || !editor" :title="t('creator.editor.richText.spoiler')" :aria-label="t('creator.editor.richText.spoiler')" :aria-pressed="isActive('spoiler')" @click="editor?.chain().focus().toggleMark('spoiler').run()">
+        <UIcon name="i-lucide-eye-off" class="size-5" />
+      </button>
       <button :data-testid="`${testId}-code`" type="button" :class="buttonClass(isActive('code'))" :disabled="disabled || !editor" :title="t('creator.editor.richText.code')" :aria-label="t('creator.editor.richText.code')" :aria-pressed="isActive('code')" @click="editor?.chain().focus().toggleCode().run()">
         <UIcon name="i-lucide-code" class="size-5" />
       </button>
@@ -356,6 +426,10 @@ function insertMention(user: { id: string, label: string }) {
       </button>
     </div>
 
+    <label v-if="isActive('collapsibleContent')" class="flex items-center gap-3 border-b border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-sm">
+      <span class="shrink-0">{{ t('creator.editor.richText.collapseTitle') }}</span>
+      <input :data-testid="`${testId}-collapse-title`" :value="editor?.getAttributes('collapsibleContent').title" :disabled="disabled" maxlength="160" class="min-w-0 flex-1 rounded px-2 py-1" @input="updateCollapseTitle">
+    </label>
     <form v-if="linkPanelOpen" class="rich-text-editor__link-panel" :aria-label="t('creator.editor.richText.linkPanel')" @submit.prevent="applyLink" @mousedown.stop>
       <input ref="linkInput" v-model="linkUrl" :data-testid="`${testId}-link-url`" type="url" inputmode="url" autocomplete="url" class="rich-text-editor__link-input" :placeholder="t('creator.editor.richText.linkPlaceholder')" :aria-label="t('creator.editor.richText.linkUrl')">
       <button :data-testid="`${testId}-link-apply`" type="submit" class="rich-text-editor__link-action" :disabled="!linkUrl.trim()" :title="t('creator.editor.richText.applyLink')" :aria-label="t('creator.editor.richText.applyLink')">
@@ -376,8 +450,10 @@ function insertMention(user: { id: string, label: string }) {
       class="rich-text-editor__content"
       :data-placeholder="placeholder || t('creator.editor.bodyPlaceholder')"
     />
-    <div v-else :data-testid="`${testId}-loading`" class="rich-text-editor__loading" aria-busy="true">
-      {{ t('creator.editor.richText.loading') }}
+    <div v-else :data-testid="`${testId}-loading`" class="rich-text-editor__loading" role="status" :aria-label="t('creator.editor.richText.loading')" aria-busy="true">
+      <div class="space-y-4" aria-hidden="true">
+        <div v-for="line in 5" :key="line" class="ef-shimmer h-4 rounded-full" :class="line === 5 ? 'w-3/5' : 'w-full'" />
+      </div>
     </div>
 
     <div v-if="imageUpload && (imageUpload.pending.value.length || imageUpload.unsupported.value.length)" :data-testid="`${testId}-image-uploads`" class="rich-text-editor__uploads" aria-live="polite">
@@ -571,7 +647,7 @@ function insertMention(user: { id: string, label: string }) {
   list-style: decimal;
 }
 
-.rich-text-editor__content :deep(.tiptap blockquote) {
+.rich-text-editor__content :deep(.tiptap blockquote:not([data-tone])) {
   border-left: 3px solid var(--md-sys-color-primary);
   padding-left: 1rem;
   color: var(--md-sys-color-on-surface-variant);

@@ -48,16 +48,17 @@ const KIND_ICON: Record<DownloadResourceKind, string> = {
 const selected = ref<Set<string>>(new Set())
 
 const allResources = computed(() => props.groups.flatMap(group => group.resources))
+const selectable = computed(() => allResources.value.filter(resource => resource.allowed !== false))
 const hasLinks = computed(() => props.groups.some(group => group.links?.length))
-const selectedResources = computed(() => allResources.value.filter(resource => selected.value.has(resource.key)))
+const selectedResources = computed(() => selectable.value.filter(resource => selected.value.has(resource.key)))
 const selectedCount = computed(() => selectedResources.value.length)
-const allSelected = computed(() => allResources.value.length > 0 && selectedCount.value === allResources.value.length)
+const allSelected = computed(() => selectable.value.length > 0 && selectedCount.value === selectable.value.length)
 /** 游戏包和网盘里的东西下载下来是要运行的 */
 const runsFiles = computed(() => hasLinks.value || allResources.value.some(resource => resource.kind === 'archive'))
 
 /** 主媒介分组默认全选；它是不同平台的游戏包时互为替代（Windows 版、Mac 版），留给读者自己选 */
 function primarySelection(): Set<string> {
-  const primary = props.groups[0]?.resources ?? []
+  const primary = (props.groups[0]?.resources ?? []).filter(resource => resource.allowed !== false)
   if (primary.some(resource => resource.ebook)) return new Set(primary.filter(resource => resource.ebook?.format === 'EPUB').map(resource => resource.key))
   const platforms = new Set(primary.map(resource => resource.platform).filter(platform => platform && platform !== 'OTHER'))
   return new Set(platforms.size > 1 ? [] : primary.map(resource => resource.key))
@@ -65,11 +66,12 @@ function primarySelection(): Set<string> {
 
 // 每次打开都把选择重置为「仅第一组（主媒介）」，避免残留上次选择，也避免默认全选把附属资源一起拉下来。
 // immediate：以 open=true 直接挂载时也要完成初始化（否则首次打开不预选）。
-watch(() => props.open, (open) => {
+watch([() => props.open, () => props.groups], ([open]) => {
   if (open) selected.value = primarySelection()
 }, { immediate: true })
 
 function toggle(resource: DownloadResource) {
+  if (resource.allowed === false) return
   const next = new Set(selected.value)
   if (next.has(resource.key)) next.delete(resource.key)
   else next.add(resource.key)
@@ -77,7 +79,7 @@ function toggle(resource: DownloadResource) {
 }
 
 function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(allResources.value.map(resource => resource.key))
+  selected.value = allSelected.value ? new Set() : new Set(selectable.value.map(resource => resource.key))
 }
 
 function resourceLabel(resource: DownloadResource): string {
@@ -131,7 +133,7 @@ function confirm() {
         <header class="flex items-center justify-between gap-3 px-5 pt-5">
           <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('download.dialog.title') }}</h2>
           <button
-            v-if="allResources.length"
+            v-if="selectable.length"
             type="button"
             data-testid="download-toggle-all"
             class="shrink-0 rounded-full px-3 py-1 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]"
@@ -155,6 +157,7 @@ function confirm() {
                   type="button"
                   data-testid="download-resource-row"
                   :aria-pressed="selected.has(resource.key)"
+                  :disabled="resource.allowed === false"
                   class="flex w-full items-center gap-3 rounded-[var(--md-sys-shape-large)] px-3 py-2.5 text-left transition-colors"
                   :class="selected.has(resource.key)
                     ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
@@ -172,6 +175,7 @@ function confirm() {
                   <UIcon :name="KIND_ICON[resource.kind]" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm" :title="resourceLabel(resource)">{{ resourceLabel(resource) }}</span>
+                    <span v-if="resource.policy && (resource.policy !== 'ALLOW' || resource.allowed === false)" class="mt-1 block text-xs opacity-75">{{ t(`download.settings.policies.${resource.policy}`) }}</span>
                     <span v-if="targetText(resource.platform, resource.architecture)" data-testid="download-resource-target" class="mt-0.5 block truncate text-xs opacity-75">
                       {{ targetText(resource.platform, resource.architecture) }}
                     </span>
@@ -226,12 +230,12 @@ function confirm() {
                   :data-testid="`download-link-reveal-${link.id}`"
                   type="button"
                   class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] disabled:opacity-50"
-                  :disabled="pendingLinkId !== null"
+                  :disabled="pendingLinkId !== null || link.downloadPolicy === 'DISABLED'"
                   :aria-label="t('download.links.revealNamed', { name: link.label })"
                   @click="emit('reveal-link', link.id)"
                 >
                   <UIcon :name="pendingLinkId === link.id ? 'i-lucide-loader-circle' : 'i-lucide-link'" class="size-3.5" :class="{ 'animate-spin': pendingLinkId === link.id }" />
-                  {{ t('download.links.reveal') }}
+                  {{ link.downloadPolicy && link.downloadPolicy !== 'ALLOW' ? t(`download.settings.policies.${link.downloadPolicy}`) : t('download.links.reveal') }}
                 </button>
               </li>
             </ul>

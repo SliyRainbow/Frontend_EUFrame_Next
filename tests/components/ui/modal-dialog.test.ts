@@ -6,7 +6,8 @@
  * 开合动画是纯 CSS，在浏览器里验收；这里的 Transition 由测试库直接放行。
  */
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref, type Component } from 'vue'
+import { createSSRApp, defineComponent, h, nextTick, ref, type Component } from 'vue'
+import { renderToString, type SSRContext } from 'vue/server-renderer'
 import ModalDialog from '../../../app/components/ui/ModalDialog.vue'
 
 const AutoFocusInput = defineComponent({
@@ -46,6 +47,43 @@ async function openFrom(wrapper: ReturnType<typeof mount>) {
 describe('ModalDialog', () => {
   let wrapper: ReturnType<typeof mount> | null = null
   afterEach(() => { wrapper?.unmount(); wrapper = null })
+
+  it('hydrates an initially open dialog through the dedicated Nuxt portal', async () => {
+    const root = defineComponent({
+      render: () => h('main', [
+        h(ModalDialog, { open: true, title: '售后详情', 'data-testid': 'dialog' }, {
+          default: () => h('p', '申请详情'),
+          actions: () => h('button', { id: 'decision' }, '支持买家')
+        }),
+        h('p', { id: 'after-dialog' }, '售后列表')
+      ])
+    })
+    const context: SSRContext = {}
+    const icon = defineComponent({ render: () => null })
+    const html = await renderToString(createSSRApp(root).component('UIcon', icon), context)
+    expect(context.teleports?.body ?? '').not.toContain('role="dialog"')
+    expect(context.teleports?.['#teleports']).toContain('role="dialog"')
+
+    const container = document.createElement('div')
+    container.innerHTML = html
+    document.body.append(container)
+    document.getElementById('teleports')!.innerHTML = context.teleports?.['#teleports'] ?? ''
+    const application = createSSRApp(root).component('UIcon', icon)
+    const warnings = vi.fn()
+    application.config.warnHandler = warnings
+    try {
+      application.mount(container)
+      await nextTick()
+      await nextTick()
+      expect(card()?.querySelector('#decision')?.textContent).toBe('支持买家')
+      expect(document.activeElement).toBe(card())
+      expect(container.querySelector('#after-dialog')?.textContent).toBe('售后列表')
+      expect(warnings).not.toHaveBeenCalled()
+    } finally {
+      application.unmount()
+      container.remove()
+    }
+  })
 
   it('moves focus into the dialog on open and hands it back to the opener on Escape', async () => {
     wrapper = mount(host(), { attachTo: document.body, global })

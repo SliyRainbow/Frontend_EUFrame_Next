@@ -2,7 +2,7 @@
  * 浏览历史的状态层。
  *
  * 最要紧的是两条：换了登录的人，上一个人的历史必须整份作废，在途的应答也不能写回来；
- * 删一条失败要放回它按时间该在的位置，而不是记下的下标（期间可能又删了别的、翻进来了更多）。
+ * 删除仅在服务端确认后移除；页码与在途请求不能跨账号保留。
  * 清空不可恢复，所以只在服务端确认之后才清列表。
  */
 import { effectScope, nextTick, type Ref } from 'vue'
@@ -75,18 +75,19 @@ describe('useViewHistory', () => {
 
   afterEach(() => scope?.stop())
 
-  it('loads the newest page and pages on by cursor without repeating entries', async () => {
+  it('replaces the current page using the next cursor', async () => {
     fetchPage
       .mockResolvedValueOnce(page([A, B], 'h1|2'))
       .mockResolvedValueOnce(page([B, C], null))
     const history = setup()
 
     await history.load()
-    await history.loadMore()
+    await history.goToPage(2)
 
-    expect(fetchPage).toHaveBeenNthCalledWith(1, { size: 20 }, expect.anything())
+    expect(fetchPage).toHaveBeenNthCalledWith(1, { cursor: null, size: 20 }, expect.anything())
     expect(fetchPage).toHaveBeenNthCalledWith(2, { cursor: 'h1|2', size: 20 }, expect.anything())
-    expect(ids(history)).toEqual(['1', '2', '3'])
+    expect(ids(history)).toEqual(['2', '3'])
+    expect(history.page.value).toBe(2)
     expect(history.hasMore.value).toBe(false)
   })
 
@@ -103,7 +104,7 @@ describe('useViewHistory', () => {
     expect(ids(history)).toEqual(['1'])
   })
 
-  it('puts a failed removal back where it belongs by time', async () => {
+  it('keeps failed removals visible without restoring successfully deleted entries', async () => {
     fetchPage.mockResolvedValueOnce(page([A, B, C, D]))
     const failing = deferred<void>()
     removeEntry.mockImplementation(async (articleId) => {
@@ -113,9 +114,9 @@ describe('useViewHistory', () => {
     await history.load()
 
     const removal = history.remove('3')
-    expect(ids(history)).toEqual(['1', '2', '4'])
+    expect(ids(history)).toEqual(['1', '2', '3', '4'])
     expect(history.removing.value).toEqual(['3'])
-    // 等它失败的时候，前面又删掉了一条：记下的下标已经不对了
+    // 另一个删除已经完成，失败的请求不能把它恢复。
     await history.remove('1')
     failing.reject(new Error('boom'))
     await removal
@@ -161,5 +162,50 @@ describe('useViewHistory', () => {
     await history.load()
 
     expect(fetchPage).not.toHaveBeenCalled()
+  })
+
+  it('returns to a previous page and retries a failed next page without changing the current page', async () => {
+    fetchPage.mockResolvedValueOnce(page([A], 'next'))
+      .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(page([B]))
+      .mockResolvedValueOnce(page([A], 'next'))
+    const history = setup()
+    await history.load()
+    await history.goToPage(2)
+    expect(history.page.value).toBe(1)
+    expect(ids(history)).toEqual(['1'])
+    await history.retry()
+    expect(history.page.value).toBe(2)
+    expect(ids(history)).toEqual(['2'])
+    await history.goToPage(1)
+    expect(ids(history)).toEqual(['1'])
+    expect(fetchPage.mock.calls.at(-1)?.[0]?.cursor).toBeNull()
+  })
+
+  it('does not clear a new account when an old clear request completes', async () => {
+    fetchPage.mockResolvedValueOnce(page([A])).mockResolvedValueOnce(page([B]))
+    const stale = deferred<number>()
+    clearAll.mockReturnValueOnce(stale.promise)
+    const history = setup()
+    await history.load()
+    const clearing = history.clear()
+    session.sessionKey.value = `${++account}:8:USER`
+    expect(ids(history)).toEqual([])
+    await nextTick()
+    stale.resolve(1)
+    await clearing
+    await vi.waitFor(() => expect(ids(history)).toEqual(['2']))
+  })
+
+  it('returns to the previous page after deleting the last entry', async () => {
+    fetchPage.mockResolvedValueOnce(page([A], 'next')).mockResolvedValueOnce(page([B]))
+      .mockResolvedValueOnce(page([A]))
+    removeEntry.mockResolvedValueOnce()
+    const history = setup()
+    await history.load()
+    await history.goToPage(2)
+    await history.remove('2')
+    expect(history.page.value).toBe(1)
+    expect(ids(history)).toEqual(['1'])
+    expect(history.hasMore.value).toBe(false)
   })
 })

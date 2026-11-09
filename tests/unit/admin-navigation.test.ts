@@ -24,7 +24,7 @@ describe('navigationGroupsForAdmin', () => {
       'admin-overview', 'admin-content', 'admin-community', 'admin-operations', 'admin-commerce', 'admin-system'
     ])
     const keys = (groupKey: string) => adminNavigationGroups.find(group => group.key === groupKey)!.items.map(item => item.key)
-    expect(keys('admin-content')).toEqual(['admin-content', 'admin-comments', 'admin-content-catalog', 'admin-content-settings'])
+    expect(keys('admin-content')).toEqual(['admin-content', 'admin-comments', 'admin-documentation', 'admin-content-catalog', 'admin-content-settings'])
     expect(keys('admin-community')).toEqual(['admin-forum', 'admin-reports', 'admin-users', 'admin-community-settings'])
     expect(keys('admin-operations')).toEqual([
       'admin-setting-announcement', 'admin-recommendation-metrics', 'admin-growth', 'admin-decorations',
@@ -50,7 +50,7 @@ describe('navigationGroupsForAdmin', () => {
 
     expect(site.to).toBe('/admin/system/site-basics')
     expect(site.children?.map(child => child.to)).toEqual([
-      '/admin/system/site-basics', '/admin/system/feature-modules', '/admin/system/maintenance'
+      '/admin/system/site-basics', '/admin/system/site-quotes', '/admin/system/feature-modules', '/admin/system/maintenance'
     ])
   })
 
@@ -61,6 +61,7 @@ describe('navigationGroupsForAdmin', () => {
       '/admin',
       '/admin/content',
       '/admin/comments',
+      '/admin/content/documents',
       '/admin/content/taxonomy',
       '/admin/content/tags',
       '/admin/forum',

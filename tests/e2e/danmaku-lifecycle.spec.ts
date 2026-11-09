@@ -54,8 +54,10 @@ test('danmaku is delivered to another viewer and survives reload as literal text
     await play(observer, 0)
     await expect(observer.locator('.art-danmuku [data-mode="1"]').filter({ hasText: '弹幕验收' }).first())
       .toHaveText(text, { timeout: 15_000 })
+    const currentUrl = observer.url()
     await observer.getByTestId('danmaku-send-button').click()
-    await expect(observer).toHaveURL(/\/auth\/login/)
+    await expect(observer.getByTestId('auth-dialog')).toBeVisible()
+    await expect(observer).toHaveURL(currentUrl)
     expect(errors).toEqual([])
   } finally { await context.close() }
 })

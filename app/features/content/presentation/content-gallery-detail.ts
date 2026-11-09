@@ -1,22 +1,8 @@
+import { contentFacts } from './content-facts'
 import type { ContentArticleDetail } from '../model/content-article'
 import type { GalleryDetailDTO, GalleryImageView } from '../model/gallery-detail'
 import { buildContentActions, formatContentCount, formatContentDate, mapContentAuthor } from './content-detail-presentation'
 import { buildDownloadManifest } from './content-download-manifest'
-import { stripLegacyHiddenContentMarkers } from './legacy-shortcodes'
-
-/**
- * Structured gallery images are the canonical display source. Remove duplicated imported body images only when they exist;
- * legacy hidden-content shortcode markers are always noise in a description.
- */
-export function normalizeLegacyGalleryBody(html: string, hasStructuredImages: boolean): string {
-  const withoutMarkers = stripLegacyHiddenContentMarkers(html)
-  if (!hasStructuredImages) return withoutMarkers
-  return withoutMarkers
-    .replace(/<p\b[^>]*>\s*<img\b[^>]*>\s*<\/p>/gi, '')
-    .replace(/<img\b[^>]*>/gi, '')
-    .replace(/<p\b[^>]*>(?:\s|&nbsp;|&#160;)*<\/p>/gi, '')
-    .trim()
-}
 
 /** 图集图片的展示视图：作品页与审核台共用。修订稿里新加的图片还没有 id，按位置给一个临时的 */
 export function mapGalleryImages(article: ContentArticleDetail): GalleryImageView[] {
@@ -39,10 +25,10 @@ export function mapContentArticleToGalleryDetail(article: ContentArticleDetail):
   }
   const downloadGroups = buildDownloadManifest(article)
   return {
-    id: article.id, type: 'GALLERY', title: article.title, summary: article.summary, bodyHtml: normalizeLegacyGalleryBody(article.bodyHtml, article.content.images.length > 0),
+    id: article.id, type: 'GALLERY', title: article.title, summary: article.summary, bodyHtml: article.bodyHtml,
     publishedAt: formatContentDate(article.publishedAt),
     views: formatContentCount(article.stats.views), likes: formatContentCount(article.stats.likes),
-    commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags],
+    commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags], facts: contentFacts(article),
     coverUrl: article.cover?.url ?? images[0]?.sourceUrl ?? '', layoutStyle: article.content.layoutStyle, images,
     author: mapContentAuthor(article), actions: buildContentActions(article, downloadGroups.length > 0), comments: [], recommendations: [], downloadGroups
   }

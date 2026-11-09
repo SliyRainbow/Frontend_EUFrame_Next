@@ -87,7 +87,7 @@ watch(() => props.open, async (open) => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="#teleports">
     <Transition name="modal-dialog" appear :duration="TRANSITION_MS">
       <div
         v-if="open"

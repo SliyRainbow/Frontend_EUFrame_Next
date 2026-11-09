@@ -23,11 +23,13 @@ import {
   type AccountMenuItem
 } from '../../config/account-navigation'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
+import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { profile } = useCurrentUserProfile({ autoLoad: true })
+const { openWallet } = useWalletNavigation()
 
 const activeItem = computed(() => resolveAccountMenuItem(route.path))
 const activeSegment = computed(() => accountRouteSegment(route.path))
@@ -44,11 +46,6 @@ const transitionName = computed(() => isAccountHub.value ? 'page-slide-back' : '
 function navigate(item: AccountMenuItem) {
   if (isOnAccountMenuItem(item, router.currentRoute.value.path)) return
   void router.push(item.to)
-}
-
-function openWallet() {
-  if (router.currentRoute.value.path === '/account/wallet') return
-  void router.push('/account/wallet')
 }
 
 function backToHub() {

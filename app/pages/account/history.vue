@@ -6,10 +6,9 @@
  * 开关放在历史上面：暂停记录、清空历史，都在看得见这些记录的地方做；个性化推荐的开关在推荐设置里。
  * 两份数据都是私人的，只在浏览器里取（见 useViewHistory）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import EmptyState from '../../components/content/common/EmptyState.vue'
-import InfiniteScrollSentinel from '../../components/content/common/InfiniteScrollSentinel.vue'
 import RecommendationPrivacySwitch from '../../components/recommendation/RecommendationPrivacySwitch.vue'
 import ViewHistoryList from '../../components/recommendation/ViewHistoryList.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
@@ -18,6 +17,7 @@ import { useViewHistory } from '../../composables/recommendation/useViewHistory'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import { resolveErrorMessage } from '../../utils/error-message'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -26,8 +26,16 @@ const feedback = useFeedback()
 const history = useViewHistory()
 const privacy = useRecommendationPrivacy()
 const confirmingClear = ref(false)
+const { sessionKey } = useAuthSession()
+watch(sessionKey, () => { confirmingClear.value = false }, { flush: 'sync' })
 
-const loadFailed = computed(() => !history.loaded.value && history.error.value !== null)
+const loadFailed = computed(() => history.error.value !== null)
+const navigationDisabled = computed(() => history.pending.value || history.clearing.value || history.removing.value.length > 0)
+const listStart = ref<HTMLElement | null>(null)
+async function changePage(page: number) {
+  await history.goToPage(page)
+  if (!history.error.value) listStart.value?.scrollIntoView({ block: 'start' })
+}
 
 async function confirmClear() {
   const removed = await history.clear()
@@ -75,17 +83,18 @@ useSeo({
       />
     </div>
 
+    <div ref="listStart" />
     <div
       v-if="loadFailed"
       data-testid="account-history-error"
       class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]"
     >
       <p>{{ resolveErrorMessage(history.error.value, t, 'account.history.loadFailed') }}</p>
-      <md-outlined-button :disabled="history.pending.value || undefined" @click="history.load()">
+      <md-outlined-button :disabled="history.pending.value || undefined" @click="history.retry()">
         {{ t('account.history.retry') }}
       </md-outlined-button>
     </div>
-    <div v-else-if="!history.loaded.value" data-testid="account-history-skeleton" class="space-y-3" aria-hidden="true">
+    <div v-else-if="history.pending.value || !history.loaded.value" data-testid="account-history-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 4" :key="placeholder" class="ef-shimmer h-20 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
     <EmptyState
@@ -99,12 +108,14 @@ useSeo({
         :removing="history.removing.value"
         @remove="history.remove"
       />
-      <InfiniteScrollSentinel
-        :has-more="history.hasMore.value"
-        :loading-more="history.loadingMore.value"
-        @load-more="history.loadMore"
-      />
     </template>
+    <nav v-if="history.loaded.value && (history.page.value > 1 || history.hasMore.value)" data-testid="account-history-pagination" :aria-label="t('account.history.pagination')" class="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <span>{{ t('account.history.page', { page: history.page.value }) }}</span>
+      <div class="flex gap-2">
+        <md-outlined-button data-testid="account-history-previous" :disabled="navigationDisabled || history.page.value <= 1 || undefined" @click="changePage(history.page.value - 1)">{{ t('common.pagination.prev') }}</md-outlined-button>
+        <md-outlined-button data-testid="account-history-next" :disabled="navigationDisabled || !history.hasMore.value || undefined" @click="changePage(history.page.value + 1)">{{ t('common.pagination.next') }}</md-outlined-button>
+      </div>
+    </nav>
 
     <ModalDialog
       :open="confirmingClear"

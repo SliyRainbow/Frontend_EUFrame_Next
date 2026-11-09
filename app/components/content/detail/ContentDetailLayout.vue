@@ -18,11 +18,11 @@ withDefaults(defineProps<{
   <div
     :data-testid="pageTestId"
     :class="[
-      'grid gap-6 pb-28 lg:pb-0',
+      'grid gap-6',
       focusMode ? 'grid-cols-1' : 'lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'
     ]"
   >
-    <aside v-if="!focusMode" class="order-2 lg:order-1">
+    <aside v-if="!focusMode" class="contents lg:order-1 lg:block">
       <slot name="actions" />
     </aside>
 

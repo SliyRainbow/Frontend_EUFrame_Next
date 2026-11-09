@@ -58,7 +58,7 @@ describe('useMusicDetail', () => {
     expect(state.commentsPending.value).toBe(false)
     expect(state.recommendationsPending.value).toBe(true)
 
-    recommendations.resolve([{ id: '2', type: 'MUSIC', title: 'Next', coverUrl: '', subtitle: '', duration: '', views: '' }])
+    recommendations.resolve([{ id: '2', type: 'MUSIC', title: 'Next', coverUrl: '', author: '', duration: '', views: '' }])
     await flushPromises()
     expect(state.detail.value.recommendations).toHaveLength(1)
     expect(state.recommendationsPending.value).toBe(false)

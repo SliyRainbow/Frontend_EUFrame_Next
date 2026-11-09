@@ -61,6 +61,7 @@ export const adminNavigationGroups: AdminNavigationGroup[] = [
     items: [
       { key: 'admin-content', to: '/admin/content', icon: 'i-lucide-file-check', labelKey: 'admin.nav.items.content', audience: 'editor' },
       { key: 'admin-comments', to: '/admin/comments', icon: 'i-lucide-message-square-text', labelKey: 'admin.nav.items.comments', audience: 'editor' },
+      { key: 'admin-documentation', to: '/admin/content/documents', icon: 'i-lucide-book-open-text', labelKey: 'documentation.title', audience: 'editor' },
       {
         key: 'admin-content-catalog',
         to: '/admin/content/taxonomy',
@@ -129,7 +130,7 @@ export const adminNavigationGroups: AdminNavigationGroup[] = [
     labelKey: 'admin.nav.groups.system',
     items: [
       settingsItem('admin-site-settings', 'i-lucide-globe', 'admin.nav.items.siteSettings',
-        ['site-basics', 'feature-modules', 'maintenance']),
+        ['site-basics', 'site-quotes', 'feature-modules', 'maintenance']),
       settingsItem('admin-service-settings', 'i-lucide-plug', 'admin.nav.items.serviceSettings',
         ['storage', 'mail', 'third-party-login'])
     ]

@@ -110,9 +110,9 @@ function numberValue(event: Event): number {
               <input :value="track.trackNumber" type="number" min="1" max="1000" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateTrack(index, { trackNumber: numberValue($event) })">
             </label>
           </div>
-          <MediaAssetField :model-value="track.audioAssetId" :label="t('creator.music.audioAsset')" kind="audio" required :test-id="`music-audio-${index}`" @update:model-value="updateTrack(index, { audioAssetId: $event })" />
-          <MediaAssetField :model-value="track.coverAssetId" :label="t('creator.music.coverAsset')" kind="image" :test-id="`music-cover-${index}`" @update:model-value="updateTrack(index, { coverAssetId: $event })" />
-          <details class="sm:col-span-2 xl:col-span-2">
+          <MediaAssetField class="xl:col-span-2" :model-value="track.audioAssetId" :label="t('creator.music.audioAsset')" kind="audio" layout="row" required :test-id="`music-audio-${index}`" @update:model-value="updateTrack(index, { audioAssetId: $event })" />
+          <MediaAssetField class="xl:col-span-2" :model-value="track.coverAssetId" :label="t('creator.music.coverAsset')" kind="image" layout="row" :test-id="`music-cover-${index}`" @update:model-value="updateTrack(index, { coverAssetId: $event })" />
+          <details class="sm:col-span-2 xl:col-span-4">
             <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]">
               <UIcon name="i-lucide-file-text" class="size-4" />
               {{ t('creator.music.lyricsOptional') }}

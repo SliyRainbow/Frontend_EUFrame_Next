@@ -31,6 +31,7 @@ export interface UseLiteratureDetailOptions extends Omit<FetchArticleDetailOptio
   recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: LiteratureDetailDTO | Ref<LiteratureDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
+  viewerKey?: Ref<string>
 }
 
 export function useLiteratureDetail(id: string | Ref<string>, options: UseLiteratureDetailOptions = {}) {
@@ -40,6 +41,7 @@ export function useLiteratureDetail(id: string | Ref<string>, options: UseLitera
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
+    viewerKey: options.viewerKey,
     mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
     deferredSections: {
       comments: {

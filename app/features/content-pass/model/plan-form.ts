@@ -1,6 +1,4 @@
-/**
- * 后台通行证套餐表单：上架表单的共用部分（名称、标价、时长……，见 system-shop/model/listing-form）加上分级。
- */
+/** 高级通行证套餐表单，支持30天与15天两种时长，统一授予 ADULT 访问权限。 */
 import {
   emptyListingForm,
   listingDraftOf,
@@ -26,7 +24,7 @@ export interface PassPlanDraft extends ListingDraft {
 export type PassPlanFormProblem = ListingIdentityProblem | ListingTermsProblem
 
 export function emptyPassPlanForm(): PassPlanForm {
-  return { ...emptyListingForm(), rating: 'ADULT' }
+  return { ...emptyListingForm(), name: '高级通行证', rating: 'ADULT' }
 }
 
 export function passPlanFormOf(plan: Listed & { rating: PassRating }): PassPlanForm {
@@ -35,9 +33,10 @@ export function passPlanFormOf(plan: Listed & { rating: PassRating }): PassPlanF
 
 /** 第一处不合规的地方；都合规为 null。 */
 export function passPlanFormProblem(form: PassPlanForm): PassPlanFormProblem | null {
+  if (form.permanent || !['15', '30'].includes(form.durationDays)) return 'duration'
   return listingIdentityProblem(form) ?? listingTermsProblem(form)
 }
 
 export function passPlanDraftOf(form: PassPlanForm): PassPlanDraft {
-  return { ...listingDraftOf(form), rating: form.rating }
+  return { ...listingDraftOf(form), rating: 'ADULT', name: form.durationDays === '15' ? '临时高级通行证' : '高级通行证' }
 }

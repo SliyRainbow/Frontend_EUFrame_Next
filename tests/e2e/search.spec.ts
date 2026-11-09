@@ -31,7 +31,7 @@ test('search shares category cards and metadata, and uses neutral user avatar ic
   await expect(result.getByTestId('gallery-card')).toBeVisible()
   await expect(result.getByTestId('literature-book-card')).toContainText('4200字')
   await expect(result.getByTestId('literature-book-card')).toContainText('21 分钟')
-  await expect(result.getByTestId('music-mini-card')).toContainText('回归歌手 · 回归专辑')
+  await expect(result.getByTestId('music-mini-card-meta')).toHaveText('Browser fixture')
   await expect(result.getByTestId('music-mini-card-duration')).toHaveText('03:05')
   expect(await result.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: info.outputPath('search-cards.png'), fullPage: true })

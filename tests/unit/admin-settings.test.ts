@@ -15,7 +15,7 @@ describe('admin settings visibility', () => {
 
 describe('admin settings catalog', () => {
   it('is independent from schema ordering and preserves backend config keys', () => {
-    expect(adminSettingsCatalog).toHaveLength(14)
+    expect(adminSettingsCatalog).toHaveLength(15)
     expect(adminSettingsCatalog.map((entry) => entry.configKey)).toEqual(expect.arrayContaining(
       systemSettingsSchema.map((section) => section.key)
     ))

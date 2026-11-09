@@ -5,6 +5,7 @@
  * 选好资源文件后按文件名预填平台与架构（作者没改过默认值时），粘贴网盘链接后按域名预填名称（名称还空着时）。
  * 只管展示与编辑，整组数据以不可变方式交回外层。
  */
+import { DOWNLOAD_POLICIES, type DownloadPolicy } from '../../../features/content/model/content-download-settings'
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import MediaAssetField from './MediaAssetField.vue'
@@ -44,6 +45,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const path = computed(() => `game.releases.${props.index}`)
+const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({ value, label: t(`download.settings.policies.${value}`) })))
 const platformOptions = computed(() => GAME_PLATFORMS.map(value => ({ value, label: t(`creator.game.platforms.${value}`) })))
 const architectureOptions = computed(() => GAME_ARCHITECTURES.map(value => ({ value, label: t(`creator.game.architectures.${value}`) })))
 const title = computed(() => props.release.versionName.trim() || t('creator.game.unnamedRelease'))
@@ -113,7 +115,7 @@ function value(event: Event): string {
 </script>
 
 <template>
-  <article :data-testid="`game-release-${index}`" class="space-y-5 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+  <article :data-testid="`game-release-${index}`" class="min-w-0 space-y-5 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
     <header class="flex min-h-10 items-center justify-between gap-3">
       <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold">
         <span class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-secondary-container)] tabular-nums">{{ t('creator.game.releaseNumber', { number: index + 1 }) }}</span>
@@ -126,7 +128,7 @@ function value(event: Event): string {
       </div>
     </header>
 
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
       <label class="space-y-1.5">
         <span class="text-sm font-medium">{{ t('creator.game.versionName') }}</span>
         <input :data-testid="`game-release-version-${index}`" :value="release.versionName" maxlength="64" :placeholder="t('creator.game.versionPlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" :aria-invalid="Boolean(issueText('versionName'))" @input="update({ versionName: value($event) })">
@@ -153,12 +155,12 @@ function value(event: Event): string {
           {{ t('creator.game.addPackage') }}
         </button>
       </div>
-      <div v-for="(item, packageIndex) in release.packages" :key="item.key" :data-testid="`game-package-${index}-${packageIndex}`" class="grid gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+      <div v-for="(item, packageIndex) in release.packages" :key="item.key" :data-testid="`game-package-${index}-${packageIndex}`" class="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
         <div>
-          <MediaAssetField :model-value="item.assetId" :label="t('creator.game.packageFile')" kind="archive" required :test-id="`game-package-file-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { assetId: $event })" @asset-picked="packagePicked(packageIndex, $event)" />
+          <MediaAssetField :model-value="item.assetId" :label="t('creator.game.packageFile')" kind="archive" layout="row" required :test-id="`game-package-file-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { assetId: $event })" @asset-picked="packagePicked(packageIndex, $event)" />
           <p v-if="issueText(`packages.${packageIndex}.assetId`)" role="alert" class="mt-1 text-xs text-[var(--md-sys-color-error)]">{{ issueText(`packages.${packageIndex}.assetId`) }}</p>
         </div>
-        <div class="grid content-start gap-3 sm:grid-cols-2">
+        <div class="grid min-w-0 grid-cols-1 content-start gap-3 sm:grid-cols-2">
           <label class="space-y-1.5 sm:col-span-2">
             <span class="text-sm font-medium">{{ t('creator.game.packageLabel') }}</span>
             <input :value="item.label" maxlength="100" :placeholder="t('creator.game.packageLabelPlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updatePackage(packageIndex, { label: value($event) })">
@@ -185,8 +187,8 @@ function value(event: Event): string {
           {{ t('creator.game.addLink') }}
         </button>
       </div>
-      <div v-for="(link, linkIndex) in release.links" :key="link.key" :data-testid="`game-link-${index}-${linkIndex}`" class="grid gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.6fr)_minmax(0,.6fr)_minmax(0,.8fr)]">
+      <div v-for="(link, linkIndex) in release.links" :key="link.key" :data-testid="`game-link-${index}-${linkIndex}`" class="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.6fr)_minmax(0,.6fr)_minmax(0,.8fr)]">
           <label class="space-y-1.5">
             <span class="text-sm font-medium">{{ t('creator.game.linkLabel') }} *</span>
             <input :data-testid="`game-link-label-${index}-${linkIndex}`" :value="link.label" maxlength="100" :placeholder="t('creator.game.linkLabelPlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" :aria-invalid="Boolean(issueText(`links.${linkIndex}.label`))" @input="updateLink(linkIndex, { label: value($event) })">
@@ -202,6 +204,7 @@ function value(event: Event): string {
             <input :data-testid="`game-link-code-${index}-${linkIndex}`" :value="link.extractionCode" maxlength="32" autocomplete="off" spellcheck="false" :placeholder="t('creator.game.extractionCodePlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" :aria-invalid="Boolean(issueText(`links.${linkIndex}.extractionCode`))" @input="updateLink(linkIndex, { extractionCode: value($event) })">
             <span v-if="issueText(`links.${linkIndex}.extractionCode`)" role="alert" class="block text-xs text-[var(--md-sys-color-error)]">{{ issueText(`links.${linkIndex}.extractionCode`) }}</span>
           </label>
+          <UMdSelect :model-value="link.downloadPolicy ?? 'ALLOW'" :options="downloadOptions" :label="t('download.settings.permission')" @update:model-value="updateLink(linkIndex, { downloadPolicy: $event as DownloadPolicy })" />
           <UMdSelect :model-value="link.platform" :options="platformOptions" :label="t('creator.game.platform')" :test-id="`game-link-platform-${index}-${linkIndex}`" @update:model-value="updateLink(linkIndex, { platform: $event as GamePlatform })" />
         </div>
         <div class="flex items-start gap-1 lg:flex-col">

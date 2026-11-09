@@ -273,6 +273,8 @@ export default {
       submittedUnpaid: 'Order placed, but some orders are unpaid — finish paying in the order center'
     },
     orders: {
+      passExpiry: 'Access after this purchase: {expiry}',
+      passExpiryUnknown: 'This order did not record its resulting expiry. See Content access for your current entitlement.',
       title: 'My orders',
       detailTitle: 'Order detail',
       orderInfo: 'Order information',
@@ -549,7 +551,15 @@ export default {
   },
   recommendations: { title: 'More content', subtitle: 'Keep exploring popular works from the community' },
   detailError: { timeout: 'The request timed out. Check your connection and try again.' },
+  contentMeta: { episodes: '{count} episodes', tracks: '{count} tracks', images: '{count} images', duration: 'Total {duration}', version: 'Version {version}', tagged: 'Tag: {tag}', browseTag: 'Browse the tag “{tag}”', clearTag: 'Clear tag filter', expandTitle: 'Expand full title', collapseTitle: 'Collapse title' },
+  contentFacts: { subtitles: 'Subtitles', formats: 'Format', resolution: 'Frame size', album: 'Album', releaseDate: 'Release date', developer: 'Developer', engine: 'Engine', lyricsTracks: 'Tracks with lyrics', discs: 'Discs', downloadFiles: 'Download files', releases: 'Releases' },
   download: {
+    settings: {
+      title: 'Resource downloads', description: 'Set download conditions for each file and add attachments here. Playback and reading use their own access rules.',
+      count: '{count} resources', permissionFor: 'Download condition for {name}',
+      permission: 'Download condition', attachment: 'Attachment', attachments: 'Other resources', add: 'Add downloadable file', remove: 'Remove attachment', fileType: 'File type', unnamed: 'Resource #{id}',
+      policies: { ALLOW: 'Allow downloads', DISABLED: 'Downloads disabled', SIGNIN: 'Sign in to download', REPLY: 'Comment to download', PASS: 'Active pass required' }
+    },
     dialog: {
       title: 'Download resources', empty: 'No downloadable resources.',
       selectAll: 'Select all', selectNone: 'Clear', selectedCount: '{count} selected',
@@ -572,9 +582,9 @@ export default {
   },
   ratingGate: {
     title: 'This content is age-restricted',
-    guestHint: 'The rating of this work is above what guests can browse. Sign in to view more rated content.',
-    memberHint: 'The rating of this work is above your current viewing level. Get a content pass to view it.',
-    getPass: 'Get a content pass',
+    guestHint: 'This ADULT work requires an active premium pass. Sign in to check your access.',
+    memberHint: 'This ADULT work requires an active premium pass. Review or redeem a plan in Content access.',
+    getPass: 'View content access',
     login: 'Sign in to view'
   },
   uploader: {
@@ -766,7 +776,8 @@ export default {
       }
     },
     data: {
-      seoTitle: 'Analytics', title: 'Analytics', description: 'Cumulative metrics and rankings for your published works', loadFailed: 'Analytics could not be loaded. Please try again.',
+      charts: { statusTitle: 'Publication status', allWorks: 'All works', interactions: 'Engagement breakdown', cumulative: 'Cumulative likes, comments and saves' },
+      seoTitle: 'Analytics', title: 'Analytics', description: 'Cumulative metrics, publication status and published work rankings', loadFailed: 'Analytics could not be loaded. Please try again.',
       types: { title: 'Published by type', publishedTotal: '{count} published works' },
       top: { title: 'Top works', description: 'Ranked by cumulative work views', empty: 'No works are available to rank' },
       methodology: { title: 'Metric definitions', description: 'Views, likes, comments, and favorites are cumulative values from the current work statistics projection. Views are not validated plays; comments count creations; favorites do not represent unique users.' }
@@ -805,10 +816,16 @@ export default {
       },
       newTitle: 'New work', editTitle: 'Edit work', commonSection: 'Basic information', requiredHint: 'The title and primary media file are required. Drafts also receive basic format validation.', title: 'Title', titlePlaceholder: 'Enter a work title', summary: 'Summary', summaryPlaceholder: 'Briefly describe the work', body: 'Body', bodyPlaceholder: 'Start writing the body…', coverAsset: 'Work cover', attachUpload: 'Upload media', visibility: 'Visibility', rating: 'Content rating', category: 'Categories', tags: 'Tags', tagsPlaceholder: 'Enter a tag and press Enter', addTag: 'Add tag', removeTag: 'Remove tag {tag}', moveUp: 'Move up', moveDown: 'Move down', unsaved: 'Unsaved changes', saved: 'All changes saved', conflict: 'This work was updated elsewhere. Load the latest server version to avoid overwriting it.',
       richText: {
+        collapse: 'Collapsible content', collapseTitle: 'Disclosure title', collapseDefault: 'Show details', spoiler: 'Spoiler text',
+        quoteColor: 'Quote color', hiddenContent: 'Hidden content', removeHidden: 'Remove restriction',
+        quoteTones: { default: 'Default', red: 'Red', blue: 'Blue', green: 'Green', purple: 'Purple', teal: 'Teal', yellow: 'Yellow', pink: 'Pink' },
+        hiddenRules: { signin: 'Sign in to view', reply: 'Comment to view', pass: 'Active pass required' },
+        locked: { signin: 'Sign in to view this content.', reply: 'Post a comment on this work to view this content.', pass: 'An active content pass is required to view this content.', restricted: 'This content is currently restricted.' },
         toolbar: 'Body formatting toolbar', editableLabel: 'Body editor', loading: 'Loading rich text editor', paragraph: 'Paragraph', heading1: 'Heading 1', heading2: 'Heading 2', heading3: 'Heading 3', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough', bulletList: 'Bulleted list', orderedList: 'Numbered list', blockquote: 'Block quote', code: 'Inline code', link: 'Link', undo: 'Undo', redo: 'Redo', linkPanel: 'Link settings', linkUrl: 'Link URL', linkPlaceholder: 'https://example.com', applyLink: 'Apply link', removeLink: 'Remove link', closeLink: 'Close link settings', characterCount: '{count} / {max} characters', limitReached: 'The body cannot exceed {max} characters. This change was not applied.', mention: 'Mention someone', mentionSearch: 'Search users', mentionSearching: 'Searching…', mentionEmpty: 'No matching users', mentionPrompt: 'Type a nickname or username', image: 'Insert image', imageUpload: 'Upload from device', imageLibrary: 'Choose from library', imageUploading: 'Uploading {name} ({percent}%)', imageFailed: 'Could not upload {name}', imageRetry: 'Upload again', imageDismiss: 'Remove', imageUnsupported: 'Not uploaded: {names} ({rules})'
       }
     },
     mediaAsset: {
+      openPreview: 'Preview media',
       subtitlePreviewHint: 'Player subtitle previews support up to 10 MiB. Larger files can be stored but cannot be previewed in the player.',
       lyricsPreviewHint: 'Player lyrics previews support up to 256 KiB. Larger files can be stored but cannot be previewed in the player.',
       upload: 'Upload', chooseLibrary: 'Choose from library', replaceUpload: 'Replace by upload', replaceLibrary: 'Replace from library', remove: 'Remove', restoring: 'Restoring media details', restoreFailed: 'This media could not be restored. Choose or upload another file.', previewLoading: 'Loading preview', previewFailed: 'Preview unavailable',
@@ -823,7 +840,7 @@ export default {
       kind: { IMAGE: 'Image', VIDEO: 'Video', AUDIO: 'Audio', SUBTITLE: 'Subtitle', LYRICS: 'Lyrics', ARCHIVE: 'Archive', DOCUMENT: 'Document', OTHER: 'File' }
     },
     video: {
-      section: 'Video episodes', description: 'Arrange episodes in playback order. At least one episode is required for review.', addEpisode: 'Add episode', episodeNumber: 'Episode {number}', episodeTitle: 'Episode title', videoAsset: 'Video file', posterAsset: 'Episode poster', preview: 'Allow as a free preview', removeEpisode: 'Remove episode', empty: 'Add the first video episode'
+      section: 'Video episodes', description: 'Arrange episodes in playback order. At least one episode is required for review.', addEpisode: 'Add episode', episodeNumber: 'Episode {number}', episodeTitle: 'Episode title', videoAsset: 'Video file', posterAsset: 'Episode poster', removeEpisode: 'Remove episode', empty: 'Add the first video episode'
     },
     music: {
       section: 'Release and tracks', description: 'Maintain release metadata and track order. At least one track is required for review.', addTrack: 'Add track', albumTitle: 'Release title', albumArtist: 'Release artist', releaseDate: 'Release date', trackNumberLabel: 'Track {number}', trackTitle: 'Track title', artist: 'Artist', discNumber: 'Disc', trackNumber: 'Track', audioAsset: 'Audio file', coverAsset: 'Track cover', lyricsOptional: 'Lyrics (optional)', lyricsDeferred: 'Lyrics text and files can be added later without blocking the main workflow.', removeTrack: 'Remove track', empty: 'Add the first music track'

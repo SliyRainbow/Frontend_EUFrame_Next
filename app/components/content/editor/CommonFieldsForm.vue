@@ -85,7 +85,7 @@ function removeTag(index: number) {
         <div class="editor-field-body space-y-1.5">
           <span class="text-sm font-medium">{{ bodyLabel }}</span>
           <ClientOnly>
-            <ContentRichTextEditor :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" />
+            <ContentRichTextEditor hidden-content :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" />
             <template #fallback><div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div></template>
           </ClientOnly>
         </div>

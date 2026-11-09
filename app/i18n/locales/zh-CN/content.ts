@@ -275,6 +275,8 @@ export default {
       submittedUnpaid: '订单已提交，部分订单未能完成支付，可在订单中心继续支付'
     },
     orders: {
+      passExpiry: '该笔订单兑换后的有效期：{expiry}',
+      passExpiryUnknown: '该笔订单未记录当时的到期时间，当前权益请查看内容权限。',
       title: '我的订单',
       detailTitle: '订单详情',
       orderInfo: '订单信息',
@@ -551,7 +553,15 @@ export default {
   },
   recommendations: { title: '更多内容', subtitle: '继续探索社区里的热门作品' },
   detailError: { timeout: '加载超时，请检查网络后重试' },
+  contentMeta: { episodes: '{count} 集', tracks: '{count} 首', images: '{count} 张图片', duration: '总时长 {duration}', version: '版本 {version}', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
+  contentFacts: { subtitles: '字幕语言', formats: '格式', resolution: '画面尺寸', album: '专辑', releaseDate: '发行日期', developer: '开发者', engine: '引擎', lyricsTracks: '附歌词曲目', discs: '碟数', downloadFiles: '下载文件', releases: '提供版本' },
   download: {
+    settings: {
+      title: '资源下载设置', description: '按文件设置下载条件，额外附件也在这里添加。在线播放和阅读遵循各自权限。',
+      count: '{count} 项资源', permissionFor: '{name}的下载条件',
+      permission: '下载条件', attachment: '附件', attachments: '其他资源', add: '添加下载附件', remove: '移除附件', fileType: '文件类型', unnamed: '资源 #{id}',
+      policies: { ALLOW: '允许下载', DISABLED: '禁止下载', SIGNIN: '登录后下载', REPLY: '评论后下载', PASS: '有效通行证可下载' }
+    },
     dialog: {
       title: '下载资源', empty: '暂无可下载的资源。',
       selectAll: '全选', selectNone: '全不选', selectedCount: '已选 {count} 项',
@@ -574,9 +584,9 @@ export default {
   },
   ratingGate: {
     title: '该内容受内容分级限制',
-    guestHint: '这部作品的内容分级超出了游客可浏览的范围。登录后即可浏览更多分级的内容。',
-    memberHint: '这部作品的内容分级超出了你当前的浏览权限。开通内容通行证后即可浏览。',
-    getPass: '开通内容通行证',
+    guestHint: '这部作品属于 ADULT 分级。请先登录，再确认是否持有有效高级通行证。',
+    memberHint: '这部作品属于 ADULT 分级，需要有效高级通行证。可在内容权限中查看或兑换。',
+    getPass: '查看内容权限',
     login: '登录后查看'
   },
   uploader: {
@@ -781,8 +791,9 @@ export default {
       }
     },
     data: {
-      seoTitle: '数据概览', title: '数据概览', description: '已发布作品的累计指标与表现排行', loadFailed: '数据概览加载失败，请稍后重试',
-      types: { title: '类型汇总', publishedTotal: '共 {count} 个已发布作品' },
+      charts: { statusTitle: '作品发布状态', allWorks: '全部作品', interactions: '互动构成', cumulative: '累计点赞、评论和收藏' },
+      seoTitle: '数据概览', title: '数据概览', description: '作品累计指标、发布状态与已发布作品排行', loadFailed: '数据概览加载失败，请稍后重试',
+      types: { title: '已发布作品类型', publishedTotal: '共 {count} 个已发布作品' },
       top: { title: 'Top 作品', description: '按累计作品访问排序', empty: '暂无可排行的作品' },
       methodology: { title: '指标口径', description: '访问、点赞、评论和收藏均来自当前作品统计投影，为累计值。访问不等同于有效播放；评论为累计创建数；收藏不代表独立收藏用户数。' }
     },
@@ -820,10 +831,16 @@ export default {
       },
       newTitle: '新建作品', editTitle: '编辑作品', commonSection: '基本信息', requiredHint: '标题与主要媒体文件为必填项。草稿也会执行基础格式校验。', title: '标题', titlePlaceholder: '输入作品标题', summary: '简介', summaryPlaceholder: '简要介绍作品内容', body: '正文', bodyPlaceholder: '开始撰写正文…', coverAsset: '作品封面', attachUpload: '上传媒体', visibility: '可见范围', rating: '内容分级', category: '分类', tags: '标签', tagsPlaceholder: '输入标签后按回车', addTag: '添加标签', removeTag: '移除标签 {tag}', moveUp: '上移', moveDown: '下移', unsaved: '有未保存更改', saved: '所有更改已保存', conflict: '此作品已在其他位置更新。为避免覆盖，请载入服务端最新版本。',
       richText: {
+        collapse: '折叠内容', collapseTitle: '折叠标题', collapseDefault: '点击展开', spoiler: '防剧透小黑条',
+        quoteColor: '引用颜色', hiddenContent: '隐藏内容', removeHidden: '移除隐藏限制',
+        quoteTones: { default: '默认', red: '红色', blue: '蓝色', green: '绿色', purple: '紫色', teal: '青色', yellow: '黄色', pink: '粉色' },
+        hiddenRules: { signin: '登录后可见', reply: '评论后可见', pass: '有效通行证可见' },
+        locked: { signin: '此处内容登录后可见。', reply: '此处内容在本作品下发表评论后可见。', pass: '此处内容需要有效通行证。', restricted: '此处内容暂不可查看。' },
         toolbar: '正文格式工具栏', editableLabel: '正文编辑区', loading: '正在加载富文本编辑器', paragraph: '正文段落', heading1: '一级标题', heading2: '二级标题', heading3: '三级标题', bold: '粗体', italic: '斜体', underline: '下划线', strike: '删除线', bulletList: '无序列表', orderedList: '有序列表', blockquote: '引用', code: '行内代码', link: '链接', undo: '撤销', redo: '重做', linkPanel: '链接设置', linkUrl: '链接地址', linkPlaceholder: 'https://example.com', applyLink: '应用链接', removeLink: '移除链接', closeLink: '关闭链接设置', characterCount: '{count} / {max} 字符', limitReached: '正文不能超过 {max} 个字符，本次输入未应用。', mention: '提及用户', mentionSearch: '搜索用户昵称', mentionSearching: '搜索中…', mentionEmpty: '没有找到匹配的用户', mentionPrompt: '输入昵称或用户名查找', image: '插入图片', imageUpload: '上传本地图片', imageLibrary: '从资源库选择', imageUploading: '正在上传 {name}（{percent}%）', imageFailed: '{name} 上传失败', imageRetry: '重新上传', imageDismiss: '移除', imageUnsupported: '没有上传 {names}（{rules}）'
       }
     },
     mediaAsset: {
+      openPreview: '预览媒体',
       subtitlePreviewHint: '播放器预览字幕最多支持 10 MiB；较大的文件可保存，但不能在播放器中预览。',
       lyricsPreviewHint: '播放器预览歌词最多支持 256 KiB；较大的文件可保存，但不能在播放器中预览。',
       upload: '上传', chooseLibrary: '从资源库选择', replaceUpload: '上传替换', replaceLibrary: '从资源库替换', remove: '移除', restoring: '正在恢复媒体信息', restoreFailed: '无法恢复该媒体，请重新选择或上传', previewLoading: '正在加载预览', previewFailed: '预览不可用',
@@ -838,7 +855,7 @@ export default {
       kind: { IMAGE: '图片', VIDEO: '视频', AUDIO: '音频', SUBTITLE: '字幕', LYRICS: '歌词', ARCHIVE: '压缩包', DOCUMENT: '文档', OTHER: '文件' }
     },
     video: {
-      section: '视频分集', description: '按播放顺序维护分集，至少一集才能提交审核。', addEpisode: '添加分集', episodeNumber: '第 {number} 集', episodeTitle: '分集标题', videoAsset: '视频文件', posterAsset: '分集海报', preview: '允许作为免费预览', removeEpisode: '删除分集', empty: '添加第一个视频分集'
+      section: '视频分集', description: '按播放顺序维护分集，至少一集才能提交审核。', addEpisode: '添加分集', episodeNumber: '第 {number} 集', episodeTitle: '分集标题', videoAsset: '视频文件', posterAsset: '分集海报', removeEpisode: '删除分集', empty: '添加第一个视频分集'
     },
     music: {
       section: '专辑与曲目', description: '维护专辑元数据及曲目顺序，至少一首曲目才能提交审核。', addTrack: '添加曲目', albumTitle: '专辑名称', albumArtist: '专辑艺人', releaseDate: '发行日期', trackNumberLabel: '曲目 {number}', trackTitle: '曲目标题', artist: '艺人', discNumber: '碟号', trackNumber: '曲号', audioAsset: '音频文件', coverAsset: '曲目封面', lyricsOptional: '歌词（可选）', lyricsDeferred: '歌词正文与歌词文件可稍后补充，不阻塞作品主流程。', removeTrack: '删除曲目', empty: '添加第一首音乐曲目'

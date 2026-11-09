@@ -1,8 +1,4 @@
-/**
- * 用户中心「内容通行证」一页的数据：自己的通行证，以及每一档在卖的套餐买下会怎样。
- *
- * 只在客户端取（页面要登录，而且买完、价格变了都要重取）；重取期间旧的数据留着，页面不闪成骨架。
- */
+/** 内容权限页的私有请求状态：读取当前高级通行证及可兑换套餐。 */
 import { ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { fetchPassOverview } from '../../features/content-pass/api/content-pass'

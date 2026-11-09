@@ -1,3 +1,4 @@
+import type { DownloadPolicy, ContentDownloadsView } from './content-download-settings'
 import type { GameArchitecture, GamePlatform } from './game'
 
 export type ContentArticleType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
@@ -40,7 +41,6 @@ export interface VideoEpisode {
   id: string
   title: string
   position: number
-  preview: boolean
   source: MediaSource
   poster: MediaSource | null
   subtitles: VideoSubtitle[]
@@ -91,6 +91,7 @@ export interface GameDownloadLink {
   host: string
   position: number
   url: string | null
+  downloadPolicy?: DownloadPolicy
   extractionCode: string | null
 }
 
@@ -136,6 +137,7 @@ export interface ContentArticleDetail {
   title: string
   summary: string
   bodyHtml: string
+  downloads?: ContentDownloadsView | null
   rating: 'GENERAL' | 'TEEN' | 'MATURE' | 'ADULT'
   publishedAt: string | null
   updatedAt: string

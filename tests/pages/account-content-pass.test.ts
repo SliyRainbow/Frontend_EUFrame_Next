@@ -26,6 +26,7 @@ const dialogStub = {
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     ContentPassPurchaseDialog: dialogStub
   }
 }
@@ -48,10 +49,8 @@ describe('account content pass page', () => {
     const overview: PassOverview = {
       pass: { rating: 'MATURE', method: 'ADMIN_GRANT', grantedAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', active: true },
       plans: [
-        plan({ id: '1', change: 'UPGRADE', name: '成人年卡', durationDays: 365, resultingExpiresAt: '2027-10-05T08:00:00Z' }),
-        plan({ id: '2', name: '成人指导月卡', rating: 'MATURE', change: 'EXTEND', resultingExpiresAt: '2026-12-31T00:00:00Z' }),
-        plan({ id: '3', name: '青少年月卡', rating: 'TEEN', ageAttestationRequired: false, change: null, resultingExpiresAt: null,
-          unavailableReason: 'HIGHER_RATING_HELD' })
+        plan({ id: '1', change: 'EXTEND', name: 'Premium', durationDays: 30 }),
+        plan({ id: '2', change: 'EXTEND', name: 'Temporary', durationDays: 15 })
       ]
     }
     api.fetchPassOverview.mockResolvedValue(overview)
@@ -59,17 +58,15 @@ describe('account content pass page', () => {
     expect(wrapper.find('[data-testid="content-pass-status"]').exists()).toBe(false)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="content-pass-status"]').text()).toContain('成人指导通行证')
+    expect(wrapper.get('[data-testid="content-pass-status"]').text()).toContain('高级通行证')
     expect(wrapper.get('[data-testid="content-pass-status-expiry"]').text()).toBe('有效期至 2026/12/01 · 管理员授予')
     const cards = wrapper.findAll('[data-testid="content-pass-plan"]')
-    expect(cards).toHaveLength(3)
+    expect(cards).toHaveLength(2)
     expect(cards[0]!.get('[data-testid="content-pass-plan-price"]').text()).toBe('500 积分 / ¥6.00')
-    expect(cards[0]!.get('[data-testid="content-pass-buy-1"]').text()).toBe('升级')
-    expect(cards[0]!.get('[data-testid="content-pass-plan-outcome"]').text()).toBe('买下后：有效期至 2027/10/05')
+    expect(cards[0]!.get('[data-testid="content-pass-buy-1"]').text()).toBe('续期')
+    expect(cards[0]!.get('[data-testid="content-pass-plan-outcome"]').text()).toBe('买下后：有效期至 2026/11/04')
     expect(cards[0]!.find('[data-testid="content-pass-plan-adult"]').exists()).toBe(true)
     expect(cards[1]!.get('[data-testid="content-pass-buy-2"]').text()).toBe('续期')
-    expect(cards[2]!.get('[data-testid="content-pass-plan-unavailable"]').text()).toBe('你持有更高分级的通行证')
-    expect(cards[2]!.find('[data-testid="content-pass-buy-3"]').exists()).toBe(false)
   })
 
   it('opens the purchase for the chosen plan and reloads after buying or when the offer went stale', async () => {

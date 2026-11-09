@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useState } from '#imports'
 import AppFooter from '../../../app/components/layout/AppFooter.vue'
 import IndexPage from '../../../app/pages/index.vue'
+import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const global = {
   stubs: {
@@ -16,15 +17,50 @@ const global = {
 describe('AppFooter', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    useSiteSettings().settings.value = normalizePublicSettings({})
+    useState<string | null>('footer-quote-text').value = null
   })
+  afterEach(() => { useSiteSettings().settings.value = normalizePublicSettings({}) })
 
-  it('renders localized copyright and footer links', () => {
-    const wrapper = mount(AppFooter)
+  it('links to the handbook and its frequently read documents', () => {
+    const wrapper = mount(AppFooter, { global })
 
     expect(wrapper.text()).toContain('© EUFrameNext')
-    expect(wrapper.text()).toContain('服务条款')
-    expect(wrapper.text()).toContain('隐私政策')
-    expect(wrapper.text()).toContain('联系我们')
+    expect(wrapper.get('[data-testid="footer-documents"]').attributes('href')).toBe('/docs')
+    expect(wrapper.get('[data-testid="footer-about"]').attributes('href')).toBe('/docs/about')
+    expect(wrapper.get('[data-testid="footer-privacy"]').attributes('href')).toBe('/docs/privacy-policy')
+    expect(wrapper.get('[data-testid="footer-terms"]').attributes('href')).toBe('/docs/user-agreement')
+    expect(wrapper.get('nav').text()).not.toContain('联系我们')
+  })
+
+  it('retains a working contact link when the site has a contact email', () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ site: { contactEmail: 'support@example.test' } })
+    const wrapper = mount(AppFooter, { global })
+    expect(wrapper.get('a[href="mailto:support@example.test"]').text()).toBe('联系我们')
+  })
+
+  it('hides an empty or disabled quote library without leaving a placeholder', async () => {
+    const wrapper = mount(AppFooter, { global })
+    expect(wrapper.find('[data-testid="footer-quote"]').exists()).toBe(false)
+    useSiteSettings().settings.value = normalizePublicSettings({ quotes: { enabled: false, entries: [{ text: '未启用', source: '' }] } })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="footer-quote"]').exists()).toBe(false)
+  })
+
+  it('renders quote text safely and keeps a selection through a settings refresh', async () => {
+    const entries = [{ text: '<img src=x onerror=alert(1)>', source: '<b>出处</b>' }, { text: '另一句话', source: '' }]
+    useSiteSettings().settings.value = normalizePublicSettings({ quotes: { enabled: true, entries } })
+    const wrapper = mount(AppFooter, { global })
+    await wrapper.vm.$nextTick()
+    const first = wrapper.get('[data-testid="footer-quote-text"]').text()
+    await wrapper.get('[data-testid="footer-quote"]').trigger('click')
+    const selected = wrapper.get('[data-testid="footer-quote-text"]').text()
+    expect(selected).not.toBe(first)
+    useSiteSettings().settings.value = normalizePublicSettings({ quotes: { enabled: true, entries } })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="footer-quote-text"]').text()).toBe(selected)
+    expect(wrapper.get('[data-testid="footer-quote"]').find('img, b').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="footer-quote-next"]').exists()).toBe(false)
   })
 })
 

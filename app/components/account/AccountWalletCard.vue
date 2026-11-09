@@ -6,13 +6,14 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { UserProfileVO } from '../../services/user/profile'
+import type { WalletTransactionType } from '../../services/user/wallet'
 
 const props = defineProps<{
   profile: UserProfileVO | null
 }>()
 
 const emit = defineEmits<{
-  open: []
+  open: [tab: WalletTransactionType]
 }>()
 
 const { t } = useI18n()
@@ -39,8 +40,9 @@ const pointsDisplay = computed(() => props.profile?.points ?? 0)
     <div class="grid grid-cols-2 gap-2.5">
       <button
         type="button"
+        data-testid="account-wallet-balance"
         class="flex flex-col items-start rounded-md bg-slate-50 px-3 py-2.5 text-left transition hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
-        @click="emit('open')"
+        @click="emit('open', 'BALANCE')"
       >
         <div class="flex w-full items-center justify-between text-xs text-slate-400">
           <span>{{ t('account.wallet.summary.balance') }}</span>
@@ -50,8 +52,9 @@ const pointsDisplay = computed(() => props.profile?.points ?? 0)
       </button>
       <button
         type="button"
+        data-testid="account-wallet-points"
         class="flex flex-col items-start rounded-md bg-slate-50 px-3 py-2.5 text-left transition hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
-        @click="emit('open')"
+        @click="emit('open', 'POINTS')"
       >
         <div class="flex w-full items-center justify-between text-xs text-slate-400">
           <span>{{ t('account.wallet.summary.points') }}</span>

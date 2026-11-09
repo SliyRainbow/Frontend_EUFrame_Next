@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./rich-text-blocks.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Existing utility classes are deliberately retained as structural vocabulary,
@@ -595,7 +596,6 @@ md-icon-button {
 
 @media (max-width: 599px) {
   [data-testid="app-topbar"] { height: 64px !important; }
-  [data-testid="app-footer"] { display: none !important; }
 }
 
 #__nuxt {

@@ -66,6 +66,20 @@ describe('public site settings normalization', () => {
     expect(normalizePublicSettings({ content: { downloadLinkHosts: 'pan.baidu.com' } }).content.downloadLinkHosts).toEqual([])
   })
 
+  it('bounds and normalizes the local quote library and rejects malformed entries', () => {
+    const normalized = normalizePublicSettings({ quotes: { enabled: 'true', entries: [
+      { text: '  正文  ', source: '  出处  ' }, { text: '正文', source: '' }, null, { text: 1 },
+      { text: 'x'.repeat(201), source: '' }, { text: '', source: '' }
+    ] } })
+    expect(normalized.quotes).toEqual({ enabled: false, entries: [{ text: '正文', source: '出处' }] })
+    expect(normalizePublicSettings({ quotes: null }).quotes).toEqual({ enabled: false, entries: [] })
+  })
+
+  it('preserves the complete bilingual library within the configured entry limit', () => {
+    const entries = Array.from({ length: 162 }, (_, i) => ({ text: `中文 ${i}\nEnglish ${i}`, source: '' }))
+    expect(normalizePublicSettings({ quotes: { enabled: true, entries } }).quotes.entries).toEqual(entries)
+  })
+
   it.each([
     ['missing', {}],
     ['empty', { oauth: {} }],

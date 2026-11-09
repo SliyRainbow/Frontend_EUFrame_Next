@@ -21,7 +21,7 @@ function video(title: string, episodeTitle = '第一集'): ContentArticleDetail 
     id: '5', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null, title, summary: '简介',
     bodyHtml: '<p>介绍</p>', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 3, tags: [],
     taxonomy: [], cover: null, author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
-    content: { kind: 'VIDEO', episodes: [{ id: '11', title: episodeTitle, position: 0, preview: false,
+    content: { kind: 'VIDEO', episodes: [{ id: '11', title: episodeTitle, position: 0,
       source: { id: '101', url: '/media/101', mimeType: 'video/mp4', byteSize: 1, durationMs: 1000, width: null, height: null },
       poster: null, subtitles: [] }] }
   }

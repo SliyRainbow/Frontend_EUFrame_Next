@@ -50,6 +50,8 @@ export interface UseContentDetailOptions<T, O extends object> {
   requestOptions?: O
   initialDetail?: T | Ref<T | null | undefined>
   autoLoadOnIdChange?: boolean
+  /** A new account/session must immediately discard the previous viewer's unlocked HTML. */
+  viewerKey?: Ref<string>
   /** 基础详情落地前的映射（例如清空延迟分区，防止上一篇的分区数据拼回新详情）。 */
   mapLoadedDetail?: (loaded: T) => T
   /** 延迟加载分区注册表；loadDeferred 并行拉取，各自有独立 pending 与失败告警。 */
@@ -149,6 +151,19 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     loaded.value = true
     pending.value = false
   }, { immediate: true, flush: 'sync' })
+
+  if (options.viewerKey) {
+    watch(options.viewerKey, () => {
+      requestGeneration++
+      resetDeferred()
+      activeRequest = null
+      activeRequestId = null
+      detail.value = options.createEmpty(currentId.value)
+      loaded.value = false
+      pending.value = false
+      error.value = null
+    }, { flush: 'sync' })
+  }
 
   watch(currentId, (next, previous) => {
     if (next === previous) return

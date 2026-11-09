@@ -68,7 +68,7 @@ export async function fetchViewHistory(
 export async function removeViewHistoryEntry(articleId: ApiId, options: ViewHistoryRequestOptions = {}): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    () => fetcher<null>(articlePath(articleId), buildOptions({ apiBase: options.apiBase, method: 'DELETE' })),
+    () => fetcher<null>(articlePath(articleId), buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
     'api.recommendation.removeViewHistoryEntry'
   )
 }
@@ -77,7 +77,7 @@ export async function removeViewHistoryEntry(articleId: ApiId, options: ViewHist
 export async function clearViewHistory(options: ViewHistoryRequestOptions = {}): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ removed: number }>(BASE_PATH, buildOptions({ apiBase: options.apiBase, method: 'DELETE' })),
+    () => fetcher<{ removed: number }>(BASE_PATH, buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
     'api.recommendation.clearViewHistory'
   )
   return Math.max(0, Number(result?.removed) || 0)

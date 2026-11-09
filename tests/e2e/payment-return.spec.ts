@@ -56,7 +56,7 @@ test('a failed payment query stays retryable and does not ask for another paymen
 
 test('recharge return retains its reference through failure and confirms the same recharge on retry', async ({ page }) => {
   let queries = 0
-  await page.route('**/api/users/me/wallet/history?**', route => route.fulfill({
+  await page.route('**/api/users/me/wallet/records?**', route => route.fulfill({
     contentType: 'application/json', body: JSON.stringify({ code: 200, data: {
       content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true
     } })
@@ -87,9 +87,10 @@ test('a full document return with amp;payNo confirms after session restoration a
   const payNo = 'R20260921152304b026a3d4'
   let credited = false
   let queries = 0
-  await page.route('**/api/users/me/wallet/history?**', route => route.fulfill({
+  await page.route('**/api/users/me/wallet/records?**', route => route.fulfill({
     contentType: 'application/json', body: JSON.stringify({ code: 200, data: {
-      content: credited ? [{ id: '12', userId: '42', type: 'BALANCE', amount: '0.01', description: `账户充值 ${payNo}`, createTime: '2026-09-21T15:23:22Z' }] : [],
+      content: credited ? [{ id: 'ENTRY:12', userId: '42', type: 'BALANCE', amount: '0.01', description: `账户充值 ${payNo}`,
+        createTime: '2026-09-21T15:23:22Z', recharge: { payNo, status: 'PAID', amount: '0.01', channel: 'EPAY' } }] : [],
       number: 0, size: 20, totalElements: credited ? 1 : 0, totalPages: credited ? 1 : 0, first: true, last: true, empty: !credited
     } })
   }))
@@ -113,7 +114,12 @@ test('a full document return with amp;payNo confirms after session restoration a
   await page.goto(returned)
   await expect(page.getByTestId('account-wallet-recharge-success')).toBeVisible()
   await expect(page.getByTestId('recharge-receipt-amount')).toHaveText('+ ¥0.01')
-  await expect(page.getByText(`账户充值 ${payNo}`, { exact: true })).toBeVisible()
+  const record = page.getByTestId('wallet-record-ENTRY:12')
+  await expect(record).toBeVisible()
+  await expect(record).toContainText(payNo)
+  await expect(record).toContainText('+0.01')
+  await expect(page.getByTestId('wallet-records').locator('li')).toHaveCount(1)
+  await expect(page.getByTestId('wallet-recharge-history')).toHaveCount(0)
   await expect(page.locator('.md3-toast__title').filter({ hasText: '充值成功' })).toBeVisible()
   await expect(page).toHaveURL(/\/account\/wallet$/)
   expect(queries).toBe(1)

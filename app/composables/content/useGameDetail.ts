@@ -26,6 +26,7 @@ export interface UseGameDetailOptions extends Omit<FetchArticleDetailOptions, 'f
   recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: GameDetailDTO | Ref<GameDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
+  viewerKey?: Ref<string>
 }
 
 /** 游戏详情：共享骨架（useContentDetail）+ 游戏自己的取数与延迟分区（评论、推荐）。 */
@@ -41,6 +42,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
       requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
       initialDetail: options.initialDetail,
       autoLoadOnIdChange: options.autoLoadOnIdChange,
+    viewerKey: options.viewerKey,
       mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
       deferredSections: {
         comments: {

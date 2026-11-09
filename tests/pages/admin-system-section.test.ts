@@ -153,4 +153,35 @@ describe('admin system settings section', () => {
     expect(fieldValue(wrapper, 'field-smtpHost')).toBe('smtp.example.test')
     expect(dirty()).toBe('false')
   })
+
+  it('edits structured quotes, saves the library and refreshes public settings', async () => {
+    setMockRoute({ params: { section: 'site-quotes' }, path: '/admin/system/site-quotes' })
+    api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'site_quotes', configValue: { enabled: true, entries: [{ text: '原有句子', source: '出处' }] } }])
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="quote-add"]').trigger('click')
+    await typeInto(wrapper, 'quote-text-1', '新增句子')
+    await typeInto(wrapper, 'quote-source-1', '新的出处')
+    await wrapper.get('[data-testid="quote-remove-0"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.saveAdminSystemConfig).toHaveBeenCalledWith(expect.objectContaining({
+      configKey: 'site_quotes', configValue: { enabled: true, entries: [{ text: '新增句子', source: '新的出处' }] }
+    }), expect.anything())
+    expect(site.refresh).toHaveBeenCalledOnce()
+    expect(site.broadcast).toHaveBeenCalledOnce()
+  })
+
+  it('rejects empty quotes before saving without altering the stored library', async () => {
+    setMockRoute({ params: { section: 'site-quotes' }, path: '/admin/system/site-quotes' })
+    api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'site_quotes', configValue: { enabled: false, entries: [] } }])
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="quote-add"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
+    expect(feedback.error).toHaveBeenCalledWith(expect.stringContaining('请填写不重复的句子'))
+  })
 })

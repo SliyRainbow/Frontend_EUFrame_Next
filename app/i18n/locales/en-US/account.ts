@@ -11,7 +11,7 @@ export default {
     menu: {
       wallet: 'My assets',
       growth: 'My level',
-      contentPass: 'Content pass',
+      contentPass: 'Content access',
       appearance: 'Decorations',
       orders: 'Orders & returns',
       browsing: 'History & recommendations',
@@ -56,6 +56,8 @@ export default {
       }
     },
     history: {
+      pagination: 'History pages',
+      page: 'Page {page}',
       title: 'Viewing history',
       description: 'Works you view for more than 5 seconds on their page appear here. Only you can see them, and they are kept for 180 days.',
       clear: 'Clear history',
@@ -257,6 +259,10 @@ export default {
       }
     },
     wallet: {
+      rechargeHistory: {
+        title: 'Recharges', empty: 'No recharges yet', failed: 'Could not load recharges',
+        status: { CREATED: 'Unpaid', PAID: 'Paid', REFUNDED: 'Refunded', CLOSED: 'Closed', FAILED: 'Failed' }
+      },
       summary: {
         balance: 'Balance',
         points: 'Points'
@@ -269,6 +275,7 @@ export default {
       pointsHint: 'Earn points by doing tasks',
       comingSoon: 'Coming soon',
       recharge: {
+        record: 'Balance top-up',
         title: 'Top up balance',
         amount: 'Amount',
         amountHint: 'From 0.01, up to two decimals',

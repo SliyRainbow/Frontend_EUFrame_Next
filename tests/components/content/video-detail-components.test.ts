@@ -365,11 +365,11 @@ describe('video detail visual density', () => {
     playerElement.remove()
   })
 
-  it('pins mobile video actions above the app footer and recenters them on desktop', () => {
+  it('lays out mobile actions in the footer dock and keeps the desktop rail sticky', () => {
     const wrapper = mount(ArticleActionRail, { global, props: { actions } })
 
     expect(wrapper.get('[data-testid="article-action-rail"]').classes()).toEqual(
-      expect.arrayContaining(['fixed', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:translate-x-3'])
+      expect.arrayContaining(['flex', 'lg:sticky', 'lg:translate-x-3'])
     )
     expect(wrapper.get('[data-action-key="like"]').text()).toContain('22')
     expect(wrapper.get('[data-action-key="download"]').attributes('aria-label')).toBe('下载')
@@ -534,7 +534,7 @@ describe('video detail visual density', () => {
     const recommendations = mount(ContentRecommendationList, {
       global,
       props: {
-        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', subtitle: '用户', views: '135', duration: '03:30', coverUrl: '/cover.svg' }]
+        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', author: '用户', views: '135', duration: '03:30', coverUrl: '/cover.svg' }]
       }
     })
     const comments = mount(CommentPanel, {
@@ -655,8 +655,8 @@ describe('video detail media fallbacks', () => {
       },
       props: {
         items: [
-          { id: 'video / item', type: 'VIDEO', title: '推荐视频', coverUrl: '', subtitle: '用户', duration: '', views: '12' },
-          { id: 'music / item', type: 'MUSIC', title: '推荐音乐', coverUrl: '', subtitle: '音乐人', duration: '', views: '9' }
+          { id: 'video / item', type: 'VIDEO', title: '推荐视频', coverUrl: '', author: '用户', duration: '', views: '12' },
+          { id: 'music / item', type: 'MUSIC', title: '推荐音乐', coverUrl: '', author: '音乐人', duration: '', views: '9' }
         ]
       }
     })
@@ -686,9 +686,9 @@ describe('video detail media fallbacks', () => {
       },
       props: {
         items: [
-          { id: '1', type: 'VIDEO', title: '推荐视频', coverUrl: '', subtitle: '用户', duration: '', views: '1' },
+          { id: '1', type: 'VIDEO', title: '推荐视频', coverUrl: '', author: '用户', duration: '', views: '1' },
           // 故意越过类型契约：接口真发来个没见过的 type 时，这条防御分支才是唯一拦得住的
-          { id: '2', type: 'NOT_A_REAL_TYPE', title: '解析不出路由', coverUrl: '', subtitle: '', duration: '', views: '' } as unknown as ContentRecommendationItem
+          { id: '2', type: 'NOT_A_REAL_TYPE', title: '解析不出路由', coverUrl: '', author: '', duration: '', views: '' } as unknown as ContentRecommendationItem
         ]
       }
     })
@@ -711,20 +711,34 @@ describe('video detail media fallbacks', () => {
       global,
       props: {
         layout: 'horizontal',
-        items: [{ id: 'music-1', type: 'MUSIC', title: '推荐音乐', coverUrl: '/music.jpg', subtitle: '音乐人', duration: '03:30', views: '9' }]
+        items: [{ id: 'music-1', type: 'MUSIC', title: '推荐音乐', coverUrl: '/music.jpg', author: '发布者', avatarUrl: '/publisher.png', duration: '03:30', views: '9' }]
       }
     })
     const card = recommendations.get('[data-testid="content-recommendation-card"]')
     expect(card.classes()).toEqual(expect.arrayContaining(['flex', 'w-[17rem]', 'shrink-0', 'sm:w-[20rem]']))
     expect(recommendations.get('[data-testid="recommendation-cover"]').classes()).toEqual(expect.arrayContaining(['aspect-video', 'w-24', 'sm:w-28']))
     expect(recommendations.get('h3').classes()).toContain('line-clamp-2')
+    expect(recommendations.get('[data-testid="recommendation-author"]').text()).toBe('发布者')
+    expect(recommendations.get('[data-testid="recommendation-avatar"]').attributes('src')).toBe('/publisher.png')
+  })
+
+  it('keeps recommendation avatar failures independent from the cover', async () => {
+    const item = { id: '1', type: 'VIDEO' as const, title: 'Video', coverUrl: '/cover.jpg', author: 'Publisher', avatarUrl: '/publisher.png', duration: '', views: '12' }
+    const recommendations = mount(ContentRecommendationList, { global, props: { items: [item] } })
+    await recommendations.get('[data-testid="recommendation-avatar"]').trigger('error')
+    expect(recommendations.get('[data-testid="recommendation-avatar-fallback"]').attributes('aria-label')).toBe('Publisher')
+    expect(recommendations.get('[data-testid="recommendation-cover-image"]').attributes('src')).toBe('/cover.jpg')
+    await recommendations.setProps({ items: [{ ...item, avatarUrl: '/updated-publisher.png' }] })
+    expect(recommendations.get('[data-testid="recommendation-avatar"]').attributes('src')).toBe('/updated-publisher.png')
+    await recommendations.setProps({ items: [{ ...item, avatarUrl: 'javascript:alert(1)' }] })
+    expect(recommendations.find('[data-testid="recommendation-avatar"]').exists()).toBe(false)
   })
 
   it('shows subtle placeholders when recommendation and comment images are missing', () => {
     const recommendations = mount(ContentRecommendationList, {
       global,
       props: {
-        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', subtitle: '用户', views: '135', duration: '03:30', coverUrl: '' }]
+        items: [{ id: 'rec-1', type: 'VIDEO', title: '推荐视频', author: '用户', views: '135', duration: '03:30', coverUrl: '' }]
       }
     })
     const comments = mount(CommentPanel, {

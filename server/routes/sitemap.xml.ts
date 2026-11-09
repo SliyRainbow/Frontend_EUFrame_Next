@@ -11,7 +11,8 @@ const PUBLIC_PATHS = [
   '/literature',
   '/games',
   '/market',
-  '/community'
+  '/community',
+  '/docs'
 ] as const
 
 function escapeXml(value: string): string {

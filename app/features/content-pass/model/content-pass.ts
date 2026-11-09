@@ -1,9 +1,4 @@
-/**
- * 内容通行证：放开更高内容分级的浏览权限，在用户中心用钱包（积分或余额）购买。
- *
- * <p>每一档套餐买下会怎样（新开、续期、升级，或不能买以及为什么）由后端按当前通行证算好，
- * 页面照着写按钮与说明，不自己推演规则。标价与付款方式与装扮共用，见 features/system-shop。</p>
- */
+/** 高级通行证及套餐；新兑换只开通或续期，旧购买的分级与变更类型仍可读取。 */
 import type { WalletPaymentMethod, WalletPriced } from '../../system-shop/model/wallet-price'
 
 /** 通行证放开的最高分级；顺序即高低。 */
@@ -22,11 +17,11 @@ export type UnavailableReason =
   | 'PERMANENT_LOWER_HELD'
   | 'RENEWAL_LIMIT'
   | 'UNDER_AGE'
-
-export const PASS_RATINGS: readonly PassRating[] = ['TEEN', 'MATURE', 'ADULT']
+  | 'PLAN_RETIRED'
 
 /** 自己的通行证（未撤销的那一张，可能已到期）。 */
 export interface MyPass {
+  name?: string
   rating: PassRating
   method: PassMethod
   grantedAt: string

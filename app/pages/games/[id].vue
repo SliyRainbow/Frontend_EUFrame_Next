@@ -29,7 +29,6 @@ import { useViewHistoryRecording } from '../../composables/recommendation/useVie
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentCoverBanner from '../../components/content/detail/ContentCoverBanner.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
-import GameInfoCard from '../../components/content/detail/GameInfoCard.vue'
 import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
@@ -45,7 +44,7 @@ import ContentDownloadDialog from '../../components/content/detail/ContentDownlo
 const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
@@ -67,7 +66,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-  computed(() => `game-detail:${id.value}`),
+  computed(() => `game-detail:${id.value}:${sessionKey.value}`),
   async (_nuxtApp, context) => {
     try {
       return await fetchPageBase(id.value, { apiBase: apiBase.value, fetcher: requestFetch, signal: context.signal })
@@ -91,6 +90,7 @@ const commentsFetcher = async (articleId: string, options: FetchArticleDetailOpt
 const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useGameDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
+  viewerKey: sessionKey,
   fetcher: fetchPageBase,
   commentsFetcher,
   autoLoadOnIdChange: false
@@ -149,7 +149,10 @@ const {
   count: () => detail.value.commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
-  onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
+  onSubmitSuccess: () => {
+    feedback.success(t('feedback.actions.commentPosted'))
+    void refreshInitialDetail()
+  },
   onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
 })
@@ -175,6 +178,7 @@ watch(loaded, (value) => {
 }, { immediate: true })
 watch(isAuthenticated, () => { if (loaded.value) void refresh() })
 
+const platformLabels = computed(() => [...new Set(detail.value.releases.flatMap(release => [...release.packages, ...release.links].map(item => item.platform)))].filter(platform => platform !== 'OTHER').map(platform => t(`game.detail.platforms.${platform}`)).join(' · '))
 const report = useReportDialog()
 const contentDownload = useContentDownload()
 const gameLinks = useGameDownloadLinks()
@@ -195,14 +199,19 @@ const gameLinks = useGameDownloadLinks()
           test-id-prefix="game-detail"
           :type="detail.type"
           :title="detail.title"
+          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="actionCount('like') ?? detail.likes"
           :summary="detail.summary"
-        />
+        >
+          <template #meta>
+            <span v-if="detail.releases[0]?.versionName" class="inline-flex items-center gap-1"><UIcon name="i-lucide-tag" class="size-4" />{{ t('contentMeta.version', { version: detail.releases[0].versionName }) }}</span>
+            <span v-if="platformLabels" data-testid="game-detail-platforms" class="inline-flex min-w-0 items-center gap-1"><UIcon name="i-lucide-monitor-smartphone" class="size-4 shrink-0" />{{ platformLabels }}</span>
+          </template>
+        </ContentDetailHeader>
         <ContentCoverBanner v-if="showCover" data-testid="game-detail-cover" :url="detail.coverUrl" :alt="detail.title" :width="detail.coverWidth" :height="detail.coverHeight" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
-        <GameInfoCard :detail="detail" />
         <!-- 下载在操作栏的下载弹窗里（文件、网盘链接、版本说明），正文列不再另列一份 -->
         <!-- 与视频、音乐详情页同一种白色区块，标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
         <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

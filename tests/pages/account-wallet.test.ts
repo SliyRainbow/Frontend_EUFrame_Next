@@ -45,7 +45,7 @@ function setAmount(wrapper: ReturnType<typeof mount>, value: string) {
   return field.trigger('input')
 }
 
-describe('AccountWalletPage recharge', () => {
+describe('AccountWalletPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     authState.isAuthenticated.value = true
@@ -59,6 +59,73 @@ describe('AccountWalletPage recharge', () => {
     profileState.refresh.mockReset().mockResolvedValue(null)
     for (const spy of Object.values(feedback)) spy.mockClear()
     setMockRoute({ path: '/account/wallet', query: {} })
+  })
+
+  it('opens points directly and reuses loaded records when the route switches assets', async () => {
+    setMockRoute({ query: { tab: 'points' } })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
+    expect(walletApi.fetchWalletHistory).toHaveBeenCalledOnce()
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'POINTS' }, expect.anything())
+
+    setMockRoute({ query: {} })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="wallet-tab-balance"]').attributes('aria-pressed')).toBe('true')
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'BALANCE' }, expect.anything())
+
+    setMockRoute({ query: { tab: 'points' } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
+    expect(walletApi.fetchWalletHistory).toHaveBeenCalledTimes(2)
+  })
+
+  it('tracks the selected asset when the query arrives before the page path during navigation', async () => {
+    setMockRoute({ path: '/account/orders', query: {} })
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    setMockRoute({ query: { tab: 'points' } })
+    await flushPromises()
+    setMockRoute({ path: '/account/wallet' })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'POINTS' }, expect.anything())
+  })
+
+  it('preserves the recharge reference when selecting a record tab', async () => {
+    setMockRoute({ query: { payNo: 'R42' } })
+    rechargeApi.syncWalletRecharge.mockRejectedValueOnce(new Error('gateway unavailable'))
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="wallet-tab-points"]').trigger('click')
+
+    expect(useRouter().push).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/account/wallet', query: { payNo: 'R42', tab: 'points' }
+    }))
+    expect(wrapper.find('[data-testid="account-wallet-recharge-retry"]').exists()).toBe(true)
+    expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the selected points tab when a pending recharge is confirmed', async () => {
+    setMockRoute({ query: { payNo: 'R42' } })
+    let completeRecharge!: (value: unknown) => void
+    rechargeApi.syncWalletRecharge.mockReturnValueOnce(new Promise(resolve => { completeRecharge = resolve }))
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    setMockRoute({ query: { payNo: 'R42', tab: 'points' } })
+    await flushPromises()
+    completeRecharge({ payNo: 'R42', status: 'PAID', amount: '0.10', paidAt: null })
+    await flushPromises()
+
+    expect(useRouter().replace).toHaveBeenCalledWith({ query: { tab: 'points' } })
+    expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.10')
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'BALANCE' }, expect.anything())
   })
 
   it('renders the maximum balance and signed cent movements without numeric rounding', async () => {

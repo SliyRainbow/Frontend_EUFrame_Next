@@ -45,8 +45,8 @@ describe('ContentRatingGate', () => {
 
     const link = wrapper.get('[data-testid="content-rating-gate-pass"]')
     expect(link.attributes('href')).toBe('/account/content-pass')
-    expect(link.text()).toBe('开通内容通行证')
-    expect(wrapper.text()).toContain('开通内容通行证后即可浏览')
+    expect(link.text()).toBe('查看内容权限')
+    expect(wrapper.text()).toContain('需要有效高级通行证')
     expect(wrapper.find('[data-testid="content-rating-gate-login"]').exists()).toBe(false)
   })
 })

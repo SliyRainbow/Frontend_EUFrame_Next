@@ -23,19 +23,19 @@ describe('content pass plan form', () => {
     expect(passPlanFormProblem(form({ pricePoints: '', priceAmount: '' }))).toBe('priceRequired')
     expect(passPlanFormProblem(form({ pricePoints: '', priceAmount: '6.005' }))).toBe('priceAmount')
     expect(passPlanFormProblem(form({ durationDays: '3651' }))).toBe('duration')
-    expect(passPlanFormProblem(form({ permanent: true, durationDays: '' }))).toBeNull()
+    expect(passPlanFormProblem(form({ permanent: true, durationDays: '' }))).toBe('duration')
     expect(passPlanFormProblem(form({ sortOrder: '10000' }))).toBe('sortOrder')
   })
 
   it('turns the form into a draft and back', () => {
-    const draft = passPlanDraftOf(form({ name: ' 成人年卡 ', rating: 'MATURE', priceAmount: ' 60 ', permanent: true, listed: true }))
+    const draft = passPlanDraftOf(form({ name: ' 成人年卡 ', rating: 'ADULT', durationDays: '15', priceAmount: ' 60 ', permanent: false, listed: true }))
     expect(draft).toEqual({
-      name: '成人年卡', description: null, rating: 'MATURE', pricePoints: 500, priceAmount: '60', durationDays: null,
+      name: '临时高级通行证', description: null, rating: 'ADULT', pricePoints: 500, priceAmount: '60', durationDays: 15,
       listed: true, sortOrder: 0
     })
 
     const filled = passPlanFormOf({ ...draft, priceAmount: '60.00' })
-    expect(filled).toMatchObject({ name: '成人年卡', rating: 'MATURE', pricePoints: '500', priceAmount: '60.00', permanent: true })
+    expect(filled).toMatchObject({ name: '临时高级通行证', rating: 'ADULT', pricePoints: '500', priceAmount: '60.00', permanent: false })
     expect(passPlanFormProblem(filled)).toBeNull()
     expect(emptyPassPlanForm().rating).toBe('ADULT')
   })

@@ -96,11 +96,11 @@ test('focus does not restart search or erase the current wallet page', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const next = page.getByTestId('pagination-bar').getByRole('button', { name: /下一页|^Next$/ })
   await expect(next).toBeEnabled()
-  const pageTwo = page.waitForResponse(response => response.url().includes('/wallet/history?') && response.url().includes('page=2'))
+  const pageTwo = page.waitForResponse(response => response.url().includes('/wallet/records?') && response.url().includes('page=2'))
   await next.click()
   expect((await pageTwo).status()).toBe(200)
   let walletReads = 0
-  page.on('request', request => { if (request.url().includes('/wallet/history')) walletReads++ })
+  page.on('request', request => { if (request.url().includes('/wallet/records')) walletReads++ })
   const walletChecked = page.waitForResponse(response => response.url().endsWith('/api/users/me') && response.status() === 200)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await walletChecked

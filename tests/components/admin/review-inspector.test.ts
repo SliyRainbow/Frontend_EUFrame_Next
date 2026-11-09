@@ -14,7 +14,7 @@ function media(id: string, url: string): MediaSource {
 }
 
 function episode(index: number): VideoEpisode {
-  return { id: `e${index}`, title: `第 ${index} 集`, position: index, preview: false, poster: null, source: media(`v${index}`, `/video/${index}.mp4`), subtitles: [] }
+  return { id: `e${index}`, title: `第 ${index} 集`, position: index, poster: null, source: media(`v${index}`, `/video/${index}.mp4`), subtitles: [] }
 }
 
 function article(content: ArticleTypedContent, overrides: Partial<ContentArticleDetail> = {}): ContentArticleDetail {

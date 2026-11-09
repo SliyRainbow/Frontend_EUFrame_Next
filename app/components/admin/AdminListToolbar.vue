@@ -52,7 +52,7 @@ const activeIndex = computed(() => Math.max(0, props.tabs.findIndex(tab => tab.k
 function onTabChange(event: Event) {
   const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? 0
   const next = props.tabs[index]?.key
-  if (next && next !== props.activeKey) emit('update:activeKey', next)
+  if (next !== undefined && next !== props.activeKey) emit('update:activeKey', next)
 }
 </script>
 

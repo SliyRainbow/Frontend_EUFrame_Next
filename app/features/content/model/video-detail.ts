@@ -1,3 +1,4 @@
+import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ApiResult } from '../../../services/http'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
@@ -55,11 +56,13 @@ export interface VideoDetailDTO {
   collected: boolean
   description: string
   tags: string[]
+  facts?: ContentFact[]
   taxonomy?: ArticleTaxonomyTerm[]
   player: VideoPlayerDTO
   author: VideoAuthorDTO
   actions: ArticleActionView[]
   episodes: VideoEpisodeDTO[]
+  totalDuration?: string
   recommendations: ContentRecommendationItem[]
   comments: VideoCommentDTO[]
   danmaku: VideoDanmakuDTO[]

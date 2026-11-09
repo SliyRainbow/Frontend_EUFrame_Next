@@ -10,15 +10,16 @@ const props = withDefaults(defineProps<{
 }>(), { layout: 'stack' })
 
 const imageFailed = ref(false)
+const avatarFailed = ref(false)
 const href = computed(() => {
   const route = resolveArticleDetailRoute(props.item.type, props.item.id)
   return route ? safeInternalRoute(route) : null
 })
 const imageUrl = computed(() => imageFailed.value ? '' : safeImageUrl(props.item.coverUrl))
 watch(() => props.item.coverUrl, () => { imageFailed.value = false })
-const meta = computed(() => props.item.type === 'VIDEO'
-  ? [props.item.subtitle, props.item.views].filter(Boolean).join(' · ')
-  : props.item.subtitle)
+const avatarUrl = computed(() => avatarFailed.value ? '' : safeImageUrl(props.item.avatarUrl))
+watch(() => props.item.avatarUrl, () => { avatarFailed.value = false })
+const showViews = computed(() => props.item.type === 'VIDEO' && Boolean(props.item.views))
 </script>
 
 <template>
@@ -39,12 +40,12 @@ const meta = computed(() => props.item.type === 'VIDEO'
       v-if="href"
       :to="href"
       data-testid="recommendation-link"
-      class="absolute inset-0 rounded-[var(--md-sys-shape-extra-large)]"
+      class="absolute inset-0 z-10 rounded-[var(--md-sys-shape-extra-large)] focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)]"
       :aria-label="item.title"
     />
     <div
       data-testid="recommendation-cover"
-      class="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
+      class="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
     >
       <img v-if="imageUrl" data-testid="recommendation-cover-image" class="h-full w-full object-cover" :src="imageUrl" :alt="item.title" loading="lazy" @error="imageFailed = true">
       <div v-else data-testid="recommendation-cover-fallback" class="grid h-full place-items-center text-slate-400 dark:text-slate-500">
@@ -54,7 +55,33 @@ const meta = computed(() => props.item.type === 'VIDEO'
     </div>
     <div class="min-w-0 flex-1">
       <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
-      <p class="mt-1 truncate text-xs text-slate-400">{{ meta }}</p>
+      <div data-testid="recommendation-meta" class="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
+        <div data-testid="recommendation-author" class="recommendation-author flex min-w-0 flex-1 items-center gap-1.5" :title="item.author">
+          <img v-if="avatarUrl" data-testid="recommendation-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="item.author" loading="lazy" @error="avatarFailed = true">
+          <span v-else data-testid="recommendation-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="item.author">
+            <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
+          </span>
+          <span data-testid="recommendation-author-name" class="min-w-0 truncate" :class="{ 'recommendation-author__optional-name': showViews }">{{ item.author }}</span>
+        </div>
+        <span v-if="showViews" data-testid="recommendation-views" class="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+          <UIcon name="i-lucide-eye" class="size-3 shrink-0" aria-hidden="true" />
+          <span class="tabular-nums">{{ item.views }}</span>
+        </span>
+      </div>
     </div>
   </article>
 </template>
+
+<style scoped>
+.recommendation-author {
+  container: recommendation-author / inline-size;
+}
+
+.recommendation-author__optional-name {
+  display: none;
+}
+
+@container recommendation-author (min-width: 7rem) {
+  .recommendation-author__optional-name { display: block; }
+}
+</style>

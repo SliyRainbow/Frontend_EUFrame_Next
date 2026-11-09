@@ -1,12 +1,13 @@
 {
   "name": "euframe-community",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "build": "node scripts/run-nuxt-task.mjs build",
     "dev": "node scripts/run-nuxt-task.mjs dev --host 0.0.0.0",
     "dev:mem": "node scripts/run-nuxt-task.mjs dev --host 0.0.0.0 --memlog",
@@ -40,6 +41,7 @@
     "@tiptap/vue-3": "3.31.3",
     "artplayer": "^5.4.0",
     "artplayer-plugin-danmuku": "^5.3.0",
+    "echarts": "6.1.0",
     "gsap": "^3.15.0",
     "htmlparser2": "^10.1.0",
     "nuxt": "4.6.4",
@@ -48,6 +50,7 @@
     "sockjs-client": "^1.6.1",
     "vue": "3.5.44",
     "vue-advanced-cropper": "^2.8.9",
+    "vue-echarts": "8.3.2",
     "vue-router": "5.2.0"
   },
   "devDependencies": {
@@ -59,14 +62,14 @@
     "@vitejs/plugin-vue": "6.0.8",
     "@vitest/coverage-v8": "4.1.12",
     "@vue/test-utils": "2.4.11",
+    "esbuild": "0.28.2",
     "eslint": "10.7.0",
     "happy-dom": "21.0.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
+    "vite": "7.3.7",
     "vitest": "4.1.12",
-    "vue-tsc": "^3.3.7",
-    "esbuild": "0.28.2",
-    "vite": "7.3.7"
+    "vue-tsc": "^3.3.7"
   },
   "overrides": {
     "brace-expansion": "5.0.12",

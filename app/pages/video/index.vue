@@ -81,6 +81,8 @@ useSeo({
   description: () => t('seo.video.index.description')
 })
 const activeHeroIndex = ref(0)
+const heroHovered = ref(false)
+const heroFocused = ref(false)
 let heroTimer: ReturnType<typeof setInterval> | null = null
 const heroSideGridRef = ref<HTMLElement | null>(null)
 const heroSideGridEntering = ref(false)
@@ -125,10 +127,15 @@ function stopHeroAutoplay() {
 
 function startHeroAutoplay() {
   stopHeroAutoplay()
-  if (heroSlides.value.length < 2) return
+  if (typeof window === 'undefined' || heroSlides.value.length < 2 || heroHovered.value || heroFocused.value || prefersReducedMotion()) return
   heroTimer = setInterval(() => {
     activeHeroIndex.value = (activeHeroIndex.value + 1) % heroSlides.value.length
   }, 5000)
+}
+
+function handleHeroFocusOut(event: FocusEvent) {
+  heroFocused.value = event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node
+    && event.currentTarget.contains(event.relatedTarget)
 }
 
 function prefersReducedMotion() {
@@ -169,7 +176,7 @@ async function revealHeroSideGrid() {
   })
 }
 
-watch(() => heroSlides.value.length, (length) => {
+watch([() => heroSlides.value.length, heroHovered, heroFocused], ([length]) => {
   if (activeHeroIndex.value >= length) {
     activeHeroIndex.value = 0
   }
@@ -238,42 +245,51 @@ onBeforeUnmount(() => {
         v-if="activeHero"
         data-testid="video-hero-carousel"
         class="group relative aspect-video min-h-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-100 dark:bg-slate-800 lg:aspect-auto lg:h-full"
-        @mouseenter="stopHeroAutoplay"
-        @mouseleave="startHeroAutoplay"
+        @mouseenter="heroHovered = true"
+        @mouseleave="heroHovered = false"
+        @focusin="heroFocused = true"
+        @focusout="handleHeroFocusOut"
       >
-        <img
-          v-if="activeHero.coverUrl"
-          data-testid="video-hero-cover"
-          class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
-          :src="safeImageUrl(activeHero.coverUrl)"
-          :alt="activeHero.title"
+        <NuxtLink
+          data-testid="video-hero-link"
+          :to="`/video/${encodeURIComponent(activeHero.id)}`"
+          :aria-label="activeHero.title"
+          class="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--md-sys-color-primary)]"
         >
-        <div
-          v-else
-          data-testid="video-hero-empty-cover"
-          class="absolute inset-0 grid h-full w-full place-items-center text-slate-400 dark:text-slate-500"
-        >
-          <UIcon name="i-lucide-film" class="size-10" />
-        </div>
-        <div data-testid="video-hero-overlay" class="video-hero-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 text-white">
-          <div class="mb-2 flex items-center gap-2 text-xs text-white/80">
-            <span class="font-semibold">{{ t('pages.video.sections.featured') }}</span>
-            <span>{{ t('pages.video.sections.subtext') }}</span>
+          <img
+            v-if="activeHero.coverUrl"
+            data-testid="video-hero-cover"
+            class="absolute inset-0 h-full w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
+            :src="safeImageUrl(activeHero.coverUrl)"
+            :alt="activeHero.title"
+          >
+          <div
+            v-else
+            data-testid="video-hero-empty-cover"
+            class="absolute inset-0 grid h-full w-full place-items-center text-slate-400 dark:text-slate-500"
+          >
+            <UIcon name="i-lucide-film" class="size-10" />
           </div>
-          <h2 data-testid="video-hero-title" class="line-clamp-2 text-lg font-bold leading-snug">{{ activeHero.title }}</h2>
-          <div class="mt-3 flex gap-1.5">
-            <button
-              v-for="(item, index) in heroSlides"
-              :key="item.id"
-              type="button"
-              :data-testid="`video-hero-indicator-${index}`"
-              :data-active="index === activeHeroIndex ? 'true' : 'false'"
-              class="h-1.5 rounded-full transition"
-              :class="index === activeHeroIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'"
-              :aria-label="item.title"
-              @click="setActiveHero(index)"
-            />
+          <div data-testid="video-hero-overlay" class="video-hero-overlay absolute inset-x-0 bottom-0 bg-black/70 p-4 pb-12 text-white">
+            <div class="mb-2 flex items-center gap-2 text-xs text-white/80">
+              <span class="font-semibold">{{ t('pages.video.sections.featured') }}</span>
+              <span>{{ t('pages.video.sections.subtext') }}</span>
+            </div>
+            <h2 data-testid="video-hero-title" class="line-clamp-2 text-lg font-bold leading-snug">{{ activeHero.title }}</h2>
           </div>
+        </NuxtLink>
+        <div class="video-hero-indicators absolute inset-x-4 bottom-3 flex items-center gap-1">
+          <button
+            v-for="(item, index) in heroSlides"
+            :key="item.id"
+            type="button"
+            :data-testid="`video-hero-indicator-${index}`"
+            :data-active="index === activeHeroIndex ? 'true' : 'false'"
+            :aria-pressed="index === activeHeroIndex"
+            class="flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
+            :aria-label="item.title"
+            @click="setActiveHero(index)"
+          ><span class="h-1.5 rounded-full transition-all motion-reduce:transition-none" :class="index === activeHeroIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/50'" aria-hidden="true" /></button>
         </div>
       </div>
       <div
@@ -329,15 +345,15 @@ onBeforeUnmount(() => {
   color: #fff !important;
 }
 
-.video-hero-overlay [data-testid^="video-hero-indicator-"] {
+.video-hero-indicators button > span {
   background-color: rgb(255 255 255 / 50%) !important;
 }
 
-.video-hero-overlay [data-testid^="video-hero-indicator-"]:hover {
+.video-hero-indicators button:hover > span {
   background-color: rgb(255 255 255 / 80%) !important;
 }
 
-.video-hero-overlay [data-testid^="video-hero-indicator-"][data-active="true"] {
+.video-hero-indicators button[data-active="true"] > span {
   background-color: #fff !important;
 }
 

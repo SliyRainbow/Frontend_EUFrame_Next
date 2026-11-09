@@ -18,6 +18,7 @@
  */
 
 import { DEFAULT_LINK_HOSTS } from '../features/content/model/game'
+import type { SiteQuote } from '../features/system/model/site-quotes'
 
 export type SettingsFieldType =
   | 'text'
@@ -27,6 +28,7 @@ export type SettingsFieldType =
   | 'select'
   | 'url'
   | 'password'
+  | 'quote-list'
 
 export interface SettingsSelectOption {
   value: string
@@ -38,7 +40,7 @@ export type SettingsStatus = 'active' | 'presentation' | 'planned' | 'restartReq
 export interface SettingsField {
   key: string
   type: SettingsFieldType
-  default: string | number | boolean
+  default: string | number | boolean | SiteQuote[]
   /** select 专用 */
   options?: SettingsSelectOption[]
   /** 是否敏感字段（密码 / 密钥）：仅管理端可写，不经公开接口下发 */
@@ -71,6 +73,14 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'policeBeian', type: 'text', default: '' },
       { key: 'copyright', type: 'text', default: '' },
       { key: 'contactEmail', type: 'text', default: '' }
+    ]
+  },
+  {
+    key: 'site_quotes',
+    icon: 'i-lucide-quote',
+    fields: [
+      { key: 'enabled', type: 'boolean', default: false },
+      { key: 'entries', type: 'quote-list', default: [] }
     ]
   },
   {

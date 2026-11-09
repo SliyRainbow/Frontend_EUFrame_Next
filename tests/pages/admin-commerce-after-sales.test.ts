@@ -97,6 +97,21 @@ function pageOf(content: AfterSale[]) {
   return { content, totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 20 }
 }
 
+beforeEach(() => {
+  resetNuxtImportMocks()
+  for (const mock of Object.values(api)) mock.mockReset()
+  for (const spy of Object.values(feedback)) spy.mockClear()
+  useAuthSession().currentUser.value = { id: '10', username: 'review-admin', nickname: '管理员', avatar: '', role: 'ADMIN' }
+  useRouter().replace.mockImplementation(async (target: unknown) => {
+    const query = (target as { query?: Record<string, string | string[] | undefined> }).query
+    if (query) setMockRoute({ query: Object.fromEntries(Object.entries(query).filter((entry): entry is [string, string | string[]] => entry[1] !== undefined)) })
+  })
+  api.fetchAdminAfterSales.mockResolvedValue(pageOf([
+    afterSale(),
+    afterSale({ id: '502', orderId: '43', orderNo: 'EU20260922002', paymentMethod: 'POINTS', refundAmount: null, refundPoints: 300, status: 'REFUNDING' })
+  ]))
+})
+
 async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
   const field = wrapper.get(`[data-testid="${testid}"]`)
   ;(field.element as HTMLInputElement).value = value
@@ -143,16 +158,6 @@ it('does not finish an old platform decision in a new session', async () => {
 })
 
 describe('AdminCommerceAfterSalesPage', () => {
-  beforeEach(() => {
-    resetNuxtImportMocks()
-    for (const mock of Object.values(api)) mock.mockReset()
-    for (const spy of Object.values(feedback)) spy.mockClear()
-    api.fetchAdminAfterSales.mockResolvedValue(pageOf([
-      afterSale(),
-      afterSale({ id: '502', orderId: '43', orderNo: 'EU20260922002', paymentMethod: 'POINTS', refundAmount: null, refundPoints: 300, status: 'REFUNDING' })
-    ]))
-  })
-
   it('lists the after-sales waiting for the platform by default', async () => {
     const wrapper = mount(AfterSalesPage, { global })
     await flushPromises()
@@ -202,6 +207,40 @@ describe('AdminCommerceAfterSalesPage', () => {
     expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-after-sale-deny"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
+  })
+
+  it('keeps a deep-linked case open and reloads its data when an authenticated session is revalidated', async () => {
+    const auth = useAuthSession()
+    const user = { id: '10', username: 'review-admin', nickname: '管理员', avatar: '', role: 'ADMIN' as const }
+    auth.currentUser.value = user
+    ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async () => ({ code: 200, data: user }))
+    const wrapper = await openFromAddressBar(detailOf(afterSale()))
+    try {
+      await auth.synchronizeSession()
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="admin-after-sale-detail"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(true)
+      expect(api.fetchAdminAfterSale).toHaveBeenCalledTimes(2)
+      expect(api.fetchAdminAfterSales).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+      auth.invalidateSession()
+    }
+  })
+
+  it('retains the URL intent while authentication is restored and does not show private data in between', async () => {
+    const auth = useAuthSession()
+    const user = auth.currentUser.value
+    const wrapper = await openFromAddressBar(detailOf(afterSale()))
+    auth.invalidateSession()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(false)
+    expect(useRouter().replace).not.toHaveBeenCalled()
+    auth.currentUser.value = user
+    await flushPromises()
+    expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('opens from a row and writes the id into the address bar, removing it again on close', async () => {

@@ -159,7 +159,7 @@ describe('game drafts', () => {
         {
           releaseId: '9223372036854775801', versionName: '1.1', releaseDate: '2026-09-01', notes: '修复', position: 0,
           packages: [{ packageId: '41', assetId: '9223372036854775805', label: '本体', platform: 'WINDOWS', architecture: 'X64', position: 0 }],
-          links: [{ linkId: '7', label: '网盘', url: 'https://pan.baidu.com/s/1abc', extractionCode: 'qwer', platform: 'OTHER', position: 0 }]
+          links: [{ linkId: '7', label: '网盘', url: 'https://pan.baidu.com/s/1abc', downloadPolicy: 'ALLOW', extractionCode: 'qwer', platform: 'OTHER', position: 0 }]
         },
         {
           versionName: '', notes: '', position: 1,
@@ -214,7 +214,7 @@ describe('editable game articles', () => {
       { key: 'package:22', packageId: '22', assetId: '602', label: '', platform: 'OTHER', architecture: 'ANY' }
     ])
     expect(draft.game.releases[0]!.links).toEqual([
-      { key: 'link:31', linkId: '31', label: '夸克网盘', url: 'https://pan.quark.cn/s/1', extractionCode: '', platform: 'ANDROID' }
+      { key: 'link:31', linkId: '31', label: '夸克网盘', url: 'https://pan.quark.cn/s/1', downloadPolicy: 'ALLOW', extractionCode: '', platform: 'ANDROID' }
     ])
   })
 })

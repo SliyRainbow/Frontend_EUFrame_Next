@@ -1,3 +1,4 @@
+import { contentFacts } from './content-facts'
 import type { ContentArticleDetail, MusicLyrics, MusicTrack } from '../model/content-article'
 import type { MusicDetailDTO, MusicMediaSource } from '../model/music-detail'
 import type { MusicLyricsSource } from '../../../types/music'
@@ -6,6 +7,7 @@ import {
   formatContentCount,
   formatContentDate,
   formatMediaDuration,
+  totalMediaDuration,
   mapContentAuthor
 } from './content-detail-presentation'
 import { buildDownloadManifest } from './content-download-manifest'
@@ -62,10 +64,11 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
     liked: false,
     collected: false,
     description: article.bodyHtml || article.summary,
-    tags: [...article.tags],
+    tags: [...article.tags], facts: contentFacts(article),
     taxonomy: [...article.taxonomy],
     coverUrl: article.cover?.url ?? firstTrack?.cover?.url ?? '',
     audioSources: tracks.map(mapTrack),
+    totalDuration: totalMediaDuration(tracks.map(track => track.source)),
     author: mapContentAuthor(article),
     actions: buildContentActions(article, downloadGroups.length > 0),
     comments: [],

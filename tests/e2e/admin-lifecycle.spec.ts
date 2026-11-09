@@ -132,6 +132,37 @@ test('administrator settings and editor governance persist with separate role pe
       await action(admin, '/api/admin/system/storage/locations/local/test',
         () => admin.getByRole('button', { name: '连接测试', exact: true }).click())
     })
+    await test.step('local footer quotes persist and remain restricted to administrator maintenance', async () => {
+      const original = (await (await admin.request.get('/api/admin/system/config/site_quotes')).json()).data
+      const entries = [{ text: `故事在这里继续 ${device}`, source: '测试句库' }, { text: `下一次相遇 ${device}`, source: '' }]
+      try {
+        expect((await editor.request.get('/api/admin/system/config/site_quotes')).status()).toBe(403)
+        expect((await editor.request.post('/api/admin/system/config', {
+          headers: { 'X-EUFrame-CSRF': '1' }, data: { configKey: 'site_quotes', configValue: { enabled: true, entries } }
+        })).status()).toBe(403)
+        await admin.goto('/admin/system/site-quotes')
+        await expect(admin.getByTestId('quote-library-editor')).toBeVisible()
+        await admin.getByTestId('field-enabled').click()
+        for (const [index, entry] of entries.entries()) {
+          await admin.getByTestId('quote-add').click()
+          await field(admin, `quote-text-${index}`, entry.text)
+          if (entry.source) await field(admin, `quote-source-${index}`, entry.source)
+        }
+        await action(admin, '/api/admin/system/config', () => admin.getByTestId('settings-save').click())
+        await expect(admin.getByTestId('footer-quote')).toBeVisible()
+        const published = (await (await admin.request.get('/api/system/settings')).json()).data.quotes
+        expect(published).toEqual({ enabled: true, entries })
+        await admin.reload()
+        await expect(admin.getByTestId('quote-text-0').locator('textarea')).toHaveValue(entries[0]!.text)
+        const before = await admin.getByTestId('footer-quote-text').innerText()
+        await admin.getByTestId('footer-quote').click()
+        await expect(admin.getByTestId('footer-quote-text')).not.toHaveText(before)
+      } finally {
+        expect((await admin.request.post('/api/admin/system/config', {
+          headers: { 'X-EUFrame-CSRF': '1' }, data: original ?? { configKey: 'site_quotes', configValue: { enabled: false, entries: [] } }
+        })).status()).toBe(200)
+      }
+    })
     expect(errors).toEqual([])
   } finally { await context.close() }
 })

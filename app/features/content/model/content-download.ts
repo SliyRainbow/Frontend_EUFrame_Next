@@ -26,6 +26,9 @@ interface DownloadResourceBase {
   /** 动态标签（分集标题 / 曲目名 / 平台…），存在时覆盖 labelKey */
   labelText?: string
   byteSize: number
+  articleId?: string
+  policy?: import('./content-download-settings').DownloadPolicy
+  allowed?: boolean
   /** 游戏文件的目标平台与架构（OTHER / ANY 表示不区分，不显示） */
   platform?: string
   architecture?: string
@@ -48,6 +51,7 @@ export interface DownloadLink {
   id: string
   label: string
   /** 链接去哪：名称本身不是网盘名时给网盘名，否则给域名 */
+  downloadPolicy?: import('./content-download-settings').DownloadPolicy
   destination: string
   platform: string
 }

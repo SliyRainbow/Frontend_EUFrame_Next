@@ -9,6 +9,7 @@ import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from 
 
 const {
   lookupMediaAssets,
+  resolveMediaAccess,
   startUpload,
   createTask,
   uploadTasks,
@@ -24,6 +25,7 @@ const {
   const catalogNextCursor = { value: undefined as string | undefined }
   return {
     lookupMediaAssets: vi.fn(),
+    resolveMediaAccess: vi.fn(),
     startUpload: vi.fn(),
     createTask: vi.fn(),
     uploadTasks: { value: [] },
@@ -72,10 +74,19 @@ vi.mock('../../../app/composables/content/useMediaAssetCatalog', async () => {
 vi.mock('../../../app/composables/content/useMediaAssetAccess', async () => {
   const { ref } = await import('vue')
   return {
-    useMediaAssetAccess: () => ({
-      url: ref<string | null>(null), expiresAt: ref<string | null>(null), pending: ref(false), error: ref(null),
-      resolve: vi.fn(), peek: vi.fn(() => null), clear: vi.fn()
-    })
+    useMediaAssetAccess: () => {
+      const url = ref<string | null>(null)
+      const pending = ref(false)
+      return {
+        url, expiresAt: ref<string | null>(null), pending, error: ref(null),
+        resolve: async (assetId: string) => {
+          pending.value = true
+          try { url.value = await resolveMediaAccess(assetId); return url.value }
+          finally { pending.value = false }
+        },
+        peek: vi.fn(() => null), clear: () => { url.value = null }
+      }
+    }
   }
 })
 
@@ -123,6 +134,8 @@ function mountField(props: Record<string, unknown> = {}) {
 beforeEach(() => {
   lookupMediaAssets.mockReset()
   lookupMediaAssets.mockResolvedValue([])
+  resolveMediaAccess.mockReset()
+  resolveMediaAccess.mockResolvedValue('/api/content/media-assets/1/content')
   startUpload.mockReset()
   createTask.mockReset()
   uploadTasks.value = []
@@ -141,6 +154,30 @@ afterEach(() => {
 })
 
 describe('MediaAssetField', () => {
+  it.each(['close', 'replace', 'session'] as const)('opens media only on request and removes the player on %s', async (action) => {
+    lookupMediaAssets.mockImplementation(async ([id]: string[]) => [asset({ id, kind: 'VIDEO', mimeType: 'video/mp4' })])
+    const wrapper = mount(MediaAssetField, {
+      attachTo: document.body,
+      props: { modelValue: '1', label: 'Video', kind: 'video', layout: 'row' },
+      global: { stubs: { ...stubs, MediaAssetLibraryDialog: true } }
+    })
+    await flushPromises()
+    expect(resolveMediaAccess).not.toHaveBeenCalled()
+    expect(document.body.querySelector('video')).toBeNull()
+    await wrapper.get('[data-testid="media-asset-open-preview"]').trigger('click')
+    await flushPromises()
+    expect(resolveMediaAccess).toHaveBeenCalledTimes(1)
+    expect(document.body.querySelector('[data-testid="media-asset-preview-dialog"] video')).not.toBeNull()
+
+    if (action === 'close') document.body.querySelector('[data-testid="media-asset-preview-dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    if (action === 'replace') await wrapper.setProps({ modelValue: '2' })
+    if (action === 'session') useAuthSession().invalidateSession()
+    await flushPromises()
+    expect(document.body.querySelector('video')).toBeNull()
+    wrapper.unmount()
+  })
+
   it('does not restore asset metadata from a previous session', async () => {
     let finish!: (value: MediaAssetSummary[]) => void
     lookupMediaAssets.mockReturnValue(new Promise(resolve => { finish = resolve }))
@@ -488,6 +525,19 @@ describe('MediaAssetLibraryDialog multiple selection', () => {
 })
 
 describe('MediaAssetPreview', () => {
+  it.each(['VIDEO', 'AUDIO'] as const)('shows %s metadata without fetching media or mounting a player in a file row', async (kind) => {
+    const wrapper = mount(MediaAssetPreview, {
+      props: { layout: 'row', asset: asset({ kind, mimeType: kind === 'VIDEO' ? 'video/mp4' : 'audio/mpeg', byteSize: 0 }) },
+      global: { stubs }
+    })
+    await flushPromises()
+    expect(resolveMediaAccess).not.toHaveBeenCalled()
+    expect(wrapper.find('video, audio').exists()).toBe(false)
+    expect(wrapper.text()).toContain('cover.png')
+    expect(wrapper.text()).not.toContain('0 B')
+    wrapper.unmount()
+  })
+
   it('renders file metadata even when no preview URL is fetched', () => {
     const wrapper = mount(MediaAssetPreview, {
       props: { asset: asset({ previewable: false, durationMs: 61_000 }) },

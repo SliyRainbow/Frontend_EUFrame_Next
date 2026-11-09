@@ -8,7 +8,7 @@ const emit = defineEmits<{ 'update:episodes': [episodes: VideoEpisodeDraft[]] }>
 const { t } = useI18n()
 
 function addEpisode() {
-  emit('update:episodes', [...props.episodes, createVideoEpisode(props.episodes.length)])
+  emit('update:episodes', [...props.episodes, createVideoEpisode()])
 }
 
 function removeEpisode(index: number) {
@@ -51,28 +51,24 @@ function updateValue(event: Event): string {
 
     <div v-if="episodes.length" class="divide-y divide-[var(--md-sys-color-surface-container-highest)]">
       <article v-for="(episode, index) in episodes" :key="episode.episodeId ?? `episode-${index}`" :data-testid="`video-episode-${index}`" class="py-5 first:pt-0 last:pb-0">
-        <div class="mb-4 flex min-h-10 items-center justify-between gap-3">
-          <h3 class="min-w-0 truncate text-sm font-semibold">{{ t('creator.video.episodeNumber', { number: index + 1 }) }}</h3>
-          <div class="flex shrink-0 items-center gap-1">
+        <div class="mb-3 flex min-h-10 flex-wrap items-center gap-3">
+          <h3 class="shrink-0 text-sm font-semibold">{{ t('creator.video.episodeNumber', { number: index + 1 }) }}</h3>
+          <label class="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
+            <span class="sr-only">{{ t('creator.video.episodeTitle') }}</span>
+            <input :value="episode.title" :aria-label="t('creator.video.episodeTitle')" :placeholder="t('creator.video.episodeTitle')" maxlength="200" required class="h-10 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateEpisode(index, { title: updateValue($event) })">
+          </label>
+          <div class="ml-auto flex shrink-0 items-center gap-1">
             <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="moveEpisode(index, -1)"><UIcon name="i-lucide-arrow-up" class="size-4" /></button>
             <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === episodes.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="moveEpisode(index, 1)"><UIcon name="i-lucide-arrow-down" class="size-4" /></button>
             <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.video.removeEpisode')" :aria-label="t('creator.video.removeEpisode')" @click="removeEpisode(index)"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
           </div>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(14rem,.7fr)_minmax(14rem,.7fr)]">
-          <label class="space-y-1.5 md:col-span-2 xl:col-span-1">
-            <span class="text-sm font-medium">{{ t('creator.video.episodeTitle') }} *</span>
-            <input :value="episode.title" maxlength="200" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateEpisode(index, { title: updateValue($event) })">
-          </label>
-          <MediaAssetField :model-value="episode.videoAssetId" :label="t('creator.video.videoAsset')" kind="video" required :test-id="`video-asset-${index}`" @update:model-value="updateEpisode(index, { videoAssetId: $event })" />
-          <MediaAssetField :model-value="episode.posterAssetId" :label="t('creator.video.posterAsset')" kind="image" :test-id="`video-poster-${index}`" @update:model-value="updateEpisode(index, { posterAssetId: $event })" />
+        <div class="grid items-start gap-3 md:grid-cols-2">
+          <MediaAssetField :model-value="episode.videoAssetId" :label="t('creator.video.videoAsset')" kind="video" layout="row" required :test-id="`video-asset-${index}`" @update:model-value="updateEpisode(index, { videoAssetId: $event })" />
+          <MediaAssetField :model-value="episode.posterAssetId" :label="t('creator.video.posterAsset')" kind="image" layout="row" :test-id="`video-poster-${index}`" @update:model-value="updateEpisode(index, { posterAssetId: $event })" />
         </div>
 
-        <label class="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium">
-          <input :checked="episode.preview" type="checkbox" class="size-4 accent-[var(--md-sys-color-primary)]" @change="updateEpisode(index, { preview: ($event.target as HTMLInputElement).checked })">
-          {{ t('creator.video.preview') }}
-        </label>
       </article>
     </div>
 

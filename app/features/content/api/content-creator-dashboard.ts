@@ -71,6 +71,7 @@ export interface CreatorWorksQuery {
 export interface CreatorDashboardOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
 }
 
 function mapWorkItem(item: ApiCreatorWorkItem): CreatorWorkItem {
@@ -91,7 +92,7 @@ export async function fetchCreatorDashboard(options: CreatorDashboardOptions = {
   const response = await unwrap(
     () => fetcher<ApiCreatorDashboard>(
       '/api/content/creator/dashboard',
-      buildOptions({ apiBase: options.apiBase })
+      buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'Creator dashboard could not be loaded'
   )

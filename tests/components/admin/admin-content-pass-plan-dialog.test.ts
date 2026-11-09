@@ -16,7 +16,7 @@ vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => f
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' }, Teleport: true } }
 
 const YEAR: PassPlan = {
-  id: '9', name: '成人年卡', description: null, rating: 'ADULT', durationDays: 365, pricePoints: null, priceAmount: '60.00',
+  id: '9', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: null, priceAmount: '60.00',
   listed: true, sortOrder: 0, purchaseCount: 3
 }
 
@@ -37,20 +37,16 @@ describe('AdminContentPassPlanDialog', () => {
     api.createPassPlan.mockResolvedValue({ ...YEAR, id: '10', rating: 'TEEN' })
     const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: null }, global })
 
-    expect(wrapper.find('[data-testid="admin-content-pass-plan-adult-hint"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-rating-teen"]').exists()).toBe(false)
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-content-pass-plan-name"]').attributes('error')).toBeDefined()
     expect(api.createPassPlan).not.toHaveBeenCalled()
-
-    await wrapper.get('[data-testid="admin-content-pass-plan-rating-teen"]').trigger('click')
-    expect(wrapper.find('[data-testid="admin-content-pass-plan-adult-hint"]').exists()).toBe(false)
-    await type(wrapper, 'admin-content-pass-plan-name', ' 青少年月卡 ')
+    await wrapper.get('[data-testid="admin-content-pass-plan-duration-15"]').trigger('click')
     await type(wrapper, 'admin-content-pass-plan-price-points', '300')
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
     await flushPromises()
 
     expect(api.createPassPlan).toHaveBeenCalledWith({
-      name: '青少年月卡', description: null, rating: 'TEEN', pricePoints: 300, priceAmount: null, durationDays: 30,
+      name: '临时高级通行证', description: null, rating: 'ADULT', pricePoints: 300, priceAmount: null, durationDays: 15,
       listed: false, sortOrder: 0
     }, expect.anything())
     expect(wrapper.emitted('saved')).toHaveLength(1)
@@ -65,7 +61,7 @@ describe('AdminContentPassPlanDialog', () => {
     await flushPromises()
 
     expect(api.updatePassPlan).toHaveBeenCalledWith('9', expect.objectContaining({
-      name: '成人年卡', rating: 'ADULT', priceAmount: '58.80', durationDays: 365, listed: true
+      name: '高级通行证', rating: 'ADULT', priceAmount: '58.80', durationDays: 30, listed: true
     }), expect.anything())
     expect(api.createPassPlan).not.toHaveBeenCalled()
   })

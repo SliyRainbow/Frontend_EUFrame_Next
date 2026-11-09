@@ -20,7 +20,7 @@ function article(content: ArticleTypedContent, overrides: Partial<ContentArticle
 }
 
 function episode(id: string, title: string, sourceId = `${id}0`) {
-  return { id, title, position: 0, preview: false, source: media(sourceId), poster: null, subtitles: [] }
+  return { id, title, position: 0, source: media(sourceId), poster: null, subtitles: [] }
 }
 
 function chapter(id: string, title: string, bodyHtml?: string) {

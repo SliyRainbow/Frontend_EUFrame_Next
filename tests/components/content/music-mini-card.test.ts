@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import MusicMiniCard from '../../../app/components/content/cards/MusicMiniCard.vue'
-const data = { id: '1', rank: 1, title: 'Track', artist: 'Artist', album: 'Album', summary: '', duration: '03:20', coverHue: 120, coverUrl: null, tags: [], date: '', views: '0', likes: '0' }
+const data = { id: '1', rank: 1, title: 'Track', author: 'Publisher', avatarUrl: '/publisher.png', artist: 'Artist', album: 'Album', summary: '', duration: '03:20', coverHue: 120, coverUrl: null, tags: [], date: '', views: '0', likes: '0' }
 const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }
 describe('MusicMiniCard', () => {
   it('carries the same surface as the video card, links to detail and hides rank by default', () => {
@@ -15,6 +15,20 @@ describe('MusicMiniCard', () => {
     expect(link.classes()).toContain('focus-visible:ring-blue-400')
     expect(cover.classes()).toContain('aspect-square')
     expect(cover.attributes('style') ?? '').not.toContain('hsl(')
+    expect(wrapper.get('[data-testid="music-mini-card-meta"]').text()).toBe('Publisher')
+    expect(wrapper.get('[data-testid="music-mini-card-avatar"]').attributes('src')).toBe('/publisher.png')
+    expect(wrapper.text()).not.toContain('Artist')
+    expect(wrapper.text()).not.toContain('Album')
+  })
+
+  it('falls back when an avatar fails and retries when its URL changes', async () => {
+    const wrapper = mount(MusicMiniCard, { props: { data }, global })
+    await wrapper.get('[data-testid="music-mini-card-avatar"]').trigger('error')
+    expect(wrapper.get('[data-testid="music-mini-card-avatar-fallback"]').attributes('aria-label')).toBe('Publisher')
+    await wrapper.setProps({ data: { ...data, avatarUrl: '/updated-publisher.png' } })
+    expect(wrapper.get('[data-testid="music-mini-card-avatar"]').attributes('src')).toBe('/updated-publisher.png')
+    await wrapper.setProps({ data: { ...data, avatarUrl: 'javascript:alert(1)' } })
+    expect(wrapper.find('[data-testid="music-mini-card-avatar"]').exists()).toBe(false)
   })
 
   it('draws no duration badge when the duration is unknown', () => {

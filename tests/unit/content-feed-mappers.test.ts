@@ -66,12 +66,12 @@ describe('content feed mappers', () => {
   })
 
   it('maps every recommendable type to unified recommendations and rejects the rest', () => {
-    expect(mapContentToRecommendation(baseContent)).toMatchObject({ id: '42', type: 'VIDEO', subtitle: '作者昵称', views: '1.2万' })
-    expect(mapContentToRecommendation({ ...baseContent, type: 'MUSIC', preview: { kind: 'MUSIC', artist: '歌曲作者', album: '专辑', durationMs: 192000 } })).toMatchObject({ type: 'MUSIC', subtitle: '歌曲作者', duration: '03:12' })
-    expect(mapContentToRecommendation({ ...baseContent, type: 'GALLERY', preview: { kind: 'GALLERY', layoutStyle: 'grid', aspectRatio: '1:1' } })).toMatchObject({ type: 'GALLERY', subtitle: '作者昵称' })
+    expect(mapContentToRecommendation(baseContent)).toMatchObject({ id: '42', type: 'VIDEO', author: '作者昵称', avatarUrl: 'https://cdn.local/u7.png', views: '1.2万' })
+    expect(mapContentToRecommendation({ ...baseContent, type: 'MUSIC', preview: { kind: 'MUSIC', artist: '歌曲作者', album: '专辑', durationMs: 192000 } })).toMatchObject({ type: 'MUSIC', author: '作者昵称', avatarUrl: 'https://cdn.local/u7.png', duration: '03:12' })
+    expect(mapContentToRecommendation({ ...baseContent, type: 'GALLERY', preview: { kind: 'GALLERY', layoutStyle: 'grid', aspectRatio: '1:1' } })).toMatchObject({ type: 'GALLERY', author: '作者昵称' })
     // 游戏与文学走作者署名而非引擎/字数：那些是品类细节，推荐位副标题统一是「谁发布的」。
-    expect(mapContentToRecommendation({ ...baseContent, type: 'GAME', preview: { kind: 'GAME', engine: 'Unity' } })).toMatchObject({ type: 'GAME', subtitle: '作者昵称', duration: '' })
-    expect(mapContentToRecommendation({ ...baseContent, type: 'LITERATURE', preview: { kind: 'LITERATURE', wordCount: 1200, readingMinutes: 5 } })).toMatchObject({ type: 'LITERATURE', subtitle: '作者昵称', duration: '' })
+    expect(mapContentToRecommendation({ ...baseContent, type: 'GAME', preview: { kind: 'GAME', engine: 'Unity' } })).toMatchObject({ type: 'GAME', author: '作者昵称', duration: '' })
+    expect(mapContentToRecommendation({ ...baseContent, type: 'LITERATURE', preview: { kind: 'LITERATURE', wordCount: 1200, readingMinutes: 5 } })).toMatchObject({ type: 'LITERATURE', author: '作者昵称', duration: '' })
     // 守卫仍然拦截联合类型之外的值：后端新增品类时推荐位不会渲染出无路由的死卡片。
     expect(mapContentToRecommendation({ ...baseContent, type: 'PRODUCT' as ContentFeedItem['type'] })).toBeNull()
   })
@@ -80,7 +80,7 @@ describe('content feed mappers', () => {
     const content = { ...baseContent, type: 'MUSIC' as const, preview: null }
     expect(mapContentToMusicTrack(content, 1).artist).toBe('未知音乐人')
     expect(mapContentToMusicTrack({ ...content, preview: { kind: 'MUSIC', artist: '歌曲作者', album: '', durationMs: null } }, 1).artist).toBe('歌曲作者')
-    expect(mapContentToRecommendation(content)?.subtitle).toBe('未知音乐人')
+    expect(mapContentToRecommendation(content)?.author).toBe('作者昵称')
   })
 
   it('uses typed preview fields for category-specific presentation', () => {
@@ -89,7 +89,7 @@ describe('content feed mappers', () => {
       type: 'MUSIC',
       preview: { kind: 'MUSIC', artist: '正式 artist', album: '正式版 album', durationMs: 185000 }
     }, 1)
-    expect(music).toMatchObject({ artist: '正式 artist', album: '正式版 album', duration: '03:05' })
+    expect(music).toMatchObject({ author: '作者昵称', avatarUrl: 'https://cdn.local/u7.png', artist: '正式 artist', album: '正式版 album', duration: '03:05' })
 
     const visual = mapContentToVisualCard({
       ...baseContent,

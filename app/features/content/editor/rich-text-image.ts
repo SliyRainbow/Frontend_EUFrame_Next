@@ -12,8 +12,7 @@ export type RichTextImageMode = 'upload' | 'preserve' | 'forbid'
 /**
  * 正文图片节点：`<img src alt title width height>` 原样进出编辑器，属性集与后端 JsoupRichTextSanitizer 一致。
  *
- * 没有这个节点时，ProseMirror 解析老正文会把 `<img>` 整个丢掉、保存即写回——编辑一次就丢图。
- * 做成行内节点：老站正文常见 `<p>文字<img></p>`，行内才能原样保留。
+ * Inline images preserve paragraphs that contain both text and illustrations.
  */
 export const RichTextImage = Node.create({
   name: 'image',

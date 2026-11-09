@@ -175,8 +175,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       <p v-if="comment.contentMasked" data-testid="comment-masked" class="mt-1 flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
         <UIcon name="i-lucide-ban" class="size-3.5" />{{ t('common.bannedAuthor.masked') }}
       </p>
-      <!-- 富文本评论走服务端净化后的 HTML（保留贴图/代码块/格式）；纯文本老评论走 SmileyText -->
-      <!-- eslint-disable vue/no-v-html -- contentHtml is sanitized by the server before rendering. -->
+      <!-- eslint-disable vue/no-v-html -- comment mapping sanitizes rich text and expands catalogued smilies -->
       <div
         v-else-if="comment.contentHtml"
         data-testid="comment-rich-content"
@@ -356,7 +355,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             <p v-if="child.contentMasked" data-testid="comment-masked" class="mt-0.5 flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
               <UIcon name="i-lucide-ban" class="size-3.5" />{{ t('common.bannedAuthor.masked') }}
             </p>
-            <!-- eslint-disable vue/no-v-html -- contentHtml is sanitized by the server before rendering. -->
+            <!-- eslint-disable vue/no-v-html -- comment mapping sanitizes rich text and expands catalogued smilies -->
             <div
               v-else-if="child.contentHtml"
               class="comment-rich mt-0.5 text-sm text-slate-700 dark:text-slate-200"
@@ -430,20 +429,26 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
   outline-offset: -1px;
 }
 
-/* 富文本回复的紧凑排版：段落间距收紧、图片限宽（后端 Jsoup 白名单已保证标签安全） */
-.comment-rich :deep(p) {
-  margin: 0.25rem 0;
-}
+/* 富文本与纯文本评论使用相同的行内表情尺寸，附件图片独立限宽。 */
+.comment-rich { overflow-wrap: anywhere; }
+.comment-rich :deep(p) { margin: 0.25rem 0; }
 .comment-rich :deep(img) {
   max-width: min(100%, 20rem);
   border-radius: 0.5rem;
   margin: 0.375rem 0;
 }
-.comment-rich :deep(a) {
-  color: rgb(37 99 235);
-  text-decoration: underline;
+.comment-rich :deep(img[data-smiley]) {
+  display: inline-block;
+  width: auto;
+  height: 1.75rem;
+  max-width: 100%;
+  margin: -0.25rem 0;
+  border-radius: 0;
+  vertical-align: text-bottom;
 }
-/* @ 提及做成胶囊，与帖子正文（ArticleRichText）保持同一视觉 */
+.comment-rich :deep(img[data-smiley="经典"]) { height: 1.5rem; margin-block: -0.125rem; }
+.comment-rich :deep(pre) { max-width: 100%; overflow-x: auto; }
+.comment-rich :deep(a) { color: rgb(37 99 235); text-decoration: underline; }
 .comment-rich :deep(a.rich-text-mention) {
   padding: 0.05em 0.4em;
   border-radius: 9999px;
@@ -452,9 +457,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
   text-decoration: none;
   font-weight: 500;
 }
-.comment-rich :deep(a.rich-text-mention:hover) {
-  filter: brightness(0.96);
-}
+.comment-rich :deep(a.rich-text-mention:hover) { filter: brightness(0.96); }
 
 .comment-target-highlight {
   animation: comment-target-flash 1.8s ease-out 2;

@@ -42,7 +42,7 @@ describe('admin content pass plans page', () => {
     const table = wrapper.get('[data-testid="admin-content-pass-plans-table"]')
     expect(table.text()).toContain('成人年卡')
     expect(table.text()).toContain('365 天')
-    expect(table.text()).toContain('仅限成人')
+    expect(table.text()).not.toContain('仅限成人')
     expect(table.text()).toContain('500 积分')
     expect(wrapper.get('[data-testid="admin-content-pass-plans-delete-1"]').attributes('title')).toBe('已经卖出过，只能下架')
     expect(wrapper.get('[data-testid="admin-content-pass-plans-delete-2"]').attributes('title')).toBe('先下架再删除')

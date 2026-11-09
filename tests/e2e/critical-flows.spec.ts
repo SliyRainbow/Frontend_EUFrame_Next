@@ -131,7 +131,7 @@ function articleDetail() {
         id: EPISODE_ID,
         title: '第一集',
         position: 0,
-        preview: false,
+
         source: {
           id: '3',
           url: 'https://cdn.example.test/e2e-video.mp4',

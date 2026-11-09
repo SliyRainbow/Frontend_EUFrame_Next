@@ -18,6 +18,8 @@ import PageHeader from '../../../components/content/common/PageHeader.vue'
 import StorageLocationManager from '../../../components/admin/storage/StorageLocationManager.vue'
 import UploadPolicyEditor from '../../../components/admin/system/UploadPolicyEditor.vue'
 import MailTestPanel from '../../../components/admin/system/MailTestPanel.vue'
+import QuoteLibraryEditor from '../../../components/admin/system/QuoteLibraryEditor.vue'
+import { normalizeSiteQuotes, validSiteQuotes, type SiteQuote } from '../../../features/system/model/site-quotes'
 import { canEditAdminSetting, fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
 import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
 import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemConfig'
@@ -65,7 +67,7 @@ useSeo({
   robots: 'noindex,nofollow'
 })
 
-type FieldValue = string | number | boolean
+type FieldValue = string | number | boolean | SiteQuote[]
 /** configKey -> { fieldKey -> value }；每组一份可编辑草稿。 */
 const drafts = reactive<Record<string, Record<string, FieldValue>>>({})
 const savingKey = ref<string | null>(null)
@@ -96,7 +98,17 @@ function updateBoolean(sectionKey: string, fieldKey: string, event: Event) {
 }
 
 function fieldDefault(field: SettingsField): FieldValue {
-  return field.default
+  return Array.isArray(field.default) ? field.default.map(entry => ({ ...entry })) : field.default
+}
+
+function quoteEntries(sectionKey: string, fieldKey: string): SiteQuote[] {
+  const value = drafts[sectionKey]?.[fieldKey]
+  return Array.isArray(value) ? value : []
+}
+
+function updateQuotes(sectionKey: string, fieldKey: string, entries: SiteQuote[]) {
+  const draft = drafts[sectionKey]
+  if (draft) draft[fieldKey] = entries
 }
 
 /** 用「已存值 ∪ schema 默认值」初始化某组草稿。 */
@@ -109,7 +121,9 @@ function buildDraft(section: SettingsSection): Record<string, FieldValue> {
       draft[field.key] = fieldDefault(field)
       continue
     }
-    if (field.type === 'number') {
+    if (field.type === 'quote-list') {
+      draft[field.key] = normalizeSiteQuotes(raw)
+    } else if (field.type === 'number') {
       const n = Number(raw)
       draft[field.key] = Number.isFinite(n) ? n : fieldDefault(field)
     } else if (field.type === 'boolean') {
@@ -153,11 +167,15 @@ function resetSection(section: SettingsSection) {
 }
 
 /** 这几组会改公开站点设置，保存后要刷新前台拿到的那一份 */
-const PUBLIC_SECTIONS = new Set(['content_policy', 'download_policy', 'user_policy', 'mail_config'])
+const PUBLIC_SECTIONS = new Set(['content_policy', 'download_policy', 'user_policy', 'mail_config', 'site_quotes'])
 
 async function saveSection(section: SettingsSection) {
   const draft = drafts[section.key]
   if (!draft || !sys.loaded.value || sys.pending.value || savingKey.value) return
+  if (section.key === 'site_quotes' && !validSiteQuotes(quoteEntries(section.key, 'entries'))) {
+    feedback.error(t('admin.system.quotes.invalid'))
+    return
+  }
   const request = writes.begin()
   const visibleValue = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
   const secretFields = section.fields.filter(field => field.sensitive).map(field => field.key)
@@ -260,7 +278,7 @@ onMounted(() => {
           <div
             v-for="field in activeSection.fields"
             :key="field.key"
-            :class="['space-y-1.5', field.type === 'textarea' ? 'sm:col-span-2' : '']"
+            :class="['space-y-1.5', ['textarea', 'quote-list'].includes(field.type) ? 'sm:col-span-2' : '']"
           >
             <!-- boolean: 开关行 -->
             <label
@@ -283,8 +301,14 @@ onMounted(() => {
             <template v-else>
               <div v-if="field.status" class="mb-1 text-right"><span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-1 text-[10px] text-[var(--md-sys-color-on-surface-variant)]">{{ t(`admin.system.status.${field.status}`) }}</span></div>
 
+              <QuoteLibraryEditor
+                v-if="field.type === 'quote-list'"
+                :model-value="quoteEntries(activeSection.key, field.key)" :disabled="formDisabled"
+                @update:model-value="updateQuotes(activeSection.key, field.key, $event)"
+              />
+
               <md-outlined-select
-                v-if="field.type === 'select'"
+                v-else-if="field.type === 'select'"
                 class="w-full"
                 :label="fieldLabel(activeSection, field)"
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"

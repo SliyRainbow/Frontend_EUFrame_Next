@@ -1,3 +1,5 @@
+import type { SiteQuote } from '../features/system/model/site-quotes'
+
 /** 上传类别，与后端 UploadCategory 的 key 一一对应 */
 export type UploadCategoryKey = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive' | 'document' | 'siteImage'
 
@@ -9,6 +11,7 @@ export interface UploadRule {
 
 /** 公开站点设置（GET /api/system/settings）的结构，供前台消费。 */
 export interface PublicSiteSettings {
+  quotes: { enabled: boolean, entries: SiteQuote[] }
   site: {
     siteName: string
     siteUrl: string

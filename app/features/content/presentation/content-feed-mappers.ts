@@ -65,9 +65,8 @@ export function mapContentToRecommendation(content: ContentFeedItem): ContentRec
     type,
     title: content.title,
     coverUrl: content.coverUrl ?? '',
-    subtitle: type === 'MUSIC'
-      ? previewText(content, 'artist', '未知音乐人')
-      : authorName(content),
+    author: authorName(content),
+    avatarUrl: content.authorAvatar,
     duration: previewText(content, 'duration', ''),
     views: formatCount(content.viewCount)
   }
@@ -165,6 +164,8 @@ export function mapContentToMusicTrack(content: ContentFeedItem, rank = 1): Musi
     id: String(content.id),
     rank,
     title: content.title,
+    author: authorName(content),
+    avatarUrl: content.authorAvatar,
     artist: previewText(content, 'artist', '未知音乐人'),
     album: previewText(content, 'album', '单曲'),
     summary: content.summary ?? '',

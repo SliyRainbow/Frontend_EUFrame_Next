@@ -1,0 +1,45 @@
+/* Content and skeleton use the card's width so narrow masonry columns remain readable. */
+.literature-book-card {
+  container: literature-book / inline-size;
+}
+
+.literature-book-card__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.literature-book-card__cover {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 10rem;
+}
+
+.literature-book-card__meta {
+  container: literature-meta / inline-size;
+  display: grid;
+  grid-template-columns: minmax(1.25rem, 1fr) auto;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.literature-book-card__author-name {
+  display: none;
+}
+
+@container literature-meta (min-width: 15rem) {
+  .literature-book-card__author-name {
+    display: block;
+  }
+}
+
+@container literature-book (min-width: 18rem) {
+  .literature-book-card__layout {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .literature-book-card__cover {
+    aspect-ratio: 3 / 4;
+    max-height: none;
+  }
+}

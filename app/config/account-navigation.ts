@@ -32,7 +32,7 @@ export interface AccountMenuItem extends NavigationItem {
 export const ACCOUNT_MENU_ITEMS: readonly AccountMenuItem[] = [
   { key: 'wallet', to: '/account/wallet', icon: 'i-lucide-shield', labelKey: 'account.menu.wallet' },
   { key: 'growth', to: '/account/growth', icon: 'i-lucide-medal', labelKey: 'account.menu.growth' },
-  // 内容通行证放开更高分级作品的浏览：在这里买、续、升级（分级受限页的按钮也指到这里）
+  // 内容权限：查看高级通行证状态、兑换或续期。
   { key: 'content-pass', to: '/account/content-pass', icon: 'i-lucide-badge-check', labelKey: 'account.menu.contentPass' },
   // 自己的外观：装扮在这里穿戴、也在这里买（装扮商城是这一项的一个标签，不进站点侧栏）；
   // 主题是自己做的整站外观与布局，只给自己看

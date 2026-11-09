@@ -46,7 +46,7 @@ describe('useGameDetail', () => {
     expect(state.detail.value.recommendations).toHaveLength(0)
     expect(state.recommendationsPending.value).toBe(true)
 
-    recommendations.resolve([{ id: '2', type: 'GAME', title: 'Next game', coverUrl: '', subtitle: '', duration: '', views: '' }])
+    recommendations.resolve([{ id: '2', type: 'GAME', title: 'Next game', coverUrl: '', author: '', duration: '', views: '' }])
     await deferredLoad
 
     expect(state.detail.value.recommendations).toHaveLength(1)

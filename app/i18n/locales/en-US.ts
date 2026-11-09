@@ -16,6 +16,7 @@ import decoration from './en-US/decoration'
 import systemShop from './en-US/system-shop'
 import contentPass from './en-US/content-pass'
 import theme from './en-US/theme'
+import documentation from './en-US/documentation'
 
 export default {
   ...core,
@@ -32,5 +33,6 @@ export default {
   ...decoration,
   ...systemShop,
   ...contentPass,
-  ...theme
+  ...theme,
+  ...documentation
 }

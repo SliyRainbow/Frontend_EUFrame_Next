@@ -1,5 +1,7 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   fetchCreatorDashboard,
   type CreatorDashboard,
@@ -18,6 +20,9 @@ export function useCreatorDashboard(options: UseCreatorDashboardOptions = {}) {
   const dashboard = ref<CreatorDashboard | null>(null)
   const pending = ref(false)
   const error = ref<unknown>(null)
+  const { sessionKey } = useAuthSession()
+  const reads = useRequestScope(sessionKey)
+  watch(sessionKey, () => { dashboard.value = null; pending.value = false; error.value = null }, { flush: 'sync' })
 
   const hasWorks = computed(() => {
     const counts = dashboard.value?.statusCounts
@@ -25,16 +30,21 @@ export function useCreatorDashboard(options: UseCreatorDashboardOptions = {}) {
   })
 
   async function load() {
+    const request = reads.begin(true)
     pending.value = true
     error.value = null
     try {
-      dashboard.value = await fetchDashboard({ apiBase })
+      const result = await fetchDashboard({ apiBase, signal: request.signal })
+      if (!request.current()) return null
+      dashboard.value = result
       return dashboard.value
     } catch (caught) {
+      if (!request.current()) return null
       error.value = caught
       throw caught
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 

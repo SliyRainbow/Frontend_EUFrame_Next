@@ -14,7 +14,7 @@ export interface WalletRechargeRequestOptions {
   signal?: AbortSignal
 }
 
-export type WalletRechargeStatus = 'CREATED' | 'PAID' | 'FAILED'
+export type WalletRechargeStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CLOSED' | 'FAILED'
 
 /** 充值单视图。amount 是 BigDecimal 字符串，展示直接用。 */
 export interface WalletRecharge {

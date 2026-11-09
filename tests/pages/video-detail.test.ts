@@ -139,17 +139,17 @@ describe('VideoDetailPage', () => {
     await Promise.resolve()
 
     expect(wrapper.get('[data-testid="video-detail-page"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'gap-6', 'pb-28', 'lg:pb-0', 'lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'])
+      expect.arrayContaining(['grid', 'gap-6', 'lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'])
     )
     expect(wrapper.find('[data-testid="video-detail-back"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="video-detail-title"]').text()).toContain('入门级教学')
-    expect(wrapper.get('[data-testid="video-detail-title"]').classes()).toEqual(
+    expect(wrapper.get('[data-testid="video-detail-title-row"]').classes()).toEqual(
       expect.arrayContaining(['text-[1.75rem]', 'font-extrabold', 'dark:text-slate-100'])
     )
     expect(wrapper.get('[data-testid="video-detail-main"]').classes()).toContain('space-y-5')
     expect(wrapper.get('[data-testid="video-detail-sidebar"]').classes()).toContain('lg:pt-10')
     expect(wrapper.get('[data-testid="article-action-rail"]').classes()).toEqual(
-      expect.arrayContaining(['fixed', 'bottom-14', 'backdrop-blur-xl', 'lg:sticky', 'lg:top-28', 'lg:translate-x-3'])
+      expect.arrayContaining(['flex', 'lg:sticky', 'lg:top-28', 'lg:translate-x-3'])
     )
     expect(wrapper.get('[data-testid="article-action-rail"] button').classes()).toContain('lg:size-14')
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)

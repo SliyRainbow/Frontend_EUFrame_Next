@@ -27,6 +27,11 @@ if (typeof document !== 'undefined') {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  if (typeof document !== 'undefined' && !document.getElementById('teleports')) {
+    const target = document.createElement('div')
+    target.id = 'teleports'
+    document.body.append(target)
+  }
 })
 
 // Unmount before restoring mocks: otherwise watchers and animations from previous

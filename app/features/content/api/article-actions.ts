@@ -65,7 +65,7 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
     avatarUrl: comment.avatarUrl ?? '',
     content: comment.content ?? '',
     // 空串表示这是条纯文本老评论，交给展示层按 content 渲染
-    ...(comment.contentHtml ? { contentHtml: sanitizeRichText(comment.contentHtml) } : {}),
+    ...(comment.contentHtml ? { contentHtml: sanitizeRichText(comment.contentHtml, { renderSmilies: true }) } : {}),
     postedAt: (comment.createdAt ?? '').replace('T', ' ').slice(0, 16),
     likes: Math.max(0, Number(comment.likes) || 0),
     isLiked: Boolean(comment.liked),

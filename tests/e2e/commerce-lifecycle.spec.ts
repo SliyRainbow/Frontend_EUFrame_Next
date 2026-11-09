@@ -297,13 +297,13 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
       expect(Number((await (await buyer.request.get('/api/users/me')).json()).data.points)).toBe(910)
       await buyer.goto('/account/orders')
       const filtered = buyer.waitForResponse(response => response.request().method() === 'GET'
-        && new URL(response.url()).pathname === '/api/commerce/orders'
+        && new URL(response.url()).pathname === '/api/users/me/orders'
         && new URL(response.url()).searchParams.get('status') === 'FULFILLED')
       await buyer.getByTestId('orders-filter-fulfilled').click()
       const page = (await (await filtered).json()).data
       expect(page.totalElements).toBe(2)
       await expect(buyer.getByTestId(`orders-card-${pointsOrder}`)).toBeVisible()
-      expect(page.content.every((order: { status: string }) => order.status === 'FULFILLED')).toBe(true)
+      expect(page.content.every((entry: { kind: string, order: { status: string } }) => entry.kind === 'SHOP' && entry.order.status === 'FULFILLED')).toBe(true)
     })
 
     await test.step('two-shop checkout splits ownership and refunds each shop independently', async () => {

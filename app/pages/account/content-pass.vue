@@ -1,10 +1,5 @@
 <script setup lang="ts">
-/**
- * 内容通行证：自己现在的通行证，以及每一档在卖的套餐。通行证放开更高分级作品的浏览，用积分或余额购买。
- *
- * 每一档买下会怎样（开通到哪天、续到哪天、升级后到哪天，或不能买以及为什么）由后端按当前通行证算好；
- * 买完、或后端说价格与通行证已经变了，都重新拿一遍。
- */
+/** 内容权限：查看高级通行证与兑换套餐，生效期限由后端计算。 */
 import { onMounted, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import EmptyState from '../../components/content/common/EmptyState.vue'
@@ -24,6 +19,10 @@ useSeo({ title: () => t('contentPass.title'), robots: 'noindex,nofollow' })
 
 const buying = ref<PassPlanOffer | null>(null)
 
+function purchased() {
+  void load()
+}
+
 onMounted(() => { void load() })
 </script>
 
@@ -40,8 +39,8 @@ onMounted(() => { void load() })
     </div>
     <div v-else-if="!overview" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 rounded-[var(--md-sys-shape-extra-large)]" />
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div v-for="index in 3" :key="index" class="ef-shimmer h-48 rounded-[var(--ef-card-radius-xl)]" />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div v-for="index in 2" :key="index" class="ef-shimmer h-48 rounded-[var(--ef-card-radius-xl)]" />
       </div>
     </div>
     <template v-else>
@@ -50,17 +49,19 @@ onMounted(() => { void load() })
       <section class="space-y-3">
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('contentPass.plansTitle') }}</h2>
         <EmptyState v-if="!overview.plans.length" data-testid="content-pass-no-plans" :message="t('contentPass.noPlans')" />
-        <div v-else data-testid="content-pass-plans" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-else data-testid="content-pass-plans" class="grid gap-4 sm:grid-cols-2">
           <ContentPassPlanCard v-for="offer in overview.plans" :key="offer.id" :offer="offer" @buy="buying = $event" />
         </div>
       </section>
     </template>
 
+    <NuxtLink to="/account/orders" class="inline-flex items-center gap-2 text-sm text-[var(--md-sys-color-primary)]">{{ t('contentPass.history.link') }}<UIcon name="i-lucide-arrow-right" class="size-4" /></NuxtLink>
+
     <ContentPassPurchaseDialog
       :offer="buying"
       :current="overview?.pass ?? null"
       @close="buying = null"
-      @purchased="load()"
+      @purchased="purchased"
       @stale="load()"
     />
   </section>

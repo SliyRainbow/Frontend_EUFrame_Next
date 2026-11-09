@@ -1,12 +1,5 @@
 <script setup lang="ts">
-/**
- * 音乐方卡（音乐分区货架、首页与个人主页的异构列表）。
- * 外观与交互对齐 [VideoCard](./VideoCard.vue)（卡片家族基准，规范写在那里）；
- * 音乐分区专属的只有方形封面和"音乐人 · 专辑"这一行。
- *
- * 以前它本身是无底色的，只在首页被一条全局样式临时套上卡片底色——同一张卡换个页面
- * 就换个样子。现在底色长在组件自己身上，哪里用都一样。
- */
+/** 音乐封面卡片展示作品与发布者，供分区货架、聚合信息流和个人主页复用。 */
 import { computed, ref, watch } from 'vue'
 import type { MusicTrackData } from '../../../types/music'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
@@ -15,9 +8,12 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 const props = withDefaults(defineProps<{ data: MusicTrackData; rank?: number }>(), { rank: 0 })
 
 const coverFailed = ref(false)
+const avatarFailed = ref(false)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
 const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
 const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
+const avatarUrl = computed(() => avatarFailed.value ? '' : safeImageUrl(props.data.avatarUrl))
+watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
 </script>
 
 <template>
@@ -59,8 +55,15 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
       >{{ data.title }}</h3>
       <div
         data-testid="music-mini-card-meta"
-        class="truncate text-xs text-slate-500 dark:text-slate-400"
-      >{{ data.artist }} · {{ data.album }}</div>
+        class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+        :title="data.author"
+      >
+        <img v-if="avatarUrl" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy" @error="avatarFailed = true">
+        <span v-else data-testid="music-mini-card-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="data.author">
+          <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
+        </span>
+        <span class="min-w-0 truncate">{{ data.author }}</span>
+      </div>
     </div>
   </NuxtLink>
 </template>

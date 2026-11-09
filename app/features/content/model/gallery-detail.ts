@@ -1,3 +1,4 @@
+import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
 import { createPlaceholderContentActions } from './article-view'
@@ -28,6 +29,7 @@ export interface GalleryDetailDTO {
   liked: boolean
   collected: boolean
   tags: string[]
+  facts?: ContentFact[]
   coverUrl: string
   layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'
   images: GalleryImageView[]

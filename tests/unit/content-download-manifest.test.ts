@@ -70,7 +70,7 @@ describe('buildDownloadManifest', () => {
   it('video: video files first, then cover, subtitle, poster; episode titles become labels', () => {
     const groups = buildDownloadManifest(article({
       kind: 'VIDEO', episodes: [
-        { id: 'e1', title: '第一集', position: 1, preview: false, source: media('v1', 900), poster: media('po1', 30),
+        { id: 'e1', title: '第一集', position: 1, source: media('v1', 900), poster: media('po1', 30),
           subtitles: [{ id: 's1', languageTag: 'zh', label: '中文', format: 'VTT', defaultSubtitle: true, source: media('sub1', 5) }] }
       ]
     }, media('cov')))

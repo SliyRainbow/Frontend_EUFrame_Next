@@ -31,6 +31,7 @@ export interface UseMusicDetailOptions extends Omit<FetchArticleDetailOptions, '
   recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: MusicDetailDTO | Ref<MusicDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
+  viewerKey?: Ref<string>
 }
 
 export function useMusicDetail(id: string | Ref<string>, options: UseMusicDetailOptions = {}) {
@@ -40,6 +41,7 @@ export function useMusicDetail(id: string | Ref<string>, options: UseMusicDetail
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
+    viewerKey: options.viewerKey,
     mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
     deferredSections: {
       comments: {

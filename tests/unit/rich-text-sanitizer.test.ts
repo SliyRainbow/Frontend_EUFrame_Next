@@ -34,8 +34,8 @@ describe('sanitizeRichText', () => {
     expect(clean).not.toMatch(/\s(?:class|id|style|data-[^=]*)=/)
   })
 
-  it('normalizes source line breaks', () => {
-    expect(sanitizeRichText('first\n\nsecond\nthird')).toBe('first<br><br>second<br>third')
+  it('preserves HTML source whitespace without injecting visual line breaks', () => {
+    expect(sanitizeRichText('first\n\nsecond\nthird')).toBe('first\n\nsecond\nthird')
   })
 
   it('removes dangerous elements, event handlers, and table markup while preserving safe descendants', () => {
@@ -148,7 +148,7 @@ describe('sanitizeRichText', () => {
     const clean = sanitizeRichText(source)
     expect(clean).toBe('<p>before</p>' + '<span>'.repeat(128) + '正文 &amp; text' + '</span>'.repeat(128) + '<p>after</p>')
     expect(sanitizeRichText(clean)).toBe(clean)
-    expect(richTextToPlainText(source)).toBe('before正文 & textafter')
+    expect(richTextToPlainText(source)).toBe('before 正文 & text after')
   })
 
   it('unwraps deeply nested unknown elements while preserving the descendant security policy', () => {

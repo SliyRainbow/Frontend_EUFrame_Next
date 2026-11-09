@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
+import CreatorOverviewCharts from '../../components/creator/CreatorOverviewCharts.vue'
 import { useCreatorDashboard } from '../../composables/content/useCreatorDashboard'
 import { useSeo } from '../../composables/ui/useSeo'
 import { resolveCreatorWorkRoute } from '../../features/content/presentation/article-detail-route'
@@ -106,6 +107,8 @@ onMounted(() => { void reload() })
           <p class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ formatNumber(metric.value) }}</p>
         </div>
       </section>
+
+      <CreatorOverviewCharts v-if="hasWorks" :dashboard="dashboard" />
 
       <section v-if="!hasWorks" data-testid="creator-dashboard-empty" class="flex flex-col gap-4 rounded-md border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
         <div class="flex min-w-0 items-start gap-3">

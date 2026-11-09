@@ -10,6 +10,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleActionView } from '../../../features/content/api/article-detail'
+import { useFooterActionsTarget } from '../../../composables/ui/useFooterDock'
+
+const footerTarget = useFooterActionsTarget()
 
 const props = defineProps<{
   actions: ArticleActionView[]
@@ -273,7 +276,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-testid="article-action-rail" class="article-action-rail fixed inset-x-3 bottom-14 z-30 flex items-center justify-around gap-1 rounded-[1.75rem] border px-2 py-2 backdrop-blur-xl max-[380px]:gap-0.5 max-[380px]:px-1.5 sm:inset-x-4 lg:sticky lg:inset-auto lg:top-28 lg:z-auto lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:rounded-none lg:border-0 lg:p-0 lg:backdrop-blur-none lg:translate-x-3">
+  <Teleport :to="footerTarget ?? 'body'" :disabled="!footerTarget">
+  <div data-testid="article-action-rail" class="article-action-rail flex items-center justify-around gap-1 px-2 py-2 max-[380px]:gap-0.5 max-[380px]:px-1.5 lg:sticky lg:top-28 lg:flex-col lg:items-center lg:justify-start lg:gap-4 lg:p-0 lg:translate-x-3">
     <!-- 每个动作在 PC 端是 [圆形按钮 + 计数文字] 的纵向组合；移动端用 display:contents
          让 wrapper 透明，button 直接作为父级 flex item，保持原有移动端行间布局不变。
          断点选 lg(1024px)：与 AppShell 的左侧导航显示断点对齐——左侧导航出现时，
@@ -390,6 +394,7 @@ onBeforeUnmount(() => {
       </template>
     </div>
   </div>
+  </Teleport>
   <Teleport to="body">
     <span
       v-for="falling in fallingIcons"
@@ -409,8 +414,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .article-action-rail {
-  border-color: var(--md-sys-color-outline-variant);
-  background: color-mix(in srgb, var(--md-sys-color-surface-container) 96%, transparent);
+  background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface-variant);
 }
 .article-action-button {

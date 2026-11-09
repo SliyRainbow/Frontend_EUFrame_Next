@@ -17,7 +17,8 @@ export interface ContentRecommendationItem {
   type: RecommendableContentType
   title: string
   coverUrl: string
-  subtitle: string
+  author: string
+  avatarUrl?: string | null
   duration: string
   views: string
 }

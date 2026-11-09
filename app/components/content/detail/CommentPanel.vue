@@ -326,20 +326,17 @@ watch(
 
 <template>
   <section id="comments" data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-    <div class="mb-5 flex items-center justify-between">
+    <div data-testid="comment-header" class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
         {{ t(`${prefix}.comments.title`) }}
         <span class="text-sm text-slate-400">{{ headerCount }}</span>
       </h2>
-      <div v-if="!loading" class="flex gap-3 text-xs text-slate-400">
+      <div v-if="!loading" data-testid="comment-sort" class="comment-sort" role="group" :aria-label="t('common.commentSort')">
         <button
           v-for="tab in sortTabs"
           :key="tab.key"
           type="button"
           :data-testid="`comment-sort-${tab.key}`"
-          :class="tab.key === activeSort
-            ? 'font-semibold text-slate-700 dark:text-slate-200'
-            : 'transition-colors hover:text-slate-600 dark:hover:text-slate-300'"
           :aria-pressed="tab.key === activeSort ? 'true' : 'false'"
           @click="changeSort(tab.key)"
         >{{ tab.label }}</button>
@@ -572,6 +569,49 @@ watch(
 </template>
 
 <style scoped>
+.comment-sort {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.comment-sort button {
+  min-width: 3.75rem;
+  min-height: 2rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 0.375rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.comment-sort button:hover {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-primary);
+}
+
+.comment-sort button[aria-pressed='true'] {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-primary);
+}
+
+.comment-sort button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-sort button { transition: none; }
+}
+
 /*
  * main.css 里 `:where(input, textarea, select, dialog)` 给所有输入框铺了
  * surface-container-high 底色。那条规则没有分层，而 Tailwind 的 bg-transparent 在

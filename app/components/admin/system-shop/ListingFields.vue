@@ -21,6 +21,7 @@ const props = defineProps<{
   problem: string | null
   /** data-testid 前缀，如 admin-decoration */
   testIdPrefix: string
+  nameReadonly?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:form': [form: T] }>()
@@ -57,6 +58,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
       :data-testid="`${testIdPrefix}-name`"
       :label="t(`${PREFIX}.form.name`)"
       :value="form.name"
+      :readonly="nameReadonly || undefined"
       :maxlength="NAME_MAX_LENGTH"
       :error="problem === 'name' || undefined"
       :error-text="errorText('name', { max: NAME_MAX_LENGTH })"
@@ -103,6 +105,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
       {{ t(`${PREFIX}.form.priceHint`) }}
     </p>
 
+    <slot name="duration">
     <div class="grid items-center gap-4 sm:grid-cols-2">
       <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
         <md-checkbox
@@ -124,6 +127,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
       />
     </div>
 
+    </slot>
     <div class="grid items-center gap-4 sm:grid-cols-2">
       <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
         <md-switch

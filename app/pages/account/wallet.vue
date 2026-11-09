@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 钱包页面：组合资产概览、按会话隔离的流水和充值回执。
- * 首次加载余额流水，积分流水按需加载；已加载标签的缓存仅在当前会话内复用。
+ * 按路由选择流水类型，首次仅加载当前标签；已加载标签的缓存仅在当前会话内复用。
  */
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
@@ -13,6 +13,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { WalletTransactionType } from '../../services/user/wallet'
 import { useWalletHistory } from '../../composables/user/useWalletHistory'
+import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { ApiError } from '../../services/http'
@@ -25,7 +26,7 @@ definePageMeta({
   key: route => route.path
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { profile, refresh: refreshProfile } = useCurrentUserProfile()
 const { isAuthenticated, sessionKey, currentUser } = useAuthSession()
 const feedback = useFeedback()
@@ -43,8 +44,9 @@ const tabs: { key: WalletTransactionType, labelKey: string }[] = [
   { key: 'BALANCE', labelKey: 'account.wallet.tabs.balance' },
   { key: 'POINTS',  labelKey: 'account.wallet.tabs.points' }
 ]
+const { activeTab: selectedTab, openWallet } = useWalletNavigation()
 const { activeTab, currentState, items, totalPages, totalElements, pending,
-  error: historyError, setTab, loadTab, goToPage } = useWalletHistory()
+  error: historyError, loadTab, goToPage } = useWalletHistory(selectedTab)
 const rechargeRequests = useRequestScope(sessionKey)
 
 onMounted(() => {
@@ -183,7 +185,7 @@ async function confirmRechargePayment(automatic = false) {
       })
       await refreshReceiptBalance()
       if (controller.signal.aborted) return
-      await router.replace({ query: {} })
+      await router.replace({ query: activeTab.value === 'POINTS' ? { tab: 'points' } : {} })
     } else if (result.status === 'CREATED') {
       if (!automatic) feedback.info(t('account.wallet.recharge.pending'))
       // 渠道状态短暂滞后时有界确认；达到上限仍保留手动刷新及回跳单号。
@@ -221,7 +223,7 @@ async function refreshReceiptBalance() {
 }
 
 function viewRechargeHistory() {
-  setTab('BALANCE')
+  void openWallet('BALANCE')
   historySection.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
@@ -319,20 +321,22 @@ function amountTone(amount: string | number) {
       </article>
     </div>
 
-    <!-- 流水：tab 切换不动主页面 -->
+    <!-- 余额记录包含充值状态，积分记录按需加载。 -->
     <section ref="historySection" class="scroll-mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"
           :key="tab.key"
           type="button"
+          :data-testid="`wallet-tab-${tab.key.toLowerCase()}`"
+          :aria-pressed="activeTab === tab.key"
           :class="[
             'relative h-12 text-sm font-semibold transition',
             activeTab === tab.key
               ? 'text-blue-600 dark:text-blue-300'
               : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
           ]"
-          @click="setTab(tab.key)"
+          @click="openWallet(tab.key)"
         >
           {{ t(tab.labelKey) }}
           <span
@@ -347,21 +351,22 @@ function amountTone(amount: string | number) {
           <span>{{ t('account.wallet.history.loadFailed') }}</span>
           <md-text-button @click="loadTab(activeTab, currentState.current)">{{ t('common.retry') }}</md-text-button>
         </div>
-        <div v-if="pending && !items.length" class="py-16 text-center text-sm text-slate-400">{{ t('common.loading') }}</div>
+        <div v-if="pending && !items.length" class="space-y-3" aria-hidden="true"><div v-for="item in 4" :key="item" class="ef-shimmer h-16 rounded-xl" /></div>
         <div v-else-if="!items.length" class="flex flex-col items-center justify-center gap-3 py-16">
           <div class="grid size-32 place-items-center rounded-full bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600">
             <UIcon name="i-lucide-inbox" class="size-16" />
           </div>
           <p class="text-sm text-slate-400">{{ t('account.wallet.history.empty') }}</p>
         </div>
-        <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
-          <li v-for="row in items" :key="row.id" class="flex items-center justify-between gap-3 py-3">
+        <ul v-else data-testid="wallet-records" class="divide-y divide-slate-100 dark:divide-slate-800">
+          <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3">
             <div class="min-w-0 flex-1">
-              <div class="truncate text-sm text-slate-700 dark:text-slate-200">{{ row.description || '-' }}</div>
-              <div class="mt-0.5 text-xs text-slate-400">{{ row.createTime }}</div>
+              <div class="truncate text-sm text-slate-700 dark:text-slate-200">{{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}</div>
+              <p v-if="row.recharge" class="mt-1 break-all text-xs text-slate-400">{{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}</p>
+              <div class="mt-0.5 text-xs text-slate-400">{{ new Date(row.createTime).toLocaleString(locale) }}</div>
             </div>
-            <span :class="['shrink-0 font-mono text-sm font-bold tabular-nums', amountTone(row.amount)]">
-              {{ formatAmount(row.type, row.amount) }}
+            <span :class="['shrink-0 font-mono text-sm font-bold tabular-nums', row.amount === null ? 'text-slate-500' : amountTone(row.amount)]">
+              {{ row.amount === null ? formatMoneyAmount(row.recharge?.amount ?? '0') : formatAmount(row.type, row.amount) }}
             </span>
           </li>
         </ul>

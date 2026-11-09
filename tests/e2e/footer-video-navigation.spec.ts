@@ -1,0 +1,143 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+test.use({ locale: 'zh-CN' })
+
+const ids = ['9007199254740993', '9007199254740995']
+const titles = ['精选视频：晨光', '精选视频：夜航']
+const cover = '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#75678d"/><circle cx="650" cy="180" r="100" fill="#e9d8ac"/><path d="M0 440L350 160L760 540H0" fill="#494254"/></svg>'
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+
+async function enterVideo(page: Page) {
+  await page.route('**/api/content/feed**', route => fulfill(route, {
+    items: ids.map((id, i) => ({ id, authorId: '42', type: 'VIDEO', title: titles[i], summary: '', cover: { id: '1', url: '/hero-fixture.svg', width: 960, height: 540 },
+      author: { id: '42', displayName: 'Test author', avatarUrl: null }, stats: { views: 20, likes: 2, comments: 0, favorites: 0 },
+      publishedAt: '2026-11-09T00:00:00Z', tags: [], preview: { kind: 'VIDEO', durationMs: 60_000 } })),
+    nextCursor: null, hasMore: false, size: 20
+  }))
+  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/hero-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
+  await page.goto('/auth/login')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  const desktop = page.getByTestId('desktop-sidebar-region')
+  if (await desktop.isVisible()) await desktop.locator('[data-nav-key="video"]').click()
+  else {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').click()
+  }
+  await expect(page.getByTestId('video-hero-link')).toBeVisible()
+}
+
+test('footer opens documentation and the public sidebar has no duplicate entry', async ({ page }, info) => {
+  await page.route('**/api/content/documents/categories', route => fulfill(route, []))
+  await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
+  await enterVideo(page)
+  await expect(page.locator('[data-nav-key="documentation"]')).toHaveCount(0)
+  const footer = page.getByTestId('app-footer')
+  const docs = footer.getByRole('link', { name: '用户文档', exact: true })
+  await expect(docs).toHaveAttribute('href', '/docs')
+  await expect(footer).not.toContainText('服务条款')
+  await expect(footer.getByRole('link', { name: '关于我们', exact: true })).toHaveAttribute('href', '/docs/about')
+  await expect(footer.getByRole('link', { name: '隐私政策', exact: true })).toHaveAttribute('href', '/docs/privacy-policy')
+  await expect(footer.getByRole('link', { name: '用户协议', exact: true })).toHaveAttribute('href', '/docs/user-agreement')
+  expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await footer.screenshot({ path: info.outputPath('footer-documents.png'), scale: 'css' })
+  await docs.click()
+  await expect(page).toHaveURL(/\/docs$/)
+  await expect(page.getByTestId('documentation-index')).toBeVisible()
+})
+
+test('footer shortcuts and authentication notices open readable handbook pages', async ({ page }, info) => {
+  const documents = [
+    { slug: 'about', title: '关于我们' },
+    { slug: 'privacy-policy', title: '隐私政策' },
+    { slug: 'user-agreement', title: '用户协议' }
+  ].map((document, i) => ({ ...document, id: String(i + 10), categoryId: '4', categoryTitle: '关于我们', summary: '站点说明与使用约定。',
+    status: 'PUBLISHED', position: i, version: 0, updatedAt: '2026-11-09T00:00:00Z', publishedAt: '2026-11-09T00:00:00Z',
+    bodyHtml: Array.from({ length: 24 }, (_, section) => `<h2>使用说明 ${section + 1}</h2><p>如需帮助，请通过站内私信联系管理员。</p>`).join('') }))
+  await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: documents, totalElements: 3, totalPages: 1, number: 0, size: 100 }))
+  for (const document of documents) await page.route(`**/api/content/documents/${document.slug}`, route => fulfill(route, document))
+  await page.goto('/auth/login')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  const terms = page.getByTestId('auth-panel-terms')
+  await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/user-agreement')
+  await terms.getByRole('link', { name: '隐私政策' }).click()
+  await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText('隐私政策')
+
+  const footer = page.getByTestId('app-footer')
+  for (const document of documents) {
+    await footer.getByRole('link', { name: document.title, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/docs/${document.slug}$`))
+    await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText(document.title)
+    await expect(footer.getByRole('link', { name: document.title, exact: true })).toHaveAttribute('aria-current', 'page')
+  }
+  await footer.getByRole('link', { name: '关于我们', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/docs\/about$/)
+  if (!info.project.name.includes('mobile')) {
+    await page.setViewportSize({ width: 1440, height: 650 })
+    const outline = page.getByTestId('documentation-outline')
+    await expect(outline).toBeVisible()
+    expect(await outline.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
+    const outlineBounds = await outline.boundingBox()
+    const footerBounds = await footer.boundingBox()
+    expect(outlineBounds!.y + outlineBounds!.height).toBeLessThan(footerBounds!.y)
+    await outline.getByRole('link', { name: '使用说明 24', exact: true }).click()
+    await expect(page.getByTestId('documentation-reader').locator('article').getByRole('heading', { name: '使用说明 24', exact: true })).toBeInViewport()
+  }
+  const sizes = info.project.name.includes('mobile') ? [412, 320] : [1440]
+  for (const width of sizes) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /dark/ : /light/)
+      expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      for (const link of await footer.locator('nav a').all()) {
+        await expect(link).toBeVisible()
+        expect(await link.evaluate(element => getComputedStyle(element).textDecorationLine)).toBe('none')
+      }
+      await page.mouse.move(0, 0)
+      await footer.screenshot({ path: info.outputPath(`footer-${width}-${colorScheme}.png`), scale: 'css' })
+    }
+  }
+})
+
+test('hero cover and title open the current video while indicators only change slides', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/content/articles/*', route => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!
+    return fulfill(route, { id, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null,
+      title: titles[ids.indexOf(id)], summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
+      publishedAt: '2026-11-09T00:00:00Z', updatedAt: '2026-11-09T00:00:00Z',
+      author: { id: '42', displayName: 'Test author', avatarUrl: null }, stats: { views: 20, likes: 2, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes: [] } })
+  })
+  await page.route('**/api/users/42', route => fulfill(route, { id: '42', nickname: 'Test author', role: 'USER', level: 1 }))
+  await page.route('**/api/interaction/articles/*/status', route => fulfill(route, { liked: false }))
+  await page.route('**/api/collections/articles/*/status', route => fulfill(route, { collected: false }))
+  await page.route('**/api/interaction/articles/*/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
+  await page.route('**/api/recommendations/related/*?**', route => fulfill(route, []))
+  await enterVideo(page)
+  const hero = page.getByTestId('video-hero-carousel')
+  const link = page.getByTestId('video-hero-link')
+  await expect(link).toHaveAttribute('href', `/video/${ids[0]}`)
+  await page.getByTestId('video-hero-indicator-1').click()
+  await expect(page).toHaveURL(/\/video$/)
+  await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
+  await expect(link.getByRole('button')).toHaveCount(0)
+  await hero.screenshot({ path: info.outputPath('video-hero-link.png'), scale: 'css' })
+  await page.getByTestId('video-hero-title').click()
+  await expect(page).toHaveURL(new RegExp(`/video/${ids[1]}$`))
+  await expect(page.getByTestId('video-detail-title')).toHaveText(titles[1]!)
+  await page.goBack()
+  await expect(link).toBeVisible()
+  await page.getByTestId('video-hero-indicator-0').click()
+  await link.click({ position: { x: 24, y: 24 } })
+  await expect(page).toHaveURL(new RegExp(`/video/${ids[0]}$`))
+  await page.goBack()
+  await expect(link).toBeVisible()
+  await page.getByTestId('video-hero-indicator-1').focus()
+  await page.keyboard.press('Space')
+  await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`/video/${ids[1]}$`))
+})

@@ -1,11 +1,9 @@
 /**
- * 表情短代码协议：[g=分类/文件名]，与老系统（WordPress+Zibll）完全兼容，
- * 迁移过来的旧评论无需任何转换即可渲染。
- * 老数据还存在不带 g= 的裸格式 [分类/文件名]（论坛回复里有 200+ 条），
- * 解析时两种都认；新内容统一产出带 g= 的规范格式（smileyCode）。
+ * 站内表情短代码协议：[g=分类/文件名]。新内容与迁移入库统一使用规范格式。
+ * 阅读路径保留对既有裸格式 [分类/文件名] 的识别，供尚未整理的其他文本使用。
  *
  * 存储层（评论 content_text / 论坛回复 HTML 文本节点 / 私信 content）一律保存
- * 原样短代码，渲染时由 SmileyText 拆分并以 <img> 展示。只有命中清单
+ * 规范短代码，纯文本与富文本展示共用拆分器并以 <img> 展示。只有命中清单
  * （smilies-manifest，即 public/smilies 下真实存在的文件）的代码才渲染成图片，
  * 其余保持原文——这同时是防止路径注入的白名单。
  */
@@ -72,6 +70,19 @@ export function smileyCode(category: string, file: string): string {
 
 export function smileyUrl(category: string, file: string): string {
   return `/smilies/${encodeURIComponent(category)}/${encodeURIComponent(file)}`
+}
+
+/** 仅识别站内清单中的表情地址，供富文本图片白名单使用。 */
+export function smileyFromUrl(url: string): { category: string, file: string } | null {
+  const match = /^\/smilies\/([^/?#]+)\/([^/?#]+)$/.exec(url)
+  if (!match) return null
+  try {
+    const category = decodeURIComponent(match[1]!)
+    const file = decodeURIComponent(match[2]!)
+    return isKnownSmiley(category, file) ? { category, file } : null
+  } catch {
+    return null
+  }
 }
 
 /**

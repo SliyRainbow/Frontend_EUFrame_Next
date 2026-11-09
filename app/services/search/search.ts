@@ -142,6 +142,7 @@ export interface SearchServiceOptions {
 
 export interface SearchResultRequest {
   keyword: string
+  tag?: string
   type: SearchResultType
   page?: number
   size?: number
@@ -176,12 +177,14 @@ export async function fetchSearchResult<T extends SearchItem = SearchItem>(
 ): Promise<SearchPage<T>> {
   const trimmed = request.keyword.trim()
   const size = request.size ?? 20
-  if (!trimmed) return emptyPage<T>(size)
+  const tag = request.tag?.trim()
+  if (!trimmed && !tag) return emptyPage<T>(size)
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = request.page ?? 1
   const data = await unwrap(
     () => fetcher<SearchPage<SearchApiItem> | null>('/api/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: {
       keyword: trimmed,
+      ...(tag ? { tag } : {}),
       type: request.type,
       page,
       size

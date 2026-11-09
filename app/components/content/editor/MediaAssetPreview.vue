@@ -8,11 +8,13 @@ const props = withDefaults(defineProps<{
   asset: MediaAssetSummary
   defer?: boolean
   compact?: boolean
+  layout?: 'card' | 'row' | 'preview'
   /** Selection cards cannot contain a second interactive control inside their button. */
   interactive?: boolean
 }>(), {
   defer: false,
   compact: false,
+  layout: 'card',
   interactive: true
 })
 
@@ -33,7 +35,7 @@ const previewType = computed<'image' | 'video' | 'audio' | null>(() => {
 })
 
 /** 压缩包、文档、字幕这类文件没有画面可看，用一行紧凑的文件信息，不占 16:9 的预览框 */
-const fileOnly = computed(() => !['IMAGE', 'VIDEO', 'AUDIO'].includes(props.asset.kind))
+const fileOnly = computed(() => props.layout === 'row' || !['IMAGE', 'VIDEO', 'AUDIO'].includes(props.asset.kind))
 const kindIcon = computed(() => ({
   IMAGE: 'i-lucide-image',
   VIDEO: 'i-lucide-film',
@@ -42,7 +44,7 @@ const kindIcon = computed(() => ({
 } as Partial<Record<MediaAssetSummary['kind'], string>>)[props.asset.kind] ?? 'i-lucide-file-text')
 const kindLabel = computed(() => t(`creator.mediaAsset.kind.${props.asset.kind}`))
 const detailText = computed(() => {
-  const details = [formatBytes(props.asset.byteSize)]
+  const details = props.asset.byteSize > 0 ? [formatBytes(props.asset.byteSize)] : []
   if (props.asset.width != null && props.asset.height != null) {
     details.push(`${props.asset.width} x ${props.asset.height}`)
   }
@@ -74,6 +76,8 @@ function formatDuration(milliseconds: number): string {
 }
 
 function requestPreview(): void {
+  // File rows never initialize video/audio players or request their signed URLs.
+  if (props.layout === 'row' && props.asset.kind !== 'IMAGE') return
   if (!mounted.value || !active.value || !previewType.value || access.url.value || access.pending.value) return
   void access.resolve(props.asset.id).catch(() => undefined)
 }
@@ -110,36 +114,37 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div v-if="fileOnly" ref="root" data-testid="media-asset-preview" class="flex min-w-0 items-center gap-3 px-3 py-3">
-    <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
-      <UIcon :name="kindIcon" class="size-6" />
+    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+      <img v-if="previewType === 'image' && access.url.value && !mediaFailed" :src="access.url.value" alt="" class="size-full object-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="previewError">
+      <UIcon v-else :name="kindIcon" class="size-5" />
     </span>
     <div class="min-w-0">
       <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
         {{ asset.originalFilename }}
       </p>
       <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        {{ kindLabel }} · {{ detailText }}
+        {{ kindLabel }}<template v-if="detailText"> · {{ detailText }}</template>
       </p>
     </div>
   </div>
   <div v-else ref="root" data-testid="media-asset-preview" class="min-w-0">
     <div
-      class="relative grid w-full place-items-center overflow-hidden bg-[var(--md-sys-color-surface-container-high)]"
-      :class="compact ? 'aspect-video min-h-24' : 'aspect-video min-h-32 max-h-72'"
+      class="media-preview-surface relative grid w-full place-items-center overflow-hidden bg-[var(--md-sys-color-surface-container-high)]"
+      :class="{ 'media-preview-surface--audio': asset.kind === 'AUDIO', 'media-preview-surface--compact': compact, 'media-preview-surface--dialog': layout === 'preview' }"
       :inert="!interactive"
     >
       <img
         v-if="previewType === 'image' && access.url.value && !mediaFailed"
         :src="access.url.value"
         :alt="asset.originalFilename"
-        class="size-full object-contain"
+        class="absolute inset-0 block size-full min-h-0 min-w-0 object-contain"
         referrerpolicy="no-referrer"
         @error="previewError"
       >
       <video
         v-else-if="previewType === 'video' && access.url.value && !mediaFailed"
         :src="access.url.value"
-        class="size-full object-contain"
+        class="absolute inset-0 block size-full min-h-0 min-w-0 object-contain"
         :controls="interactive"
         preload="metadata"
         @error="previewError"
@@ -162,16 +167,33 @@ onBeforeUnmount(() => observer?.disconnect())
       </div>
     </div>
 
-    <div class="min-w-0 px-3 py-2.5">
+    <div class="flex min-w-0 items-start gap-3 px-3 py-2.5">
+      <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
         {{ asset.originalFilename }}
       </p>
       <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ kindLabel }} · {{ asset.mimeType }}
       </p>
-      <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      <p v-if="detailText" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ detailText }}
       </p>
+      </div>
+      <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.media-preview-surface {
+  aspect-ratio: 16 / 9;
+  min-height: 8rem;
+  max-height: 18rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.media-preview-surface--compact { min-height: 6rem; max-height: none; }
+/* Reserve room for the dialog title, file metadata and close action even in landscape. */
+.media-preview-surface--dialog { min-height: 0; max-height: min(65dvh, calc(90dvh - 10rem)); }
+.media-preview-surface--audio { aspect-ratio: auto; min-height: 5rem; max-height: none; padding-block: 0.75rem; }
+</style>

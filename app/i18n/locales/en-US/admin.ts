@@ -66,7 +66,7 @@ export default {
     },
     contentPassPlans: {
       title: 'Content pass plans',
-      description: 'Which content passes the user center sells, for how long and at what price. Price and duration changes do not affect passes already sold; sold plans can only be unlisted.',
+      description: 'Manage the 30-day and 15-day premium pass plans and their points prices. Both plans provide the same access; sold records keep their original facts.',
       create: 'New plan',
       createTitle: 'New plan',
       editTitle: 'Edit plan',
@@ -95,7 +95,7 @@ export default {
       },
       form: {
         rating: 'Rating',
-        adultHint: 'Mature and adults-only plans are sold only to users who confirm they are 18 or older; users whose profile birthday says otherwise see no buy button.'
+        adultHint: 'Premium access is available only to users aged 18 or over.'
       }
     },
     decorations: {
@@ -1568,12 +1568,18 @@ export default {
         'mall-policy': { title: 'Mall policy', desc: 'Currency, points exchange and transaction rules' },
         'mall-payment': { title: 'Mall payment', desc: 'Epay cash channel gateway and merchant credentials' },
         'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
+        'site-quotes': { title: 'Footer quotes', desc: 'Manage local quotes and optional sources; an empty library stays hidden' },
         'feature-modules': { title: 'Feature modules', desc: 'Control public content module entry points' },
         storage: { title: 'Storage', desc: 'Uploads, CDN and object storage configuration' },
         mail: { title: 'Mail', desc: 'SMTP service for verification and notifications' },
         'third-party-login': { title: 'Third-party login', desc: 'Configure QQ OAuth login and account binding' },
         announcement: { title: 'Announcement', desc: 'Configure the site-wide user announcement' },
         maintenance: { title: 'Maintenance', desc: 'Configure maintenance mode and notice' }
+      },
+      quotes: {
+        add: 'Add quote', count: '{count} / {max} quotes', text: 'Quote {number}', source: 'Source (optional)',
+        remove: 'Remove quote {number}', empty: 'Your library is empty. Add a thought to share.',
+        invalid: 'Use unique, non-empty quotes: at most 200 characters per quote, 80 per source, and 200 quotes.'
       },
       sensitivePlaceholder: 'Hidden for security; leave blank to keep unchanged',
       mailTest: {
@@ -1631,6 +1637,7 @@ export default {
         announcement: { title: 'Announcement & maintenance', desc: 'Site-wide announcement and maintenance mode' }
       },
       fields: {
+        site_quotes: { enabled: 'Enable footer quotes', entries: 'Quote library' },
         site_basic: {
           siteName: 'Site name',
           siteUrl: 'Site URL',

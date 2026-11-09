@@ -45,7 +45,7 @@ const { t, locale } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 function categoryLabel(term: { termNameZh: string; termNameEn: string }): string {
   return locale.value.startsWith('zh') ? term.termNameZh : (term.termNameEn || term.termNameZh)
 }
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
@@ -65,7 +65,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
     fetcher: options.fetcher
   }))
 }
-const asyncDataKey = computed(() => `music-detail:${id.value}`)
+const asyncDataKey = computed(() => `music-detail:${id.value}:${sessionKey.value}`)
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
   asyncDataKey,
   async (_nuxtApp, context) => {
@@ -86,6 +86,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
 const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useMusicDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
+  viewerKey: sessionKey,
   fetcher: fetchPageBase,
   commentsFetcher: async (articleId, options = {}) => {
     const page = await fetchArticleComments(articleId, {
@@ -208,7 +209,10 @@ const {
   count: commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => bumpActionCount('comment', delta),
-  onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
+  onSubmitSuccess: () => {
+    feedback.success(t('feedback.actions.commentPosted'))
+    void refreshInitialDetail()
+  },
   onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
 })
@@ -252,10 +256,17 @@ const contentDownload = useContentDownload()
           :type="detail.type"
           :loading="!hasTitle"
           :title="detail.title"
+          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="titleLikeCount"
-        />
+        >
+          <template #meta>
+            <span v-if="detail.artist" class="inline-flex min-w-0 items-center gap-1"><UIcon name="i-lucide-mic" class="size-4 shrink-0" /><span class="max-w-64 truncate" :title="detail.artist">{{ detail.artist }}</span></span>
+            <span v-if="detail.audioSources.length" data-testid="music-detail-track-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-music" class="size-4" />{{ t('contentMeta.tracks', { count: detail.audioSources.length }) }}</span>
+            <span v-if="detail.totalDuration" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-4" />{{ t('contentMeta.duration', { duration: detail.totalDuration }) }}</span>
+          </template>
+        </ContentDetailHeader>
         <MusicPlayer
           :title="detail.title"
           :artist="detail.artist"

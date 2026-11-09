@@ -7,6 +7,7 @@ export interface DownloadGrant {
 }
 
 export interface FetchDownloadUrlOptions {
+  articleId?: string
   apiBase?: string
   fetcher?: Fetcher
   signal?: AbortSignal
@@ -31,7 +32,7 @@ export async function fetchDownloadUrl(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => (fetcher<DownloadGrant>(
-      `/api/content/media-assets/${encodeURIComponent(assetId)}/download-url`,
+      `/api/content/media-assets/${encodeURIComponent(assetId)}/download-url${options.articleId ? `?articleId=${encodeURIComponent(options.articleId)}` : ''}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ) as Promise<unknown>).then((raw): ApiResult<DownloadGrant> =>
       isApiResult<DownloadGrant>(raw) ? raw : { code: 200, data: raw as DownloadGrant }

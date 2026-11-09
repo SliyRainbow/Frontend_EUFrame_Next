@@ -65,7 +65,7 @@ const { t, locale } = useI18n()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
-const { sessionKey } = useAuthSession()
+const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
 const identity = computed(() => JSON.stringify([sessionKey.value, props.afterSaleId]))
 const reads = useRequestScope(identity)
 const writes = useRequestScope(identity)
@@ -102,11 +102,8 @@ watch(identity, () => {
   loading.value = busy.value = false
   step.value = 'view'
   note.value = ''
-}, { flush: 'sync' })
-watch(() => props.afterSaleId, (id) => {
-  if (id) void load(id)
-}, { immediate: true })
-watch(sessionKey, close, { flush: 'sync' })
+  if (props.afterSaleId && isAuthenticated.value && isAdministrator.value) void load(props.afterSaleId)
+}, { flush: 'sync', immediate: true })
 
 function handleError(error: unknown) {
   // 弹层里就地提示，置 silent 阻止全局 http-errors 插件再弹一次

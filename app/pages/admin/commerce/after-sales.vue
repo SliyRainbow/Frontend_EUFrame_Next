@@ -63,15 +63,17 @@ const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
 /** 正在看的售后；null 即弹层关闭。 */
-const viewingId = ref<string | null>(idFromQuery())
-const { sessionKey } = useAuthSession()
+const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
+const requestedId = computed(idFromQuery)
+const viewingId = computed(() => isAuthenticated.value && isAdministrator.value ? requestedId.value : null)
 const reads = useRequestScope(computed(() => JSON.stringify([sessionKey.value, filter.value])))
+let mounted = false
 watch(sessionKey, () => {
   rows.value = []
-  viewingId.value = null
   totalPages.value = totalElements.value = 0
   pending.value = false
   page.value = 1
+  if (mounted && isAuthenticated.value && isAdministrator.value) void load(1)
 }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
@@ -104,6 +106,7 @@ function fetchPage(pageNumber: number, signal: AbortSignal) {
 }
 
 async function load(nextPage = page.value) {
+  if (!isAuthenticated.value || !isAdministrator.value) return
   const request = reads.begin(true)
   pending.value = true
   try {
@@ -129,12 +132,12 @@ async function load(nextPage = page.value) {
 }
 
 /** 筛选与打开的售后同步到地址栏：刷新、转发链接都还在。 */
-function syncQuery() {
+function syncQuery(id: string | null = requestedId.value) {
   void router.replace({
     query: {
       ...route.query,
       status: filter.value === DEFAULT_FILTER ? undefined : filter.value,
-      id: viewingId.value ?? undefined
+      id: id ?? undefined
     }
   })
 }
@@ -148,13 +151,11 @@ function switchFilter(next: string) {
 }
 
 function openDetail(row: AfterSale) {
-  viewingId.value = row.id
-  syncQuery()
+  syncQuery(row.id)
 }
 
 function closeDetail() {
-  viewingId.value = null
-  syncQuery()
+  syncQuery(null)
 }
 
 function money(amount: string | null): string {
@@ -169,7 +170,7 @@ function time(iso: string | null): string {
   return formatOrderTime(iso, locale.value)
 }
 
-onMounted(() => { void load(1) })
+onMounted(() => { mounted = true; void load(1) })
 </script>
 
 <template>

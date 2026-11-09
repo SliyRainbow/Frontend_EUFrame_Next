@@ -1,3 +1,4 @@
+import type { DownloadPolicy } from './content-download-settings'
 import {
   pushId,
   pushLength,
@@ -26,6 +27,7 @@ export interface GameDownloadLinkDraft {
   linkId?: string
   label: string
   url: string
+  downloadPolicy?: DownloadPolicy
   extractionCode: string
   platform: GamePlatform
 }
@@ -60,7 +62,7 @@ export interface GameWritePayload {
     notes: string
     position: number
     packages: Array<{ packageId?: string, assetId: string, label: string, platform: GamePlatform, architecture: GameArchitecture, position: number }>
-    links: Array<{ linkId?: string, label: string, url: string, extractionCode: string, platform: GamePlatform, position: number }>
+    links: Array<{ linkId?: string, label: string, url: string, extractionCode: string, downloadPolicy?: DownloadPolicy, platform: GamePlatform, position: number }>
   }>
 }
 
@@ -190,6 +192,7 @@ export function serializeGameContent(game: GameContent): GameWritePayload {
           label: link.label.trim(),
           url: link.url.trim(),
           extractionCode: link.extractionCode.trim(),
+          downloadPolicy: link.downloadPolicy ?? 'ALLOW',
           platform: link.platform,
           position: index
         }))

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
+import ArticleDownloadSettings from './ArticleDownloadSettings.vue'
 import CommonFieldsForm from './CommonFieldsForm.vue'
 import EditorStatusBar from './EditorStatusBar.vue'
 import GalleryImageEditor from './GalleryImageEditor.vue'
@@ -146,7 +147,7 @@ async function discardRevision() {
     </div>
 
     <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
-      <fieldset class="space-y-8" :disabled="busy" :inert="busy">
+      <fieldset class="min-w-0 space-y-8" :disabled="busy" :inert="busy">
         <CommonFieldsForm
           v-model:title="draft.title"
           v-model:summary="draft.summary"
@@ -162,6 +163,8 @@ async function discardRevision() {
         />
 
         <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
+
+        <ArticleDownloadSettings :draft="draft" @update:settings="draft.downloads = $event" />
 
         <VideoEpisodeEditor v-if="draft.type === 'VIDEO'" v-model:episodes="draft.video.episodes" />
         <MusicTrackEditor

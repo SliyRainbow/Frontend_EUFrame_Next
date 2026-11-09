@@ -147,7 +147,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
 
     <div v-else class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
       <nav :aria-label="t('creator.literature.chapters.toc')" class="lg:sticky lg:top-20">
-        <ol data-testid="literature-chapter-list" class="max-h-[26rem] divide-y divide-[var(--md-sys-color-outline-variant)] overflow-y-auto rounded-lg bg-[var(--md-sys-color-surface-container-low)] lg:max-h-[calc(100dvh-12rem)]">
+        <ol data-testid="literature-chapter-list" class="max-h-48 divide-y divide-[var(--md-sys-color-outline-variant)] overflow-y-auto rounded-lg bg-[var(--md-sys-color-surface-container-low)] sm:max-h-64 lg:max-h-[calc(100dvh-12rem)]">
           <li v-for="(chapter, index) in chapters" :key="chapter.key" :data-testid="`literature-chapter-${index}`" class="flex items-center gap-1 pr-1">
             <button
               type="button"
@@ -210,6 +210,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
           <ClientOnly v-else>
             <ContentRichTextEditor
               :key="selected.key"
+              hidden-content
               :model-value="selected.bodyHtml"
               :error="issueFor(selectedIndex, 'bodyHtml') ? t(`creator.validation.${issueFor(selectedIndex, 'bodyHtml')?.code}`) : false"
               :max-length="LITERATURE_CHAPTER_MAX_BODY"

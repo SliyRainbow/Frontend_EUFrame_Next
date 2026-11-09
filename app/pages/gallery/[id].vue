@@ -42,7 +42,7 @@ import ContentDownloadDialog from '../../components/content/detail/ContentDownlo
 const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
@@ -64,7 +64,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-  computed(() => `gallery-detail:${id.value}`),
+  computed(() => `gallery-detail:${id.value}:${sessionKey.value}`),
   async (_nuxtApp, context) => {
     try {
       return await fetchPageBase(id.value, { apiBase: apiBase.value, fetcher: requestFetch, signal: context.signal })
@@ -88,6 +88,7 @@ const commentsFetcher = async (articleId: string, options: FetchArticleDetailOpt
 const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useGalleryDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
+  viewerKey: sessionKey,
   fetcher: fetchPageBase,
   commentsFetcher,
   autoLoadOnIdChange: false
@@ -144,7 +145,10 @@ const {
   count: () => detail.value.commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
-  onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
+  onSubmitSuccess: () => {
+    feedback.success(t('feedback.actions.commentPosted'))
+    void refreshInitialDetail()
+  },
   onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
 })
@@ -189,11 +193,16 @@ const contentDownload = useContentDownload()
           test-id-prefix="gallery-detail"
           :type="detail.type"
           :title="detail.title"
+          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="actionCount('like') ?? detail.likes"
           :summary="detail.summary"
-        />
+        >
+          <template #meta>
+            <span v-if="detail.images.length" data-testid="gallery-detail-image-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-images" class="size-4" />{{ t('contentMeta.images', { count: detail.images.length }) }}</span>
+          </template>
+        </ContentDetailHeader>
 
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 

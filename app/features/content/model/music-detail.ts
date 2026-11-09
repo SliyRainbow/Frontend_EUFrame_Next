@@ -1,3 +1,4 @@
+import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { MusicLyricsSource } from '../../../types/music'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
@@ -30,9 +31,11 @@ export interface MusicDetailDTO {
   collected: boolean
   description: string
   tags: string[]
+  facts?: ContentFact[]
   taxonomy?: ArticleTaxonomyTerm[]
   coverUrl: string
   audioSources: MusicMediaSource[]
+  totalDuration?: string
   author: ArticleAuthorView
   actions: ArticleActionView[]
   comments: ArticleCommentView[]

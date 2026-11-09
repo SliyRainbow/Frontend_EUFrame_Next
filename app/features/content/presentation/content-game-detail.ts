@@ -1,36 +1,9 @@
+import { contentFacts } from './content-facts'
 import type { ContentArticleDetail } from '../model/content-article'
 import type { GameDetailDTO, GamePackageView, GameReleaseView } from '../model/game-detail'
 import { inferGameArchitecture, inferGamePlatform, readablePackageName } from '../model/game'
 import { buildContentActions, formatContentCount, formatContentDate, mapContentAuthor } from './content-detail-presentation'
 import { buildDownloadManifest } from './content-download-manifest'
-import { stripLegacyHiddenContentMarkers } from './legacy-shortcodes'
-
-const LEGACY_DOWNLOAD_HEADING = /^(?:下载|游戏下载|资源下载|download)$/i
-const HEADING_PATTERN = /<h([1-3])\b[^>]*>[\s\S]*?<\/h\1>/gi
-
-/**
- * Older imports embedded a second download table and WordPress shortcodes in bodyHtml.
- * Canonical packages now own downloads, so keep the actual introduction/screenshots while
- * removing only the obsolete download section and shortcode markers.
- */
-export function normalizeLegacyGameBody(html: string, hasPackages: boolean): string {
-  let normalized = stripLegacyHiddenContentMarkers(html)
-  if (!hasPackages) return normalized
-
-  const headings = [...normalized.matchAll(HEADING_PATTERN)]
-  const ranges = headings.flatMap((heading, index) => {
-    const label = heading[0]
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;|&#160;/gi, ' ')
-      .replace(/\s+/g, '')
-    if (!LEGACY_DOWNLOAD_HEADING.test(label) || heading.index == null) return []
-    return [{ start: heading.index, end: headings[index + 1]?.index ?? normalized.length }]
-  })
-
-  for (const range of ranges.reverse()) normalized = normalized.slice(0, range.start) + normalized.slice(range.end)
-  return normalized.replace(/<p\b[^>]*>\s*<\/p>/gi, '').trim()
-}
-
 
 type GameReleaseContent = Extract<ContentArticleDetail['content'], { kind: 'GAME' }>['releases'][number]
 
@@ -69,10 +42,10 @@ export function mapContentArticleToGameDetail(article: ContentArticleDetail): Ga
   const releases = article.content.releases.map(mapRelease).filter(release => release.packages.length || release.links.length)
   const downloadGroups = buildDownloadManifest(article)
   return {
-    id: article.id, type: 'GAME', title: article.title, summary: article.summary, bodyHtml: normalizeLegacyGameBody(article.bodyHtml, releases.length > 0),
+    id: article.id, type: 'GAME', title: article.title, summary: article.summary, bodyHtml: article.bodyHtml,
     publishedAt: formatContentDate(article.publishedAt),
     views: formatContentCount(article.stats.views), likes: formatContentCount(article.stats.likes),
-    commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags],
+    commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags], facts: contentFacts(article),
     coverUrl: article.cover?.url ?? '', coverWidth: article.cover?.width ?? null, coverHeight: article.cover?.height ?? null,
     developer: article.content.developer, engine: article.content.engine,
     releaseDate: formatContentDate(article.content.releaseDate), releases, author: mapContentAuthor(article),

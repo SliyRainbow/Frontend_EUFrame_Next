@@ -130,7 +130,7 @@ describe('ContentEditorShell', () => {
         game: expect.objectContaining({
           releases: [expect.objectContaining({
             position: 0, packages: [],
-            links: [{ label: '备用', url: 'https://pan.baidu.com/s/1abc', extractionCode: '', platform: 'OTHER', position: 0 }]
+            links: [{ label: '备用', url: 'https://pan.baidu.com/s/1abc', downloadPolicy: 'ALLOW', extractionCode: '', platform: 'OTHER', position: 0 }]
           })]
         })
       }), 'game-key', expect.any(Object))

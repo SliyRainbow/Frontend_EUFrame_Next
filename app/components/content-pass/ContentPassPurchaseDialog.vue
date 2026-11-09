@@ -1,13 +1,5 @@
 <script setup lang="ts">
-/**
- * 买一档内容通行证：开通、续期或升级，用积分或余额付。
- *
- * - 买下会怎样（到哪天、是否比现在那张更早到期）由后端算好，跟着套餐传进来；这里只照着写。
- * - 成人指导及以上要勾选「已满 18 周岁」；升级后反而更早到期的，要勾选「知道并仍要升级」，否则不能提交。
- * - 扣多少由后端按标价定；确认价、手上的通行证在这期间变了，后端一分不扣、回 409，
- *   这里提示一句并让页面重新拿一遍，请买家看过最新的再买。
- * - 每打开一次生成一个幂等键：网络重试、连点都带同一个键，只成交一次。
- */
+/** Premium-pass purchase: server-priced, age-confirmed and idempotent; active access is extended. */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -18,7 +10,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { isStalePassOfferError, purchasePass } from '../../features/content-pass/api/content-pass'
 import type { MyPass, PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/content-pass'
-import { ratingHint, ratingLabel } from '../../features/content-pass/presentation/content-pass'
+import { ratingHint } from '../../features/content-pass/presentation/content-pass'
 import { isInsufficientFundsError } from '../../features/system-shop/api/wallet-errors'
 import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
 import { ApiError } from '../../services/http'
@@ -26,7 +18,7 @@ import { ApiError } from '../../services/http'
 const props = defineProps<{
   /** 要买的那一档；null 即关闭。 */
   offer: PassPlanOffer | null
-  /** 现在手上的通行证：升级会更早到期时，据此写清楚少了哪一段 */
+  /** 当前通行证；兑换后的有效期以服务端报价为准。 */
   current: MyPass | null
 }>()
 
@@ -46,7 +38,6 @@ const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.o
 
 const busy = ref(false)
 const ageAttested = ref(false)
-const acceptShorter = ref(false)
 const receipt = ref<PassPurchaseReceipt | null>(null)
 let idempotencyKey = ''
 
@@ -55,7 +46,6 @@ watch(() => props.offer, (offer) => {
   busy.value = false
   receipt.value = null
   ageAttested.value = false
-  acceptShorter.value = false
   if (!offer) return
   idempotencyKey = crypto.randomUUID()
   payment.reset()
@@ -63,14 +53,13 @@ watch(() => props.offer, (offer) => {
 watch(sessionKey, () => {
   busy.value = false
   receipt.value = null
-  ageAttested.value = acceptShorter.value = false
+  ageAttested.value = false
   emit('close')
 }, { flush: 'sync' })
 
 const title = computed(() => {
   if (receipt.value) return t('contentPass.purchase.successTitle')
   if (props.offer?.change === 'EXTEND') return t('contentPass.purchase.renewTitle')
-  if (props.offer?.change === 'UPGRADE') return t('contentPass.purchase.upgradeTitle')
   return t('contentPass.purchase.title')
 })
 
@@ -78,21 +67,8 @@ const resultLine = computed(() => {
   const offer = props.offer
   if (!offer) return ''
   return t('contentPass.purchase.result', {
-    rating: ratingLabel(offer.rating, t),
+    name: offer.name,
     expiry: expiryLabel(offer.resultingExpiresAt, true, locale.value, t)
-  })
-})
-
-/** 升级后会更早到期：写清楚现在的到哪天、升级后的到哪天。 */
-const shorterLine = computed(() => {
-  const offer = props.offer
-  const current = props.current
-  if (!offer?.shortensCurrent || !current) return ''
-  return t('contentPass.purchase.shorter', {
-    current: ratingLabel(current.rating, t),
-    currentExpiry: expiryLabel(current.expiresAt, true, locale.value, t),
-    rating: ratingLabel(offer.rating, t),
-    newExpiry: expiryLabel(offer.resultingExpiresAt, true, locale.value, t)
   })
 })
 
@@ -100,7 +76,7 @@ const canBuy = computed(() => {
   const offer = props.offer
   if (!offer || offer.change === null || busy.value || !payment.selected.value?.affordable) return false
   if (offer.ageAttestationRequired && !ageAttested.value) return false
-  return !offer.shortensCurrent || acceptShorter.value
+  return true
 })
 
 function checkedOf(event: Event): boolean {
@@ -120,7 +96,7 @@ async function buy() {
       planId: offer.id,
       paymentMethod: method,
       confirmedPrice: price,
-      acceptShorterPass: acceptShorter.value,
+      acceptShorterPass: false,
       ageAttested: ageAttested.value,
       idempotencyKey
     }, { apiBase, signal: request.signal })
@@ -164,7 +140,7 @@ async function buy() {
       <div class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
         <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ offer.name }}</p>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          {{ ratingLabel(offer.rating, t) }} · {{ durationLabel(offer.durationDays, t) }} · {{ ratingHint(offer.rating, t) }}
+          {{ durationLabel(offer.durationDays, t) }} · {{ ratingHint(offer.rating, t) }}
         </p>
       </div>
 
@@ -174,22 +150,6 @@ async function buy() {
 
       <template v-else>
         <p data-testid="content-pass-purchase-result" class="text-sm text-[var(--md-sys-color-on-surface)]">{{ resultLine }}</p>
-
-        <div
-          v-if="offer.shortensCurrent"
-          data-testid="content-pass-purchase-shorter"
-          class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 text-sm text-[var(--md-custom-color-on-warning-container)]"
-        >
-          <p class="leading-relaxed">{{ shorterLine }}</p>
-          <label class="flex items-center gap-2">
-            <md-checkbox
-              data-testid="content-pass-accept-shorter"
-              :checked="acceptShorter || undefined"
-              @change="acceptShorter = checkedOf($event)"
-            />
-            {{ t('contentPass.purchase.acceptShorter') }}
-          </label>
-        </div>
 
         <div v-if="offer.ageAttestationRequired" data-testid="content-pass-purchase-age" class="space-y-1 text-sm">
           <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.purchase.ageHint') }}</p>

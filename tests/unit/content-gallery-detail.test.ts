@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapContentArticleToGalleryDetail, normalizeLegacyGalleryBody } from '../../app/features/content/presentation/content-gallery-detail'
+import { mapContentArticleToGalleryDetail } from '../../app/features/content/presentation/content-gallery-detail'
 import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
 
 function article(): ContentArticleDetail {
@@ -41,15 +41,8 @@ describe('gallery detail presentation', () => {
     expect(() => mapContentArticleToGalleryDetail({ ...article(), type: 'VIDEO' } as ContentArticleDetail)).toThrow('内容不是图集作品')
   })
 
-  it('removes duplicated imported images only when structured images are available', () => {
-    const html = '<p>Introduction</p><p><img src="/one.jpg" alt="One"></p><p>&nbsp;</p>'
-    expect(normalizeLegacyGalleryBody(html, true)).toBe('<p>Introduction</p>')
-    expect(normalizeLegacyGalleryBody(html, false)).toBe(html)
-  })
-
-  it('always drops legacy hidden-content shortcode markers from the description', () => {
-    const html = '<p>注：请酌情观看</p>[hidecontent type="vip1" desc="隐藏内容：会员可查看"]<p>补充说明</p>[/hidecontent]'
-
-    expect(normalizeLegacyGalleryBody(html, false)).toBe('<p>注：请酌情观看</p><p>补充说明</p>')
+  it('passes canonical body content through without removing inline images', () => {
+    const bodyHtml = '<p>Introduction<img src="/one.jpg" alt="One"></p>'
+    expect(mapContentArticleToGalleryDetail({ ...article(), bodyHtml }).bodyHtml).toBe(bodyHtml)
   })
 })

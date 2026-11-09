@@ -127,10 +127,26 @@ describe('VideoPage', () => {
     const wrapper = mount(VideoPage, { global })
 
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('后端视频 1')
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/1')
 
     await wrapper.get('[data-testid="video-hero-indicator-1"]').trigger('click')
 
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('后端视频 2')
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/2')
+    expect(wrapper.get('[data-testid="video-hero-indicator-1"]').element.closest('a')).toBeNull()
+  })
+
+  it('preserves exact article IDs and pauses rotation while keyboard focus is inside the hero', async () => {
+    vi.useFakeTimers()
+    feeds.latest.items.value[0]!.id = '9007199254740993'
+    const wrapper = mount(VideoPage, { global })
+    const carousel = wrapper.get('[data-testid="video-hero-carousel"]')
+    await carousel.trigger('focusin')
+    await vi.advanceTimersByTimeAsync(5500)
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/9007199254740993')
+    await carousel.trigger('focusout', { relatedTarget: null })
+    await vi.advanceTimersByTimeAsync(5500)
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/2')
   })
 
   it('renders B-station-style grid with at least 8 video cards', () => {

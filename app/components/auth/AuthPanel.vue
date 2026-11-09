@@ -8,6 +8,7 @@ import SocialBrandIcon from './SocialBrandIcon.vue'
 import { safeInternalRoute } from '../../composables/ui/useSafeUrl'
 import type { AuthPageMode } from '../../composables/auth/useAuthNavigation'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { documentationRoutes } from '../../config/documentation'
 
 /** Shared forms for the authentication dialog and server-rendered auth pages. */
 const props = withDefaults(defineProps<{ mode: AuthPageMode; redirect?: string; standalone?: boolean }>(), {
@@ -135,9 +136,9 @@ function startQqLogin() {
 
     <p data-testid="auth-panel-terms" class="auth-panel__terms">
       {{ t('auth.terms.prefix') }}
-      <span class="font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('auth.terms.userAgreement') }}</span>
+      <NuxtLink :to="documentationRoutes.terms" class="auth-panel__policy-link">{{ t('auth.terms.userAgreement') }}</NuxtLink>
       {{ t('auth.terms.connector') }}
-      <span class="font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('auth.terms.privacyPolicy') }}</span>
+      <NuxtLink :to="documentationRoutes.privacy" class="auth-panel__policy-link">{{ t('auth.terms.privacyPolicy') }}</NuxtLink>
     </p>
 
     <nav class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -191,6 +192,17 @@ function startQqLogin() {
   font-size: 0.6875rem;
   line-height: 1.25rem;
   color: var(--md-sys-color-outline);
+}
+.auth-panel__policy-link {
+  border-radius: 0.25rem;
+  color: var(--md-sys-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-panel__policy-link:hover { text-decoration: underline; }
+.auth-panel__policy-link:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 /* Animate measured mode changes; use natural height between transitions. */
 .auth-mode-slot {

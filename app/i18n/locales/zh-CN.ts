@@ -30,6 +30,7 @@ import decoration from './zh-CN/decoration'
 import systemShop from './zh-CN/system-shop'
 import contentPass from './zh-CN/content-pass'
 import theme from './zh-CN/theme'
+import documentation from './zh-CN/documentation'
 
 export default {
   ...core,
@@ -46,5 +47,6 @@ export default {
   ...decoration,
   ...systemShop,
   ...contentPass,
-  ...theme
+  ...theme,
+  ...documentation
 }

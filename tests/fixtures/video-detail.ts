@@ -28,11 +28,11 @@ export function createVideoDetailFixture(id: string): VideoDetailDTO {
       { id: 'ep-5', title: '其他细节和补充', duration: '12:45', active: false }
     ],
     recommendations: [
-      { id: 'rec-1', type: 'VIDEO', title: '【自制同人】凝彩全主剧阵：织色火焰', subtitle: '用户1', views: '135', duration: '03:30', coverUrl: '/test-fixtures/video-detail/recommendation-1.svg' },
-      { id: 'rec-2', type: 'VIDEO', title: '当小马遇上口袋妖怪', subtitle: '用户16', views: '163', duration: '04:12', coverUrl: '/test-fixtures/video-detail/recommendation-2.svg' },
-      { id: 'rec-3', type: 'VIDEO', title: '让瑞瑞开始吧', subtitle: '用户', views: '230', duration: '02:48', coverUrl: '/test-fixtures/video-detail/recommendation-3.svg' },
-      { id: 'rec-4', type: 'VIDEO', title: 'Fluttershy 的秘密森林', subtitle: '用户3', views: '275', duration: '05:20', coverUrl: '/test-fixtures/video-detail/recommendation-4.svg' },
-      { id: 'rec-5', type: 'VIDEO', title: '20 Percent Cooler! 经典片段', subtitle: '用户9', views: '308', duration: '01:56', coverUrl: '/test-fixtures/video-detail/recommendation-5.svg' }
+      { id: 'rec-1', type: 'VIDEO', title: '【自制同人】凝彩全主剧阵：织色火焰', author: '用户1', views: '135', duration: '03:30', coverUrl: '/test-fixtures/video-detail/recommendation-1.svg' },
+      { id: 'rec-2', type: 'VIDEO', title: '当小马遇上口袋妖怪', author: '用户16', views: '163', duration: '04:12', coverUrl: '/test-fixtures/video-detail/recommendation-2.svg' },
+      { id: 'rec-3', type: 'VIDEO', title: '让瑞瑞开始吧', author: '用户', views: '230', duration: '02:48', coverUrl: '/test-fixtures/video-detail/recommendation-3.svg' },
+      { id: 'rec-4', type: 'VIDEO', title: 'Fluttershy 的秘密森林', author: '用户3', views: '275', duration: '05:20', coverUrl: '/test-fixtures/video-detail/recommendation-4.svg' },
+      { id: 'rec-5', type: 'VIDEO', title: '20 Percent Cooler! 经典片段', author: '用户9', views: '308', duration: '01:56', coverUrl: '/test-fixtures/video-detail/recommendation-5.svg' }
     ],
     comments: [{ id: 'comment-1', userId: '', author: 'User_JessDoodaa', avatarUrl: '/test-fixtures/video-detail/comment-avatar.svg', content: '弓弓弓弓了 弓弓弓弓', postedAt: '03/19 18:25', likes: 0, isLiked: false, children: [] }],
     danmaku: [{ text: '弓弓弓弓了 弓弓弓弓', time: 5, color: '#FFFFFF', mode: 0 }],

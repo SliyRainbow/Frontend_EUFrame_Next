@@ -1,3 +1,4 @@
+import type { DownloadPolicy, ContentDownloadsView } from '../model/content-download-settings'
 /**
  * 作者写作品：创建、编辑、放弃修订稿、删除，以及编辑器按章加载小说正文。
  *
@@ -48,6 +49,7 @@ interface ApiEditableArticle {
   title: string
   summary: string | null
   bodyHtml: string | null
+  downloads?: ContentDownloadsView | null
   rating: ContentRating
   version: number
   tags: string[] | null
@@ -73,7 +75,6 @@ interface ApiVideoContent {
     id: ApiChildId
     title: string
     position: number
-    preview: boolean
     source: ApiMediaSource
     poster: ApiMediaSource | null
     subtitles: Array<{
@@ -139,7 +140,7 @@ interface ApiGameContent {
     notes: string | null
     position: number
     packages: Array<{ id: ApiChildId, label: string | null, platform: string, architecture: string, position: number, source: ApiMediaSource }>
-    links: Array<{ id: ApiChildId, label: string, platform: string, position: number, url: string | null, extractionCode: string | null }>
+    links: Array<{ id: ApiChildId, label: string, platform: string, position: number, url: string | null, extractionCode: string | null, downloadPolicy?: DownloadPolicy }>
   }>
 }
 
@@ -214,6 +215,8 @@ export function mapEditableArticle(envelope: ApiEditableEnvelope): ContentDraft 
     title: payload.title,
     summary: payload.summary ?? '',
     bodyHtml: payload.bodyHtml ?? '',
+    downloads: payload.downloads ? { resources: payload.downloads.resources.map(({ assetId, policy, filename }) =>
+      ({ assetId: String(assetId), policy, filename })), ebookPolicy: payload.downloads.ebookPolicy } : undefined,
     coverAssetId: payload.cover ? normalizeId(payload.cover.id, 'cover asset id') : '',
     tags: [...(payload.tags ?? [])],
     taxonomyTermIds: (payload.taxonomy ?? []).map(term => normalizeId(term.termId, 'taxonomy term id')),
@@ -230,7 +233,6 @@ export function mapEditableArticle(envelope: ApiEditableEnvelope): ContentDraft 
           title: episode.title,
           videoAssetId: normalizeId(episode.source.id, 'video asset id'),
           posterAssetId: episode.poster ? normalizeId(episode.poster.id, 'poster asset id') : '',
-          preview: episode.preview,
           subtitles: byPosition(episode.subtitles).map(subtitle => ({
             subtitleId: childId(subtitle.id, 'subtitle id'),
             assetId: normalizeId(subtitle.source.id, 'subtitle asset id'),
@@ -366,6 +368,7 @@ function mapEditableGameRelease(release: ApiGameRelease): GameReleaseDraft {
         label: link.label,
         url: link.url ?? '',
         extractionCode: link.extractionCode ?? '',
+        downloadPolicy: link.downloadPolicy ?? 'ALLOW',
         platform: isGamePlatform(link.platform) ? link.platform : 'OTHER'
       }
     })

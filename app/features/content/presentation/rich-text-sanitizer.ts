@@ -3,12 +3,14 @@
  * Parsing and serialization are runtime-independent so hydration sees the same HTML.
  */
 import { parseDocument } from 'htmlparser2'
+import { isHiddenContentRule, isQuoteTone } from '../model/rich-text-blocks'
+import { smileyFromUrl, splitSmileyText } from '../../../utils/smilies'
 
 const ALLOWED_TAGS = new Set([
   'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'strong', 'b', 'em', 'i', 'u', 's', 'strike',
+  'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre',
-  'a', 'img', 'span', 'hr'
+  'a', 'img', 'span', 'hr', 'div', 'sup', 'sub', 'details', 'summary'
 ])
 const DROP_CONTENT_TAGS = new Set(['script', 'iframe', 'object', 'style'])
 const VOID_TAGS = new Set(['br', 'hr', 'img'])
@@ -16,7 +18,7 @@ const SAFE_HREF_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 const SAFE_IMAGE_PROTOCOLS = new Set(['http:', 'https:'])
 /**
  * Same-origin image paths served by our own backend: media assets only — every upload, avatars and reply
- * images included, becomes one. Everything else must be absolute http(s), so a bare `/…` path cannot
+ * images included, becomes one. Bundled smilies require an exact catalog match. Other images must be absolute http(s), so a bare `/…` path cannot
  * smuggle in a route we do not control.
  */
 const INTERNAL_MEDIA_PATH = /^\/api\/content\/media-assets\/[0-9]+\/content$/
@@ -35,22 +37,14 @@ type RichTextElement = RichTextNode & {
   children: RichTextNode[]
 }
 
-/** Convert source newlines consistently before parsing, preserving the established display contract. */
-function normalizeLineBreaks(html: string): string {
-  return html
-    .replace(/\r\n/g, '\n')
-    .replace(/\n{2,}/g, '<br><br>')
-    .replace(/\n/g, '<br>')
-}
-
-function sanitizeHtml(html: string): string {
+function sanitizeHtml(html: string, options: RichTextSanitizerOptions): string {
   const document = parseDocument(html, {
     decodeEntities: true,
     lowerCaseAttributeNames: true,
     lowerCaseTags: true,
     recognizeSelfClosing: true
   })
-  return serializeNodes(document.children, false)
+  return serializeNodes(document.children, false, options)
 }
 
 interface TraversalFrame {
@@ -58,12 +52,13 @@ interface TraversalFrame {
   next: number
   closing: string
   depth: number
+  literal: boolean
 }
 
 /** Visit each node once without recursive calls or rebuilding every ancestor's body. */
-function serializeNodes(nodes: RichTextNode[], plainText: boolean): string {
+function serializeNodes(nodes: RichTextNode[], plainText: boolean, options: RichTextSanitizerOptions = {}): string {
   const output: string[] = []
-  const stack: TraversalFrame[] = [{ nodes, next: 0, closing: '', depth: 0 }]
+  const stack: TraversalFrame[] = [{ nodes, next: 0, closing: '', depth: 0, literal: false }]
   while (stack.length) {
     const frame = stack[stack.length - 1]!
     const node = frame.nodes[frame.next++]
@@ -73,13 +68,21 @@ function serializeNodes(nodes: RichTextNode[], plainText: boolean): string {
       continue
     }
     if (node.type === 'text') {
-      output.push(plainText ? node.data : escapeHtmlText(node.data))
+      output.push(plainText ? node.data : options.renderSmilies && !frame.literal ? serializeSmileyText(node.data) : escapeHtmlText(node.data))
       continue
     }
     if (node.type !== 'tag' && node.type !== 'script') continue
     const element = node as RichTextElement
     const tag = element.name.toLowerCase()
     if (DROP_CONTENT_TAGS.has(tag)) continue
+    if (plainText && ('data-hide' in element.attribs || 'data-hide-locked' in element.attribs || 'data-spoiler' in element.attribs)) continue
+    if ('data-hide-locked' in element.attribs) {
+      const rawRule = element.attribs['data-hide-locked'] ?? ''
+      const rule = isHiddenContentRule(rawRule) ? rawRule : 'restricted'
+      const label = options.hiddenLabels?.[rule] ?? options.hiddenLabels?.restricted ?? 'Restricted content'
+      output.push(`<div data-hide-locked="${escapeHtmlAttribute(rule)}" role="note">${escapeHtmlText(label)}</div>`)
+      continue
+    }
 
     let closing = ''
     if (!plainText && ALLOWED_TAGS.has(tag)) {
@@ -97,9 +100,21 @@ function serializeNodes(nodes: RichTextNode[], plainText: boolean): string {
         closing = `</${wrapper.tag}>`
       }
     }
-    stack.push({ nodes: element.children, next: 0, closing, depth: frame.depth + (closing ? 1 : 0) })
+    if (plainText && ['p', 'br', 'hr', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'details', 'summary'].includes(tag)) {
+      output.push(' ')
+      closing = ' '
+    }
+    stack.push({ nodes: element.children, next: 0, closing, depth: frame.depth + (closing ? 1 : 0),
+      literal: frame.literal || tag === 'pre' || tag === 'code' })
   }
   return output.join('')
+}
+
+/** 表情只在正文文本节点中展开；代码、链接地址与属性不会作为表情输入。 */
+function serializeSmileyText(text: string): string {
+  return splitSmileyText(text).map(segment => segment.type === 'smiley'
+    ? `<img${serializeAttributes({ src: segment.url!, 'data-smiley': segment.category!, alt: segment.text, referrerpolicy: 'no-referrer', loading: 'lazy', decoding: 'async' })}>`
+    : escapeHtmlText(segment.text)).join('')
 }
 
 interface ElementWrapper {
@@ -110,6 +125,12 @@ interface ElementWrapper {
 /** Mentions retain their internal-link contract across repeated sanitization. */
 function elementWrapper(element: RichTextElement): ElementWrapper | null {
   const tag = element.name.toLowerCase()
+  if (tag === 'div') return 'data-details-body' in element.attribs ? { tag, attributes: { 'data-details-body': '' } } : null
+  if (tag === 'span' && 'data-spoiler' in element.attribs) return { tag, attributes: { 'data-spoiler': '', tabindex: '0', role: 'button', 'aria-expanded': 'false' } }
+  if (tag === 'blockquote') {
+    const tone = element.attribs['data-tone'] ?? ''
+    return { tag, attributes: isQuoteTone(tone) ? { 'data-tone': tone } : {} }
+  }
   if (tag === 'a' || tag === 'span') {
     const mentionId = element.attribs['data-mention'] ?? ''
     if (MENTION_ID.test(mentionId)) {
@@ -139,6 +160,8 @@ function serializeImage(element: RichTextElement): string {
   if (!src) return escapeHtmlText(alt)
 
   const attributes: Attributes = { src }
+  const smiley = smileyFromUrl(src)
+  if (smiley) attributes['data-smiley'] = smiley.category
   if (alt) attributes.alt = alt
   if (element.attribs.title) attributes.title = element.attribs.title
 
@@ -180,6 +203,7 @@ function sanitizeHref(raw: string): string {
 function sanitizeImageSrc(raw: string): string {
   const value = normalizeUrl(raw)
   if (!value) return ''
+  if (smileyFromUrl(value)) return value
   if (INTERNAL_MEDIA_PATH.test(value)) return value
   if (value.startsWith('/') || !hasAllowedProtocol(value, SAFE_IMAGE_PROTOCOLS)) return ''
 
@@ -220,18 +244,21 @@ function sanitizeImageDimension(raw: string | undefined): string {
 
 function toPlainText(html: string): string {
   const document = parseDocument(html, { decodeEntities: true })
-  return serializeNodes(document.children, true).trim()
+  return serializeNodes(document.children, true).replace(/\s+/gu, ' ').trim()
 }
 
 export interface RichTextSanitizerOptions {
   /** Return readable text for metadata and previews instead of renderable HTML. */
   asPlainText?: boolean
+  /** Expand catalogued smilies in visible text; code and preformatted text stay literal. */
+  renderSmilies?: boolean
+  hiddenLabels?: Record<string, string>
 }
 
 export function sanitizeRichText(raw: string | null | undefined, options: RichTextSanitizerOptions = {}): string {
   if (!raw) return ''
-  const html = normalizeLineBreaks(String(raw))
-  return options.asPlainText ? toPlainText(html) : sanitizeHtml(html)
+  const html = String(raw)
+  return options.asPlainText ? toPlainText(html) : sanitizeHtml(html, options)
 }
 
 export function richTextToPlainText(raw: string | null | undefined): string {

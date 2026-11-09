@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useWalletHistory } from '../../app/composables/user/useWalletHistory'
 import type { SpringPage } from '../../app/services/http'
-import type { WalletTransactionVO } from '../../app/services/user/wallet'
+import type { WalletTransactionType, WalletTransactionVO } from '../../app/services/user/wallet'
 
 const api = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
 vi.mock('../../app/services/user/wallet', () => api)
@@ -21,8 +21,9 @@ function page(userId: string, id: string): SpringPage<WalletTransactionVO> {
 }
 function setup() {
   let state!: ReturnType<typeof useWalletHistory>
-  const wrapper = mount(defineComponent({ setup() { state = useWalletHistory(); return () => null } }))
-  return { state, wrapper }
+  const tab = ref<WalletTransactionType>('BALANCE')
+  const wrapper = mount(defineComponent({ setup() { state = useWalletHistory(tab); return () => null } }))
+  return { state, wrapper, tab }
 }
 
 describe('wallet history view ownership', () => {
@@ -79,11 +80,11 @@ describe('wallet history view ownership', () => {
 
   it('loads tabs lazily, keeps amounts exact, rejects another owner and cancels on unmount', async () => {
     api.fetchWalletHistory.mockResolvedValueOnce(page('1', 'initial')).mockResolvedValueOnce(page('2', 'wrong-owner'))
-    const { state, wrapper } = setup()
+    const { state, wrapper, tab } = setup()
     await flushPromises()
     expect(api.fetchWalletHistory).toHaveBeenCalledTimes(1)
     expect(state.items.value[0]?.amount).toBe('99999999999999999.99')
-    state.setTab('POINTS')
+    tab.value = 'POINTS'
     await flushPromises()
     expect(state.items.value).toEqual([])
     expect(state.error.value).toBeInstanceOf(Error)

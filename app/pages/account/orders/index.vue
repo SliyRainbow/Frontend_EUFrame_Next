@@ -11,6 +11,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
+import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderCard.vue'
+import { fetchAccountOrders, type AccountOrder } from '../../../features/account/api/account-orders'
 import EmptyState from '../../../components/content/common/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -20,7 +22,7 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserProfile'
 import { ApiError } from '../../../services/http'
-import { cancelOrder, fetchOrders, isOrderAlreadyPaidError, payOrder } from '../../../features/commerce/api/order'
+import { cancelOrder, isOrderAlreadyPaidError, payOrder } from '../../../features/commerce/api/order'
 import { compareAmounts, isZeroAmount, normalizeAmount } from '../../../utils/amount'
 import { canCancel, canPay, isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
 
@@ -38,7 +40,7 @@ const CLOSED_STATUSES: ReadonlySet<OrderStatus> = new Set(['CANCELLED', 'REFUNDE
 const PAGE_SIZE = 20
 
 const status = ref<OrderStatus | null>(null)
-const orders = ref<Order[]>([])
+const orders = ref<AccountOrder[]>([])
 const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
@@ -70,7 +72,7 @@ async function load() {
   pending.value = true
   loadFailed.value = false
   try {
-    const result = await fetchOrders({ page: page.value, size: PAGE_SIZE, status: status.value }, { apiBase, signal: request.signal })
+    const result = await fetchAccountOrders({ page: page.value, size: PAGE_SIZE, status: status.value }, { apiBase, signal: request.signal })
     if (!request.current()) return
     orders.value = result.content
     totalPages.value = result.totalPages
@@ -248,99 +250,101 @@ onMounted(() => {
     <EmptyState v-else-if="loaded && !orders.length" :message="t('pages.orders.empty')" />
 
     <section v-else class="mt-4 space-y-3">
-      <article
-        v-for="order in orders"
-        :key="order.id"
-        :data-testid="`orders-card-${order.id}`"
-        class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4"
-      >
-        <header class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="font-medium text-[var(--md-sys-color-on-surface)]">
-            {{ t('pages.orders.orderNo', { no: order.orderNo }) }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            <MerchantAvatar :src="order.merchantAvatarUrl" :name="order.merchantName" size="xs" />
-            {{ order.merchantName ?? t('pages.orders.merchant', { id: order.merchantId }) }}
-          </span>
-          <span
-            :data-testid="`orders-status-${order.id}`"
-            :class="[
-              'ml-auto inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-              order.status === 'PENDING_PAYMENT'
-                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                : CLOSED_STATUSES.has(order.status)
-                  ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-            ]"
-          >
-            {{ statusLabel(order.status) }}
-          </span>
-        </header>
+      <template v-for="item in orders" :key="item.id">
+        <ContentPassOrderCard v-if="item.kind === 'CONTENT_PASS'" :order="item.pass" />
+        <article
+          v-else
+          :data-testid="`orders-card-${item.order.id}`"
+          class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4"
+        >
+          <header class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="font-medium text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.orders.orderNo', { no: item.order.orderNo }) }}
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              <MerchantAvatar :src="item.order.merchantAvatarUrl" :name="item.order.merchantName" size="xs" />
+              {{ item.order.merchantName ?? t('pages.orders.merchant', { id: item.order.merchantId }) }}
+            </span>
+            <span
+              :data-testid="`orders-status-${item.order.id}`"
+              :class="[
+                'ml-auto inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
+                item.order.status === 'PENDING_PAYMENT'
+                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                  : CLOSED_STATUSES.has(item.order.status)
+                    ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+              ]"
+            >
+              {{ statusLabel(item.order.status) }}
+            </span>
+          </header>
 
-        <p class="mt-2 line-clamp-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {{ linesSummary(order) }}
-        </p>
+          <p class="mt-2 line-clamp-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ linesSummary(item.order) }}
+          </p>
 
-        <footer class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ totalLabel(order) }}</span>
-          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatDateTime(order.createdAt) }}</span>
-          <div class="ml-auto flex flex-wrap gap-1">
-            <md-text-button
-              :data-testid="`orders-detail-${order.id}`"
-              @click="navigateTo(`/account/orders/${order.id}`)"
-            >
-              {{ t('pages.orders.detail') }}
-            </md-text-button>
-            <md-text-button
-              v-if="canCancel(order)"
-              :data-testid="`orders-cancel-${order.id}`"
-              :disabled="busyId !== null || undefined"
-              @click="cancelling = order"
-            >
-              {{ t('pages.orders.cancel') }}
-            </md-text-button>
-            <!-- 纯积分单原地积分付；纯现金单余额优先（主按钮），现金跳易支付为次按钮；混合行说明原因 -->
-            <md-filled-tonal-button
-              v-if="canPay(order) && isPointsPayable(order)"
-              :data-testid="`orders-pay-${order.id}`"
-              :disabled="busyId !== null || undefined"
-              @click="payWithPoints(order)"
-            >
-              {{ t('pages.orders.payWithPoints') }}
-            </md-filled-tonal-button>
-            <template v-else-if="canPay(order) && isCashPayable(order)">
-              <md-filled-tonal-button
-                :data-testid="`orders-pay-balance-${order.id}`"
-                :disabled="busyId !== null || !balanceSufficientFor(order) || undefined"
-                @click="payWithBalance(order)"
-              >
-                {{ t('pages.orders.payWithBalance') }}
-              </md-filled-tonal-button>
+          <footer class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ totalLabel(item.order) }}</span>
+            <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatDateTime(item.order.createdAt) }}</span>
+            <div class="ml-auto flex flex-wrap gap-1">
               <md-text-button
-                :data-testid="`orders-pay-cash-${order.id}`"
-                :disabled="busyId !== null || undefined"
-                @click="payWithCash(order)"
+                :data-testid="`orders-detail-${item.order.id}`"
+                @click="navigateTo(`/account/orders/${item.order.id}`)"
               >
-                {{ t('pages.orders.payWithCash') }}
+                {{ t('pages.orders.detail') }}
               </md-text-button>
+              <md-text-button
+                v-if="canCancel(item.order)"
+                :data-testid="`orders-cancel-${item.order.id}`"
+                :disabled="busyId !== null || undefined"
+                @click="cancelling = item.order"
+              >
+                {{ t('pages.orders.cancel') }}
+              </md-text-button>
+              <!-- 纯积分单原地积分付；纯现金单余额优先（主按钮），现金跳易支付为次按钮；混合行说明原因 -->
+              <md-filled-tonal-button
+                v-if="canPay(item.order) && isPointsPayable(item.order)"
+                :data-testid="`orders-pay-${item.order.id}`"
+                :disabled="busyId !== null || undefined"
+                @click="payWithPoints(item.order)"
+              >
+                {{ t('pages.orders.payWithPoints') }}
+              </md-filled-tonal-button>
+              <template v-else-if="canPay(item.order) && isCashPayable(item.order)">
+                <md-filled-tonal-button
+                  :data-testid="`orders-pay-balance-${item.order.id}`"
+                  :disabled="busyId !== null || !balanceSufficientFor(item.order) || undefined"
+                  @click="payWithBalance(item.order)"
+                >
+                  {{ t('pages.orders.payWithBalance') }}
+                </md-filled-tonal-button>
+                <md-text-button
+                  :data-testid="`orders-pay-cash-${item.order.id}`"
+                  :disabled="busyId !== null || undefined"
+                  @click="payWithCash(item.order)"
+                >
+                  {{ t('pages.orders.payWithCash') }}
+                </md-text-button>
+                <span
+                  v-if="!balanceSufficientFor(item.order)"
+                  :data-testid="`orders-balance-hint-${item.order.id}`"
+                  class="self-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
+                >
+                  {{ t('pages.orders.balanceInsufficient', { amount: balanceAmount ?? '-' }) }}
+                </span>
+              </template>
               <span
-                v-if="!balanceSufficientFor(order)"
-                :data-testid="`orders-balance-hint-${order.id}`"
+                v-else-if="canPay(item.order)"
+                :data-testid="`orders-mixed-${item.order.id}`"
                 class="self-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
               >
-                {{ t('pages.orders.balanceInsufficient', { amount: balanceAmount ?? '-' }) }}
+                {{ t('pages.orders.mixedPayment') }}
               </span>
-            </template>
-            <span
-              v-else-if="canPay(order)"
-              :data-testid="`orders-mixed-${order.id}`"
-              class="self-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
-            >
-              {{ t('pages.orders.mixedPayment') }}
-            </span>
-          </div>
-        </footer>
-      </article>
+            </div>
+          </footer>
+        </article>
+      </template>
     </section>
 
     <PaginationBar

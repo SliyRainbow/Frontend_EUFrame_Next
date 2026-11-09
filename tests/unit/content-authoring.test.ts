@@ -34,11 +34,12 @@ describe('content authoring draft payloads', () => {
           position: 0,
           videoAssetId: '9223372036854775805',
           posterAssetId: '9223372036854775804',
-          preview: true
+
         }]
       }
     })
     expect(typeof payload.video?.episodes[0]?.videoAssetId).toBe('string')
+    expect(payload.video?.episodes[0]).not.toHaveProperty('preview')
     expect(payload.music).toBeUndefined()
   })
 
@@ -240,7 +241,7 @@ describe('content composition identity', () => {
     const draft = mapEditableArticle(editable({
       ...base, type: 'VIDEO',
       content: { kind: 'VIDEO', episodes: [{
-        id: '9007199254740993', title: 'Episode', position: 0, preview: false,
+        id: '9007199254740993', title: 'Episode', position: 0,
         source: { id: '101' }, poster: null,
         subtitles: [{
           id: '9007199254740995', languageTag: 'zh-CN', label: null, format: 'VTT',

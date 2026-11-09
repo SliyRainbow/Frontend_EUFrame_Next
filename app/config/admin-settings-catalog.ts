@@ -28,6 +28,7 @@ const entries: AdminSettingsEntry[] = [
   catalogEntry('mall-policy', 'mall_policy'),
   catalogEntry('mall-payment', 'mall_payment'),
   catalogEntry('site-basics', 'site_basic'),
+  catalogEntry('site-quotes', 'site_quotes'),
   catalogEntry('feature-modules', 'feature_modules'),
   {
     id: 'storage',

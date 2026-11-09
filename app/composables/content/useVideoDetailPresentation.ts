@@ -26,7 +26,7 @@ export function useVideoDetailPresentation(
   const hasEpisodes = computed(() => detail.value.episodes.length > 0)
   const hasRecommendations = computed(() => detail.value.recommendations.length > 0)
   const hasPromotion = computed(() => detail.value.promotionImageUrl.trim().length > 0)
-  const hasDescription = computed(() => detail.value.description.trim().length > 0 || detail.value.tags.length > 0)
+  const hasDescription = computed(() => detail.value.description.trim().length > 0 || detail.value.tags.length > 0 || (detail.value.taxonomy?.length ?? 0) > 0)
   // 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
   // 这样五类详情页在失败时的结构完全一致（不会出现某些页面还露着播放器/评论区）。
   const showSkeleton = computed(() => !loaded.value && !hasTitle.value)

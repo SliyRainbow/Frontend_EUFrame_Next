@@ -45,6 +45,7 @@ export interface UseVideoDetailOptions extends Omit<FetchVideoDetailOptions, 'fe
   recommendationsFetcher?: (id: string, options?: FetchVideoDetailOptions) => Promise<ContentRecommendationItem[]>
   initialDetail?: VideoDetailDTO | Ref<VideoDetailDTO | null | undefined>
   autoLoadOnIdChange?: boolean
+  viewerKey?: Ref<string>
 }
 
 export function useVideoDetail(id: string | Ref<string>, options: UseVideoDetailOptions = {}) {
@@ -54,6 +55,7 @@ export function useVideoDetail(id: string | Ref<string>, options: UseVideoDetail
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
+    viewerKey: options.viewerKey,
     mapLoadedDetail: value => ({ ...value, danmaku: [], comments: [], recommendations: [], player: { ...value.player, danmakuCount: 0 } }),
     deferredSections: {
       danmaku: {

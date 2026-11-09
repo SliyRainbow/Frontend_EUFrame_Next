@@ -92,6 +92,19 @@ describe('SearchPage', () => {
     expect(wrapper.text()).toContain('请在顶部搜索框输入关键词')
   })
 
+  it('loads an exact tag without a keyword and keeps it when switching article types', async () => {
+    setMockRoute({ path: '/search', query: { tag: 'C++ & MLP', tab: 'user' } })
+    searchState.contentPageRef.value = resultPage([videoContent(1)])
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+    expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: '', tag: 'C++ & MLP', type: 'ALL', page: 1, size: 20 })
+    expect(wrapper.get('[data-testid="search-tag-filter"]').text()).toContain('C++ & MLP')
+    expect(wrapper.find('[data-testid="search-tab-user"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="search-tab-music"]').trigger('click')
+    expect(useRouter().push).toHaveBeenCalledWith({ path: '/search', query: { q: undefined, tag: 'C++ & MLP', tab: 'music' } })
+    wrapper.unmount()
+  })
+
   it('renders all five article cards in one feed in backend order with their specific metadata', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
     searchState.contentPageRef.value = resultPage<SearchContentItem>([
@@ -113,7 +126,7 @@ describe('SearchPage', () => {
     expect(feed.get('[data-testid="video-card"]').text()).toContain('02:05')
     expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('4200字')
     expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('21 分钟')
-    expect(feed.get('[data-testid="music-mini-card"]').text()).toContain('歌手 · 专辑')
+    expect(feed.get('[data-testid="music-mini-card-meta"]').text()).toBe('作者 3')
     expect(feed.get('[data-testid="music-mini-card-duration"]').text()).toBe('03:05')
     expect(wrapper.getComponent(GameCard).props('data').engine).toBe('Unity')
     expect(feed.find('[data-testid="gallery-card"]').exists()).toBe(true)

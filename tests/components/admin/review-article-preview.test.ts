@@ -51,7 +51,7 @@ function article(content: ArticleTypedContent, overrides: Partial<ContentArticle
 
 function episode(index: number, overrides: Partial<VideoEpisode> = {}): VideoEpisode {
   return {
-    id: `e${index}`, title: `第 ${index} 集`, position: index, preview: false, poster: null,
+    id: `e${index}`, title: `第 ${index} 集`, position: index, poster: null,
     source: media(`v${index}`, `/video/${index}.mp4`, 'video/mp4'),
     subtitles: [{ id: `s${index}`, languageTag: 'zh-CN', label: '中文', format: 'ASS', defaultSubtitle: false, source: media(`sub${index}`, `/subs/${index}.ass`) }],
     ...overrides

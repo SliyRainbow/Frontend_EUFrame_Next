@@ -26,6 +26,23 @@ function deferred<T>() {
 }
 
 describe('useContentDetail 共享骨架', () => {
+  it('discards unlocked content immediately when the viewer changes and ignores their pending request', async () => {
+    const viewerKey = ref('member')
+    const request = deferred<TestDetail>()
+    const state = useContentDetail<TestDetail>('7', {
+      viewerKey, createEmpty, fetcher: () => request.promise,
+      initialDetail: { id: '7', title: 'unlocked secret', comments: [] }
+    })
+    const loading = state.load()
+    viewerKey.value = 'guest'
+    expect(state.detail.value.title).toBe('')
+    expect(state.loaded.value).toBe(false)
+    request.resolve({ id: '7', title: 'late secret', comments: [] })
+    await loading
+    expect(state.detail.value.title).toBe('')
+    expect(state.loaded.value).toBe(false)
+  })
+
   it('加载详情并经 mapLoadedDetail 落地，同 id 并发请求去重', async () => {
     const first = deferred<TestDetail>()
     const fetcher = vi.fn(() => first.promise)

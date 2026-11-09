@@ -4,15 +4,18 @@
  */
 export default {
   contentPass: {
-    title: 'Content pass',
-    description: 'A pass opens works with higher content ratings, paid with points or balance. When it expires you are back to the site default.',
+    title: 'Content access',
+    premiumName: 'Premium pass',
+    temporaryName: 'Temporary premium pass',
+    description: 'Only ADULT works require an active premium pass. Both plans provide the same access for different durations. Renewals extend your remaining time.',
     loadFailed: 'The content pass failed to load',
     plansTitle: 'Plans on sale',
+    history: { title: 'Purchases', link: 'View purchases in orders and support', empty: 'No purchases yet', failed: 'Could not load purchases', redemption: 'Redeemed with a code' },
     noPlans: 'No content pass plans are on sale right now',
     ratings: {
       TEEN: { label: 'Teen', hint: 'Opens works rated Teen and below' },
       MATURE: { label: 'Mature', hint: 'Opens works rated Mature and below' },
-      ADULT: { label: 'Adults only', hint: 'Opens works of every rating' }
+      ADULT: { label: 'Premium pass', hint: 'Access ADULT works while the pass is active' }
     },
     methods: {
       LEGACY_VIP: 'Migrated from the old site',
@@ -20,11 +23,11 @@ export default {
       PURCHASE: 'Purchased'
     },
     status: {
-      title: '{rating} pass',
+      title: 'Premium pass',
       active: 'Active',
       expired: 'Expired',
       none: 'No pass yet',
-      noneHint: 'You can see works within the site default ratings; a pass opens more.'
+      noneHint: 'Works below ADULT need no pass. Redeem a premium pass to access ADULT works.'
     },
     plan: {
       result: 'After buying: {expiry}'
@@ -36,7 +39,8 @@ export default {
       unavailable: 'Not available'
     },
     unavailable: {
-      ALREADY_PERMANENT: 'You already hold this rating for good',
+      ALREADY_PERMANENT: 'You already have permanent premium access',
+      PLAN_RETIRED: 'This plan is no longer sold. Choose another plan.',
       HIGHER_RATING_HELD: 'You hold a pass with a higher rating',
       PERMANENT_LOWER_HELD: 'You hold a permanent pass; upgrade with a permanent plan',
       RENEWAL_LIMIT: 'A pass can be saved up for ten years at most; renew after using some',
@@ -45,11 +49,8 @@ export default {
     purchase: {
       title: 'Get a content pass',
       renewTitle: 'Renew your pass',
-      upgradeTitle: 'Upgrade your pass',
       successTitle: 'Done',
-      result: 'After buying: {rating} pass, {expiry}',
-      shorter: 'Your current {current} pass: {currentExpiry}. After upgrading, the {rating} pass: {newExpiry}. It ends sooner, and the {current} pass is not kept afterwards.',
-      acceptShorter: 'I understand the upgrade ends sooner and still want it',
+      result: 'After redeeming: {name}, {expiry}',
       ageHint: 'This plan includes adult-rated works and is only open to users aged 18 or over.',
       ageAttestation: 'I confirm I am 18 or older',
       done: 'You bought “{name}”',

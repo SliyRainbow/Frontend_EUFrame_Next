@@ -9,10 +9,11 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
     ticketRequested()
     await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, data: null }) })
   })
-  await target.route('**/api/growth/signin/calendar?**', async route => {
+  await target.route(/\/api\/growth\/signin\/calendar(?:\?.*)?$/, async route => {
     const query = new URL(route.request().url()).searchParams
-    const year = Number(query.get('year'))
-    const month = Number(query.get('month'))
+    const now = new Date()
+    const year = Number(query.get('year') ?? now.getFullYear())
+    const month = Number(query.get('month') ?? now.getMonth() + 1)
     const calendar: SignInCalendarVO = {
       year, month, daysInMonth: new Date(year, month, 0).getDate(), firstDayOfWeekMonday: 1, firstDayOfWeekSunday: 2,
       todayDay: 0, signedDays: [], signedToday: false, continueDays: 0, nextCycleDay: 1,

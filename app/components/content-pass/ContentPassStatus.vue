@@ -4,7 +4,7 @@
  */
 import { useI18n } from '#imports'
 import type { MyPass } from '../../features/content-pass/model/content-pass'
-import { methodLabel, ratingHint, ratingLabel } from '../../features/content-pass/presentation/content-pass'
+import { methodLabel } from '../../features/content-pass/presentation/content-pass'
 import { expiryLabel } from '../../features/system-shop/presentation/wallet-price'
 
 defineProps<{ pass: MyPass | null }>()
@@ -29,7 +29,7 @@ const { t, locale } = useI18n()
     </div>
     <div v-if="pass" class="min-w-0 flex-1 space-y-0.5">
       <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-        {{ t('contentPass.status.title', { rating: ratingLabel(pass.rating, t) }) }}
+        {{ pass.name || t('contentPass.status.title') }}
         <span
           data-testid="content-pass-status-badge"
           :class="[
@@ -40,7 +40,7 @@ const { t, locale } = useI18n()
           ]"
         >{{ pass.active ? t('contentPass.status.active') : t('contentPass.status.expired') }}</span>
       </p>
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ ratingHint(pass.rating, t) }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ pass.active ? t('contentPass.ratings.ADULT.hint') : t('contentPass.status.noneHint') }}</p>
       <p data-testid="content-pass-status-expiry" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ expiryLabel(pass.expiresAt, pass.active, locale, t) }} · {{ methodLabel(pass.method, t) }}
       </p>

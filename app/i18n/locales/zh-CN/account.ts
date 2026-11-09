@@ -15,7 +15,7 @@ export default {
     menu: {
       wallet: '我的资产',
       growth: '我的等级',
-      contentPass: '内容通行证',
+      contentPass: '内容权限',
       appearance: '个性装扮',
       orders: '订单与售后',
       browsing: '浏览与推荐',
@@ -60,6 +60,8 @@ export default {
       }
     },
     history: {
+      pagination: '浏览历史分页',
+      page: '第 {page} 页',
       title: '浏览历史',
       description: '在作品详情页看了 5 秒以上的作品会记在这里。只有你自己能看到，保留 180 天。',
       clear: '清空历史',
@@ -261,6 +263,10 @@ export default {
       }
     },
     wallet: {
+      rechargeHistory: {
+        title: '充值记录', empty: '暂无充值记录', failed: '充值记录加载失败',
+        status: { CREATED: '未支付', PAID: '已支付', REFUNDED: '已退款', CLOSED: '已关闭', FAILED: '失败' }
+      },
       summary: {
         balance: '余额',
         points: '积分'
@@ -273,6 +279,7 @@ export default {
       pointsHint: '做任务赚积分',
       comingSoon: '功能即将开放',
       recharge: {
+        record: '余额充值',
         title: '充值余额',
         amount: '充值金额（元）',
         amountHint: '0.01 起，最多两位小数',

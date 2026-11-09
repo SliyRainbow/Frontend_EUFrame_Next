@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapContentArticleToGameDetail, normalizeLegacyGameBody } from '../../app/features/content/presentation/content-game-detail'
+import { mapContentArticleToGameDetail } from '../../app/features/content/presentation/content-game-detail'
 import type { ContentArticleDetail, GameRelease } from '../../app/features/content/model/content-article'
 
 function release(overrides: Partial<GameRelease> = {}): GameRelease {
@@ -81,15 +81,8 @@ describe('game detail presentation', () => {
     expect(() => mapContentArticleToGameDetail({ ...source, type: 'VIDEO' } as ContentArticleDetail)).toThrow('内容不是游戏资源')
   })
 
-  it('removes obsolete imported download blocks while keeping the game introduction', () => {
-    const html = '<h2>下载</h2><p>[hidecontent type="vip1"]</p><p>old links</p><p>[/hidecontent]</p><h2>介绍</h2><p>Keep me</p>'
-    expect(normalizeLegacyGameBody(html, true)).toBe('<h2>介绍</h2><p>Keep me</p>')
-    expect(normalizeLegacyGameBody(html, false)).toContain('old links')
-    expect(normalizeLegacyGameBody(html, false)).not.toContain('hidecontent')
-  })
-
-  it('keeps the imported download block when the game has no downloads of its own', () => {
-    const detail = mapContentArticleToGameDetail({ ...article([release()]), bodyHtml: '<h2>下载</h2><p>old links</p>' })
-    expect(detail.bodyHtml).toContain('old links')
+  it('passes native instructions and disclosures through unchanged', () => {
+    const bodyHtml = '<details><summary>Installation</summary><div data-details-body=""><p>Instructions</p></div></details>'
+    expect(mapContentArticleToGameDetail({ ...article([release({ packages })]), bodyHtml }).bodyHtml).toBe(bodyHtml)
   })
 })

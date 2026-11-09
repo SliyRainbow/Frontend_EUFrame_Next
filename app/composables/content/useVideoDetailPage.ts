@@ -61,7 +61,7 @@ export function useVideoDetailPage() {
   }
 
   const requestFetch = import.meta.server ? useRequestFetch() as VideoDetailFetcher : undefined
-  const asyncDataKey = computed(() => `video-detail:${articleId.value}`)
+  const asyncDataKey = computed(() => `video-detail:${articleId.value}:${session.sessionKey.value}`)
   const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
     asyncDataKey,
       async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
@@ -91,6 +91,7 @@ export function useVideoDetailPage() {
   } = useVideoDetail(articleId, {
     apiBase: apiBase.value,
     initialDetail,
+    viewerKey: session.sessionKey,
     fetcher: fetchPageBase,
     danmakuFetcher: async () => [],
     commentsFetcher: async (id: string, options: FetchVideoDetailOptions = {}) => {
@@ -251,7 +252,10 @@ export function useVideoDetailPage() {
     count: commentCount,
     onLoginRequired: () => { void goToAuthPage('login') },
     onCountChange: delta => bumpActionCount('comment', delta),
-    onSubmitSuccess: () => feedback.success(t('feedback.actions.commentPosted')),
+    onSubmitSuccess: () => {
+      feedback.success(t('feedback.actions.commentPosted'))
+      void refreshInitialDetail()
+    },
     onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
     onCommentsClosed: () => siteSettings.refresh()
   })

@@ -2,6 +2,8 @@
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
+import CreatorOverviewCharts from '../../../components/creator/CreatorOverviewCharts.vue'
+import CreatorInteractionChart from '../../../components/creator/CreatorInteractionChart.vue'
 import { useCreatorDashboard } from '../../../composables/content/useCreatorDashboard'
 import { resolveCreatorWorkRoute } from '../../../features/content/presentation/article-detail-route'
 import { useSeo } from '../../../composables/ui/useSeo'
@@ -15,7 +17,6 @@ const { dashboard, pending, error, load } = useCreatorDashboard()
 
 useSeo({ title: () => t('creator.data.seoTitle'), robots: 'noindex,nofollow' })
 
-const totalPublished = computed(() => dashboard.value ? Object.values(dashboard.value.publishedByType).reduce((sum, value) => sum + value, 0) : 0)
 const maxTopViews = computed(() => Math.max(1, ...(dashboard.value?.topItems.map(item => item.views) ?? [1])))
 const metrics = computed(() => [
   { key: 'views', icon: 'i-lucide-eye', label: t('creator.metrics.views'), value: dashboard.value?.totals.totalViews ?? 0, tone: 'text-blue-600 dark:text-blue-300' },
@@ -23,17 +24,14 @@ const metrics = computed(() => [
   { key: 'comments', icon: 'i-lucide-message-square', label: t('creator.metrics.comments'), value: dashboard.value?.totals.totalComments ?? 0, tone: 'text-emerald-600 dark:text-emerald-300' },
   { key: 'favorites', icon: 'i-lucide-bookmark', label: t('creator.metrics.favorites'), value: dashboard.value?.totals.totalFavorites ?? 0, tone: 'text-violet-600 dark:text-violet-300' }
 ])
-const typeRows = computed(() => [
-  { type: 'VIDEO' as const, icon: 'i-lucide-video', count: dashboard.value?.publishedByType.VIDEO ?? 0 },
-  { type: 'MUSIC' as const, icon: 'i-lucide-music-2', count: dashboard.value?.publishedByType.MUSIC ?? 0 }
-])
+
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat(locale.value).format(value)
 }
 
 function barWidth(value: number): string {
-  return `${Math.max(value > 0 ? 4 : 0, Math.round(value / maxTopViews.value * 100))}%`
+  return `${Math.max(0, value / maxTopViews.value * 100)}%`
 }
 
 function openTopWork(item: NonNullable<typeof dashboard.value>['topItems'][number]) {
@@ -75,20 +73,10 @@ onMounted(() => { void reload() })
         </div>
       </section>
 
+      <CreatorOverviewCharts :dashboard="dashboard" />
+
       <div class="grid gap-5 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
-        <section data-testid="creator-data-types" class="rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-            <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.data.types.title') }}</h2>
-            <p class="mt-0.5 text-xs text-slate-500">{{ t('creator.data.types.publishedTotal', { count: totalPublished }) }}</p>
-          </div>
-          <div class="divide-y divide-slate-100 dark:divide-slate-800">
-            <div v-for="row in typeRows" :key="row.type" class="flex items-center gap-3 px-4 py-4">
-              <span class="grid size-9 place-items-center rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><UIcon :name="row.icon" class="size-4" /></span>
-              <span class="min-w-0 flex-1 text-sm font-semibold text-slate-700 dark:text-slate-200">{{ t(`creator.types.${row.type}.label`) }}</span>
-              <span class="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ formatNumber(row.count) }}</span>
-            </div>
-          </div>
-        </section>
+        <CreatorInteractionChart :totals="dashboard.totals" />
 
         <section data-testid="creator-data-top" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">

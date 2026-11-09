@@ -1,5 +1,5 @@
 import type { ContentArticleDetail, MediaSource } from '../model/content-article'
-import type { DownloadLink, MediaDownloadResource, DownloadResourceGroup, DownloadResourceKind, LiteratureExportFormat } from '../model/content-download'
+import type { DownloadLink, DownloadResource, MediaDownloadResource, DownloadResourceGroup, DownloadResourceKind, LiteratureExportFormat } from '../model/content-download'
 import { inferGameArchitecture, inferGamePlatform, knownLinkHostName, readablePackageName } from '../model/game'
 import { formatContentDate } from './content-detail-presentation'
 
@@ -29,7 +29,7 @@ function gamePackage(item: GameRelease['packages'][number]): DraftResource {
 function gameLink(link: GameRelease['links'][number]): DownloadLink {
   const siteName = knownLinkHostName(link.host)
   const named = siteName && siteName.toLocaleLowerCase() !== link.label.trim().toLocaleLowerCase()
-  return { id: link.id, label: link.label, destination: named ? siteName : link.host, platform: link.platform }
+  return { id: link.id, label: link.label, destination: named ? siteName : link.host, platform: link.platform, downloadPolicy: link.downloadPolicy }
 }
 
 /**
@@ -119,5 +119,28 @@ export function buildDownloadManifest(article: ContentArticleDetail): DownloadRe
     add('cover', 'download.groups.cover', [pick(article.cover, 'image', 'download.resource.cover')])
   }
 
-  return groups
+  return applyDownloadSettings(article, groups)
+}
+
+function applyDownloadSettings(article: ContentArticleDetail, groups: DownloadResourceGroup[]): DownloadResourceGroup[] {
+  if (!article.downloads) return groups
+  const settings = article.downloads
+  const resources = new Map(settings.resources.map(resource => [resource.assetId, resource]))
+  const used = new Set<string>()
+  const result: DownloadResourceGroup[] = groups.map(group => ({ ...group, resources: group.resources.flatMap<DownloadResource>(resource => {
+    if (resource.ebook) return [{ ...resource, policy: settings.ebookPolicy, allowed: settings.ebookAllowed }]
+    const config = resources.get(resource.assetId)
+    if (!config || used.has(resource.assetId)) return []
+    used.add(resource.assetId)
+    return [{ ...resource, articleId: article.id, policy: config.policy, allowed: config.allowed }]
+  }) })).filter(group => group.resources.length || group.links?.length)
+  const kinds: Record<string, DownloadResourceKind> = { VIDEO: 'video', AUDIO: 'audio', IMAGE: 'image',
+    SUBTITLE: 'subtitle', LYRICS: 'lyrics', ARCHIVE: 'archive', DOCUMENT: 'document' }
+  const attachments = settings.resources.filter(resource => !used.has(resource.assetId)).map(resource => ({
+    key: `attachment:${resource.assetId}`, assetId: resource.assetId, articleId: article.id,
+    kind: kinds[resource.kind] ?? 'document', labelKey: 'download.settings.attachment', labelText: resource.filename,
+    byteSize: resource.byteSize, policy: resource.policy, allowed: resource.allowed
+  }))
+  if (attachments.length) result.push({ key: 'attachments', labelKey: 'download.settings.attachments', resources: attachments })
+  return result
 }
