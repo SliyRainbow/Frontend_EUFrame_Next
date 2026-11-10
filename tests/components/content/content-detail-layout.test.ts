@@ -17,7 +17,9 @@ describe('ContentDetailLayout', () => {
       }
     })
 
-    expect(wrapper.get('[data-testid="detail-page"]').classes()).toContain('lg:grid-cols-[5.5rem_minmax(0,1fr)_20rem]')
+    expect(wrapper.get('[data-testid="detail-page"]').classes()).toEqual(expect.arrayContaining([
+      'lg:grid-cols-[5.5rem_minmax(0,1fr)]', 'xl:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'
+    ]))
     expect(wrapper.get('[data-testid="detail-main"]').classes()).toContain('min-w-0')
     expect(wrapper.get('[data-testid="detail-sidebar"]').classes()).toEqual(expect.arrayContaining(['hidden', 'lg:block']))
     expect(wrapper.get('[data-testid="actions"]').text()).toBe('Actions')

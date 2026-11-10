@@ -236,7 +236,7 @@ const contentDownload = useContentDownload({ identity: id })
         <ContentCoverBanner v-if="showCover" data-testid="literature-detail-cover" :url="detail.coverUrl" :alt="detail.title" :width="detail.coverWidth" :height="detail.coverHeight" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <!-- 正文与视频、音乐的简介同一种白色区块，标签同样放在区块末尾 -->
-        <article data-testid="literature-reading-surface" class="space-y-8 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white px-5 py-7 sm:px-9 sm:py-10 xl:px-12 dark:border-slate-800 dark:bg-slate-900">
+        <article data-testid="literature-reading-surface" class="space-y-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <section v-if="hasIntro" data-testid="literature-intro">
             <h2 class="mb-4 text-lg font-semibold">{{ t('literature.detail.intro') }}</h2>
             <ArticleRichText :html="detail.bodyHtml" variant="reading" />
@@ -265,7 +265,7 @@ const contentDownload = useContentDownload({ identity: id })
 
       <div v-else-if="!isRatingRestricted" data-testid="literature-detail-skeleton" class="space-y-5" aria-hidden="true">
         <ContentDetailHeader loading test-id-prefix="literature-detail" :type="detail.type" />
-        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white px-5 py-7 sm:px-9 sm:py-10 xl:px-12 dark:border-slate-800 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
+        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
       </div>
 
       <CommentPanel v-if="!isRatingRestricted" reportable mentionable multiline :comments="detail.comments" i18n-prefix="literature.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
