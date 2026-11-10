@@ -74,15 +74,15 @@ async function submitApplication() {
         <span class="truncate">{{ person.displayName }}</span>
       </NuxtLink>
     </div>
-    <button
+    <md-text-button
       v-if="canApply"
       type="button"
       data-testid="board-moderator-apply"
-      class="ml-auto shrink-0 text-xs text-slate-400 transition-colors hover:text-blue-600"
+      class="moderator-apply ml-auto shrink-0"
       @click="applyOpen = true"
     >
       {{ t('forum.moderation.apply') }}
-    </button>
+    </md-text-button>
 
     <ForumConfirmDialog
       :open="applyOpen"
@@ -104,3 +104,11 @@ async function submitApplication() {
     </ForumConfirmDialog>
   </div>
 </template>
+
+<style scoped>
+/* 版主申请是行内次要动作：文字按钮，高度压到 28px 与头像行对齐 */
+.moderator-apply {
+  --md-text-button-container-height: 1.75rem;
+  --md-text-button-label-text-size: 0.75rem;
+}
+</style>

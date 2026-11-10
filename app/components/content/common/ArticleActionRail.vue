@@ -102,7 +102,7 @@ function voteActive(action: ArticleActionView): boolean {
  */
 function buttonClass(key: string) {
   return [
-    'article-action-button group inline-flex items-center justify-center transition',
+    'article-action-button group relative inline-flex items-center justify-center overflow-hidden transition',
     isDisabled(key) ? 'cursor-not-allowed opacity-60' : '',
     key === 'download'
       ? 'order-last h-12 shrink-0 gap-2 rounded-full px-5 text-sm font-semibold max-[440px]:w-11 max-[440px]:gap-0 max-[440px]:px-0 lg:order-none lg:size-14 lg:gap-0 lg:p-0'
@@ -323,6 +323,7 @@ onBeforeUnmount(() => {
             :title="actionLabel(vote)"
             @click="handleClick(vote.key)"
           >
+            <md-ripple />
             <UIcon
               :name="actionIcon(vote)"
               :class="['size-6 transition-transform', burstingKeys.has(vote.key) ? 'scale-125' : 'scale-100']"
@@ -355,6 +356,7 @@ onBeforeUnmount(() => {
         :title="action.count ? `${actionLabel(action)} ${action.count}` : actionLabel(action)"
         @click="handleClick(action.key)"
       >
+        <md-ripple />
         <UIcon
           :name="actionIcon(action)"
           :class="[

@@ -90,58 +90,83 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
         </div>
 
         <div class="mt-4 grid grid-cols-2 gap-2.5">
-          <button
+          <md-filled-tonal-button
             v-if="isSelf"
             data-testid="author-profile-compose"
             type="button"
+            class="author-cta"
             disabled
             aria-disabled="true"
-            class="inline-flex h-9 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-4 text-xs font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
           >
-            <UIcon name="i-lucide-pen-square" class="size-3.5" />
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+            <UIcon slot="icon" name="i-lucide-pen-square" class="size-4" />
             {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
-          </button>
+          </md-filled-tonal-button>
 
           <!-- 现代精致关注按钮：已关注态为轻柔浅灰背景+勾选图标，未关注态为主色实心 -->
-          <button
+          <md-filled-button
             v-else
             data-testid="author-profile-follow"
             type="button"
+            class="author-cta"
+            :class="{ 'author-cta--tonal': author.followed }"
             :disabled="followBusy"
             :aria-pressed="author.followed ? 'true' : 'false'"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-xs cursor-pointer"
-            :class="author.followed
-              ? 'border border-slate-200/80 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700'
-              : 'bg-blue-600 text-white hover:bg-blue-500 hover:shadow-blue-500/25 shadow-sm'"
             @click="emit('follow-toggle')"
           >
-            <UIcon :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-3.5" />
-            <span>{{ followLabel }}</span>
-          </button>
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+            <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
+            {{ followLabel }}
+          </md-filled-button>
 
-          <button
+          <md-filled-tonal-button
             v-if="isSelf"
             data-testid="author-profile-user-center"
             type="button"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+            class="author-cta"
             @click="emit('view-user-center')"
           >
-            <UIcon name="i-lucide-settings" class="size-3.5" />
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+            <UIcon slot="icon" name="i-lucide-settings" class="size-4" />
             {{ t(`${prefix}.author.userCenter`) || '用户中心' }}
-          </button>
+          </md-filled-tonal-button>
 
-          <button
+          <md-filled-tonal-button
             v-else
             data-testid="author-profile-message"
             type="button"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 active:scale-95 shadow-xs cursor-pointer"
+            class="author-cta"
             @click="emit('direct-message')"
           >
-            <UIcon name="i-lucide-mail" class="size-3.5 text-slate-500 dark:text-slate-400" />
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+            <UIcon slot="icon" name="i-lucide-mail" class="size-4" />
             {{ t(`${prefix}.author.directMessage`) || '私信' }}
-          </button>
+          </md-filled-tonal-button>
         </div>
       </div>
     </template>
   </section>
 </template>
+
+<style scoped>
+/* 作者卡里是双列按钮：沿用原来的 36px 高度与 12px 字号，md-* 默认 40px/14px 会把卡片撑高 */
+.author-cta {
+  --md-filled-button-container-height: 2.25rem;
+  --md-filled-tonal-button-container-height: 2.25rem;
+  --md-filled-button-label-text-size: 0.75rem;
+  --md-filled-tonal-button-label-text-size: 0.75rem;
+}
+
+/* 已关注态：保留 filled 组件的状态层与涟漪，只把容器换成 tonal 的 secondary-container */
+.author-cta--tonal {
+  --md-filled-button-container-color: var(--md-sys-color-secondary-container);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
+}
+</style>

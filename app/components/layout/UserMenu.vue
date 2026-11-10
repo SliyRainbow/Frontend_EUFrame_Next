@@ -120,9 +120,10 @@ async function signOut() {
           <button
             data-testid="user-menu-login"
             type="button"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-800"
+            class="relative flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-800"
             @click="showAuth('login')"
           >
+            <md-ripple />
             <UIcon name="i-lucide-log-in" class="size-4" />
             {{ t('userMenu.signInRegister') }}
           </button>
@@ -133,9 +134,10 @@ async function signOut() {
           v-if="isAuthenticated"
           data-testid="user-menu-account"
           type="button"
-          class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+          class="relative mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
           @click="goAccount"
         >
+          <md-ripple />
           <UIcon name="i-lucide-user-cog" class="size-4 text-blue-600 dark:text-blue-300" />
           {{ t('userMenu.profile') }}
         </button>
@@ -145,9 +147,10 @@ async function signOut() {
           v-if="isAuthenticated"
           data-testid="user-menu-theme"
           type="button"
-          class="mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
+          class="relative mb-2 flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-100 dark:hover:bg-slate-800"
           @click="editTheme"
         >
+          <md-ripple />
           <UIcon name="i-lucide-palette" class="size-4 text-blue-600 dark:text-blue-300" />
           {{ t('userMenu.customizeTheme') }}
         </button>
@@ -161,13 +164,14 @@ async function signOut() {
               :data-testid="`locale-${opt.value}`"
               type="button"
               :class="[
-                'h-7 rounded-md text-xs font-semibold transition',
+                'relative h-7 rounded-md text-xs font-semibold transition',
                 locale === opt.value
                   ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-300'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
               ]"
               @click="emit('changeLocale', opt.value)"
             >
+              <md-ripple />
               {{ opt.label }}
             </button>
           </div>
@@ -185,13 +189,14 @@ async function signOut() {
               :aria-label="t(opt.labelKey)"
               :aria-pressed="theme === opt.value"
               :class="[
-                'flex h-7 items-center justify-center rounded-md transition',
+                'relative flex h-7 items-center justify-center rounded-md transition',
                 theme === opt.value
                   ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-300'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
               ]"
               @click="emit('changeTheme', opt.value)"
             >
+              <md-ripple />
               <UIcon :name="opt.icon" class="size-3.5" />
             </button>
           </div>
@@ -202,9 +207,10 @@ async function signOut() {
           <button
             data-testid="user-menu-logout"
             type="button"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+            class="relative flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
             @click="signOut"
           >
+            <md-ripple />
             <UIcon name="i-lucide-log-out" class="size-4" />
             {{ t('userMenu.logout') }}
           </button>
@@ -220,7 +226,7 @@ async function signOut() {
       class="user-menu-trigger w-full"
       :data-collapsed="String(collapsed)"
       :class="[
-        'flex h-12 items-center justify-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
+        'relative flex h-12 items-center justify-center rounded-full bg-transparent text-left text-[0.9375rem] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]',
         collapsed ? 'gap-0 px-0' : 'gap-3 px-3'
       ]"
       :aria-label="isAuthenticated ? t('userMenu.account') : t('userMenu.signInRegister')"
@@ -228,6 +234,7 @@ async function signOut() {
       :aria-controls="panelId"
       @click="open = !open"
     >
+      <md-ripple />
       <span
         data-testid="user-menu-avatar"
         class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
@@ -264,6 +271,16 @@ async function signOut() {
 </template>
 
 <style scoped>
+/*
+ * md-ripple 未升级成自定义元素前只是个普通 inline 元素，在 flex 行里会被当成
+ * 一个 0 宽子项、多吃一份 gap，水合瞬间文字会跳一下。先按它升级后的几何定住：
+ * 绝对定位、铺满父级（父子都带圆角，涟漪自然裁成胶囊形）。
+ */
+md-ripple {
+  position: absolute;
+  inset: 0;
+}
+
 .user-menu-panel {
   box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
 }

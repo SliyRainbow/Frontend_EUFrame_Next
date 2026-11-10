@@ -244,6 +244,7 @@ function changeTheme(value: ThemeMode) {
                 ]"
                 @click="emit('navigate')"
               >
+                <md-ripple />
                 <UIcon
                   data-testid="sidebar-icon"
                   :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
@@ -274,9 +275,10 @@ function changeTheme(value: ThemeMode) {
                   :aria-expanded="openKeys.has(item.key)"
                   :aria-controls="submenuId(item)"
                   :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
-                  class="grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  class="relative grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
                   @click="toggleItem(item)"
                 >
+                  <md-ripple />
                   <UIcon
                     name="i-lucide-chevron-down"
                     :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
@@ -299,11 +301,12 @@ function changeTheme(value: ThemeMode) {
                   :aria-label="childLabel(child)"
                   :data-active="isChildActive(child) ? 'true' : 'false'"
                   :class="[
-                    'flex h-9 items-center rounded-md px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)] dark:text-slate-400 dark:hover:bg-slate-800',
+                    'relative flex h-9 items-center rounded-md px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)] dark:text-slate-400 dark:hover:bg-slate-800',
                     isChildActive(child) ? 'bg-[var(--md-sys-color-surface-container-high)] font-semibold text-[var(--md-sys-color-primary)]' : ''
                   ]"
                   @click="emit('navigate')"
                 >
+                  <md-ripple />
                   <span class="truncate">{{ childLabel(child) }}</span>
                 </NuxtLink>
               </div>
@@ -323,6 +326,7 @@ function changeTheme(value: ThemeMode) {
             active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
             @click="emit('navigate')"
           >
+            <md-ripple />
             <UIcon
               data-testid="sidebar-icon"
               :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
@@ -361,6 +365,16 @@ function changeTheme(value: ThemeMode) {
 </template>
 
 <style scoped>
+/*
+ * md-ripple 未升级成自定义元素前只是个普通 inline 元素，在 flex 行里会被当成
+ * 一个 0 宽子项、多吃一份 gap，水合瞬间文字会跳一下。先按它升级后的几何定住：
+ * 绝对定位、铺满父级（父子都带圆角，涟漪自然裁成胶囊形）。
+ */
+md-ripple {
+  position: absolute;
+  inset: 0;
+}
+
 /* Use neutral Material color roles for the sidebar disclosure control. */
 .sidebar-toggle {
   --md-filled-icon-button-container-color: var(--md-sys-color-surface-container-high);

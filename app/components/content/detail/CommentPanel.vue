@@ -470,18 +470,15 @@ watch(
             </button>
             <MentionPicker :open="mentionPickerOpen" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
           </template>
-          <button
+          <md-filled-button
             data-testid="comment-submit"
             type="button"
+            class="comment-submit ml-auto"
             :disabled="buttonDisabled"
-            class="ml-auto h-8 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed"
-            :class="isAuthenticated && !buttonDisabled
-              ? 'bg-blue-600 text-white hover:bg-blue-500'
-              : 'bg-slate-200 text-slate-500 dark:bg-slate-800'"
             @click="submit"
           >
             {{ submitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
-          </button>
+          </md-filled-button>
         </div>
       </div>
     </div>
@@ -569,6 +566,12 @@ watch(
 </template>
 
 <style scoped>
+/* 提交按钮跟着编辑器工具栏的 32px 节奏走：md-filled-button 默认 40px 会把整行撑高 */
+.comment-submit {
+  --md-filled-button-container-height: 2rem;
+  --md-filled-button-label-text-size: 0.8125rem;
+}
+
 .comment-sort {
   display: grid;
   grid-auto-flow: column;

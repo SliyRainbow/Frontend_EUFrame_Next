@@ -59,54 +59,83 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
         </div>
       </button>
 
-      <button
+      <md-icon-button
         v-if="isSelf"
         data-testid="author-compact-user-center"
         type="button"
-        class="grid size-8.5 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        class="author-compact__icon shrink-0"
         :aria-label="t(`${prefix}.author.userCenter`)"
+        :title="t(`${prefix}.author.userCenter`)"
         @click="emit('view-user-center')"
       >
-        <UIcon name="i-lucide-settings" class="size-3.5" />
-      </button>
+        <UIcon name="i-lucide-settings" class="size-4" />
+      </md-icon-button>
 
-      <button
+      <md-icon-button
         v-else
         data-testid="author-compact-message"
         type="button"
-        class="grid size-8.5 shrink-0 place-items-center rounded-full border border-slate-200/90 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+        class="author-compact__icon shrink-0"
         :aria-label="t(`${prefix}.author.directMessage`)"
+        :title="t(`${prefix}.author.directMessage`)"
         @click="emit('direct-message')"
       >
-        <UIcon name="i-lucide-mail" class="size-3.5" />
-      </button>
+        <UIcon name="i-lucide-mail" class="size-4" />
+      </md-icon-button>
 
-      <button
+      <md-filled-tonal-button
         v-if="isSelf"
         data-testid="author-compact-compose"
         type="button"
+        class="author-compact__cta shrink-0"
         disabled
         aria-disabled="true"
-        class="h-8.5 shrink-0 cursor-not-allowed rounded-full bg-slate-100 px-3.5 text-xs font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
       >
         {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
-      </button>
+      </md-filled-tonal-button>
 
-      <button
+      <md-filled-button
         v-else
         data-testid="author-compact-follow"
         type="button"
+        class="author-compact__cta shrink-0"
+        :class="{ 'author-compact__cta--tonal': author.followed }"
         :disabled="followBusy"
         :aria-pressed="author.followed ? 'true' : 'false'"
-        class="h-8.5 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-200 active:scale-95 disabled:cursor-not-allowed shadow-xs"
-        :class="author.followed
-          ? 'border border-slate-200/80 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700'
-          : 'bg-blue-600 text-white hover:bg-blue-500 hover:shadow-blue-500/25 shadow-sm'"
         @click="emit('follow-toggle')"
       >
-        <UIcon :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-3.5" />
-        <span>{{ followLabel }}</span>
-      </button>
+        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+        <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
+        {{ followLabel }}
+      </md-filled-button>
     </template>
   </section>
 </template>
+
+<style scoped>
+/* 紧凑条里按钮高度跟原来一致（34px），不然这一行会被 md-* 默认的 40px 顶高 */
+.author-compact__icon {
+  --md-icon-button-icon-size: 1rem;
+  --md-icon-button-state-layer-width: 2.125rem;
+  --md-icon-button-state-layer-height: 2.125rem;
+}
+
+.author-compact__cta {
+  --md-filled-button-container-height: 2.125rem;
+  --md-filled-tonal-button-container-height: 2.125rem;
+  --md-filled-button-label-text-size: 0.75rem;
+  --md-filled-tonal-button-label-text-size: 0.75rem;
+}
+
+.author-compact__cta--tonal {
+  --md-filled-button-container-color: var(--md-sys-color-secondary-container);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
+}
+</style>

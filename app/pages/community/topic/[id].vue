@@ -443,9 +443,9 @@ const typeBadge = computed(() => {
     <!-- 只有真正加载失败（且不在重试中）才展示错误态；首屏/切换一律走下方骨架 -->
     <div v-if="error && !pending" data-testid="forum-topic-error" class="flex flex-col items-center gap-3 py-16 text-slate-400">
       <p class="text-sm">{{ error }}</p>
-      <button type="button" data-testid="forum-topic-retry" class="text-sm text-blue-600 hover:underline" @click="refresh()">
+      <md-text-button type="button" data-testid="forum-topic-retry" @click="refresh()">
         {{ t('forum.retry') }}
-      </button>
+      </md-text-button>
       <NuxtLink to="/community" class="text-sm transition-colors hover:text-blue-600">{{ t('forum.title') }}</NuxtLink>
     </div>
 
@@ -494,22 +494,24 @@ const typeBadge = computed(() => {
           <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>
           <!-- 楼主：编辑 / 删除。举报不在这里——它和文章详情页一样收在左侧操作栏。 -->
           <template v-if="isTopicAuthor">
-            <button
+            <md-text-button
               type="button"
               data-testid="forum-topic-edit"
-              class="inline-flex items-center gap-1 text-slate-400 transition-colors hover:text-blue-600"
+              class="topic-meta-action"
               @click="handleEditTopic"
             >
-              <UIcon name="i-lucide-pencil" class="size-3.5" />{{ t('forum.topic.edit') }}
-            </button>
-            <button
+              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+              <UIcon slot="icon" name="i-lucide-pencil" class="size-4" />{{ t('forum.topic.edit') }}
+            </md-text-button>
+            <md-text-button
               type="button"
               data-testid="forum-topic-delete"
-              class="inline-flex items-center gap-1 text-slate-400 transition-colors hover:text-red-500"
+              class="topic-meta-action topic-meta-action--danger"
               @click="confirmTarget = 'topic'"
             >
-              <UIcon name="i-lucide-trash-2" class="size-3.5" />{{ t('forum.topic.delete') }}
-            </button>
+              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+              <UIcon slot="icon" name="i-lucide-trash-2" class="size-4" />{{ t('forum.topic.delete') }}
+            </md-text-button>
           </template>
           <!-- 版主/管理员的治理动作：收在 ⋯ 菜单里，与楼主动作同一行同一量级 -->
           <ForumModeratorMenu
@@ -567,14 +569,13 @@ const typeBadge = computed(() => {
         <p class="text-sm text-slate-500 dark:text-slate-400">
           {{ t(`forum.topic.gate.${topic.viewAccess}`) }}
         </p>
-        <button
+        <md-filled-button
           v-if="!isAuthenticated"
           type="button"
-          class="rounded-full bg-blue-600 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-700"
           @click="openAuthDialog('login')"
         >
           {{ t('forum.topic.gate.signinAction') }}
-        </button>
+        </md-filled-button>
       </div>
 
       <section v-else class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
@@ -690,3 +691,24 @@ const typeBadge = computed(() => {
     </ContentDetailLayout>
   </div>
 </template>
+
+<style scoped>
+/* 楼主元信息行里的编辑 / 删除：文字按钮，压到 28px 与右侧时间、浏览数同一行 */
+.topic-meta-action {
+  --md-text-button-container-height: 1.75rem;
+  --md-text-button-label-text-size: 0.8125rem;
+  --md-text-button-label-text-color: var(--md-sys-color-on-surface-variant);
+  --md-text-button-icon-color: var(--md-sys-color-on-surface-variant);
+}
+
+.topic-meta-action--danger {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-focus-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+  --md-text-button-icon-color: var(--md-sys-color-error);
+  --md-text-button-hover-icon-color: var(--md-sys-color-error);
+  --md-text-button-focus-icon-color: var(--md-sys-color-error);
+  --md-text-button-pressed-icon-color: var(--md-sys-color-error);
+}
+</style>

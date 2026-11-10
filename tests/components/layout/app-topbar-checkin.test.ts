@@ -40,6 +40,11 @@ function stubFetcher(payload: unknown) {
   return vi.fn(async () => ({ code: 200, message: 'ok', data: payload }))
 }
 
+function isMdDisabled(element: Element) {
+  const value = element.getAttribute('disabled')
+  return value !== null && value !== 'false'
+}
+
 describe('AppTopbar', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -60,7 +65,7 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toContain('sm:max-w-2xl')
     expect(wrapper.get('[data-testid="topbar-search"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-xl', 'pl-11', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索资源、用户或内容...')
-    expect(wrapper.get('[data-testid="checkin-trigger"]').classes()).toEqual(expect.arrayContaining(['h-10', 'px-4', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="checkin-trigger"]').element.tagName).toBe('MD-FILLED-TONAL-BUTTON')
     expect(wrapper.get('[data-testid="checkin-trigger"]').text()).toContain('签到')
     expect(wrapper.get('[data-testid="notification-button"]').element.tagName).toBe('MD-ICON-BUTTON')
     expect(wrapper.get('[data-testid="notification-button"]').attributes('aria-label')).toBe('通知')
@@ -159,7 +164,7 @@ describe('CheckInPopover', () => {
 
     const action = wrapper.get('[data-testid="checkin-action"]')
     expect(action.text()).toBe('登录后签到')
-    expect(action.attributes('disabled')).toBeUndefined()
+    expect(isMdDisabled(action.element)).toBe(false)
     // 未登录态没有日历数据，所以 progress / streak 都不渲染
     expect(wrapper.find('[data-testid="checkin-progress"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="checkin-day"], [data-testid="signin-day"]')).toHaveLength(0)
@@ -208,7 +213,7 @@ describe('CheckInPopover', () => {
 
     const action = wrapper.get('[data-testid="checkin-action"]')
     expect(action.text()).toBe('签到 +30 积分 +30 经验')
-    expect(action.attributes('disabled')).toBeUndefined()
+    expect(isMdDisabled(action.element)).toBe(false)
   })
 
   it('marks the action disabled when already signed today', async () => {
@@ -235,7 +240,7 @@ describe('CheckInPopover', () => {
     expect(wrapper.get('[data-testid="checkin-streak"]').text()).toBe('已连续签到 5 天')
     const action = wrapper.get('[data-testid="checkin-action"]')
     expect(action.text()).toBe('已签到')
-    expect(action.attributes('disabled')).toBeDefined()
+    expect(isMdDisabled(action.element)).toBe(true)
 
     // 今日已签的格子应该是实心蓝色 + 浅环
     const cells = wrapper.findAll('[data-testid="signin-day"]')
