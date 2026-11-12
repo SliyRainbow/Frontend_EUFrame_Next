@@ -186,6 +186,10 @@ test('content detail preserves exact IDs and retries subtitles through the real 
     hasMore: false,
     size: 1
   }))
+  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => fulfillApi(route, {
+    items: [feedItem()], nextCursor: null, hasMore: false, size: 1,
+    personalized: false, seed: 42, reasons: []
+  }))
   await page.route(`**/api/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
   let failSubtitle = true
   await page.route('**/api/content/media-assets/4/content', route => route.fulfill(failSubtitle

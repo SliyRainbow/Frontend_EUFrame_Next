@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
@@ -65,10 +66,7 @@ function date(value: string) { return new Intl.DateTimeFormat(locale.value, { da
       <UMdSelect :model-value="status" :options="statusOptions" :label="t('creator.mediaLibrary.status')" :disabled="mutating" test-id="media-status-filter" @update:model-value="changeStatus" />
     </div>
     <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.protectedHint') }}</p>
-    <div v-if="error" role="alert" class="flex items-center gap-3 py-6 text-sm">
-      {{ t('creator.mediaLibrary.loadFailed') }}
-      <md-text-button :disabled="pending" @click="library.load(Boolean(items.length))">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="error" compact :message="t('creator.mediaLibrary.loadFailed')" :pending="pending" @retry="library.load(Boolean(items.length))" />
     <div :key="library.identity.value" class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" :aria-busy="pending">
       <article v-for="asset in items" :key="asset.id" data-testid="media-library-item" :data-asset-id="asset.id" class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]">
         <MediaAssetPreview :asset="asset" defer compact />

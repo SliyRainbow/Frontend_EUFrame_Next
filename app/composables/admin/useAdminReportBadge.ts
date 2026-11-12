@@ -1,6 +1,6 @@
 import { computed, watch } from 'vue'
 import { useNuxtApp, useState } from '#imports'
-import { fetchAdminReportSummary } from '../../services/admin/reports'
+import { fetchAdminReportSummary } from '../../features/moderation/api/report-admin'
 import { useAuthSession } from '../auth/useAuthSession'
 
 const REFRESH_THROTTLE_MS = 30_000

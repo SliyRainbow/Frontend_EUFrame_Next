@@ -5,7 +5,7 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useMessageCenter } from './useMessageCenter'
-import { fetchUserProfile } from '../../services/user/profile'
+import { fetchUserProfile } from '../../features/user/api/profile'
 import { formatMessageTime } from '../../utils/message-time'
 import { isValidId } from '../../utils/id'
 

@@ -7,7 +7,7 @@
  */
 import { mount } from '@vue/test-utils'
 import AccountStatsCard from '../../../app/components/account/AccountStatsCard.vue'
-import { totalFavoriteCount, type UserProfileVO } from '../../../app/services/user/profile'
+import { totalFavoriteCount, type UserProfileVO } from '../../../app/features/user/api/profile'
 
 // vitest 不跑 Nuxt 的组件自动导入，所以 <NuxtLink> 要自己给个桩
 const global = {

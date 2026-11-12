@@ -9,7 +9,6 @@ import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useUserTheme } from '../composables/theme/useUserTheme'
 import { initialFeed, visibleFeeds } from '../features/theme/model/theme-layout'
 import { fetchRecommendations } from '../features/recommendation/api/recommendations'
-import { useRecommendationCardFeedback } from '../composables/recommendation/useRecommendationCardFeedback'
 import type { Fetcher } from '../services/http'
 import HomeFeedPanel from '../components/content/home/HomeFeedPanel.vue'
 import HomeFollowingPanel from '../components/content/home/HomeFollowingPanel.vue'
@@ -126,13 +125,6 @@ watch(() => auth.currentUser.value?.id ?? null, (next, previous) => {
   const id = activeTab.value
   if (isFeedChannel(id)) void feeds[id].loadInitial()
 }, { flush: 'post' })
-
-/**
- * 「不感兴趣」只放在按他本人兴趣排的推荐上：游客和关掉个性化的人看到的是热度排序，说了也不会有任何变化。
- * 由服务端在每页里告知（personalized），不在前端猜。
- */
-const cardFeedback = useRecommendationCardFeedback()
-const recommendedCardFeedback = computed(() => recommendedFeed.personalized.value ? cardFeedback : undefined)
 
 /** 兴趣引导里选好了：服务端已作废旧的推荐，这里按新兴趣重取第一页。 */
 function reloadRecommended() {
@@ -357,7 +349,6 @@ onBeforeUnmount(() => {
             :active="activeTab === 'recommended'"
             :columns="homeLayout.columns"
             :shuffling="activeShuffling"
-            :card-feedback="recommendedCardFeedback"
           />
         </div>
         <div

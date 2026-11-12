@@ -1421,7 +1421,7 @@ export default {
     },
     recommendationMetrics: {
       title: '推荐效果',
-      description: '首页个性化推荐里，各推荐理由（召回它的那一路）的曝光、点击与点击率：哪一路点得多，是调整排序权重的线上依据。',
+      description: '汇总首页和分区个性化推荐中各推荐理由的曝光、点击与点击率，用于评估推荐效果与调整排序权重。',
       rangeLabel: '统计时段',
       range: '近 {days} 天',
       period: '{from} ~ {to}',

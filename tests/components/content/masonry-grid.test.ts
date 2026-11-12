@@ -8,11 +8,13 @@ describe('MasonryGrid', () => {
   let rafQueue: FrameRequestCallback[] = []
   let clientWidthDescriptor: PropertyDescriptor | undefined
   let offsetHeightDescriptor: PropertyDescriptor | undefined
+  let heights: Map<string, number>
 
   beforeEach(() => {
     width = 0
     resizeCallback = null
     rafQueue = []
+    heights = new Map()
 
     clientWidthDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
     offsetHeightDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
@@ -23,7 +25,7 @@ describe('MasonryGrid', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
       configurable: true,
       get(this: HTMLElement) {
-        return this.hasAttribute('data-masonry-cell') ? 100 : 0
+        return this.hasAttribute('data-masonry-cell') ? heights.get(this.dataset.masonryCell!) ?? 100 : 0
       }
     })
 
@@ -132,7 +134,7 @@ describe('MasonryGrid', () => {
     expect(wrapper.emitted('layout-ready')).toHaveLength(1)
   })
 
-  it('ignores height-only and same-width ResizeObserver notifications', async () => {
+  it('ignores container-height-only and unchanged size notifications', async () => {
     width = 400
     mountGrid()
     await settleVue()
@@ -173,6 +175,47 @@ describe('MasonryGrid', () => {
     await runAllFrames()
     expect(wrapper.findAll('[data-masonry-cell]')).toHaveLength(3)
     expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 208px')
+  })
+
+  it('reflows expanded and collapsed cards in the same column without stretching or shifting sibling columns', async () => {
+    width = 400
+    const wrapper = mountGrid([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
+    await settleVue()
+    await runAllFrames()
+    const first = wrapper.get('[data-masonry-cell="1"]').element
+    const changed = [{ target: first } as ResizeObserverEntry]
+
+    heights.set('1', 240)
+    notifyResize(changed)
+    notifyResize(changed)
+    expect(rafQueue).toHaveLength(1)
+    await runAllFrames()
+    expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('left: 204px')
+    expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('top: 0px')
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('left: 0px')
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('top: 248px')
+    expect(wrapper.get('[data-masonry-cell="4"]').attributes('style')).toContain('left: 204px')
+    expect(wrapper.get('[data-masonry-cell="4"]').attributes('style')).toContain('top: 108px')
+    expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 348px')
+    notifyResize(changed)
+    expect(rafQueue).toHaveLength(0)
+
+    heights.set('1', 100)
+    notifyResize(changed)
+    await runAllFrames()
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('left: 0px')
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('top: 108px')
+    expect(wrapper.get('[data-masonry-cell="4"]').attributes('style')).toContain('top: 108px')
+    expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 208px')
+    expect(wrapper.emitted('layout-ready')).toHaveLength(1)
+
+    await wrapper.setProps({ items: [{ id: 2 }, { id: 3 }, { id: 4 }] })
+    await settleVue()
+    await runAllFrames()
+    heights.set('1', 300)
+    notifyResize(changed)
+    expect(rafQueue).toHaveLength(0)
+    wrapper.unmount()
   })
 
   it('measures special-character IDs through direct refs without CSS.escape', async () => {

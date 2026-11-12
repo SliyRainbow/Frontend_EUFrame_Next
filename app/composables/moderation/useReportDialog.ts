@@ -3,7 +3,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
-import { submitReport, type ReportReason, type ReportTargetType } from '../../services/moderation/report'
+import { submitReport, type ReportReason, type ReportTargetType } from '../../features/moderation/api/reports'
 
 export interface ReportTargetRef {
   targetType: ReportTargetType

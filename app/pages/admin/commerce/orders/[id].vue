@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
 /**
  * 后台订单详情：一张单从下单到办结的全部经过，客服与核对退款的人都从这里看。
  *
@@ -151,10 +152,7 @@ onMounted(() => { void load() })
       <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
     </div>
 
-    <div v-else-if="failed" role="alert" class="flex items-center justify-center gap-3 p-12 text-sm">
-      {{ t('admin.common.operationFailed') }}
-      <md-text-button data-testid="admin-order-detail-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-else-if="failed" :message="t('admin.common.operationFailed')" retry-test-id="admin-order-detail-retry" @retry="load" />
 
     <div
       v-else-if="!detail || !order"

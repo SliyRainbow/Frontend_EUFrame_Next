@@ -102,8 +102,3 @@ export function merchantMayEdit(status: ProductStatus): boolean {
 export function isPlatformDecision(status: ProductStatus): boolean {
   return status === 'REJECTED' || status === 'SUSPENDED'
 }
-
-/** 至少要有一条可购买的规格才谈得上上架。 */
-export function hasSellableSku(product: Product): boolean {
-  return product.skus.some((sku) => sku.active)
-}

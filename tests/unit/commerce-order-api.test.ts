@@ -72,6 +72,7 @@ describe('commerce order api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders',
       options: {
+        retry: false,
         method: 'POST',
         body: { items: undefined, cartItemIds: ['11', '12'], addressId: null },
         headers: { 'X-EUFrame-CSRF': '1', 'Idempotency-Key': 'key-abc' },
@@ -151,7 +152,7 @@ describe('commerce order api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders',
-      options: { query: { page: 2, size: 20 }, credentials: 'include' }
+      options: { retry: false, query: { page: 2, size: 20 }, credentials: 'include' }
     })
     expect(result.content[0]?.id).toBe('42')
   })
@@ -166,7 +167,7 @@ describe('commerce order api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders/42',
-      options: { credentials: 'include' }
+      options: { retry: false, credentials: 'include' }
     })
     expect(detail.order.id).toBe('42')
     expect(detail.events[0]).toMatchObject({ actor: 'BUYER', actorId: '7' })
@@ -186,6 +187,7 @@ describe('commerce order api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders/42/pay',
       options: {
+        retry: false,
         method: 'POST',
         body: { method: 'CASH' },
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -214,6 +216,7 @@ describe('commerce order api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders/42/pay',
       options: {
+        retry: false,
         method: 'POST',
         body: { method: 'BALANCE' },
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -230,7 +233,7 @@ describe('commerce order api', () => {
     expect(order.status).toBe('PAID')
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders/42/sync-payment',
-      options: { method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
@@ -241,7 +244,7 @@ describe('commerce order api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/commerce/orders/42/cancel',
-      options: { method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 

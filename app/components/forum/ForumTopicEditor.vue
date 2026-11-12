@@ -27,7 +27,7 @@ import {
   type ForumViewAccess,
   type ForumPollKind,
   type UpdateForumTopicPayload
-} from '../../services/forum/forum'
+} from '../../features/forum/api/forum'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'

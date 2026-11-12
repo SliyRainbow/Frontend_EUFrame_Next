@@ -5,8 +5,8 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { UserProfileVO } from '../../services/user/profile'
-import type { WalletTransactionType } from '../../services/user/wallet'
+import type { UserProfileVO } from '../../features/user/api/profile'
+import type { WalletTransactionType } from '../../features/user/api/wallet'
 
 const props = defineProps<{
   profile: UserProfileVO | null

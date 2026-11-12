@@ -2,13 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
-vi.mock('#imports', async (importOriginal) => ({
-  ...await importOriginal<Record<string, unknown>>(),
-  defineNuxtPlugin: (plugin: unknown) => plugin
-}))
-
 const { default: UIcon } = await import('../../app/components/UIcon.vue')
-const { resolveLocalIconName } = await import('../../app/plugins/icon.client')
+const { resolveLocalIconName } = await import('../../app/utils/icon-registry')
 
 const creatorIcons = [
   'save',

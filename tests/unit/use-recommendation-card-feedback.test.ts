@@ -75,6 +75,29 @@ describe('useRecommendationCardFeedback', () => {
     expect(fetchOptions).toHaveBeenCalledOnce()
   })
 
+  it('bounds the menu cache while the application stays open', async () => {
+    const feedback = setup()
+    for (let id = 0; id < 205; id++) {
+      feedback.prefetchOptions(String(id))
+      await Promise.resolve()
+    }
+    expect(feedback.optionsOf('0')).toBeUndefined()
+    expect(feedback.optionsOf('204')).toEqual(OPTIONS)
+    feedback.prefetchOptions('0')
+    expect(fetchOptions).toHaveBeenCalledTimes(206)
+  })
+
+  it('restores every local card sharing the same author feedback when undone', async () => {
+    const feedback = setup()
+    const target = { kind: 'author' as const, id: '7', name: 'Author' }
+    await feedback.markNotInterested('41', target)
+    await feedback.markNotInterested('42', target)
+    await feedback.undo('41')
+    expect(feedback.targetOf('41')).toBeUndefined()
+    expect(feedback.targetOf('42')).toBeUndefined()
+    expect(undo).toHaveBeenCalledTimes(1)
+  })
+
   it('carries on when the options cannot be loaded: the work itself can still be dismissed', async () => {
     // 不弹提示是请求自己声明的（见 recommendation-preferences-api 用例），这里只管接住拒绝、菜单照常
     fetchOptions.mockRejectedValueOnce(new ApiError(404, 'gone', null, 'api.recommendation.fetchNotInterestedOptions'))

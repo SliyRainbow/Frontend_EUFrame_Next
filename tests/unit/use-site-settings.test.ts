@@ -3,7 +3,7 @@ import { defaultPublicSettings, normalizePublicSettings, onSiteSettingsChanged, 
 
 const fetchPublicSiteSettingsMock = vi.hoisted(() => vi.fn())
 
-vi.mock('../../app/services/system/site-settings', () => ({
+vi.mock('../../app/features/system/api/site-settings', () => ({
   fetchPublicSiteSettings: fetchPublicSiteSettingsMock
 }))
 

@@ -85,6 +85,7 @@ describe('admin after-sale api', () => {
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/after-sales',
       options: {
+        retry: false,
         baseURL: 'http://localhost:8080',
         credentials: 'include',
         query: { status: 'ESCALATED', page: 2, size: 20 }
@@ -139,7 +140,7 @@ describe('admin after-sale api', () => {
     expect(result.status).toBe('REFUNDING')
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/after-sales/501/uphold',
-      options: { method: 'POST', body: { note: '核实属实' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', body: { note: '核实属实' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
     // 后端的请求体是可选的：说明为空就整个不带
     expect(calls[1]!.options).not.toHaveProperty('body')

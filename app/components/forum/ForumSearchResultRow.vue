@@ -2,7 +2,7 @@
 /** 帖子搜索结果行：使用内容卡片的主题底板，展示标题、摘要和元信息。 */
 import { useI18n } from '#imports'
 import { formatMessageTime } from '../../utils/message-time'
-import type { SearchTopicItem } from '../../services/search/search'
+import type { SearchTopicItem } from '../../features/search/api/search'
 
 defineProps<{ data: SearchTopicItem }>()
 const { t } = useI18n()

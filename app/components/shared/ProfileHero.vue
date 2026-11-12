@@ -30,6 +30,7 @@ interface ProfileLike {
   bio?: string | null
   ipLocation?: string | null
   createdAt?: string
+  birthdayMonthDay?: string | null
   level?: number
   decorations?: Pick<Appearance, 'avatarFrame' | 'title'> | null
 }
@@ -149,6 +150,9 @@ function onAvatarClick() {
                 {{ t('userHome.joinedAt', { date: joinedDate }) }}
               </span>
             </template>
+            <span v-if="profile.birthdayMonthDay && /^\d{2}-\d{2}$/.test(profile.birthdayMonthDay)" data-testid="profile-birthday" class="inline-flex items-center gap-1">
+              {{ t('userHome.birthdayMonthDay', { month: Number(profile.birthdayMonthDay.slice(0, 2)), day: Number(profile.birthdayMonthDay.slice(3, 5)) }) }}
+            </span>
           </div>
 
           <p

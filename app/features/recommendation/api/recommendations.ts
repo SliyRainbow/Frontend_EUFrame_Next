@@ -1,7 +1,7 @@
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import type { ApiId } from '../../../utils/id'
 import { mapContentFeedItem, type ApiFeedPage } from '../../content/api/content-feed'
-import type { CursorPageDTO } from '../../content/model/content-feed'
+import type { CursorPageDTO, ContentFeedType } from '../../content/model/content-feed'
 import {
   isRecommendationReasonChannel,
   type RecommendationReason,
@@ -10,11 +10,11 @@ import {
 } from '../model/recommendation'
 
 /**
- * 首页「推荐」。游客与关掉个性化的人拿到的是热度排序，其他人按兴趣推荐——由服务端决定，前端只管翻页。
+ * 首页与分区推荐。分区和分类限制由服务端应用于候选查询，游客与关闭个性化的用户使用范围内热度排序。
  *
  * 返回的 seed 是这一串推荐的种子：记进列表快照，重新取第一页（失焦回来的重新验证）时带回去，
  * 拿到的还是同一串，不会在用户眼前突然换了一批。personalized 说明这一串是不是按他本人的兴趣排的，
- * 是的话卡片上才给「不感兴趣」（热度排序里说了也不会有变化），每张卡片也带着推荐理由（reasons，按作品 id 对上）。
+ * 个性化结果附带推荐理由（reasons，按作品 id 对应）。反馈入口在全部内容列表中共用。
  */
 interface ApiRecommendationPage extends ApiFeedPage {
   seed: number | null
@@ -29,6 +29,8 @@ interface ApiRecommendationReason {
 }
 
 export interface RecommendationRequest {
+  type?: ContentFeedType
+  category?: string
   cursor?: string
   size?: number
   /** 只在第一页传：换一换的种子，或重新验证时带回的会话种子 */
@@ -50,7 +52,7 @@ export async function fetchRecommendations(
   const page = await unwrap(
     () => fetcher<ApiRecommendationPage>('/api/recommendations', buildOptions({
       apiBase: options.apiBase,
-      query: { cursor: request.cursor, size: request.size, seed: request.seed },
+      query: { cursor: request.cursor, size: request.size, seed: request.seed, type: request.type, category: request.category },
       signal: options.signal
     })),
     'api.recommendation.fetchRecommendations'
@@ -59,6 +61,9 @@ export async function fetchRecommendations(
   return {
     items: (page?.items ?? []).map((raw): RecommendedFeedItem => {
       const item = mapContentFeedItem(raw)
+      if (request.type && item.type !== request.type.toUpperCase()) {
+        throw new Error('Recommendation response does not match the requested content type')
+      }
       const reason = reasons.get(String(item.id))
       return reason ? { ...item, recommendationReason: reason } : item
     }),

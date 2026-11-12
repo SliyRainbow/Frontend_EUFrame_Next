@@ -24,6 +24,22 @@ describe('frontend module boundaries', () => {
       "export { useAuthSession } from '../../../composables/auth/useAuthSession'\n")).not.toHaveLength(0)
   })
 
+  it('keeps shared transport independent of business features', async () => {
+    for (const source of ['../features/user/api/profile', '~/features/user/api/profile']) {
+      expect(await boundaryErrors('app/services/boundary-probe.ts',
+        "export { fetchUserProfile } from '" + source + "'\n")).not.toHaveLength(0)
+    }
+    expect(await boundaryErrors('app/features/user/api/boundary-probe.ts',
+      "export { unwrap } from '../../../services/http'\n")).toHaveLength(0)
+  })
+
+  it('keeps API clients independent of Nuxt hooks and browser resource owners', async () => {
+    for (const source of ['vue', 'pinia', '#imports', '#app', '../../../runtime/message-center.client']) {
+      expect(await boundaryErrors('app/features/message/api/boundary-probe.ts',
+        "export { ref } from '" + source + "'\n")).not.toHaveLength(0)
+    }
+  })
+
   it('rejects runtime transport and Vue state in a model while allowing shared contract types', async () => {
     expect(await boundaryErrors('app/features/content/model/boundary-probe.ts',
       "export { ref } from 'vue'\n")).not.toHaveLength(0)

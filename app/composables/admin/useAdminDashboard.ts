@@ -5,10 +5,10 @@ import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../services/admin/dashboard'
+import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../features/admin/api/dashboard'
 import { fetchReviewQueue } from '../../features/content/api/content-review'
 import type { ReviewQueueItem } from '../../features/content/model/content-review'
-import { fetchAdminUsers, type AdminUserView } from '../../services/admin/users'
+import { fetchAdminUsers, type AdminUserView } from '../../features/user/api/user-admin'
 import { toErrorMessage } from '../../utils/error-message'
 
 export function useAdminDashboard() {

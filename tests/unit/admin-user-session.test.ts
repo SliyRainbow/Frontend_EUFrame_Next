@@ -6,8 +6,8 @@ import { useAdminUserDetailPage } from '../../app/composables/admin/useAdminUser
 const api = vi.hoisted(() => ({ fetchAdminUserDetail: vi.fn(), fetchAdminUsers: vi.fn(), updateAdminUser: vi.fn(),
   updateAdminUserWallet: vi.fn(), adjustAdminUserGrowth: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
-vi.mock('../../app/services/admin/users', () => api)
-vi.mock('../../app/services/admin/growth', () => api)
+vi.mock('../../app/features/user/api/user-admin', () => api)
+vi.mock('../../app/features/user/api/growth-admin', () => api)
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 beforeEach(() => {

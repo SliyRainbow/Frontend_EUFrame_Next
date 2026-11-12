@@ -10,7 +10,7 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
 
 const walletApi = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
-vi.mock('../../app/services/user/wallet', () => walletApi)
+vi.mock('../../app/features/user/api/wallet', () => walletApi)
 
 const rechargeApi = vi.hoisted(() => ({
   createWalletRecharge: vi.fn(),

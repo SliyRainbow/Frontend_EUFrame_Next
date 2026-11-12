@@ -23,11 +23,7 @@ defineProps<{ ratio?: '16:9' | '1:1' | '4:5' }>()
     >
       <div class="ef-shimmer h-3 w-4/5 rounded-full" />
       <div class="ef-shimmer h-2.5 w-full rounded-full" />
-      <div class="flex items-center gap-1.5 pt-1">
-        <div class="ef-shimmer h-3.5 w-10 rounded-md" />
-        <div class="ef-shimmer h-3.5 w-12 rounded-md" />
-        <div class="ef-shimmer h-3.5 w-8 rounded-md" />
-      </div>
+      <div class="ef-shimmer h-6 w-1/2 rounded-full" />
       <div class="flex items-center gap-2 pt-1">
         <div class="ef-shimmer h-2.5 w-12 rounded-full" />
         <div class="ef-shimmer ml-auto h-2.5 w-8 rounded-full" />

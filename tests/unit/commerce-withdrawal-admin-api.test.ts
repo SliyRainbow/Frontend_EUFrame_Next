@@ -59,7 +59,7 @@ describe('admin withdrawal api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/withdrawals',
-      options: { baseURL: '/backend', credentials: 'include', query: { status: 'REQUESTED', page: 2, size: 20 } }
+      options: { retry: false, baseURL: '/backend', credentials: 'include', query: { status: 'REQUESTED', page: 2, size: 20 } }
     })
     expect(result.content[0]).toMatchObject({ id: '7001', merchantId: '11', amount: '275.5', handledBy: null })
     expect(result.content[1]).toMatchObject({ id: '7002', handledBy: '1', status: 'PROCESSING' })
@@ -93,6 +93,7 @@ describe('admin withdrawal api', () => {
     expect(paid.calls[0]).toEqual({
       url: '/api/admin/commerce/withdrawals/7001/paid',
       options: {
+        retry: false,
         method: 'POST',
         body: { paymentReference: '2026100322001' },
         headers: { 'X-EUFrame-CSRF': '1' },

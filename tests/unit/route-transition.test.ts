@@ -100,4 +100,42 @@ describe('route transition coordination', () => {
     expect(gsapMocks.set).toHaveBeenCalledTimes(4)
     expect(gsapMocks.set).toHaveBeenCalledWith(element, { clearProps: 'opacity,transform,visibility' })
   })
+
+  it('keeps transitioning pages inactive until their completion callbacks run', () => {
+    let complete = () => {}
+    gsapMocks.to.mockImplementation((_element, vars: { onComplete: () => void }) => {
+      complete = vars.onComplete
+      return {}
+    })
+    const transition = createSameLayoutPageTransition(vi.fn())
+    const element = document.createElement('section')
+    const done = vi.fn()
+    transition.onBeforeLeave(element)
+    transition.onLeave(element, done)
+    expect(element.hasAttribute('inert')).toBe(true)
+    expect(done).not.toHaveBeenCalled()
+    complete()
+    expect(element.hasAttribute('inert')).toBe(false)
+    transition.onBeforeEnter(element)
+    transition.onEnter(element, done)
+    expect(element.hasAttribute('inert')).toBe(true)
+    complete()
+    expect(element.hasAttribute('inert')).toBe(false)
+    expect(done).toHaveBeenCalledTimes(2)
+  })
+
+  it('restores interaction on cancellation and preserves caller-managed inertness', () => {
+    const transition = createSameLayoutPageTransition(vi.fn())
+    const element = document.createElement('section')
+    transition.onBeforeEnter(element)
+    transition.onEnterCancelled(element)
+    expect(element.hasAttribute('inert')).toBe(false)
+    transition.onBeforeLeave(element)
+    transition.onLeaveCancelled(element)
+    expect(element.hasAttribute('inert')).toBe(false)
+    element.setAttribute('inert', '')
+    transition.onBeforeEnter(element)
+    transition.onEnterCancelled(element)
+    expect(element.hasAttribute('inert')).toBe(true)
+  })
 })

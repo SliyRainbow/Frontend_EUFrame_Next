@@ -12,7 +12,7 @@
 import { computed } from 'vue'
 import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
 import type { PublicSiteSettings } from '../../types/system'
-import { fetchPublicSiteSettings } from '../../services/system/site-settings'
+import { fetchPublicSiteSettings } from '../../features/system/api/site-settings'
 import { toErrorMessage } from '../../utils/error-message'
 import { defaultUploadRules, normalizeUploadRules } from '../../utils/upload-policy'
 import { normalizeSiteQuotes } from '../../features/system/model/site-quotes'

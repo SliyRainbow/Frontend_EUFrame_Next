@@ -9,7 +9,7 @@
  */
 import { ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
-import { setFollowing as setFollowingApi, type FollowResult } from '../../services/user/follow'
+import { setFollowing as setFollowingApi, type FollowResult } from '../../features/user/api/follow'
 import { useAuthSession } from '../auth/useAuthSession'
 
 export function useFollow() {

@@ -1,28 +1,9 @@
 <script setup lang="ts" generic="T extends { id: string | number }">
 /**
- * JS 驱动的 absolute 定位瀑布流（Pinterest / 小红书 / B站风格）。
- *
- * 算法：每次 relayout 全量重算所有 cell 的 top/left。
- *   - 容器宽度 → 列数（响应式断点）→ 单列宽度 = (W - gap*(cols-1)) / cols
- *   - 按 props.items 顺序遍历，每张卡 append 到当前最矮列底部
- *   - 卡片高度 = el.offsetHeight，要求消费方在 thumb 容器上设 aspect-ratio
- *     占位，保证图片加载前后高度不变——这条前提不成立的话整个瀑布流会抖。
- *
- * 为什么不做"老卡锁死、只追加新卡"的增量优化：
- *   - 既然卡片高度稳定（aspect-ratio 占位），全量重算下老卡得到的 top/left 跟
- *     之前完全一样，DOM 不会重排，视觉上零抖动
- *   - 增量算法需要跨调用维护 colHeights、从 left 反推 colIdx、防止"骨架卡卸载
- *     后留下幽灵高度"……每一条都是脆弱点。loadMore + mock 注入 + 路由切换
- *     回来这种组合下踩坑代价太高
- *   - 全量算法 O(n) 一遍，n=200 张卡也是亚毫秒级，不存在性能问题
- *
- * 动画：
- *   - 新加入 cell：opacity 0 → 1 淡入，top/left 直接落终点位
- *   - 容器宽度变化导致老卡换列：直接 jump（suppressTransition 期间禁用过渡）
- *
- * 卡片高度要求：
- *   消费方需要在 thumb 容器上设占位 aspect-ratio（aspect-video / aspect-square 等），
- *   保证图片加载前后 cell 高度不变——这是 always-rebuild 模式下"老卡视觉不抖"的前提。
+ * Responsive masonry using measured card heights and absolute positioning.
+ * A shared ResizeObserver batches container-width and card-height changes into
+ * one animation frame, including inline tag expansion. Layout is rebuilt in
+ * item order; image aspect ratios reserve space before images load.
  */
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
@@ -58,6 +39,8 @@ const emit = defineEmits<{
 
 const containerRef = ref<HTMLElement | null>(null)
 const cellRefs = new Map<string, HTMLElement>()
+const measuredHeights = new Map<string, number>()
+const assignedCols = new Map<string, number>()
 const layout = reactive<Record<string, CellLayout>>({})
 const containerHeight = ref(0)
 const initialLayoutReady = ref(false)
@@ -68,7 +51,7 @@ const initialLayoutReady = ref(false)
 const suppressTransition = ref(false)
 const feedEntering = ref(false)
 
-let containerObserver: ResizeObserver | null = null
+let resizeObserver: ResizeObserver | null = null
 let rafId: number | null = null
 let revealTargets: HTMLElement[] = []
 let hasRevealed = false
@@ -126,16 +109,32 @@ async function revealInitialItems() {
 
 function setCellRef(id: string | number, el: Element | ComponentPublicInstance | null) {
   const k = key(id)
-  if (el instanceof HTMLElement) cellRefs.set(k, el)
-  else cellRefs.delete(k)
+  const previous = cellRefs.get(k)
+  if (previous === el) return
+  if (previous) resizeObserver?.unobserve(previous)
+  measuredHeights.delete(k)
+  if (el instanceof HTMLElement) {
+    cellRefs.set(k, el)
+    resizeObserver?.observe(el)
+  } else cellRefs.delete(k)
 }
 
-function handleContainerResize() {
+function handleResize(entries: ResizeObserverEntry[]) {
   const width = containerRef.value?.clientWidth ?? 0
-  if (width === lastObservedWidth) return
+  let changed = width !== lastObservedWidth
   lastObservedWidth = width
-  // ResizeObserver 可能在旧 pass 的 nextTick / rAF 阶段回调。宽度一旦确实变化，
-  // 立即让旧 pass 失效，再把新宽度合并到唯一一个待执行的布局帧。
+  for (const { target } of entries) {
+    if (!(target instanceof HTMLElement)) continue
+    const id = target.dataset.masonryCell
+    if (id === undefined || cellRefs.get(id) !== target) continue
+    const height = target.offsetHeight || target.getBoundingClientRect().height
+    if (height !== measuredHeights.get(id)) {
+      measuredHeights.set(id, height)
+      changed = true
+    }
+  }
+  if (!changed) return
+  // 宽度或卡片高度改变时作废旧布局；同一帧内的通知合并处理。
   layoutRun++
   scheduleRelayout()
 }
@@ -149,7 +148,11 @@ function relayout() {
   const run = ++layoutRun
   const cols = pickColumns(width)
   const colWidth = (width - props.gap * (cols - 1)) / cols
-  const isResize = width !== lastWidth || cols !== lastCols
+  const isColsChanged = cols !== lastCols
+  const isResize = width !== lastWidth || isColsChanged
+  if (isColsChanged) {
+    assignedCols.clear()
+  }
   if (isResize) {
     lastWidth = width
     lastCols = cols
@@ -174,11 +177,20 @@ function relayout() {
     }
     seenKeys.add(k)
   }
+  let realItemRemoved = false
   for (const k of Object.keys(layout)) {
     if (!seenKeys.has(k)) {
+      if (!k.startsWith('__skel_')) realItemRemoved = true
       delete layout[k]
+      const element = cellRefs.get(k)
+      if (element) resizeObserver?.unobserve(element)
       cellRefs.delete(k)
+      measuredHeights.delete(k)
+      assignedCols.delete(k)
     }
+  }
+  if (realItemRemoved) {
+    assignedCols.clear()
   }
 
   // Phase 2：等 Vue 把 width 刷到 DOM，再按真实 offsetHeight 全量重算所有 cell。
@@ -206,17 +218,22 @@ function relayout() {
         continue
       }
       const cellHeight = el.offsetHeight || el.getBoundingClientRect().height
+      measuredHeights.set(k, cellHeight)
       if (cellHeight <= 0) {
         allCellsMeasured = false
         continue
       }
-      let shortest = 0
-      for (let i = 1; i < cols; i++) {
-        if (heights[i] < heights[shortest]) shortest = i
+      let targetCol = assignedCols.get(k)
+      if (targetCol === undefined || targetCol >= cols) {
+        targetCol = 0
+        for (let i = 1; i < cols; i++) {
+          if (heights[i] < heights[targetCol]) targetCol = i
+        }
+        assignedCols.set(k, targetCol)
       }
-      entry.top = heights[shortest]
-      entry.left = shortest * (colWidth + props.gap)
-      heights[shortest] = entry.top + cellHeight + props.gap
+      entry.top = heights[targetCol]
+      entry.left = targetCol * (colWidth + props.gap)
+      heights[targetCol] = entry.top + cellHeight + props.gap
       placed.add(k)
     }
 
@@ -270,10 +287,10 @@ onMounted(async () => {
   const container = containerRef.value
   if (!container) return
   if (typeof ResizeObserver !== 'undefined') {
-    // 只观察容器宽度变化（侧栏开合 / 窗口 resize / 断点切换）。
-    // 不观察 cell——卡片本身用 aspect-ratio 占位锁住高度，避免图片加载导致抖动。
-    containerObserver = new ResizeObserver(handleContainerResize)
-    containerObserver.observe(container)
+    // 共用一个观察器，响应容器宽度及卡片展开/收起造成的高度变化。
+    resizeObserver = new ResizeObserver(handleResize)
+    resizeObserver.observe(container)
+    cellRefs.forEach(element => resizeObserver?.observe(element))
   }
   relayout()
 })
@@ -293,8 +310,10 @@ watch(() => props.columnBreakpoints.map(bp => `${bp.minWidth}:${bp.columns}`).jo
 
 onBeforeUnmount(() => {
   layoutRun++
-  containerObserver?.disconnect()
+  resizeObserver?.disconnect()
   cellRefs.clear()
+  measuredHeights.clear()
+  assignedCols.clear()
   if (rafId !== null) cancelAnimationFrame(rafId)
   if (revealTargets.length) {
     gsap.killTweensOf(revealTargets)

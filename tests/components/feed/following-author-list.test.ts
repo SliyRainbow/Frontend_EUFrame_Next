@@ -10,7 +10,7 @@ import { nextTick } from 'vue'
 import FollowingAuthorList from '../../../app/components/feed/FollowingAuthorList.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { SpringPage } from '../../../app/services/http'
-import type { UserProfileVO } from '../../../app/services/user/profile'
+import type { UserProfileVO } from '../../../app/features/user/api/profile'
 
 vi.mock('../../../app/composables/auth/useAuthSession', async () => {
   const { ref } = await import('vue')
@@ -19,7 +19,7 @@ vi.mock('../../../app/composables/auth/useAuthSession', async () => {
 })
 
 const fetchFollowing = vi.fn()
-vi.mock('../../../app/services/user/follow', () => ({
+vi.mock('../../../app/features/user/api/follow', () => ({
   fetchFollowing: (...args: unknown[]) => fetchFollowing(...args)
 }))
 

@@ -2,7 +2,7 @@ import { computed, defineComponent, ref, toValue, watch } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useForumTopic } from '../../app/composables/forum/useForumTopic'
-import type { ForumReply, ForumReplyPage, ForumTopicDetail } from '../../app/services/forum/forum'
+import type { ForumReply, ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 vi.mock('#imports', async original => {
   const imports = await original<typeof import('#imports')>()
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   voteForumPoll: vi.fn(), fetchForumReplyChildren: vi.fn(), toggleForumReplyReaction: vi.fn(),
   acceptForumReply: vi.fn(), deleteForumReply: vi.fn(), deleteForumTopic: vi.fn()
 }))
-vi.mock('../../app/services/forum/forum', () => api)
+vi.mock('../../app/features/forum/api/forum', () => api)
 const session = { sessionKey: ref('A:1') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 

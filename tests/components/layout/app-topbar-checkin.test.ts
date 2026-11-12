@@ -6,7 +6,7 @@ import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
 import CheckInPopover from '../../../app/components/layout/CheckInPopover.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
-import type { SignInCalendarVO } from '../../../app/services/user/growth'
+import type { SignInCalendarVO } from '../../../app/features/user/api/growth'
 
 const global = {
   stubs: {
@@ -107,7 +107,8 @@ describe('AppTopbar', () => {
     expect(wrapper.get('[data-testid="topbar-mobile-menu"]').classes()).toEqual(expect.arrayContaining(['shrink-0', 'lg:hidden']))
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:block']))
     expect(wrapper.get('[data-testid="topbar-mobile-search"]').classes()).toEqual(expect.arrayContaining(['shrink-0', 'sm:hidden']))
-    expect(wrapper.get('[data-testid="notification-button"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:inline-flex']))
+    expect(wrapper.get('[data-testid="notification-button"]').classes()).toEqual(expect.arrayContaining(['inline-flex', 'shrink-0']))
+    expect(wrapper.get('[data-testid="notification-button"]').classes()).not.toContain('hidden')
     expect(wrapper.get('[data-testid="upload-button-label"]').classes()).toEqual(expect.arrayContaining(['hidden', 'md:inline']))
 
     await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')

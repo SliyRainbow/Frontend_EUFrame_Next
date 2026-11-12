@@ -13,9 +13,10 @@
  * 鉴权：cookie。后端能从 cookie 读到当前用户填充 followed 字段；匿名访问也能拿基础资料。
  */
 import { computed, type Ref } from 'vue'
-import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
+import { useAsyncData, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import type { Fetcher } from '../../services/http'
-import { fetchUserProfile, type UserProfileVO } from '../../services/user/profile'
+import { fetchUserProfile, type UserProfileVO } from '../../features/user/api/profile'
+import { useAuthSession } from '../auth/useAuthSession'
 
 export function usePublicProfile(userId: Ref<number | string | undefined | null>) {
   const config = useRuntimeConfig()
@@ -23,7 +24,9 @@ export function usePublicProfile(userId: Ref<number | string | undefined | null>
   // SSR 期使用 request-scoped fetch，把浏览器入站 cookie 自动转发给 /api/users/{id}，
   // 这样 followed 等与当前登录用户有关的公开字段不会在首屏丢失。
   const requestFetch = useRequestFetch() as Fetcher
-  const asyncKey = computed(() => `public-profile:${String(userId.value ?? '')}`)
+  const { sessionKey } = useAuthSession()
+  const privacyRevision = useState('user-privacy-revision', () => 0)
+  const asyncKey = computed(() => `public-profile:${String(userId.value ?? '')}:${sessionKey.value}:${privacyRevision.value}`)
 
   const { data: profile, pending, error, refresh } = useAsyncData<UserProfileVO | null>(
     asyncKey,

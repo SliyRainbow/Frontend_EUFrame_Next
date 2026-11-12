@@ -10,7 +10,7 @@ import { definePageMeta, useI18n } from '#imports'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { UserUpdatePayload } from '../../services/user/profile'
+import type { UserUpdatePayload } from '../../features/user/api/profile'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 definePageMeta({})
@@ -29,7 +29,6 @@ interface Draft {
   bio: string
   birthday: string
   qqId: string
-  privacy: string
   gender: string
   race: string
   location: string
@@ -37,7 +36,7 @@ interface Draft {
 
 const emptyDraft = (): Draft => ({
   nickname: '', bio: '', birthday: '', qqId: '',
-  privacy: 'PUBLIC', gender: 'SECRET', race: '', location: ''
+  gender: 'SECRET', race: '', location: ''
 })
 
 const draft = reactive<Draft>(emptyDraft())
@@ -51,7 +50,6 @@ watch(profile, (p) => {
   draft.bio = p.bio ?? ''
   draft.birthday = (p.birthday ?? '').slice(0, 10)
   draft.qqId = p.qqId ?? ''
-  draft.privacy = p.privacy ?? 'PUBLIC'
   draft.gender = p.gender ?? 'SECRET'
   draft.race = p.race ?? ''
   draft.location = p.location ?? ''
@@ -64,7 +62,6 @@ const dirty = computed(() => {
     || draft.bio !== (p.bio ?? '')
     || draft.birthday !== ((p.birthday ?? '').slice(0, 10))
     || draft.qqId !== (p.qqId ?? '')
-    || draft.privacy !== (p.privacy ?? 'PUBLIC')
     || draft.gender !== (p.gender ?? 'SECRET')
     || draft.race !== (p.race ?? '')
     || draft.location !== (p.location ?? '')
@@ -83,12 +80,6 @@ const bioError = computed(() => {
 
 const canSave = computed(() => dirty.value && !saving.value && !nicknameError.value && !bioError.value)
 
-const privacyOptions = computed(() => [
-  { value: 'PUBLIC',  label: t('account.profile.privacy.public') },
-  { value: 'FRIENDS', label: t('account.profile.privacy.friends') },
-  { value: 'PRIVATE', label: t('account.profile.privacy.private') }
-])
-
 const genderOptions = computed(() => [
   { value: 'MALE',   label: t('account.profile.gender.male') },
   { value: 'FEMALE', label: t('account.profile.gender.female') },
@@ -106,7 +97,6 @@ async function onSave() {
   if (draft.bio !== (p.bio ?? '')) payload.bio = draft.bio
   if (draft.birthday !== ((p.birthday ?? '').slice(0, 10))) payload.birthday = draft.birthday || null
   if (draft.qqId !== (p.qqId ?? '')) payload.qqId = draft.qqId
-  if (draft.privacy !== (p.privacy ?? 'PUBLIC')) payload.privacy = draft.privacy
   if (draft.gender !== (p.gender ?? 'SECRET')) payload.gender = draft.gender
   if (draft.race !== (p.race ?? '')) payload.race = draft.race
   if (draft.location !== (p.location ?? '')) payload.location = draft.location
@@ -205,17 +195,6 @@ const selectClass = inputClass + ' appearance-none pr-10'
             :class="inputClass"
             :placeholder="t('account.profile.fields.qqPlaceholder')"
           >
-        </div>
-
-        <!-- 隐私 -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-privacy">{{ t('account.profile.fields.privacy') }}</label>
-          <div class="relative">
-            <select id="acc-privacy" v-model="draft.privacy" :class="selectClass">
-              <option v-for="opt in privacyOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-            </select>
-            <UIcon name="i-lucide-chevron-down" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          </div>
         </div>
 
         <!-- 性别 -->

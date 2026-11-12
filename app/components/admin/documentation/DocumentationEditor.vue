@@ -2,7 +2,7 @@
 import { useI18n } from '#imports'
 import ContentRichTextEditor from '../../content/editor/ContentRichTextEditor.vue'
 import DocumentationEditorSkeleton from './DocumentationEditorSkeleton.vue'
-import DocumentationLoadError from '../../documentation/DocumentationLoadError.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useDocumentationEditor } from '../../../composables/content/useDocumentationEditor'
 
 const props = defineProps<{ id: string }>()
@@ -18,7 +18,7 @@ const valueOf = (event: Event) => (event.target as HTMLInputElement).value
       <NuxtLink to="/admin/content/documents" class="text-sm text-[var(--md-sys-color-primary)]">{{ t('documentation.cancel') }}</NuxtLink>
     </header>
     <DocumentationEditorSkeleton v-if="loading" />
-    <DocumentationLoadError v-else-if="failed" @retry="load()" />
+    <LoadErrorState v-else-if="failed" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="load()" />
     <form v-else-if="ready" class="space-y-5" @submit.prevent="save()">
       <fieldset :disabled="saving" :inert="saving" class="space-y-5">
         <div class="grid gap-5 sm:grid-cols-2">

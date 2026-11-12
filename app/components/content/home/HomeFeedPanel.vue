@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import { useI18n } from '#imports'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import type { ContentFeedItem } from '../../../features/content/model/content-feed'
 import MixedContentCard from '../cards/MixedContentCard.vue'
-import RecommendedContentCard from '../../recommendation/RecommendedContentCard.vue'
-import type { RecommendationCardFeedback } from '../../../composables/recommendation/useRecommendationCardFeedback'
 import MixedContentCardSkeleton from '../skeletons/MixedContentCardSkeleton.vue'
 import EmptyState from '../common/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
@@ -27,7 +26,6 @@ const props = defineProps<{
   /** 换一换请求进行中：整块信息流短暂降透明度，作为获取阶段的视觉反馈 */
   shuffling?: boolean
   /** 给了才在卡片上放「不感兴趣」：只有按他本人兴趣排的推荐才给（见首页） */
-  cardFeedback?: RecommendationCardFeedback
   /** 宽屏上每行最多几列，来自用户主题（默认 4）；容器窄了自动少排几列，最少两列 */
   columns?: number
 }>()
@@ -187,7 +185,6 @@ async function continueMore() {
       >
         <template #default="{ item }">
           <MixedContentCardSkeleton v-if="isSkeletonItem(item)" :index="item.skelIndex" />
-          <RecommendedContentCard v-else-if="cardFeedback" :item="item" :feedback="cardFeedback" />
           <MixedContentCard v-else :item="item" />
         </template>
       </MasonryGrid>
@@ -195,37 +192,12 @@ async function continueMore() {
 
     <EmptyState v-else-if="showEmpty" />
 
-    <div
-      v-else-if="showInitialError"
-      :data-testid="`home-feed-error-${channel}`"
-      class="flex flex-col items-center gap-3 py-16 text-slate-400"
-    >
-      <UIcon name="i-lucide-cloud-off" class="size-10" />
-      <p class="text-sm">{{ resolveErrorMessage(feed.error.value, t, 'home.loadFailed') }}</p>
-      <button
-        type="button"
-        :data-testid="`home-feed-retry-${channel}`"
-        class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:border-blue-200 hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
-        @click="retryInitial"
-      >{{ t('home.retry') }}</button>
-    </div>
+    <LoadErrorState v-else-if="showInitialError" :data-testid="`home-feed-error-${channel}`" :message="resolveErrorMessage(feed.error.value, t, 'home.loadFailed')" :retry-test-id="`home-feed-retry-${channel}`" @retry="retryInitial" />
 
-    <div
-      v-if="showLoadMoreError"
-      :data-testid="`home-feed-load-more-error-${channel}`"
-      class="mt-3 flex items-center justify-center gap-2 text-sm text-slate-400 dark:text-slate-500"
-    >
-      <span>{{ t('home.loadMoreFailed') }}</span>
-      <button
-        type="button"
-        :data-testid="`home-feed-load-more-retry-${channel}`"
-        class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-300"
-        @click="requestMore"
-      >{{ t('home.retry') }}</button>
-    </div>
+    <LoadErrorState v-if="showLoadMoreError" :data-testid="`home-feed-load-more-error-${channel}`" compact :message="t('home.loadMoreFailed')" :retry-test-id="`home-feed-load-more-retry-${channel}`" @retry="requestMore" />
 
     <InfiniteScrollSentinel
-      v-if="active && showContent"
+      v-if="active && showContent && !showLoadMoreError"
       :data-testid="`home-feed-sentinel-${channel}`"
       silent-loading
       :has-more="feed.hasMore.value"

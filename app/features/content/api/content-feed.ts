@@ -1,4 +1,5 @@
 import { safeImageUrl } from '../../../utils/safe-url'
+import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import type {
   ApiResult,
   ContentFeedPreview,
@@ -33,9 +34,8 @@ export interface ApiFeedPage {
 export type ContentFeedFetcher = (url: string, options: ContentFeedFetchOptions) => Promise<ApiResult<ApiFeedPage>>
 
 function defaultFetcher(): ContentFeedFetcher {
-  const fetcher = (globalThis as { $fetch?: ContentFeedFetcher }).$fetch
-  if (!fetcher) throw new Error('Nuxt $fetch is not available')
-  return fetcher
+  const fetcher = getDefaultFetcher()
+  return (url, options) => fetcher<ApiFeedPage>(url, { ...options, query: { ...options.query } })
 }
 
 function imageDimension(value: number | null | undefined): number | null {
@@ -79,16 +79,15 @@ export async function fetchContentFeed(
     category: params.category,
     seed: params.seed
   }).filter(([, value]) => value !== undefined))
-  const options: ContentFeedFetchOptions = params.apiBase
-    ? { baseURL: params.apiBase, query }
-    : { query }
-  if (context.signal) options.signal = context.signal
-  const result = await fetcher('/api/content/feed', options)
-  if (result.code !== 200) throw new Error(result.message || '内容列表加载失败')
+  const options: ContentFeedFetchOptions = {
+    ...buildOptions({ apiBase: params.apiBase, signal: context.signal }),
+    query
+  }
+  const page = await unwrap(() => fetcher('/api/content/feed', options), 'api.content.fetchContentFeed')
   return {
-    items: (result.data?.items ?? []).map(mapContentFeedItem),
-    nextCursor: result.data?.nextCursor ?? null,
-    hasMore: Boolean(result.data?.hasMore),
-    size: result.data?.size ?? params.size ?? 20
+    items: (page?.items ?? []).map(mapContentFeedItem),
+    nextCursor: page?.nextCursor ?? null,
+    hasMore: Boolean(page?.hasMore),
+    size: page?.size ?? params.size ?? 20
   }
 }

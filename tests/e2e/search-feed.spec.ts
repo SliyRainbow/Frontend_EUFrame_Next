@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { SearchContentItem } from '../../app/services/search/search'
+import type { SearchContentItem } from '../../app/features/search/api/search'
 
 test.use({ locale: 'zh-CN' })
 
@@ -47,7 +47,9 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   for (const card of ['video-card', 'music-mini-card', 'literature-book-card', 'gallery-card', 'game-card']) {
     await expect(feed.getByTestId(card)).toHaveCount(4)
   }
-  await expect(feed.getByTestId('music-mini-card-meta').first()).toHaveText('搜索作者')
+  await expect(feed.getByTestId('music-mini-card-author').first()).toHaveText('搜索作者')
+  await expect(feed.getByTestId('music-mini-card-stats').first()).toContainText('1200')
+  await expect(feed.getByTestId('music-mini-card-stats').first()).toContainText('12')
   await expect(feed.getByTestId('music-mini-card-avatar').first()).toHaveAttribute('src', '/search-author.svg')
   await expect(feed.getByTestId('music-mini-card').first()).not.toContainText('搜索歌手')
   await expect(feed.getByTestId('music-mini-card-duration').first()).toHaveText('03:05')
@@ -78,7 +80,7 @@ test('mixed search uses the category cards in a responsive feed and paginates al
 
   await page.getByTestId('search-tab-music').click()
   await expect(page).toHaveURL(url => url.searchParams.get('tab') === 'music' && !url.searchParams.has('page'))
-  await expect(page.getByTestId('search-music-list').getByTestId('music-track-card')).toHaveCount(5)
+  await expect(page.getByTestId('search-music-list').getByTestId('music-mini-card')).toHaveCount(5)
   await expect(feed).toHaveCount(0)
   expect(requests).toEqual([{ type: 'ALL', page: 1 }, { type: 'ALL', page: 2 }, { type: 'MUSIC', page: 1 }])
   expect(overviewRequests).toBe(0)

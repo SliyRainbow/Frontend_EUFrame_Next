@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ContentRichTextEditor from './ContentRichTextEditor.vue'
@@ -200,10 +201,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
               {{ t('creator.literature.chapters.words', { count: numberFormat.format(literatureChapterWordCount(selected)) }) }}
             </span>
           </span>
-          <div v-if="loadError?.key === selected.key" data-testid="literature-chapter-load-error" role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
-            <span>{{ loadError?.message }}</span>
-            <button type="button" class="h-9 rounded-full px-4 font-semibold" @click="loadBody(selected)">{{ t('creator.actions.retry') }}</button>
-          </div>
+          <LoadErrorState v-if="loadError?.key === selected.key" data-testid="literature-chapter-load-error" compact :message="loadError?.message" @retry="loadBody(selected)" />
           <div v-else-if="selected.bodyHtml === null" data-testid="literature-chapter-loading" class="ef-shimmer min-h-[24rem] rounded-lg" aria-busy="true">
             <span class="sr-only">{{ t('creator.literature.chapters.loading') }}</span>
           </div>

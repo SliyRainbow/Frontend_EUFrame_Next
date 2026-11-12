@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 资金：一页讲清楚「我的钱」——结算到手多少、能提多少、打到哪个账户、提过的钱走到了哪一步。
  *
@@ -301,15 +302,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       {{ shopNotice }}
     </p>
 
-    <div
-      v-if="!overviewLoaded && overviewFailed"
-      role="alert"
-      data-testid="merchant-finance-overview-failed"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4 text-sm"
-    >
-      <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.loadFailed`) }}</span>
-      <md-filled-tonal-button data-testid="merchant-finance-overview-retry" @click="loadOverview">{{ t(`${PAGE}.retry`) }}</md-filled-tonal-button>
-    </div>
+    <LoadErrorState v-if="!overviewLoaded && overviewFailed" data-testid="merchant-finance-overview-failed" :message="t(`${PAGE}.loadFailed`)" retry-test-id="merchant-finance-overview-retry" @retry="loadOverview" />
 
     <div
       v-else-if="!overviewLoaded || !funds"
@@ -463,21 +456,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       </md-tabs>
 
       <div v-if="activeTab === 'withdrawals'" data-testid="merchant-finance-withdrawals" class="space-y-3">
-        <div
-          v-if="withdrawals.failed.value"
-          role="alert"
-          data-testid="merchant-finance-withdrawals-failed"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4 text-sm"
-        >
-          <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.records.loadFailed`) }}</span>
-          <md-filled-tonal-button
-            data-testid="merchant-finance-withdrawals-retry"
-            :disabled="withdrawals.pending.value || undefined"
-            @click="withdrawals.load(1)"
-          >
-            {{ t(`${PAGE}.retry`) }}
-          </md-filled-tonal-button>
-        </div>
+        <LoadErrorState v-if="withdrawals.failed.value" data-testid="merchant-finance-withdrawals-failed" compact :message="t(`${PAGE}.records.loadFailed`)" :pending="withdrawals.pending.value || undefined" retry-test-id="merchant-finance-withdrawals-retry" @retry="withdrawals.load(1)" />
 
         <div v-else-if="!withdrawals.loaded.value" data-testid="merchant-finance-withdrawals-skeleton" class="space-y-3" aria-hidden="true">
           <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-24 rounded-[var(--md-sys-shape-large)]" />
@@ -511,21 +490,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       </div>
 
       <div v-else data-testid="merchant-finance-settlements" class="space-y-3">
-        <div
-          v-if="settlements.failed.value"
-          role="alert"
-          data-testid="merchant-finance-settlements-failed"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4 text-sm"
-        >
-          <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.records.loadFailed`) }}</span>
-          <md-filled-tonal-button
-            data-testid="merchant-finance-settlements-retry"
-            :disabled="settlements.pending.value || undefined"
-            @click="settlements.load(1)"
-          >
-            {{ t(`${PAGE}.retry`) }}
-          </md-filled-tonal-button>
-        </div>
+        <LoadErrorState v-if="settlements.failed.value" data-testid="merchant-finance-settlements-failed" compact :message="t(`${PAGE}.records.loadFailed`)" :pending="settlements.pending.value || undefined" retry-test-id="merchant-finance-settlements-retry" @retry="settlements.load(1)" />
 
         <div v-else-if="!settlements.loaded.value" data-testid="merchant-finance-settlements-skeleton" class="space-y-3" aria-hidden="true">
           <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-16 rounded-[var(--md-sys-shape-large)]" />

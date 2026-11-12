@@ -36,7 +36,7 @@ async function checkCard(card: Locator) {
     const stats = element.querySelector<HTMLElement>('[data-testid="literature-book-card-stats"]')!.getBoundingClientRect()
     const image = element.querySelector<HTMLImageElement>('[data-testid="literature-book-card-cover"] img')
     const imageStyle = image ? getComputedStyle(image) : null
-    const regions = [...element.querySelectorAll<HTMLElement>('[data-testid="literature-book-card-facts"], [data-testid="literature-book-card-meta"], [data-testid="literature-book-card-tags"]')]
+    const regions = [...element.querySelectorAll<HTMLElement>('[data-testid="literature-book-card-facts"], [data-testid="literature-book-card-meta"], [data-testid="content-card-tags"]')]
     return { narrow: bounds.width < 312, stacked: title.top >= cover.bottom, beside: title.left >= cover.right,
       titleWidth: title.width, coverHeight: cover.height, overflow: element.scrollWidth > element.clientWidth + 1,
       regionOverflow: regions.some(region => region.scrollWidth > region.clientWidth + 1),
@@ -55,8 +55,7 @@ async function checkCard(card: Locator) {
   expect(geometry.sameMetaRow).toBe(true)
   expect(geometry.avatarWidth).toBe(20)
   expect(geometry.authorStatsGap).toBeGreaterThanOrEqual(5)
-  if (geometry.metaWidth < 210) expect(geometry.nicknameVisible).toBe(false)
-  if (geometry.metaWidth > 300) expect(geometry.nicknameVisible).toBe(true)
+  expect(geometry.nicknameVisible).toBe(true)
   if (geometry.coverFit) expect(geometry.coverFit).toBe('cover')
   expect(geometry.coverFilled).toBe(true)
   expect(geometry.narrow ? geometry.stacked : geometry.beside).toBe(true)
@@ -87,7 +86,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
     await page.setViewportSize({ width, height: 950 })
     await expect.poll(() => waterfall.evaluate(element => element.clientWidth)).toBeGreaterThan(200)
     for (const card of await waterfall.getByTestId('literature-book-card').all()) await checkCard(card)
-    const first = waterfall.getByTestId('recommended-content-card').first()
+    const first = waterfall.getByTestId('content-feedback-card').first()
     await first.scrollIntoViewIfNeeded()
     await first.screenshot({ path: info.outputPath(`literature-card-${width}.png`), scale: 'css' })
     const overlaps = await waterfall.evaluate(element => {
@@ -97,7 +96,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
     expect(overlaps).toBe(false)
   }
   await navigate(page, 'literature')
-  const list = page.getByTestId('literature-book-grid')
+  const list = page.getByTestId('content-discovery-grid')
   await expect(list.getByTestId('literature-book-card')).toHaveCount(8)
   for (const card of await list.getByTestId('literature-book-card').all()) await checkCard(card)
   await list.getByTestId('literature-book-card').first().screenshot({ path: info.outputPath('literature-category-card.png'), scale: 'css' })

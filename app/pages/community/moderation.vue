@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 版主待审队列：我管的版块里待审的帖子，先到先审。
  *
@@ -16,8 +17,8 @@ import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { fetchModerationQueue } from '../../services/forum/moderation'
-import type { ForumTopicSummary } from '../../services/forum/forum'
+import { fetchModerationQueue } from '../../features/forum/api/forum-moderation'
+import type { ForumTopicSummary } from '../../features/forum/api/forum'
 
 const { t } = useI18n()
 const config = useRuntimeConfig()
@@ -107,12 +108,7 @@ onMounted(() => {
 
       <EmptyState v-else-if="!hasAnyAuthority" :message="t('forum.moderation.queue.noAuthority')" class="py-12" />
 
-      <div v-else-if="failed" class="flex flex-col items-center gap-3 py-12 text-slate-400">
-        <p class="text-sm">{{ t('forum.loadFailed') }}</p>
-        <button type="button" data-testid="forum-queue-retry" class="text-sm text-blue-600 hover:underline" @click="loadPage()">
-          {{ t('forum.retry') }}
-        </button>
-      </div>
+      <LoadErrorState v-else-if="failed" :message="t('forum.loadFailed')" retry-test-id="forum-queue-retry" @retry="loadPage()" />
 
       <EmptyState v-else-if="empty" :message="t('forum.moderation.queue.empty')" class="py-12" />
 

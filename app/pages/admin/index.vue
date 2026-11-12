@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
@@ -12,7 +13,7 @@ import { fetchAdminAfterSales } from '../../features/commerce/api/after-sale-adm
 import { fetchAdminRefunds } from '../../features/commerce/api/refund-admin'
 import { fetchAdminWithdrawals } from '../../features/commerce/api/withdrawal-admin'
 import type { ReviewQueueItem } from '../../features/content/model/content-review'
-import type { AdminUserView } from '../../services/admin/users'
+import type { AdminUserView } from '../../features/user/api/user-admin'
 import { ApiError } from '../../services/http'
 
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
@@ -187,10 +188,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div v-if="error && !stats" class="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
-      <span class="flex items-center gap-2"><UIcon name="i-lucide-circle-alert" class="size-5" />{{ error }}</span>
-      <md-text-button type="button" @click="reload">{{ t('admin.common.reload') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="error && !stats" compact :message="error" :pending="pending" :retry-label="t('admin.common.reload')" @retry="reload" />
 
     <div class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
       <StatCard icon="i-lucide-users" tone="blue" :label="t('admin.dashboard.stats.totalUsers')" :value="formatNumber(stats?.totalUsers)" :hint="t('admin.dashboard.stats.totalUsersHint')" />

@@ -2,10 +2,10 @@ import { effectScope } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useNotifications } from '../../app/composables/messaging/useNotifications'
-import type { NotificationItem, NotificationPage } from '../../app/services/message/notification-service'
+import type { NotificationItem, NotificationPage } from '../../app/features/message/api/notifications'
 
 const api = vi.hoisted(() => ({ fetchNotifications: vi.fn(), markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn() }))
-vi.mock('../../app/services/message/notification-service', () => api)
+vi.mock('../../app/features/message/api/notifications', () => api)
 
 function page(id: string, more = false): NotificationPage {
   return { list: [{ id, type: 'ORDER_SHIPPED', actorId: null, actorName: null, actorAvatar: null,

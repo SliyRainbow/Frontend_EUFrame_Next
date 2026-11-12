@@ -26,21 +26,40 @@ function prefersReducedMotion() {
 }
 
 export function createSameLayoutPageTransition(applyPendingScroll: (element: Element) => void) {
+  const interactionSuspended = new WeakSet<Element>()
+
+  function suspendInteraction(element: Element) {
+    if (element.hasAttribute('inert')) return
+    interactionSuspended.add(element)
+    element.setAttribute('inert', '')
+  }
+
+  function finishTransition(element: Element) {
+    clearTransitionStyles(element)
+    if (interactionSuspended.delete(element)) element.removeAttribute('inert')
+  }
+
+  function cancelTransition(element: Element) {
+    gsap.killTweensOf(element)
+    finishTransition(element)
+  }
+
   return {
     name: 'page',
     mode: 'out-in' as const,
     css: false,
     onBeforeLeave(element: Element) {
       gsap.killTweensOf(element)
+      suspendInteraction(element)
       if (prefersReducedMotion()) {
-        clearTransitionStyles(element)
+        finishTransition(element)
         return
       }
       gsap.set(element, { autoAlpha: 1, y: 0 })
     },
     onLeave(element: Element, done: () => void) {
       if (prefersReducedMotion()) {
-        clearTransitionStyles(element)
+        finishTransition(element)
         done()
         return
       }
@@ -51,15 +70,16 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         duration: 0.34,
         ease: 'power2.inOut',
         onComplete: () => {
-          clearTransitionStyles(element)
+          finishTransition(element)
           done()
         }
       })
     },
     onBeforeEnter(element: Element) {
       gsap.killTweensOf(element)
+      suspendInteraction(element)
       if (prefersReducedMotion()) {
-        clearTransitionStyles(element)
+        finishTransition(element)
         return
       }
       gsap.set(element, { autoAlpha: 0, y: 5 })
@@ -70,7 +90,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
       // （返回列表停在顶部而不是离开时的位置）。onEnter 在插入之后、淡入之前，位置调整不会被看到。
       applyPendingScroll(element)
       if (prefersReducedMotion()) {
-        clearTransitionStyles(element)
+        finishTransition(element)
         done()
         return
       }
@@ -81,10 +101,12 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         duration: 0.34,
         ease: 'power2.inOut',
         onComplete: () => {
-          clearTransitionStyles(element)
+          finishTransition(element)
           done()
         }
       })
-    }
+    },
+    onEnterCancelled: cancelTransition,
+    onLeaveCancelled: cancelTransition
   }
 }

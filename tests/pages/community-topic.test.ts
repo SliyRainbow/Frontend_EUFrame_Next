@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import TopicPage from '../../app/pages/community/topic/[id].vue'
-import type { ForumReplyPage, ForumTopicDetail } from '../../app/services/forum/forum'
+import type { ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
   useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null), sessionKey: ref('guest:1') })

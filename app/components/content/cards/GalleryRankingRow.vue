@@ -2,35 +2,51 @@
 import type { GalleryCardData } from '../../../types/content'
 import GalleryMiniCard from './GalleryMiniCard.vue'
 
-/**
- * 首页图库热门画作排行：标题 + 紧凑 6 列网格，卡片复用 [GalleryMiniCard](./GalleryMiniCard.vue)
- * （与子分类页「本分类热门」横滚货架同一张卡，名次角标由 rank 属性驱动）。
- */
+/** 图库顶部推荐复用 GalleryMiniCard，使用封面角标展示名次。 */
 defineProps<{
   items: GalleryCardData[]
-  title: string
-  subtitle?: string
+  loading?: boolean
 }>()
 </script>
 
 <template>
-  <section data-testid="gallery-ranking-section" class="space-y-3">
-    <!-- 头部：纯粹中文标题与简短说明 -->
-    <header class="flex items-end justify-between px-0.5">
-      <div>
-        <h2 class="text-lg font-bold tracking-tight text-slate-950 dark:text-slate-100">{{ title }}</h2>
-        <p v-if="subtitle" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ subtitle }}</p>
-      </div>
-    </header>
-
-    <!-- 紧凑 6 列热门画作排行网格 -->
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-      <GalleryMiniCard
-        v-for="(item, index) in items.slice(0, 6)"
-        :key="item.id"
-        :data="item"
-        :rank="index + 1"
-      />
+  <section data-testid="gallery-ranking-section" class="gallery-ranking">
+    <div data-testid="gallery-ranking-scroll" class="gallery-ranking__items" tabindex="0">
+      <template v-if="loading">
+        <div v-for="index in 6" :key="index" class="min-w-0 snap-start" aria-hidden="true">
+          <div class="ef-shimmer aspect-square rounded-[var(--md-sys-shape-large)]" />
+          <div class="ef-shimmer mt-1.5 h-4 w-4/5 rounded" />
+          <div class="ef-shimmer mt-1 h-4 w-3/5 rounded" />
+        </div>
+      </template>
+      <template v-else>
+        <GalleryMiniCard
+          v-for="(item, index) in items.slice(0, 6)"
+          :key="item.id"
+          :data="item"
+          :rank="index + 1"
+          class="min-w-0 snap-start"
+        />
+      </template>
     </div>
   </section>
 </template>
+
+<style scoped>
+.gallery-ranking { container: gallery-ranking / inline-size; }
+.gallery-ranking__items {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(9rem, 44cqw, 12rem);
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-block: 0.25rem;
+}
+.gallery-ranking__items:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+@container gallery-ranking (min-width: 56rem) {
+  .gallery-ranking__items { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+</style>

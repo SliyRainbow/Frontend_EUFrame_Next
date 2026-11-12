@@ -10,7 +10,7 @@ import type {
   SearchTopicItem,
   SearchUser,
   SearchResultRequest
-} from '../../app/services/search/search'
+} from '../../app/features/search/api/search'
 
 function makeContentPage(items: SearchContentItem[]): SearchPage<SearchContentItem> {
   return {

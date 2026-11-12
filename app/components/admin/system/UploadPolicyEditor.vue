@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 /** 一套全局后缀名单，按媒体类别配置大小；头像与 Banner 共用图片大小。 */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
@@ -7,7 +8,7 @@ import {
   fetchAdminUploadCategories,
   saveAdminSystemConfig,
   type AdminUploadCategory
-} from '../../../services/admin/system'
+} from '../../../features/system/api/system-admin'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -176,10 +177,7 @@ onMounted(() => { void load() })
     </header>
 
     <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loading') }}</p>
-    <div v-else-if="loadFailed" class="flex items-center gap-3 text-sm">
-      <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loadFailed') }}</span>
-      <md-text-button type="button" @click="load">{{ t('admin.system.upload.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-else-if="loadFailed" compact :message="t('admin.system.upload.loadFailed')" @retry="load" />
 
     <form v-else-if="loaded" class="space-y-5" @submit.prevent="save">
       <fieldset class="min-w-0 space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4">

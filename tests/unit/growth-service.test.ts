@@ -3,7 +3,7 @@ import {
   performSignIn,
   type SignInCalendarVO,
   type SignInResultVO
-} from '../../app/services/user/growth'
+} from '../../app/features/user/api/growth'
 import type { Fetcher } from '../../app/services/http'
 
 function calendar(): SignInCalendarVO {
@@ -52,6 +52,7 @@ describe('growth service', () => {
       expect(calls[0]).toEqual({
         url: '/api/growth/signin/calendar',
         options: {
+          retry: false,
           baseURL: 'http://localhost:8080',
           headers: { Authorization: 'Bearer tok' },
           query: { year: 2026, month: 5 },
@@ -71,7 +72,7 @@ describe('growth service', () => {
 
       expect(calls[0]).toEqual({
         url: '/api/growth/signin/calendar',
-        options: { headers: { Authorization: 'Bearer tok' }, query: {}, credentials: 'include' }
+        options: { retry: false, headers: { Authorization: 'Bearer tok' }, query: {}, credentials: 'include' }
       })
     })
 
@@ -96,7 +97,7 @@ describe('growth service', () => {
       expect(data.continueDays).toBe(5)
       expect(calls[0]).toEqual({
         url: '/api/growth/signin',
-        options: { method: 'POST', headers: { Authorization: 'Bearer tok', 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+        options: { retry: false, method: 'POST', headers: { Authorization: 'Bearer tok', 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
       })
     })
 

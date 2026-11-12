@@ -12,7 +12,7 @@ import { computed, onMounted, onServerPrefetch, watch } from 'vue'
 import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../services/forum/forum'
+import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../features/forum/api/forum'
 import type { Fetcher } from '../../services/http'
 
 interface BoardLoad { controller: AbortController; promise: Promise<void> }

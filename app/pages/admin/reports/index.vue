@@ -14,8 +14,8 @@ import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import Pagination from '../../../components/admin/Pagination.vue'
 import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
-import { MUTE_DURATION_OPTIONS, muteUser } from '../../../services/admin/sanctions'
-import { deleteAdminForumReply, hideAdminForumTopic } from '../../../services/admin/forum'
+import { MUTE_DURATION_OPTIONS, muteUser } from '../../../features/moderation/api/sanction-admin'
+import { deleteAdminForumReply, hideAdminForumTopic } from '../../../features/forum/api/forum-admin'
 import { deleteModerationComment } from '../../../features/content/api/comment-moderation'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -27,8 +27,8 @@ import {
   handleAdminReport,
   type AdminReportItem,
   type AdminReportStatus
-} from '../../../services/admin/reports'
-import type { ReportTargetType } from '../../../services/moderation/report'
+} from '../../../features/moderation/api/report-admin'
+import type { ReportTargetType } from '../../../features/moderation/api/reports'
 
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
 

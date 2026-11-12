@@ -7,7 +7,7 @@ import { useCurrentUserProfile } from '../../app/composables/user/useCurrentUser
 import { useNavigationHistory } from '../../app/composables/ui/useNavigationHistory'
 import { useSiteSettings } from '../../app/composables/system/useSiteSettings'
 import type { AuthUserDTO } from '../../app/services/auth/auth-service'
-import type { UserProfileVO } from '../../app/services/user/profile'
+import type { UserProfileVO } from '../../app/features/user/api/profile'
 import type { MediaAssetAccess } from '../../app/features/content/model/media-asset'
 
 interface TestApp { state: Record<string, unknown> }
@@ -30,9 +30,9 @@ vi.mock('#imports', async () => {
   }
 })
 vi.mock('../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: api.media }))
-vi.mock('../../app/services/admin/reports', () => ({ fetchAdminReportSummary: api.summary }))
-vi.mock('../../app/services/system/site-settings', () => ({ fetchPublicSiteSettings: api.settings }))
-vi.mock('../../app/services/user/profile', () => ({ fetchCurrentUserProfile: api.profile, updateUserProfile: api.update }))
+vi.mock('../../app/features/moderation/api/report-admin', () => ({ fetchAdminReportSummary: api.summary }))
+vi.mock('../../app/features/system/api/site-settings', () => ({ fetchPublicSiteSettings: api.settings }))
+vi.mock('../../app/features/user/api/profile', () => ({ fetchCurrentUserProfile: api.profile, updateUserProfile: api.update }))
 vi.mock('../../app/services/auth/auth-service', () => ({
   fetchCurrentSession: api.session, loginWithPassword: api.login, logoutSession: api.logout,
   fetchWebSocketTicket: api.ticket, registerAccount: vi.fn(), requestPasswordReset: vi.fn()

@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import { formatMessageTime } from '../../utils/message-time'
-import type { ForumPoll } from '../../services/forum/forum'
+import type { ForumPoll } from '../../features/forum/api/forum'
 
 const props = defineProps<{
   poll: ForumPoll

@@ -1,8 +1,8 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
-import { setFollowing } from '../../services/user/follow'
+import { setFollowing } from '../../features/user/api/follow'
 import type { ArticleAuthorView } from '../../features/content/api/article-detail'
-import { fetchUserProfile } from '../../services/user/profile'
+import { fetchUserProfile } from '../../features/user/api/profile'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
@@ -42,6 +42,11 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
       const result = await setFollowing(authorId, !previous, { apiBase: apiBase.value })
       if (!request.current()) return
       detail.value.author.followed = result.followed
+      if (result.followed !== previous) {
+        detail.value.author.stats = detail.value.author.stats.map(stat => stat.key === 'followers'
+          ? { ...stat, value: String(Math.max(0, (Number(stat.value) || 0) + (result.followed ? 1 : -1))) }
+          : stat)
+      }
       feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
     } catch (error) {
       if (!request.current()) return

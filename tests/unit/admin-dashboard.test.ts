@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fetchAdminDashboardStats } from '../../app/services/admin/dashboard'
+import { fetchAdminDashboardStats } from '../../app/features/admin/api/dashboard'
 
 describe('admin dashboard', () => {
   it('loads the complete content-state snapshot from the admin API', async () => {

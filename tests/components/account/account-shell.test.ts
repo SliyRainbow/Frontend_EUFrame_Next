@@ -41,6 +41,7 @@ describe('AccountShell navigation', () => {
     const tabs = wrapper.findAll('[data-testid="account-section-tabs"] a')
     expect(tabs.map(tab => [tab.text(), tab.attributes('href')])).toEqual([
       ['个人资料', '/account/profile'],
+      ['隐私设置', '/account/privacy'],
       ['账号安全', '/account/security'],
       ['收货地址', '/account/addresses']
     ])

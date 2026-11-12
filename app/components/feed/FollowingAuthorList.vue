@@ -12,8 +12,8 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import type { FollowingAuthor } from '../../features/feed/model/following-timeline'
-import { fetchFollowing } from '../../services/user/follow'
-import type { UserProfileVO } from '../../services/user/profile'
+import { fetchFollowing } from '../../features/user/api/follow'
+import type { UserProfileVO } from '../../features/user/api/profile'
 
 const PAGE_SIZE = 20
 

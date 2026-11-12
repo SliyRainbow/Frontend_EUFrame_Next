@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./rich-text-blocks.css";
+@import "./carousel-controls.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Existing utility classes are deliberately retained as structural vocabulary,
@@ -280,7 +281,8 @@ body {
   outline-offset: 2px;
 }
 
-[data-testid="app-shell"] {
+[data-testid="app-shell"],
+.dark [data-testid="app-shell"] {
   background: var(--md-sys-color-surface) !important;
   color: var(--md-sys-color-on-surface) !important;
 }
@@ -303,12 +305,27 @@ body {
   caret-color: var(--md-sys-color-on-surface);
   -webkit-text-fill-color: var(--md-sys-color-on-surface);
 }
-[data-testid="app-topbar"] {
+[data-testid="app-topbar"],
+.dark [data-testid="app-topbar"] {
   height: 72px !important;
   background: var(--md-sys-color-surface) !important;
 }
 [data-testid="app-sidebar"] {
   background: var(--md-sys-color-surface-container-low) !important;
+}
+[data-testid="home-content-surface"],
+.dark [data-testid="home-content-surface"] {
+  background: var(--md-sys-color-surface) !important;
+}
+/* 吸顶栏靠负偏移（-top-4/-top-5、-mx-4/-mx-5）抵消 main 内边距以贴合顶栏下沿；
+   分数缩放或亚像素合成时，滚动容器裁剪边与吸顶层之间可能漏出 1px 缝隙，
+   用同色 box-shadow 向上与左右封边，不改变布局尺寸或 scrollWidth。 */
+[data-testid="content-feed-header"],
+[data-testid="home-channel-panel"] {
+  box-shadow:
+    0 -4px 0 2px var(--md-sys-color-surface),
+    -2px 0 0 0 var(--md-sys-color-surface),
+    2px 0 0 0 var(--md-sys-color-surface);
 }
 
 /* 用户主题的整站背景（变量由 features/theme/model/theme-style.ts 生成，<html data-site-background> 标记开关）。
@@ -442,9 +459,6 @@ body {
 /* 用户主题里换了自己的横幅图：原图照常显示（不再压成淡淡的底纹），字改白色，靠模板里的暗色渐变托着 */
 [data-testid="home-hero"][data-custom-image] { color: #fff !important; }
 [data-testid="home-hero"][data-custom-image] [data-testid="home-hero-image"] { opacity: 1; mix-blend-mode: normal; }
-[data-testid="home-content-surface"] {
-  background: var(--md-sys-color-surface) !important;
-}
 [data-testid="home-channel-tabs"] button[aria-pressed="true"],
 [data-testid="home-channel-tabs"] .bg-blue-50 {
   background: var(--md-sys-color-secondary-container) !important;
@@ -465,7 +479,7 @@ body {
 }
 [data-testid="reading-card"],
 [data-testid="literature-book-card"],
-[data-testid="user-result-card"] {
+[data-testid="user-card"] {
   --md3-card-inset: 12px;
 }
 [data-testid="reading-card"] { --md3-card-inset: 8px; }

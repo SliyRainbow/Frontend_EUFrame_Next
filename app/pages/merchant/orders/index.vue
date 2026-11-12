@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 订单：查单与发货。
  *
@@ -134,10 +135,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
       />
     </div>
 
-    <div v-if="orders.loadFailed.value" role="alert" data-testid="merchant-orders-error" class="flex items-center gap-3 py-6 text-sm">
-      {{ t('common.loadFailed') }}
-      <md-text-button :disabled="orders.pending.value || undefined" @click="orders.refresh">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="orders.loadFailed.value" data-testid="merchant-orders-error" :message="t('common.loadFailed')" :pending="orders.pending.value || undefined" @retry="orders.refresh" />
     <div v-if="!orders.loaded.value && !orders.loadFailed.value" data-testid="merchant-orders-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-32 rounded-[var(--md-sys-shape-large)]" />
     </div>

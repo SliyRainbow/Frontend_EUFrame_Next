@@ -16,11 +16,10 @@ const feeds = vi.hoisted(() => {
   }
   return { homePopular: makeFeed(), latest: makeFeed(), categoryPopular: makeFeed() }
 })
-// 页面有三个 feed：首页热玩精选（无 category）、最新网格、分类态「本分类热门」货架，按 cacheKey 分流
 vi.mock('../../app/composables/content/useContentFeed', () => ({
   useContentFeed: (options: { cacheKey?: string }) => {
     if (options.cacheKey === 'game-feed:category-popular') return feeds.categoryPopular
-    if (options.cacheKey === 'game-discovery:popular') return feeds.homePopular
+    if (options.cacheKey === 'game-hero') return feeds.homePopular
     return feeds.latest
   }
 }))
@@ -81,7 +80,6 @@ describe('GamesPage', () => {
     const wrapper = mount(GamesPage, { global })
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="games-showcase"]').text()).toContain('热玩精选')
     expect(wrapper.find('[data-testid="games-popular-shelf"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="game-feature-showcase"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="game-showcase-thumbnail"]')).toHaveLength(4)
@@ -93,17 +91,17 @@ describe('GamesPage', () => {
 
   it('renders the latest feed in a four-column desktop grid', () => {
     const wrapper = mount(GamesPage, { global })
-    expect(wrapper.get('[data-testid="games-grid"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
     )
-    expect(wrapper.findAll('[data-testid="games-grid"] [data-testid="game-card"]')).toHaveLength(8)
+    expect(wrapper.findAll('[data-testid="content-discovery-grid"] [data-testid="game-card"]')).toHaveLength(8)
   })
 
   it('renders empty state for an empty backend feed', () => {
     for (const feed of Object.values(feeds)) feed.items.value = []
     const wrapper = mount(GamesPage, { global })
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="games-grid"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(false)
   })
 
   it('renders skeleton states while feeds are not loaded or loading fails', () => {
@@ -114,9 +112,8 @@ describe('GamesPage', () => {
       feed.error.value = new Error('offline')
     }
     const wrapper = mount(GamesPage, { global })
-    expect(wrapper.find('[data-testid="games-popular-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="games-skeleton"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="games-skeleton"]').findAll('.ef-shimmer').length).toBeGreaterThanOrEqual(8)
+    expect(wrapper.find('[data-testid="games-popular-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-discovery-error"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
   })
 
@@ -131,25 +128,15 @@ describe('GamesPage', () => {
     expect(wrapper.text()).toContain('该分类下暂无内容')
   })
 
-  it('category mode layers popular shelf + latest grid + sibling nav', async () => {
+  it('keeps one server-filtered category grid with shared navigation', async () => {
     setMockRoute({ query: { category: 'rpg' } })
     const wrapper = mount(GamesPage, { global })
     await flushPromises()
-
     expect(wrapper.find('[data-testid="content-category-header"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="games-showcase"]').exists()).toBe(false)
-
-    // 分类热门货架：immediate=false 的独立数据槽，直达时由 onMounted 补拉；前三名带名次徽章
-    expect(feeds.categoryPopular.ensureLoaded).toHaveBeenCalled()
-    const shelf = wrapper.get('[data-testid="games-category-popular-shelf"]')
-    expect(shelf.text()).toContain('本分类热门')
-    expect(shelf.findAll('[data-testid="game-card"]')).toHaveLength(8)
-    expect(shelf.findAll('[data-testid="game-card-rank"]')).toHaveLength(3)
-
-    // 最新网格小标题切换为「最新发布」，网格仍是 8 张卡
-    const latest = wrapper.get('[data-testid="games-latest"]')
-    expect(latest.text()).toContain('最新发布')
-    expect(latest.findAll('[data-testid="game-card"]')).toHaveLength(8)
+    expect(wrapper.find('[data-testid="games-category-popular-shelf"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="content-feed-heading"]').text()).toBe('探索游戏')
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').findAll('[data-testid="game-card"]')).toHaveLength(8)
+    expect(feeds.categoryPopular.ensureLoaded).not.toHaveBeenCalled()
   })
 
   it('hides the category popular shelf when the category has too little popular content', async () => {
@@ -159,6 +146,6 @@ describe('GamesPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="games-category-popular-shelf"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="games-grid"] [data-testid="game-card"]')).toHaveLength(8)
+    expect(wrapper.findAll('[data-testid="content-discovery-grid"] [data-testid="game-card"]')).toHaveLength(8)
   })
 })

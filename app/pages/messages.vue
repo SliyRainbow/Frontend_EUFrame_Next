@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../components/ui/LoadErrorState.vue'
 import { watch } from 'vue'
 import { navigateTo } from '#imports'
 import PageHeader from '../components/content/common/PageHeader.vue'
@@ -11,7 +12,7 @@ import { safeImageUrl } from '../composables/ui/useSafeUrl'
 import { notificationDestination } from '../composables/messaging/notification-destination'
 import { commerceNotificationDetails } from '../composables/messaging/notification-details'
 import { collapseSmilies } from '../utils/smilies'
-import type { NotificationItem } from '../services/message/notification-service'
+import type { NotificationItem } from '../features/message/api/notifications'
 
 const {
   t,
@@ -130,10 +131,7 @@ async function openNotification(item: NotificationItem) {
             <li v-if="center.pending.value && center.conversations.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </li>
-            <li v-else-if="center.error.value" class="px-4 py-6 text-center text-xs text-slate-400">
-              <p role="alert">{{ t('messages.loadFailed') }}</p>
-              <md-text-button data-testid="messages-list-retry" @click="center.ensureReady().then(() => center.loadConversations())">{{ t('common.retry') }}</md-text-button>
-            </li>
+            <li v-else-if="center.error.value"><LoadErrorState compact :message="t('messages.loadFailed')" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" /></li>
             <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty" class="px-4 py-10 text-center text-xs text-slate-400">
               {{ t('messages.empty') }}
             </li>
@@ -204,10 +202,7 @@ async function openNotification(item: NotificationItem) {
                 {{ t('messages.notifications.markAll') }}
               </button>
             </div>
-            <div v-if="notifications.failed.value" role="alert" class="space-y-2 px-4 py-6 text-center text-sm">
-              <p>{{ t('common.loadFailed') }}</p>
-              <md-text-button data-testid="notifications-retry" @click="notifications.load(true)">{{ t('common.retry') }}</md-text-button>
-            </div>
+            <LoadErrorState v-if="notifications.failed.value" compact :message="t('common.loadFailed')" retry-test-id="notifications-retry" @retry="notifications.load(true)" />
             <p v-else-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </p>
@@ -350,10 +345,7 @@ async function openNotification(item: NotificationItem) {
           <p v-if="center.activePending.value && activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.loading') }}
           </p>
-          <div v-else-if="center.activeError.value" class="text-center text-xs text-slate-400">
-            <p role="alert">{{ t('messages.loadFailed') }}</p>
-            <md-text-button v-if="activeMessages.length === 0 && center.activeOtherUserId.value" data-testid="messages-history-retry" @click="selectConversation(center.activeOtherUserId.value)">{{ t('common.retry') }}</md-text-button>
-          </div>
+          <LoadErrorState v-else-if="center.activeError.value" compact :message="t('messages.loadFailed')" :retryable="Boolean(activeMessages.length === 0 && center.activeOtherUserId.value)" retry-test-id="messages-history-retry" @retry="center.activeOtherUserId.value && selectConversation(center.activeOtherUserId.value)" />
           <p v-else-if="activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.chatEmpty') }}
           </p>

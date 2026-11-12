@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 订单详情：行快照 + 状态迁移时间线 + 待支付时的支付/取消操作 + 完成后逐行评价 + 售后入口与进度。
  *
@@ -376,10 +377,7 @@ onMounted(() => {
       <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.detailTitle') }}</span>
     </nav>
 
-    <div v-if="loadFailed" role="alert" data-testid="order-detail-error" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-5">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.loadFailed') }}</p>
-      <md-filled-tonal-button data-testid="order-detail-retry" :disabled="pending || undefined" @click="load">{{ t('common.retry') }}</md-filled-tonal-button>
-    </div>
+    <LoadErrorState v-if="loadFailed" data-testid="order-detail-error" :message="t('pages.orders.loadFailed')" :pending="pending || undefined" retry-test-id="order-detail-retry" @retry="load" />
 
     <div v-if="!order && !loadFailed" data-testid="order-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-44 w-full rounded-2xl" />

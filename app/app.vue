@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref } from 'vue'
 import { useHead, useRoute, useRouter } from '#imports'
 import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
 import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 import { applyPendingLayoutScroll } from './utils/layout-scroll'
 import { createSameLayoutPageTransition, isCrossLayoutNavigation } from './utils/route-transition'
+import { useAuthSession } from './composables/auth/useAuthSession'
+import { useRecommendationCardFeedback } from './composables/recommendation/useRecommendationCardFeedback'
+import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/content-card-feedback-context'
 
 /**
  * 同 layout 路由替换沿用 GSAP 淡出/进入；跨 layout 时禁用内层页面过渡，
@@ -18,6 +21,8 @@ import { createSameLayoutPageTransition, isCrossLayoutNavigation } from './utils
 const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
+const { isAuthenticated } = useAuthSession()
+provide(CONTENT_CARD_FEEDBACK, { feedback: useRecommendationCardFeedback(), enabled: isAuthenticated })
 
 // 保留 SSR 首屏的站点设置，同时让根组件 setup 始终保持同步。
 // app.vue 顶层 await 会把整个客户端 hydration 挂在异步 setup 上；在挂载完成前，

@@ -1,7 +1,7 @@
 import { computed, onMounted, onScopeDispose, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { ApiError, type SpringPage } from '../../services/http'
-import { fetchWalletHistory, type WalletTransactionType, type WalletTransactionVO } from '../../services/user/wallet'
+import { fetchWalletHistory, type WalletTransactionType, type WalletTransactionVO } from '../../features/user/api/wallet'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 

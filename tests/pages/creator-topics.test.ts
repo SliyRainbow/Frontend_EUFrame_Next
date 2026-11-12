@@ -2,11 +2,11 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import CreatorTopics from '../../app/pages/creator/topics.vue'
-import type { ForumTopicPage, ForumTopicSummary } from '../../app/services/forum/forum'
+import type { ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
 
 const api = vi.hoisted(() => ({ fetchMyForumTopics: vi.fn(), publishForumTopic: vi.fn(), deleteForumTopic: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn() }))
-vi.mock('../../app/services/forum/forum', () => api)
+vi.mock('../../app/features/forum/api/forum', () => api)
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))

@@ -14,7 +14,7 @@ import {
   fetchLevelRules,
   type GrowthStatsVO,
   type LevelRuleVO
-} from '../../services/user/growth'
+} from '../../features/user/api/growth'
 import { useAuthSession } from '../auth/useAuthSession'
 
 export function useGrowth() {

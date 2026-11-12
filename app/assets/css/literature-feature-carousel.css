@@ -1,0 +1,61 @@
+/* 热门文学与骨架共用容器断点；封面贴合外框，内边距只作用于资料区。 */
+.literature-feature {
+  container: literature-feature / inline-size;
+}
+
+.literature-feature__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.literature-feature__content {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.literature-feature__cover {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 22rem;
+}
+
+.literature-feature__details {
+  padding: 1.25rem;
+}
+
+.literature-feature__ranking {
+  display: none;
+  min-width: 0;
+}
+
+@container literature-feature (min-width: 40rem) {
+  .literature-feature__content {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  .literature-feature__cover {
+    aspect-ratio: auto;
+    min-height: 26rem;
+    max-height: none;
+  }
+
+  .literature-feature__details {
+    padding: 2rem;
+  }
+}
+
+@container literature-feature (min-width: 64rem) {
+  .literature-feature__layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
+  }
+
+  .literature-feature__ranking {
+    display: block;
+    align-self: stretch;
+    border-left: 1px solid var(--md-sys-color-outline-variant);
+    padding: 1.5rem;
+  }
+}

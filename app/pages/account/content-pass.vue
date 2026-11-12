@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /** 内容权限：查看高级通行证与兑换套餐，生效期限由后端计算。 */
 import { onMounted, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
@@ -33,10 +34,7 @@ onMounted(() => { void load() })
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.description') }}</p>
     </header>
 
-    <div v-if="failed && !overview" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-      {{ t('contentPass.loadFailed') }}
-      <md-text-button @click="load()">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed && !overview" :message="t('contentPass.loadFailed')" @retry="load()" />
     <div v-else-if="!overview" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 rounded-[var(--md-sys-shape-extra-large)]" />
       <div class="grid gap-4 sm:grid-cols-2">

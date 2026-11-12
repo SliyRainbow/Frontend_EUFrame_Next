@@ -31,8 +31,8 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: ()
 vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage: vi.fn() }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
-vi.mock('../../app/services/user/profile', () => ({ fetchUserProfile: vi.fn(async () => null) }))
-vi.mock('../../app/services/user/follow', () => ({ setFollowing: vi.fn() }))
+vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: vi.fn(async () => null) }))
+vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: vi.fn() }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
   fetchArticleActionStatus: vi.fn(async () => ({ liked: false, collected: false })),
   setArticleLike: vi.fn(async () => true),

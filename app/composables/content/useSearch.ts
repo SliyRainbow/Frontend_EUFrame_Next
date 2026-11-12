@@ -4,7 +4,7 @@ import {
   fetchSearchResult, fetchSuggestions,
   type SearchFetcher, type SearchPage, type SearchContentItem, type SearchResultRequest,
   type SearchResultType, type SearchTopicItem, type SearchUser
-} from '../../services/search/search'
+} from '../../features/search/api/search'
 
 export interface UseSearchSuggestionsOptions {
   apiBase?: string

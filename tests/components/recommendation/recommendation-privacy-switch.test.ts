@@ -15,7 +15,8 @@ describe('RecommendationPrivacySwitch', () => {
     const control = wrapper.get('[data-testid="recommendation-privacy-personalizedEnabled"]')
     expect(control.attributes('selected')).toBe('false')
     expect(wrapper.text()).toContain('个性化推荐')
-    expect(wrapper.text()).toContain('按热度排序')
+    expect(wrapper.text()).toContain('首页和分区')
+    expect(wrapper.text()).toContain('热度排序')
 
     ;(control.element as HTMLElement & { selected: boolean }).selected = true
     await control.trigger('change')

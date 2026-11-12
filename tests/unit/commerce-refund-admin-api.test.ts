@@ -53,7 +53,7 @@ describe('admin refund api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/refunds',
-      options: { baseURL: '/backend', credentials: 'include', query: { status: 'UNKNOWN', page: 1, size: 20 } }
+      options: { retry: false, baseURL: '/backend', credentials: 'include', query: { status: 'UNKNOWN', page: 1, size: 20 } }
     })
     expect(result.content[0]).toMatchObject({ id: '9001', orderId: '42', afterSaleId: '501', amount: '39.9' })
     // 退回没能入账的现金不属于任何售后
@@ -68,6 +68,7 @@ describe('admin refund api', () => {
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/refunds/9001/resolve',
       options: {
+        retry: false,
         method: 'POST',
         body: { refunded: true, note: '通道后台有退款记录 09-30 08:00' },
         headers: { 'X-EUFrame-CSRF': '1' },

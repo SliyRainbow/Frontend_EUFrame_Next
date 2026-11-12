@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 /**
  * 用户详情里的禁言处置：看当前是否在禁言、禁言或解除，以及历次处置记录。编辑与管理员都能用。
  *
@@ -17,7 +18,7 @@ import {
   muteUser,
   unmuteUser,
   type AdminSanctionRecord
-} from '../../../services/admin/sanctions'
+} from '../../../features/moderation/api/sanction-admin'
 
 const REASON_MAX_LENGTH = 500
 const HISTORY_LIMIT = 20
@@ -152,10 +153,7 @@ onMounted(() => { void load() })
       <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.sanctions.description') }}</p>
     </div>
 
-    <div v-if="failed" role="alert">
-      <p>{{ t('admin.common.operationFailed') }}</p>
-      <md-text-button data-testid="admin-sanctions-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed" compact :message="t('admin.common.operationFailed')" retry-test-id="admin-sanctions-retry" @retry="load" />
     <div
       v-else-if="loaded"
       data-testid="admin-user-mute-state"

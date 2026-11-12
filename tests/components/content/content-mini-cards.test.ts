@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import GameFeatureShowcase from '../../../app/components/content/cards/GameFeatureShowcase.vue'
 import GalleryMiniCard from '../../../app/components/content/cards/GalleryMiniCard.vue'
 import LiteratureFeatureCarousel from '../../../app/components/content/cards/LiteratureFeatureCarousel.vue'
+import ContentCardTags from '../../../app/components/content/common/ContentCardTags.vue'
 import type { GalleryCardData, GameCardData, LiteratureBookData } from '../../../app/types/content'
 
 const global = {
@@ -25,11 +26,22 @@ const literature: LiteratureBookData = {
 const literatureTwo: LiteratureBookData = { ...literature, id: 'book-2', title: 'Book Two', author: 'Writer Two' }
 
 describe('content discovery cards', () => {
+  it('pauses literature rotation while the complete tag list is open', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
+    wrapper.getComponent(ContentCardTags).vm.$emit('open-change', true)
+    await wrapper.vm.$nextTick()
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    wrapper.getComponent(ContentCardTags).vm.$emit('open-change', false)
+    await wrapper.vm.$nextTick()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+  })
+
   it('cycles the literature feature while rejecting unsafe covers', async () => {
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
 
-    expect(wrapper.get('[data-testid="literature-carousel-frame"]').classes()).toContain('aspect-[3/4]')
-    expect(wrapper.get('[data-testid="literature-carousel-content"]').classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)]']))
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').find('[class~="inset-y-0"][class~="left-0"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="literature-carousel-badge"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
@@ -51,12 +63,15 @@ describe('content discovery cards', () => {
 
     expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
     expect(wrapper.get('[data-testid="game-showcase-media"]').classes()).toContain('group')
-    expect(wrapper.get('[data-testid="game-showcase-previous"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
-    expect(wrapper.get('[data-testid="game-showcase-next"]').classes()).toEqual(expect.arrayContaining(['pointer-events-none', 'opacity-0', 'group-hover:opacity-100']))
+    expect(wrapper.findAll('[data-testid="game-showcase-title"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="game-showcase-overlay-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-showcase-cover"]').exists()).toBe(false)
     await wrapper.get('[data-testid="game-showcase-next"]').trigger('click')
     expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game Two')
+    await wrapper.findAll('[data-testid="game-showcase-pagination-dot"]')[0]!.trigger('click')
+    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(wrapper.get('[data-testid="game-showcase-title-link"]').attributes('href')).toBe('/games/game-1')
     wrapper.unmount()
   })
 

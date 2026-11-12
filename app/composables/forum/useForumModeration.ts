@@ -18,7 +18,7 @@ import {
   moderateTopic,
   type ForumModeratorScope,
   type ForumTopicModerationAction
-} from '../../services/forum/moderation'
+} from '../../features/forum/api/forum-moderation'
 import type { ApiId } from '../../utils/id'
 
 const EMPTY_SCOPE: ForumModeratorScope = { siteWide: false, boardSlugs: [] }

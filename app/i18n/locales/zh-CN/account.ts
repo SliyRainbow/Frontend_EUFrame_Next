@@ -32,8 +32,23 @@ export default {
       history: '浏览历史',
       recommendation: '推荐设置',
       profile: '个人资料',
+      privacy: '隐私设置',
       security: '账号安全',
       addresses: '收货地址'
+    },
+    privacy: {
+      description: '选择哪些信息可以在你的主页公开展示。',
+      collectionPublic: '公开我的收藏',
+      collectionPublicHint: '公开作品收藏，帖子与商品收藏仍仅自己可见。',
+      followingListPublic: '公开我的关注列表',
+      followingListPublicHint: '允许其他人查看你关注了谁。',
+      followerListPublic: '公开我的粉丝列表',
+      followerListPublicHint: '允许其他人查看谁关注了你。',
+      birthdayPublic: '公开我的生日',
+      birthdayPublicHint: '仅展示月日，不公开出生年份。',
+      profileVisibility: '社交资料可见范围',
+      saved: '隐私设置已保存', loadFailed: '部分隐私设置未能加载，请重试。',
+      saveFailed: '保存未成功，已恢复原设置。请再试一次。'
     },
     merchant: {
       title: '商户入驻',
@@ -117,7 +132,7 @@ export default {
       saveSuccess: '已保存',
       editable: {
         title: '基础资料',
-        subtitle: '昵称、签名、生日等公开信息'
+        subtitle: '昵称、签名、生日等基础信息'
       },
       fields: {
         nickname: '昵称',
@@ -136,9 +151,9 @@ export default {
         locationPlaceholder: '例如：小马镇'
       },
       privacy: {
-        public: '社交资料 所有人可见',
-        friends: '社交资料 仅好友可见',
-        private: '社交资料 仅自己可见'
+        public: '所有人可见',
+        friends: '仅互关可见',
+        private: '仅自己可见'
       },
       gender: {
         male: '男',
@@ -356,6 +371,9 @@ export default {
       products: '商品'
     },
     commentOn: '评论于',
+    empty: { works: '还没有发布作品', posts: '还没有发布动态', favorites: '还没有收藏内容', publicFavorites: '这位用户还没有公开的作品收藏', comments: '还没有发表评论', followers: '还没有粉丝', following: '还没有关注其他人' },
+    privateList: { followers: '这位用户未公开粉丝列表', following: '这位用户未公开关注列表' },
+    birthdayMonthDay: '生日 {month}月{day}日',
     loadMore: '加载更多'
   }
 }

@@ -12,6 +12,8 @@ export default {
     menu: '更多操作',
     retry: '重试',
     loadFailed: '加载失败，请重试',
+    loadErrorTitle: '暂时无法加载',
+    loadErrorHint: '请稍后重试。',
     commentSort: '评论排序',
     smilies: {
       picker: '表情',

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ContentFeedbackCard from '../../recommendation/ContentFeedbackCard.vue'
+import type { RecommendationCardFeedback } from '../../../composables/recommendation/useRecommendationCardFeedback'
 import VideoCard from './VideoCard.vue'
 import GalleryCard from './GalleryCard.vue'
 import GameCard from './GameCard.vue'
@@ -14,20 +16,9 @@ import {
 } from '../../../features/content/presentation/content-feed-mappers'
 import type { ContentFeedItem } from '../../../features/content/model/content-feed'
 
-const props = defineProps<{ item: ContentFeedItem }>()
+const props = defineProps<{ item: ContentFeedItem; feedback?: RecommendationCardFeedback; flush?: boolean }>()
 
-// 异构内容（一个列表里混着视频/文学/游戏/图集/音乐）的卡片分派：首页信息流、
-// 综合搜索、个人主页的作品与收藏都用它。直接复用各分区已有的卡片，不再维护 ReadingCard /
-// VisualCard 这种"通用版"——之前两套并行造成"分区改了首页没跟"的不一致问题；
-// 后来个人主页又自己写了一份分派（UserContentCard），同样分叉了，已并回这里。
-//
-// 各分区卡片的高度天生不同，**必须放进 [MasonryGrid](../common/MasonryGrid.vue)
-// 瀑布流**，不能放进等高的 CSS grid：grid 会把同一行拉成一样高，横版文学卡被撑出
-// 大片空白，视频/游戏卡的 h-full 也会跟着被拉长。
-//
-// 文学卡按自身宽度切换横排与上下排，首页窄列和分区列表复用同一个组件。
-// 音乐的分区卡是列表行（MusicTrackCard），放进瀑布流格子里不成形，
-// 单独有 [MusicMiniCard](./MusicMiniCard.vue) 兜底。
+/** 根据作品类型分派现有分区卡片；反馈层在所有发现入口复用。 */
 type Variant = 'video' | 'gallery' | 'game' | 'literature' | 'music'
 
 const variant = computed<Variant>(() => {
@@ -50,11 +41,13 @@ const musicData = computed(() => mapContentToMusicTrack(props.item, 0))
 </script>
 
 <template>
-  <div data-testid="mixed-content-card" class="mb-3 break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]">
-    <VideoCard v-if="variant === 'video'" :data="videoData" />
-    <LiteratureBookCard v-else-if="variant === 'literature'" :data="literatureData" />
-    <GameCard v-else-if="variant === 'game'" :data="gameData" />
-    <MusicMiniCard v-else-if="variant === 'music'" :data="musicData" />
-    <GalleryCard v-else :data="galleryData" />
+  <div data-testid="mixed-content-card" class="isolate min-w-0 break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]" :class="flush ? '' : 'mb-3'">
+    <ContentFeedbackCard :item="item" :feedback="feedback">
+      <VideoCard v-if="variant === 'video'" :data="videoData" />
+      <LiteratureBookCard v-else-if="variant === 'literature'" :data="literatureData" />
+      <GameCard v-else-if="variant === 'game'" :data="gameData" />
+      <MusicMiniCard v-else-if="variant === 'music'" :data="musicData" />
+      <GalleryCard v-else :data="galleryData" />
+    </ContentFeedbackCard>
   </div>
 </template>

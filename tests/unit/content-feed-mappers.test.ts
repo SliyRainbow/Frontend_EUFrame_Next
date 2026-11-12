@@ -1,4 +1,4 @@
-import { mapContentToGalleryCard, mapContentToMusicTrack, mapContentToRecommendation, mapContentToVideoCard, mapContentToVisualCard } from '../../app/features/content/presentation/content-feed-mappers'
+import { mapContentToGalleryCard, mapContentToGameCard, mapContentToMusicTrack, mapContentToRecommendation, mapContentToVideoCard } from '../../app/features/content/presentation/content-feed-mappers'
 import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
 
 const baseContent: ContentFeedItem = {
@@ -29,10 +29,12 @@ describe('content feed mappers', () => {
       uploader: '作者昵称',
       avatarUrl: 'https://cdn.local/u7.png',
       plays: '1.2万',
+      likes: '99',
       danmaku: '12',
       duration: '03:05',
       followed: false,
-      coverUrl: '/covers/backend-video.jpg'
+      coverUrl: '/covers/backend-video.jpg',
+      tags: ['科幻', '推荐']
     })
     expect(card.relativeTime).toContain('2026')
   })
@@ -52,8 +54,8 @@ describe('content feed mappers', () => {
     expect(card.avatarUrl).toBeNull()
   })
 
-  it('maps ContentFeedItem to VisualCardData with stable fallback fields', () => {
-    const card = mapContentToVisualCard({ ...baseContent, type: 'GAME', authorNickname: null, preview: { kind: 'GAME', engine: 'Unity' } })
+  it('maps game cards with stable fallback fields', () => {
+    const card = mapContentToGameCard({ ...baseContent, type: 'GAME', authorNickname: null, preview: { kind: 'GAME', engine: 'Unity' } })
 
     expect(card).toMatchObject({
       id: '42',
@@ -91,12 +93,12 @@ describe('content feed mappers', () => {
     }, 1)
     expect(music).toMatchObject({ author: '作者昵称', avatarUrl: 'https://cdn.local/u7.png', artist: '正式 artist', album: '正式版 album', duration: '03:05' })
 
-    const visual = mapContentToVisualCard({
+    const gallery = mapContentToGalleryCard({
       ...baseContent,
       type: 'GALLERY',
       preview: { kind: 'GALLERY', layoutStyle: 'GRID', aspectRatio: '1:1' }
     })
-    expect(visual.ratio).toBe('1:1')
+    expect(gallery.ratio).toBe('1:1')
   })
 
   it('forwards real cover dimensions to gallery cards', () => {

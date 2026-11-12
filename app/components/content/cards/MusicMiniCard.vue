@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { MusicTrackData } from '../../../types/music'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentCardTags from '../common/ContentCardTags.vue'
 
 const props = withDefaults(defineProps<{ data: MusicTrackData; rank?: number }>(), { rank: 0 })
 
@@ -17,15 +18,14 @@ watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
 </script>
 
 <template>
-  <NuxtLink
+  <div
     data-testid="music-mini-card"
-    :to="`/music/${encodeURIComponent(data.id)}`"
-    :aria-label="data.title"
-    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group relative flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]"
   >
+    <NuxtLink data-testid="music-mini-card-link" :to="`/music/${encodeURIComponent(data.id)}`" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
       data-testid="music-mini-card-cover"
-      class="relative aspect-square w-full overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+      class="relative aspect-square w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
     >
       <img
         v-if="hasCover"
@@ -48,22 +48,33 @@ watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium tabular-nums text-white"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="music-mini-card-content" class="flex flex-col gap-1 px-4 pb-4 pt-2">
+    <div data-testid="music-mini-card-content" class="flex flex-1 flex-col gap-1 px-4 pb-4 pt-2">
       <h3
         data-testid="music-mini-card-title"
         class="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
+      <ContentCardTags :tags="data.tags" />
       <div
         data-testid="music-mini-card-meta"
-        class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+        class="mt-auto flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
         :title="data.author"
       >
         <img v-if="avatarUrl" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy" @error="avatarFailed = true">
         <span v-else data-testid="music-mini-card-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="data.author">
           <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
         </span>
-        <span class="min-w-0 truncate">{{ data.author }}</span>
+        <span data-testid="music-mini-card-author" class="min-w-0 truncate">{{ data.author }}</span>
+        <span data-testid="music-mini-card-stats" class="ml-auto inline-flex shrink-0 items-center gap-2 text-slate-400 dark:text-slate-500">
+          <span class="inline-flex min-w-0 items-center gap-1">
+            <UIcon name="i-lucide-eye" class="size-3 shrink-0" />
+            <span class="truncate tabular-nums">{{ data.views }}</span>
+          </span>
+          <span class="inline-flex min-w-0 items-center gap-1">
+            <UIcon name="i-lucide-heart" class="size-3 shrink-0" />
+            <span class="truncate tabular-nums">{{ data.likes }}</span>
+          </span>
+        </span>
       </div>
     </div>
-  </NuxtLink>
+  </div>
 </template>

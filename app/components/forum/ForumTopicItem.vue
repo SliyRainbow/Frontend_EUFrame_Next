@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import { formatMessageTime } from '../../utils/message-time'
-import type { ForumTopicSummary } from '../../services/forum/forum'
+import type { ForumTopicSummary } from '../../features/forum/api/forum'
 
 const props = defineProps<{ topic: ForumTopicSummary }>()
 const { t } = useI18n()

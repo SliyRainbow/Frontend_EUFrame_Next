@@ -3,10 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useWalletHistory } from '../../app/composables/user/useWalletHistory'
 import type { SpringPage } from '../../app/services/http'
-import type { WalletTransactionType, WalletTransactionVO } from '../../app/services/user/wallet'
+import type { WalletTransactionType, WalletTransactionVO } from '../../app/features/user/api/wallet'
 
 const api = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
-vi.mock('../../app/services/user/wallet', () => api)
+vi.mock('../../app/features/user/api/wallet', () => api)
 const session = { sessionKey: ref('A:1'), isAuthenticated: ref(true), currentUser: ref<{ id: string } | null>({ id: '1' }) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 

@@ -13,7 +13,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { SignInCalendarVO } from '../../services/user/growth'
+import type { SignInCalendarVO } from '../../features/user/api/growth'
 
 const props = withDefaults(defineProps<{
   calendar: SignInCalendarVO | null

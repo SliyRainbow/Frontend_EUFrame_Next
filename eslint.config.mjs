@@ -5,7 +5,7 @@ const sourceIsolationPatterns = [{
   message: 'Production modules must not import fixtures, diagnostics or generated test output.'
 }]
 const uiStatePatterns = [{
-  group: ['**/composables/**', '**/components/**', '**/stores/**'],
+  group: ['**/composables/**', '**/components/**', '**/stores/**', '**/runtime/**'],
   message: 'Transport and model layers must not depend on UI state. Put pure shared policy in utils.'
 }]
 
@@ -55,6 +55,24 @@ export default withNuxt({
   files: ['app/services/**/*.ts', 'app/features/**/api/**/*.ts', 'app/features/**/model/**/*.ts'],
   rules: {
     'no-restricted-imports': ['error', {
+      patterns: [...sourceIsolationPatterns, ...uiStatePatterns]
+    }]
+  }
+}, {
+  files: ['app/services/**/*.ts'],
+  rules: {
+    'no-restricted-imports': ['error', {
+      patterns: [...sourceIsolationPatterns, ...uiStatePatterns, {
+        group: ['**/features/**'],
+        message: 'Shared transport and authentication must not depend on business features.'
+      }]
+    }]
+  }
+}, {
+  files: ['app/features/**/api/**/*.ts'],
+  rules: {
+    'no-restricted-imports': ['error', {
+      paths: ['vue', 'pinia', '#imports', '#app'],
       patterns: [...sourceIsolationPatterns, ...uiStatePatterns]
     }]
   }

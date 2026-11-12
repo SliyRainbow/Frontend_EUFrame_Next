@@ -49,7 +49,7 @@ describe('commerce cart api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/commerce/cart',
-      options: { baseURL: 'http://localhost:8080', credentials: 'include' }
+      options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include' }
     })
     expect(items[0]).toMatchObject({ itemId: '11', skuId: '21', productId: '31', merchantId: '41' })
   })
@@ -74,6 +74,7 @@ describe('commerce cart api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/cart/items',
       options: {
+        retry: false,
         method: 'POST',
         body: { skuId: '21', quantity: 2 },
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -91,6 +92,7 @@ describe('commerce cart api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/cart/items/11',
       options: {
+        retry: false,
         method: 'PUT',
         body: { quantity: 5 },
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -108,6 +110,7 @@ describe('commerce cart api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/cart/items',
       options: {
+        retry: false,
         method: 'DELETE',
         body: { itemIds: ['11', '12'] },
         headers: { 'X-EUFrame-CSRF': '1' },

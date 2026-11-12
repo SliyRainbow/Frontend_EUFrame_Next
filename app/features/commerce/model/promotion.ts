@@ -24,10 +24,6 @@ function integerWithin(value: string, min: number, max: number): boolean {
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max
 }
 
-function isZero(amount: string): boolean {
-  return compareAmounts(amount, '0') === 0
-}
-
 // ---------------------------------------------------------------------------
 // 运费
 // ---------------------------------------------------------------------------
@@ -87,11 +83,6 @@ export function shippingPolicyToForm(policy: ShippingPolicy): ShippingPolicyForm
     freeOverAmount: policy.freeOverAmount ?? '',
     freeOverPoints: policy.freeOverPoints === null ? '' : String(policy.freeOverPoints)
   }
-}
-
-/** 两种运费都是 0：包邮。 */
-export function isFreeShipping(policy: ShippingPolicy): boolean {
-  return isZero(policy.feeAmount) && policy.feePoints === 0
 }
 
 // ---------------------------------------------------------------------------

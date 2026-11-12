@@ -4,6 +4,15 @@
  * 这一类是真正"业务页面"的文案，跟前端各 page 一一对应，体量最大。
  */
 export default {
+  videoCarousel: { previous: '上一个推荐视频', next: '下一个推荐视频' },
+  contentDiscovery: {
+    shuffle: '换一换', refresh: '刷新',
+    recommended: '推荐', loadFailed: '内容加载失败，请重试', empty: '暂无可展示的作品',
+    all: '全部', latest: '最新', trending: '热门', ordering: '内容排序', categories: '选择子分类',
+    titles: { VIDEO: '探索视频', MUSIC: '探索音乐', LITERATURE: '探索文学', GAME: '探索游戏', GALLERY: '探索图集' },
+    descriptions: { VIDEO: '浏览创作者发布的视频与影像作品', MUSIC: '发现喜欢的音乐与专辑', LITERATURE: '发现故事与长短篇作品', GAME: '寻找下一款想玩的游戏', GALLERY: '浏览创作者发布的全部画集与视觉作品' }
+  },
+  musicCarousel: { label: '热门音乐推荐', carousel: '轮播', previous: '上一项音乐推荐', next: '下一项音乐推荐', select: '切换到 {title}' },
   home: {
     heroTitle: 'EUFRAME NEXT',
     heroSubtitle: 'CONNECT TO THE WORLD OF LOVE',
@@ -111,7 +120,7 @@ export default {
     },
     video:      { title: '视频',     description: '海量影像内容，发现你想看的世界', sections: { featured: '精选推荐', subtext: '编辑精选 · 每日更新' } },
     gallery:    { title: '图库',     description: '一图胜千言，记录与分享精彩瞬间', shelves: { popular: { title: '精选画廊', subtitle: '社区热度与高赞视觉艺术精选', viewWork: '查看图集', empty: '暂无精选图集' }, trending: { title: '热门画集', subtitle: '发现近期最受欢迎的插画与图集作品' } }, sections: { allGenres: '全部', explore: '探索图集', exploreSubtext: '浏览创作者发布的全部画集与视觉作品' } },
-    music:      { title: '音乐', description: '跨越流派的声音，唤起每一次共鸣', emptyAll: '暂时还没有发布音乐', viewAll: '查看全部', fallback: { artist: '未知音乐人', single: '单曲', untitled: '未命名曲目' }, shelves: { popular: { title: '热门', subtitle: '社区近期最受关注的音乐', empty: '暂无热门音乐', error: '热门音乐加载失败' }, latest: { title: '最新', subtitle: '刚刚发布的新曲与新作', empty: '暂无最新音乐', error: '最新音乐加载失败' }, random: { title: '随机推荐', subtitle: '换一组音乐，发现下一次心动', shuffle: '换一换', loading: '正在换一组…', empty: '暂无可推荐音乐', error: '推荐刷新失败，已保留上一组内容', retry: '重试' } }, collections: { back: '返回音乐首页', navigation: '音乐列表分类', loadFailed: '音乐列表加载失败，请稍后重试', loadMoreFailed: '加载更多音乐失败', retry: '重试', popular: { tab: '热门', title: '热门音乐', description: '社区近期最受关注的音乐', empty: '暂无热门音乐' }, latest: { tab: '最新', title: '最新音乐', description: '刚刚发布的新曲与新作', empty: '暂无最新音乐' } } },
+    music:      { title: '音乐', description: '跨越流派的声音，唤起每一次共鸣', emptyAll: '暂时还没有发布音乐', fallback: { artist: '未知音乐人', single: '单曲', untitled: '未命名曲目' }, collections: { back: '返回音乐首页', navigation: '音乐列表分类', loadFailed: '音乐列表加载失败，请稍后重试', loadMoreFailed: '加载更多音乐失败', retry: '重试', popular: { tab: '热门', title: '热门音乐', description: '社区近期最受关注的音乐', empty: '暂无热门音乐' }, latest: { tab: '最新', title: '最新音乐', description: '刚刚发布的新曲与新作', empty: '暂无最新音乐' } } },
     games:      { title: '游戏',     description: '发现好玩的游戏，分享你的战绩', shelves: { popular: { title: '热玩精选', subtitle: '近期社区热度较高的游戏作品', ranking: '热门排行', featuredLabel: '本期精选', otherSelections: '其他精选游戏', previous: '上一款游戏', next: '下一款游戏', selectGame: '切换到 {title}', empty: '暂无热门游戏', error: '热门游戏加载失败' } }, sections: { latest: '最新上架', latestSubtext: '最近发布和收录的游戏资源', loadFailed: '游戏列表加载失败，请稍后重试', retry: '重试', empty: '暂无游戏内容' } },
     literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
     community:  { title: '社区讨论', description: '在这里说出你的想法',           tabs: { follow: '我的关注' } },
@@ -553,7 +562,7 @@ export default {
   },
   recommendations: { title: '更多内容', subtitle: '继续探索社区里的热门作品' },
   detailError: { timeout: '加载超时，请检查网络后重试' },
-  contentMeta: { episodes: '{count} 集', tracks: '{count} 首', images: '{count} 张图片', duration: '总时长 {duration}', version: '版本 {version}', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
+  contentMeta: { episodes: '{count} 集', tracks: '{count} 首', images: '{count} 张图片', duration: '总时长 {duration}', version: '版本 {version}', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', moreTags: '查看其余 {count} 个标签', collapseTags: '收起', allTags: '全部标签', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
   contentFacts: { subtitles: '字幕语言', formats: '格式', resolution: '画面尺寸', album: '专辑', releaseDate: '发行日期', developer: '开发者', engine: '引擎', lyricsTracks: '附歌词曲目', discs: '碟数', downloadFiles: '下载文件', releases: '提供版本' },
   download: {
     settings: {

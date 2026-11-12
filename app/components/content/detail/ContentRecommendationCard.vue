@@ -19,7 +19,7 @@ const imageUrl = computed(() => imageFailed.value ? '' : safeImageUrl(props.item
 watch(() => props.item.coverUrl, () => { imageFailed.value = false })
 const avatarUrl = computed(() => avatarFailed.value ? '' : safeImageUrl(props.item.avatarUrl))
 watch(() => props.item.avatarUrl, () => { avatarFailed.value = false })
-const showViews = computed(() => props.item.type === 'VIDEO' && Boolean(props.item.views))
+const showViews = computed(() => Boolean(props.item.views))
 </script>
 
 <template>
@@ -56,12 +56,12 @@ const showViews = computed(() => props.item.type === 'VIDEO' && Boolean(props.it
     <div class="min-w-0 flex-1">
       <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
       <div data-testid="recommendation-meta" class="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
-        <div data-testid="recommendation-author" class="recommendation-author flex min-w-0 flex-1 items-center gap-1.5" :title="item.author">
+        <div data-testid="recommendation-author" class="flex min-w-0 flex-1 items-center gap-1.5" :title="item.author">
           <img v-if="avatarUrl" data-testid="recommendation-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="item.author" loading="lazy" @error="avatarFailed = true">
           <span v-else data-testid="recommendation-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="item.author">
             <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
           </span>
-          <span data-testid="recommendation-author-name" class="min-w-0 truncate" :class="{ 'recommendation-author__optional-name': showViews }">{{ item.author }}</span>
+          <span data-testid="recommendation-author-name" class="min-w-0 truncate">{{ item.author }}</span>
         </div>
         <span v-if="showViews" data-testid="recommendation-views" class="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
           <UIcon name="i-lucide-eye" class="size-3 shrink-0" aria-hidden="true" />
@@ -71,17 +71,3 @@ const showViews = computed(() => props.item.type === 'VIDEO' && Boolean(props.it
     </div>
   </article>
 </template>
-
-<style scoped>
-.recommendation-author {
-  container: recommendation-author / inline-size;
-}
-
-.recommendation-author__optional-name {
-  display: none;
-}
-
-@container recommendation-author (min-width: 7rem) {
-  .recommendation-author__optional-name { display: block; }
-}
-</style>

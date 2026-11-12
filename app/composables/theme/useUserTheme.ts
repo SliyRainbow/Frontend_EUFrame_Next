@@ -4,7 +4,7 @@
  */
 import { computed } from 'vue'
 import { useState } from '#imports'
-import type { UserProfileVO } from '../../services/user/profile'
+import type { UserProfileVO } from '../../features/user/api/profile'
 import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../features/theme/model/theme-settings'
 
 /** 站点默认的设置：只读，给没主题时的布局取值用。 */

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions } from '../../composables/content/useSearch'
-import { fetchSuggestions } from '../../services/search/search'
+import { fetchSuggestions } from '../../features/search/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
 import { adminNavigationPages, navigationGroupsForAdmin } from '../../config/admin-navigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'

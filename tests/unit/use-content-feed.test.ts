@@ -3,6 +3,7 @@ import { useNuxtApp, useState, resetNuxtImportMocks } from '#imports'
 import { __resetContentFeedStore, useContentFeed, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
 import { AUTO_LOAD_MAX_ITEMS, getRuntimeRegistry } from '../../app/composables/content/content-feed-runtime'
 import type { CursorPageDTO, ContentFeedRequest, ContentFeedItem } from '../../app/features/content/model/content-feed'
+import { ApiError } from '../../app/services/http'
 
 function content(id: number): ContentFeedItem {
   return {
@@ -235,6 +236,66 @@ describe('useContentFeed', () => {
     const surfaced = feed.error.value as Error
     expect(surfaced.message).toBe('load more failed')
     expect(surfaced.cause).toBe(failure)
+  })
+
+  it('keeps the current cards on refresh failure and clears the error after retry', async () => {
+    const fetchFeed = vi.fn()
+      .mockResolvedValueOnce(page([1], 'cursor-1', true))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(page([2], 'cursor-2', true))
+    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await feed.softRefresh()
+    expect(feed.items.value.map(item => item.id)).toEqual([1])
+    expect(feed.error.value).toBeTruthy()
+    await feed.softRefresh()
+    expect(feed.items.value.map(item => item.id)).toEqual([2])
+    expect(feed.error.value).toBeUndefined()
+  })
+
+  it('marks inline API failures as handled while preserving the original cause', async () => {
+    const failure = new ApiError(503, 'unavailable', null, 'api.content.fetchContentFeed')
+    const fetchFeed = vi.fn().mockResolvedValueOnce(page([1])).mockRejectedValueOnce(failure)
+    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await feed.softRefresh()
+    expect(failure.silent).toBe(true)
+    expect(feed.error.value).toMatchObject({ cause: failure })
+  })
+
+  it('retries the failed cursor and removes its error after success', async () => {
+    const fetchFeed = vi.fn()
+      .mockResolvedValueOnce(page([1], 'cursor-1', true))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(page([2], null, false))
+    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await expect(feed.loadMore()).rejects.toThrow('offline')
+    expect(feed.nextCursor.value).toBe('cursor-1')
+    await feed.loadMore()
+    expect(feed.items.value.map(item => item.id)).toEqual([1, 2])
+    expect(feed.error.value).toBeUndefined()
+  })
+
+  it('does not let a superseded refresh clear the current request loading state', async () => {
+    const oldRefresh = deferred<CursorPageDTO<ContentFeedItem>>()
+    const currentRefresh = deferred<CursorPageDTO<ContentFeedItem>>()
+    const fetchFeed = vi.fn()
+      .mockResolvedValueOnce(page([1], 'cursor-1', true))
+      .mockImplementationOnce(() => oldRefresh.promise)
+      .mockImplementationOnce(() => currentRefresh.promise)
+    const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    const oldRequest = feed.softRefresh()
+    const currentRequest = feed.reshuffle()
+    oldRefresh.reject(new Error('obsolete failure'))
+    await oldRequest
+    expect(feed.refreshing.value).toBe(true)
+    expect(feed.error.value).toBeUndefined()
+    currentRefresh.resolve(page([2]))
+    await currentRequest
+    expect(feed.refreshing.value).toBe(false)
+    expect(feed.items.value.map(item => item.id)).toEqual([2])
   })
 
   it('supports invalidate, isStale and clear', async () => {

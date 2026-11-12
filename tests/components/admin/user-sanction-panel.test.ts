@@ -6,11 +6,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import UserSanctionPanel from '../../../app/components/admin/users/UserSanctionPanel.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
-import type { AdminSanctionRecord } from '../../../app/services/admin/sanctions'
+import type { AdminSanctionRecord } from '../../../app/features/moderation/api/sanction-admin'
 
 const api = vi.hoisted(() => ({ fetchUserSanctions: vi.fn(), muteUser: vi.fn(), unmuteUser: vi.fn() }))
-vi.mock('../../../app/services/admin/sanctions', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/services/admin/sanctions')>()),
+vi.mock('../../../app/features/moderation/api/sanction-admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/moderation/api/sanction-admin')>()),
   ...api
 }))
 

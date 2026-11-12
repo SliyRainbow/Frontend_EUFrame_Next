@@ -1,5 +1,5 @@
 import { fetchAccountOrders } from '../../app/features/account/api/account-orders'
-import { fetchWalletHistory } from '../../app/services/user/wallet'
+import { fetchWalletHistory } from '../../app/features/user/api/wallet'
 import type { Fetcher } from '../../app/services/http'
 
 it('preserves server order, namespace identity and exact pass payment amounts', async () => {

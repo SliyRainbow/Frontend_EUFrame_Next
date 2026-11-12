@@ -96,7 +96,7 @@ describe('admin merchant api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/merchants/11/funds',
-      options: { baseURL: '/backend', credentials: 'include' }
+      options: { retry: false, baseURL: '/backend', credentials: 'include' }
     })
     expect(funds).toEqual({
       settledNetAmount: '475', settledCommissionAmount: '25', settledPoints: 800, settledOrders: 3, pendingAmount: '79.8',
@@ -122,7 +122,7 @@ describe('admin merchant api', () => {
     expect(suspended.status).toBe('SUSPENDED')
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/merchants/11/suspend',
-      options: { method: 'POST', body: { reason: '售假' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', body: { reason: '售假' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
     expect(calls[1]!.url).toBe('/api/admin/commerce/merchants/11/close')
     expect(calls[1]!.options.body).toEqual({ reason: '多次售假，关店' })

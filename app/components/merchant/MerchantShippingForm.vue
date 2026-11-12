@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../ui/LoadErrorState.vue'
 /**
  * 店铺设置里的「运费」：用现金付的单收多少元、用积分付的单收多少积分，满多少包邮。
  *
@@ -111,10 +112,7 @@ onMounted(() => { mounted = true; void load() })
       </p>
     </header>
 
-    <div v-if="failed" role="alert" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.shipping.loadFailed') }}</span>
-      <md-text-button data-testid="merchant-shipping-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed" compact :message="t('merchant.settings.shipping.loadFailed')" retry-test-id="merchant-shipping-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

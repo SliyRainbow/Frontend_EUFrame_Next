@@ -1,5 +1,5 @@
 import { formatMoneyAmount } from '../../utils/amount'
-import type { NotificationItem } from '../../services/message/notification-service'
+import type { NotificationItem } from '../../features/message/api/notifications'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 

@@ -38,8 +38,8 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: ()
 vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
-vi.mock('../../app/services/user/profile', () => ({ fetchUserProfile: profileFetch }))
-vi.mock('../../app/services/user/follow', () => ({ setFollowing: setAuthorFollowing }))
+vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: profileFetch }))
+vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: setAuthorFollowing }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
   fetchArticleActionStatus: interactions.fetchStatus,
   setArticleLike: interactions.toggleLike,

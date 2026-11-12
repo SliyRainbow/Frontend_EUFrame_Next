@@ -31,7 +31,7 @@ import {
   type ForumReplySort,
   type ForumTopicDetail,
   type ForumTopicSummary
-} from '../../services/forum/forum'
+} from '../../features/forum/api/forum'
 import { ApiError, type Fetcher } from '../../services/http'
 import { isValidId } from '../../utils/id'
 import { useAuthSession } from '../auth/useAuthSession'

@@ -13,14 +13,14 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import { ApiError } from '../../../services/http'
-import { fetchSearchResult, type SearchUser } from '../../../services/search/search'
+import { fetchSearchResult, type SearchUser } from '../../../features/search/api/search'
 import {
   fetchAdminForumModerators,
   grantAdminForumModerator,
   revokeAdminForumModerator,
   type AdminForumBoard,
   type AdminForumModerator
-} from '../../../services/admin/forum'
+} from '../../../features/forum/api/forum-admin'
 
 const props = defineProps<{ board: AdminForumBoard | null }>()
 const emit = defineEmits<{ close: [] }>()

@@ -5,6 +5,7 @@ import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { LiteratureBookData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentCardTags from '../common/ContentCardTags.vue'
 
 const props = withDefaults(defineProps<{ data: LiteratureBookData; rank?: number }>(), { rank: 0 })
 const { t } = useI18n()
@@ -19,17 +20,15 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
 const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
-const visibleTags = computed(() => props.data.tags.slice(0, 3))
 const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.id)}`)
 </script>
 
 <template>
-  <NuxtLink
+  <div
     data-testid="literature-book-card"
-    :to="detailHref"
-    :aria-label="data.title"
-    class="literature-book-card group block min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="literature-book-card group relative block min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-3"
   >
+    <NuxtLink data-testid="literature-book-card-link" :to="detailHref" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div class="literature-book-card__layout">
       <div
         data-testid="literature-book-card-cover"
@@ -79,13 +78,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
             <span class="truncate tabular-nums">{{ t('pages.literature.readingMinutes', { count: data.readingMinutes }) }}</span>
           </span>
         </div>
-        <div v-if="visibleTags.length" data-testid="literature-book-card-tags" class="flex max-h-[2.875rem] flex-wrap gap-1.5 overflow-hidden">
-          <span
-            v-for="tag in visibleTags"
-            :key="tag"
-            class="max-w-full truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] leading-4 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-          >{{ tag }}</span>
-        </div>
+        <ContentCardTags :tags="data.tags" />
 
         <div
           data-testid="literature-book-card-meta"
@@ -112,7 +105,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
             </span>
             <span data-testid="literature-book-card-author-name" class="literature-book-card__author-name min-w-0 truncate">{{ data.author }}</span>
           </span>
-          <span data-testid="literature-book-card-stats" class="inline-flex min-w-0 max-w-full items-center justify-self-end gap-3 text-slate-400 dark:text-slate-500">
+          <span data-testid="literature-book-card-stats" class="inline-flex shrink-0 items-center justify-self-end gap-2 text-slate-400 dark:text-slate-500">
             <span class="inline-flex min-w-0 items-center gap-1">
               <UIcon name="i-lucide-eye" class="size-3 shrink-0" />
               <span class="truncate tabular-nums">{{ data.views }}</span>
@@ -125,7 +118,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
         </div>
       </div>
     </div>
-  </NuxtLink>
+  </div>
 </template>
 
 <style src="../../../assets/css/literature-book-card.css" />

@@ -11,6 +11,7 @@ export type MessageTranslator = (key: string, values?: Record<string, unknown>) 
 interface KeyedError {
   messageKey?: string
   response?: { message?: unknown } | null
+  cause?: unknown
 }
 
 /**
@@ -23,9 +24,15 @@ interface KeyedError {
  * 注意：不要用返回值判断业务状态，判定依据只有 HTTP 状态码与业务码。
  */
 export function resolveErrorMessage(error: unknown, t: MessageTranslator, fallbackKey: string): string {
-  const key = (error as KeyedError | null)?.messageKey
+  let source = error as KeyedError | null
+  // Nuxt may wrap API errors; inspect a bounded cause chain without losing localization metadata.
+  for (let depth = 0; depth < 3 && !source?.messageKey && !source?.response?.message; depth++) {
+    if (!source?.cause || typeof source.cause !== 'object') break
+    source = source.cause as KeyedError
+  }
+  const key = source?.messageKey
   const raw = error instanceof Error ? error.message.trim() : ''
-  const serverMessage = (error as KeyedError | null)?.response?.message
+  const serverMessage = source?.response?.message
   if (typeof serverMessage === 'string' && serverMessage.trim() && serverMessage.trim() !== key) return serverMessage.trim()
   // message 等于 key 表示后端没给文案，unwrap 只是把 key 放进了 Error.message
   // A fetch/network Error.message is not a localized backend message and may contain URLs.

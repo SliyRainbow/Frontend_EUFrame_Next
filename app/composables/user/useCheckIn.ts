@@ -5,7 +5,7 @@ import {
   fetchSignInCalendar,
   performSignIn,
   type GrowthFetcher
-} from '../../services/user/growth'
+} from '../../features/user/api/growth'
 import { useCheckInClientRuntime } from '../../runtime/check-in.client'
 import { useCheckInStore } from '../../stores/check-in'
 import { useAuthSession } from '../auth/useAuthSession'

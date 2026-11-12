@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../ui/LoadErrorState.vue'
 /**
  * 审核台读小说：左边目录，右边读当前这一章。正文按章加载——修订稿里改过（或新加）的章节带着那一版正文，
  * 其余章节从作品当前的这一版里取。预览修订稿时对照线上目录，标出新章节、改过正文、改过标题的章节。
@@ -109,10 +110,7 @@ async function loadActive() {
           <h3>{{ active.title }}</h3>
         </header>
         <p v-if="loadingId && loadingId === active.id" class="review-novel__state">{{ t(`${PREVIEW}.loading`) }}</p>
-        <div v-else-if="loadError && loadError.id === active.id" class="review-novel__state">
-          <span>{{ loadError.message }}</span>
-          <md-text-button data-testid="review-chapter-retry" @click="loadActive">{{ t(`${PREVIEW}.retry`) }}</md-text-button>
-        </div>
+        <LoadErrorState v-else-if="loadError && loadError.id === active.id" compact :message="loadError.message" retry-test-id="review-chapter-retry" @retry="loadActive" />
         <ArticleRichText v-else :html="activeBody" variant="reading" data-testid="review-chapter-body">
           <template #empty>{{ t(`${PREVIEW}.emptyBody`) }}</template>
         </ArticleRichText>

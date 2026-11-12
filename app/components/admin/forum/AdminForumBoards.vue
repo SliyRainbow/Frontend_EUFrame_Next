@@ -21,7 +21,7 @@ import {
   type AdminForumBoardCategory,
   type AdminForumPostAccess,
   type AdminForumViewAccess
-} from '../../../services/admin/forum'
+} from '../../../features/forum/api/forum-admin'
 
 /** 与后端 V28 的 CHECK 约束一一对应 */
 const VIEW_ACCESS: readonly AdminForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'VIP']

@@ -38,6 +38,15 @@ function makeContent(overrides: Partial<ContentFeedItem> = {}): ContentFeedItem 
 }
 
 describe('MixedContentCard', () => {
+  it.each(['VIDEO', 'MUSIC', 'LITERATURE', 'GAME'] as const)('keeps %s tag links outside the primary card link', (type) => {
+    const wrapper = mount(MixedContentCard, { props: { item: makeContent({ type, tags: ['冒险', '日常', '同人'] }) }, global })
+    expect(wrapper.findAll('a')).toHaveLength(2)
+    expect(wrapper.find('a a').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="content-card-tags"]').findAll('a')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="content-card-tags-more"]').text()).toBe('+2')
+    expect(wrapper.get('[data-testid="content-card-tags"]').text()).not.toContain('同人')
+  })
+
   it('routes VIDEO contents to VideoCard (16:9 thumb)', () => {
     const wrapper = mount(MixedContentCard, { props: { item: makeContent({ type: 'VIDEO', preview: { kind: 'VIDEO', durationMs: null } }) }, global })
 
@@ -71,13 +80,13 @@ describe('MixedContentCard', () => {
   })
 
   it('uses the tile-shaped music card, never the list-row one', () => {
-    // 列表行卡（MusicTrackCard）是给音乐分区的排行列表用的，放进瀑布流格子会是一条细长横条
+    // 音乐信息流与分区统一使用封面卡片。
     const wrapper = mount(MixedContentCard, {
       props: { item: makeContent({ id: 9, type: 'MUSIC', preview: { kind: 'MUSIC', artist: 'Artist', album: 'Album', durationMs: null } }) },
       global
     })
 
-    expect(wrapper.get('[data-testid="music-mini-card"]').attributes('href')).toBe('/music/9')
+    expect(wrapper.get('[data-testid="music-mini-card-link"]').attributes('href')).toBe('/music/9')
     expect(wrapper.find('[data-testid="music-track-card"]').exists()).toBe(false)
   })
 

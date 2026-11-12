@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 帖子详情页：复用文章详情页的三栏骨架与组件——左侧 ArticleActionRail 操作栏、
  * 右栏 AuthorProfileCard（数据来自公开主页接口）+ 版块卡 + 相关帖子，
@@ -16,7 +17,7 @@ import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkel
 import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
 import ForumTopicDetailSkeleton from '../../../components/forum/ForumTopicDetailSkeleton.vue'
 import ReportDialog from '../../../components/common/ReportDialog.vue'
-import { submitReport, type ReportReason } from '../../../services/moderation/report'
+import { submitReport, type ReportReason } from '../../../features/moderation/api/reports'
 import ForumConfirmDialog from '../../../components/forum/ForumConfirmDialog.vue'
 import ForumModeratorMenu from '../../../components/forum/ForumModeratorMenu.vue'
 import { useForumBoards } from '../../../composables/forum/useForumBoards'
@@ -31,7 +32,7 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import { sanitizeRichText } from '../../../features/content/presentation/rich-text-sanitizer'
-import type { ForumReply } from '../../../services/forum/forum'
+import type { ForumReply } from '../../../features/forum/api/forum'
 import { commentHtmlToText, commentTextToHtml } from '../../../utils/comment-html'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../../../features/content/api/article-detail'
 import { formatMessageTime } from '../../../utils/message-time'
@@ -441,13 +442,7 @@ const typeBadge = computed(() => {
 <template>
   <div class="pb-10">
     <!-- 只有真正加载失败（且不在重试中）才展示错误态；首屏/切换一律走下方骨架 -->
-    <div v-if="error && !pending" data-testid="forum-topic-error" class="flex flex-col items-center gap-3 py-16 text-slate-400">
-      <p class="text-sm">{{ error }}</p>
-      <button type="button" data-testid="forum-topic-retry" class="text-sm text-blue-600 hover:underline" @click="refresh()">
-        {{ t('forum.retry') }}
-      </button>
-      <NuxtLink to="/community" class="text-sm transition-colors hover:text-blue-600">{{ t('forum.title') }}</NuxtLink>
-    </div>
+    <LoadErrorState v-if="error && !pending" data-testid="forum-topic-error" :message="error" retry-test-id="forum-topic-retry" @retry="refresh()" />
 
     <!-- 加载中也渲染完整三栏布局：主列/操作栏/侧栏各自出骨架，与文章详情页一致 -->
     <ContentDetailLayout
@@ -668,7 +663,7 @@ const typeBadge = computed(() => {
         <section
           v-if="related.length"
           data-testid="forum-related"
-          class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 xl:sticky xl:top-0"
         >
           <p class="px-2 pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('forum.topic.related') }}</p>
           <div class="mt-1.5">

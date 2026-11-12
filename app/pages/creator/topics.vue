@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 创作者中心·我的帖子：全部状态（草稿/待审/已发布/被驳回/已隐藏）的列表与管理。
  * 编辑统一跳创作者发帖编辑器（?topic=id 进入编辑模式）；草稿可直接发布；删除为软删。
@@ -17,7 +18,7 @@ import {
   publishForumTopic,
   type ForumTopicStatus,
   type ForumTopicSummary
-} from '../../services/forum/forum'
+} from '../../features/forum/api/forum'
 import { formatMessageTime } from '../../utils/message-time'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
@@ -219,16 +220,7 @@ onMounted(() => { void load() })
       <div v-for="index in 6" :key="index" class="ef-shimmer h-16 rounded-md" />
     </div>
 
-    <section
-      v-else-if="error"
-      data-testid="creator-topics-error"
-      class="flex min-h-48 flex-col items-center justify-center gap-3 rounded-md border border-rose-200 bg-rose-50 p-5 text-center dark:border-rose-900/50 dark:bg-rose-950/30"
-    >
-      <p class="text-sm text-rose-700 dark:text-rose-200">{{ t('forum.loadFailed') }}</p>
-      <button type="button" class="h-9 rounded-md bg-rose-600 px-4 text-sm font-semibold text-white" @click="load">
-        {{ t('forum.retry') }}
-      </button>
-    </section>
+    <LoadErrorState v-else-if="error" data-testid="creator-topics-error" :message="t('forum.loadFailed')" @retry="load" />
 
     <section
       v-else-if="items.length"

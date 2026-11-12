@@ -88,7 +88,7 @@ onBeforeUnmount(stopPolling)
   -->
   <header
     data-testid="app-topbar"
-    class="relative z-[35] flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
+    class="relative z-[35] flex h-16 items-center gap-3 max-[359px]:gap-1 border-b border-slate-200 bg-white px-4 max-[359px]:px-2 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
   >
     <md-icon-button
       data-testid="topbar-mobile-menu"
@@ -101,7 +101,7 @@ onBeforeUnmount(stopPolling)
     </md-icon-button>
     <TopbarSearch v-if="showsSearch" ref="searchRef" :admin="isAdmin" />
 
-    <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+    <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
       <md-icon-button
         v-if="showsSearch"
         data-testid="topbar-mobile-search"
@@ -118,6 +118,7 @@ onBeforeUnmount(stopPolling)
         v-if="mode === 'public' && siteSettings.isModuleEnabled('market') && shows('cart')"
         data-testid="topbar-cart"
         type="button"
+        class="shrink-0"
         :aria-label="t('topbar.cart')"
         @click="router.push('/market/cart')"
       >
@@ -127,7 +128,7 @@ onBeforeUnmount(stopPolling)
         v-if="shows('notifications')"
         data-testid="notification-button"
         type="button"
-        class="relative hidden sm:inline-flex"
+        class="relative inline-flex shrink-0"
         :aria-label="t('topbar.notifications')"
         @click="goMessages"
       >

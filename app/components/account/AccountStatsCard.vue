@@ -9,14 +9,14 @@
  * 那里才是按分区做事的地方。
  *
  * 收藏是三种收藏的总和（作品 + 帖子 + 商品），口径由
- * [totalFavoriteCount](../../services/user/profile.ts) 唯一定义。
+ * [totalFavoriteCount](../../features/user/api/profile.ts) 唯一定义。
  *
  * 除获赞外每格都链到个人主页的对应栏目（?tab=）——这几个数字读完总要问
  * "那我在哪看"，答案就是主页那几个栏目，不必再造一套列表页。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { totalFavoriteCount, type UserProfileVO } from '../../services/user/profile'
+import { totalFavoriteCount, type UserProfileVO } from '../../features/user/api/profile'
 import type { UserContentTabKey } from '../../composables/user/useUserContent'
 
 const props = defineProps<{

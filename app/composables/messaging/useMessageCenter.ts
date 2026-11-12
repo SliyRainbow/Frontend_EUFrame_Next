@@ -9,12 +9,12 @@ import {
   markConversationAsRead,
   type ChatMessageDTO,
   type MessageFetcher
-} from '../../services/message/message-service'
+} from '../../features/message/api/messages'
 import {
   createMessageSocketClient,
   type MessageSocketClient,
   type MessageSocketClientFactory
-} from '../../services/message/message-socket'
+} from '../../features/message/realtime/message-socket'
 import { useMessageCenterClientRuntime } from '../../runtime/message-center.client'
 import { useMessageCenterStore } from '../../stores/message-center'
 import { useAuthSession } from '../auth/useAuthSession'

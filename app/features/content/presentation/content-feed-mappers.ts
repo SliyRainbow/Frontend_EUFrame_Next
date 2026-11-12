@@ -1,4 +1,3 @@
-import type { VisualCardData } from '../../../types/content-cards'
 import type { GalleryCardData, GameCardData, LiteratureBookData, ContentRecommendationItem, VideoCardData } from '../../../types/content'
 import { isRecommendableContentType } from '../../../types/content'
 import type { MusicTrackData } from '../../../types/music'
@@ -81,29 +80,19 @@ export function mapContentToVideoCard(content: ContentFeedItem): VideoCardData {
     avatarUrl: content.authorAvatar,
     avatarHue: stableHue(content.authorId ?? content.id),
     plays: formatCount(content.viewCount),
+    likes: formatCount(content.likeCount),
     danmaku: formatCount(content.commentCount),
     duration: previewText(content, 'duration', ''),
     relativeTime: formatDate(content.createdAt),
     followed: false,
-    thumbHue: stableHue(content.id)
+    thumbHue: stableHue(content.id),
+    tags: [...content.tags]
   }
 }
 
-function pickRatio(content: ContentFeedItem): VisualCardData['ratio'] {
+function pickRatio(content: ContentFeedItem): GalleryCardData['ratio'] {
   if (content.preview?.kind === 'GALLERY') return content.preview.aspectRatio
   return '16:9'
-}
-
-export function mapContentToVisualCard(content: ContentFeedItem): VisualCardData {
-  return {
-    id: String(content.id),
-    title: content.title,
-    coverUrl: content.coverUrl,
-    author: authorName(content),
-    ago: formatDate(content.createdAt),
-    ratio: pickRatio(content),
-    thumbHue: stableHue(content.id)
-  }
 }
 
 export function mapContentToGalleryCard(content: ContentFeedItem): GalleryCardData {

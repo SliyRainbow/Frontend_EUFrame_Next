@@ -1,0 +1,12 @@
+/* 卡片信息行：作者昵称始终保留并用省略号截断，仅在宽卡片下展示附加徽章。 */
+.content-card-meta {
+  container: content-card-meta / inline-size;
+}
+
+.content-card-meta__badge {
+  display: none;
+}
+
+@container content-card-meta (min-width: 20rem) {
+  .content-card-meta__badge { display: inline; }
+}

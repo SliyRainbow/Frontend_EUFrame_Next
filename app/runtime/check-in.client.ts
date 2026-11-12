@@ -1,4 +1,4 @@
-import type { GrowthFetcher } from '../services/user/growth'
+import type { GrowthFetcher } from '../features/user/api/growth'
 
 /** Promise 只在浏览器内存中去重，不进入 Pinia hydration。 */
 export interface CheckInClientRuntime {

@@ -36,7 +36,7 @@ export default {
   "deliveryHelp": "网关完整地址，如 https://files.example.com；开发站与生产站均通过独立网关域名读取文件",
   "bindingNotice": "此位置已有文件或上传记录。为避免已有文件失联，{fields} 不能直接修改。名称、访问凭据和交付设置仍可修改。",
   "fieldSeparator": "、",
-  "lockedFieldHelp": "已有文件仍使用此配置；更换存储目标请新增位置。",
+  "lockedFieldHelp": "此位置已用于上传或被文件引用；更换存储目标请新增位置。",
   "newLocationHelp": "更换存储目标时，新增位置并设为默认即可用于后续上传；已有文件继续从原位置读取。新增位置不会自动搬迁文件。",
   "createFromCurrent": "以此配置新增位置",
   "credentials": "加密凭据",

@@ -41,6 +41,15 @@ const apiItem = {
 }
 
 describe('recommendations api', () => {
+  it('requests the selected section and category and refuses mixed-section results', async () => {
+    const { calls, fetcher } = recordingFetcher({ items: [apiItem], hasMore: false });
+    await expect(fetchRecommendations({ type: 'video', category: 'animations' }, { fetcher })).resolves.toMatchObject({
+      items: [{ type: 'VIDEO' }]
+    })
+    expect(calls[0]?.options.query).toMatchObject({ type: 'video', category: 'animations' })
+    await expect(fetchRecommendations({ type: 'literature' }, { fetcher })).rejects.toThrow('content type')
+  })
+
   it('pages through the feed with the shared card mapper and keeps the session seed', async () => {
     const { calls, fetcher } = recordingFetcher({
       items: [apiItem], nextCursor: 'r1|5|20', hasMore: true, size: 20, seed: 5, personalized: true

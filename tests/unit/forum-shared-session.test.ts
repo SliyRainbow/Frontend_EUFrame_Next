@@ -3,14 +3,14 @@ import { flushPromises } from '@vue/test-utils'
 import { resetNuxtImportMocks, useState } from '#imports'
 import { useForumBoards } from '../../app/composables/forum/useForumBoards'
 import { useForumModeration } from '../../app/composables/forum/useForumModeration'
-import type { ForumBoard } from '../../app/services/forum/forum'
-import type { ForumModeratorScope } from '../../app/services/forum/moderation'
+import type { ForumBoard } from '../../app/features/forum/api/forum'
+import type { ForumModeratorScope } from '../../app/features/forum/api/forum-moderation'
 
 const api = vi.hoisted(() => ({ fetchForumBoards: vi.fn(), setForumBoardFollowing: vi.fn() }))
 const moderationApi = vi.hoisted(() => ({ fetchModeratorScope: vi.fn(), moderateTopic: vi.fn(),
   applyForBoardModerator: vi.fn(), moderateAcceptReply: vi.fn(), moderateDeleteReply: vi.fn(), moderateHighlightReply: vi.fn() }))
-vi.mock('../../app/services/forum/forum', () => api)
-vi.mock('../../app/services/forum/moderation', () => moderationApi)
+vi.mock('../../app/features/forum/api/forum', () => api)
+vi.mock('../../app/features/forum/api/forum-moderation', () => moderationApi)
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 const board = (name: string, followed = false) => ({ slug: 'general', name, followed, followCount: 1 } as ForumBoard)

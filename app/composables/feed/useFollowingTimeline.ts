@@ -28,7 +28,7 @@ import {
   type FollowingTimelinePage,
   type SuggestedCreator
 } from '../../features/feed/model/following-timeline'
-import { toggleForumTopicFavorite } from '../../services/forum/forum'
+import { toggleForumTopicFavorite } from '../../features/forum/api/forum'
 import type { Fetcher } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 

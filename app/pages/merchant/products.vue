@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 我的商品：建商品、配规格、上下架。
  *
@@ -293,10 +294,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
       首屏骨架：判据是「还没加载完」而不是「正在加载」。SSR 阶段 onMounted 尚未执行、
       pending 还是 false，用 pending 判会让首屏直接渲染成空态。与 account/merchant.vue 一致。
     -->
-    <div v-if="shop.loadFailed.value" role="alert" data-testid="merchant-products-error" class="flex items-center gap-3 py-6 text-sm">
-      {{ t('common.loadFailed') }}
-      <md-text-button :disabled="shop.pending.value || undefined" @click="shop.refresh">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="shop.loadFailed.value" data-testid="merchant-products-error" :message="t('common.loadFailed')" :pending="shop.pending.value || undefined" @retry="shop.refresh" />
 
     <div v-if="!shop.loaded.value && !shop.loadFailed.value" class="space-y-3" aria-hidden="true">
       <div v-for="n in 3" :key="n" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-extra-large)]" />

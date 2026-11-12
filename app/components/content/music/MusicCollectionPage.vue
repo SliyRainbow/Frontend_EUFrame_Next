@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { computed, ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import type { ContentFeedSort } from '../../../features/content/model/content-feed'
 import { useContentFeed } from '../../../composables/content/useContentFeed'
 import { useFeedRevalidation } from '../../../composables/content/useFeedRevalidation'
+import { useWaterfallGrid } from '../../../composables/ui/useWaterfallGrid'
 import { mapContentToMusicTrack } from '../../../features/content/presentation/content-feed-mappers'
+import { MUSIC_CARD_GRID_CLASS } from '../../../features/content/presentation/content-card-layout'
 import PageHeader from '../common/PageHeader.vue'
 import EmptyState from '../common/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
-import MusicTrackCard from '../cards/MusicTrackCard.vue'
-import MusicTrackSkeleton from '../skeletons/MusicTrackSkeleton.vue'
+import ContentFeedbackCard from '../../recommendation/ContentFeedbackCard.vue'
+import MusicMiniCard from '../cards/MusicMiniCard.vue'
+import MusicMiniCardSkeleton from '../skeletons/MusicMiniCardSkeleton.vue'
 
 /**
  * 「查看全部」的两份榜单。地址（/music/explore/popular）与文案用这个 key，取数用它对应的排序：
@@ -32,18 +36,21 @@ const feed = useContentFeed({
 })
 useFeedRevalidation(feed)
 
+const grid = ref<HTMLElement | null>(null)
 const loadMoreError = ref(false)
+useWaterfallGrid(grid)
 const tracks = computed(() => feed.items.value.map((content, index) => mapContentToMusicTrack(content, index + 1)))
 const title = computed(() => t(`pages.music.collections.${props.collection}.title`))
 const description = computed(() => t(`pages.music.collections.${props.collection}.description`))
 const ranked = computed(() => props.collection === 'popular')
-const showInitialLoading = computed(() => !feed.loaded.value && !tracks.value.length)
-const showEmpty = computed(() => feed.loaded.value && !tracks.value.length)
+const showInitialLoading = computed(() => !feed.loaded.value && !tracks.value.length && !feed.error.value)
+const showEmpty = computed(() => feed.loaded.value && !tracks.value.length && !feed.error.value)
 
-async function loadMore() {
+async function loadMore(continueWindow = false) {
   loadMoreError.value = false
   try {
-    await feed.loadMore()
+    if (continueWindow) await feed.continueAutoLoad()
+    else await feed.loadMore()
   } catch {
     loadMoreError.value = true
   }
@@ -63,32 +70,32 @@ async function loadMore() {
       <NuxtLink to="/music/explore/latest" class="collection-tab" :class="collection === 'latest' ? 'is-active' : ''" :aria-current="collection === 'latest' ? 'page' : undefined">{{ t('pages.music.collections.latest.tab') }}</NuxtLink>
     </nav>
 
-    <section v-if="showInitialLoading" data-testid="music-collection-skeleton" class="space-y-1">
-      <MusicTrackSkeleton v-for="index in 10" :key="index" />
+    <LoadErrorState v-if="feed.error.value && !tracks.length" data-testid="music-collection-error" :message="t('common.loadFailed')" :pending="feed.pending.value" @retry="feed.loadInitial" />
+    <section v-else-if="showInitialLoading" data-testid="music-collection-skeleton" :class="MUSIC_CARD_GRID_CLASS">
+      <MusicMiniCardSkeleton v-for="index in 10" :key="index" />
     </section>
 
     <EmptyState v-else-if="showEmpty" :message="t(`pages.music.collections.${collection}.empty`)" />
 
-    <section v-else data-testid="music-collection-list" class="divide-y divide-slate-100 dark:divide-slate-800/80">
-      <MusicTrackCard v-for="track in tracks" :key="track.id" :data="track" :show-rank="ranked" />
-      <div v-if="feed.loadingMore.value" data-testid="music-collection-loading-more" class="space-y-1 py-1">
-        <MusicTrackSkeleton v-for="index in 4" :key="index" :show-rank="ranked" />
-      </div>
-      <div v-if="loadMoreError" data-testid="music-collection-load-more-error" role="status" class="py-5 text-center text-sm text-red-600 dark:text-red-300">
-        <span>{{ t('pages.music.collections.loadMoreFailed') }}</span>
-        <button type="button" class="ml-2 font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-blue-400" @click="loadMore">{{ t('pages.music.collections.retry') }}</button>
-      </div>
+    <template v-else>
+      <section ref="grid" data-testid="music-collection-list" :class="MUSIC_CARD_GRID_CLASS">
+        <ContentFeedbackCard v-for="(track, index) in tracks" :key="track.id" :item="feed.items.value[index]!">
+          <MusicMiniCard :data="track" :rank="ranked ? track.rank : 0" />
+        </ContentFeedbackCard>
+        <MusicMiniCardSkeleton v-for="index in (feed.loadingMore.value ? 4 : 0)" :key="'loading-' + index" />
+      </section>
+      <LoadErrorState v-if="loadMoreError" data-testid="music-collection-load-more-error" compact :message="t('pages.music.collections.loadMoreFailed')" @retry="loadMore" />
       <InfiniteScrollSentinel
-        v-if="!loadMoreError"
+        v-else
         data-testid="music-collection-sentinel"
         silent-loading
         :has-more="feed.hasMore.value"
         :loading-more="feed.loadingMore.value"
         :auto-load="!feed.autoLoadExhausted.value"
-        @load-more="loadMore"
-        @continue="feed.continueAutoLoad"
+        @load-more="loadMore()"
+        @continue="loadMore(true)"
       />
-    </section>
+    </template>
   </div>
 </template>
 

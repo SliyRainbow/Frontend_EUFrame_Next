@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { StorageAdapterField } from '../../../services/admin/storage'
+import type { StorageAdapterField } from '../../../features/system/api/storage-admin'
 
 /**
  * 一组存储设置的输入框：适配器的字段与交付方式的字段都用它。明文设置在上，加密凭据另起一组；

@@ -21,7 +21,7 @@ import { setResponseHeader } from 'h3'
 import { useRequestEvent, useRequestHeaders, useState } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { carriesAccessCookie } from '../services/auth/boot-refresh'
-import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../services/user/profile'
+import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../features/user/api/profile'
 
 interface MeResponse {
   code: number

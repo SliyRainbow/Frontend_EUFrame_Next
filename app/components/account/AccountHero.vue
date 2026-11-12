@@ -9,7 +9,7 @@ import ProfileHero from '../shared/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
-import type { UserProfileVO } from '../../services/user/profile'
+import type { UserProfileVO } from '../../features/user/api/profile'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 const props = defineProps<{

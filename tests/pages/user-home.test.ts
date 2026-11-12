@@ -16,9 +16,10 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import UserHomePage from '../../app/pages/user/[id].vue'
 
 const VIEWER = ref<{ id: string } | null>(null)
+const SESSION_KEY = ref('guest')
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: ref(true), currentUser: VIEWER })
+  useAuthSession: () => ({ isAuthenticated: ref(true), currentUser: VIEWER, sessionKey: SESSION_KEY })
 }))
 
 const global = {
@@ -58,6 +59,7 @@ let followRequests: string[]
 let failFollow: boolean
 /** 资料接口带的账号状态；缺省是正常账号（接口不带这个字段时同样按正常处理） */
 let standing: string | undefined
+let socialListsVisible = true
 
 function stubFetch() {
   hits = {}
@@ -65,6 +67,7 @@ function stubFetch() {
   followRequests = []
   failFollow = false
   standing = undefined
+  socialListsVisible = true
   const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
 
   ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string }) => {
@@ -85,6 +88,7 @@ function stubFetch() {
           role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
           contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
           favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
+          followingCount: 12, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
           ...(standing ? { standing } : {})
         }
       }
@@ -104,6 +108,7 @@ function stubFetch() {
       }
     }
     if (url === '/api/users/7/followers') return { code: 200, data: page([]) }
+    if (url === '/api/users/7/following') return { code: 200, data: page([{ id: '9', nickname: '关注的用户', avatar: null, level: 3, bio: '用户简介' }]) }
     throw new Error(`unexpected fetch: ${url}`)
   })
 }
@@ -149,6 +154,23 @@ describe('user home tabs', () => {
     // 落地就该只取动态那一份，不该顺手把作品也拉一遍
     expect(hits['/api/forum/users/7/topics']).toBe(1)
     expect(hits['/api/content/authors/7/articles']).toBeUndefined()
+  })
+
+  it('loads the public following list through the shared people panel', async () => {
+    const wrapper = await renderHome({ tab: 'following' })
+    expect(hits['/api/users/7/following']).toBe(1)
+    expect(wrapper.get('[data-testid="user-home-tab-following"]').text()).toContain('12')
+    expect(wrapper.find('a[href="/user/9"]').exists()).toBe(true)
+    const person = wrapper.get('[data-testid="user-card"]')
+    expect(person.get('[data-testid="user-card-level"]').text()).toBe('Lv.3')
+    expect(person.get('[data-testid="user-card-bio"]').text()).toBe('用户简介')
+  })
+
+  it.each(['following', 'followers'])('does not request a private %s list', async (tab) => {
+    socialListsVisible = false
+    const wrapper = await renderHome({ tab })
+    expect(hits[`/api/users/7/${tab}`]).toBeUndefined()
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('未公开')
   })
 
   it('falls back to works for a tab value that is not a real tab', async () => {
@@ -278,12 +300,13 @@ describe('user home favourites', () => {
     expect(hits['/api/commerce/product-favorites']).toBeUndefined()
   })
 
-  it('badges a visitor with the article favourite count only', async () => {
-    // 徽标得和访客真能打开的内容对得上，也不必把某人收藏了多少商品广播出去
+  it('does not present a private favorite count or a construction placeholder to visitors', async () => {
     VIEWER.value = { id: '99' }
     const wrapper = await renderHome({ tab: 'favorites' })
 
-    expect(wrapper.get('[data-testid="user-home-tab-favorites"]').text()).toContain('3')
+    expect(wrapper.get('[data-testid="user-home-tab-favorites"]').text()).toBe('收藏')
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('这位用户还没有公开的作品收藏')
+    expect(wrapper.text()).not.toContain('此频道正在建设中')
   })
 
   it('offers the three groups on your own page and badges them as a total', async () => {

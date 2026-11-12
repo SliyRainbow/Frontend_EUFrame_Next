@@ -177,8 +177,9 @@ export function deleteRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string)
  * 轻则看漏，重则把受分级限制的作品、别人的推荐留给下一个坐到这台电脑前的人。
  * 作废后 getCachedData 不再返回旧数据，下一次 ensureLoaded 重取；在途请求随代次推进一并作废。
  */
-export function invalidateAllFeeds(registry: FeedRegistry, runtimeRegistry: FeedRuntimeRegistry) {
+export function invalidateAllFeeds(registry: FeedRegistry, runtimeRegistry: FeedRuntimeRegistry, accepts: (key: string) => boolean = () => true) {
   for (const [key, entry] of Object.entries(registry.entries)) {
+    if (!accepts(key)) continue
     entry.invalidated = true
     const runtime = runtimeRegistry.entries[key]
     if (runtime) advanceGeneration(runtime)

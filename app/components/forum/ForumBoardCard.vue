@@ -2,7 +2,7 @@
 /** 版块信息卡：图标、简介、统计与关注按钮。用于社区首页（选中版块时）与帖子详情右栏。 */
 import { useI18n } from '#imports'
 import ForumBoardModerators from './ForumBoardModerators.vue'
-import type { ForumBoard } from '../../services/forum/forum'
+import type { ForumBoard } from '../../features/forum/api/forum'
 
 defineProps<{
   board: ForumBoard

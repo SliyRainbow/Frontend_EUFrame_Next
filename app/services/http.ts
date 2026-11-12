@@ -26,9 +26,18 @@ export interface FetchOptions {
   signal?: AbortSignal
   /** ofetch / $fetch 的 credentials 选项；'include' 让浏览器跨域时自动发 cookie */
   credentials?: 'omit' | 'same-origin' | 'include'
+  /** Session recovery owns replays; the transport must not repeat failed requests independently. */
+  retry?: false
 }
 
 export type Fetcher = <T>(url: string, options?: FetchOptions) => Promise<ApiResult<T>>
+
+/** Injectable transport context shared by public and administrative API clients. */
+export interface ApiRequestOptions {
+  apiBase?: string
+  fetcher?: Fetcher
+  signal?: AbortSignal
+}
 
 export function getDefaultFetcher(): Fetcher {
   const fetcher = (globalThis as { $fetch?: Fetcher }).$fetch
@@ -238,7 +247,8 @@ export function buildOptions(args: BuildOptionsArgs): FetchOptions {
   }
 
   const out: FetchOptions = {
-    credentials: args.credentials ?? 'include'
+    credentials: args.credentials ?? 'include',
+    retry: false
   }
   if (Object.keys(headers).length) out.headers = headers
   if (args.apiBase) out.baseURL = args.apiBase

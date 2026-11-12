@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 钱包页面：组合资产概览、按会话隔离的流水和充值回执。
  * 按路由选择流水类型，首次仅加载当前标签；已加载标签的缓存仅在当前会话内复用。
@@ -11,7 +12,7 @@ import PaginationBar from '../../components/shared/PaginationBar.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { WalletTransactionType } from '../../services/user/wallet'
+import type { WalletTransactionType } from '../../features/user/api/wallet'
 import { useWalletHistory } from '../../composables/user/useWalletHistory'
 import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
@@ -347,10 +348,7 @@ function amountTone(amount: string | number) {
       </header>
 
       <div class="p-5">
-        <div v-if="historyError" role="alert" data-testid="wallet-history-error" class="mb-4 flex items-center justify-between gap-3 text-sm">
-          <span>{{ t('account.wallet.history.loadFailed') }}</span>
-          <md-text-button @click="loadTab(activeTab, currentState.current)">{{ t('common.retry') }}</md-text-button>
-        </div>
+        <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
         <div v-if="pending && !items.length" class="space-y-3" aria-hidden="true"><div v-for="item in 4" :key="item" class="ef-shimmer h-16 rounded-xl" /></div>
         <div v-else-if="!items.length" class="flex flex-col items-center justify-center gap-3 py-16">
           <div class="grid size-32 place-items-center rounded-full bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600">

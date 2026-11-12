@@ -1,5 +1,5 @@
 import { notificationDestination } from '../../app/composables/messaging/notification-destination'
-import type { NotificationItem } from '../../app/services/message/notification-service'
+import type { NotificationItem } from '../../app/features/message/api/notifications'
 
 function notification(overrides: Partial<NotificationItem>): NotificationItem {
   return {

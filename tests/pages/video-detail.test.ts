@@ -23,7 +23,7 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: ()
 vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
-vi.mock('../../app/services/user/follow', () => ({
+vi.mock('../../app/features/user/api/follow', () => ({
   setFollowing: interactionMocks.setAuthorFollowing
 }))
 vi.mock('../../app/features/content/api/article-actions', () => ({

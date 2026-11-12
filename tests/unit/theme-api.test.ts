@@ -4,7 +4,7 @@
  */
 import { fetchMyTheme, mapActiveTheme, resetMyTheme, saveMyTheme } from '../../app/features/theme/api/theme'
 import { defaultThemeSettings, normalizeThemeSettings } from '../../app/features/theme/model/theme-settings'
-import { mapUserProfile } from '../../app/services/user/profile'
+import { mapUserProfile } from '../../app/features/user/api/profile'
 import type { Fetcher } from '../../app/services/http'
 
 interface RecordedOptions {

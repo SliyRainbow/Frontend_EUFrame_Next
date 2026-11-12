@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 工作台。
  *
@@ -94,10 +95,7 @@ useSeo({
       <div v-for="placeholder in 4" :key="placeholder" class="ef-shimmer h-28 rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <div v-else-if="!summary.loaded.value" role="alert" class="space-y-3 text-sm">
-      <p>{{ t('common.loadFailed') }}</p>
-      <md-text-button data-testid="merchant-dashboard-retry" @click="summary.refresh">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-else-if="!summary.loaded.value" :message="t('common.loadFailed')" retry-test-id="merchant-dashboard-retry" @retry="summary.refresh" />
 
     <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <NuxtLink

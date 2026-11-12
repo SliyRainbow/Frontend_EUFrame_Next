@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 我的订单：买家的订单列表。
  *
@@ -239,10 +240,7 @@ onMounted(() => {
       />
     </div>
 
-    <div v-if="loadFailed" role="alert" class="mt-4 space-y-3 text-sm">
-      <p>{{ t('pages.orders.loadFailed') }}</p>
-      <md-text-button data-testid="orders-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="loadFailed" :message="t('pages.orders.loadFailed')" retry-test-id="orders-retry" @retry="load" />
     <div v-else-if="!loaded" data-testid="orders-skeleton" class="mt-4 space-y-3" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>

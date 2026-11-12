@@ -15,7 +15,7 @@ import LevelBadge from '../../components/shared/LevelBadge.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useGrowth } from '../../composables/user/useGrowth'
-import type { GrowthTaskVO } from '../../services/user/growth'
+import type { GrowthTaskVO } from '../../features/user/api/growth'
 definePageMeta({})
 const { t } = useI18n()
 const { isAuthenticated } = useAuthSession()

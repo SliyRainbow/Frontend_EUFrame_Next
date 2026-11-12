@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 论坛管理·帖子：状态筛选 + 标题搜索 + 审核（通过/驳回）+ 处置（置顶/精华/锁定/隐藏/恢复/删除）。
- * 待审帖行内直接给"通过/驳回"；其余状态给处置按钮组。所有动作走 services/admin/forum。
+ * 待审帖行内提供审核操作，其余状态提供处置操作；请求统一使用 features/forum/api/forum-admin。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -22,7 +22,7 @@ import {
   reviewAdminForumTopic,
   type AdminForumTopicItem,
   type AdminForumTopicStatus
-} from '../../../services/admin/forum'
+} from '../../../features/forum/api/forum-admin'
 
 const { t } = useI18n()
 const feedback = useFeedback()

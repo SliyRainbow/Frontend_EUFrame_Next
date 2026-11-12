@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 售后详情：买家要什么、为什么、要退多少；这一步的期限；买家寄回的物流与寄往的地址；
  * 每一步谁做的、发起过的退款到了哪一步。操作：同意、拒绝（必填原因）、确认收到退货。
@@ -192,10 +193,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
 <template>
   <section data-testid="merchant-after-sale-detail-page" class="space-y-5">
-    <div v-if="failed" role="alert" class="space-y-3 text-sm">
-      <p>{{ t('common.loadFailed') }}</p>
-      <md-text-button data-testid="merchant-after-sale-detail-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed" :message="t('common.loadFailed')" retry-test-id="merchant-after-sale-detail-retry" @retry="load" />
     <div v-else-if="!loaded || !detail || !afterSale" data-testid="merchant-after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-48 w-full rounded-[var(--md-sys-shape-large)]" />

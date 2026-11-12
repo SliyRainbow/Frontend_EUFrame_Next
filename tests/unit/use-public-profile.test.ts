@@ -22,7 +22,7 @@ describe('usePublicProfile', () => {
     await vi.waitFor(() => expect(state.profile.value?.id).toBe('42'))
 
     expect(requestFetch).toHaveBeenCalledWith('/api/users/42', expect.objectContaining({ credentials: 'include' }))
-    expect(nuxtAppPayload.data['public-profile:42']).toBeTruthy()
+    expect(Object.keys(nuxtAppPayload.data).some(key => key.startsWith('public-profile:42:'))).toBe(true)
     expect(nuxtAppPayload.data['public-profile']).toBeUndefined()
   })
 })

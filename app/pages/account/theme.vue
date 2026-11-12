@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 我的主题：一个只给自己看的整站外观——配色、字体、背景，以及侧栏、顶栏和首页怎么排。
  * 别人看自己的主页，仍是站点默认的样子。
@@ -152,10 +153,7 @@ watch(editor.open, (open) => { if (!open) void load() })
 
     <input ref="fileInput" data-testid="account-theme-import-file" type="file" accept="application/json,.json" class="hidden" @change="importFile">
 
-    <div v-if="failed && !loaded" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-      {{ t('theme.page.loadFailed') }}
-      <md-text-button @click="load()">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed && !loaded" :message="t('theme.page.loadFailed')" @retry="load()" />
     <div v-else-if="!loaded" class="ef-shimmer h-56 rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
 
     <div

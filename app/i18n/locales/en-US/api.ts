@@ -226,6 +226,7 @@ export default {
       authorizeMediaUploadPart: "Could not authorize the part upload",
       createMediaUploadSession: "Creating the upload session failed",
       fetchContentArticle: "Could not load content details",
+      fetchContentFeed: "Could not load the content list",
       fetchContentTaxonomy: "Could not load the content category catalog",
       fetchDownloadUrl: "Could not obtain the download link",
       fetchUserArticles: "Could not load the user's works",

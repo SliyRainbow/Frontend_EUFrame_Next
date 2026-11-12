@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from '#imports'
-import type { WalletTransactionType } from '../../services/user/wallet'
+import type { WalletTransactionType } from '../../features/user/api/wallet'
 
 /** 统一侧栏资产入口与钱包记录标签的路由状态。 */
 export function useWalletNavigation() {

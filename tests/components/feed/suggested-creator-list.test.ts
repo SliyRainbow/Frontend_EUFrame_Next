@@ -11,7 +11,7 @@ import SuggestedCreatorList from '../../../app/components/feed/SuggestedCreatorL
 import type { SuggestedCreator } from '../../../app/features/feed/model/following-timeline'
 
 const setFollowing = vi.fn()
-vi.mock('../../../app/services/user/follow', () => ({
+vi.mock('../../../app/features/user/api/follow', () => ({
   setFollowing: (...args: unknown[]) => setFollowing(...args)
 }))
 

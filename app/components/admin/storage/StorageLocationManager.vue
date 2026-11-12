@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -9,7 +10,7 @@ import {
   fetchStorageAdapters, fetchStorageDeliveryModes, fetchStorageLocations, saveStorageLocation, testStorageLocation,
   type SaveStorageLocation, type StorageAdapterDescriptor, type StorageAdapterField, type StorageDeliveryMode,
   type StorageLocation
-} from '../../../services/admin/storage'
+} from '../../../features/system/api/storage-admin'
 import StorageFieldGroup from './StorageFieldGroup.vue'
 
 /** 只有经媒体网关交付时才用得上交付地址 */
@@ -248,10 +249,7 @@ onMounted(load)
       <div v-if="loading" class="grid min-h-32 place-items-center">
         <md-circular-progress indeterminate :aria-label="t('common.loading')" />
       </div>
-      <div v-else-if="loadFailed" role="alert" class="p-4 text-sm">
-        {{ t('admin.common.operationFailed') }}
-        <md-text-button data-testid="storage-load-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-      </div>
+      <LoadErrorState v-else-if="loadFailed" compact :message="t('admin.common.operationFailed')" retry-test-id="storage-load-retry" @retry="load" />
       <md-list v-else class="storage-list" :aria-label="t('storageAdmin.title')">
         <md-list-item
           v-for="item in locations"

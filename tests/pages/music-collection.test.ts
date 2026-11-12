@@ -7,7 +7,8 @@ import type { ContentFeedItem } from '../../app/features/content/model/content-f
 const mocks = vi.hoisted(() => ({
   options: null as null | Record<string, unknown>,
   loadInitial: vi.fn(async () => {}),
-  loadMore: vi.fn(async () => {})
+  loadMore: vi.fn(async () => {}),
+  continueAutoLoad: vi.fn(async () => {})
 }))
 const state = {
   items: ref<ContentFeedItem[]>([]),
@@ -24,7 +25,7 @@ vi.mock('../../app/composables/content/useContentFeed', async () => {
   return {
     useContentFeed: (options: Record<string, unknown>) => {
       mocks.options = options
-      return { items: state.items, pending: state.pending, error: state.error, nextCursor: mockRef('next'), hasMore: state.hasMore, loaded: state.loaded, loadingMore: state.loadingMore, refreshing: mockRef(false), loadInitial: mocks.loadInitial, softRefresh: vi.fn(), loadMore: mocks.loadMore, autoLoadExhausted: state.autoLoadExhausted, continueAutoLoad: vi.fn() }
+      return { items: state.items, pending: state.pending, error: state.error, nextCursor: mockRef('next'), hasMore: state.hasMore, loaded: state.loaded, loadingMore: state.loadingMore, refreshing: mockRef(false), loadInitial: mocks.loadInitial, softRefresh: vi.fn(), loadMore: mocks.loadMore, autoLoadExhausted: state.autoLoadExhausted, continueAutoLoad: mocks.continueAutoLoad }
     }
   }
 })
@@ -44,6 +45,7 @@ describe('MusicCollectionPage', () => {
     mocks.options = null
     mocks.loadInitial.mockClear()
     mocks.loadMore.mockReset().mockResolvedValue(undefined)
+    mocks.continueAutoLoad.mockReset().mockResolvedValue(undefined)
   })
 
   it.each([
@@ -57,7 +59,7 @@ describe('MusicCollectionPage', () => {
     expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe(title)
     expect(wrapper.get('a[href="/music"]').text()).toContain('返回音乐首页')
     expect(wrapper.get(`a[href="/music/explore/${collection}"]`).attributes('aria-current')).toBe('page')
-    const ranks = wrapper.findAll('[data-testid="music-track-rank"]')
+    const ranks = wrapper.findAll('[data-testid="music-mini-card-rank"]')
     expect(ranks).toHaveLength(ranked ? 2 : 0)
     if (ranked) expect(ranks.map(item => item.text())).toEqual(['01', '02'])
   })
@@ -75,12 +77,14 @@ describe('MusicCollectionPage', () => {
     state.loaded.value = false
     const { default: MusicCollectionPage } = await import('../../app/components/content/music/MusicCollectionPage.vue')
     const wrapper = mount(MusicCollectionPage, { props: { collection: 'latest' }, global })
-    expect(wrapper.findAll('[data-testid="music-track-skeleton"]')).toHaveLength(10)
+    expect(wrapper.findAll('[data-testid="music-mini-card-skeleton"]')).toHaveLength(10)
 
     state.error.value = new Error('offline')
     await wrapper.vm.$nextTick()
-    expect(wrapper.findAll('[data-testid="music-track-skeleton"]')).toHaveLength(10)
-    expect(wrapper.find('[data-testid="music-collection-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="music-mini-card-skeleton"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="music-collection-error"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="music-collection-error"] md-filled-button').trigger('click')
+    expect(mocks.loadInitial).toHaveBeenCalledTimes(1)
 
     state.error.value = null
     state.loaded.value = true
@@ -94,7 +98,18 @@ describe('MusicCollectionPage', () => {
     const wrapper = mount(MusicCollectionPage, { props: { collection: 'latest' }, global })
     wrapper.findComponent(InfiniteScrollSentinel).vm.$emit('load-more')
     await flushPromises()
-    expect(wrapper.findAll('[data-testid="music-track-card"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="music-mini-card"]')).toHaveLength(2)
     expect(wrapper.find('[data-testid="music-collection-load-more-error"]').exists()).toBe(true)
+  })
+
+  it('shows a retry when continuing beyond the automatic window fails', async () => {
+    mocks.continueAutoLoad.mockRejectedValueOnce(new Error('offline'))
+    const { default: MusicCollectionPage } = await import('../../app/components/content/music/MusicCollectionPage.vue')
+    const wrapper = mount(MusicCollectionPage, { props: { collection: 'latest' }, global })
+    wrapper.findComponent(InfiniteScrollSentinel).vm.$emit('continue')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="music-mini-card"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="music-collection-load-more-error"]').exists()).toBe(true)
+    expect(wrapper.findComponent(InfiniteScrollSentinel).exists()).toBe(false)
   })
 })

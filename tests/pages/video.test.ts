@@ -26,9 +26,8 @@ const feeds = vi.hoisted(() => {
   return { latest: makeFeed(), popular: makeFeed() }
 })
 
-// 页面用两个 feed：主网格（latest）+ 分类态「本分类热门」货架（随时间衰减的热度 trending），按 options.sort 分流
 vi.mock('../../app/composables/content/useContentFeed', () => ({
-  useContentFeed: (options: { sort?: string }) => (options.sort === 'trending' ? feeds.popular : feeds.latest)
+  useContentFeed: (options: { cacheKey?: string }) => (options.cacheKey === 'video-hero' ? feeds.popular : feeds.latest)
 }))
 
 const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
@@ -82,7 +81,7 @@ describe('VideoPage', () => {
     resetNuxtImportMocks()
     taxonomyMock.mockReset().mockResolvedValue(catalog())
     for (const feed of [feeds.latest, feeds.popular]) {
-      feed.items.value = Array.from({ length: 8 }, (_, index) => content(index + 1))
+      feed.items.value = Array.from({ length: 12 }, (_, index) => content(index + 1))
       feed.pending.value = false
       feed.error.value = null
       feed.nextCursor.value = null
@@ -110,17 +109,17 @@ describe('VideoPage', () => {
   it('renders B-station-style carousel hero with one large banner and side video grid without module frame', () => {
     const wrapper = mount(VideoPage, { global })
     const hero = wrapper.get('[data-testid="video-hero"]')
-    expect(hero.classes()).toEqual(expect.arrayContaining(['grid', 'gap-3', 'lg:grid-cols-[1.15fr_1.85fr]']))
+    expect(hero.classes()).toEqual(expect.arrayContaining(['grid', 'gap-3', 'xl:grid-cols-5']))
     expect(hero.classes()).not.toEqual(expect.arrayContaining(['rounded-xl', 'bg-gradient-to-br', 'p-4']))
-    expect(hero.text()).toContain('精选推荐')
+    expect(hero.text()).not.toContain('编辑精选')
     const carousel = hero.get('[data-testid="video-hero-carousel"]')
     const cover = hero.get('[data-testid="video-hero-cover"]')
-    expect(carousel.classes()).toEqual(expect.arrayContaining(['aspect-video', 'min-h-0', 'lg:h-full']))
+    expect(carousel.find('[data-testid="video-hero-frame"]').exists()).toBe(true)
     expect(cover.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'h-full', 'w-full', 'object-cover']))
     expect(hero.get('[data-testid="video-hero-side-grid"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3'])
+      expect.arrayContaining(['hidden', 'grid-cols-3', 'xl:grid'])
     )
-    expect(hero.findAll('[data-testid="video-card"]').length).toBeGreaterThanOrEqual(6)
+    expect(hero.findAll('[data-testid="video-card"]').length).toBe(6)
   })
 
   it('switches hero carousel item from the indicator', async () => {
@@ -134,11 +133,24 @@ describe('VideoPage', () => {
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('后端视频 2')
     expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/2')
     expect(wrapper.get('[data-testid="video-hero-indicator-1"]').element.closest('a')).toBeNull()
+    await wrapper.get('[data-testid="video-hero-previous"]').trigger('click')
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/1')
+    await wrapper.get('[data-testid="video-hero-previous"]').trigger('click')
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/5')
+    await wrapper.get('[data-testid="video-hero-next"]').trigger('click')
+    expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/1')
+  })
+
+  it('omits arrows for a single featured video', () => {
+    feeds.popular.items.value = [content(1)]
+    const wrapper = mount(VideoPage, { global })
+    expect(wrapper.find('[data-testid="video-hero-next"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-hero-previous"]').exists()).toBe(false)
   })
 
   it('preserves exact article IDs and pauses rotation while keyboard focus is inside the hero', async () => {
     vi.useFakeTimers()
-    feeds.latest.items.value[0]!.id = '9007199254740993'
+    feeds.popular.items.value[0]!.id = '9007199254740993'
     const wrapper = mount(VideoPage, { global })
     const carousel = wrapper.get('[data-testid="video-hero-carousel"]')
     await carousel.trigger('focusin')
@@ -151,8 +163,8 @@ describe('VideoPage', () => {
 
   it('renders B-station-style grid with at least 8 video cards', () => {
     const wrapper = mount(VideoPage, { global })
-    expect(wrapper.get('[data-testid="card-list"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
     )
     const titles = wrapper.findAll('[data-testid="video-card-title"]')
     expect(titles.length).toBeGreaterThanOrEqual(8)
@@ -161,6 +173,7 @@ describe('VideoPage', () => {
 
   it('renders empty state instead of video mock samples when backend feed is empty', () => {
     feeds.latest.items.value = []
+    feeds.popular.items.value = []
     const wrapper = mount(VideoPage, { global })
 
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
@@ -175,26 +188,18 @@ describe('VideoPage', () => {
     // 精选 hero 属"精选"维度、与子分类正交，筛选态下隐藏，只留分类页头 + 货架 + 网格
     expect(wrapper.find('[data-testid="content-category-header"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-hero"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="video-card-title"]').length).toBeGreaterThanOrEqual(8)
   })
 
-  it('category mode layers popular shelf + latest grid + sibling nav, and lazy-loads the popular feed', async () => {
+  it('shows one category feed and keeps the homepage Hero unloaded', async () => {
     setMockRoute({ query: { category: 'anim' } })
     const wrapper = mount(VideoPage, { global })
     await flushPromises()
-
-    // 热门货架是 immediate=false 的独立数据槽，直达分类页时由 onMounted 补拉
-    expect(feeds.popular.ensureLoaded).toHaveBeenCalled()
-    const shelf = wrapper.get('[data-testid="video-category-popular-shelf"]')
-    expect(shelf.text()).toContain('本分类热门')
-    expect(shelf.findAll('[data-testid="video-card"]').length).toBe(8)
-    // 前三名带排名徽章，热门货架与最新网格在视觉上拉开
-    expect(shelf.findAll('[data-testid="video-card-rank"]')).toHaveLength(3)
-
-    // 最新网格带小标题，与热门货架形成分层
-    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('最新发布')
+    expect(feeds.popular.ensureLoaded).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="video-category-popular-shelf"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="content-feed-heading"]').text()).toBe('探索视频')
   })
 
   it('hides the popular shelf when the category has too little popular content', async () => {
@@ -214,7 +219,7 @@ describe('VideoPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="video-category-popular-shelf"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="card-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(true)
   })
 
   it('keeps the section home free of category-only modules', () => {

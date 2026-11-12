@@ -28,7 +28,7 @@ import {
   fetchAdminTaxonomy,
   updateAdminTaxonomyDimension,
   updateAdminTaxonomyTerm
-} from '../../../services/admin/taxonomy'
+} from '../../../features/content/api/content-taxonomy-admin'
 import type {
   ContentTaxonomyDimension,
   ContentTaxonomyTerm,

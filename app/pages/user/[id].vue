@@ -11,6 +11,7 @@
 import { computed, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ProfileHero from '../../components/shared/ProfileHero.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ReportDialog from '../../components/common/ReportDialog.vue'
 import SmileyText from '../../components/common/SmileyText.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
@@ -22,7 +23,10 @@ import EmptyState from '../../components/content/common/EmptyState.vue'
 import MixedContentCardSkeleton from '../../components/content/skeletons/MixedContentCardSkeleton.vue'
 import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
-import UserCardSkeleton from '../../components/content/skeletons/UserCardSkeleton.vue'
+import UserCardSkeleton from '../../components/user/UserCardSkeleton.vue'
+import UserCard from '../../components/user/UserCard.vue'
+import CardList from '../../components/content/common/CardList.vue'
+import type { UserProfileVO } from '../../features/user/api/profile'
 import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -33,9 +37,10 @@ import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../..
 import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../composables/ui/useSafeUrl'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
-import { totalFavoriteCount } from '../../services/user/profile'
+import { totalFavoriteCount } from '../../features/user/api/profile'
+import { CONTENT_CARD_COLUMNS } from '../../features/content/presentation/content-card-layout'
 import type { UserContentItem } from '../../features/content/api/user-content'
-import type { ForumTopicSummary } from '../../services/forum/forum'
+import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
 definePageMeta({
@@ -45,12 +50,12 @@ definePageMeta({
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { currentUser, isAuthenticated } = useAuthSession()
+const { currentUser, isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
-const { profile, pending, error, setFollowed } = usePublicProfile(userId)
+const { profile, pending, error, refresh, setFollowed } = usePublicProfile(userId)
 const { setFollowing, pending: followBusy } = useFollow()
 const report = useReportDialog()
 
@@ -86,6 +91,7 @@ const tabs: TabDef[] = [
   { key: 'posts',     labelKey: 'userHome.tabs.posts',     icon: 'i-lucide-message-square-text' },
   { key: 'favorites', labelKey: 'userHome.tabs.favorites', icon: 'i-lucide-bookmark' },
   { key: 'comments',  labelKey: 'userHome.tabs.comments',  icon: 'i-lucide-message-square' },
+  { key: 'following', labelKey: 'userHome.stats.following', icon: 'i-lucide-users' },
   { key: 'followers', labelKey: 'userHome.tabs.followers', icon: 'i-lucide-users' }
 ]
 /**
@@ -147,26 +153,31 @@ function selectFavoriteKind(kind: FavoriteKind) {
  * 作品计数来自 Content 模块，不包含 Forum 模块中的帖子。
  *
  * 收藏这一格刻意分两种口径：自己看是三类总和（与账户中心那格一致，点进来能全看到），
- * 别人看只算作品收藏——徽标得和访客真能打开的内容对得上，
- * 也不必把某人收藏了多少商品广播给陌生人。
+ * 访客不显示私有收藏总数；列表只返回访客有权读取的公开收藏。
  */
-function tabCount(key: UserContentTabKey): number {
+function tabCount(key: UserContentTabKey): number | null {
   const p = profile.value
   if (!p) return 0
   switch (key) {
     case 'works':     return Math.max(0, p.contentCount ?? 0)
     case 'posts':     return p.postCount ?? 0
-    case 'favorites': return isSelf.value ? totalFavoriteCount(p) : (p.favoriteCount ?? 0)
+    case 'favorites': return isSelf.value ? totalFavoriteCount(p) : null
     case 'comments':  return p.commentCount ?? 0
     case 'followers': return p.followerCount ?? 0
+    case 'following': return p.followingCount ?? 0
   }
 }
 
+const socialListPrivate = computed(() => !isSelf.value && (
+  activeTab.value === 'following' ? profile.value?.followingListVisible === false
+    : activeTab.value === 'followers' && profile.value?.followerListVisible === false
+))
+
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
-watch(userId, (id) => {
+watch([userId, () => sessionKey.value], ([id]) => {
   content.reset()
   if (id) void loadTab(activeTab.value, id)
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 
 /** profile 到位之前无法判断是不是本人，收藏分组要等它 */
 const profileResolved = computed(() => Boolean(profile.value))
@@ -176,7 +187,7 @@ const profileResolved = computed(() => Boolean(profile.value))
  * 也监听 profileResolved：profile 是异步到的，它落地的那一刻 isSelf 才算数，
  * 收藏分组要到那时才能确定该取哪一份。
  */
-watch([activeTab, favoriteKind, profileResolved], () => {
+watch([activeTab, favoriteKind, profileResolved, socialListPrivate], () => {
   const id = userId.value
   if (id) void loadTab(activeTab.value, id)
 })
@@ -184,12 +195,14 @@ watch([activeTab, favoriteKind, profileResolved], () => {
 async function loadTab(key: UserContentTabKey, id: number | string) {
   // 资料已到而且没有公开主页：内容 tab 不展示，也就不取
   if (restricted.value) return
+  if ((key === 'following' || key === 'followers') && (!profile.value || socialListPrivate.value)) return
   switch (key) {
     case 'works':     return content.loadWorks(id)
     case 'posts':     return content.loadPosts(id)
     case 'favorites': return loadFavoriteKind(id)
     case 'comments':  return content.loadComments(id)
     case 'followers': return content.loadFollowers(id)
+    case 'following': return content.loadFollowing(id)
   }
 }
 
@@ -214,6 +227,7 @@ async function loadMoreActive() {
     case 'favorites': return loadMoreFavoriteKind(id)
     case 'comments':  return content.loadMoreComments(id)
     case 'followers': return content.loadMoreFollowers(id)
+    case 'following': return content.loadMoreFollowing(id)
   }
 }
 
@@ -242,6 +256,7 @@ const activeSlot = computed(() => {
     case 'favorites': return favoriteSlot.value
     case 'comments':  return content.comments
     case 'followers': return content.followers
+    case 'following': return content.following
     default: return content.works
   }
 })
@@ -257,23 +272,11 @@ const panelKind = computed<PanelKind>(() => {
     case 'posts':     return 'topics'
     case 'comments':  return 'comments'
     case 'followers': return 'followers'
+    case 'following': return 'followers'
     case 'favorites': return favoriteKind.value === 'articles' ? 'content' : favoriteKind.value
     default:          return 'content'
   }
 })
-
-/**
- * 作品/收藏的瀑布流列数，按**面板容器宽度**分档（MasonryGrid 量的是容器，不是视口）。
- *
- * 必须与模板里骨架的 `@xl:columns-3 @4xl:columns-4` 同档：Tailwind 的 @xl = 36rem = 576px、
- * @4xl = 56rem = 896px。两边对不上，骨架换成真实内容那一下列数会跳。
- * 面板最宽约 1120px，所以不能用 MasonryGrid 的默认档（容器 ≥1280 才 4 列）。
- */
-const CONTENT_COLUMNS = [
-  { minWidth: 896, columns: 4 },
-  { minWidth: 576, columns: 3 },
-  { minWidth: 0, columns: 2 }
-]
 
 const showTabSkeleton = computed(() => activeSlot.value.pending.value && !activeSlot.value.loaded.value)
 const showTabEmpty    = computed(() => activeSlot.value.loaded.value && activeSlot.value.items.value.length === 0)
@@ -285,6 +288,7 @@ const hasMoreActive = computed(() => {
     case 'favorites': return hasMoreFavoriteKind()
     case 'comments':  return content.hasMoreComments()
     case 'followers': return content.hasMoreFollowers()
+    case 'following': return content.hasMoreFollowing()
     default: return false
   }
 })
@@ -348,9 +352,7 @@ function onMessage() {
       {{ t('common.loading') }}
     </div>
 
-    <div v-else-if="error && !profile" class="rounded-lg border border-red-100 bg-red-50 p-8 text-center text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-      {{ t('userHome.loadFailed') }}
-    </div>
+    <LoadErrorState v-else-if="error && !profile" data-testid="user-profile-error" :message="t('userHome.loadFailed')" :pending="pending" @retry="refresh()" />
 
     <template v-else-if="profile">
       <ProfileHero
@@ -424,6 +426,7 @@ function onMessage() {
             <UIcon :name="tab.icon" class="size-4" />
             {{ t(tab.labelKey) }}
             <span
+              v-if="tabCount(tab.key) !== null"
               :class="[
                 'inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
                 activeTab === tab.key
@@ -465,13 +468,14 @@ function onMessage() {
 
         <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
         <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4">
-          <template v-if="showTabSkeleton">
+          <EmptyState v-if="socialListPrivate" :message="t(`userHome.privateList.${activeTab}`)" />
+          <template v-else-if="showTabSkeleton">
             <div v-if="panelKind === 'comments'" class="space-y-3">
               <CommentItemSkeleton v-for="i in 4" :key="i" />
             </div>
-            <div v-else-if="panelKind === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <UserCardSkeleton v-for="i in 6" :key="i" />
-            </div>
+            <CardList v-else-if="panelKind === 'followers'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
+              <template #default><UserCardSkeleton /></template>
+            </CardList>
             <div v-else-if="panelKind === 'products'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               <ProductCardSkeleton v-for="i in 8" :key="i" />
             </div>
@@ -479,12 +483,12 @@ function onMessage() {
               <ForumTopicItemSkeleton v-for="i in 5" :key="i" />
             </div>
             <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
-            <div v-else class="columns-2 gap-4 @xl:columns-3 @4xl:columns-4">
+            <div v-else class="columns-1 gap-4 @min-[576px]:columns-2 @min-[872px]:columns-3 @min-[1168px]:columns-4">
               <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
             </div>
           </template>
 
-          <EmptyState v-else-if="showTabEmpty" />
+          <EmptyState v-else-if="showTabEmpty" :message="t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)" />
 
           <template v-else>
             <!--
@@ -496,7 +500,7 @@ function onMessage() {
               v-if="panelKind === 'content'"
               :items="(activeSlot.items.value as UserContentItem[])"
               :gap="16"
-              :column-breakpoints="CONTENT_COLUMNS"
+              :column-breakpoints="CONTENT_CARD_COLUMNS"
               data-testid="user-home-content-masonry"
             >
               <template #default="{ item }">
@@ -552,31 +556,9 @@ function onMessage() {
               </li>
             </ul>
 
-            <ul v-else-if="panelKind === 'followers'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <li
-                v-for="u in (activeSlot.items.value as import('../../services/user/profile').UserProfileVO[])"
-                :key="u.id"
-              >
-                <NuxtLink
-                  :to="`/user/${u.id}`"
-                  class="flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
-                >
-                  <img
-                    v-if="safeImageUrl(u.avatar)"
-                    :src="safeImageUrl(u.avatar)"
-                    :alt="u.nickname"
-                    class="size-12 shrink-0 rounded-full object-cover"
-                  >
-                  <div v-else class="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-                    <UIcon name="i-lucide-user" class="size-6" />
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ u.nickname }}</p>
-                    <p v-if="u.bio" class="truncate text-xs text-slate-400">{{ u.bio }}</p>
-                  </div>
-                </NuxtLink>
-              </li>
-            </ul>
+            <CardList v-else-if="panelKind === 'followers'" :items="(activeSlot.items.value as UserProfileVO[])" variant="grid" grid-gap-class="gap-5" data-testid="user-home-people">
+              <template #default="{ item }"><UserCard :data="item" /></template>
+            </CardList>
 
             <div v-if="hasMoreActive" class="mt-4 flex justify-center">
               <button

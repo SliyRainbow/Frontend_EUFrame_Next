@@ -1,10 +1,10 @@
-import type { MessageFetcher } from '../services/message/message-service'
+import type { MessageFetcher } from '../features/message/api/messages'
 import { useNuxtApp } from '#imports'
 import type {
   MessageSocketClient,
   MessageSocketClientFactory,
   MessageSocketSubscriptionHandle
-} from '../services/message/message-socket'
+} from '../features/message/realtime/message-socket'
 
 /**
  * 严格的客户端运行时容器。

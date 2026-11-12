@@ -34,7 +34,7 @@ describe('account navigation', () => {
     // 售后总是从某张订单发起的：与订单并成一项，进去以后在主区顶上切换
     expect(item('orders').pages?.map(page => page.key)).toEqual(['orders', 'after-sales'])
     expect(item('browsing').pages?.map(page => page.key)).toEqual(['history', 'recommendation'])
-    expect(item('settings').pages?.map(page => page.key)).toEqual(['profile', 'security', 'addresses'])
+    expect(item('settings').pages?.map(page => page.key)).toEqual(['profile', 'privacy', 'security', 'addresses'])
 
     const segments = ACCOUNT_MENU_ITEMS.flatMap(entry => entry.pages?.map(page => page.key) ?? [entry.key])
     expect(new Set(segments).size).toBe(segments.length)

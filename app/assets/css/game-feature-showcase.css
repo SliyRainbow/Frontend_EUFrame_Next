@@ -1,0 +1,74 @@
+/* 游戏 Hero 与骨架共用布局，窄屏将资料排列在封面下方。 */
+.game-showcase {
+  container: game-showcase / inline-size;
+}
+
+.game-showcase__layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-showcase__media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 18rem;
+  min-width: 0;
+  background: var(--md-sys-color-surface-container);
+}
+
+.game-showcase__details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1rem;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.game-showcase__desktop,
+.game-showcase__meta {
+  display: none;
+}
+
+.game-showcase__pagination {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  max-width: calc(100% - 1.5rem);
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-radius: var(--md-sys-shape-full);
+  padding: 0.125rem 0.25rem;
+  background: rgb(0 0 0 / 60%);
+}
+
+@container game-showcase (min-width: 56rem) {
+  .game-showcase__layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 0.75fr);
+  }
+
+  .game-showcase__media {
+    height: 100%;
+    min-height: 24rem;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  .game-showcase__details {
+    padding: 1.25rem;
+  }
+
+  .game-showcase__desktop {
+    display: block;
+  }
+
+  .game-showcase__meta {
+    display: flex;
+  }
+
+  .game-showcase__pagination {
+    display: none;
+  }
+}

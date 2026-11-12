@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useCheckIn } from '../../app/composables/user/useCheckIn'
-import type { GrowthFetcher, SignInCalendarVO, SignInResultVO } from '../../app/services/user/growth'
+import type { GrowthFetcher, SignInCalendarVO, SignInResultVO } from '../../app/features/user/api/growth'
 
 function calendar(overrides: Partial<SignInCalendarVO> = {}): SignInCalendarVO {
   const today = new Date()

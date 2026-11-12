@@ -226,6 +226,7 @@ export default {
       authorizeMediaUploadPart: "获取分片上传授权失败",
       createMediaUploadSession: "创建上传会话失败",
       fetchContentArticle: "内容详情加载失败",
+      fetchContentFeed: "内容列表加载失败",
       fetchContentTaxonomy: "内容分类目录加载失败",
       fetchDownloadUrl: "获取下载链接失败",
       fetchUserArticles: "用户作品加载失败",

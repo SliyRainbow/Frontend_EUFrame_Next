@@ -7,7 +7,7 @@ import {
 } from '../model/recommendation'
 
 /**
- * 后台「推荐效果」（编辑及以上）：首页个性化推荐各路召回（推荐理由）的曝光与点击，都按人去重。
+ * 后台推荐效果（编辑及以上）：首页和分区个性化推荐各召回渠道的曝光与点击，按用户去重。
  *
  *   GET /api/admin/recommendation/metrics?days=14
  *     -> { from, to, totals: [{ reason, impressions, clicks }], days: [{ date, reason, impressions, clicks }] }

@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import LoadErrorState from '../components/ui/LoadErrorState.vue'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useSeo } from '../composables/ui/useSeo'
 import { SEARCH_TAB_TYPE_MAP, useSearchResults, type SearchTabKey } from '../composables/content/useSearch'
-import type { SearchUser } from '../services/search/search'
+import type { SearchUser } from '../features/search/api/search'
 import PageHeader from '../components/content/common/PageHeader.vue'
 import CardList from '../components/content/common/CardList.vue'
 import EmptyState from '../components/content/common/EmptyState.vue'
 import SearchContentResults from '../components/content/search/SearchContentResults.vue'
-import UserResultCard from '../components/content/cards/UserResultCard.vue'
+import UserCard from '../components/user/UserCard.vue'
+import UserCardSkeleton from '../components/user/UserCardSkeleton.vue'
 import ForumSearchResultRow from '../components/forum/ForumSearchResultRow.vue'
 
 const TABS: { key: SearchTabKey, icon: string }[] = [
@@ -106,23 +108,23 @@ onMounted(() => {
     </nav>
     <section class="mt-6 min-h-48" :aria-busy="search.pending.value">
       <EmptyState v-if="!keyword && !tag" :message="t('search.emptyKeyword')" />
-      <div v-else-if="search.error.value" data-testid="search-error" role="alert" class="flex min-h-48 items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-        <span>{{ t('search.loadFailed') }}</span>
-        <md-text-button data-testid="search-retry" @click="reload">{{ t('common.retry') }}</md-text-button>
-      </div>
+      <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
       <div v-else-if="!search.loaded.value" data-testid="search-loading" class="min-h-48">
-        <p v-if="showLoading" role="status" class="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <CardList v-if="showLoading && activeTab === 'user'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
+          <template #default><UserCardSkeleton /></template>
+        </CardList>
+        <p v-else-if="showLoading" role="status" class="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" />{{ t('common.loading') }}
         </p>
       </div>
       <template v-else>
         <EmptyState v-if="!hasResults" :message="t('search.empty')" />
-        <SearchContentResults v-else-if="contentType" :items="search.contentPage.value?.content ?? []" :type="contentType" :offset="(currentPage - 1) * PAGE_SIZE" />
+        <SearchContentResults v-else-if="contentType" :items="search.contentPage.value?.content ?? []" :type="contentType" />
         <div v-else-if="activeTab === 'topic'" data-testid="search-topic-list" class="grid gap-3">
           <ForumSearchResultRow v-for="topic in search.topicPage.value?.content" :key="topic.id" :data="topic" />
         </div>
         <CardList v-else :items="search.userPage.value?.content ?? []" variant="grid" grid-gap-class="gap-5">
-          <template #default="{ item }"><UserResultCard :data="(item as SearchUser)" /></template>
+          <template #default="{ item }"><UserCard :data="(item as SearchUser)" /></template>
         </CardList>
       </template>
     </section>

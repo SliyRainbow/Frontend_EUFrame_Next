@@ -56,7 +56,7 @@ describe('VideoPage infinite scroll sentinel', () => {
     const { default: VideoPage } = await import('../../app/pages/video/index.vue')
     const wrapper = mount(VideoPage, { global })
 
-    const sentinel = wrapper.get('[data-testid="video-feed-sentinel"]')
+    const sentinel = wrapper.get('[data-testid="content-discovery-sentinel"]')
     expect(sentinel).toBeTruthy()
     expect(wrapper.find('[data-testid="content-feed-load-more"]').exists()).toBe(false)
 

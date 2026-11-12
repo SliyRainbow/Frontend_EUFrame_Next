@@ -6,7 +6,7 @@
  * 帖子沿用论坛的作者/标签模型——两边都不另造一套。
  */
 import type { ContentFeedItem } from '../../content/model/content-feed'
-import type { ForumAuthor, ForumLabel, ForumTopicType, ForumViewAccess } from '../../../services/forum/forum'
+import type { ForumAuthor, ForumLabel, ForumTopicType, ForumViewAccess } from '../../forum/api/forum'
 
 /** 条目来源，同时也是「作品 / 帖子」筛选的取值。 */
 export type FollowingSource = 'CONTENT' | 'FORUM_TOPIC'

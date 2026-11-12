@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
-import type { SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/services/search/search'
+import type { SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/search/api/search'
 
 const searchState = vi.hoisted(() => ({
   pending: { value: false },
@@ -126,7 +126,8 @@ describe('SearchPage', () => {
     expect(feed.get('[data-testid="video-card"]').text()).toContain('02:05')
     expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('4200字')
     expect(feed.get('[data-testid="literature-book-card"]').text()).toContain('21 分钟')
-    expect(feed.get('[data-testid="music-mini-card-meta"]').text()).toBe('作者 3')
+    expect(feed.get('[data-testid="music-mini-card-author"]').text()).toBe('作者 3')
+    expect(feed.find('[data-testid="music-mini-card-stats"]').exists()).toBe(true)
     expect(feed.get('[data-testid="music-mini-card-duration"]').text()).toBe('03:05')
     expect(wrapper.getComponent(GameCard).props('data').engine).toBe('Unity')
     expect(feed.find('[data-testid="gallery-card"]').exists()).toBe(true)
@@ -143,7 +144,7 @@ describe('SearchPage', () => {
     await nextTick()
 
     const section = wrapper.get('[data-testid="search-content-feed"]')
-    expect(section.get('[data-testid="literature-book-card"]').attributes('href')).toBe('/literature/3')
+    expect(section.get('[data-testid="literature-book-card-link"]').attributes('href')).toBe('/literature/3')
     expect(section.text()).toContain('小说 3')
     // 搜索卡片不带字数与时长，书卡上不能凭空显示「1 分钟」
     expect(section.text()).not.toContain('分钟')

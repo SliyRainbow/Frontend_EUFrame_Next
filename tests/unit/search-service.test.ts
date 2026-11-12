@@ -5,7 +5,7 @@ import {
   type SearchPage,
   type SearchContentItem,
   type SearchFetcher
-} from '../../app/services/search/search'
+} from '../../app/features/search/api/search'
 import { mapContentToMusicTrack } from '../../app/features/content/presentation/content-feed-mappers'
 
 function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
@@ -57,7 +57,7 @@ describe('search service', () => {
       expect(items).toEqual(['一', '二'])
       expect(calls[0]).toEqual({
         url: '/api/search/suggest',
-        options: { baseURL: 'http://localhost:8080', credentials: 'include', query: { keyword: 'hello' } }
+        options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include', query: { keyword: 'hello' } }
       })
     })
 
@@ -90,6 +90,7 @@ describe('search service', () => {
       expect(page.totalElements).toBe(30)
       expect(page.content).toHaveLength(1)
       expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+        retry: false,
         credentials: 'include',
         query: { keyword: 'star', type: 'VIDEO', page: 2, size: 20 }
       })
@@ -108,6 +109,7 @@ describe('search service', () => {
         { keyword: ' mixed ', type: 'ALL', page: 2 }, { fetcher: fetcher as unknown as SearchFetcher }
       )
       expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+        retry: false,
         credentials: 'include', query: { keyword: 'mixed', type: 'ALL', page: 2, size: 20 }
       })
       expect(page.content).toEqual(items)

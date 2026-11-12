@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 商户平台 · 店铺设置：改店名、简介与店铺头像，运费，以及退货地址。
  *
@@ -88,10 +89,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       <div class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <div v-else-if="!merchant.loaded.value" role="alert" class="space-y-3 text-sm">
-      <p>{{ t('common.loadFailed') }}</p>
-      <md-text-button data-testid="merchant-settings-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-else-if="!merchant.loaded.value" :message="t('common.loadFailed')" retry-test-id="merchant-settings-retry" @retry="merchant.refresh" />
 
     <template v-else-if="merchant.workspace.value">
       <!-- 只读概览：分级与状态由平台决定，摆在这里是为了让店主知道，而不是让他改 -->

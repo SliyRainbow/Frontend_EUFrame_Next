@@ -90,7 +90,7 @@ describe('account content pass page', () => {
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toContain('通行证信息加载失败')
-    await wrapper.get('[role="alert"] md-text-button').trigger('click')
+    await wrapper.get('[role="alert"] md-filled-button').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="content-pass-no-plans"]').text()).toContain('暂时没有在售的通行证套餐')
   })

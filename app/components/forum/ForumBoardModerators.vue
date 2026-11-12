@@ -9,7 +9,7 @@
 import { computed, ref, toRef } from 'vue'
 import { useAsyncData, useI18n, useRuntimeConfig } from '#imports'
 import ForumConfirmDialog from './ForumConfirmDialog.vue'
-import { fetchBoardModerators, type ForumBoardModerator } from '../../services/forum/moderation'
+import { fetchBoardModerators, type ForumBoardModerator } from '../../features/forum/api/forum-moderation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'

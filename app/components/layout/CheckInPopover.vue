@@ -116,10 +116,11 @@ async function onAction() {
     <button
       data-testid="checkin-trigger"
       type="button"
-      class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 text-[0.9375rem] font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:hover:bg-slate-800"
+      :aria-label="t('topbar.checkIn')"
+      class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 max-[359px]:px-2.5 text-[0.9375rem] font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:hover:bg-slate-800"
     >
-      <UIcon name="i-lucide-calendar-check" class="size-5" />
-      {{ t('topbar.checkIn') }}
+      <UIcon name="i-lucide-calendar-check" class="size-5 shrink-0" />
+      <span class="hidden min-[360px]:inline">{{ t('topbar.checkIn') }}</span>
     </button>
 
     <Transition name="checkin-fade">

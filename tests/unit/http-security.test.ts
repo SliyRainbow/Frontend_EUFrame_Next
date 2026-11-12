@@ -6,6 +6,7 @@ describe('HTTP request security', () => {
       method: 'POST',
       body: { value: 1 },
       credentials: 'include',
+      retry: false,
       headers: { 'X-EUFrame-CSRF': '1' }
     })
   })
@@ -13,7 +14,8 @@ describe('HTTP request security', () => {
   it('does not add the CSRF header to safe reads', () => {
     expect(buildOptions({ method: 'GET' })).toEqual({
       method: 'GET',
-      credentials: 'include'
+      credentials: 'include',
+      retry: false
     })
   })
 

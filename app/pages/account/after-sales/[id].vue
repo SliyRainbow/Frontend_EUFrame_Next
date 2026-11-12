@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 售后详情（买家）：现在走到哪一步、在等谁、期限是什么时候；钱退多少、怎么退；
  * 要寄回的话寄到哪、寄出后填运单号；店主或平台怎么答复的；每一步谁做的；发起过的退款到了哪一步。
@@ -216,10 +217,7 @@ onMounted(() => { void load() })
       <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.detailTitle') }}</span>
     </nav>
 
-    <div v-if="loadFailed" role="alert" data-testid="after-sale-detail-error" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-5">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.loadFailed') }}</p>
-      <md-filled-tonal-button data-testid="after-sale-detail-retry" :disabled="pending || undefined" @click="load">{{ t('common.retry') }}</md-filled-tonal-button>
-    </div>
+    <LoadErrorState v-if="loadFailed" data-testid="after-sale-detail-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sale-detail-retry" @retry="load" />
 
     <div v-if="!afterSale && !loadFailed" data-testid="after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-36 w-full rounded-2xl" />

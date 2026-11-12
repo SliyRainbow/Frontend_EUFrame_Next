@@ -31,20 +31,16 @@ export interface VideoCardData {
   avatarUrl?: string | null
   avatarHue: number
   plays: string
+  likes?: string
   danmaku: string
   duration: string
   relativeTime: string
   followed: boolean
   thumbHue: number
+  tags: string[]
 }
 
-/**
- * 游戏分区卡片数据。比 VisualCardData 多三件东西：
- *   - engine：右上角徽章（Unity / Unreal / Godot / Ren'Py），种类一眼分辨
- *   - summary：标题下一行简介
- *   - tags + views/likes：底部信息条
- * 缺 cover 时按 thumbHue 兜底渐变；缺 engine 时不渲染徽章（不放占位文字）。
- */
+/** 游戏作品卡片的展示字段，包括摘要、引擎、标签和互动统计。 */
 export interface GameCardData {
   id: string
   title: string
@@ -84,14 +80,7 @@ export interface GalleryCardData {
   tags: string[]
 }
 
-/**
- * 文学专属卡（区别于首页/搜索复用的 ReadingCardData）。
- *   - 比 ReadingCardData 多 views / likes，撑起"阅读人数"层级
- *   - summary 在分区页放宽到 2 行——比首页瀑布流的 line-clamp-1 信息更厚
- *   - readingMinutes：估读时长，由 mapper 从字数推算（300 字/分钟），
- *     给"想读 / 已读"层级再补一条决策线索
- *   - 作者带头像（跟视频卡同款），缺图时按 i-lucide-user 兜底
- */
+/** 文学作品卡片展示字段；阅读时长采用后端预览值，未知时不显示。 */
 export interface LiteratureBookData {
   id: string
   title: string

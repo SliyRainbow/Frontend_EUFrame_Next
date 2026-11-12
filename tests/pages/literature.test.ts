@@ -16,11 +16,10 @@ const feeds = vi.hoisted(() => {
   }
   return { homePopular: makeFeed(), latest: makeFeed(), categoryPopular: makeFeed() }
 })
-// 页面有三个 feed：首页热门轮播（无 category）、最新网格、分类态「本分类热门」货架，按 cacheKey 分流
 vi.mock('../../app/composables/content/useContentFeed', () => ({
   useContentFeed: (options: { cacheKey?: string }) => {
     if (options.cacheKey === 'literature-feed:category-popular') return feeds.categoryPopular
-    if (options.cacheKey === 'literature-discovery:popular') return feeds.homePopular
+    if (options.cacheKey === 'literature-hero') return feeds.homePopular
     return feeds.latest
   }
 }))
@@ -85,7 +84,6 @@ describe('LiteraturePage', () => {
     const wrapper = mount(LiteraturePage, { global })
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="literature-editorial"]').text()).toContain('热门阅读')
     expect(wrapper.findAll('[data-testid="literature-feature-carousel"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')).toHaveLength(6)
     expect(wrapper.find('[data-testid="literature-reading-track"]').exists()).toBe(false)
@@ -97,10 +95,10 @@ describe('LiteraturePage', () => {
 
   it('renders the latest feed in the responsive literature grid', () => {
     const wrapper = mount(LiteraturePage, { global })
-    expect(wrapper.get('[data-testid="literature-book-grid"]').classes()).toEqual(
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
       expect.arrayContaining(['grid', 'grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3'])
     )
-    expect(wrapper.findAll('[data-testid="literature-book-grid"] [data-testid="literature-book-card-title"]')).toHaveLength(8)
+    expect(wrapper.findAll('[data-testid="content-discovery-grid"] [data-testid="literature-book-card-title"]')).toHaveLength(8)
     wrapper.unmount()
   })
 
@@ -108,7 +106,7 @@ describe('LiteraturePage', () => {
     setItems([])
     const wrapper = mount(LiteraturePage, { global })
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="literature-book-grid"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -121,15 +119,12 @@ describe('LiteraturePage', () => {
     const wrapper = mount(LiteraturePage, { global })
 
     const popularSkeleton = wrapper.get('[data-testid="literature-popular-skeleton"]')
-    const latestSkeleton = wrapper.get('[data-testid="literature-skeleton"]')
+    const latestSkeleton = wrapper.get('[data-testid="content-discovery-skeleton"]')
     const placeholders = [...popularSkeleton.findAll('.ef-shimmer'), ...latestSkeleton.findAll('.ef-shimmer')]
 
     expect(placeholders.length).toBeGreaterThan(10)
-    expect(placeholders.every(item => item.classes().includes('rounded-[var(--md-sys-shape-extra-large)]'))).toBe(true)
-    expect(wrapper.find('.rounded-full').exists()).toBe(false)
-    expect(popularSkeleton.get('[data-testid="literature-popular-skeleton-cover"]').classes()).toContain('aspect-[3/4]')
-    expect(popularSkeleton.get('[data-testid="literature-popular-skeleton-content"]').classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)]']))
-    expect(latestSkeleton.findAll('[data-testid="literature-book-card-skeleton"]')).toHaveLength(9)
+    expect(latestSkeleton.text()).toBe('')
+    expect(latestSkeleton.findAll('[data-testid="literature-book-card-skeleton"]')).toHaveLength(12)
     wrapper.unmount()
   })
 
@@ -142,33 +137,22 @@ describe('LiteraturePage', () => {
     }
     const wrapper = mount(LiteraturePage, { global })
 
-    expect(wrapper.find('[data-testid="literature-popular-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="literature-skeleton"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="literature-book-card-skeleton"]')).toHaveLength(9)
+    expect(wrapper.find('[data-testid="literature-popular-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="content-discovery-error"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="literature-book-card-skeleton"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('category mode layers popular shelf + latest grid + sibling nav', async () => {
+  it('keeps one server-filtered category grid with shared navigation', async () => {
     setMockRoute({ query: { category: 'novel' } })
     const wrapper = mount(LiteraturePage, { global })
     await flushPromises()
-
     expect(wrapper.find('[data-testid="content-category-header"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="literature-editorial"]').exists()).toBe(false)
-
-    // 分类热门货架：immediate=false 的独立数据槽，直达时由 onMounted 补拉；前三名带名次徽章
-    expect(feeds.categoryPopular.ensureLoaded).toHaveBeenCalled()
-    const shelf = wrapper.get('[data-testid="literature-category-popular-shelf"]')
-    expect(shelf.text()).toContain('本分类热门')
-    expect(shelf.findAll('[data-testid="literature-book-card"]')).toHaveLength(8)
-    expect(shelf.findAll('[data-testid="literature-book-card-rank"]')).toHaveLength(3)
-
-    // 最新网格小标题切换为「最新发布」，网格仍是 8 张书卡
-    const latest = wrapper.get('[data-testid="literature-latest"]')
-    expect(latest.text()).toContain('最新发布')
-    expect(latest.findAll('[data-testid="literature-book-card-title"]')).toHaveLength(8)
-    wrapper.unmount()
+    expect(wrapper.find('[data-testid="literature-category-popular-shelf"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="content-feed-heading"]').text()).toBe('探索文学')
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').findAll('[data-testid="literature-book-card"]')).toHaveLength(8)
+    expect(feeds.categoryPopular.ensureLoaded).not.toHaveBeenCalled()
   })
 
   it('hides the category popular shelf when the category has too little popular content', async () => {
@@ -178,7 +162,7 @@ describe('LiteraturePage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="literature-category-popular-shelf"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="literature-book-grid"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

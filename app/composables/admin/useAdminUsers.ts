@@ -19,7 +19,7 @@ import {
   type AdminUserUpdatePayload,
   type AdminUserView,
   type AdminWalletUpdatePayload
-} from '../../services/admin/users'
+} from '../../features/user/api/user-admin'
 import type { SpringPage } from '../../services/http'
 import type { ApiId } from '../../utils/id'
 

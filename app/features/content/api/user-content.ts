@@ -20,7 +20,7 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safe-url'
-import { mapSearchContentToFeedItem, type SearchContentItem } from '../../../services/search/search'
+import { mapSearchContentToFeedItem, type SearchContentItem } from '../../search/api/search'
 import type { ContentFeedItem } from '../model/content-feed'
 import { normalizeId, type ApiId } from '../../../utils/id'
 

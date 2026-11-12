@@ -19,6 +19,7 @@ const sample = {
   relativeTime: '23 小时前',
   followed: true,
   thumbHue: 200,
+  tags: [],
   coverUrl: null
 }
 
@@ -60,11 +61,12 @@ describe('VideoCard', () => {
     expect(title.classes()).toContain('h-10')
   })
 
-  it('renders uploader and relativeTime in meta row', () => {
+  it('renders uploader with ellipsis truncation and omits publish date in meta row', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
-    const meta = wrapper.get('[data-testid="video-card-meta"]').text()
-    expect(meta).toContain('UP_主01')
-    expect(meta).toContain('23 小时前')
+    const meta = wrapper.get('[data-testid="video-card-meta"]')
+    expect(meta.text()).toContain('UP_主01')
+    expect(meta.text()).not.toContain('23 小时前')
+    expect(meta.get('.content-card-meta__name').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']))
   })
 
   it('shows followed badge when data.followed is true', () => {
@@ -97,9 +99,9 @@ describe('VideoCard', () => {
     expect(style).not.toContain('hsl(')
   })
 
-  it('wraps the card in a NuxtLink that targets /video/:id detail route', () => {
+  it('provides a primary link to the video detail route', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
-    const card = wrapper.get('[data-testid="video-card"]')
+    const card = wrapper.get('[data-testid="video-card-link"]')
 
     expect(card.element.tagName.toLowerCase()).toBe('a')
     expect(card.attributes('href')).toBe('/video/video-1')
@@ -107,7 +109,7 @@ describe('VideoCard', () => {
 
   it('encodes ids that contain unsafe characters when building the detail href', () => {
     const wrapper = mount(VideoCard, { props: { data: { ...sample, id: 'video 1/2' } }, global })
-    expect(wrapper.get('[data-testid="video-card"]').attributes('href')).toBe('/video/video%201%2F2')
+    expect(wrapper.get('[data-testid="video-card-link"]').attributes('href')).toBe('/video/video%201%2F2')
   })
 
   it('renders a real avatar image when avatarUrl is provided', () => {

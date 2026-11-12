@@ -11,6 +11,8 @@ export default {
     menu: 'Open menu',
     retry: 'Retry',
     loadFailed: 'Could not load the data. Please try again.',
+    loadErrorTitle: 'Unable to load',
+    loadErrorHint: 'Please try again shortly.',
     commentSort: 'Comment order',
     smilies: {
       picker: 'Smilies',

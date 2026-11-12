@@ -4,7 +4,7 @@ import { useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntime
 import { fetchDocumentCategories, fetchDocuments } from '../../features/content/api/documentation'
 import type { Fetcher } from '../../services/http'
 import { useSeo } from '../../composables/ui/useSeo'
-import DocumentationLoadError from '../../components/documentation/DocumentationLoadError.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -67,7 +67,7 @@ useSeo({ title: () => t('documentation.title'), description: () => t('documentat
             </li>
           </ul>
         </div>
-        <DocumentationLoadError v-else-if="error" @retry="refresh()" />
+        <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="refresh()" />
         <p v-else-if="!data?.documents.content.length" class="py-8 text-[var(--md-sys-color-on-surface-variant)]">{{ t('documentation.empty') }}</p>
         <ul v-else class="documentation-grid">
           <li v-for="document in data.documents.content" :key="document.id" class="min-w-0">

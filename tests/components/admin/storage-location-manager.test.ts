@@ -5,7 +5,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import StorageLocationManager from '../../../app/components/admin/storage/StorageLocationManager.vue'
-import type { StorageAdapterField, StorageLocation } from '../../../app/services/admin/storage'
+import type { StorageAdapterField, StorageLocation } from '../../../app/features/system/api/storage-admin'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
@@ -15,8 +15,8 @@ const api = vi.hoisted(() => ({
   saveStorageLocation: vi.fn(),
   testStorageLocation: vi.fn()
 }))
-vi.mock('../../../app/services/admin/storage', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../../app/services/admin/storage')>()),
+vi.mock('../../../app/features/system/api/storage-admin', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../app/features/system/api/storage-admin')>()),
   ...api
 }))
 

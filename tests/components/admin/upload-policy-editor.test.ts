@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UploadPolicyEditor from '../../../app/components/admin/system/UploadPolicyEditor.vue'
-import type { AdminUploadCategory } from '../../../app/services/admin/system'
+import type { AdminUploadCategory } from '../../../app/features/system/api/system-admin'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 const site = vi.hoisted(() => ({ refresh: vi.fn(), broadcast: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 
-vi.mock('../../../app/services/admin/system', () => api)
+vi.mock('../../../app/features/system/api/system-admin', () => api)
 vi.mock('../../../app/composables/system/useSiteSettings', () => ({
   useSiteSettings: () => ({ refresh: site.refresh, loaded: ref(true), error: ref(null) }),
   broadcastSiteSettingsChanged: site.broadcast

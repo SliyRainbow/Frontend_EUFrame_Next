@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../ui/LoadErrorState.vue'
 /**
  * 商品的限时折扣：打几折、从什么时候到什么时候；保存即整份替换，「提前结束」即删掉。
  *
@@ -165,10 +166,7 @@ async function end() {
         {{ t('merchant.promotions.flashSale.hint', { days: FLASH_SALE_MAX_DAYS }) }}
       </p>
 
-      <div v-if="failed" role="alert" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.promotions.flashSale.loadFailed') }}</span>
-        <md-text-button v-if="product" @click="load(product.id)">{{ t('common.retry') }}</md-text-button>
-      </div>
+      <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.flashSale.loadFailed')" :retryable="Boolean(product)" @retry="product && load(product.id)" />
       <div v-else-if="!loaded" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
       <template v-else>
         <md-outlined-text-field

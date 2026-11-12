@@ -5,7 +5,7 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import { useMessagesPage } from '../../app/composables/messaging/useMessagesPage'
 
 const api = vi.hoisted(() => ({ profile: vi.fn(), auth: {} as Record<string, unknown>, center: {} as Record<string, unknown> }))
-vi.mock('../../app/services/user/profile', () => ({ fetchUserProfile: api.profile }))
+vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: api.profile }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => api.auth }))
 vi.mock('../../app/composables/messaging/useMessageCenter', () => ({ useMessageCenter: () => api.center }))
 

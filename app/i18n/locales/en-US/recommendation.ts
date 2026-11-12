@@ -18,7 +18,7 @@ export default {
     },
     privacy: {
       personalized: 'Personalized recommendations',
-      personalizedHint: 'Recommends works based on what you view, like, comment on, favorite and follow. When off, the home "For you" feed is ranked by popularity, the same as signed-out visitors see, and your personal data is not used.',
+      personalizedHint: 'Recommends works based on what you view, like, comment on, favorite and follow. When off, home and section recommendations use popularity within the selected scope, without using your personal data.',
       history: 'Record viewing history',
       historyHint: 'When off, new views are not recorded. Existing records are kept; you can remove them one by one or clear them all.'
     },
@@ -49,7 +49,7 @@ export default {
     },
     muted: {
       title: 'Hidden content',
-      hint: 'None of this shows up in home recommendations or related works on detail pages. Search, channel lists and your following feed are not affected.',
+      hint: 'Dismissed works and authors are excluded from home, section and related recommendations. Tag feedback lowers the ranking of related content. Latest, popular, search and following feeds keep their usual ordering.',
       tags: 'Tags ({count})',
       tagsHint: 'Tap × on a tag to restore it.',
       authors: 'Creators ({count})',

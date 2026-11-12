@@ -27,21 +27,20 @@ import {
   fetchMyFavoriteForumTopics,
   fetchUserForumTopics,
   type ForumTopicSummary
-} from '../../services/forum/forum'
+} from '../../features/forum/api/forum'
 import { fetchMyFavoriteProducts } from '../../features/commerce/api/product-favorite'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
-import { fetchFollowers } from '../../services/user/follow'
-import type { UserProfileVO } from '../../services/user/profile'
+import { fetchFollowers, fetchFollowing } from '../../features/user/api/follow'
+import type { UserProfileVO } from '../../features/user/api/profile'
 import type { SpringPage } from '../../services/http'
 
-export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | 'followers'
+export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | 'following' | 'followers'
 
 /**
  * 收藏 tab 的分组。
  *
  * <p>只有看自己主页时才有帖子/商品两组：这两种收藏的后端接口都从登录态取 userId，
- * 是私有数据——商品收藏本质上是心愿单，不该让陌生人翻。作品收藏走公开接口，
- * 谁都能看。</p>
+ * 是私有数据。作品收藏只有收藏夹主人和公开收藏夹的访客可以读取。</p>
  */
 export type FavoriteKind = 'articles' | 'topics' | 'products'
 
@@ -78,9 +77,11 @@ export function useUserContent() {
   const favorites = createSlot<UserContentItem>()
   const comments  = createSlot<UserCommentVO>()
   const followers = createSlot<UserProfileVO>()
+  const following = createSlot<UserProfileVO>()
   /** 收藏 tab 的另外两组，仅自己可见 */
   const favoriteTopics   = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
+  let generation = 0
 
   const postsCursor = ref<string | null>(null)
   const postsHasMore = ref(false)
@@ -99,18 +100,20 @@ export function useUserContent() {
     cursor: string | null
   ): Promise<void> {
     if (slot.pending.value) return
+    const current = generation
     slot.pending.value = true
     slot.error.value = null
     try {
       const page = await fetchPage(cursor ?? undefined)
+      if (current !== generation) return
       slot.items.value = cursor ? [...slot.items.value, ...page.items] : page.items
       cursorRef.value = page.nextCursor
       hasMoreRef.value = page.hasMore
       slot.loaded.value = true
     } catch (err) {
-      slot.error.value = err
+      if (current === generation) slot.error.value = err
     } finally {
-      slot.pending.value = false
+      if (current === generation) slot.pending.value = false
     }
   }
 
@@ -132,18 +135,20 @@ export function useUserContent() {
     page: number
   ): Promise<void> {
     if (slot.pending.value) return
+    const current = generation
     slot.pending.value = true
     slot.error.value = null
     try {
       const result = await fetcher(page, PAGE_SIZE)
+      if (current !== generation) return
       slot.items.value = page === 1 ? result.content : [...slot.items.value, ...result.content]
       slot.page.value = page
       slot.totalPages.value = result.totalPages
       slot.loaded.value = true
     } catch (err) {
-      slot.error.value = err
+      if (current === generation) slot.error.value = err
     } finally {
-      slot.pending.value = false
+      if (current === generation) slot.pending.value = false
     }
   }
 
@@ -152,7 +157,7 @@ export function useUserContent() {
   }
 
   return {
-    works, posts, favorites, comments, followers,
+    works, posts, favorites, comments, followers, following,
     favoriteTopics, favoriteProducts,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
@@ -238,10 +243,20 @@ export function useUserContent() {
     hasMoreFavoriteProducts: () => hasMore(favoriteProducts),
     hasMoreComments:         () => hasMore(comments),
     hasMoreFollowers:        () => hasMore(followers),
+    async loadFollowing(userId: number | string) {
+      if (following.loaded.value) return
+      await loadSlot(following, (page, size) => fetchFollowing(userId, { page, size }, { apiBase }), 1)
+    },
+    async loadMoreFollowing(userId: number | string) {
+      if (!hasMore(following)) return
+      await loadSlot(following, (page, size) => fetchFollowing(userId, { page, size }, { apiBase }), following.page.value + 1)
+    },
+    hasMoreFollowing: () => hasMore(following),
 
     /** 切换 user/[id] 路径时手动调，把所有槽清空避免串数据 */
     reset() {
-      const slots = [works, posts, favorites, comments, followers, favoriteTopics, favoriteProducts]
+      generation += 1
+      const slots = [works, posts, favorites, comments, followers, following, favoriteTopics, favoriteProducts]
       for (const slot of slots as TabSlot<unknown>[]) {
         slot.items.value = []
         slot.page.value = 0

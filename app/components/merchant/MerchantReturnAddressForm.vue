@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../ui/LoadErrorState.vue'
 /**
  * 店铺设置里的「退货地址」：同意退货退款时，买家照着它把商品寄回。
  *
@@ -132,10 +133,7 @@ onMounted(() => { mounted = true; void load() })
       </p>
     </header>
 
-    <div v-if="failed" role="alert" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.returnAddress.loadFailed') }}</span>
-      <md-text-button data-testid="merchant-return-address-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed" compact :message="t('merchant.settings.returnAddress.loadFailed')" retry-test-id="merchant-return-address-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

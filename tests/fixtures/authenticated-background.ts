@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import type { SignInCalendarVO } from '../../app/services/user/growth'
+import type { SignInCalendarVO } from '../../app/features/user/api/growth'
 
 /** Keep a mocked identity's unrelated background requests out of a live backend's auth session. */
 export async function mockAuthenticatedBackground(target: BrowserContext | Page, ticketRequested: () => void = () => {}) {

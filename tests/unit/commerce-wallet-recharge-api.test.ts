@@ -29,6 +29,7 @@ describe('commerce wallet-recharge api', () => {
     expect(calls[0]).toEqual({
       url: '/api/commerce/payments/wallet-recharge',
       options: {
+        retry: false,
         method: 'POST',
         body: { amount: '0.10' },
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -63,7 +64,7 @@ describe('commerce wallet-recharge api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/commerce/payments/wallet-recharge/P1001/sync',
-      options: { method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
     expect(result).toMatchObject({ payNo: 'P1001', status: 'PAID', amount: '0.10' })
   })

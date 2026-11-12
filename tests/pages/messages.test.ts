@@ -8,11 +8,11 @@ import type {
   MessageSocketClient,
   MessageSocketSendPayload,
   MessageSocketSubscriptionHandle
-} from '../../app/services/message/message-socket'
+} from '../../app/features/message/realtime/message-socket'
 import type {
   ChatMessageDTO,
   MessageFetcher
-} from '../../app/services/message/message-service'
+} from '../../app/features/message/api/messages'
 import type { ApiId } from '../../app/utils/id'
 
 const global = {

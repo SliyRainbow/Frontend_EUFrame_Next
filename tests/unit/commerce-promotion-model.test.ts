@@ -7,7 +7,6 @@
  */
 import {
   flashSaleProblem,
-  isFreeShipping,
   promotionStatus,
   rateFromTenths,
   shippingPolicyFromForm,
@@ -36,7 +35,7 @@ describe('shipping policy', () => {
       feeAmount: '8.5', feePoints: 80, freeOverAmount: '99', freeOverPoints: null
     })
     // 都填 0 就是包邮
-    expect(isFreeShipping(shippingPolicyFromForm(shippingForm({ feeAmount: '0', feePoints: '0' })))).toBe(true)
+    expect(shippingPolicyFromForm(shippingForm({ feeAmount: '0', feePoints: '0' }))).toMatchObject({ feeAmount: '0', feePoints: 0 })
   })
 
   it('names the first field that is out of range, the way the server would refuse it', () => {

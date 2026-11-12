@@ -23,7 +23,7 @@ import type {
   AdminLevelRule,
   AdminSignInConfig,
   AdminTaskRule
-} from '../../../services/admin/growth'
+} from '../../../features/user/api/growth-admin'
 
 definePageMeta({
   layout: 'admin',

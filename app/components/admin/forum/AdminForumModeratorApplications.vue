@@ -20,7 +20,7 @@ import {
   handleAdminForumModeratorApplication,
   type AdminForumApplicationStatus,
   type AdminForumModeratorApplication
-} from '../../../services/admin/forum'
+} from '../../../features/forum/api/forum-admin'
 
 const { t } = useI18n()
 const feedback = useFeedback()

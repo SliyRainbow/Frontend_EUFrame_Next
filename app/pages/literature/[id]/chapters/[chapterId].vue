@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
 /**
  * 小说的单章阅读页：正文、上一章 / 下一章、目录。评论、点赞等互动都在作品页。
  *
@@ -155,14 +156,11 @@ function retry() {
       </p>
     </template>
 
-    <section v-else data-testid="literature-chapter-error" class="mx-auto flex min-h-56 max-w-2xl flex-col items-center justify-center gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-6 text-center">
-      <UIcon name="i-lucide-file-warning" class="size-7 text-[var(--md-sys-color-on-surface-variant)]" />
-      <h1 class="text-lg font-semibold">{{ notFound ? t('literature.reader.notFound') : t('literature.reader.loadFailed') }}</h1>
-      <div class="flex flex-wrap justify-center gap-2">
-        <button v-if="!notFound" type="button" class="h-10 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary)]" @click="retry">{{ t('literature.reader.retry') }}</button>
+    <LoadErrorState v-else data-testid="literature-chapter-error" :title="notFound ? t('literature.reader.notFound') : t('literature.reader.loadFailed')" message="" :retryable="!notFound" :retry-label="t('literature.reader.retry')" @retry="retry">
+      <template #actions>
         <NuxtLink :to="workPath" class="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">{{ t('literature.reader.backToWork') }}</NuxtLink>
-      </div>
-    </section>
+      </template>
+    </LoadErrorState>
 
     <ModalDialog :open="tocOpen" data-testid="literature-chapter-toc" icon="i-lucide-list" :title="t('literature.reader.toc')" max-width="36rem" @close="tocOpen = false">
       <LiteratureTableOfContents v-if="ready" :article-id="ready.work.id" :chapters="ready.work.chapters" :current-chapter-id="ready.chapter.id" />

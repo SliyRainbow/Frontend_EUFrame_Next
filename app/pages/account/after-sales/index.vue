@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 我的售后：买家申请过的退款与退货，新的在前。
  *
@@ -89,15 +90,7 @@ onMounted(() => { void load() })
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.description') }}</p>
     </header>
 
-    <div
-      v-if="loadFailed"
-      role="alert"
-      data-testid="after-sales-error"
-      class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-5"
-    >
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.loadFailed') }}</p>
-      <md-filled-tonal-button data-testid="after-sales-retry" :disabled="pending || undefined" @click="load">{{ t('common.retry') }}</md-filled-tonal-button>
-    </div>
+    <LoadErrorState v-if="loadFailed" data-testid="after-sales-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sales-retry" @retry="load" />
 
     <div v-else-if="!loaded" data-testid="after-sales-skeleton" class="mt-4 space-y-3" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />

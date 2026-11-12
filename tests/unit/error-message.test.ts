@@ -13,4 +13,10 @@ describe('safe user-facing error selection', () => {
     const error = new ApiError(400, 'Specific validation failure', { code: 400, message: 'Specific validation failure', data: null }, 'api.request')
     expect(resolveErrorMessage(error, t, 'fallback')).toBe('Specific validation failure')
   })
+
+  it('uses the API localization metadata through a Nuxt error wrapper', () => {
+    const api = new ApiError(503, '[GET] /api/recommendations?private=value: unavailable', null, 'api.request')
+    const wrapped = new Error(api.message, { cause: api })
+    expect(resolveErrorMessage(wrapped, t, 'fallback')).toBe('Request unavailable')
+  })
 })

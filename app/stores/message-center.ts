@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { ChatMessageDTO, ConversationDTO } from '../services/message/message-service'
+import type { ChatMessageDTO, ConversationDTO } from '../features/message/api/messages'
 import { normalizeId, type ApiId } from '../utils/id'
 
 function normalizeMessage(message: ChatMessageDTO): ChatMessageDTO {

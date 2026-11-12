@@ -39,10 +39,6 @@ const global = {
       template: '<button data-testid="sentinel-stub" @click="$emit(\'load-more\')">more</button>'
     },
     EmptyState: { template: '<div data-testid="empty-state" />' },
-    RecommendedContentCard: {
-      props: ['item', 'feedback'],
-      template: '<div data-testid="recommended-content-card-stub">{{ item.title }}</div>'
-    },
     UIcon: { props: ['name'], template: '<span :name="name" />' }
   }
 }
@@ -184,17 +180,9 @@ describe('HomeFeedPanel', () => {
     expect(feed.loadInitial).not.toHaveBeenCalled()
   })
 
-  it('puts 不感兴趣 on the cards only when the page hands over the feedback state', async () => {
+  it.each(['recommended', 'latest'] as const)('uses the shared content cards for %s', (channel) => {
     const feed = createFeed({ items: [content(1), content(2)], loaded: true })
-    const feedback = {
-      targetOf: vi.fn(), optionsOf: vi.fn(), isBusy: vi.fn(() => false),
-      prefetchOptions: vi.fn(), markNotInterested: vi.fn(), undo: vi.fn(), recordOpen: vi.fn()
-    }
-    const plain = mountPanel(feed)
-    const personal = mount(HomeFeedPanel, { props: { feed, active: true, channel: 'recommended', cardFeedback: feedback }, global })
-
-    expect(plain.findAll('[data-testid="recommended-content-card-stub"]')).toHaveLength(0)
-    expect(personal.findAll('[data-testid="recommended-content-card-stub"]')).toHaveLength(2)
-    expect(personal.findAll('[data-testid="mixed-content-card-stub"]')).toHaveLength(0)
+    const wrapper = mount(HomeFeedPanel, { props: { feed, active: true, channel }, global })
+    expect(wrapper.findAll('[data-testid="mixed-content-card-stub"]')).toHaveLength(2)
   })
 })

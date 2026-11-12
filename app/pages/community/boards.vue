@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 版块目录：按分类（老站 plate_cat）分组罗列全部版块。
  *
@@ -11,7 +12,7 @@ import PageHeader from '../../components/content/common/PageHeader.vue'
 import EmptyState from '../../components/content/common/EmptyState.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { ForumBoard } from '../../services/forum/forum'
+import type { ForumBoard } from '../../features/forum/api/forum'
 
 const { t } = useI18n()
 useSeo({
@@ -19,7 +20,7 @@ useSeo({
   description: () => t('forum.boards.directoryDescription')
 })
 
-const { boards, pending, loaded } = useForumBoards({ immediate: true })
+const { boards, pending, loaded, errorKey, load } = useForumBoards({ immediate: true })
 
 interface BoardGroup {
   slug: string
@@ -77,6 +78,7 @@ function accessBadges(board: ForumBoard): string[] {
       />
     </div>
 
+    <LoadErrorState v-else-if="errorKey && !boards.length" data-testid="forum-directory-error" :message="t(errorKey)" :pending="pending" @retry="load()" />
     <EmptyState v-else-if="!boards.length" :message="t('forum.empty')" class="py-12" />
 
     <template v-else>

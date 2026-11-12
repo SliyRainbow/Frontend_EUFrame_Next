@@ -5,7 +5,7 @@
 import { effectScope, ref } from 'vue'
 import { useState } from '#imports'
 import { useForumBoards } from '../../app/composables/forum/useForumBoards'
-import { setForumBoardFollowing, type ForumBoard } from '../../app/services/forum/forum'
+import { setForumBoardFollowing, type ForumBoard } from '../../app/features/forum/api/forum'
 import type { Fetcher } from '../../app/services/http'
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({

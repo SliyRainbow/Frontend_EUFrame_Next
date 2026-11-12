@@ -28,8 +28,23 @@ export default {
       history: 'History',
       recommendation: 'Recommendations',
       profile: 'Profile',
+      privacy: 'Privacy',
       security: 'Security',
       addresses: 'Addresses'
+    },
+    privacy: {
+      description: 'Choose what other people can see on your profile.',
+      collectionPublic: 'Make my favorites public',
+      collectionPublicHint: 'Share work favorites. Topic and product favorites remain private.',
+      followingListPublic: 'Make my following list public',
+      followingListPublicHint: 'Let others see who you follow.',
+      followerListPublic: 'Make my followers list public',
+      followerListPublicHint: 'Let others see who follows you.',
+      birthdayPublic: 'Show my birthday',
+      birthdayPublicHint: 'Only the month and day are shown, never the year.',
+      profileVisibility: 'Social profile visibility',
+      saved: 'Privacy settings saved', loadFailed: 'Some privacy settings could not be loaded. Please retry.',
+      saveFailed: 'Could not save. Your previous setting has been restored.'
     },
     merchant: {
       title: 'Become a merchant',
@@ -113,7 +128,7 @@ export default {
       saveSuccess: 'Saved',
       editable: {
         title: 'Basic info',
-        subtitle: 'Nickname, signature, birthday and other public info'
+        subtitle: 'Nickname, signature, birthday and other basic information'
       },
       fields: {
         nickname: 'Nickname',
@@ -133,7 +148,7 @@ export default {
       },
       privacy: {
         public: 'Visible to everyone',
-        friends: 'Visible to friends only',
+        friends: 'Visible to mutual followers only',
         private: 'Visible to me only'
       },
       gender: {
@@ -349,6 +364,9 @@ export default {
       products: 'Products'
     },
     commentOn: 'Commented on',
+    empty: { works: 'No published works yet', posts: 'No posts yet', favorites: 'No favorites yet', publicFavorites: 'This user has no public work favorites', comments: 'No comments yet', followers: 'No followers yet', following: 'Not following anyone yet' },
+    privateList: { followers: 'This user’s followers list is private', following: 'This user’s following list is private' },
+    birthdayMonthDay: 'Birthday {month}/{day}',
     loadMore: 'Load more'
   }
 }

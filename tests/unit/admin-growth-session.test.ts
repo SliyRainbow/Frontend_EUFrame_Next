@@ -5,7 +5,7 @@ import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchAdminLevels: vi.fn(), fetchAdminTasks: vi.fn(), fetchAdminSignInConfigs: vi.fn(),
   saveAdminLevel: vi.fn(), saveAdminTask: vi.fn(), saveAdminSignInConfigs: vi.fn(), deleteAdminLevel: vi.fn(), deleteAdminTask: vi.fn() }))
-vi.mock('../../app/services/admin/growth', () => api)
+vi.mock('../../app/features/user/api/growth-admin', () => api)
 
 beforeEach(() => {
   resetNuxtImportMocks()

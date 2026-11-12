@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
@@ -60,10 +61,7 @@ onMounted(() => { void reload() })
       <div class="h-72 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
     </div>
 
-    <section v-else-if="error && !dashboard" data-testid="creator-data-error" class="flex min-h-48 flex-col items-center justify-center gap-3 rounded-md border border-rose-200 bg-rose-50 p-5 text-center dark:border-rose-900/50 dark:bg-rose-950/30">
-      <p class="text-sm text-rose-700 dark:text-rose-200">{{ t('creator.data.loadFailed') }}</p>
-      <button type="button" class="h-9 rounded-md bg-rose-600 px-4 text-sm font-semibold text-white" @click="reload">{{ t('creator.actions.retry') }}</button>
-    </section>
+    <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-data-error" :message="t('creator.data.loadFailed')" @retry="reload" />
 
     <template v-else-if="dashboard">
       <section data-testid="creator-data-totals" class="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 lg:grid-cols-4">

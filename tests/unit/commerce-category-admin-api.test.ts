@@ -51,7 +51,7 @@ describe('commerce category admin api', () => {
     expect(data).toHaveLength(1)
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories',
-      options: { baseURL: 'http://localhost:8080', credentials: 'include' }
+      options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include' }
     })
   })
 
@@ -75,6 +75,7 @@ describe('commerce category admin api', () => {
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories',
       options: {
+        retry: false,
         method: 'POST',
         body: input(),
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -91,6 +92,7 @@ describe('commerce category admin api', () => {
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories/42',
       options: {
+        retry: false,
         method: 'PUT',
         body: input(),
         headers: { 'X-EUFrame-CSRF': '1' },
@@ -106,7 +108,7 @@ describe('commerce category admin api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories/42/activate',
-      options: { method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
@@ -117,7 +119,7 @@ describe('commerce category admin api', () => {
 
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories/42/deactivate',
-      options: { method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
@@ -129,7 +131,7 @@ describe('commerce category admin api', () => {
     expect(result).toBeUndefined()
     expect(calls[0]).toEqual({
       url: '/api/admin/commerce/categories/42',
-      options: { method: 'DELETE', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+      options: { retry: false, method: 'DELETE', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 

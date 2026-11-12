@@ -11,7 +11,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   type NotificationItem
-} from '../../services/message/notification-service'
+} from '../../features/message/api/notifications'
 
 export function useNotifications() {
   const config = useRuntimeConfig()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 /**
  * 从自己的媒体资源库里挑资源。
  *
@@ -189,15 +190,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-else-if="catalog.error.value" class="grid min-h-64 place-items-center text-center">
-            <div>
-              <p role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ t('creator.mediaAsset.library.failed') }}</p>
-              <button type="button" class="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)]" @click="catalog.reload">
-                <UIcon name="i-lucide-refresh-cw" class="size-4" />
-                {{ t('creator.mediaAsset.library.retry') }}
-              </button>
-            </div>
-          </div>
+          <LoadErrorState v-else-if="catalog.error.value" compact :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
 
           <div v-else class="grid min-h-64 place-items-center text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
             <div>

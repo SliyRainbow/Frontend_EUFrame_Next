@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 购物车：按商户分组的淘宝式购物车。
  *
@@ -69,12 +70,7 @@ onMounted(() => { void cart.refresh() })
       <div v-for="index in 3" :key="index" class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <div v-else-if="cart.failed.value" data-testid="cart-load-failed" class="mt-4 flex flex-col items-center">
-      <EmptyState :message="t('pages.cart.loadFailed')" />
-      <md-outlined-button data-testid="cart-retry" class="-mt-6" @click="cart.refresh">
-        {{ t('pages.cart.retry') }}
-      </md-outlined-button>
-    </div>
+    <LoadErrorState v-else-if="cart.failed.value" data-testid="cart-load-failed" :message="t('pages.cart.loadFailed')" retry-test-id="cart-retry" @retry="cart.refresh" />
 
     <EmptyState v-else-if="cart.isEmpty.value" :message="t('pages.cart.empty')" />
 

@@ -5,7 +5,7 @@ import { fetchDocument, fetchDocuments } from '../../features/content/api/docume
 import { ApiError, type Fetcher } from '../../services/http'
 import DocumentationReader from '../../components/documentation/DocumentationReader.vue'
 import DocumentationReaderSkeleton from '../../components/documentation/DocumentationReaderSkeleton.vue'
-import DocumentationLoadError from '../../components/documentation/DocumentationLoadError.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 
 const { t } = useI18n()
@@ -31,6 +31,6 @@ useSeo({ title: () => data.value?.document.title ?? t('documentation.title'), de
 
 <template>
   <DocumentationReaderSkeleton v-if="loading" />
-  <DocumentationLoadError v-else-if="error" :not-found="error.statusCode === 404" @retry="refresh()" />
+  <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :title="t(error.statusCode === 404 ? 'documentation.empty' : 'documentation.loadErrorTitle')" :message="t(error.statusCode === 404 ? 'documentation.notFoundHint' : 'documentation.loadErrorHint')" :icon="error.statusCode === 404 ? 'i-mdi-file-document-outline' : 'i-mdi-cloud-off-outline'" :retry-label="t('documentation.retry')" @retry="refresh()" />
   <DocumentationReader v-else-if="data" :document="data.document" :related="data.related" />
 </template>

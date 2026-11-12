@@ -59,11 +59,12 @@ test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
   await waitForAppHydration(page)
   const initialDocumentLoads = await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))
 
-  await page.route('**/api/content/feed**', async (route) => {
+  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
     if (new URL(route.request().url()).searchParams.get('type') === 'video') {
       await new Promise(resolve => setTimeout(resolve, 1500))
     }
-    await route.continue()
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200,
+      data: { items: [], nextCursor: null, hasMore: false, size: 20, personalized: false, seed: 42 } }) })
   })
 
   const desktopSidebar = page.getByTestId('desktop-sidebar-region')
@@ -75,12 +76,21 @@ test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
   }
 
   await expect(page).toHaveURL(/\/video$/, { timeout: 750 })
-  await expect(page.getByTestId('video-list-skeleton')).toBeVisible({ timeout: 750 })
+  await expect(page.getByTestId('content-discovery-skeleton')).toBeVisible({ timeout: 750 })
   expect(await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))).toBe(initialDocumentLoads)
 })
 
-test('messages page keeps guest-only actions behind authentication', async ({ page }) => {
-  await page.goto('/messages')
+test('messages page is reachable from the topbar notification button on desktop and mobile and keeps guest-only actions behind authentication', async ({ page }) => {
+  await page.goto('/')
+  await waitForAppHydration(page)
+
+  const notificationButton = page.getByTestId('notification-button')
+  await expect(notificationButton).toBeVisible()
+  const overflow = await page.getByTestId('app-topbar').evaluate(el => el.scrollWidth - el.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  await notificationButton.click()
+  await expect(page).toHaveURL(/\/messages$/)
   await expect(page.getByTestId('messages-page')).toBeVisible()
   await expect(page.getByTestId('messages-guest')).toBeVisible()
   await expect(page.getByTestId('messages-guest-login')).toBeVisible()

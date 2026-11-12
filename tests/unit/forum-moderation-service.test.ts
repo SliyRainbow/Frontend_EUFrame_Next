@@ -15,7 +15,7 @@ import {
   moderateHighlightReply,
   moderateTopic,
   type ForumTopicModerationAction
-} from '../../app/services/forum/moderation'
+} from '../../app/features/forum/api/forum-moderation'
 
 function stub(payload: unknown = 'ok') {
   return vi.fn(async (_url: string, _options?: unknown) => ({ code: 200, message: 'ok', data: payload }))

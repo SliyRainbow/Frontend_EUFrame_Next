@@ -1,12 +1,13 @@
 import { computed, type Ref } from 'vue'
-import { createError, useAsyncData } from '#imports'
+import { createError, useAsyncData, useRequestFetch } from '#imports'
+import { ApiError } from '../../services/http'
 import {
   randomFeedSeed,
   type CursorPageDTO,
   type ContentFeedRequest,
   type ContentFeedItem
 } from '../../features/content/model/content-feed'
-import { fetchContentFeed } from '../../features/content/api/content-feed'
+import { fetchContentFeed, type ContentFeedFetcher } from '../../features/content/api/content-feed'
 import {
   CLIENT_TTL_MS,
   CONTENT_FEED_ASYNC_PREFIX,
@@ -73,7 +74,10 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     registry.value.entries[key] = normalizeHydratedEntry(hydrated, fingerprint, now)
   }
 
-  const request: ContentFeedRequestFn = options.fetchFeed ?? fetchContentFeed
+  const requestFetch = import.meta.server ? useRequestFetch() as ContentFeedFetcher : undefined
+  const request: ContentFeedRequestFn = options.fetchFeed ?? (requestFetch
+    ? (params, context) => fetchContentFeed(params, context, requestFetch)
+    : fetchContentFeed)
   const runtime = getRuntime(runtimeRegistry, key)
 
   function currentFingerprint(): FeedFingerprint {
@@ -125,9 +129,15 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
 
   async function fetchPage(cursor: string | undefined, signal: AbortSignal, seed: number | null = currentSeed()) {
     const params = buildParams(cursor, seed)
-    return options.fetchFeed?.length === 1
-      ? options.fetchFeed(params)
-      : request(params, { signal })
+    try {
+      return await (options.fetchFeed?.length === 1
+        ? options.fetchFeed(params)
+        : request(params, { signal }))
+    } catch (error) {
+      // Feed containers present the failure inline; authentication hooks still receive it.
+      if (error instanceof ApiError) error.silent = true
+      throw error
+    }
   }
 
   const asyncDataKey = `${CONTENT_FEED_ASYNC_PREFIX}${key}`
@@ -176,9 +186,11 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     initialGeneration = generation
     const promise = asyncData.execute({ dedupe: 'cancel' }).then(() => undefined)
       .finally(() => {
-        if (runtime.initialPromise === promise) runtime.initialPromise = undefined
+        if (runtime.initialPromise === promise) {
+          runtime.initialPromise = undefined
+          runtime.pending.value = false
+        }
         if (initialGeneration === generation) initialGeneration = undefined
-        runtime.pending.value = false
       })
     runtime.initialPromise = promise
     return promise
@@ -200,6 +212,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     if (runtime.refreshPromise) return runtime.refreshPromise
 
     const generation = advanceGeneration(runtime)
+    asyncData.error.value = undefined
     const controller = new AbortController()
     runtime.controllers.add(controller)
     runtime.refreshing.value = true
@@ -227,8 +240,10 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         if (!isAbortError(error) && runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
       } finally {
         runtime.controllers.delete(controller)
-        if (runtime.refreshPromise === promise) runtime.refreshPromise = undefined
-        runtime.refreshing.value = false
+        if (runtime.refreshPromise === promise) {
+          runtime.refreshPromise = undefined
+          runtime.refreshing.value = false
+        }
       }
     })()
     runtime.refreshPromise = promise
@@ -244,6 +259,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
    */
   function reshuffle(): Promise<void> {
     const generation = advanceGeneration(runtime)
+    asyncData.error.value = undefined
     const seed = randomFeedSeed()
     const controller = new AbortController()
     runtime.controllers.add(controller)
@@ -259,6 +275,9 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         }
       } catch (error) {
         // 被更新的一次换一换顶掉了：结果本来就不该写，也不算失败
+        if (!isAbortError(error) && runtime.generation === generation) {
+          asyncData.error.value = createError(error instanceof Error ? error : String(error))
+        }
         if (!isAbortError(error)) throw error
       } finally {
         runtime.controllers.delete(controller)
@@ -279,6 +298,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
 
     const cursor = entry.nextCursor
     const generation = runtime.generation
+    asyncData.error.value = undefined
     const controller = new AbortController()
     runtime.controllers.add(controller)
     runtime.loadingMore.value = true
@@ -305,8 +325,10 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         throw error
       } finally {
         runtime.controllers.delete(controller)
-        if (runtime.loadMorePromise === promise) runtime.loadMorePromise = undefined
-        runtime.loadingMore.value = false
+        if (runtime.loadMorePromise === promise) {
+          runtime.loadMorePromise = undefined
+          runtime.loadingMore.value = false
+        }
       }
     })()
     runtime.loadMorePromise = promise
@@ -406,10 +428,10 @@ export interface ContentFeedHandle {
  * 查看者变了时作废全部列表（见 invalidateAllFeeds）。在 setup 阶段调用，返回的函数可以在之后任意时刻执行——
  * 注册表在这里就取好了，不依赖调用时的 Nuxt 上下文。
  */
-export function useContentFeedInvalidation(): () => void {
+export function useContentFeedInvalidation(accepts?: (key: string) => boolean): () => void {
   const registry = useFeedRegistry()
   const runtimeRegistry = getRuntimeRegistry()
-  return () => invalidateAllFeeds(registry.value, runtimeRegistry)
+  return () => invalidateAllFeeds(registry.value, runtimeRegistry, accepts)
 }
 
 /** 仅供测试清除当前 Nuxt app/request scope 内的 Feed 状态。 */

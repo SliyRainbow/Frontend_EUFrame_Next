@@ -14,7 +14,7 @@ import {
   fetchAllAdminSystemConfigs,
   saveAdminSystemConfig,
   type AdminSysConfig
-} from '../../services/admin/system'
+} from '../../features/system/api/system-admin'
 
 export function useAdminSystemConfig() {
   const config = useRuntimeConfig()

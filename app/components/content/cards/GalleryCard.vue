@@ -83,10 +83,16 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
         >
           <UIcon name="i-lucide-user" class="size-2.5" />
         </span>
-        <span class="truncate max-w-[5.5rem]">{{ data.author }}</span>
-        <span class="ml-auto inline-flex items-center gap-1 text-rose-300">
-          <UIcon name="i-lucide-heart" class="size-3" />
-          <span class="tabular-nums font-mono text-[10px]">{{ data.likes }}</span>
+        <span class="min-w-0 truncate">{{ data.author }}</span>
+        <span data-testid="gallery-card-stats" class="ml-auto inline-flex shrink-0 items-center gap-2">
+          <span class="inline-flex items-center gap-1">
+            <UIcon name="i-lucide-eye" class="size-3 shrink-0" />
+            <span class="tabular-nums font-mono text-[10px]">{{ data.views }}</span>
+          </span>
+          <span class="inline-flex items-center gap-1 text-rose-300">
+            <UIcon name="i-lucide-heart" class="size-3 shrink-0" />
+            <span class="tabular-nums font-mono text-[10px]">{{ data.likes }}</span>
+          </span>
         </span>
       </div>
     </div>

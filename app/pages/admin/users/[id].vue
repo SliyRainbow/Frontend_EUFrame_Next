@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 用户详情：账号信息编辑 + 禁言处置 + 资金调整 + 成长干预。
  *
@@ -16,7 +17,7 @@ import { useAdminUserDetailPage } from '../../../composables/admin/useAdminUserD
 import { useSeo } from '../../../composables/ui/useSeo'
 import { routeParamId } from '../../../utils/id'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { ACCOUNT_STATUS } from '../../../services/admin/users'
+import { ACCOUNT_STATUS } from '../../../features/user/api/user-admin'
 
 definePageMeta({
   layout: 'admin',
@@ -99,9 +100,9 @@ function valueFromEvent(event: Event): string {
       <md-circular-progress indeterminate aria-label="正在加载用户信息" />
     </div>
 
+    <LoadErrorState v-else-if="detail.error.value && !detail.user.value" :message="t('common.loadFailed')" retry-test-id="admin-user-retry" @retry="reload" />
     <div v-else-if="!detail.user.value" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t('admin.common.empty') }}
-      <md-text-button v-if="detail.error.value" data-testid="admin-user-retry" @click="reload">{{ t('common.retry') }}</md-text-button>
     </div>
 
     <div

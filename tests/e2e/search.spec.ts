@@ -37,8 +37,8 @@ test('search shares category cards and metadata, and uses neutral user avatar ic
   await page.screenshot({ path: info.outputPath('search-cards.png'), fullPage: true })
 
   await page.goto('/search?q=Browser%20fixture&tab=user')
-  const avatar = page.getByTestId('user-result-avatar').first()
-  await expect(avatar.getByTestId('user-result-avatar-fallback')).toBeVisible()
+  const avatar = page.getByTestId('user-card-avatar').first()
+  await expect(avatar.getByTestId('user-card-avatar-fallback')).toBeVisible()
   expect(await avatar.evaluate(node => getComputedStyle(node).backgroundImage)).toBe('none')
   await page.getByTestId('search-page').screenshot({ path: info.outputPath('search-user-icons.png') })
 })

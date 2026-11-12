@@ -6,7 +6,7 @@
  */
 import { useI18n } from '#imports'
 import { commerceNotificationDetails } from '../../app/composables/messaging/notification-details'
-import type { NotificationItem } from '../../app/services/message/notification-service'
+import type { NotificationItem } from '../../app/features/message/api/notifications'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
 

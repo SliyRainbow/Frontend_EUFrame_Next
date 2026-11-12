@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 /**
  * 首页「关注」频道：B 站动态式的单列时间线——关注的人发布的作品与社区帖子，按发布时间倒序。
  *
@@ -33,7 +34,7 @@ import {
   type FollowingEntry,
   type FollowingFilter
 } from '../../../features/feed/model/following-timeline'
-import { setFollowing } from '../../../services/user/follow'
+import { setFollowing } from '../../../features/user/api/follow'
 import { resolveErrorMessage } from '../../../utils/error-message'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import DynamicCard from '../../feed/DynamicCard.vue'
@@ -261,20 +262,7 @@ function react(entry: FollowingEntry) {
           <DynamicCardSkeleton v-for="index in 4" :key="index" />
         </div>
 
-        <div
-          v-else-if="showError"
-          data-testid="home-following-error"
-          class="flex flex-col items-center gap-3 py-16 text-slate-400"
-        >
-          <UIcon name="i-lucide-cloud-off" class="size-10" />
-          <p class="text-sm">{{ resolveErrorMessage(timeline.error.value, t, 'home.loadFailed') }}</p>
-          <button
-            type="button"
-            data-testid="home-following-retry"
-            class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:border-blue-200 hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
-            @click="timeline.refresh()"
-          >{{ t('home.retry') }}</button>
-        </div>
+        <LoadErrorState v-else-if="showError" data-testid="home-following-error" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
 
         <template v-else-if="showEmpty">
           <p data-testid="home-following-empty" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -305,22 +293,10 @@ function react(entry: FollowingEntry) {
             <DynamicCardSkeleton v-for="index in 2" :key="index" />
           </div>
 
-          <div
-            v-if="timeline.error.value"
-            data-testid="home-following-load-more-error"
-            class="mt-3 flex items-center justify-center gap-2 text-sm text-slate-400 dark:text-slate-500"
-          >
-            <span>{{ t('home.loadMoreFailed') }}</span>
-            <button
-              type="button"
-              data-testid="home-following-load-more-retry"
-              class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-300"
-              @click="timeline.loadMore()"
-            >{{ t('home.retry') }}</button>
-          </div>
+          <LoadErrorState v-if="timeline.error.value" data-testid="home-following-load-more-error" compact :message="t('home.loadMoreFailed')" retry-test-id="home-following-load-more-retry" @retry="timeline.loadMore()" />
 
           <InfiniteScrollSentinel
-            v-if="active"
+            v-if="active && !timeline.error.value"
             data-testid="home-following-sentinel"
             silent-loading
             :has-more="timeline.hasMore.value"

@@ -1,5 +1,5 @@
 import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../features/content/presentation/article-detail-route'
-import type { NotificationItem } from '../../services/message/notification-service'
+import type { NotificationItem } from '../../features/message/api/notifications'
 
 /** 作品审核结论里要作者动手改的：点开进创作中心的编辑器 */
 const CONTENT_OUTCOMES_FOR_EDITOR = new Set(['CONTENT_REJECTED', 'CONTENT_REVISION_REJECTED', 'CONTENT_TAKEN_DOWN'])

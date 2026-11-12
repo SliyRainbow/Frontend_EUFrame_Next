@@ -21,7 +21,7 @@
 import { useRuntimeConfig, useState } from '#imports'
 import { toErrorMessage } from '../../utils/error-message'
 import { onMounted, watch } from 'vue'
-import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../services/user/profile'
+import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../features/user/api/profile'
 import type { Appearance } from '../../features/decoration/model/decoration'
 import type { ThemeSettings } from '../../features/theme/model/theme-settings'
 import { useAuthSession } from '../auth/useAuthSession'

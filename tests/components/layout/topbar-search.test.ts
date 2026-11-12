@@ -19,8 +19,8 @@ const global = {
 const contentSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['rain', 'rainbow']))
 const mallSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['小皮手办', '小皮抱枕']))
 
-vi.mock('../../../app/services/search/search', async () => {
-  const actual = await vi.importActual<typeof import('../../../app/services/search/search')>('../../../app/services/search/search')
+vi.mock('../../../app/features/search/api/search', async () => {
+  const actual = await vi.importActual<typeof import('../../../app/features/search/api/search')>('../../../app/features/search/api/search')
   return { ...actual, fetchSuggestions: contentSuggestMock }
 })
 vi.mock('../../../app/features/commerce/api/storefront', async () => {

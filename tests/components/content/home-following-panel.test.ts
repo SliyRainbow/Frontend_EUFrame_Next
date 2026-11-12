@@ -41,7 +41,7 @@ vi.mock('../../../app/composables/ui/useFeedback', () => ({
 }))
 
 const setFollowing = vi.fn()
-vi.mock('../../../app/services/user/follow', () => ({
+vi.mock('../../../app/features/user/api/follow', () => ({
   setFollowing: (...args: unknown[]) => setFollowing(...args)
 }))
 

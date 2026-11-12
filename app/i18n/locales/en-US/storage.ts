@@ -36,7 +36,7 @@ export default {
   "deliveryHelp": "The gateway's full address, such as https://files.example.com. Development and production both read files through the gateway hostname.",
   "bindingNotice": "This location has files or upload records. To keep existing files accessible, {fields} cannot be changed directly. You can still update the name, credentials and delivery settings.",
   "fieldSeparator": ", ",
-  "lockedFieldHelp": "Existing files use this setting. Add a location to change the storage destination.",
+  "lockedFieldHelp": "This location has been selected for uploads or referenced by files. Add a location to change the storage destination.",
   "newLocationHelp": "Add a location and make it the default for future uploads. Existing files remain at their original location. Adding a location does not move files.",
   "createFromCurrent": "Add a location using these settings",
   "credentials": "Encrypted credentials",

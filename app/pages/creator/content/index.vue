@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
 import Pagination from '../../../components/admin/Pagination.vue'
@@ -166,10 +167,7 @@ onMounted(() => { void reload() })
       <div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
     </div>
 
-    <section v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" class="flex min-h-48 flex-col items-center justify-center gap-3 rounded-md border border-rose-200 bg-rose-50 p-5 text-center dark:border-rose-900/50 dark:bg-rose-950/30">
-      <p class="text-sm text-rose-700 dark:text-rose-200">{{ t('creator.works.loadFailed') }}</p>
-      <button type="button" class="h-9 rounded-md bg-rose-600 px-4 text-sm font-semibold text-white" @click="reload">{{ t('creator.actions.retry') }}</button>
-    </section>
+    <LoadErrorState v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" :message="t('creator.works.loadFailed')" @retry="reload" />
 
     <section v-else-if="works.items.value.length" data-testid="creator-works-list" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div class="hidden grid-cols-[minmax(14rem,1fr)_10rem_9rem_6rem_6rem_12rem] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400 md:grid">

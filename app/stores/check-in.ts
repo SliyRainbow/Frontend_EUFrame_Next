@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { SignInCalendarVO, SignInResultVO } from '../services/user/growth'
+import type { SignInCalendarVO, SignInResultVO } from '../features/user/api/growth'
 
 export interface CheckInState {
   calendar: SignInCalendarVO | null

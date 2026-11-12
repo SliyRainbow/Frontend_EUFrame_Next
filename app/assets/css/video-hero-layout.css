@@ -1,0 +1,26 @@
+/* 视频 Hero 与骨架共用布局；桌面大卡与右侧收起标签时的卡片网格等高。 */
+.video-hero-layout {
+  --video-hero-column-gap: 0.75rem;
+  --video-hero-details-height: 9rem;
+  container: video-hero / inline-size;
+  gap: var(--video-hero-column-gap);
+}
+
+.video-hero-layout__caption {
+  height: 5rem;
+  flex-shrink: 0;
+}
+
+@media (min-width: 80rem) {
+  .video-hero-layout__carousel {
+    --video-hero-column-width: calc((100cqw - 4 * var(--video-hero-column-gap)) / 5);
+    /* 客户端测量前按两张默认卡片预留空间，随后采用实际收起高度。 */
+    height: var(--video-hero-height, calc((var(--video-hero-column-width) * 9 / 16 + var(--video-hero-details-height)) * 2 + var(--video-hero-column-gap)));
+  }
+
+  .video-hero-layout__frame {
+    min-height: 0;
+    flex: 1;
+    aspect-ratio: auto;
+  }
+}

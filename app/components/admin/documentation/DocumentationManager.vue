@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar from '../AdminListToolbar.vue'
-import DocumentationLoadError from '../../documentation/DocumentationLoadError.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useDocumentationManager } from '../../../composables/content/useDocumentationManager'
 
 const { t } = useI18n()
@@ -45,7 +45,7 @@ const categoryTabs = computed(() => [{ key: '', label: t('documentation.all') },
         </li>
       </ul>
     </div>
-    <DocumentationLoadError v-else-if="failed" @retry="load()" />
+    <LoadErrorState v-else-if="failed" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="load()" />
     <p v-else-if="!documents.length">{{ t('documentation.empty') }}</p>
     <ul v-else class="divide-y divide-[var(--md-sys-color-outline-variant)]">
       <li v-for="document in documents" :key="document.id" class="flex flex-wrap items-center justify-between gap-3 py-3">

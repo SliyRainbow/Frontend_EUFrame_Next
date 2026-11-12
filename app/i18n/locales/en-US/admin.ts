@@ -1411,7 +1411,7 @@ export default {
     },
     recommendationMetrics: {
       title: 'Recommendation metrics',
-      description: 'Impressions, clicks and click-through rate of each recommendation reason (the channel that recalled the work) in the personalized home feed: the online evidence for tuning the ranking weights.',
+      description: 'Combined impressions, clicks and click-through rates by recommendation reason across personalized home and section feeds, for evaluating recommendations and tuning ranking weights.',
       rangeLabel: 'Period',
       range: 'Last {days} days',
       period: '{from} – {to}',

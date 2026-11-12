@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../ui/LoadErrorState.vue'
 /**
  * 促销页的「满减」：几档「满 X 元减 Y 元」与活动起止，整份保存；撤掉即提前结束。
  *
@@ -157,10 +158,7 @@ onMounted(() => { mounted = true; void load() })
       >{{ t(`merchant.promotions.status.${status}`) }}</span>
     </header>
 
-    <div v-if="failed" role="alert" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.promotions.spendDiscount.loadFailed') }}</span>
-      <md-text-button data-testid="merchant-spend-discount-retry" @click="load">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.spendDiscount.loadFailed')" retry-test-id="merchant-spend-discount-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

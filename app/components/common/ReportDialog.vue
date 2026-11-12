@@ -5,7 +5,7 @@
  */
 import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { REPORT_REASONS, type ReportReason } from '../../services/moderation/report'
+import { REPORT_REASONS, type ReportReason } from '../../features/moderation/api/reports'
 
 const props = defineProps<{
   open: boolean

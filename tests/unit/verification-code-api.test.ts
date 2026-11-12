@@ -8,7 +8,7 @@ import {
   requestRegistrationCode,
   resetPasswordWithCode
 } from '../../app/services/auth/auth-service'
-import { changeAccountEmail, requestEmailChangeCode } from '../../app/services/user/account-email'
+import { changeAccountEmail, requestEmailChangeCode } from '../../app/features/account/api/account-email'
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(...data: unknown[]) {

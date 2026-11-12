@@ -30,11 +30,6 @@ export interface MerchantApplication {
   merchantId: string | null
 }
 
-/** 终态：不再排队等审核，页面据此显示结论而不是"审核中"。 */
-export function isClosed(status: MerchantApplicationStatus): boolean {
-  return status !== 'PENDING'
-}
-
 /**
  * 是否允许再次提交。
  *

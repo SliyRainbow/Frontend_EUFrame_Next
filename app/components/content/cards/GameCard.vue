@@ -2,13 +2,13 @@
 /**
  * 游戏卡。外观与交互对齐 [VideoCard](./VideoCard.vue)（卡片家族基准，规范写在那里）。
  *
- * 游戏分区专属的只有两处：16:9 主视觉图，以及标题下的一行标签（平台 / 玩法等）。
- * 标签用与文学卡相同的中性小胶囊——它是辅助信息，不该比标题还抢眼。
+ * 16:9 主视觉图配合标题、共用标签行及发布者信息。
  */
 import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentCardTags from '../common/ContentCardTags.vue'
 
 const props = withDefaults(defineProps<{
   data: GameCardData
@@ -27,20 +27,18 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
 const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
-const visibleTags = computed(() => props.data.tags.slice(0, 3))
 const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
 </script>
 
 <template>
-  <NuxtLink
+  <div
     data-testid="game-card"
-    :to="detailHref"
-    :aria-label="data.title"
-    class="group flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="group relative flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]"
   >
+    <NuxtLink data-testid="game-card-link" :to="detailHref" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
       data-testid="game-card-thumb"
-      class="relative aspect-video w-full overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+      class="relative aspect-video w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
     >
       <img
         v-if="hasCover"
@@ -65,21 +63,12 @@ const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
         class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
 
-      <div
-        v-if="visibleTags.length > 0"
-        data-testid="game-card-tags"
-        class="flex flex-wrap gap-1.5"
-      >
-        <span
-          v-for="tag in visibleTags"
-          :key="tag"
-          class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-        >{{ tag }}</span>
-      </div>
+      <ContentCardTags :tags="data.tags" />
 
       <div
         data-testid="game-card-meta"
-        class="mt-auto flex min-w-0 items-center gap-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400"
+        :title="data.author"
+        class="content-card-meta mt-auto flex min-w-0 items-center gap-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400"
       >
         <img
           v-if="hasAvatar"
@@ -97,19 +86,20 @@ const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
         >
           <UIcon name="i-lucide-user" class="size-3" />
         </span>
-        <span class="min-w-0 truncate">{{ data.author }}</span>
-        <span class="shrink-0 text-slate-400 dark:text-slate-500">{{ data.ago }}</span>
-        <span class="ml-auto inline-flex shrink-0 items-center gap-2 text-slate-400 dark:text-slate-500">
-          <span class="inline-flex items-center gap-1">
-            <UIcon name="i-lucide-eye" class="size-3" />
-            <span class="tabular-nums">{{ data.views }}</span>
+        <span class="content-card-meta__name min-w-0 truncate">{{ data.author }}</span>
+        <span data-testid="game-card-stats" class="ml-auto inline-flex shrink-0 items-center gap-2 text-slate-400 dark:text-slate-500">
+          <span class="inline-flex min-w-0 items-center gap-1">
+            <UIcon name="i-lucide-eye" class="size-3 shrink-0" />
+            <span class="truncate tabular-nums">{{ data.views }}</span>
           </span>
-          <span class="inline-flex items-center gap-1">
-            <UIcon name="i-lucide-heart" class="size-3" />
-            <span class="tabular-nums">{{ data.likes }}</span>
+          <span class="inline-flex min-w-0 items-center gap-1">
+            <UIcon name="i-lucide-heart" class="size-3 shrink-0" />
+            <span class="truncate tabular-nums">{{ data.likes }}</span>
           </span>
         </span>
       </div>
     </div>
-  </NuxtLink>
+  </div>
 </template>
+
+<style src="../../../assets/css/content-card-meta.css" />

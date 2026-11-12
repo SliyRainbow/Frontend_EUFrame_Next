@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 商品详情：买家（含游客）查看单件商品并选规格。
  *
@@ -374,10 +375,7 @@ useSeo({
 
 <template>
   <div data-testid="market-detail-page">
-    <div v-if="detail.failed.value" role="alert" class="space-y-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-6 text-sm">
-      <p>{{ t('common.loadFailed') }}</p>
-      <md-text-button data-testid="market-detail-retry" @click="loadProduct">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState v-if="detail.failed.value" :message="t('common.loadFailed')" retry-test-id="market-detail-retry" @retry="loadProduct" />
     <div
       v-else-if="!detail.product.value"
       data-testid="market-detail-skeleton"

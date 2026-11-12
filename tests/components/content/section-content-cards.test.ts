@@ -51,8 +51,8 @@ describe('section content cards', () => {
     expect(gamePlaceholder.find('[data-icon="i-lucide-gamepad-2"]').exists()).toBe(true)
     expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-900')
     expect(game.get('[data-testid="game-card-thumb"]').classes()).toContain('aspect-video')
-    expect(game.get('[data-testid="game-card"]').attributes('href')).toBe('/games/game-1')
-    expect(literature.get('[data-testid="literature-book-card"]').attributes('href')).toBe('/literature/book-1')
+    expect(game.get('[data-testid="game-card-link"]').attributes('href')).toBe('/games/game-1')
+    expect(literature.get('[data-testid="literature-book-card-link"]').attributes('href')).toBe('/literature/book-1')
   })
 
   it('rejects unsafe cover URLs and falls back to the neutral placeholder', () => {

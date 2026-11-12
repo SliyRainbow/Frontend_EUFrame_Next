@@ -17,7 +17,7 @@ import {
   type ForumTopicFilter,
   type ForumTopicSort,
   type ForumTopicSummary
-} from '../../services/forum/forum'
+} from '../../features/forum/api/forum'
 
 interface ForumTopicTail {
   items: ForumTopicSummary[]

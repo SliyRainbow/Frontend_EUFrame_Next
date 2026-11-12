@@ -31,8 +31,8 @@ vi.mock('../../app/features/recommendation/api/recommendations', () => ({
 
 const HomeFeedPanelStub = defineComponent({
   name: 'HomeFeedPanel',
-  props: ['channel', 'feed', 'active', 'shuffling', 'cardFeedback', 'columns'],
-  template: '<section :data-testid="`home-feed-panel-${channel}`" :data-active="String(active)" :data-columns="columns" :data-shuffling="String(Boolean(shuffling))" :data-card-feedback="String(Boolean(cardFeedback))">{{ feed.items.value.map(item => item.title).join(",") }}</section>'
+  props: ['channel', 'feed', 'active', 'shuffling', 'columns'],
+  template: '<section :data-testid="`home-feed-panel-${channel}`" :data-active="String(active)" :data-columns="columns" :data-shuffling="String(Boolean(shuffling))">{{ feed.items.value.map(item => item.title).join(",") }}</section>'
 })
 
 const InterestOnboardingStub = defineComponent({
@@ -330,20 +330,6 @@ describe('IndexPage home channels', () => {
     await vi.waitFor(() => expect(wrapper.get('[data-testid="home-refresh-button"]').attributes('aria-busy')).toBe('false'))
 
     expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').text()).toContain('推荐缓存')
-  })
-
-  it('puts 不感兴趣 on the cards only while 推荐 is ranked by the viewer\'s own interests', async () => {
-    const personalized = ref(false)
-    recommendedFeed = { ...createFeed([content(1, '推荐缓存')]), personalized }
-    const wrapper = mount(IndexPage, { global })
-
-    // 热度排序（游客、关掉个性化的人）里说不感兴趣什么也不会变
-    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-card-feedback')).toBe('false')
-
-    personalized.value = true
-    await nextTick()
-    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-card-feedback')).toBe('true')
-    expect(wrapper.get('[data-testid="home-feed-panel-latest"]').attributes('data-card-feedback')).toBe('false')
   })
 
   it('offers signed-in viewers the interest onboarding and the recommendation settings, and reloads 推荐 once interests are picked', async () => {

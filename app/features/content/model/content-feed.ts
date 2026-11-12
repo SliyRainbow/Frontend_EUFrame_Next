@@ -1,4 +1,4 @@
-import type { ApiResult } from '../../../services/http'
+import type { ApiResult, FetchOptions } from '../../../services/http'
 
 export type ContentFeedType = 'video' | 'music' | 'literature' | 'gallery' | 'game'
 /**
@@ -72,10 +72,8 @@ export interface ContentFeedRequest extends ContentFeedParams {
   apiBase?: string
 }
 
-export interface ContentFeedFetchOptions {
+export interface ContentFeedFetchOptions extends Pick<FetchOptions, 'baseURL' | 'signal' | 'credentials' | 'retry'> {
   query: ContentFeedParams
-  baseURL?: string
-  signal?: AbortSignal
 }
 
 export interface ContentFeedRequestContext {

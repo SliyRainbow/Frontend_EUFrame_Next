@@ -1,7 +1,7 @@
 /**
  * 关注服务：按意图设置关注关系走 PUT / DELETE（幂等），写请求带 CSRF 头。
  */
-import { setFollowing } from '../../app/services/user/follow'
+import { setFollowing } from '../../app/features/user/api/follow'
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {

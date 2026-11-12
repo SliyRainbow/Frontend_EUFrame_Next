@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 社区讨论（论坛）首页：帖子流（置顶区 + 游标翻页）。
  * 版块切换完全交给侧栏"社区讨论"子菜单（?board=slug），页面不再放版块 tab；
@@ -19,7 +20,7 @@ import { useForumTopics } from '../../composables/forum/useForumTopics'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { ForumTopicFilter, ForumTopicSort } from '../../services/forum/forum'
+import type { ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
 
 /** 模块级常量：activeFilter 的白名单校验在 setup 顶部就要用到。 */
 const FILTER_TABS: Array<{ key: ForumTopicFilter, labelKey: string }> = [
@@ -200,12 +201,7 @@ function pickFilter(key: ForumTopicFilter) {
             <ForumTopicItemSkeleton v-for="n in 8" :key="n" />
           </div>
 
-          <div v-else-if="error" class="flex flex-col items-center gap-3 py-12 text-slate-400">
-            <p class="text-sm">{{ t('forum.loadFailed') }}</p>
-            <button type="button" data-testid="forum-retry" class="text-sm text-blue-600 hover:underline" @click="refresh">
-              {{ t('forum.retry') }}
-            </button>
-          </div>
+          <LoadErrorState v-else-if="error" :message="t('forum.loadFailed')" retry-test-id="forum-retry" @retry="refresh" />
 
           <template v-else>
             <div v-if="pinned.length" class="border-b border-slate-50 bg-blue-50/40 px-2 py-1.5 dark:border-slate-800/60 dark:bg-slate-800/30">
