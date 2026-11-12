@@ -114,11 +114,3 @@ function percent(count: number): number {
     </div>
   </section>
 </template>
-
-<style scoped>
-/* 自定义元素升级前是普通 inline 元素，先按升级后的几何定住，避免水合时多占一份 flex 间距 */
-md-ripple {
-  position: absolute;
-  inset: 0;
-}
-</style>

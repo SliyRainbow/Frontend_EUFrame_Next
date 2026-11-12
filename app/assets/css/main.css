@@ -3,6 +3,12 @@
 @import "./carousel-controls.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Material 自定义元素升级前也保持波纹绝对定位，避免 SSR 内容在水合时发生位移。 */
+md-ripple {
+  position: absolute;
+  inset: 0;
+}
+
 /* Existing utility classes are deliberately retained as structural vocabulary,
    but every palette entry resolves to an MD3 semantic role. */
 @theme inline {

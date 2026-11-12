@@ -290,11 +290,6 @@ function confirm() {
 </template>
 
 <style scoped>
-md-ripple {
-  position: absolute;
-  inset: 0;
-}
-
 /* 弹窗里都是小号按钮：行内动作 28px、底部操作 36px，跟原来的尺寸对齐 */
 .download-compact {
   --md-text-button-container-height: 1.75rem;

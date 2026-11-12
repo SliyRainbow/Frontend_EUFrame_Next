@@ -271,16 +271,6 @@ async function signOut() {
 </template>
 
 <style scoped>
-/*
- * md-ripple 未升级成自定义元素前只是个普通 inline 元素，在 flex 行里会被当成
- * 一个 0 宽子项、多吃一份 gap，水合瞬间文字会跳一下。先按它升级后的几何定住：
- * 绝对定位、铺满父级（父子都带圆角，涟漪自然裁成胶囊形）。
- */
-md-ripple {
-  position: absolute;
-  inset: 0;
-}
-
 .user-menu-panel {
   box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
 }
