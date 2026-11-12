@@ -39,14 +39,13 @@ const { goToAuthPage } = useAuthNavigation()
     >
       {{ t('ratingGate.getPass') }}
     </NuxtLink>
-    <button
+    <md-filled-button
       v-else
       data-testid="content-rating-gate-login"
       type="button"
-      class="rounded-full bg-[var(--md-sys-color-primary)] px-5 py-2 text-sm font-semibold text-[var(--md-sys-color-on-primary)] transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
       @click="goToAuthPage('login')"
     >
       {{ t('ratingGate.login') }}
-    </button>
+    </md-filled-button>
   </div>
 </template>

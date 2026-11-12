@@ -24,6 +24,8 @@ export default defineNuxtPlugin(() => {
 
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [role="button"], a')
     if (!target) return
+    // 带 md-ripple 的控件已经用 MD3 涟漪反馈，别再叠一层 GSAP 缩放（那是给普通按钮的替代品）
+    if (target.querySelector(':scope > md-ripple')) return
     gsap.killTweensOf(target)
     gsap.to(target, { scale: 0.96, duration: 0.14, ease: 'power2.out' })
     const release = () => {

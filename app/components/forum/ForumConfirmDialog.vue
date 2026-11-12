@@ -38,28 +38,39 @@ const { t } = useI18n()
         <div v-if="$slots.default" class="mt-3">
           <slot />
         </div>
-        <div class="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            class="h-9 rounded-full px-4 text-sm text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            @click="emit('close')"
-          >
+        <div class="mt-4 flex items-center justify-end gap-2">
+          <md-text-button type="button" class="dialog-button" @click="emit('close')">
             {{ t('report.cancel') }}
-          </button>
-          <button
+          </md-text-button>
+          <md-filled-button
             type="button"
+            class="dialog-button"
+            :class="{ 'dialog-button--danger': tone !== 'primary' }"
             data-testid="forum-confirm-submit"
             :disabled="submitting || confirmDisabled"
-            :class="[
-              'h-9 rounded-full px-4 text-sm font-medium text-white transition-colors disabled:opacity-60',
-              tone === 'primary' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700'
-            ]"
             @click="emit('confirm')"
           >
             {{ t('forum.confirmOk') }}
-          </button>
+          </md-filled-button>
         </div>
       </div>
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+/* 弹窗按钮沿用原来的 36px 高度，避免 MD3 默认 40px 把底部操作区撑高 */
+.dialog-button {
+  --md-filled-button-container-height: 2.25rem;
+  --md-text-button-container-height: 2.25rem;
+}
+
+/* 危险操作用 error 容器，普通确认走 primary */
+.dialog-button--danger {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-error);
+}
+</style>

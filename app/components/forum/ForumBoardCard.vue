@@ -34,22 +34,35 @@ const { t } = useI18n()
         <span>{{ t('forum.stats.replies', { count: board.replyCount }) }}</span>
         <span>{{ t('forum.stats.follows', { count: board.followCount }) }}</span>
       </p>
-      <button
+      <md-filled-button
         type="button"
         data-testid="board-follow-button"
+        class="board-follow shrink-0"
+        :class="{ 'board-follow--followed': board.followed }"
         :disabled="following"
-        :class="[
-          'h-8 shrink-0 rounded-full px-3.5 text-xs font-medium transition-colors disabled:opacity-60',
-          board.followed
-            ? 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400'
-            : 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500'
-        ]"
         @click="emit('follow')"
       >
         {{ board.followed ? t('forum.board.following') : t('forum.board.follow') }}
-      </button>
+      </md-filled-button>
     </div>
 
     <ForumBoardModerators :board-slug="board.slug" />
   </section>
 </template>
+
+<style scoped>
+/* 32px 高、12px 字：跟看板卡原来的小号关注按钮一致，md-* 默认 40px/14px 会把卡片底行撑高 */
+.board-follow {
+  --md-filled-button-container-height: 2rem;
+  --md-filled-button-label-text-size: 0.75rem;
+}
+
+/* 已关注：容器换成中性 tonal，没关注才用主色实心 */
+.board-follow--followed {
+  --md-filled-button-container-color: var(--md-sys-color-secondary-container);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-secondary-container);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
+}
+</style>

@@ -85,13 +85,14 @@ function percent(count: number): number {
         type="button"
         data-testid="poll-option"
         :class="[
-          'flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors',
+          'relative flex w-full items-center gap-2 overflow-hidden rounded-xl border px-3 py-2.5 text-left text-sm transition-colors',
           selected.includes(option.id)
             ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
             : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
         ]"
         @click="toggleOption(option.id)"
       >
+        <md-ripple />
         <UIcon
           :name="selected.includes(option.id)
             ? (multiple ? 'i-lucide-check-square' : 'i-lucide-check-circle-2')
@@ -113,3 +114,11 @@ function percent(count: number): number {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* 自定义元素升级前是普通 inline 元素，先按升级后的几何定住，避免水合时多占一份 flex 间距 */
+md-ripple {
+  position: absolute;
+  inset: 0;
+}
+</style>

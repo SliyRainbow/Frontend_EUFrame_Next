@@ -60,6 +60,23 @@ describe('AppSidebar', () => {
     }
   })
 
+  it('gives every clickable row the MD3 ripple instead of the generic press scale', () => {
+    const wrapper = mount(AppSidebar, { props: { collapsed: false }, global })
+
+    for (const selector of [
+      '[data-nav-key="home"]',
+      '[data-nav-key="discussions"]',
+      '[data-nav-toggle="discussions"]',
+      '[data-nav-key="forum-bug-report"]',
+      '[data-testid="user-menu-trigger"]'
+    ]) {
+      const control = wrapper.get(selector)
+      expect(control.find('md-ripple').exists()).toBe(true)
+      // md-ripple 必须是直接子元素：AttachableController 认的是 parentElement
+      expect(control.element.firstElementChild?.tagName).toBe('MD-RIPPLE')
+    }
+  })
+
   it('renders branding from normalized public settings', () => {
     useState<unknown>('site-settings').value = {
       site: { siteName: 'Configured Brand', logoUrl: '/configured-logo.png' }

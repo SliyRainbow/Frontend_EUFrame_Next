@@ -113,15 +113,16 @@ async function onAction() {
     @focusin="openCalendar"
     @focusout="scheduleCloseCalendar"
   >
-    <button
+    <md-filled-tonal-button
       data-testid="checkin-trigger"
       type="button"
       :aria-label="t('topbar.checkIn')"
-      class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 max-[359px]:px-2.5 text-[0.9375rem] font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:hover:bg-slate-800"
+      class="checkin-trigger min-w-0 shrink-0"
     >
-      <UIcon name="i-lucide-calendar-check" class="size-5 shrink-0" />
+      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+      <UIcon slot="icon" name="i-lucide-calendar-check" class="size-5" />
       <span class="hidden min-[360px]:inline">{{ t('topbar.checkIn') }}</span>
-    </button>
+    </md-filled-tonal-button>
 
     <Transition name="checkin-fade">
       <section
@@ -152,23 +153,27 @@ async function onAction() {
           <p data-testid="checkin-streak" class="text-center text-xs text-slate-500 dark:text-slate-400">
             {{ streakLabel }}
           </p>
-          <button
+          <!-- 已可签到 → 主操作（filled）；未登录/加载中/已签到 → 次级与禁用态（tonal） -->
+          <md-filled-button
+            v-if="buttonState === 'ready'"
             data-testid="checkin-action"
             type="button"
+            class="w-full"
             :disabled="buttonDisabled"
-            :class="[
-              'flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold transition',
-              buttonState === 'ready'
-                ? 'bg-blue-600 text-white hover:bg-blue-500'
-                : buttonState === 'guest'
-                  ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
-                  : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500',
-              buttonDisabled ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
-            ]"
             @click="onAction"
           >
             {{ buttonLabel }}
-          </button>
+          </md-filled-button>
+          <md-filled-tonal-button
+            v-else
+            data-testid="checkin-action"
+            type="button"
+            class="w-full"
+            :disabled="buttonDisabled"
+            @click="onAction"
+          >
+            {{ buttonLabel }}
+          </md-filled-tonal-button>
         </footer>
       </section>
     </Transition>
@@ -176,6 +181,15 @@ async function onAction() {
 </template>
 
 <style scoped>
+@media (max-width: 359px) {
+  .checkin-trigger {
+    --md-filled-tonal-button-leading-space: 10px;
+    --md-filled-tonal-button-trailing-space: 10px;
+    --md-filled-tonal-button-with-leading-icon-leading-space: 10px;
+    --md-filled-tonal-button-with-leading-icon-trailing-space: 10px;
+  }
+}
+
 .checkin-fade-enter-active,
 .checkin-fade-leave-active {
   transition: opacity 180ms ease;

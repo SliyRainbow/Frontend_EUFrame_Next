@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
       >
         {{ title }}
       </h1>
-      <button
+      <md-icon-button
         v-if="canExpand"
         type="button"
         :data-testid="`${testIdPrefix}-title-toggle`"
@@ -100,11 +100,11 @@ onBeforeUnmount(() => {
         :aria-controls="titleId"
         :aria-label="t(expanded ? 'contentMeta.collapseTitle' : 'contentMeta.expandTitle')"
         :title="t(expanded ? 'contentMeta.collapseTitle' : 'contentMeta.expandTitle')"
-        class="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+        class="shrink-0"
         @click="expanded = !expanded"
       >
         <UIcon name="i-mdi-chevron-down" class="size-6" :class="{ 'rotate-180': expanded }" aria-hidden="true" />
-      </button>
+      </md-icon-button>
       <div aria-hidden="true" class="pointer-events-none invisible absolute inset-0 overflow-hidden">
         <span ref="titleMeasure" class="block w-max whitespace-nowrap">{{ title }}</span>
       </div>
