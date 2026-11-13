@@ -12,7 +12,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../UMdMenu.vue'
-import ForumConfirmDialog from './ForumConfirmDialog.vue'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -178,11 +178,12 @@ async function confirmReason() {
       </template>
     </UMdMenu>
 
-    <ForumConfirmDialog
+    <ConfirmDialog
       :open="reasonKind !== null"
       :message="reasonKind ? t(`forum.moderation.confirm.${reasonKind}`) : ''"
       :submitting="submitting"
       test-id="moderator-reason-dialog"
+      confirm-test-id="forum-confirm-submit"
       @confirm="confirmReason"
       @close="reasonKind = null"
     >
@@ -194,15 +195,16 @@ async function confirmReason() {
         :placeholder="t('forum.moderation.reasonPlaceholder')"
         class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
       />
-    </ForumConfirmDialog>
+    </ConfirmDialog>
 
-    <ForumConfirmDialog
+    <ConfirmDialog
       :open="moveTarget !== null"
       :message="t('forum.moderation.confirm.move')"
       :submitting="submitting"
       :confirm-disabled="!moveTarget"
       tone="primary"
       test-id="moderator-move-dialog"
+      confirm-test-id="forum-confirm-submit"
       @confirm="confirmMove"
       @close="moveTarget = null"
     >
@@ -216,6 +218,6 @@ async function confirmReason() {
           {{ option.categoryName ? `${option.categoryName} / ${option.name}` : option.name }}
         </option>
       </select>
-    </ForumConfirmDialog>
+    </ConfirmDialog>
   </div>
 </template>

@@ -8,7 +8,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import AdminSearchField from '../AdminSearchField.vue'
+import SearchField from '../../ui/SearchField.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { fetchAdminContentTags } from '../../../features/content/api/content-tag-admin'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -92,7 +92,7 @@ async function search(value: string) {
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('admin.contentTags.merge.hint') }}
       </p>
-      <AdminSearchField
+      <SearchField
         v-model="keyword"
         test-id="admin-tag-merge-search"
         :placeholder="t('admin.contentTags.merge.searchPlaceholder')"

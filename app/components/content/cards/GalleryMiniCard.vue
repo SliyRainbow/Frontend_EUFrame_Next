@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { GalleryCardData } from '../../../types/content'
+import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 /**
  * 图库方形迷你卡：方封面 + 卡底标题/画师/赞数。
@@ -11,33 +12,39 @@ import type { GalleryCardData } from '../../../types/content'
 const props = withDefaults(defineProps<{ data: GalleryCardData; rank?: number }>(), { rank: 0 })
 
 const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
+const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
+const coverFailed = ref(false)
+const avatarFailed = ref(false)
+watch(coverUrl, () => { coverFailed.value = false })
+watch(avatarUrl, () => { avatarFailed.value = false })
 </script>
 
 <template>
   <NuxtLink
     :to="`/gallery/${encodeURIComponent(data.id)}`"
     data-testid="gallery-mini-card"
-    class="group flex flex-col gap-1.5 select-none"
+    :aria-label="data.title"
+    class="gallery-mini-card group relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-2 select-none"
   >
     <!-- 画作封面框 -->
-    <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-slate-100 dark:bg-slate-800 transition duration-200 group-hover:scale-[1.02] border border-slate-200/60 dark:border-slate-800/80">
+    <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--ef-content-card-media)]">
       <img
-        v-if="coverUrl"
+        v-if="coverUrl && !coverFailed"
         :src="coverUrl"
-        :alt="data.title"
-        class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.05]"
+        alt=""
+        class="gallery-mini-card__image size-full object-cover"
         loading="lazy"
+        draggable="false"
+        @error="coverFailed = true"
       >
-      <div v-else class="grid size-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-        <UIcon name="i-lucide-images" class="size-7 opacity-40" />
-      </div>
+      <ContentCoverPlaceholder v-else kind="gallery" :title="data.title" />
 
-      <!-- 极简半透明名次角标（rank>0 时显示） -->
+      <!-- 排名使用主题色标记，第一名以主色突出。 -->
       <div v-if="rank" class="absolute left-2 top-2 z-10">
         <span
           data-testid="gallery-mini-card-rank"
-          class="inline-flex size-5.5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums font-mono shadow-xs backdrop-blur-xs"
-          :class="rank === 1 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950' : 'bg-black/45 text-white'"
+          class="inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
+          :class="rank === 1 ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]' : 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'"
         >
           {{ rank }}
         </span>
@@ -45,33 +52,50 @@ const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
 
       <!-- 右上角多图标示 -->
       <div class="absolute right-2 top-2 z-10">
-        <span class="inline-flex items-center rounded bg-black/45 px-1 py-0.5 text-[9px] font-bold text-white shadow-xs backdrop-blur-xs">
-          <UIcon name="i-lucide-layers" class="size-2.5" />
+        <span class="grid size-7 place-items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true">
+          <UIcon name="i-lucide-layers" class="size-3.5" />
         </span>
       </div>
     </div>
 
     <!-- 紧凑卡底：标题 + 画师微条 -->
-    <div class="px-0.5">
-      <h3 class="line-clamp-1 text-xs font-semibold text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400 transition-colors">
+    <div class="flex min-w-0 flex-col gap-1">
+      <h3 class="line-clamp-2 h-8 break-words text-xs font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">
         {{ data.title }}
       </h3>
-      <div class="mt-0.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-        <div class="flex items-center gap-1 min-w-0 max-w-[75%]">
+      <div class="flex min-w-0 items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        <div class="flex min-w-0 items-center gap-1">
           <img
-            v-if="data.avatarUrl"
-            :src="safeImageUrl(data.avatarUrl)"
-            :alt="data.author"
+            v-if="avatarUrl && !avatarFailed"
+            :src="avatarUrl"
+            alt=""
             class="size-3.5 shrink-0 rounded-full object-cover"
             loading="lazy"
+            @error="avatarFailed = true"
           >
           <span class="truncate">{{ data.author }}</span>
         </div>
-        <span class="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">
-          <UIcon name="i-lucide-heart" class="size-2.5" />
-          <span>{{ data.likes }}</span>
+        <span class="inline-flex shrink-0 items-center gap-1">
+          <UIcon name="i-lucide-heart" class="size-3" />
+          <span class="tabular-nums">{{ data.likes }}</span>
         </span>
       </div>
     </div>
+    <md-ripple />
   </NuxtLink>
 </template>
+
+<style scoped>
+.gallery-mini-card { color: var(--md-sys-color-on-surface); }
+.gallery-mini-card:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.gallery-mini-card__image { transition: transform 500ms var(--md-motion-emphasized); }
+@media (hover: hover) and (pointer: fine) {
+  .gallery-mini-card:hover .gallery-mini-card__image,
+  .gallery-mini-card:focus-visible .gallery-mini-card__image { transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-mini-card__image { transition: none; }
+  .gallery-mini-card:hover .gallery-mini-card__image,
+  .gallery-mini-card:focus-visible .gallery-mini-card__image { transform: none; }
+}
+</style>

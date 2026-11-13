@@ -9,6 +9,10 @@ export default {
     tagline: 'CONNECT TO THE WORLD OF LOVE'
   },
   common: {
+    confirm: '确认',
+    confirmTitle: '确认操作',
+    search: '搜索',
+    clearSearch: '清除搜索',
     menu: '更多操作',
     retry: '重试',
     loadFailed: '加载失败，请重试',
@@ -70,6 +74,7 @@ export default {
     continueLoading: '继续加载',
     autoLoadPaused: '已加载较多内容，自动加载暂停',
     pagination: {
+      label: '分页',
       prev: '上一页',
       next: '下一页',
       info: '第 {page}/{total} 页 · 共 {count} 条'

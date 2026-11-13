@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import UIcon from '../UIcon.vue'
+
+const props = withDefaults(defineProps<{
+  label: string
+  icon?: string
+  variant?: 'tonal' | 'standard' | 'filled'
+  disabled?: boolean
+  type?: 'button' | 'submit' | 'reset'
+}>(), { icon: '', variant: 'tonal', disabled: false, type: 'button' })
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+function click(event: MouseEvent) {
+  if (!props.disabled) emit('click', event)
+}
+</script>
+
+<template>
+  <button :type="type" :aria-label="label" :disabled="disabled" class="ui-icon-button" :class="`ui-icon-button--${variant}`" @click="click">
+    <slot><UIcon v-if="icon" :name="icon" class="size-5" aria-hidden="true" /></slot>
+    <md-ripple :disabled="disabled" />
+  </button>
+</template>

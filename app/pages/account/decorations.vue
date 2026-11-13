@@ -8,7 +8,7 @@
  */
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import DecorationCard, { type DecorationCardBadgeTone } from '../../components/decoration/DecorationCard.vue'
 import { useWardrobe } from '../../composables/decoration/useWardrobe'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'

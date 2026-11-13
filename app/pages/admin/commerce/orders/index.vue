@@ -13,7 +13,7 @@ import { definePageMeta, navigateTo, useI18n, useRoute, useRouter, useRuntimeCon
 import PageHeader from '../../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../../components/admin/DataTable.vue'
-import Pagination from '../../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../../components/shared/PaginationBar.vue'
 import AdminCommerceStatus from '../../../../components/admin/commerce/AdminCommerceStatus.vue'
 import MerchantAvatar from '../../../../components/commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../../composables/ui/useFeedback'
@@ -311,13 +311,13 @@ onMounted(() => {
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
   </section>
 </template>

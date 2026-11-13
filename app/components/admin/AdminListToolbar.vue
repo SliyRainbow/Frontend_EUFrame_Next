@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import AdminSearchField from './AdminSearchField.vue'
+import SearchField from '../ui/SearchField.vue'
 
 export interface AdminToolbarTab {
   key: string
@@ -77,7 +77,7 @@ function onTabChange(event: Event) {
     </md-tabs>
 
     <div class="admin-list-toolbar__meta">
-      <AdminSearchField
+      <SearchField
         v-if="searchable"
         :model-value="searchValue"
         :placeholder="searchPlaceholder || t('admin.common.keywordPlaceholder')"

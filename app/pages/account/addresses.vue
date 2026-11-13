@@ -9,7 +9,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 import {

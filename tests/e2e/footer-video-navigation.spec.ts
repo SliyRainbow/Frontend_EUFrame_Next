@@ -156,3 +156,54 @@ test('hero cover and title open the current video while indicators only change s
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(new RegExp(`/video/${ids[1]}$`))
 })
+
+test('video hero overlaps cover transitions and preserves focus when navigation is reversed', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await enterVideo(page)
+  const hero = page.getByTestId('video-hero-carousel')
+  const link = hero.getByTestId('video-hero-link')
+  await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
+  const originalLink = await link.elementHandle()
+  const originalBounds = (await hero.boundingBox())!
+  await link.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
+  const samples = await hero.evaluate(async element => {
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    const incoming = element.querySelector('.video-cover-enter-active')!
+    const outgoing = element.querySelector('.video-cover-leave-active')!
+    const transitions = element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition
+      && (animation.effect as KeyframeEffect).target?.classList.contains('video-feature-carousel__visual'))
+    if (!incoming || !outgoing || !transitions.length) throw new Error('Missing overlapping cover transitions')
+    transitions.forEach(animation => animation.pause())
+    const frames = [0, 100, 250, 600].map(time => {
+      transitions.forEach(animation => { animation.currentTime = time })
+      return { incoming: Number(getComputedStyle(incoming).opacity), outgoing: Number(getComputedStyle(outgoing).opacity) }
+    })
+    transitions.forEach(animation => animation.finish())
+    return frames
+  })
+  expect(samples[0]).toEqual({ incoming: 0, outgoing: 1 })
+  expect(samples[1]!.incoming).toBeGreaterThan(0)
+  expect(samples[1]!.incoming).toBeLessThan(1)
+  expect(samples[1]!.outgoing).toBeGreaterThan(0)
+  expect(samples[1]!.outgoing).toBeLessThan(1)
+  expect(samples.at(-1)).toEqual({ incoming: 1, outgoing: 0 })
+  expect(await link.evaluate((node, original) => node === original, originalLink)).toBe(true)
+  await expect(link).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
+  await expect(link).toBeFocused()
+  await expect.poll(() => hero.locator('.video-feature-carousel__visual').evaluateAll(visuals => visuals.filter(visual => getComputedStyle(visual).display !== 'none').length)).toBe(1)
+  expect((await hero.boundingBox())!.height).toBeCloseTo(originalBounds.height, 0)
+  await hero.screenshot({ path: info.outputPath('video-hero-motion.png'), scale: 'css' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.keyboard.press('ArrowLeft')
+  await expect(link).toHaveAttribute('href', `/video/${ids[0]}`)
+  await expect(hero.locator('.video-feature-carousel__text').first()).toHaveCSS('animation-name', 'none')
+  await expect(hero.getByTestId('video-hero-cover')).toHaveCSS('transform', 'none')
+  expect(await hero.locator('.video-feature-carousel__visual').evaluateAll(visuals => visuals
+    .filter(visual => getComputedStyle(visual).display !== 'none').map(visual => getComputedStyle(visual).opacity))).toEqual(['1'])
+})

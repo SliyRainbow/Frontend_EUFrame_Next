@@ -11,9 +11,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
-import AdminSearchField from '../AdminSearchField.vue'
+import SearchField from '../../ui/SearchField.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
-import Pagination from '../Pagination.vue'
+import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminInterestOptionsEditor from './AdminInterestOptionsEditor.vue'
 import AdminTagMergeDialog from './AdminTagMergeDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -225,7 +225,7 @@ onMounted(() => {
     <md-text-button v-else data-testid="admin-interest-options-retry" @click="loadOptions">{{ t('admin.common.reload') }}</md-text-button>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <AdminSearchField
+      <SearchField
         v-model="keyword"
         test-id="admin-content-tags-search"
         :placeholder="t('admin.contentTags.searchPlaceholder')"
@@ -315,12 +315,12 @@ onMounted(() => {
       </template>
     </DataTable>
 
-    <Pagination
-      :model-value="page.page"
+    <PaginationBar
+      :current="page.page"
       :total-pages="page.totalPages"
       :total-elements="page.totalElements"
       :disabled="pending"
-      @update:model-value="loadTags"
+      @change="loadTags"
     />
 
     <AdminTagMergeDialog

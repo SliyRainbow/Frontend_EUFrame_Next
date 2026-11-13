@@ -1,6 +1,9 @@
 <script setup lang="ts">
 /** Shared modal with viewport bounds, keyboard containment, and focus restoration. */
 import { nextTick, ref, watch } from 'vue'
+import IconButton from './IconButton.vue'
+import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { UI_TRANSITION_MS } from '../../utils/ui-motion'
 
 // Forward attributes to the dialog card rather than the Teleport root.
 defineOptions({ inheritAttrs: false })
@@ -34,10 +37,19 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 /** 与下方样式里的时长一致：卡片的位移比遮罩的淡入长，Vue 只看根节点会提前收尾，所以显式给。 */
-const TRANSITION_MS = { enter: 320, leave: 160 }
+const reducedMotion = useReducedMotion()
 
 const card = ref<HTMLElement | null>(null)
 let returnFocusTo: HTMLElement | null = null
+
+// Material hosts delegate focus into Shadow DOM and commonly have tabIndex -1
+// without an explicit tabindex attribute. Include the host as a keyboard stop.
+const materialControls = [
+  'md-icon-button', 'md-filled-icon-button', 'md-filled-tonal-icon-button', 'md-outlined-icon-button',
+  'md-text-button', 'md-filled-button', 'md-filled-tonal-button', 'md-elevated-button', 'md-outlined-button',
+  'md-filled-text-field', 'md-outlined-text-field', 'md-filled-select', 'md-outlined-select',
+  'md-checkbox', 'md-radio', 'md-switch', 'md-slider', 'md-assist-chip', 'md-filter-chip'
+].join(',')
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
@@ -48,8 +60,11 @@ function handleKeydown(event: KeyboardEvent) {
   }
   const element = card.value
   if (!element || event.key !== 'Tab') return
-  const controls = [...element.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex], md-icon-button, md-filled-icon-button, md-text-button, md-filled-button, md-outlined-button')]
-    .filter(control => control.tabIndex !== -1 && !control.hasAttribute('disabled') && !control.closest('[inert]') && control.getClientRects().length > 0)
+  const controls = [...element.querySelectorAll<HTMLElement>(`a[href], button, input, select, textarea, summary, [tabindex], ${materialControls}`)]
+    .filter(control => (
+      (control.tabIndex >= 0 || (control.matches(materialControls) && !control.hasAttribute('tabindex')))
+      && !control.hasAttribute('disabled') && !control.closest('[inert]') && control.getClientRects().length > 0
+    ))
   const first = controls[0]
   const last = controls.at(-1)
   const active = document.activeElement
@@ -88,7 +103,7 @@ watch(() => props.open, async (open) => {
 
 <template>
   <Teleport to="#teleports">
-    <Transition name="modal-dialog" appear :duration="TRANSITION_MS">
+    <Transition name="modal-dialog" appear :duration="reducedMotion ? UI_TRANSITION_MS.reduced : UI_TRANSITION_MS.dialog">
       <div
         v-if="open"
         class="modal-dialog__scrim"
@@ -108,26 +123,24 @@ watch(() => props.open, async (open) => {
           <header v-if="header" class="modal-dialog__header">
             <UIcon v-if="icon" :name="icon" class="size-6 text-[var(--md-sys-color-primary)]" />
             <h2 class="modal-dialog__title">{{ title }}</h2>
-            <button
+            <IconButton
               v-if="closable"
-              type="button"
               class="modal-dialog__close"
-              :aria-label="closeLabel || title"
+              :label="closeLabel || title"
+              variant="standard"
+              icon="i-lucide-x"
               @click="emit('close')"
-            >
-              <UIcon name="i-lucide-x" class="size-5" />
-            </button>
+            />
           </header>
           <!-- 没有标题栏时关闭按钮浮在卡片右上角，仍然要给鼠标和读屏一个出口 -->
-          <button
+          <IconButton
             v-else-if="closable"
-            type="button"
             class="modal-dialog__close modal-dialog__close--floating"
-            :aria-label="closeLabel || title"
+            :label="closeLabel || title"
+            variant="standard"
+            icon="i-lucide-x"
             @click="emit('close')"
-          >
-            <UIcon name="i-lucide-x" class="size-5" />
-          </button>
+          />
 
           <div class="modal-dialog__body" :class="{ 'modal-dialog__body--flush': flush }">
             <slot />
@@ -161,7 +174,7 @@ watch(() => props.open, async (open) => {
   width: 100%;
   min-width: 0;
   /* 内容再高也不越出视口，超出部分在卡片内滚动——这是原先顶部被切掉的根因 */
-  max-height: min(90vh, 48rem);
+  max-height: min(90dvh, 48rem);
   /* 分栏版式的图片要贴着圆角裁切，别把直角漏出来 */
   overflow: hidden;
   border-radius: var(--md-sys-shape-extra-large, 1.75rem);
@@ -181,20 +194,7 @@ watch(() => props.open, async (open) => {
   padding: 1.5rem 1.5rem 0.5rem;
 }
 .modal-dialog__close {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
   margin-left: auto;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-  transition: background-color 160ms var(--md-motion-emphasized);
-}
-.modal-dialog__close:hover {
-  background: var(--md-sys-color-surface-container-highest);
 }
 .modal-dialog__close--floating {
   position: absolute;
@@ -224,6 +224,7 @@ watch(() => props.open, async (open) => {
 .modal-dialog__actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.5rem 1.5rem 1.25rem;
@@ -234,20 +235,20 @@ watch(() => props.open, async (open) => {
  * 关闭更短更利落（emphasized accelerate）。时长与脚本里的 TRANSITION_MS 保持一致。
  */
 .modal-dialog-enter-active {
-  transition: opacity 200ms var(--md-motion-emphasized-decelerate);
+  transition: opacity var(--ui-duration-standard) var(--md-motion-emphasized-decelerate);
 }
 .modal-dialog-leave-active {
-  transition: opacity 160ms var(--md-motion-emphasized-accelerate);
+  transition: opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate);
 }
 .modal-dialog-enter-active .modal-dialog {
   transition:
-    transform 320ms var(--md-motion-emphasized-decelerate),
-    opacity 200ms var(--md-motion-emphasized-decelerate);
+    transform var(--ui-duration-enter) var(--md-motion-emphasized-decelerate),
+    opacity var(--ui-duration-standard) var(--md-motion-emphasized-decelerate);
 }
 .modal-dialog-leave-active .modal-dialog {
   transition:
-    transform 160ms var(--md-motion-emphasized-accelerate),
-    opacity 160ms var(--md-motion-emphasized-accelerate);
+    transform var(--ui-duration-exit) var(--md-motion-emphasized-accelerate),
+    opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate);
 }
 .modal-dialog-enter-from,
 .modal-dialog-leave-to {
@@ -268,7 +269,7 @@ watch(() => props.open, async (open) => {
   .modal-dialog-leave-active,
   .modal-dialog-enter-active .modal-dialog,
   .modal-dialog-leave-active .modal-dialog {
-    transition: opacity 120ms linear;
+    transition: opacity var(--ui-duration-reduced) linear;
   }
   .modal-dialog-enter-from .modal-dialog,
   .modal-dialog-leave-to .modal-dialog {

@@ -10,7 +10,7 @@ import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminCopyableText from '../../../components/admin/commerce/AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -438,13 +438,13 @@ onMounted(() => { void load(1) })
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <!-- 记下核对结论：先去通道后台按流水号查，再在这里落结论 -->

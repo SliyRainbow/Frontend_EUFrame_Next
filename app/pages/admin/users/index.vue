@@ -12,7 +12,7 @@ import { onMounted, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useAdminUsers } from '../../../composables/admin/useAdminUsers'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
@@ -199,12 +199,12 @@ function statusBadge(status: number): { labelKey: string; cls: string } {
       </template>
     </DataTable>
 
-    <Pagination
-      :model-value="list.currentPage.value"
+    <PaginationBar
+      :current="list.currentPage.value"
       :total-pages="list.totalPages.value"
       :total-elements="list.totalElements.value"
       :disabled="list.pending.value"
-      @update:model-value="onPageChange"
+      @change="onPageChange"
     />
   </section>
 </template>

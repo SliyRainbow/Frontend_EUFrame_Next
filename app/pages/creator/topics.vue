@@ -7,7 +7,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
-import ForumConfirmDialog from '../../components/forum/ForumConfirmDialog.vue'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
@@ -307,10 +307,12 @@ onMounted(() => { void load() })
       <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('forum.manage.empty') }}</p>
     </section>
 
-    <ForumConfirmDialog
+    <ConfirmDialog
       :open="confirmDeleteId !== null"
       :message="t('forum.manage.deleteConfirm')"
       :submitting="confirmBusy"
+      confirm-test-id="forum-confirm-submit"
+      test-id="forum-confirm-dialog"
       @confirm="confirmDelete"
       @close="confirmDeleteId = null"
     />

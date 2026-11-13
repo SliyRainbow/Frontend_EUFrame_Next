@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive } from 'vue'
 import { useColorMode, useI18n, useRoute } from '#imports'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
@@ -86,8 +86,8 @@ function badgeLabel(count: number): string {
 /**
  * 可展开二级菜单。
  *
- * `openKeys` 记录当前展开的一级项；进入某个父项的子路由时自动展开（见下方 watch），
- * 用户也可手动点父项标题切换。折叠态侧栏不展开子菜单（只剩图标），父项退化为直达链接。
+ * `openKeys` 只由右侧箭头控制，路由变化仅更新选中态。
+ * 折叠态侧栏不展开子菜单（只剩图标），父项保持直达链接。
  */
 const openKeys = reactive(new Set<string>())
 
@@ -137,19 +137,6 @@ function toggleItem(item: NavigationItem) {
 function submenuId(item: NavigationItem): string {
   return `sidebar-submenu-${item.key}`
 }
-
-// 路由变化时自动展开命中的父项（首次立即执行），保证刷新 / 直达子路由也处于展开态。
-watch(
-  () => route.path,
-  () => {
-    for (const group of resolvedGroups.value) {
-      for (const item of group.items) {
-        if (hasChildren(item) && isParentActive(item)) openKeys.add(item.key)
-      }
-    }
-  },
-  { immediate: true }
-)
 
 const theme = computed<ThemeMode>(() => {
   const preference = colorMode.preference

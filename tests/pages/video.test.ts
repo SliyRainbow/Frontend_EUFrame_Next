@@ -106,7 +106,7 @@ describe('VideoPage', () => {
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
   })
 
-  it('renders B-station-style carousel hero with one large banner and side video grid without module frame', () => {
+  it('renders a featured video carousel beside the recommendation grid', () => {
     const wrapper = mount(VideoPage, { global })
     const hero = wrapper.get('[data-testid="video-hero"]')
     expect(hero.classes()).toEqual(expect.arrayContaining(['grid', 'gap-3', 'xl:grid-cols-5']))

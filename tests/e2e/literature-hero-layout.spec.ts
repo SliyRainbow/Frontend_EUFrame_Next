@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 test.use({ locale: 'zh-CN' })
 
@@ -20,14 +20,44 @@ const books = Array.from({ length: 6 }, (_, index) => {
 async function geometry(root: Locator, skeleton = false) {
   return root.evaluate((element, loading) => {
     const frame = element.querySelector(`[data-testid="${loading ? 'literature-popular-skeleton-cover' : 'literature-carousel-frame'}"]`)!.getBoundingClientRect()
+    const media = element.querySelector('.literature-feature__media')!.getBoundingClientRect()
+    const details = element.querySelector('.literature-feature__details')!.getBoundingClientRect()
+    const content = element.querySelector('.literature-feature__content')!.getBoundingClientRect()
     const ranking = element.querySelector('.literature-feature__ranking')!.getBoundingClientRect()
-    const bounds = element.querySelector('.literature-feature__layout')!.getBoundingClientRect()
+    const footer = element.querySelector('.literature-feature__footer')!
+    const footerBounds = footer.getBoundingClientRect()
     return { width: element.clientWidth, height: element.clientHeight, coverWidth: frame.width, coverHeight: frame.height,
-      leftGap: frame.left - bounds.left, topGap: frame.top - bounds.top, bottomGap: bounds.bottom - frame.bottom,
+      coverFits: frame.left >= media.left && frame.right <= media.right && frame.top >= media.top && frame.bottom <= media.bottom,
+      detailsBeside: details.right <= media.left,
+      detailsBelow: details.top >= media.bottom,
       rankingVisible: ranking.height > 0,
-      overflow: [...element.querySelectorAll<HTMLElement>('.literature-feature__content, [data-testid="literature-carousel-metrics"], [data-testid="literature-carousel-title"]')]
+      rankingBeside: ranking.left >= content.right,
+      controlsFit: [...footer.children].every(child => {
+        const bounds = child.getBoundingClientRect()
+        return bounds.left >= footerBounds.left - 1 && bounds.right <= footerBounds.right + 1
+      }),
+      overflow: [...element.querySelectorAll<HTMLElement>('.literature-feature__content, .literature-feature__metrics, [data-testid="literature-carousel-title"]')]
         .some(region => region.scrollWidth > region.clientWidth + 1) || element.scrollWidth > element.clientWidth + 1 }
   }, skeleton)
+}
+
+async function selectStackedCover(page: Page, card: Locator) {
+  const button = card.getByTestId('literature-cover-select')
+  await button.scrollIntoViewIfNeeded()
+  // 点击后层实际露出的部分；卡片中心位于主封面后方。
+  const point = await button.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    for (let y = Math.max(2, bounds.top + 3); y < Math.min(innerHeight - 2, bounds.bottom - 2); y += 3) {
+      for (const share of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const x = bounds.left + bounds.width * share
+        const target = document.elementFromPoint(x, y)
+        if (target && element.contains(target)) return { x, y }
+      }
+    }
+    return null
+  })
+  expect(point, 'A folded cover should expose a selectable edge').not.toBeNull()
+  await page.mouse.click(point!.x, point!.y)
 }
 
 for (const scenario of [
@@ -35,7 +65,7 @@ for (const scenario of [
   { name: 'medium', desktop: [1024, 900], mobile: [320] },
   { name: 'compact', desktop: [768], mobile: [640] }
 ]) {
-  test(`literature hero matches its loading layout, fills its edges and preserves interactions (${scenario.name})`, async ({ page }, info) => {
+  test(`literature hero matches its loading layout and preserves reading controls (${scenario.name})`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     let releaseFeed!: () => void
     const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
@@ -66,10 +96,10 @@ for (const scenario of [
         await page.setViewportSize({ width, height: 1000 })
         const layout = await geometry(skeleton, true)
         expect(layout.rankingVisible).toBe(layout.width >= 1024)
-        expect(Math.abs(layout.leftGap)).toBeLessThan(1)
-        expect(Math.abs(layout.topGap)).toBeLessThan(1)
-        if (layout.width >= 640) expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
-        else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
+        expect(layout.coverFits && layout.controlsFit).toBe(true)
+        expect(layout.width >= 640 ? layout.detailsBeside : layout.detailsBelow).toBe(true)
+        expect(layout.coverWidth / layout.coverHeight).toBeCloseTo(3 / 4, 2)
+        if (layout.rankingVisible) expect(layout.rankingBeside).toBe(true)
         expect(layout.overflow).toBe(false)
         loading.set(width, layout)
       }
@@ -85,14 +115,20 @@ for (const scenario of [
         await hero.scrollIntoViewIfNeeded()
         const layout = await geometry(hero)
         expect(layout.rankingVisible).toBe(layout.width >= 1024)
-        expect(Math.abs(layout.leftGap)).toBeLessThan(1)
-        expect(Math.abs(layout.topGap)).toBeLessThan(1)
-        if (layout.width >= 640) {
-          expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
-          expect(layout.coverWidth / layout.coverHeight).toBeGreaterThan(0.5)
-        } else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
+        expect(layout.coverFits && layout.controlsFit).toBe(true)
+        expect(layout.width >= 640 ? layout.detailsBeside : layout.detailsBelow).toBe(true)
+        expect(layout.coverWidth / layout.coverHeight).toBeCloseTo(3 / 4, 2)
+        if (layout.rankingVisible) expect(layout.rankingBeside).toBe(true)
         expect(layout.coverWidth).toBeCloseTo(loading.get(width)!.coverWidth, 0)
         expect(layout.overflow).toBe(false)
+        const cards = hero.getByTestId('literature-cover-card')
+        await expect(cards).toHaveCount(6)
+        await selectStackedCover(page, cards.nth(1))
+        await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[1]!.title)
+        await expect(cards.nth(1)).toHaveAttribute('data-expanded', 'true')
+        await expect(hero.getByTestId('literature-carousel-frame')).toBeFocused()
+        await selectStackedCover(page, cards.first())
+        await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[0]!.title)
         if (width <= 640) expect(layout.height).toBeLessThan(900)
         for (let index = 0; index < sizes.length; index++) {
           const cover = hero.getByTestId('literature-carousel-cover')
@@ -118,17 +154,19 @@ for (const scenario of [
         await hero.screenshot({ path: info.outputPath(`hero-${width}-${theme}.png`), scale: 'css' })
         if (layout.rankingVisible) {
           expect(await hero.getByTestId('literature-carousel-rank').evaluateAll(items => items.every(item => {
-            const title = item.lastElementChild!.firstElementChild!
+            const title = item.querySelector('.line-clamp-1')!
             return title.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1
           }))).toBe(true)
           await hero.getByTestId('literature-carousel-rank').nth(5).click()
           await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[5]!.title)
+          await expect(hero.getByTestId('literature-carousel-read')).toHaveAttribute('href', `/literature/${books[5]!.id}`)
+          await expect(hero.getByTestId('literature-carousel-rank').nth(5)).toHaveAttribute('aria-pressed', 'true')
           await hero.getByTestId('literature-carousel-rank').first().click()
         }
       }
     }
     for (let index = 0; index < 3; index++) await hero.getByTestId('literature-carousel-next').click()
-    await expect(hero.getByTestId('literature-carousel-frame').getByTestId('content-cover-placeholder')).toBeVisible()
+    await expect(hero.locator('[data-testid="literature-cover-card"][data-expanded="true"]').getByTestId('content-cover-placeholder')).toBeVisible()
     expect((await geometry(hero)).overflow).toBe(false)
     await hero.getByTestId('content-card-tags').locator('a').first().click()
     await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('tag') === 'MLP')

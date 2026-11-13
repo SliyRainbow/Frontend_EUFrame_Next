@@ -9,6 +9,7 @@
  */
 import type { Slot } from 'vue'
 import { useI18n } from '#imports'
+import EmptyState from '../ui/EmptyState.vue'
 
 export interface AdminTableColumn {
   key: string
@@ -49,7 +50,7 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+  <div :aria-busy="loading || undefined" class="min-w-0 max-w-full overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
     <table class="w-full text-sm">
       <thead class="bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)]">
         <tr>
@@ -67,7 +68,7 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
         </tr>
       </thead>
       <tbody>
-        <tr v-if="loading">
+        <tr v-if="loading && !rows.length">
           <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
             <slot name="loading">
               <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
@@ -76,14 +77,14 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
         </tr>
         <tr v-else-if="!rows.length">
           <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
-            <slot name="empty">{{ emptyText }}</slot>
+            <slot name="empty"><EmptyState compact :message="emptyText" /></slot>
           </td>
         </tr>
         <tr
           v-for="(row, idx) in rows"
           v-else
           :key="resolveKey(row, idx)"
-          class="border-t border-[var(--md-sys-color-outline-variant)] transition hover:bg-[var(--md-sys-color-surface-container-low)]"
+          class="ui-table__row border-t border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-low)]"
         >
           <td
             v-for="col in columns"
@@ -107,3 +108,10 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
     </table>
   </div>
 </template>
+
+<style scoped>
+.ui-table__row { transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-table__row { transition: none; }
+}
+</style>

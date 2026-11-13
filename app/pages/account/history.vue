@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import RecommendationPrivacySwitch from '../../components/recommendation/RecommendationPrivacySwitch.vue'
 import ViewHistoryList from '../../components/recommendation/ViewHistoryList.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'

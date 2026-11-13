@@ -8,6 +8,10 @@ export default {
     tagline: 'CONNECT TO THE WORLD OF LOVE'
   },
   common: {
+    confirm: 'Confirm',
+    confirmTitle: 'Confirm action',
+    search: 'Search',
+    clearSearch: 'Clear search',
     menu: 'Open menu',
     retry: 'Retry',
     loadFailed: 'Could not load the data. Please try again.',
@@ -68,6 +72,7 @@ export default {
     continueLoading: 'Continue loading',
     autoLoadPaused: 'A lot is already loaded, so auto-loading paused',
     pagination: {
+      label: 'Pagination',
       prev: 'Previous',
       next: 'Next',
       info: 'Page {page}/{total} · {count} items'

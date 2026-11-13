@@ -10,6 +10,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import UIcon from '../UIcon.vue'
 
 const props = withDefaults(defineProps<{
   current: number
@@ -35,34 +36,21 @@ const infoLabel = computed(() => t('common.pagination.info', {
 }))
 
 function go(page: number) {
+  if (props.disabled) return
   if (page < 1 || page > props.totalPages) return
   if (page === props.current) return
   emit('change', page)
 }
 </script>
 
+<!-- Material Web uses native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <nav data-testid="pagination-bar" class="flex items-center justify-between gap-3 text-sm">
-    <span class="text-slate-500 dark:text-slate-400">{{ infoLabel }}</span>
-    <div class="flex items-center gap-2">
-      <button
-        type="button"
-        :disabled="!canPrev"
-        class="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-        @click="go(current - 1)"
-      >
-        <UIcon name="i-lucide-chevron-left" class="size-4" />
-        {{ t('common.pagination.prev') }}
-      </button>
-      <button
-        type="button"
-        :disabled="!canNext"
-        class="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-        @click="go(current + 1)"
-      >
-        {{ t('common.pagination.next') }}
-        <UIcon name="i-lucide-chevron-right" class="size-4" />
-      </button>
+  <nav v-if="totalPages > 0" data-testid="pagination-bar" :aria-label="t('common.pagination.label')" :aria-busy="disabled || undefined" class="ui-pagination-bar">
+    <span class="min-w-0 break-words text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ infoLabel }}</span>
+    <div class="flex shrink-0 items-center gap-2">
+      <md-outlined-button :disabled="!canPrev || undefined" @click="go(current - 1)"><UIcon slot="icon" name="i-lucide-chevron-left" />{{ t('common.pagination.prev') }}</md-outlined-button>
+      <md-outlined-button trailing-icon :disabled="!canNext || undefined" @click="go(current + 1)">{{ t('common.pagination.next') }}<UIcon slot="icon" name="i-lucide-chevron-right" /></md-outlined-button>
     </div>
   </nav>
 </template>

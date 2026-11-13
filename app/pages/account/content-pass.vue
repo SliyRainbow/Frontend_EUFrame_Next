@@ -3,7 +3,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /** 内容权限：查看高级通行证与兑换套餐，生效期限由后端计算。 */
 import { onMounted, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import ContentPassPlanCard from '../../components/content-pass/ContentPassPlanCard.vue'
 import ContentPassPurchaseDialog from '../../components/content-pass/ContentPassPurchaseDialog.vue'
 import ContentPassStatus from '../../components/content-pass/ContentPassStatus.vue'

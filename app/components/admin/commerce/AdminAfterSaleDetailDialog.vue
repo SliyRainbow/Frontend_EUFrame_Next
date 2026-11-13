@@ -457,7 +457,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         </md-text-button>
         <md-filled-button
           data-testid="admin-after-sale-confirm"
-          :class="step === 'deny' ? 'after-sale-dialog__danger' : undefined"
+          :class="step === 'deny' ? 'ui-danger-action' : undefined"
           :disabled="busy || !noteValid || undefined"
           @click="confirm"
         >
@@ -486,10 +486,3 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
     </template>
   </ModalDialog>
 </template>
-
-<style scoped>
-.after-sale-dialog__danger {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
-</style>

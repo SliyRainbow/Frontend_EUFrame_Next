@@ -18,7 +18,7 @@ import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
 import ForumTopicDetailSkeleton from '../../../components/forum/ForumTopicDetailSkeleton.vue'
 import ReportDialog from '../../../components/common/ReportDialog.vue'
 import { submitReport, type ReportReason } from '../../../features/moderation/api/reports'
-import ForumConfirmDialog from '../../../components/forum/ForumConfirmDialog.vue'
+import ConfirmDialog from '../../../components/ui/ConfirmDialog.vue'
 import ForumModeratorMenu from '../../../components/forum/ForumModeratorMenu.vue'
 import { useForumBoards } from '../../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../../composables/forum/useForumModeration'
@@ -626,10 +626,12 @@ const typeBadge = computed(() => {
         />
       </div>
 
-      <ForumConfirmDialog
+      <ConfirmDialog
         :open="confirmTarget !== null"
         :message="confirmMessage"
         :submitting="confirmBusy"
+        confirm-test-id="forum-confirm-submit"
+        test-id="forum-confirm-dialog"
         @confirm="onConfirmDelete"
         @close="confirmTarget = null"
       />

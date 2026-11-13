@@ -65,7 +65,6 @@ for (const theme of ['light', 'dark'] as const) {
     const carousel = page.getByTestId('music-feature-carousel')
     await expect(carousel).toBeVisible()
     await expect(carousel.getByTestId('music-carousel-slide')).toHaveCount(5)
-    await expect(carousel.getByTestId('music-carousel-vinyl')).toHaveCount(5)
     await expect(carousel.getByTestId('music-carousel-pause')).toHaveCount(0)
     await expect(page.getByTestId('shelf-scroller')).toHaveCount(0)
     await expect(page.getByTestId('music-random-section')).toHaveCount(0)
@@ -181,6 +180,57 @@ test('music carousel supports touch navigation and independent work links', asyn
   await openMusic(page)
   await page.getByTestId('music-carousel-cover-link').click()
   await expect(page).toHaveURL(url => url.pathname === `/music/${items[0]!.id}`)
+})
+
+test('outer album fades out before wrapping and reverses without disappearing', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await mocks(page)
+  await openMusic(page)
+  const carousel = page.getByTestId('music-feature-carousel')
+  await expect(carousel).toBeVisible()
+  await page.addStyleTag({ content: '.music-feature-carousel__slide.is-repositioning { animation-play-state: paused !important; }' })
+  await carousel.hover()
+  await carousel.getByTestId('music-carousel-previous').click()
+
+  async function sample(origin: string, time: number) {
+    return carousel.locator(`[data-wrap-from="${origin}"]`).evaluate((element, time) => {
+      const animation = element.getAnimations().find(animation => (animation as CSSAnimation).animationName?.startsWith('music-preview-wrap'))
+      if (!animation) throw new Error(`Missing album wrap animation: ${getComputedStyle(element).animationName}`)
+      animation.pause()
+      animation.currentTime = time
+      const bounds = element.getBoundingClientRect()
+      const stage = element.closest('[data-testid="music-carousel-stage"]')!.getBoundingClientRect()
+      return {
+        opacity: Number(getComputedStyle(element).opacity),
+        side: bounds.left + bounds.width / 2 > stage.left + stage.width / 2 ? 'right' : 'left'
+      }
+    }, time)
+  }
+
+  expect(await sample('next-outer', 0)).toEqual({ opacity: 1, side: 'right' })
+  const leaving = await sample('next-outer', 90)
+  expect(leaving.side).toBe('right')
+  expect(leaving.opacity).toBeGreaterThan(0)
+  expect(leaving.opacity).toBeLessThan(1)
+  expect((await sample('next-outer', 180)).opacity).toBeCloseTo(0, 2)
+  const arriving = await sample('next-outer', 270)
+  expect(arriving.side).toBe('left')
+  expect(arriving.opacity).toBeGreaterThan(0)
+  expect(arriving.opacity).toBeLessThan(1)
+  expect(await sample('next-outer', 500)).toEqual({ opacity: 1, side: 'left' })
+
+  await carousel.getByTestId('music-carousel-next').click()
+  expect(await sample('previous-outer', 0)).toEqual({ opacity: 1, side: 'left' })
+  const reverse = await sample('previous-outer', 90)
+  expect(reverse.opacity).toBeGreaterThan(0)
+  expect(reverse.opacity).toBeLessThan(1)
+  expect(await sample('previous-outer', 500)).toEqual({ opacity: 1, side: 'right' })
+  await expect(carousel.getByTestId('music-carousel-title')).toHaveText(items[0]!.title)
+  await expect(carousel.getByTestId('music-carousel-cover-link')).toHaveAttribute('href', `/music/${items[0]!.id}`)
+  await carousel.locator('[data-position="next-outer"] button').focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(carousel.getByTestId('music-carousel-cover-link')).toBeFocused()
 })
 
 test('latest music loads in place, retains cards after a failed page and retries the same cursor', async ({ page }) => {

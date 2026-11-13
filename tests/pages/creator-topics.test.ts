@@ -34,7 +34,7 @@ function setup() {
   wrapper = mount(CreatorTopics, { global: { stubs: {
     UIcon: true,
     CreatorMobileTabs: true,
-    ForumConfirmDialog: { props: ['open', 'submitting'], emits: ['confirm', 'close'],
+    ConfirmDialog: { props: ['open', 'submitting'], emits: ['confirm', 'close'],
       template: '<button v-if="open" data-testid="confirm-delete" :disabled="submitting" @click="$emit(\'confirm\')">Delete</button>' }
   } } })
   return wrapper

@@ -12,7 +12,7 @@ import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
 import { MUTE_DURATION_OPTIONS, muteUser } from '../../../features/moderation/api/sanction-admin'
 import { deleteAdminForumReply, hideAdminForumTopic } from '../../../features/forum/api/forum-admin'
@@ -390,12 +390,12 @@ onMounted(() => { void load(1) })
       </template>
     </DataTable>
 
-    <Pagination
-      :model-value="page"
+    <PaginationBar
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <ModalDialog

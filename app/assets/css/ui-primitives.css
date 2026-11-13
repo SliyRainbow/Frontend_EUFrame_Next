@@ -1,0 +1,110 @@
+/* Shared native controls complement Material Web controls, using the same roles and hit areas. */
+:root {
+  --ui-duration-fast: 160ms;
+  --ui-duration-standard: 240ms;
+  --ui-duration-enter: 320ms;
+  --ui-duration-exit: 160ms;
+  --ui-duration-reduced: 120ms;
+}
+
+@layer components {
+.ui-action,
+.ui-icon-button,
+.ui-carousel-pagination__button {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-sys-shape-full);
+  cursor: pointer;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized), opacity var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.ui-action { gap: 0.5rem; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 500; }
+.ui-action--filled,
+.ui-icon-button--filled {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  --md-ripple-hover-color: var(--md-sys-color-on-primary);
+  --md-ripple-pressed-color: var(--md-sys-color-on-primary);
+}
+.ui-action--tonal,
+.ui-icon-button--tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.ui-action--text { color: var(--md-sys-color-primary); }
+.ui-icon-button--standard { color: var(--md-sys-color-on-surface-variant); }
+.ui-action--tonal:hover,
+.ui-icon-button--tonal:hover:not(:disabled) { background: var(--md-sys-color-primary-container); }
+.ui-action--text:hover,
+.ui-icon-button--standard:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
+.ui-icon-button { width: 2.5rem; height: 2.5rem; }
+.ui-icon-button:disabled,
+.ui-carousel-pagination__button:disabled { cursor: default; opacity: 0.38; }
+.ui-action:focus-visible,
+.ui-icon-button:focus-visible,
+.ui-carousel-pagination__button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
+.ui-carousel-pagination { display: flex; min-width: 0; flex: 1; justify-content: center; }
+.ui-carousel-pagination__button { min-width: 0; max-width: 2.5rem; height: 2.5rem; flex: 1; color: var(--md-sys-color-primary); }
+.ui-carousel-pagination__button > span { width: 0.375rem; height: 0.375rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-outline); transition: width var(--ui-duration-standard) var(--md-motion-emphasized), background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.ui-carousel-pagination__button[aria-pressed='true'] > span { width: 1.25rem; background: var(--md-sys-color-primary); }
+
+.ui-pagination-bar { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--ef-content-card-surface); padding: 0.75rem 1rem; }
+.ui-state { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 2.5rem 1.25rem; color: var(--md-sys-color-on-surface-variant); text-align: center; animation: ui-state-enter var(--ui-duration-standard) var(--md-motion-emphasized-decelerate); }
+.ui-state__symbol { display: flex; width: 4rem; height: 4rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-high); }
+.ui-state__body { min-width: 0; max-width: 24rem; overflow-wrap: anywhere; }
+.ui-state__body > * + * { margin-block-start: 0.5rem; }
+.ui-state__actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+.ui-state--compact { flex-direction: row; flex-wrap: wrap; gap: 0.75rem; padding-block: 1rem; }
+.ui-state--compact .ui-state__symbol { width: auto; height: auto; background: transparent; }
+@keyframes ui-state-enter {
+  from { opacity: 0.4; transform: translateY(0.25rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* One semantic danger treatment for confirmation actions, without per-dialog token overrides. */
+.ui-danger-action {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-error);
+}
+.ui-danger-action-outlined {
+  --md-outlined-button-label-text-color: var(--md-sys-color-error);
+  --md-outlined-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-outlined-button-focus-label-text-color: var(--md-sys-color-error);
+  --md-outlined-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+
+/* Menus and selects share one entrance while their owners control positioning. */
+.ui-popover-enter-active {
+  transform-origin: top;
+  transition: opacity var(--ui-duration-fast) var(--md-motion-emphasized-decelerate), transform var(--ui-duration-standard) var(--md-motion-emphasized-decelerate);
+}
+.ui-popover-leave-active {
+  transform-origin: top;
+  pointer-events: none;
+  transition: opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate), transform var(--ui-duration-exit) var(--md-motion-emphasized-accelerate);
+}
+.ui-popover-enter-from,
+.ui-popover-leave-to { opacity: 0; transform: translateY(-0.25rem) scale(0.98); }
+.ui-popover-enter-active[data-placement='top'],
+.ui-popover-leave-active[data-placement='top'] { transform-origin: bottom; }
+.ui-popover-enter-from[data-placement='top'],
+.ui-popover-leave-to[data-placement='top'] { transform: translateY(0.25rem) scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-action,
+  .ui-icon-button,
+  .ui-carousel-pagination__button,
+  .ui-carousel-pagination__button > span { transition: none; }
+  .ui-state { animation: none; }
+  .ui-popover-enter-active,
+  .ui-popover-leave-active { transition: opacity var(--ui-duration-reduced) linear; }
+  .ui-popover-enter-from,
+  .ui-popover-leave-to,
+  .ui-popover-enter-from[data-placement='top'],
+  .ui-popover-leave-to[data-placement='top'] { transform: none; }
+}
+}

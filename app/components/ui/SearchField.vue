@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { useI18n } from '#imports'
+import UIcon from '../UIcon.vue'
+
+const props = withDefaults(defineProps<{
+  modelValue: string
+  placeholder?: string
+  disabled?: boolean
+  testId?: string
+  ariaLabel?: string
+}>(), { placeholder: '', disabled: false, testId: 'search-field', ariaLabel: '' })
+const emit = defineEmits<{ 'update:modelValue': [value: string]; search: [value: string] }>()
+const { t } = useI18n()
+
+function input(event: Event) {
+  if (!props.disabled) emit('update:modelValue', (event.target as EventTarget & { value?: string }).value ?? '')
+}
+function search(event: KeyboardEvent) {
+  if (!props.disabled && !event.isComposing) emit('search', props.modelValue)
+}
+function clear() {
+  if (props.disabled) return
+  emit('update:modelValue', '')
+  emit('search', '')
+}
+</script>
+
+<!-- Material Web uses native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
+<template>
+  <md-filled-text-field class="md-search-field ui-search-field" :data-testid="testId" :placeholder="placeholder" :aria-label="ariaLabel || placeholder || t('common.search')" :value="modelValue" :disabled="disabled" @input="input" @keydown.enter="search">
+    <UIcon slot="leading-icon" name="i-lucide-search" />
+    <md-icon-button v-if="modelValue" slot="trailing-icon" type="button" :data-testid="`${testId}-clear`" :aria-label="t('common.clearSearch')" :disabled="disabled || undefined" @click="clear"><UIcon name="i-lucide-x" class="size-4" /></md-icon-button>
+  </md-filled-text-field>
+</template>
+
+<style scoped>
+@layer components {
+  .ui-search-field { width: 100%; min-width: 0; max-width: 20rem; }
+  @media (max-width: 700px) { .ui-search-field { max-width: none; } }
+}
+</style>

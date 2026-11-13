@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../../components/content/common/InfiniteScrollSentinel.vue'
 import ProductCard from '../../components/commerce/ProductCard.vue'
 import ProductCardSkeleton from '../../components/commerce/ProductCardSkeleton.vue'

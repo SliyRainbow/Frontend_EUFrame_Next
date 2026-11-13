@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
 import UIcon from '../UIcon.vue'
+import StatePanel from './StatePanel.vue'
 
 const props = withDefaults(defineProps<{
   title?: string
@@ -30,22 +31,17 @@ function retry() {
 </script>
 
 <template>
-  <div
+  <StatePanel
     data-testid="load-error-state"
     role="alert"
     :aria-busy="pending || undefined"
-    class="flex w-full items-center justify-center text-center text-[var(--md-sys-color-on-surface-variant)]"
-    :class="compact ? 'flex-wrap gap-3 py-4 text-sm' : 'min-h-80 flex-col gap-5 px-5 py-10'"
+    :compact="compact"
+    :title="compact ? undefined : (title ?? t('common.loadErrorTitle'))"
+    :message="message === '' ? undefined : (message ?? t('common.loadErrorHint'))"
+    :icon="icon"
+    :class="{ 'min-h-80': !compact }"
   >
-    <div v-if="!compact" class="flex size-16 shrink-0 items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container-high)]" aria-hidden="true">
-      <UIcon :name="icon" class="size-8" />
-    </div>
-    <UIcon v-else :name="icon" class="size-5 shrink-0" aria-hidden="true" />
-    <div :class="compact ? 'min-w-0' : 'max-w-sm space-y-2'">
-      <h2 v-if="!compact" class="text-lg font-semibold text-[var(--md-sys-color-on-surface)]">{{ title ?? t('common.loadErrorTitle') }}</h2>
-      <p v-if="message !== ''" class="text-sm leading-6">{{ message ?? t('common.loadErrorHint') }}</p>
-    </div>
-    <div v-if="retryable || $slots.actions" class="flex shrink-0 flex-wrap items-center justify-center gap-2">
+    <template v-if="retryable || $slots.actions" #actions>
       <md-text-button v-if="retryable && compact" :data-testid="retryTestId" :disabled="pending || undefined" @click="retry">
         {{ retryLabel ?? t('common.retry') }}
       </md-text-button>
@@ -55,6 +51,6 @@ function retry() {
         {{ retryLabel ?? t('common.retry') }}
       </md-filled-button>
       <slot name="actions" />
-    </div>
-  </div>
+    </template>
+  </StatePanel>
 </template>

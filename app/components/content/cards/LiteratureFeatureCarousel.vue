@@ -1,165 +1,203 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import ActionLink from '../../ui/ActionLink.vue'
 import type { LiteratureBookData } from '../../../types/content'
-import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import LiteratureCoverDeck from './LiteratureCoverDeck.vue'
 
-const props = defineProps<{ items: LiteratureBookData[] }>()
+const props = withDefaults(defineProps<{ items: LiteratureBookData[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const activeIndex = ref(0)
-const paused = ref(false)
+const hovered = ref(false)
+const focused = ref(false)
 const tagsOpen = ref(false)
-const failedCovers = ref<Set<string>>(new Set())
-let rotationTimer: ReturnType<typeof setInterval> | null = null
-
-const activeBook = computed(() => props.items[activeIndex.value] ?? null)
-const rankedBooks = computed(() => props.items.slice(0, 6))
-const activeCoverUrl = computed(() => activeBook.value ? safeImageUrl(activeBook.value.coverUrl) : '')
-const activeHasCover = computed(() => Boolean(activeBook.value && activeCoverUrl.value && !failedCovers.value.has(String(activeBook.value.id))))
+const reducedMotion = useReducedMotion()
+const pageHidden = ref(false)
+const direction = ref(1)
+const books = computed(() => props.items.slice(0, 6))
+const activeBook = computed(() => books.value[activeIndex.value] ?? null)
+const detailHref = computed(() => `/literature/${encodeURIComponent(activeBook.value?.id ?? '')}`)
+let rotationTimer: ReturnType<typeof setInterval> | undefined
+let mounted = false
 
 function stopRotation() {
   if (rotationTimer) clearInterval(rotationTimer)
-  rotationTimer = null
+  rotationTimer = undefined
 }
 
 function startRotation() {
   stopRotation()
-  if (paused.value || tagsOpen.value || props.items.length < 2 || typeof window === 'undefined') return
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  if (!mounted || props.loading || hovered.value || focused.value || tagsOpen.value || reducedMotion.value || pageHidden.value || books.value.length < 2) return
   rotationTimer = setInterval(() => move(1), 8000)
 }
 
 function selectBook(index: number) {
-  if (index < 0 || index >= props.items.length) return
+  if (index < 0 || index >= books.value.length) return
+  const distance = (index - activeIndex.value + books.value.length) % books.value.length
+  if (distance) direction.value = distance <= books.value.length / 2 ? 1 : -1
   activeIndex.value = index
   startRotation()
 }
 
 function move(direction: -1 | 1) {
-  if (props.items.length < 2) return
-  activeIndex.value = (activeIndex.value + direction + props.items.length) % props.items.length
+  if (books.value.length > 1) selectBook((activeIndex.value + direction + books.value.length) % books.value.length)
 }
 
-function pauseRotation() {
-  paused.value = true
-  stopRotation()
+function onFocusOut(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
 }
 
-function resumeRotation() {
-  paused.value = false
+function syncEnvironment() {
+  pageHidden.value = document.hidden
   startRotation()
 }
 
-function markCoverFailed(book: LiteratureBookData) {
-  failedCovers.value = new Set([...failedCovers.value, String(book.id)])
-}
-
-watch(() => props.items.map(item => item.id).join('|'), () => {
-  if (activeIndex.value >= props.items.length) activeIndex.value = 0
+watch([reducedMotion, hovered, focused, tagsOpen, () => props.loading], startRotation)
+watch(() => books.value.map(book => book.id), (ids, previous) => {
+  const id = previous?.[activeIndex.value]
+  activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
   startRotation()
 })
 
-onMounted(startRotation)
-onBeforeUnmount(stopRotation)
-watch(tagsOpen, startRotation)
+onMounted(() => {
+  mounted = true
+  document.addEventListener('visibilitychange', syncEnvironment)
+  syncEnvironment()
+})
+onBeforeUnmount(() => {
+  mounted = false
+  stopRotation()
+  document.removeEventListener('visibilitychange', syncEnvironment)
+})
 </script>
 
 <template>
   <section
-    v-if="activeBook"
-    data-testid="literature-feature-carousel"
-    class="carousel-hover-region literature-feature overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border-y border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
-    @mouseenter="pauseRotation"
-    @mouseleave="resumeRotation"
-    @focusin="pauseRotation"
-    @focusout="resumeRotation"
+    v-if="loading || activeBook"
+    :data-testid="loading ? 'literature-popular-skeleton' : 'literature-feature-carousel'"
+    class="literature-feature"
+    :style="{ '--literature-direction': direction }"
+    :aria-label="t('pages.literature.shelves.popular.title')"
+    :aria-roledescription="t('pages.literature.shelves.popular.carousel')"
+    :aria-busy="loading"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false"
+    @focusin="focused = true"
+    @focusout="onFocusOut"
+    @keydown.left.prevent="move(-1)"
+    @keydown.right.prevent="move(1)"
   >
-    <div class="literature-feature__layout">
+    <div class="literature-feature__layout" :class="{ 'has-ranking': loading || books.length > 1 }">
       <article data-testid="literature-carousel-content" class="literature-feature__content">
-        <NuxtLink :to="`/literature/${encodeURIComponent(activeBook.id)}`" :aria-label="activeBook.title" data-testid="literature-carousel-frame" class="literature-feature__cover relative overflow-hidden bg-slate-100 dark:bg-slate-800">
-          <img
-            v-if="activeHasCover"
-            data-testid="literature-carousel-cover"
-            class="absolute inset-0 h-full w-full object-cover"
-            :src="activeCoverUrl"
-            :alt="activeBook.title"
-            loading="eager"
-            @error="markCoverFailed(activeBook)"
-          >
-          <ContentCoverPlaceholder v-else kind="literature" :title="activeBook.title" />
-        </NuxtLink>
+        <div class="literature-feature__media">
+          <LiteratureCoverDeck :items="books" :active-index="activeIndex" :loading="loading" @select="selectBook" />
+        </div>
 
-        <div class="literature-feature__details flex min-w-0 flex-col justify-center">
-          <NuxtLink :to="`/literature/${encodeURIComponent(activeBook.id)}`" class="hover:text-[var(--md-sys-color-primary)]"><h3 data-testid="literature-carousel-title" aria-live="polite" class="line-clamp-3 break-words text-xl font-bold leading-snug text-slate-950 sm:text-2xl">{{ activeBook.title }}</h3></NuxtLink>
-          <p class="mt-3 line-clamp-4 break-words text-sm leading-6 text-slate-600 dark:text-slate-300">{{ activeBook.summary }}</p>
-          <div v-show="activeBook.tags.length" class="mt-4">
-            <ContentCardTags :key="activeBook.id" :tags="activeBook.tags" @open-change="tagsOpen = $event" />
-          </div>
-          <div class="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <UIcon name="i-lucide-pen-line" class="size-3.5 shrink-0" />
-            <span class="truncate font-semibold text-slate-700 dark:text-slate-200">{{ activeBook.author }}</span>
-          </div>
+        <div class="literature-feature__details">
+          <template v-if="loading">
+            <div class="flex flex-col gap-3" aria-hidden="true">
+              <div class="ef-shimmer h-4 w-24 rounded" />
+              <div data-testid="literature-popular-skeleton-title" class="ef-shimmer h-16 w-3/4 rounded-[var(--md-sys-shape-large)]" />
+              <div class="ef-shimmer h-4 w-1/3 rounded" />
+              <div data-testid="literature-popular-skeleton-summary" class="ef-shimmer h-16 w-full rounded-[var(--md-sys-shape-large)]" />
+              <div class="ef-shimmer h-6 w-2/3 rounded-full" />
+            </div>
+            <div data-testid="literature-popular-skeleton-metrics" class="literature-feature__metrics" aria-hidden="true">
+              <div v-for="index in 4" :key="index" class="literature-feature__metric ef-shimmer h-14" />
+            </div>
+            <div class="literature-feature__footer" aria-hidden="true">
+              <div class="ef-shimmer h-10 w-28 rounded-full" />
+              <div class="ef-shimmer h-10 w-32 rounded-full" />
+            </div>
+          </template>
+          <template v-else-if="activeBook">
+            <div :key="activeBook.id" class="literature-feature__story flex min-w-0 flex-col gap-3">
+              <p class="flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-primary)]">
+                <UIcon name="i-lucide-book-open" class="size-4" />
+                {{ t('pages.literature.shelves.popular.title') }}
+              </p>
+              <div aria-live="polite" aria-atomic="true">
+                <NuxtLink :to="detailHref" class="literature-feature__title-link hover:text-[var(--md-sys-color-primary)]">
+                  <h2 data-testid="literature-carousel-title" class="line-clamp-3 break-words text-xl font-bold leading-snug sm:text-2xl">{{ activeBook.title }}</h2>
+                </NuxtLink>
+              </div>
+              <p class="flex min-w-0 items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                <UIcon name="i-lucide-pen-line" class="size-3.5 shrink-0" />
+                <span class="truncate font-medium">{{ activeBook.author }}</span>
+              </p>
+              <p v-if="activeBook.summary" class="line-clamp-3 break-words text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ activeBook.summary }}</p>
+              <ContentCardTags :key="activeBook.id" :tags="activeBook.tags" @open-change="tagsOpen = $event" />
+            </div>
 
-          <dl data-testid="literature-carousel-metrics" class="mt-5 grid grid-cols-2 border-y border-slate-200 sm:grid-cols-4 dark:border-slate-800">
-            <div class="min-w-0 px-2 py-2.5 first:pl-0 sm:px-3">
-              <dt class="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500"><UIcon name="i-lucide-file-text" class="size-3" />{{ t('pages.literature.metrics.words') }}</dt>
-              <dd class="mt-1 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{{ activeBook.words }}</dd>
-            </div>
-            <div class="min-w-0 border-l border-slate-200 px-2 py-2.5 sm:px-3 dark:border-slate-800">
-              <dt class="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500"><UIcon name="i-lucide-clock-3" class="size-3" />{{ t('pages.literature.metrics.readingTime') }}</dt>
-              <dd class="mt-1 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{{ activeBook.readingMinutes > 0 ? t('pages.literature.readingMinutes', { count: activeBook.readingMinutes }) : '—' }}</dd>
-            </div>
-            <div class="min-w-0 border-t border-slate-200 px-2 py-2.5 pl-0 sm:border-l sm:border-t-0 sm:px-3 dark:border-slate-800">
-              <dt class="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500"><UIcon name="i-lucide-eye" class="size-3" />{{ t('pages.literature.metrics.views') }}</dt>
-              <dd class="mt-1 truncate text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">{{ activeBook.views }}</dd>
-            </div>
-            <div class="min-w-0 border-l border-t border-slate-200 px-2 py-2.5 pr-0 sm:border-t-0 sm:px-3 sm:pr-0 dark:border-slate-800">
-              <dt class="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500"><UIcon name="i-lucide-heart" class="size-3" />{{ t('pages.literature.metrics.likes') }}</dt>
-              <dd class="mt-1 truncate text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">{{ activeBook.likes }}</dd>
-            </div>
-          </dl>
+            <dl :key="`metrics-${activeBook.id}`" data-testid="literature-carousel-metrics" class="literature-feature__metrics literature-feature__metrics--animated">
+              <div class="literature-feature__metric">
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-file-text" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.words') }}</dt>
+                <dd class="mt-1 truncate text-sm font-semibold">{{ activeBook.words || '—' }}</dd>
+              </div>
+              <div class="literature-feature__metric">
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-clock-3" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.readingTime') }}</dt>
+                <dd class="mt-1 truncate text-sm font-semibold">{{ activeBook.readingMinutes > 0 ? t('pages.literature.readingMinutes', { count: activeBook.readingMinutes }) : '—' }}</dd>
+              </div>
+              <div class="literature-feature__metric">
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-eye" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.views') }}</dt>
+                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">{{ activeBook.views }}</dd>
+              </div>
+              <div class="literature-feature__metric">
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-heart" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.likes') }}</dt>
+                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">{{ activeBook.likes }}</dd>
+              </div>
+            </dl>
 
-          <div v-if="items.length > 1" class="mt-5 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-1.5" aria-hidden="true">
-              <span v-for="(book, index) in items" :key="book.id" class="h-1.5 rounded-full transition-[width,background-color]" :class="index === activeIndex ? 'w-5 bg-blue-600' : 'w-1.5 bg-slate-300 dark:bg-slate-700'" />
+            <div class="literature-feature__footer">
+              <ActionLink :to="detailHref" data-testid="literature-carousel-read" icon="i-lucide-arrow-right">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
+              <div v-if="books.length > 1" class="literature-feature__navigation">
+                <span data-testid="literature-carousel-position" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true">{{ String(activeIndex + 1).padStart(2, '0') }} / {{ String(books.length).padStart(2, '0') }}</span>
+                <IconButton data-testid="literature-carousel-previous" :label="t('pages.literature.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+                <IconButton data-testid="literature-carousel-next" :label="t('pages.literature.shelves.popular.next')" icon="i-lucide-chevron-right" @click="move(1)" />
+              </div>
             </div>
-            <div class="flex shrink-0 gap-2">
-              <button type="button" data-testid="literature-carousel-previous" class="carousel-hover-control carousel-arrow" :aria-label="t('pages.literature.shelves.popular.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
-              <button type="button" data-testid="literature-carousel-next" class="carousel-hover-control carousel-arrow" :aria-label="t('pages.literature.shelves.popular.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-4" /></button>
-            </div>
-          </div>
+          </template>
         </div>
       </article>
 
-      <aside class="literature-feature__ranking">
-        <h3 class="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('pages.literature.shelves.popular.ranking') }}</h3>
-        <ol data-testid="literature-carousel-rank-list" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
-          <li v-for="(book, index) in rankedBooks" :key="book.id">
-            <button
-              type="button"
-              data-testid="literature-carousel-rank"
-              class="grid min-h-16 w-full grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 text-left transition-colors"
-              :class="index === activeIndex ? 'bg-[var(--md-sys-color-primary-container)]' : 'hover:bg-[var(--md-sys-color-surface-container-high)]'"
-              :aria-label="t('pages.literature.shelves.popular.selectBook', { title: book.title })"
-              @click="selectBook(index)"
-            >
-              <span class="pt-0.5 text-sm font-black tabular-nums" :class="index === activeIndex ? 'text-blue-600 dark:text-blue-400' : 'text-[var(--md-sys-color-on-surface)]'">{{ String(index + 1).padStart(2, '0') }}</span>
-              <span class="min-w-0 pl-2">
-                <span class="line-clamp-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ book.title }}</span>
-                <span class="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{{ book.author }} · {{ book.words }}</span>
-              </span>
-            </button>
-          </li>
-        </ol>
+      <aside v-if="loading || books.length > 1" class="literature-feature__ranking">
+        <template v-if="loading">
+          <div data-testid="literature-popular-skeleton-heading" class="ef-shimmer mb-4 h-5 w-2/5 rounded" aria-hidden="true" />
+          <div class="literature-feature__rank-list" aria-hidden="true">
+            <div v-for="index in 6" :key="index" data-testid="literature-popular-skeleton-rank" class="literature-feature__rank ef-shimmer" />
+          </div>
+        </template>
+        <template v-else>
+          <h3 class="mb-4 flex items-center gap-2 text-sm font-semibold">
+            <UIcon name="i-lucide-trending-up" class="size-4 text-[var(--md-sys-color-primary)]" />
+            {{ t('pages.literature.shelves.popular.ranking') }}
+          </h3>
+          <ol data-testid="literature-carousel-rank-list" class="literature-feature__rank-list">
+            <li v-for="(book, index) in books" :key="book.id">
+              <button
+                type="button"
+                data-testid="literature-carousel-rank"
+                class="literature-feature__rank"
+                :aria-pressed="index === activeIndex"
+                :aria-label="t('pages.literature.shelves.popular.selectBook', { title: book.title })"
+                @click="selectBook(index)"
+              >
+                <span class="literature-feature__rank-number text-xs font-semibold tabular-nums">{{ String(index + 1).padStart(2, '0') }}</span>
+                <span class="min-w-0">
+                  <span class="line-clamp-1 break-words text-sm font-semibold">{{ book.title }}</span>
+                  <span class="mt-1 block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ [book.author, book.words].filter(Boolean).join(' · ') }}</span>
+                </span>
+                <md-ripple />
+              </button>
+            </li>
+          </ol>
+        </template>
       </aside>
     </div>
   </section>
 </template>
 
 <style src="../../../assets/css/literature-feature-carousel.css" />
-
-<style scoped>
-.carousel-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s}.carousel-arrow:hover{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
-</style>

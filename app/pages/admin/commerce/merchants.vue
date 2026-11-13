@@ -10,7 +10,7 @@ import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminCommerceStatus from '../../../components/admin/commerce/AdminCommerceStatus.vue'
 import AdminMerchantDetailDialog from '../../../components/admin/commerce/AdminMerchantDetailDialog.vue'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
@@ -393,13 +393,13 @@ onMounted(() => {
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <!-- 暂停 / 恢复 / 关店：说清后果，暂停与关店必须写原因，关店还要勾选确认 -->
@@ -450,7 +450,7 @@ onMounted(() => {
         <md-text-button @click="acting = null">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
           data-testid="admin-merchants-action-confirm"
-          :class="acting?.action === 'CLOSE' ? 'merchants-danger' : undefined"
+          :class="acting?.action === 'CLOSE' ? 'ui-danger-action' : undefined"
           :disabled="!actionValid || busy || undefined"
           @click="confirmAction"
         >
@@ -533,8 +533,5 @@ onMounted(() => {
   --md-text-button-hover-label-text-color: var(--md-sys-color-error);
   --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
 }
-.merchants-danger {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
+
 </style>

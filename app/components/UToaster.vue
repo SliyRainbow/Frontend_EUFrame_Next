@@ -14,6 +14,15 @@ const { toasts, remove } = useToast()
 </template>
 
 <style scoped>
-.md3-toast-enter-active, .md3-toast-leave-active { transition: opacity 200ms, transform 300ms; }
+.md3-toast-enter-active { transition: opacity var(--ui-duration-standard) var(--md-motion-emphasized-decelerate), transform var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
+.md3-toast-leave-active { transition: opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate), transform var(--ui-duration-exit) var(--md-motion-emphasized-accelerate); }
+.md3-toast-move { transition: transform var(--ui-duration-standard) var(--md-motion-emphasized); }
 .md3-toast-enter-from, .md3-toast-leave-to { opacity: 0; transform: translateY(12px); }
+@media (prefers-reduced-motion: reduce) {
+  .md3-toast-enter-active,
+  .md3-toast-leave-active,
+  .md3-toast-move { transition: opacity var(--ui-duration-reduced) linear; }
+  .md3-toast-enter-from,
+  .md3-toast-leave-to { transform: none; }
+}
 </style>

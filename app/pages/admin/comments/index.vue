@@ -11,7 +11,7 @@ import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import CommentDeleteDialog from '../../../components/admin/comments/CommentDeleteDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
@@ -297,9 +297,9 @@ onMounted(() => { void load(1) })
       </template>
     </DataTable>
 
-    <Pagination
-      v-if="totalPages > 1" :model-value="page" :total-pages="totalPages" :total-elements="totalElements"
-      :disabled="pending" @update:model-value="load($event)"
+    <PaginationBar
+      v-if="totalPages > 1" :current="page" :total-pages="totalPages" :total-elements="totalElements"
+      :disabled="pending" @change="load($event)"
     />
 
     <CommentDeleteDialog :comment="deleting" :busy="busy" @confirm="confirmDelete" @close="deleting = null" />

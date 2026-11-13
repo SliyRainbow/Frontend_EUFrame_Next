@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
-import EmptyState from '../../../app/components/content/common/EmptyState.vue'
+import EmptyState from '../../../app/components/ui/EmptyState.vue'
 
 const stubs = { UIcon: { props: ['name'], template: '<span :name="name" />' } }
 

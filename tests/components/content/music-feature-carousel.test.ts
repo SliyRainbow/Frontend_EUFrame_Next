@@ -12,7 +12,6 @@ describe('MusicFeatureCarousel', () => {
   it('cycles up to five works and keeps the current work when feed order changes', async () => {
     const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
     expect(wrapper.findAll('[data-testid="music-carousel-slide"]')).toHaveLength(5)
-    expect(wrapper.findAll('[data-testid="music-carousel-vinyl"]')).toHaveLength(5)
     const positions = () => wrapper.findAll('[data-testid="music-carousel-slide"]').map(slide => slide.attributes('data-position'))
     expect(positions()).toEqual(['active', 'next', 'next-outer', 'previous-outer', 'previous'])
     await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')

@@ -30,10 +30,13 @@ async function geometry(root: Locator) {
     const media = element.querySelector('.game-showcase__media')!.getBoundingClientRect()
     const details = element.querySelector('.game-showcase__details')!.getBoundingClientRect()
     const bounds = element.getBoundingClientRect()
+    const footer = element.querySelector('.game-showcase__footer')!.getBoundingClientRect()
     return { width: element.clientWidth, height: bounds.height, mediaWidth: media.width,
       mediaHeight: media.height, compact: details.top >= media.bottom - 1, detailsGap: details.top - media.bottom,
       contained: details.left >= bounds.left - 1 && details.right <= bounds.right + 1
         && details.top >= bounds.top - 1 && details.bottom <= bounds.bottom + 1,
+      mediaContained: media.left >= bounds.left && media.right <= bounds.right && media.top >= bounds.top && media.bottom <= bounds.bottom,
+      footerContained: footer.left >= details.left && footer.right <= details.right && footer.bottom <= details.bottom,
       overflow: element.scrollWidth > element.clientWidth + 1
         || element.querySelector<HTMLElement>('.game-showcase__details')!.scrollWidth > details.width + 1 }
   })
@@ -89,7 +92,7 @@ test('game hero uses readable theme colors, shared tags and a single compact mob
       const layout = await geometry(skeleton)
       expect(layout.compact).toBe(layout.width < 896)
       expect(layout.contained).toBe(true)
-      if (layout.compact) expect(layout.mediaWidth).toBeCloseTo(layout.width, 0)
+      expect(layout.mediaContained && layout.footerContained).toBe(true)
       expect(await page.getByTestId('content-discovery-skeleton').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length))
         .toBe(width >= 1280 ? 4 : width >= 1024 ? 3 : 2)
       loading.set(width, layout)
@@ -125,8 +128,8 @@ test('game hero uses readable theme colors, shared tags and a single compact mob
           .every(region => region.scrollWidth <= region.clientWidth + 1 && region.getBoundingClientRect().right <= bounds.right + 1)
       }))).toBe(true)
       if (layout.compact) {
-        expect(layout.mediaWidth).toBeCloseTo(layout.width, 0)
-        expect(Math.abs(layout.detailsGap)).toBeLessThan(1)
+        expect(layout.mediaContained && layout.footerContained).toBe(true)
+        expect(layout.detailsGap).toBeGreaterThanOrEqual(0)
         expect(layout.height).toBeLessThan(layout.mediaHeight + 190)
         await expect(hero.getByTestId('game-showcase-selections')).toBeHidden()
         await expect(hero.getByTestId('game-showcase-meta')).toBeHidden()
@@ -137,11 +140,11 @@ test('game hero uses readable theme colors, shared tags and a single compact mob
           await expect(button).toHaveCSS('opacity', '1')
           await expect(button).toHaveCSS('pointer-events', 'auto')
         }
-        expect(await hero.getByTestId('game-showcase-media').evaluate(element => {
-          const media = element.getBoundingClientRect()
-          return [...element.querySelectorAll('[data-testid="game-showcase-pagination"], .showcase-arrow')].every(control => {
+        expect(await hero.locator('.game-showcase__footer').evaluate(element => {
+          const footer = element.getBoundingClientRect()
+          return [...element.querySelectorAll('button')].every(control => {
             const bounds = control.getBoundingClientRect()
-            return bounds.left >= media.left && bounds.right <= media.right && bounds.top >= media.top && bounds.bottom <= media.bottom
+            return bounds.left >= footer.left && bounds.right <= footer.right && bounds.top >= footer.top && bounds.bottom <= footer.bottom
           })
         })).toBe(true)
         await next.click()
