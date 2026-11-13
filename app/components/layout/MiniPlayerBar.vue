@@ -29,39 +29,42 @@ function openFullPlayer() {
 <template>
   <Transition name="mini-player">
     <aside v-if="visible" data-testid="mini-player-bar" class="mini-player" :class="{ 'is-expanded': expanded }" :aria-label="t('musicPlayer.region')">
-      <button v-if="!expanded" type="button" data-testid="mini-player-open" class="mini-player__tab" :aria-label="t('musicPlayer.expand')" @click="expanded = true">
-        <UIcon name="i-mdi-chevron-left" class="size-5 text-[var(--md-sys-color-on-surface-variant)]" />
-        <span class="relative">
-          <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 rounded-full" />
-          <span v-if="player.playing.value" data-testid="mini-player-playing" class="mini-player__badge"><UIcon name="i-mdi-equalizer" class="size-3" /></span>
-        </span>
-      </button>
-
-      <div v-else class="mini-player__card">
-        <button type="button" data-testid="mini-player-expand" class="mini-player__track" :aria-label="t('musicPlayer.openFull', { title })" @click="openFullPlayer">
-          <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 shrink-0 rounded-[var(--md-sys-shape-small)]" />
-          <span class="min-w-0">
-            <span class="block truncate text-sm font-semibold">{{ title }}</span>
-            <span v-if="artist" class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ artist }}</span>
+      <!-- 球与卡片是同一块位置的两种形态：离场那侧改成绝对定位，两者才不会同时占位把卡片挤歪 -->
+      <Transition name="mini-player-panel">
+        <button v-if="!expanded" key="tab" type="button" data-testid="mini-player-open" class="mini-player__tab" :aria-label="t('musicPlayer.expand')" @click="expanded = true">
+          <UIcon name="i-mdi-chevron-left" class="size-5 text-[var(--md-sys-color-on-surface-variant)]" />
+          <span class="relative">
+            <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 rounded-full" />
+            <span v-if="player.playing.value" data-testid="mini-player-playing" class="mini-player__badge"><UIcon name="i-mdi-equalizer" class="size-3" /></span>
           </span>
         </button>
-        <md-icon-button data-testid="mini-player-toggle" :aria-label="player.playing.value ? t('music.player.pause') : t('music.player.play')" @click="player.toggle()">
-          <UIcon
-            :name="player.loading.value ? 'i-mdi-loading' : player.playing.value ? 'i-mdi-pause' : 'i-mdi-play'"
-            :class="{ 'animate-spin motion-reduce:animate-none': player.loading.value }"
-          />
-        </md-icon-button>
-        <md-icon-button v-if="runtime.queue.value.length > 1" data-testid="mini-player-next" :aria-label="t('music.player.next')" @click="player.next()">
-          <UIcon name="i-mdi-skip-next" />
-        </md-icon-button>
-        <md-icon-button data-testid="mini-player-collapse" :aria-label="t('musicPlayer.collapse')" @click="expanded = false">
-          <UIcon name="i-mdi-chevron-right" />
-        </md-icon-button>
-        <md-icon-button data-testid="mini-player-close" :aria-label="t('musicPlayer.stopAndClose')" @click="runtime.stop()">
-          <UIcon name="i-mdi-close" />
-        </md-icon-button>
-        <md-linear-progress data-testid="mini-player-progress" class="mini-player__progress" :value="progress" aria-hidden="true" />
-      </div>
+
+        <div v-else key="card" class="mini-player__card">
+          <button type="button" data-testid="mini-player-expand" class="mini-player__track" :aria-label="t('musicPlayer.openFull', { title })" @click="openFullPlayer">
+            <MusicCoverArt :url="coverUrl" :alt="title" class="size-10 shrink-0 rounded-full" />
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold">{{ title }}</span>
+              <span v-if="artist" class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ artist }}</span>
+            </span>
+          </button>
+          <md-icon-button data-testid="mini-player-toggle" :aria-label="player.playing.value ? t('music.player.pause') : t('music.player.play')" @click="player.toggle()">
+            <UIcon
+              :name="player.loading.value ? 'i-mdi-loading' : player.playing.value ? 'i-mdi-pause' : 'i-mdi-play'"
+              :class="{ 'animate-spin motion-reduce:animate-none': player.loading.value }"
+            />
+          </md-icon-button>
+          <md-icon-button v-if="runtime.queue.value.length > 1" data-testid="mini-player-next" :aria-label="t('music.player.next')" @click="player.next()">
+            <UIcon name="i-mdi-skip-next" />
+          </md-icon-button>
+          <md-icon-button data-testid="mini-player-collapse" :aria-label="t('musicPlayer.collapse')" @click="expanded = false">
+            <UIcon name="i-mdi-chevron-right" />
+          </md-icon-button>
+          <md-icon-button data-testid="mini-player-close" :aria-label="t('musicPlayer.stopAndClose')" @click="runtime.stop()">
+            <UIcon name="i-mdi-close" />
+          </md-icon-button>
+          <md-linear-progress data-testid="mini-player-progress" class="mini-player__progress" :value="progress" aria-hidden="true" />
+        </div>
+      </Transition>
     </aside>
   </Transition>
 </template>
@@ -73,10 +76,16 @@ function openFullPlayer() {
   bottom: calc(var(--footer-dock-visible-height, 0px) + 0.75rem + env(safe-area-inset-bottom));
   z-index: 75;
   color: var(--md-sys-color-on-surface);
+  /* 收起态贴边、展开态让出 12/24px：这段位移跟着一起走，卡片才不会硬跳 */
+  transform-origin: right center;
+  transition: right 260ms var(--md-motion-emphasized), left 260ms var(--md-motion-emphasized);
 }
 @media (min-width: 1024px) {
   .mini-player { bottom: 3.5rem; }
 }
+/* 两态都从右边缘起缩放：球贴在右边，卡片也是右对齐长出来的 */
+.mini-player__tab,
+.mini-player__card { transform-origin: right center; }
 .mini-player__tab {
   display: flex;
   align-items: center;
@@ -139,13 +148,37 @@ function openFullPlayer() {
   --md-linear-progress-active-indicator-height: 3px;
   --md-linear-progress-track-color: transparent;
 }
+/*
+ * 球 ↔ 卡片：离场的一侧改成绝对定位，另一侧才能立刻占住位置——
+ * 否则两段内容会在文档流里并排，卡片被挤歪一下再弹回来。
+ */
+.mini-player-panel-enter-active {
+  transition:
+    opacity 200ms var(--md-motion-emphasized),
+    transform 260ms var(--md-motion-emphasized-decelerate);
+}
+.mini-player-panel-leave-active {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.mini-player-panel-enter-from,
+.mini-player-panel-leave-to {
+  opacity: 0;
+  /* 从贴边的一侧缩放出来，读起来像"弹出"而不是"淡入" */
+  transform: translateX(0.75rem) scale(0.9);
+}
 .mini-player-enter-active,
 .mini-player-leave-active { transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0, 0, 1); }
-.mini-player-enter-from,
+.mini-player-enter-from { opacity: 0; transform: translateX(1.5rem) scale(0.85); }
 .mini-player-leave-to { opacity: 0; transform: translateX(100%); }
 @media (prefers-reduced-motion: reduce) {
+  .mini-player,
   .mini-player__tab,
   .mini-player-enter-active,
-  .mini-player-leave-active { transition: none; }
+  .mini-player-leave-active,
+  .mini-player-panel-enter-active,
+  .mini-player-panel-leave-active { transition: none; }
 }
 </style>

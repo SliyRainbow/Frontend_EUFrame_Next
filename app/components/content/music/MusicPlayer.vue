@@ -123,10 +123,13 @@ watch(() => props.tracks.length, length => { if (length < 2) queueOpen.value = f
           </template>
         </MusicPlayerControls>
       </div>
-      <div v-if="queueOpen && tracks.length > 1" id="music-player-queue" class="music-player__queue">
-        <md-divider />
-        <MusicTrackQueue :tracks="tracks" :active-id="currentTrack?.id ?? ''" :playing="playing" :label="t('music.player.queue')" @select="player.selectTrack" />
-      </div>
+      <Transition name="music-queue">
+        <div v-if="queueOpen && tracks.length > 1" id="music-player-queue" class="music-player__queue">
+          <div class="music-player__queue-inner">
+            <MusicTrackQueue :tracks="tracks" :active-id="currentTrack?.id ?? ''" :playing="playing" :label="t('music.player.queue')" @select="player.selectTrack" />
+          </div>
+        </div>
+      </Transition>
     </template>
   </section>
 </template>
@@ -151,7 +154,34 @@ watch(() => props.tracks.length, length => { if (length < 2) queueOpen.value = f
 .music-player__info { grid-area: info; display: flex; align-items: flex-start; gap: 0.25rem; min-width: 0; padding-top: 0.25rem; }
 .music-player__lyrics { grid-area: lyrics; height: 8.5rem; }
 .music-player__controls { grid-area: controls; }
-.music-player__queue { max-height: 20rem; margin-top: 0.5rem; overflow-y: auto; overscroll-behavior: contain; }
+/*
+ * 播放列表展开/收起：用 grid-template-rows 的 0fr ↔ 1fr 过渡，高度跟着内容自己长。
+ * 换 max-height 的话，上限 20rem 远大于两首歌的实际高度，动画会在前 40% 就走完、
+ * 剩下的时间什么都不动，看起来像"卡住"。
+ */
+.music-player__queue {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 0.5rem;
+  transition:
+    grid-template-rows 280ms var(--md-motion-emphasized),
+    opacity 200ms ease;
+}
+/* 滚动条留在内层：外层负责收展，内层负责上限，两个职责不混 */
+.music-player__queue-inner {
+  min-height: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.music-queue-enter-from,
+.music-queue-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-player__queue { transition: none; }
+}
 @container (min-width: 32rem) {
   .music-player { padding: 1.25rem; }
   .music-player__body { grid-template-columns: 11rem minmax(0, 1fr); grid-template-areas: "cover info" "cover controls"; column-gap: 1.5rem; }
