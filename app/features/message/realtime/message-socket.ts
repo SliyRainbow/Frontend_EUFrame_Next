@@ -1,26 +1,7 @@
 /**
- * 消息中心 STOMP 通道：与 [content/video-socket.ts](../content/video-socket.ts) 同款分层。
+ * 私信、已读回执和未读计数的 STOMP 通道。
  *
- * 后端契约（参考 euframe-message ChatController + WebSocketConfig + MessageService）：
- *   - SockJS endpoint: <apiBase>/api/ws
- *   - CONNECT 帧带 Authorization: Bearer <jwt>，后端 ChannelInterceptor 据此解出当前用户
- *   - 客户端 → 服务端：
- *       /app/private-message  发送私信，body = { receiverId, content, clientId? }
- *       /app/ack              已读回执，body = messageId 字符串
- *   - 服务端 → 客户端：
- *       /user/exchange/amq.direct/messages    推新消息（双向都收，带 clientId 给原发送方做乐观 UI 匹配）
- *       /user/exchange/amq.direct/read        推单条已读回执（ack 触发），body = messageId 数字
- *       /user/exchange/amq.direct/read-bulk   推批量已读回执（对方调 markConversationAsRead），body = number[]
- *
- * 重连策略：
- *   - 底层 @stomp/stompjs 自带重连，但 subscribe 不会自动恢复——必须在每次 onConnect
- *     里重建订阅。本文件用 onReady 钩子把这件事抽象出去，让消费方（useMessageCenter）
- *     在每次 ready 里重新调用 subscribeMessages/subscribeRead/subscribeReadBulk。
- *
- * 跟视频弹幕通道独立的原因：
- *   - 不同的连接生命周期：私信连接随登录态全程保活；弹幕连接随视频页打开/关闭
- *   - 不同的订阅维度：user destinations vs topic destinations
- *   - 把它们放在一个 client 里会让任意一方的重连影响另一方
+ * 连接独立的 wsBase，并在握手前取得短期票据。此模块维护传输和订阅生命周期，消息展示由上层负责。
  */
 import type { ChatMessageDTO } from '../api/messages'
 import type { RawStompClientLike } from '../../../services/stomp-types'
@@ -41,8 +22,6 @@ export interface MessageSocketOptions {
    * （nitro 的 routeRules.proxy 不处理 Upgrade 头），必须直连后端。
    */
   wsBase?: string
-  /** @deprecated REST 用的 apiBase；WS 请用 wsBase。保留这个字段是为了兼容老调用点。 */
-  apiBase?: string
   authToken?: string
   prepareAuthToken?: () => Promise<string | null>
   reconnectDelay?: number
@@ -89,17 +68,11 @@ function trimTrailingSlash(url: string): string {
 }
 
 /**
- * 解析 WS 后端地址。优先级：
- *   1. 显式传入的 wsBase（推荐：runtimeConfig.public.wsBase）
- *   2. 旧 apiBase 字段（向后兼容；新代码不要再传）
- *   3. 默认 http://localhost:8080（dev 兜底）
- *
- * 不再 fallback 到 window.location.origin —— 那会让 WS 经过 nitro proxy，
- * 导致 Upgrade 头被剥掉、握手失败。
+ * 解析独立的 WebSocket 后端地址，未配置时使用本地开发地址。
+ * 生产调用方传入运行配置中的 wsBase。
  */
 function resolveWsBase(options: MessageSocketOptions): string {
   if (options.wsBase && options.wsBase.trim()) return trimTrailingSlash(options.wsBase.trim())
-  if (options.apiBase && options.apiBase.trim()) return trimTrailingSlash(options.apiBase.trim())
   return 'http://localhost:8080'
 }
 
@@ -350,9 +323,4 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     sendMessage,
     ack
   }
-}
-
-export const __testing = {
-  resolveSockJsUrl,
-  resolveWsBase
 }

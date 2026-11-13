@@ -41,7 +41,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshOnFocus))
     :navigation-groups="visibleNavigationGroups"
     :navigation-badges="navigationBadges"
     brand-label-key="admin.brand"
-    admin
+    mode="admin"
   >
     <slot />
   </AppShell>

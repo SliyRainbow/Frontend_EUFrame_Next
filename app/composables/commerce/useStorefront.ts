@@ -27,24 +27,10 @@ interface StorefrontTail {
 }
 
 /**
- * 店面的浏览状态。
+ * 根据外部筛选条件维护店面列表和分页状态。
  *
- * <p><strong>筛选条件由调用方以 ref 传入，不在这里持有</strong>：它们来自 URL 查询串
- * （`/market?category=&sort=&keyword=`）。这样首屏能在服务端复现同一份列表，
- * 搜索结果页也才是可分享、可收藏、可后退的——把条件藏在组件内部状态里，
- * 这三件事一件都做不到。</p>
- *
- * <p>首屏走 `useAsyncData`（与 `useForumTopics`/`useContentFeed` 同一策略）：
- * SSR 直出第一页，避免首帧闪空态；条件变化触发 refresh，`dedupe:'cancel'` 掐掉在途请求。
- * 翻页增量不进快照——payload 只承载第一页，深翻的数据留在客户端内存的 `tail` 里，
- * 第一页被替换（换条件/刷新）时整体丢弃。</p>
- *
- * <p>对外的名字（items / pending / loaded / hasMore / loadingMore / loadMore /
- * autoLoadExhausted / continueAutoLoad）刻意与 `useContentFeed` 一致，页面因此能直接接
- * `InfiniteScrollSentinel`。但**没有复用它本身**——那个绑死了内容接口的游标形状，
- * 店面是 offset 分页的 `PageResult`，硬套只会两头别扭。</p>
- *
- * <p>失败不在这里提示——`unwrap` 已经把 ApiError 交给全局错误钩子弹 toast。</p>
+ * 首屏由 useAsyncData 提供，后续页保存在客户端；筛选变化时清理追加页并使旧请求失效。
+ * 加载、错误和自动续载状态使用列表组件的统一接口。
  */
 export function useStorefront(
   categoryId: Ref<string | null>,

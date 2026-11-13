@@ -1,10 +1,10 @@
 import {
-  __testing,
   createVideoSocketClient,
   normalizeBackendDanmaku,
   type RawStompClientLike,
   type VideoSocketDanmaku
 } from '../../app/features/content/realtime/video-socket'
+import * as stompTransport from '../../app/services/stomp-client'
 
 interface FakeSubscription {
   destination: string
@@ -114,12 +114,22 @@ describe('createVideoSocketClient', () => {
     expect(client.isConnected()).toBe(false)
   })
 
-  it('reads the latest WS ticket lazily when the connection is created', () => {
+  it('uses the configured endpoint and reads a fresh ticket for each transport handshake', async () => {
     let ticket: string | null = null
-    const options = { authToken: 'stale', getAuthToken: () => ticket }
-    expect(__testing.resolveAuthToken(options)).toBeUndefined()
-    ticket = 'fresh-ticket'
-    expect(__testing.resolveAuthToken(options)).toBe('fresh-ticket')
+    const fake = createFakeStompClient()
+    const transport = vi.spyOn(stompTransport, 'createRawStompClient').mockResolvedValue(fake.client)
+    const client = createVideoSocketClient({ wsBase: 'https://socket.example.test/', authToken: 'stale', getAuthToken: () => ticket })
+    try {
+      await client.connect()
+      const options = transport.mock.calls[0]![0]
+      expect(options.sockJsUrl).toBe('https://socket.example.test/api/ws')
+      expect(await options.getConnectHeaders?.()).not.toHaveProperty('Authorization')
+      ticket = 'fresh-ticket'
+      expect(await options.getConnectHeaders?.()).toMatchObject({ Authorization: 'Bearer fresh-ticket' })
+    } finally {
+      await client.disconnect()
+      transport.mockRestore()
+    }
   })
 
   it('connects via the injected factory and reports connection state', async () => {

@@ -1,5 +1,6 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetNuxtAppMock } from '#imports'
 import type { FetchOptions } from '../../app/services/http'
 import {
   getMediaAssetAccess,
@@ -8,10 +9,7 @@ import {
 } from '../../app/features/content/api/content-media-assets'
 import type { MediaAssetSummary } from '../../app/features/content/model/media-asset'
 import { useMediaAssetCatalog } from '../../app/composables/content/useMediaAssetCatalog'
-import {
-  clearMediaAssetAccessCache,
-  useMediaAssetAccess
-} from '../../app/composables/content/useMediaAssetAccess'
+import { useMediaAssetAccess } from '../../app/composables/content/useMediaAssetAccess'
 
 function asset(id: string): MediaAssetSummary {
   return {
@@ -29,7 +27,7 @@ function asset(id: string): MediaAssetSummary {
   }
 }
 
-beforeEach(() => clearMediaAssetAccessCache())
+beforeEach(() => resetNuxtAppMock())
 
 describe('content media asset API', () => {
   it('keeps large media IDs as strings for catalog and lookup', async () => {

@@ -75,6 +75,9 @@ Nuxt 4 SSR 应用，使用 Vue 3、Pinia、Tailwind CSS、Material Web 和中英
 
 使用 Node 24.15.0+（CI 使用 Node 24），执行 `npm ci` 后运行 `npm run dev`。
 Node 版本须同时满足 Nuxt 和 nuxt-security 的要求，项目在 `package.json` 中声明了支持范围。
+
+仅运行本地前端、连接线上 API 且需要读取受保护 R2 媒体时，可按 [localhost 开发验证](infrastructure/local-development/LOCALHOST.md) 使用 `http://localhost:3600`。当前媒体网关的开发开关持续生效，开发结束时手动关闭。也可使用[本地 HTTPS 开发入口](infrastructure/local-development/README.md)，复用可信开发域名与常规媒体会话校验。
+
 生产构建必须显式配置以下环境变量：
 
 ```dotenv

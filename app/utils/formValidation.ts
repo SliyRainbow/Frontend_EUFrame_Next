@@ -1,14 +1,7 @@
 /**
- * 表单校验工具：登录、注册、改密等场景的轻量同步校验。
+ * 登录、注册和改密表单的同步校验。
  *
- * 不引入 zod / yup —— 这些库虽然好用，但对登录/注册这点字段过于重型。
- * 这里只做 5 条规则：邮箱格式、密码强度、长度上限、必填检查；规则跟后端一致。
- *
- * 用法：
- *   const err = validateLogin({ account, password }, t)
- *   if (err) { errorRef.value = err; return }
- *
- * 返回值：null 表示通过；字符串则是 i18n 翻译后的错误描述。
+ * 通过时返回 null，失败时返回本地化提示；服务端继续执行权威校验。
  */
 
 type Translator = (key: string, values?: Record<string, unknown>) => string

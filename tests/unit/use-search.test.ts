@@ -4,15 +4,10 @@ import {
   useSearchResults,
   useSearchSuggestions
 } from '../../app/composables/content/useSearch'
-import type {
-  SearchPage,
-  SearchContentItem,
-  SearchTopicItem,
-  SearchUser,
-  SearchResultRequest
-} from '../../app/features/search/api/search'
+import type { SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/search/api/search'
+import type { ContentSummary } from '../../app/features/content/model/content-summary'
 
-function makeContentPage(items: SearchContentItem[]): SearchPage<SearchContentItem> {
+function makeContentPage(items: ContentSummary[]): SearchPage<ContentSummary> {
   return {
     content: items,
     totalElements: items.length,
@@ -201,16 +196,16 @@ describe('useSearchResults', () => {
   })
 
   it('shares request ownership across mixed and category results, including pending and empty state', async () => {
-    let finishMixed!: (value: SearchPage<SearchContentItem>) => void
-    let finishMusic!: (value: SearchPage<SearchContentItem>) => void
-    const fetchResultImpl = vi.fn((request: SearchResultRequest) => new Promise<SearchPage<SearchContentItem>>(resolve => {
+    let finishMixed!: (value: SearchPage<ContentSummary>) => void
+    let finishMusic!: (value: SearchPage<ContentSummary>) => void
+    const fetchResultImpl = vi.fn((request: SearchResultRequest) => new Promise<SearchPage<ContentSummary>>(resolve => {
       if (request.type === 'ALL') finishMixed = resolve
       else finishMusic = resolve
     }))
     const search = useSearchResults({ fetchResultImpl: fetchResultImpl as never })
     const old = search.loadByType({ keyword: 'previous', type: 'ALL' })
     const current = search.loadByType({ keyword: 'new', type: 'MUSIC' })
-    finishMixed(makeContentPage([{ id: 'old-video', type: 'VIDEO' } as SearchContentItem]))
+    finishMixed(makeContentPage([{ id: 'old-video', type: 'VIDEO' } as ContentSummary]))
     await old
     expect(search.pending.value).toBe(true)
     expect(search.loaded.value).toBe(false)
@@ -223,11 +218,11 @@ describe('useSearchResults', () => {
   })
 
   it('clears the previous category synchronously and cancels requests on disposal', async () => {
-    let finish!: (value: SearchPage<SearchContentItem>) => void
-    const fetcher = vi.fn(() => new Promise<SearchPage<SearchContentItem>>(resolve => { finish = resolve }))
+    let finish!: (value: SearchPage<ContentSummary>) => void
+    const fetcher = vi.fn(() => new Promise<SearchPage<ContentSummary>>(resolve => { finish = resolve }))
     const scope = effectScope()
     const search = scope.run(() => useSearchResults({ fetchResultImpl: fetcher as never }))!
-    search.contentPage.value = makeContentPage([{ id: 'old-video', type: 'VIDEO' } as SearchContentItem])
+    search.contentPage.value = makeContentPage([{ id: 'old-video', type: 'VIDEO' } as ContentSummary])
     const pending = search.loadByType({ keyword: 'new', type: 'MUSIC' })
     expect(search.contentPage.value).toBeNull()
     const options = fetcher.mock.calls[0] as unknown as [unknown, { signal: AbortSignal }]
@@ -241,8 +236,8 @@ describe('useSearchResults', () => {
 
   it('loads mixed results and clears all pages on reset', async () => {
     const mixed = makeContentPage([
-      { id: '1', type: 'VIDEO' } as SearchContentItem,
-      { id: '2', type: 'MUSIC' } as SearchContentItem
+      { id: '1', type: 'VIDEO' } as ContentSummary,
+      { id: '2', type: 'MUSIC' } as ContentSummary
     ])
     const fetchResultImpl = vi.fn(async () => mixed)
     const search = useSearchResults({ fetchResultImpl: fetchResultImpl as never })

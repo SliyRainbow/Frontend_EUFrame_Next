@@ -141,9 +141,7 @@ export function useAuthSession() {
   return {
     currentUser, authToken, sessionKey, isAuthenticated, isBackoffice, isAdmin,
     isAdministrator: isAdmin, fetchSession, ensureWebSocketTicket,
-    login, register, logout, synchronizeSession, invalidateSession,
-    /** @deprecated Session state is hydrated by Nuxt. */
-    hydrate: () => {}
+    login, register, logout, synchronizeSession, invalidateSession
   }
 }
 

@@ -1,15 +1,7 @@
 /**
- * 帖子详情页状态：详情 + 楼层（排序/只看楼主/翻页）+ 回帖 + 评分/收藏 + 采纳。
+ * 论坛详情、楼层分页和互动状态。
  *
- * 首屏（详情 + 第一页楼层）走 useAsyncData（与文章详情页同一策略）：
- *   - SSR 直出，useRequestFetch 转发登录 cookie（收藏/评分/阅读门槛依赖登录态）；
- *   - 客户端跳转时 lazy 进页，pending 立即为 true，由页面骨架屏兜底；
- *   - key 含帖子 id：相关帖子跳转复用页面实例时自动重载。
- *
- * 展示状态一律从首屏快照 + 本地修订（override）派生——SSR 渲染期 watch 不执行，
- * 派生 computed 是唯一 SSR 安全的取数路径；互动（回帖/评分/采纳/翻页/换排序）
- * 只写 override，快照更新（切换帖子）时整体清空。
- * 相关推荐不阻塞首屏，挂载后异步补齐，失败静默。
+ * 首屏数据由 SSR 查询提供，本地互动使用覆盖状态；切换帖子时清理旧覆盖和在途结果。
  */
 import { computed, onMounted, ref, watch, toValue, type MaybeRefOrGetter } from 'vue'
 import { useAsyncData, useI18n, useRequestFetch, useRuntimeConfig } from '#imports'

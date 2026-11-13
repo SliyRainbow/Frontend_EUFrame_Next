@@ -1,13 +1,13 @@
-import type { GrowthFetcher } from '../features/user/api/growth'
+import type { Fetcher } from '../services/http'
 
 /** Promise 只在浏览器内存中去重，不进入 Pinia hydration。 */
 export interface CheckInClientRuntime {
   readyPromise: Promise<void> | null
   readyUserId: string | null
   accountEpoch: number
-  fetcher?: GrowthFetcher
+  fetcher?: Fetcher
   apiBase?: string
-  testOverridesEnabled: boolean
+  transportOverridesEnabled: boolean
 }
 
 const runtime: CheckInClientRuntime = {
@@ -16,7 +16,7 @@ const runtime: CheckInClientRuntime = {
   accountEpoch: 0,
   fetcher: undefined,
   apiBase: undefined,
-  testOverridesEnabled: false
+  transportOverridesEnabled: false
 }
 
 export function useCheckInClientRuntime(): CheckInClientRuntime {

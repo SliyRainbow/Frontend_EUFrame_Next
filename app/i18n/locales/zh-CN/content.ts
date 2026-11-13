@@ -114,16 +114,14 @@ export default {
   },
   pages: {
     common: {
-      tabs: { hot: '热门推荐', latest: '最新发布', recommend: '为你推荐' },
-      refresh: '换一换',
-      empty: '此频道正在建设中'
+      empty: '暂无可展示的内容'
     },
     video:      { title: '视频',     description: '海量影像内容，发现你想看的世界', sections: { featured: '精选推荐', subtext: '编辑精选 · 每日更新' } },
     gallery:    { title: '图库',     description: '一图胜千言，记录与分享精彩瞬间', shelves: { popular: { title: '精选画廊', subtitle: '社区热度与高赞视觉艺术精选', viewWork: '查看图集', empty: '暂无精选图集' }, trending: { title: '热门画集', subtitle: '发现近期最受欢迎的插画与图集作品' } }, sections: { allGenres: '全部', explore: '探索图集', exploreSubtext: '浏览创作者发布的全部画集与视觉作品' } },
     music:      { title: '音乐', description: '跨越流派的声音，唤起每一次共鸣', emptyAll: '暂时还没有发布音乐', fallback: { artist: '未知音乐人', single: '单曲', untitled: '未命名曲目' }, collections: { back: '返回音乐首页', navigation: '音乐列表分类', loadFailed: '音乐列表加载失败，请稍后重试', loadMoreFailed: '加载更多音乐失败', retry: '重试', popular: { tab: '热门', title: '热门音乐', description: '社区近期最受关注的音乐', empty: '暂无热门音乐' }, latest: { tab: '最新', title: '最新音乐', description: '刚刚发布的新曲与新作', empty: '暂无最新音乐' } } },
     games:      { title: '游戏',     description: '发现好玩的游戏，分享你的战绩', shelves: { popular: { title: '热玩精选', subtitle: '近期社区热度较高的游戏作品', ranking: '热门排行', featuredLabel: '本期精选', otherSelections: '其他精选游戏', previous: '上一款游戏', next: '下一款游戏', selectGame: '切换到 {title}', empty: '暂无热门游戏', error: '热门游戏加载失败' } }, sections: { latest: '最新上架', latestSubtext: '最近发布和收录的游戏资源', loadFailed: '游戏列表加载失败，请稍后重试', retry: '重试', empty: '暂无游戏内容' } },
     literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
-    community:  { title: '社区讨论', description: '在这里说出你的想法',           tabs: { follow: '我的关注' } },
+    community:  { title: '社区讨论', description: '在这里说出你的想法' },
     market: {
       title: '周边商城', description: '精选周边好物，喜欢就带回家',
       empty: '这个分类下还没有在售商品',

@@ -1,19 +1,8 @@
 <script setup lang="ts">
 /**
- * 列表底部"自动加载下一页"哨兵。
+ * 通过 IntersectionObserver 请求加载下一页。
  *
- * 用 IntersectionObserver 监听底部哨兵节点是否进入视口，进入即 emit('load-more')。
- * 比"加载更多"按钮更顺滑（参考 B 站、Twitter）。哨兵进入视口后启动 cooldown，避免
- * 父组件 loadingMore 翻 true 之前重复触发。
- *
- * 父组件通过 `hasMore` / `loadingMore` 控制状态机：
- *   - hasMore=true：渲染哨兵 + 加载占位
- *   - hasMore=false：渲染"没有更多了"end 文案（仅当列表非空才显示，由父组件用 v-if 控制）
- *   - loadingMore=true：cooldown 期间忽略 intersection 事件；
- *     占位形式由父组件 `#loading` slot 决定——传入则显示骨架卡片，未传则回落到小转圈。
- *
- * 不在 SSR 期初始化（IntersectionObserver 仅浏览器有），不在哨兵未挂载时初始化。
- * 同模式可参考 components/content/detail/CommentPanel.vue 里的评论滚动加载。
+ * 父级提供分页与加载状态，冷却期防止重复触发；加载插槽用于与正文一致的骨架，观察器仅在浏览器挂载后启用。
  */
 import { onBeforeUnmount, ref, useSlots, watch } from 'vue'
 import { useI18n } from '#imports'

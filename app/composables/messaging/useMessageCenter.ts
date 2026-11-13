@@ -56,12 +56,12 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   // 测试可在首个 facade 调用时注入；生产调用不传 options，不会覆盖已有配置。
   const hasOverrides = Boolean(options.fetcher || options.clientOverride || options.clientFactory || options.apiBase !== undefined)
   if (hasOverrides) {
-    runtime.testOverridesEnabled = true
+    runtime.transportOverridesEnabled = true
     if (options.fetcher) runtime.fetcher = options.fetcher
     if (options.apiBase !== undefined) runtime.apiBase = options.apiBase
     if (options.clientOverride) runtime.clientOverride = options.clientOverride
     if (options.clientFactory) runtime.clientFactory = options.clientFactory
-  } else if (!runtime.testOverridesEnabled) {
+  } else if (!runtime.transportOverridesEnabled) {
     runtime.apiBase = config.public.apiBase as string | undefined
   }
   if (runtime.wsBase === undefined) {

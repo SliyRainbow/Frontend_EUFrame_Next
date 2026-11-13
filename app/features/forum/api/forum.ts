@@ -1,32 +1,7 @@
 /**
- * 论坛服务：对接 euframe-forum 的版块 / 主题帖 / 回复端点。
+ * 论坛板块、主题和回复的 API 与传输模型。
  *
- * 后端契约（Result<T> 包裹，id 一律是十进制字符串）：
- *   GET  /api/forum/boards                                   版块列表（含关注状态）
- *   GET  /api/forum/boards/{slug}                            版块详情
- *   PUT  /api/forum/boards/{slug}/follow                     关注版块（幂等）
- *   DELETE /api/forum/boards/{slug}/follow                   取消关注版块（幂等）
- *   GET  /api/forum/topics?board&sort&cursor&size            帖子流（首页含置顶区）
- *   POST /api/forum/topics                                   发帖（type/封面/话题/标签）
- *   GET  /api/forum/topics/{id}                              帖子详情（含 favorited/评分）
- *   POST /api/forum/topics/{id}/favorite                     收藏 toggle
- *   POST /api/forum/topics/{id}/accept/{replyId}             提问帖采纳
- *   GET  /api/forum/topics/{id}/replies?cursor&size&sort&authorOnly  楼层列表
- *   POST /api/forum/topics/{id}/replies                      回帖
- *
- * 本批新增端点：
- *   GET    /api/forum/topics/mine?status&cursor&size           我的帖子（含草稿/待审/被驳回）
- *   GET    /api/forum/topics/favorites?cursor&size             我收藏的帖子
- *   GET    /api/forum/users/{userId}/topics?cursor&size        某作者公开发布的帖子（个人主页）
- *   PUT    /api/forum/topics/{id}                              作者编辑（补丁语义）
- *   POST   /api/forum/topics/{id}/publish                      草稿发布
- *   DELETE /api/forum/topics/{id}                              作者删除（软删）
- *   DELETE /api/forum/topics/{id}/replies/{replyId}            作者删除回复
- *   POST   /api/forum/topics/{id}/score                        帖子加分/扣分 { delta: ±1 }
- *   GET    /api/forum/topics/{id}/replies/{replyId}/children   展开某主楼下的楼中楼
- * 帖子流 sort additionally 支持 hot（热度）与 score（评分）。
- *
- * 分页：cursor 由后端下发、前端原样回传，翻到底 nextCursor 为 null。
+ * 标识符统一为十进制字符串，游标由服务端生成并原样回传；业务状态和权限由后端校验。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

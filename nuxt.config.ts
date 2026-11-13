@@ -110,18 +110,7 @@ export default defineNuxtConfig({
     }
   },
   /**
-   * Nitro proxy 设计：
-   *
-   * 不能粗暴 `/api/**` 全代理，必须避免把前端内部请求误送到后端。
-   * 所以这里**正面白名单**，只把后端真有的路径前缀代理出去。
-   *
-   * 后端顶层路径（来源：grep RequestMapping）：
-   *   /api/auth /api/users /api/messages /api/growth /api/search
-   *   /api/content/* /api/admin/*
-   *
-   * /api/ws 故意不在这里——WebSocket 由前端代码直连 wsBase，不经 nitro。
-   *
-   * 加新接口时：如果新前缀不在下面这堆里，记得补一条 routeRule。
+   * CSP 使用请求 nonce 授权脚本；媒体存储来源由服务端插件补充。
    */
   security: {
     nonce: true,
@@ -216,13 +205,8 @@ export default defineNuxtConfig({
     return rules
   })(),
   /**
-   * tests/ 走 vitest，自带的 #imports 别名（vitest.config.ts 里指向 tests/mocks/nuxt-imports.ts）
-   * 与 Nuxt 生成的真实 #imports 模块定义不同——前者多导出了 resetNuxtImportMocks / setMockRoute
-   * 等测试桩件函数。如果让 nuxi typecheck 也扫 tests/，就会拿 Nuxt 的 #imports 去校验测试代码，
-   * 报一堆 "no exported member 'resetNuxtImportMocks'" 这种噪声。
-   *
-   * 通过这个 hook 把 tests/ 加进应用 tsconfig.exclude，避免应用检查误用 Nuxt 的 #imports。
-   * tests/ 由 scripts/run-nuxt-task.mjs 使用 tsconfig.tests.json 单独检查，且复用同一套质量门禁。
+   * 应用类型检查排除使用模拟 Nuxt 导入的测试目录。
+   * 测试通过 tsconfig.tests.json 独立检查，并纳入相同的质量门禁。
    */
   hooks: {
     'prepare:types' ({ tsConfig }: { tsConfig: { exclude?: string[] } }) {

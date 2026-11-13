@@ -346,17 +346,14 @@ export default {
     stats: {
       followers: 'Followers',
       following: 'Following',
-      likes: 'Likes',
-      resources: 'Works'
+      likes: 'Likes'
     },
     tabs: {
       works: 'Works',
       posts: 'Updates',
       favorites: 'Favorites',
       comments: 'Comments',
-      followers: 'Followers',
-      resources: 'Works',
-      placeholder: 'Content section coming soon'
+      followers: 'Followers'
     },
     favoriteKinds: {
       articles: 'Works',

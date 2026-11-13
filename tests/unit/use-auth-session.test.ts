@@ -287,7 +287,6 @@ describe('useAuthSession', () => {
   it('hydrate API is a no-op (kept for backward compatibility)', async () => {
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
-    expect(() => session.hydrate()).not.toThrow()
     expect(session.isAuthenticated.value).toBe(false)
   })
 

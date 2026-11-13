@@ -1,14 +1,7 @@
 /**
- * 会话刷新协调器（B6）：access 过期（业务码 40101）后的单飞刷新与请求重放。
+ * 协调访问令牌过期后的单次刷新及请求重放。
  *
- * 职责与边界：
- * - 同一时刻至多一个 /api/auth/refresh 在途（single-flight）；并发 40101 共享同一 promise。
- * - 刷新成功后重放原请求恰好一次；重放再失败按普通错误上抛，绝不递归刷新。
- * - 刷新被拒（40102）→ 会话彻底失效，触发回调让应用层走登出/引导重登。
- * - 跨标签页：BroadcastChannel 广播刷新代次，其他标签收到后作废本地代次，
- *   下一次请求发现 cookie 已换，自然使用新 access（HttpOnly cookie 由浏览器共享）。
- * - 归属：协调器状态挂在传入的 scope 对象上（生产传 useNuxtApp() 返回的应用实例），
- *   与项目“禁止模块级可变状态”的 SSR 约定一致；SSR 不启用刷新（无并发标签页概念）。
+ * 并发请求共享刷新任务，跨标签页同步会话代次；重放前核验会话，刷新拒绝时通知应用清理身份。
  */
 import { ApiError } from '../http'
 import { ACCESS_EXPIRED_CODE, REFRESH_REJECTED_CODE, type RefreshResult } from './auth-service'

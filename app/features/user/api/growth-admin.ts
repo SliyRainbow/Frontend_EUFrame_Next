@@ -1,18 +1,7 @@
 /**
- * 管理后台成长体系服务（等级 / 任务 / 签到 / 用户调整）。
+ * 成长规则、签到配置及人工调整的管理 API。
  *
- * 后端契约（euframe-admin AdminGrowthController，全部以 /api/admin/growth 为前缀）：
- *   GET    /levels                 -> Result<LevelRule[]>
- *   POST   /levels                 -> Result<void>   body: LevelRule（id 缺省即新增）
- *   DELETE /levels/{id}            -> Result<void>
- *   GET    /tasks                  -> Result<TaskRule[]>
- *   POST   /tasks                  -> Result<void>   body: TaskRule
- *   DELETE /tasks/{id}             -> Result<void>
- *   GET    /signin                 -> Result<SignInConfig[]>
- *   POST   /signin                 -> Result<void>   body: SignInConfig[]（整集替换）
- *   POST   /users/{userId}/adjust  -> Result<void>   body: { amount, type, reason }
- *
- * 字段口径直接对齐后端 entity，避免再起一层 mapper。
+ * 配置保存提交完整集合；同一次人工调整重试复用幂等键。传输模型与后端公开契约保持一致。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

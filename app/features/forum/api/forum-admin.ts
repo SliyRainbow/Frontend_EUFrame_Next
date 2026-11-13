@@ -1,28 +1,7 @@
 /**
- * 管理后台论坛服务。
+ * 全站论坛管理 API。
  *
- * 后端契约（euframe-admin AdminForumController，/api/admin/forum/**，EDITOR 起步）：
- *   GET  /boards                       -> Result<Board[]>
- *   POST /boards                       -> Result<number>          创建版块
- *   POST /boards/{id}/update           -> Result<string>
- *   GET  /board-categories             -> Result<BoardCategory[]>
- *   POST /board-categories             -> Result<number>          创建分类
- *   POST /board-categories/{id}/update -> Result<string>
- *   POST /board-categories/{id}/delete -> Result<string>          版块外键 ON DELETE SET NULL
- *   GET  /topics?status&boardId&keyword&page&size -> Result<PageResult<TopicItem>>
- *   POST /topics/{id}/review           -> Result<string>          body: { action: approve|reject, reason }
- *   POST /topics/{id}/moderate         -> Result<string>          body: { pinnedScope?, featured?, locked? }
- *   POST /topics/{id}/hide|restore|delete -> Result<string>
- *   POST /replies/{id}/delete          -> Result<string>
- *
- * 版主任免与申请收件箱（AdminForumModeratorController，/api/admin/forum/**，仅管理员）：
- *   GET  /boards/{id}/moderators              -> Result<ModeratorEntry[]>
- *   POST /boards/{id}/moderators              -> Result<string>   body: { userId }
- *   POST /boards/{id}/moderators/remove       -> Result<string>   body: { userId }
- *   GET  /moderator-applications?status       -> Result<ApplicationEntry[]>
- *   POST /moderator-applications/{id}/approve -> Result<string>   body: { note? }
- *   POST /moderator-applications/{id}/reject  -> Result<string>   body: { note? }
- * 版主自己的治理操作使用 /api/forum/moderation/**，由同目录的 forum-moderation.ts 提供。
+ * 日常内容审核与版主任免使用各自的管理权限；版主在所辖板块的操作由 forum-moderation 提供。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

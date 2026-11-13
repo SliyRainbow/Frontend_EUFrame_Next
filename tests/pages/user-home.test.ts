@@ -306,7 +306,7 @@ describe('user home favourites', () => {
 
     expect(wrapper.get('[data-testid="user-home-tab-favorites"]').text()).toBe('收藏')
     expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('这位用户还没有公开的作品收藏')
-    expect(wrapper.text()).not.toContain('此频道正在建设中')
+    expect(wrapper.text()).not.toContain('暂无可展示的内容')
   })
 
   it('offers the three groups on your own page and badges them as a total', async () => {

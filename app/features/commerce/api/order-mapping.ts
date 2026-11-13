@@ -3,16 +3,9 @@ import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { Order, OrderEvent, OrderLine } from '../model/order'
 
 /**
- * 订单线上形态 → 模型的归一化。
+ * 买家及商户订单 API 共用的传输映射。
  *
- * <p>买家侧（`order.ts`）与商户侧（`merchant-order.ts`）拿到的是后端同一份
- * `OrderView`，映射也必须完全一致——各写一遍迟早分叉成「同一张订单在两个页面
- * 显示不同的金额」。放在这里而不是从 `order.ts` 导出内部函数，是因为它本来就
- * 不属于任何一侧，而是两侧共同依赖的转换层。</p>
- *
- * <p>两件事必须在这一层做掉：id 的 number→string（Long 超过 2^53 丢精度，
- * 曾导致结算页 `===` 永远落空），金额的 number→string（BigDecimal 线上是 JSON
- * number，直接进金额计算会抛 `amount.trim is not a function`）。</p>
+ * 统一规范化标识符和金额，避免大整数精度丢失及不同入口的金额类型差异。
  */
 
 type OrderLineApiView = Omit<OrderLine, 'id' | 'productId' | 'skuId' | 'unitPriceAmount' | 'lineTotalAmount'> & {

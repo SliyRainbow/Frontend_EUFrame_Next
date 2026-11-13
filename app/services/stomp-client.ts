@@ -1,12 +1,7 @@
 /**
- * STOMP-over-SockJS 客户端的唯一构造入口。
+ * 共用的 STOMP-over-SockJS 客户端构造与重连配置。
  *
- * 私信与视频实时通道原本各自复制了一份「动态 import → 解 SockJS default →
- * 组装 Client → 断言成本地契约」的逻辑；参数漂移（心跳、重连间隔）不会被任何用例发现。
- * 这里收敛成一个适配器，两个通道只提供各自的 URL 与连接头。
- *
- * 动态 import 是必需的：`@stomp/stompjs` 与 `sockjs-client` 都依赖浏览器全局，
- * 顶层 import 会污染 SSR，也会拖慢单测启动。
+ * 按需加载浏览器依赖，各业务通道提供目标地址及握手头生成器。
  */
 import type { RawStompClientLike } from './stomp-types'
 

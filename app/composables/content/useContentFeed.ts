@@ -433,11 +433,3 @@ export function useContentFeedInvalidation(accepts?: (key: string) => boolean): 
   const runtimeRegistry = getRuntimeRegistry()
   return () => invalidateAllFeeds(registry.value, runtimeRegistry, accepts)
 }
-
-/** 仅供测试清除当前 Nuxt app/request scope 内的 Feed 状态。 */
-export function __resetContentFeedStore() {
-  const registry = useFeedRegistry()
-  registry.value = createRegistry()
-  const runtimeRegistry = getRuntimeRegistry()
-  for (const key of Object.keys(runtimeRegistry.entries)) deleteRuntime(runtimeRegistry, key)
-}

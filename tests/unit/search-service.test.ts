@@ -1,14 +1,8 @@
-import {
-  fetchSearchResult,
-  fetchSuggestions,
-  mapSearchContentToFeedItem,
-  type SearchPage,
-  type SearchContentItem,
-  type SearchFetcher
-} from '../../app/features/search/api/search'
+import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/search/api/search'
+import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/content-summary'
 import { mapContentToMusicTrack } from '../../app/features/content/presentation/content-feed-mappers'
 
-function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO'): SearchContentItem {
+function content(id: number | string, type: ContentSummary['type'] = 'VIDEO'): ContentSummary {
   return {
     id: String(id),
     authorId: '7',
@@ -29,12 +23,12 @@ function content(id: number | string, type: SearchContentItem['type'] = 'VIDEO')
 
 describe('search service', () => {
   it('preserves preview metadata and keeps empty music credits readable', () => {
-    const music: SearchContentItem = {
+    const music: ContentSummary = {
       ...content(9, 'MUSIC'), coverWidth: 640, coverHeight: 480,
       preview: { kind: 'MUSIC', artist: ' ', album: '', durationMs: 185000 },
       publishedAt: '2026-11-05T00:00:00Z', commentCount: 12, favoriteCount: 3
     }
-    const card = mapSearchContentToFeedItem(music)
+    const card = mapContentSummaryToFeedItem(music)
     expect(card).toMatchObject({ coverWidth: 640, coverHeight: 480, commentCount: 12, favoriteCount: 3, createdAt: music.publishedAt })
     expect(mapContentToMusicTrack(card)).toMatchObject({ artist: '未知音乐人', album: '单曲', duration: '03:05' })
   })
@@ -79,10 +73,10 @@ describe('search service', () => {
           size: 20,
           first: false,
           last: true
-        } as SearchPage<SearchContentItem>
+        } as SearchPage<ContentSummary>
       }))
 
-      const page = await fetchSearchResult<SearchContentItem>(
+      const page = await fetchSearchResult<ContentSummary>(
         { keyword: 'star', type: 'VIDEO', page: 2, size: 20 },
         { fetcher: fetcher as unknown as SearchFetcher }
       )
@@ -97,7 +91,7 @@ describe('search service', () => {
     })
 
     it('loads a mixed article page in backend order without dropping type-specific metadata', async () => {
-      const items: SearchContentItem[] = [
+      const items: ContentSummary[] = [
         { ...content('9007199254740993', 'GAME'), preview: { kind: 'GAME', engine: 'Unity' } },
         { ...content('9007199254740992', 'MUSIC'), preview: { kind: 'MUSIC', artist: 'Artist', album: 'Album', durationMs: 185000 } },
         content(7, 'VIDEO')
@@ -105,7 +99,7 @@ describe('search service', () => {
       const fetcher = vi.fn(async () => ({ code: 200, data: {
         content: items, totalElements: 23, totalPages: 2, number: 1, size: 20, first: false, last: true
       } }))
-      const page = await fetchSearchResult<SearchContentItem>(
+      const page = await fetchSearchResult<ContentSummary>(
         { keyword: ' mixed ', type: 'ALL', page: 2 }, { fetcher: fetcher as unknown as SearchFetcher }
       )
       expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
@@ -125,9 +119,9 @@ describe('search service', () => {
     })
   })
 
-  describe('mapSearchContentToFeedItem', () => {
+  describe('mapContentSummaryToFeedItem', () => {
     it('preserves the author directory projection for content cards', () => {
-      const dto = mapSearchContentToFeedItem(content(99))
+      const dto = mapContentSummaryToFeedItem(content(99))
       expect(dto.id).toBe('99')
       expect(dto.title).toContain('示例')
       expect(dto.authorNickname).toBe('作者 99')
@@ -139,7 +133,7 @@ describe('search service', () => {
     })
 
     it('drops unsafe image protocols at the API-to-card boundary', () => {
-      const dto = mapSearchContentToFeedItem({
+      const dto = mapContentSummaryToFeedItem({
         ...content('9007199254740993'),
         coverUrl: 'javascript:alert(1)',
         authorAvatar: 'data:text/html,alert(1)'

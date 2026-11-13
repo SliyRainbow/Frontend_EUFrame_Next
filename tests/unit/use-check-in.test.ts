@@ -1,7 +1,8 @@
+import type { Fetcher } from '../../app/services/http'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useCheckIn } from '../../app/composables/user/useCheckIn'
-import type { GrowthFetcher, SignInCalendarVO, SignInResultVO } from '../../app/features/user/api/growth'
+import type { SignInCalendarVO, SignInResultVO } from '../../app/features/user/api/growth'
 
 function calendar(overrides: Partial<SignInCalendarVO> = {}): SignInCalendarVO {
   const today = new Date()
@@ -45,8 +46,8 @@ function setSession(token: string | null, userId = '1') {
     : null
 }
 
-function fetcherFor(payload: unknown): GrowthFetcher {
-  const fetcher: GrowthFetcher = vi.fn(async () => payload as never) as unknown as GrowthFetcher
+function fetcherFor(payload: unknown): Fetcher {
+  const fetcher: Fetcher = vi.fn(async () => payload as never) as unknown as Fetcher
   return fetcher
 }
 
@@ -92,7 +93,7 @@ describe('useCheckIn', () => {
 
   it('resets old calendar when the account changes', async () => {
     let payload = calendar({ continueDays: 3 })
-    const fetcher: GrowthFetcher = vi.fn(async () => ({ code: 200, data: payload }) as never) as unknown as GrowthFetcher
+    const fetcher: Fetcher = vi.fn(async () => ({ code: 200, data: payload }) as never) as unknown as Fetcher
     setSession('tok-a')
     const checkIn = useCheckIn({ fetcher })
     await checkIn.ensureReady()
@@ -111,7 +112,7 @@ describe('useCheckIn', () => {
 
   it('optimistically marks today as signed after signIn', async () => {
     let nextResponse: unknown = { code: 200, data: calendar({ continueDays: 0, signedDays: [] }) }
-    const fetcher: GrowthFetcher = vi.fn(async () => nextResponse as never) as unknown as GrowthFetcher
+    const fetcher: Fetcher = vi.fn(async () => nextResponse as never) as unknown as Fetcher
 
     setSession('tok')
     const { calendar: state, loadCalendar, signIn } = useCheckIn({ fetcher })
@@ -126,7 +127,7 @@ describe('useCheckIn', () => {
   })
 
   it('throws when signIn called without auth', async () => {
-    const fetcher: GrowthFetcher = vi.fn() as unknown as GrowthFetcher
+    const fetcher: Fetcher = vi.fn() as unknown as Fetcher
     const { signIn } = useCheckIn({ fetcher })
     await expect(signIn()).rejects.toThrow('未登录')
     expect(fetcher).not.toHaveBeenCalled()

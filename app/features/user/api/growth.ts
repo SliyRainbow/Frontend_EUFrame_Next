@@ -1,17 +1,7 @@
 /**
- * 成长中心 + 签到服务层：对接 euframe-user 模块的 /api/growth/** 端点。
+ * 成长统计、签到日历和等级规则的 API 与传输模型。
  *
- * 后端契约：
- *   GET  /api/growth/signin/calendar?year=&month=  -> Result<SignInCalendarVO>
- *   POST /api/growth/signin                        -> Result<SignInResultVO>
- *   GET  /api/growth/stats                         -> Result<GrowthStatsVO>
- *   GET  /api/growth/levels                        -> Result<LevelRuleVO[]>（公开）
- *
- * 设计说明：
- * - 仅做"传输 + 解包 + 类型映射"，业务态由 composables 层收口
- *   （签到 → useCheckIn，成长中心 → useGrowth）。
- * - 凭证由调用方传入：service 不读 localStorage / 不维护登录态；
- *   levels 是公开接口，token 可选。
+ * 请求复用共享 HTTP 配置，业务状态由签到和成长组合函数维护。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 
@@ -156,9 +146,3 @@ export async function fetchLevelRules(options: PublicGrowthServiceOptions = {}):
     'api.user.fetchLevelRules'
   )
 }
-
-/**
- * @deprecated 兼容旧调用：use Fetcher from services/http instead.
- * 保留是因为现有 useCheckIn 已经按这个名字导入。
- */
-export type GrowthFetcher = Fetcher

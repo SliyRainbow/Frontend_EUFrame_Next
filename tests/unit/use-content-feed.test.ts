@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
-import { useNuxtApp, useState, resetNuxtImportMocks } from '#imports'
-import { __resetContentFeedStore, useContentFeed, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
+import { useNuxtApp, useState, resetNuxtAppMock } from '#imports'
+import { useContentFeed, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
 import { AUTO_LOAD_MAX_ITEMS, getRuntimeRegistry } from '../../app/composables/content/content-feed-runtime'
 import type { CursorPageDTO, ContentFeedRequest, ContentFeedItem } from '../../app/features/content/model/content-feed'
 import { ApiError } from '../../app/services/http'
@@ -46,8 +46,7 @@ async function settle() {
 }
 
 beforeEach(() => {
-  resetNuxtImportMocks()
-  __resetContentFeedStore()
+  resetNuxtAppMock()
   delete (globalThis as { $fetch?: unknown }).$fetch
 })
 

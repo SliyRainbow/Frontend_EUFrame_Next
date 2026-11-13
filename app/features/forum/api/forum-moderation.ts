@@ -1,26 +1,7 @@
 /**
- * 版主治理服务（前台）。
+ * 版主工作台 API，覆盖待审内容和所辖板块治理。
  *
- * 后端契约（euframe-forum ForumModerationController，对任意登录用户开放，
- * 具体权限由后端按「目标帖子所属版块的版主」判定，无权返回 403）：
- *   GET  /api/forum/moderation/scope                        我管哪些版块（游客得空）
- *   GET  /api/forum/moderation/queue?cursor&size            我管的版块里的待审帖
- *   GET  /api/forum/moderation/boards/{slug}/moderators     版块版主名单（公开）
- *   POST /api/forum/moderation/boards/{slug}/apply          申请当版主 { reason? }
- *   POST /api/forum/moderation/topics/{id}/review           审核 { approve, reason? }
- *   POST /api/forum/moderation/topics/{id}/pin              版内置顶 { value }
- *   POST /api/forum/moderation/topics/{id}/feature          精华 { value }
- *   POST /api/forum/moderation/topics/{id}/lock             锁定 { value }
- *   POST /api/forum/moderation/topics/{id}/hide             隐藏 { reason? }
- *   POST /api/forum/moderation/topics/{id}/restore          恢复
- *   POST /api/forum/moderation/topics/{id}/delete           删除 { reason? }
- *   POST /api/forum/moderation/topics/{id}/move             移动版块 { board }
- *   POST /api/forum/moderation/topics/{id}/accept/{replyId} 代楼主采纳
- *   POST /api/forum/moderation/replies/{id}/highlight       精彩回复 { value }
- *   POST /api/forum/moderation/replies/{id}/delete          删除回复 { reason? }
- *
- * 注意端点不在 /api/admin/** 下——那一段被后端限成 EDITOR，版主进不来。
- * 全站置顶、版块增改、版主任免不在此处：那些只有管理员能做，走 /api/admin/**。
+ * 后端按目标板块核验版主权限；全站管理和版主任免使用独立的管理端 API。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

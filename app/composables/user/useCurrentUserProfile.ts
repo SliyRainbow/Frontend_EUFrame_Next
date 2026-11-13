@@ -1,22 +1,7 @@
 /**
- * 当前用户完整资料：Nuxt 请求内共享，身份变化时失效。
+ * 在当前 Nuxt 应用内共享本人完整资料，并接受 SSR 预填。
  *
- * 与 useAuthSession 的分工：
- * - useAuthSession 持有轻量 user（id/nickname/email/avatar），全局多处使用。
- * - useCurrentUserProfile 是按需加载的"完整 VO"——含 bio / banner / 等级 / 余额 /
- *   各项统计；用户中心、用户主页等大页面才需要。
- *
- * SSR 直渲：
- * - 状态用 Nuxt useState（per-request 隔离），SSR 阶段写入会序列化进 payload。
- * - [plugins/auth-session.ts](../plugins/auth-session.ts) 在 SSR 期拉到 user 后
- *   会顺便拉 profile，让首屏 HTML 直接有完整数据，不闪。
- *
- * SWR（stale-while-revalidate）缓存：
- * - 把上次成功拉到的 profile 写到 sessionStorage（session 级，关闭浏览器即清）。
- * - 只持久化下方字段白名单；每次使用前核对当前用户 ID。
- * - 客户端 nav 时优先用缓存渲染，同时后台 refresh，避免"刷新一下我的余额变 0 又变回来"。
- *
- * 鉴权方式：HttpOnly cookie。`load()` 不再要 token——service 层自动走 cookie。
+ * 身份变化时使缓存和旧请求失效；sessionStorage 只保存经过白名单筛选的展示字段。
  */
 import { useRuntimeConfig, useState } from '#imports'
 import { toErrorMessage } from '../../utils/error-message'
@@ -27,12 +12,7 @@ import type { ThemeSettings } from '../../features/theme/model/theme-settings'
 import { useAuthSession } from '../auth/useAuthSession'
 
 /**
- * sessionStorage key。session 级而不是 local 级是有意：localStorage 跨标签共享、永久存在，
- * 用户中心资料涉及钱包余额/积分/邮箱等敏感字段，不该长期落盘。
- *
- * 安全收紧（P1-F3）：即便 session 级，敏感字段也不进缓存——XSS 时 sessionStorage 同样可读。
- * 缓存只存"展示性"字段（昵称、头像、bio、等级、属地等），余额/积分/邮箱/手机号/QQ
- * 走每次请求 revalidate 路径，从内存里临时持有即可。
+ * 本人资料的会话缓存键；缓存按账号匹配，敏感字段不进入浏览器持久存储。
  */
 const PROFILE_CACHE_KEY = 'euframe_profile_cache'
 

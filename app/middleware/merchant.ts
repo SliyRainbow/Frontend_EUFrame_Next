@@ -1,15 +1,7 @@
 /**
- * 商户平台的路由守卫。
+ * 商户平台路由守卫，按登录身份与店铺所有权决定访问。
  *
- * 与 admin 守卫同构，但判据不同：admin 看全局角色，这里看「是不是某家店的店主」——
- * 角色是单值的，说明不了商户归属（见后端 BUSINESS_MODULE_FIT 第 7 节）。
- *
- * 三种去向：
- *   未登录        → 登录页（带 redirect，登录后自动回来）
- *   登录但不是商户 → 入驻页（告诉他怎么成为商户，而不是甩一个 403）
- *   是商户        → 放行（含被停用的店：进得去、看得到状态，但经营操作后端会拒绝）
- *
- * 判断在 SSR 阶段就做完（工作台带着会话取，见 useMerchantWorkspace），结果随载荷交给浏览器。
+ * 未登录时进入认证流程，未入驻时进入申请页；暂停经营的店主仍可查看工作台，写权限由业务接口控制。
  */
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'

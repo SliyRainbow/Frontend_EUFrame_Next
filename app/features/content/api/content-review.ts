@@ -1,17 +1,7 @@
 /**
- * 后台内容审核与管理。编辑与管理员可用。
+ * 作品及修订稿的审核、下架和管理 API。
  *
- * 后端契约（euframe-admin AdminContentController）：
- *   GET  /api/admin/content/list?status&keyword&page&size  内容列表（带修订稿状态）
- *   GET  /api/admin/content/pending?page&size               待审队列：新投稿与修订稿排在一起，先提交的在前
- *   GET  /api/admin/content/{id}/review-detail              审核台上的一篇稿件
- *   GET  /api/admin/content/{id}/chapters/{chapterId}       按章加载小说正文（作品当前的这一版）
- *   POST /api/admin/content/{id}/review     { action, reasonCode, reason, note, version }  审核送审的作品或修订稿
- *   POST /api/admin/content/{id}/take-down  { reasonCode, reason, note, version }          下架退回
- *   POST /api/admin/content/{id}/delete     { reasonCode, reason, note, version }          删除
- *   POST /api/admin/content/{id}/revision   审核员修订线上内容，返回新版本
- *
- * 每个动作都带着审核员看到的版本：作者在审核期间又保存过、或别的审核员先处理了，后端报冲突。
+ * 写操作携带审核时的版本，冲突由调用方刷新后重新确认。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

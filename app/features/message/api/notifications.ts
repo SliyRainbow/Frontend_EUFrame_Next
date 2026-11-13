@@ -1,34 +1,7 @@
 /**
- * 站内通知服务层：对接 euframe-message 的 /api/messages/notifications 端点。
+ * 站内通知的查询和已读操作 API。
  *
- * 后端契约（NotificationController）：
- *   GET  /api/messages/notifications?cursor&size   -> Result<{ list, nextCursor, hasMore, unreadCount }>
- *   GET  /api/messages/notifications/unread-count  -> Result<{ total }>
- *   POST /api/messages/notifications/{id}/read     -> Result<{ updated }>
- *   POST /api/messages/notifications/read-all      -> Result<{ updated }>
- *
- * 通知 type：论坛系列 FORUM_REPLY / FORUM_REPLY_CHILD / FORUM_ACCEPT /
- * FORUM_TOPIC_APPROVED / FORUM_TOPIC_REJECTED / FORUM_REPLY_LIKE /
- * FORUM_MENTION / FORUM_TOPIC_SCORED / FORUM_TOPIC_FEATURED / FORUM_TOPIC_MOVED /
- * FORUM_REPLY_HIGHLIGHTED（targetType=TOPIC），作品评论的 ARTICLE_COMMENT_MENTION
- * （targetType=ARTICLE，payload.articleType 决定跳哪个详情路由），以及作品审核结论 CONTENT_*
- * （targetType=ARTICLE，系统发出、没有 actor；payload 为 title、articleType，驳回、下架、删除时带 reason）。
- *
- * 订单与售后（targetType=ORDER，targetId 为订单 id，系统发出、没有 actor；payload 总有 orderNo）：
- *   给店主（以 MERCHANT_ 开头，点开进商户后台）——
- *     MERCHANT_ORDER_PAID 买家付了款该发货、MERCHANT_ORDER_COMPLETED 订单完成，
- *     MERCHANT_AFTER_SALE_REQUESTED 买家申请售后该答复、MERCHANT_AFTER_SALE_RETURN_SHIPPED 买家寄回了退货（carrier、trackingNo）；
- *   给买家——
- *     ORDER_SHIPPED 发货了（carrier、trackingNo）、ORDER_TIMEOUT_CANCELLED 超时未付款取消、ORDER_AUTO_CONFIRMED 系统代为确认收货、
- *     ORDER_PAYMENT_UNAPPLIED 收到一笔付款但订单已不能再付、钱没入账会原路退回（amount、tradeNo）、
- *     ORDER_PAYMENT_RETURNED 那笔没入账的钱已退回（amount），
- *     AFTER_SALE_APPROVED 退货退款获同意请寄回、AFTER_SALE_REJECTED 店主拒绝（note，可申请平台介入）、
- *     AFTER_SALE_CLOSED 售后关闭（可能带 note）、ORDER_REFUNDED 售后退款已原路退回（amount 或 points）。
- *   售后类事件另带 afterSaleId（十进制字符串）。点开去哪见 notification-destination。
- *
- * 提现办结（targetType=WITHDRAWAL，targetId 为提现 id，只发给店主，系统发出；payload 有 withdrawalNo、amount）：
- *   MERCHANT_WITHDRAWAL_PAID 平台已打款（paymentReference）、MERCHANT_WITHDRAWAL_REJECTED 被驳回、钱回到可提现（reason）。
- * payload 是产生方写入的展示快照。
+ * 通知载荷保存产生时的展示快照，目标导航由通知目标映射负责；此模块统一处理传输与数据映射。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

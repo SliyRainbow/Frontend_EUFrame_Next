@@ -1,20 +1,8 @@
 /**
- * 系统设置「schema 驱动」定义。
+ * 系统设置表单的分组、字段及校验配置。
  *
- * 设计目的：把"有哪些设置项"沉淀成纯数据，admin/system 页面据此自动渲染分组表单，
- * 新增 / 调整设置项只改这份 schema + 补一条 i18n 文案，无需改页面逻辑。
- *
- * 与后端的契约：
- *   - 每个 section.key 即一条 sys_config 的 configKey（如 site_basic）。
- *   - 页面用现有 GET /api/admin/system/configs 一次拉全部，按 key 装配；保存仍按 key 走
- *     POST /api/admin/system/config（整组 JSON）。
- *   - 标了 sensitive 的字段（邮件密码 / 存储密钥）不会经公开接口下发，仅管理端可写。
- *
- * i18n 约定（见 i18n/locales/*\/admin.ts 的 admin.system）：
- *   - 分组标题 / 说明： admin.system.sections.<sectionKey>.{title,desc}
- *   - 字段标签：       admin.system.fields.<sectionKey>.<fieldKey>
- *   - 字段帮助（可选）： admin.system.help.<sectionKey>.<fieldKey>
- *   - 下拉项标签：     字段内 options[].labelKey 显式给出
+ * 分组 key 对应后端配置键，保存提交完整分组。文案由 admin.system 命名空间提供，
+ * sensitive 标记控制编辑展示，实际读写权限由后端校验。
  */
 
 import { DEFAULT_LINK_HOSTS } from '../features/content/model/game'

@@ -1,18 +1,8 @@
 <script setup lang="ts">
 /**
- * 公共"用户名片头部"骨架。
+ * 响应式个人资料头部，展示横幅、头像、昵称及装扮。
  *
- * 响应式布局自适应：
- * - 移动端：Banner 拥有充足高度（aspect-[16/7] / min-h-[9.5rem]），头像自然下移下沉，信息居中清晰对齐；
- * - 桌面端：宽幅 Banner（aspect-[16/4]），头像与资料横向左右两翼排布；
- *
- * 不持任何业务状态。差异点全部由父组件通过 slot/emit 注入：
- *   - banner-actions：banner 右上角操作组（关注/私信、换背景等）
- *   - avatar-overlay：头像 hover 蒙层（换头像 hover 效果等）
- *   - aside-actions ：名片操作按钮（"关注/私信"、"用户中心"等）
- *   - @avatar-click ：头像被点击
- *
- * 资料里带着装扮时，头像外圈画头像框、昵称旁挂头衔（主题不在这里，它对整站生效）。
+ * 业务操作由插槽和事件注入，组件负责共用布局。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'

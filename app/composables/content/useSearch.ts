@@ -1,10 +1,7 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
 import { ApiError } from '../../services/http'
-import {
-  fetchSearchResult, fetchSuggestions,
-  type SearchFetcher, type SearchPage, type SearchContentItem, type SearchResultRequest,
-  type SearchResultType, type SearchTopicItem, type SearchUser
-} from '../../features/search/api/search'
+import { fetchSearchResult, fetchSuggestions, type SearchFetcher, type SearchPage, type SearchResultRequest, type SearchResultType, type SearchTopicItem, type SearchUser } from '../../features/search/api/search'
+import type { ContentSummary } from '../../features/content/model/content-summary'
 
 export interface UseSearchSuggestionsOptions {
   apiBase?: string
@@ -74,7 +71,7 @@ export interface UseSearchResultsOptions {
 
 /** One active view owns mixed articles and category results, including loading/error state. */
 export function useSearchResults(options: UseSearchResultsOptions = {}) {
-  const contentPage = ref<SearchPage<SearchContentItem> | null>(null)
+  const contentPage = ref<SearchPage<ContentSummary> | null>(null)
   const topicPage = ref<SearchPage<SearchTopicItem> | null>(null)
   const userPage = ref<SearchPage<SearchUser> | null>(null)
   const pending = ref(false)
@@ -129,7 +126,7 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
       return load(signal => resultImpl<SearchTopicItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
         result => { topicPage.value = result })
     }
-    return load(signal => resultImpl<SearchContentItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
+    return load(signal => resultImpl<ContentSummary>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
       result => { contentPage.value = result })
   }
 

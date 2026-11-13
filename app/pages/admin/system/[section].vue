@@ -1,16 +1,8 @@
 <script setup lang="ts">
 /**
- * 系统设置 · 单个分组（路由驱动）。
+ * 按路由分组渲染系统设置表单。
  *
- * 设计取舍：
- *   - 分组由路由决定：/admin/system/<sectionKey> 对应一个分组，当前分组取自 route.params.section。
- *     侧栏「系统配置」的二级菜单即这些分组的入口（见 config/admin-navigation.ts），
- *     因此页面内不再自带一条 Tab 导航。
- *   - schema 驱动：分组与字段定义在 config/system-settings-schema.ts，本页据此自动渲染表单；
- *     新增设置项只改 schema + 补一条 i18n，无需改本页。
- *   - 一次 loadAll() 拉全部配置；每个分组维护独立草稿（draft），保存按 key 提交整组 JSON。
- *     草稿初值 = 已存值 ∪ schema 默认值，保证未配置项也有合理初值且可见。
- *   - 非法 section 参数（人为改 URL）回退到首个分组，避免空白页。
+ * 字段来自共享 schema，各组独立维护草稿并提交完整配置；无效分组返回默认入口。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import type { SearchContentItem } from '../../app/features/search/api/search'
+import type { ContentSummary } from '../../app/features/content/model/content-summary'
 
 test.use({ locale: 'zh-CN' })
 
-const types: SearchContentItem['type'][] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME']
-const items: SearchContentItem[] = Array.from({ length: 25 }, (_, index) => {
+const types: ContentSummary['type'][] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME']
+const items: ContentSummary[] = Array.from({ length: 25 }, (_, index) => {
   const type = types[index % types.length]!
   return {
     id: String(980000 + index), authorId: '980100', authorNickname: '搜索作者', authorAvatar: '/search-author.svg',

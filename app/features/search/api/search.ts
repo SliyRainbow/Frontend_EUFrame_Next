@@ -1,46 +1,15 @@
 /**
- * 搜索服务层：对接 euframe-search 模块的 /api/search/** 端点。
+ * 作品、论坛和用户搜索 API。
  *
- * 后端契约：
- *   GET /api/search/suggest?keyword=                          -> Result<List<String>>
- *   GET /api/search/result?keyword=&type=&page=1&size=20      -> Result<Page<ContentSearchView.Item | Topic | User>>
- *   type=ALL returns one ordered page across the five article types.
- *
- * 设计说明：
- * - 仅做"传输 + 解包 + 类型映射"，不做 UI 业务（业务在 composable / 页面里）。
- * - 请求复用共享 HTTP 助手，携带凭据并支持取消。
- * - 搜索视图保留分类卡片需要的封面尺寸、统计与媒体预览，统一交给现有卡片 mapper。
+ * 复用共享 HTTP 传输并规范化标识符与图片地址；作品摘要和卡片转换使用内容模块的共同模型。
  */
-import type { ContentFeedItem, ContentFeedPreview } from '../../content/model/content-feed'
+import type { ContentSummary } from '../../content/model/content-summary'
 import { safeImageUrl } from '../../../utils/safe-url'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type FetchOptions } from '../../../services/http'
 
 export type SearchResultType = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME' | 'USER' | 'TOPIC'
 
-/** 与后端 ContentSearchView.Item 字段对齐。 */
-export interface SearchContentItem {
-  id: string
-  authorId: string
-  authorNickname: string | null
-  authorAvatar: string | null
-  title: string
-  summary: string | null
-  coverUrl: string | null
-  type: 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
-  rating: 'GENERAL' | 'TEEN' | 'MATURE' | 'ADULT'
-  tags: string[]
-  viewCount: number
-  likeCount: number
-  createdAt: string
-  updatedAt: string
-  coverWidth?: number | null
-  coverHeight?: number | null
-  preview?: ContentFeedPreview | null
-  commentCount?: number
-  favoriteCount?: number
-  publishedAt?: string | null
-}
 
 /**
  * 用户搜索公开投影，只包含卡片展示字段。
@@ -54,7 +23,7 @@ export interface SearchUser {
   level: number | null
 }
 
-type SearchContentApiItem = Omit<SearchContentItem, 'id' | 'authorId' | 'authorAvatar' | 'coverUrl'> & {
+type SearchContentApiItem = Omit<ContentSummary, 'id' | 'authorId' | 'authorAvatar' | 'coverUrl'> & {
   id: ApiId
   authorId: ApiId
   authorAvatar: string | null
@@ -97,7 +66,7 @@ function mapSearchTopicItem(item: SearchTopicApiItem): SearchTopicItem {
   }
 }
 
-function mapSearchContentItem(item: SearchContentApiItem): SearchContentItem {
+function mapContentSummary(item: SearchContentApiItem): ContentSummary {
   return {
     ...item,
     id: normalizeId(item.id, 'content id'),
@@ -112,11 +81,11 @@ function mapSearchUser(item: SearchUserApiItem): SearchUser {
 }
 
 type SearchApiItem = SearchContentApiItem | SearchTopicApiItem | SearchUserApiItem
-type SearchItem = SearchContentItem | SearchTopicItem | SearchUser
+type SearchItem = ContentSummary | SearchTopicItem | SearchUser
 
 function mapSearchResultItem(item: SearchApiItem): SearchItem {
   if ('boardSlug' in item) return mapSearchTopicItem(item)
-  if ('type' in item) return mapSearchContentItem(item)
+  if ('type' in item) return mapContentSummary(item)
   return mapSearchUser(item)
 }
 
@@ -202,32 +171,5 @@ export async function fetchSearchResult<T extends SearchItem = SearchItem>(
     size: data.size ?? size,
     first: data.first ?? page === 1,
     last: data.last ?? true
-  }
-}
-
-/**
- * 把正式搜索视图适配成现有卡片模型。
- *
- * 作者、封面和媒体预览由后端批量补齐，组件无需逐卡发起额外请求。
- */
-export function mapSearchContentToFeedItem(content: SearchContentItem): ContentFeedItem {
-  return {
-    id: normalizeId(content.id, 'content id'),
-    authorId: normalizeId(content.authorId, 'author id'),
-    title: content.title,
-    coverUrl: safeImageUrl(content.coverUrl),
-    coverWidth: content.coverWidth ?? null,
-    coverHeight: content.coverHeight ?? null,
-    summary: content.summary,
-    type: content.type,
-    viewCount: content.viewCount,
-    likeCount: content.likeCount,
-    commentCount: content.commentCount ?? 0,
-    favoriteCount: content.favoriteCount ?? 0,
-    createdAt: content.publishedAt ?? content.createdAt,
-    authorNickname: content.authorNickname ?? null,
-    authorAvatar: safeImageUrl(content.authorAvatar),
-    tags: content.tags,
-    preview: content.preview ?? null
   }
 }

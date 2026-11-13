@@ -1,18 +1,8 @@
 <script setup lang="ts">
 /**
- * 评论面板：支持发评论、回复、点赞、加载更多。
+ * 评论及回复的展示、输入和分页面板。
  *
- * 子评论（回复）在前端是嵌套树结构（comment.children）——后端 ArticleInteractionUseCase.getComments
- * 已经按"根评论分页 + 批量挂子评论"的方式返回，前端直接渲染就行。
- *
- * 交互：
- * - 主输入框：发根评论
- * - 评论项底部"回复"按钮：展开内联回复输入框，发送时带 parentId + replyToUserId
- * - 评论项点赞：toggle，乐观更新数字与高亮
- * - 底部"加载更多"按钮：触发父组件 loadMore，父组件拉下一页追加到 comments
- *
- * 数据从父组件 (video/[id].vue) 传入，所有副作用通过 emit 抛出——保持组件 dumb，
- * 业务编排（API 调用 + 错误处理）在页面层。
+ * 列表与加载状态由父级提供，提交、点赞和回复通过事件交由页面协调。
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'

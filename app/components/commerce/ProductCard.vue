@@ -1,17 +1,8 @@
 <script setup lang="ts">
 /**
- * 店面商品卡。
+ * 店面商品卡，展示方形封面、当前报价、规格及卖家信息。
  *
- * <p>封面是<strong>正方形</strong>而不是内容卡的 16:9：货架上摆的是实物，
- * 立牌、徽章、抱枕这类东西在 16:9 里会被左右裁掉大半。淘宝/京东的商品图统一 1:1
- * 也是这个原因。这也是它与站内内容卡唯一有意为之的形态差异。</p>
- *
- * <p>信息层级按"买东西"排：价格是买家第一眼要找的，所以压在标题下方、用主色强调，
- * 旁边跟划线原价；规格数与卖家名并排收在底部 meta 行。悬浮不做位移与阴影——
- * 与站内其它卡片统一（见 `tests/unit/content-card-contract.test.ts` 的理由）。</p>
- *
- * <p>封面占位不复用 `ContentCoverPlaceholder`：那个组件的 kind 是 game/gallery/literature
- * 这类作品媒介，给它加一个 'product' 会让内容域的组件开始认识商城的概念。</p>
+ * 复用共享主题和卡片交互规则，商品占位与作品媒介占位分别定义。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'

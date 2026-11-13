@@ -11,6 +11,8 @@ import { fetchVideoEpisodeWatching } from '../../features/content/api/video-epis
 import type { VideoEpisodeWatching } from '../../features/content/model/video-episode-stats'
 
 export interface UseVideoSocketOptions extends VideoSocketOptions {
+  /** REST 在看人数查询的 API 基地址，与实时连接的 wsBase 分别配置。 */
+  apiBase?: string
   /** 弹幕推送回调；推流过来的弹幕会立即调用，UI 层用它驱动 artplayer plugin emit */
   onDanmaku?: (msg: VideoSocketDanmaku) => void
   /** 在看人数推送回调；可与内置 watching ref 同时使用 */
@@ -26,8 +28,8 @@ export interface UseVideoSocketOptions extends VideoSocketOptions {
 /**
  * 视频实时通道组合式：包装订阅生命周期、状态 ref 与发送 API。
  */
-export function useVideoSocket(articleId: Ref<string> | string, options: UseVideoSocketOptions = {}) {
-  const idRef: Ref<string> = typeof articleId === 'string' ? ref(articleId) : articleId
+export function useVideoSocket(episodeId: Ref<string> | string, options: UseVideoSocketOptions = {}) {
+  const idRef: Ref<string> = typeof episodeId === 'string' ? ref(episodeId) : episodeId
 
   const client = shallowRef<VideoSocketClient | null>(options.clientOverride ?? null)
   const connected = ref(false)
@@ -48,7 +50,6 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     if (!client.value) {
       client.value = createVideoSocketClient({
         wsBase: options.wsBase,
-        apiBase: options.apiBase,
         authToken: options.authToken,
         getAuthToken: options.getAuthToken,
         prepareAuthToken: options.prepareAuthToken,
@@ -175,7 +176,7 @@ export function useVideoSocket(articleId: Ref<string> | string, options: UseVide
     c.sendDanmaku(currentId, payload)
   }
 
-  // articleId 切换时自动重订阅
+  // 分集切换时重新订阅对应房间。
   watch(idRef, (next, prev) => {
     if (next === prev) return
     if (!client.value || !connected.value) return

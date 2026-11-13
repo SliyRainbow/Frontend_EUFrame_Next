@@ -1,16 +1,7 @@
 /**
- * 真实后端鉴权服务：对接 euframe-user 模块的 /api/auth/login 与 /api/auth/register。
+ * 认证 API 的传输与用户摘要映射。
  *
- * 后端契约：
- *   POST /api/auth/login    body: { account, password }                   -> Result<LoginResponse>
- *   POST /api/auth/register body: { username, email, password }           -> Result<LoginResponse>
- *   LoginResponse: { id, username, nickname, avatar }
- *
- * 长期 JWT 只由后端写入 HttpOnly cookie，不进入浏览器可见 JSON。
- * 注册接口返回安全的用户摘要；注册成功后再调用登录，以维持“注册即登录”的 UX。
- *
- * 数据传输与错误处理统一走 [services/http](../http.ts)：fetcher 注入、buildOptions、unwrap。
- * 这样 401 / 5xx 等失败会经过全局错误钩子（plugins/http-errors.client.ts）。
+ * 长期会话凭据由后端写入 HttpOnly Cookie；注册、登录及状态同步由会话组合函数协调。
  */
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
 import { isUnauthenticated } from '../api-business-code'

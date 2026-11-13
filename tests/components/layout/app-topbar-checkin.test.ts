@@ -85,7 +85,7 @@ describe('AppTopbar', () => {
   })
 
   it('admin mode hides check-in and upload, and uses the settings search placeholder', () => {
-    const wrapper = mount(AppTopbar, { props: { admin: true }, global })
+    const wrapper = mount(AppTopbar, { props: { mode: 'admin' }, global })
 
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)

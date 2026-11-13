@@ -1,17 +1,8 @@
 <script setup lang="ts">
 /**
- * 管理端·内容分类目录：按内容分区维护「分类维度 + 子分类」。
+ * 管理五类作品下的分类维度和词项。
  *
- * 布局与论坛管理页对齐：顶部分区标签页（视频/音乐/文学/图集/游戏）切换，
- * 选中的分区下列出它的分类维度，每个维度直接内联展示自己的子分类表格。
- *
- * 分区（VIDEO/MUSIC/LITERATURE/GALLERY/GAME）是固定的领域模型，这里不新增分区；
- * 维度（题材/形式/长度…）与其下的子分类是运营元数据，全部在这里增改。
- *
- * 没有物理删除——后端只提供创建与更新，"下架"通过把 active 置为 false 完成，
- * 已有文章的分类关联因此得以保留（对应 catalogHint 的承诺）。
- *
- * 目录一次性拉全（含停用项，activeOnly=false），按分区在前端过滤。
+ * 目录包含停用项并按分区展示，停用操作保留已有作品关联。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'

@@ -16,17 +16,9 @@ export interface UseCartOptions {
 }
 
 /**
- * 购物车页的页面状态。
+ * 购物车加载、条目操作及本地选择状态。
  *
- * <p>选中哪些条目是<strong>前端本地状态</strong>：勾选不进购物车接口，
- * 只在「去结算」时把选中的 itemId 集合带去结算页。这样刷新页面回到未选，
- * 与淘宝一致；也避免每次点勾选框都打一次网络请求。</p>
- *
- * <p>失效条目（available=false）不可勾选、不计入合计——它们买不了，
- * 选了也只会被后端拒绝，不如从源头不让选。</p>
- *
- * <p>失败不在这里提示——`unwrap` 已经把 ApiError 交给全局错误钩子弹 toast；
- * 这里只负责复位忙碌标记。</p>
+ * 不可用条目不参与选择和合计，结算时传递所选有效条目的标识。
  */
 export function useCart(options: UseCartOptions = {}) {
   const config = useRuntimeConfig()

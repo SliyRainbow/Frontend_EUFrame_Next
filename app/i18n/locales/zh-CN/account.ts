@@ -350,19 +350,14 @@ export default {
     stats: {
       followers: '粉丝',
       following: '关注',
-      likes: '获赞',
-      // resources 在 user/[id] stats 条里展示"作品总数"——聚合 video+music+gallery+game+article
-      resources: '作品'
+      likes: '获赞'
     },
     tabs: {
       works: '作品',
       posts: '动态',
       favorites: '收藏',
       comments: '评论',
-      followers: '粉丝',
-      // 兼容旧键 resources（其它地方还用着）
-      resources: '作品',
-      placeholder: '内容区即将上线'
+      followers: '粉丝'
     },
     // 收藏 tab 的分组，仅自己可见
     favoriteKinds: {

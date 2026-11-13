@@ -1,14 +1,7 @@
 /**
- * 消息中心 REST 服务层：对接 euframe-message 模块的 /api/messages/** 端点。
+ * 私信会话、历史消息及已读操作的 REST API。
  *
- * 后端契约（参考 euframe-message MessageController）：
- *   GET  /api/messages/conversations              -> Result<ConversationDTO[]>
- *   GET  /api/messages/unread-total               -> Result<{ total: number }>
- *   GET  /api/messages/history?withUserId=&page=&size=  -> Result<{ list, page, size, total, hasMore }>
- *   POST /api/messages/conversations/{otherUserId}/read -> Result<{ updated: number }>
- *
- * 数据传输与错误处理统一走 [services/http](../http.ts)：fetcher 注入、buildOptions、unwrap，
- * 失败响应会经过全局错误钩子（plugins/http-errors.client.ts）。
+ * 历史查询按排他游标加载，复用共享传输和文本映射。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

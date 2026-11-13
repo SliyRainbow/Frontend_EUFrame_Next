@@ -1,15 +1,7 @@
 /**
- * 用户资料服务：对接 euframe-user 的 /api/users/** 端点。
+ * 本人及公开用户资料的 API 与映射。
  *
- * 后端契约：
- *   GET  /api/users/me           -> Result<UserProfileVO>（含敏感字段）
- *   GET  /api/users/{id}         -> Result<UserProfileVO>（已脱敏，公开）
- *   POST /api/users/me/update    -> Result<UserProfileVO>
- *
- * 设计说明：
- * - me 与 {id} 共用同一份 VO 类型；公开返回时敏感字段为 undefined。
- * - 改密码与改资料共用同一个 update 端点：只提交需要变更的字段，后端忽略 undefined。
- *   ProfileForm / PasswordForm 各自提交各自的字段子集。
+ * 公开响应仅包含获准披露的字段，资料和密码更新提交显式修改项；邮箱变更使用独立验证流程。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safe-url'

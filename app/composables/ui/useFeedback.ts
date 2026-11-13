@@ -1,13 +1,5 @@
 /**
- * 全局反馈出口：把 toast 调用收敛在一个 composable 里，
- * 业务方只调 success / error / warning / info 四种语义化方法。
- *
- * 用法：
- *   const feedback = useFeedback()
- *   feedback.success('已收藏')
- *   feedback.success({ title: '已签到', description: `+${exp} 经验` })
- *   feedback.error(err)               // 自动取 err.message
- *   feedback.error({ description: '操作失败', title: '收藏失败' })
+ * 应用反馈入口，将成功、错误、警告和信息映射到统一 Toast 样式及本地化文案。
  */
 import { useNuxtApp } from '#imports'
 import { useToast } from './useToast'
@@ -72,10 +64,9 @@ function normalize(variant: Variant, input: ToastInput, fallbackTitle: string): 
 
 export function useFeedback(): FeedbackApi {
   const toast = useToast()
-  // 兼容两种调用上下文：
-  // - 在 setup() 里调用：走 #imports 的 useI18n （或测试里的 stub）
-  // - 在 plugin / runtime 钩子里调用（无 setup）：useI18n 会抛"Must be called at the top of a setup function"。
-  //   退路是 useNuxtApp().$i18n —— Nuxt i18n 模块在 SSR/CSR 都把全局 composer 注入到这个 key。
+  /**
+   * 从 Nuxt 实例读取全局翻译器，支持组件和插件等调用上下文。
+   */
   const nuxtApp = useNuxtApp() as { $i18n?: I18nLike }
   const i18n: I18nLike = nuxtApp.$i18n ?? { t: (key: string) => key }
 

@@ -4,17 +4,17 @@ import MixedContentCard from '../cards/MixedContentCard.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
 import { useWaterfallGrid } from '../../../composables/ui/useWaterfallGrid'
 import { CONTENT_CARD_COLUMNS, CONTENT_CARD_GRID_CLASSES } from '../../../features/content/presentation/content-card-layout'
-import { mapSearchContentToFeedItem, type SearchContentItem } from '../../../features/search/api/search'
+import { mapContentSummaryToFeedItem, type ContentSummary } from '../../../features/content/model/content-summary'
 
 const props = defineProps<{
-  items: SearchContentItem[]
-  type: SearchContentItem['type'] | 'ALL'
+  items: ContentSummary[]
+  type: ContentSummary['type'] | 'ALL'
 }>()
 const grid = ref<HTMLElement | null>(null)
 useWaterfallGrid(grid)
 const content = computed(() => props.items
   .filter(item => props.type === 'ALL' || item.type === props.type)
-  .map(mapSearchContentToFeedItem))
+  .map(mapContentSummaryToFeedItem))
 </script>
 
 <template>

@@ -1,18 +1,5 @@
 /**
- * 管理后台文案。
- *
- * 与公开站文案完全隔离：管理员入口不会出现在普通访客侧栏，所以即便公开端
- * 没用某条 key，删它也不会影响访客 UI。
- *
- * 命名约定：
- *   - admin.brand            侧栏品牌名
- *   - admin.nav.*            侧栏分组 / 项目标题
- *   - admin.dashboard.*      仪表盘
- *   - admin.users.*          用户管理
- *   - admin.content.*        内容审核
- *   - admin.growth.*         成长体系
- *   - admin.system.*         系统配置
- *   - admin.common.*         多页复用（操作按钮等）
+ * 管理后台各业务域的简体中文文案，与 en-US 保持相同键结构。
  */
 export default {
   admin: {

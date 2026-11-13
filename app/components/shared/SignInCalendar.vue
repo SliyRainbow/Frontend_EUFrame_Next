@@ -1,15 +1,8 @@
 <script setup lang="ts">
 /**
- * 签到日历视图组件。
+ * 顶栏和成长中心共用的签到日历展示。
  *
- * 抽离自 [CheckInPopover.vue](../layout/CheckInPopover.vue) 的栅格逻辑，
- * 让顶栏 popover（紧凑版）和成长中心页（放大版 + 周期奖励行）共用同一份渲染。
- *
- * 设计取舍：
- * - 组件不持有数据，calendar 由父组件从 [useCheckIn](../../composables/user/useCheckIn.ts) 注入。
- *   这样 popover 与成长中心页天然共享同一份模块级状态——任何一处签到，另一处立即同步。
- * - size: 'sm' 占用小（顶栏 popover 用），'lg' 占用大（成长中心页用）。
- * - showCycleRewards: 是否在日历下方展示周期奖励 7 格。仅 'lg' 推荐打开。
+ * 父级提供日历数据，组件通过尺寸和奖励展示选项适配使用场景。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'

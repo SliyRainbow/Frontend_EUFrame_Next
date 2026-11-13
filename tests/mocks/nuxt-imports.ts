@@ -134,7 +134,7 @@ export const nuxtAppStatic = {
   data: {} as Record<string, unknown>
 }
 
-const nuxtApp = {
+let nuxtApp = {
   $i18n: useI18n(),
   payload: nuxtAppPayload,
   static: nuxtAppStatic,
@@ -417,6 +417,13 @@ export function resetNuxtImportMocks() {
   for (const key of Reflect.ownKeys(nuxtApp)) {
     if (typeof key === 'symbol') delete (nuxtApp as unknown as Record<PropertyKey, unknown>)[key]
   }
-  // 不清 stateStore：多数全局 composable 测试依赖 ref 引用持续有效；Feed 测试通过
-  // __resetContentFeedStore 清自己的 registry。payload.state 保持 getter 与这些 ref 同步。
+  // 保留已捕获的状态引用；需要全新应用状态的用例使用 resetNuxtAppMock。
+}
+
+/** 创建新的模拟应用身份与状态，隔离按 Nuxt 实例缓存的运行数据。 */
+export function resetNuxtAppMock() {
+  resetNuxtImportMocks()
+  stateStore.clear()
+  nuxtAppPayload.state = {}
+  nuxtApp = { ...nuxtApp, isHydrating: false }
 }

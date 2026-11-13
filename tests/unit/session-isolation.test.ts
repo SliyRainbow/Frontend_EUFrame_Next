@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, reactive, type EffectScope } from 'vue'
 import { useAuthSession, registerLogoutHook } from '../../app/composables/auth/useAuthSession'
 import { useAdminReportBadge } from '../../app/composables/admin/useAdminReportBadge'
-import { clearMediaAssetAccessCache, useMediaAssetAccess } from '../../app/composables/content/useMediaAssetAccess'
+import { useMediaAssetAccess } from '../../app/composables/content/useMediaAssetAccess'
 import { useCurrentUserProfile } from '../../app/composables/user/useCurrentUserProfile'
 import { useNavigationHistory } from '../../app/composables/ui/useNavigationHistory'
 import { useSiteSettings } from '../../app/composables/system/useSiteSettings'
@@ -107,15 +107,17 @@ describe('Nuxt request and authentication session boundaries', () => {
     expect(media.peek('asset')).toContain('/new')
   })
 
-  it('invalidates inflight signed URLs when explicitly clearing the current cache', async () => {
+  it('clears one media view without removing capabilities shared by the application', async () => {
     const media = within(runtime.app, () => useMediaAssetAccess())
     const pending = deferred<MediaAssetAccess>()
     api.media.mockReturnValueOnce(pending.promise)
     const response = media.resolve('asset').catch(reason => reason)
-    clearMediaAssetAccessCache()
-    pending.resolve(access('discarded'))
-    expect(await response).toBeInstanceOf(Error)
-    expect(media.peek('asset')).toBeNull()
+    media.clear()
+    pending.resolve(access('shared'))
+    expect(await response).toContain('/shared')
+    expect(media.url.value).toBeNull()
+    const other = within(runtime.app, () => useMediaAssetAccess())
+    expect(other.peek('asset')).toContain('/shared')
   })
 
   it('bounds retained media capabilities', async () => {

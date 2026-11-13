@@ -1,8 +1,8 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import { resetNuxtAppMock, setMockRoute } from '#imports'
 import { useContentDiscoveryFeed } from '../../app/composables/content/useContentDiscoveryFeed'
-import { __resetContentFeedStore, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
+import { useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
 import { fetchRecommendations } from '../../app/features/recommendation/api/recommendations'
 import { fetchContentFeed } from '../../app/features/content/api/content-feed'
 import type { ContentType } from '../../app/features/content/api/content-taxonomy'
@@ -25,8 +25,7 @@ function page(id: number, type: ContentType = 'VIDEO', nextCursor: string | null
 describe('section discovery feeds', () => {
   let scope: ReturnType<typeof effectScope>
   beforeEach(() => {
-    resetNuxtImportMocks()
-    __resetContentFeedStore()
+    resetNuxtAppMock()
     auth.sessionKey = ref('member-1')
     vi.mocked(fetchRecommendations).mockReset().mockResolvedValue(page(1))
     vi.mocked(fetchContentFeed).mockReset().mockResolvedValue(page(2))

@@ -1,15 +1,7 @@
 /**
- * 开发服务器堆内存探针。
+ * 开发进程内的堆内存观测工具，由 EUFRAME_DEV_MEMLOG 启用。
  *
- * 用途：`nuxt dev` 跑久了会撞上 Node 默认 ~4GB 上限而 OOM。源码侧已排查过没有
- * 应用层泄漏（见 docs 与提交记录），剩下的问题只能靠观测曲线来区分两种情况：
- *   - heapUsed 涨到某个水位后横盘  → Vite 模块图 + HMR 历史的正常累积，重启即可
- *   - heapUsed 持续单调上升不收敛  → 真·无界泄漏，值得继续挖
- *
- * 通过 `--import` 注入到 dev 进程内部（父进程读不到子进程的 V8 堆数据），
- * 由 scripts/run-nuxt-task.mjs 在 EUFRAME_DEV_MEMLOG=1 时挂载。
- *
- * 只读不写：除了定时打印，不碰任何运行时状态。unref 掉计时器，不阻止进程退出。
+ * 定期记录 V8 内存指标，计时器使用 unref，避免阻止进程退出。
  */
 const intervalMs = Math.max(10_000, Number(process.env.EUFRAME_DEV_MEMLOG_INTERVAL_MS) || 60_000)
 const startedAt = Date.now()

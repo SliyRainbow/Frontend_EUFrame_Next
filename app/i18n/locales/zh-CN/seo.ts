@@ -1,14 +1,7 @@
 /**
- * SEO 文案：title 与 description 的 i18n 命名空间。
+ * 页面标题及描述文案。
  *
- * 约定：
- * - title 不带网站名后缀——nuxt.config 的 titleTemplate
- *   '%s - EUFrame NEXT - 下一代小马同人收录与整理平台' 会自动拼。
- *   所有页面（含首页）都遵守这个约定，规则统一才不会再出之前的跨路由泄漏 bug。
- * - description 控制在 70-90 个汉字（约 150-160 字符），第一句必须独立可读，
- *   因为 Google 摘要会在 ~155 字符处截断超出部分。
- * - 私人页（account / messages）依然有 title，但调用方会再加 noindex meta，
- *   告诉搜索引擎不要索引；title 仅用于浏览器标签页。
+ * 标题不包含站点后缀，由全局模板补充；私人页面仍提供浏览器标题，并由页面声明 noindex。
  */
 export default {
   seo: {

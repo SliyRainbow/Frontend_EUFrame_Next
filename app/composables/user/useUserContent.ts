@@ -1,18 +1,7 @@
 /**
- * 用户主页 5 个 tab 的数据访问层：作品 / 帖子 / 收藏 / 评论 / 粉丝。
- * 收藏 tab 在自己主页上还分作品 / 帖子 / 商品三组，各占一槽。
+ * 维护个人主页作品、帖子、收藏、评论及关注关系的独立加载状态。
  *
- * 设计要点：
- * - 每个 tab 独立的 state 槽（items / page / pending / loaded），切 tab 不丢数据，
- *   切回已加载的 tab 不重发请求（**懒加载 + 缓存**）。
- * - 用户切 user/[id] 路径（看了 A 又看 B）时调用方应主动 reset()——不在 composable 里
- *   监听 userId 自动重置，让 composable 保持纯逻辑、不绑路由。
- * - 分页用 1-indexed page（跟后端 SpringPage 配合）。
- *
- * 与 [useContentFeed](../content/useContentFeed.ts) 的分工：
- * - useContentFeed = 频道页的正式 cursor Feed
- * - useUserContent  = 用户主页的作者文章/收藏物理分页
- *   两边走的后端端点不同（cursor vs offset），分开实现避免交叉污染。
+ * 页码和游标按各业务 API 分别处理；切换查看对象或身份时由调用方 reset，使旧请求失效。
  */
 import { ref, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'

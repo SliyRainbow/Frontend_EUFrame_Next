@@ -30,7 +30,7 @@ export interface MessageCenterClientRuntime {
   wsBase?: string
   clientOverride?: MessageSocketClient
   clientFactory?: MessageSocketClientFactory
-  testOverridesEnabled: boolean
+  transportOverridesEnabled: boolean
 }
 
 const runtimes = new WeakMap<object, MessageCenterClientRuntime>()
@@ -54,7 +54,7 @@ function createRuntime(): MessageCenterClientRuntime {
   wsBase: undefined,
   clientOverride: undefined,
   clientFactory: undefined,
-  testOverridesEnabled: false
+  transportOverridesEnabled: false
   }
 }
 

@@ -3,9 +3,25 @@
  * 永远看得清；自己选的辅助色、点缀色、底色倾向各按自己的色相走；对比度调高只会更清楚。
  * 头衔徽章按同一套色调取前景与底色，也一样看得清。
  */
-import { contrastRatio, toneOf } from '../../app/utils/color'
+import { toneOf } from '../../app/utils/color'
 import { themeColors } from '../../app/features/theme/model/theme-palette'
 import type { Contrast, ThemePalette } from '../../app/features/theme/model/theme-settings'
+
+/** 独立计算生成配色的 WCAG 对比度，避免以配色实现自身作为测试预期。 */
+function contrastRatio(foreground: string, background: string): number {
+  function luminance(hex: string): number {
+    const channels = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex)
+    if (!channels) throw new Error(`Invalid generated color: ${hex}`)
+    const [r, g, b] = channels.slice(1).map(channel => {
+      const value = Number.parseInt(channel, 16) / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    }) as [number, number, number]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const first = luminance(foreground)
+  const second = luminance(background)
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
+}
 
 const SEEDS = ['#6750a4', '#e53935', '#fdd835', '#00897b', '#1565c0', '#808080', '#000000', '#ffffff', '#ff00ff']
 const HEX = /^#[0-9a-f]{6}$/

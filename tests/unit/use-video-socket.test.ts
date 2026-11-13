@@ -118,11 +118,11 @@ describe('useVideoSocket', () => {
     await socket.connect()
     expect(clientFactory).toHaveBeenCalledWith(expect.objectContaining({
       wsBase: 'https://ws.example.test',
-      apiBase: '/api-base',
       authToken: 'stale-ticket',
       getAuthToken,
       deviceId: 'device-1'
     }))
+    expect(clientFactory).toHaveBeenCalledWith(expect.not.objectContaining({ apiBase: '/api-base' }))
 
     receiptHandler?.()
     await Promise.resolve()

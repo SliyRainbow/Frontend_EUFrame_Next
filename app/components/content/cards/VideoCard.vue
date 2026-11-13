@@ -1,19 +1,8 @@
 <script setup lang="ts">
 /**
- * 视频卡，也是内容卡片家族的**基准**。游戏、文学、图集、音乐的卡片都对齐这里：
+ * 视频作品卡，复用统一的卡片表面、封面占位、标签和作者信息。
  *
- * - 表面：底色取上下文令牌 --ef-content-card-surface（main.css），不写死某个色彩角色——
- *   卡片必须和它所在的背景有色差：放在页面上比页面高一档，放进已抬高的面板里再往上抬。
- *   主题圆角、overflow-hidden；不加边框，不加阴影，边界只靠色差。
- * - 交互：悬停只做两件事——标题变蓝、封面图放大到 1.02 倍。卡片本身不上浮、
- *   不加深阴影、不换边框色，也不在悬停时额外冒出角标；键盘聚焦给 focus-visible 描边。
- * - 无封面：ContentCoverPlaceholder（中性底 + 分区图标）。
- * - 信息区：两行标题（text-sm font-semibold）；底部是一条带上边线的信息行，
- *   依次为头像 size-5、作者、日期，右侧放统计数据。
- *
- * 普通作品卡统一使用 ContentCardTags 展示标签。媒介区按内容类型排列：视频和游戏 16:9、
- * 文学 3:4 横版书卡 + 字数/时长、音乐方形、图集按原图比例。
- * 悬停抬升、阴影与写死的底色由 tests/unit/content-card-contract.test.ts 拦截。
+ * 封面保持视频比例，标签支持展开；悬停和键盘聚焦遵循共享卡片交互规范。
  */
 import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'

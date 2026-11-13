@@ -2,6 +2,8 @@ export type LocaleCode = 'zh-CN' | 'en-US'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+export type AppShellMode = 'public' | 'creator' | 'admin' | 'merchant'
+
 /** 二级菜单项：仅出现在某个一级项之下，没有图标（靠缩进与父项区分）。 */
 export interface NavigationChild {
   key: string

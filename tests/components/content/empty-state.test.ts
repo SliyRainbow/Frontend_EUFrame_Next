@@ -11,7 +11,7 @@ describe('EmptyState', () => {
     const wrapper = mount(EmptyState, { global: { stubs } })
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="empty-state-icon"]').attributes('name')).toBe('i-lucide-package-open')
-    expect(wrapper.get('[data-testid="empty-state-message"]').text()).toContain('此频道正在建设中')
+    expect(wrapper.get('[data-testid="empty-state-message"]').text()).toContain('暂无可展示的内容')
   })
 
   it('accepts custom message via prop', () => {

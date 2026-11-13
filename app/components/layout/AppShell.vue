@@ -6,7 +6,7 @@ import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import MiniPlayerBar from './MiniPlayerBar.vue'
 import ThemeEditorPanel from '../theme/ThemeEditorPanel.vue'
-import type { NavigationGroup } from '../../types/layout'
+import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { provideFooterDock } from '../../composables/ui/useFooterDock'
@@ -16,11 +16,9 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 
 /**
- * 全站统一的布局外壳：左侧栏 + 顶栏 + 主体 slot + 页脚。
+ * 全站布局外壳，组合导航、顶栏、主内容及页脚。
  *
- * `navigationGroups` / `brandLabelKey` 都是给 layout 注入差异化用的——
- * 默认 layout 不传，admin layout 传入管理员导航 + 自己的品牌名。
- * 这样不同 layout 共用同一份外壳，不必重写折叠 / 抽屉等交互。
+ * 各布局注入模式、导航和品牌，共用侧栏折叠与移动端抽屉交互。
  */
 const props = defineProps<{
   navigationGroups?: NavigationGroup[]
@@ -28,12 +26,10 @@ const props = defineProps<{
   /** 侧栏待办角标计数（`NavigationItem.badgeKey` → 数量），由各 layout 注入。 */
   navigationBadges?: Record<string, number>
   /** Shell mode controls the topbar without changing shared shell behavior. */
-  mode?: 'public' | 'creator' | 'admin' | 'merchant'
-  /** 管理端外壳：顶栏切到「设置项搜索」并隐藏签到 / 上传等前台动作。 */
-  admin?: boolean
+  mode?: AppShellMode
 }>()
 
-const shellMode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'))
+const shellMode = computed(() => props.mode ?? 'public')
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
@@ -184,7 +180,7 @@ function closeMobileSidebar() {
     </div>
     <div data-testid="app-frame" class="app-frame relative flex h-screen min-w-0 flex-col">
       <GlobalAnnouncement />
-      <AppTopbar :mode="shellMode" :admin="props.admin" @toggle-mobile-sidebar="toggleMobileSidebar" />
+      <AppTopbar :mode="shellMode" @toggle-mobile-sidebar="toggleMobileSidebar" />
       <main ref="contentElement" data-testid="app-content" class="app-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
         <slot />
       </main>

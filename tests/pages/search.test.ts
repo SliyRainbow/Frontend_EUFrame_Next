@@ -3,13 +3,14 @@ import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
-import type { SearchPage as SearchPageDTO, SearchContentItem, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/search/api/search'
+import type { SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/search/api/search'
+import type { ContentSummary } from '../../app/features/content/model/content-summary'
 
 const searchState = vi.hoisted(() => ({
   pending: { value: false },
   loaded: { value: true },
   error: { value: null as unknown },
-  contentPageRef: { value: null as SearchPageDTO<SearchContentItem> | null },
+  contentPageRef: { value: null as SearchPageDTO<ContentSummary> | null },
   userPageRef: { value: null as SearchPageDTO<SearchUser> | null },
   topicPageRef: { value: null as SearchPageDTO<SearchTopicItem> | null },
   loadByType: vi.fn(async (_req: SearchResultRequest) => {}),
@@ -44,7 +45,7 @@ function resultPage<T>(content: T[], total = content.length, number = 0): Search
   return { content, totalElements: total, totalPages: Math.ceil(total / 20), number, size: 20, first: number === 0, last: (number + 1) * 20 >= total }
 }
 
-function videoContent(id: number | string): SearchContentItem {
+function videoContent(id: number | string): ContentSummary {
   return {
     id: String(id),
     authorId: String(id),
@@ -63,7 +64,7 @@ function videoContent(id: number | string): SearchContentItem {
   }
 }
 
-function novelContent(id: number | string): SearchContentItem {
+function novelContent(id: number | string): ContentSummary {
   return { ...videoContent(id), title: `小说 ${id}`, type: 'LITERATURE', coverUrl: null }
 }
 
@@ -107,7 +108,7 @@ describe('SearchPage', () => {
 
   it('renders all five article cards in one feed in backend order with their specific metadata', async () => {
     setMockRoute({ path: '/search', query: { q: 'rain' } })
-    searchState.contentPageRef.value = resultPage<SearchContentItem>([
+    searchState.contentPageRef.value = resultPage<ContentSummary>([
       { ...videoContent(1), preview: { kind: 'VIDEO', durationMs: 125000 } },
       { ...novelContent(2), preview: { kind: 'LITERATURE', wordCount: 4200, readingMinutes: 21 } },
       { ...videoContent(3), type: 'MUSIC', preview: { kind: 'MUSIC', artist: '歌手', album: '专辑', durationMs: 185000 } },

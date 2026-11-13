@@ -37,12 +37,6 @@ function resetRuntime(runtime: AccessRuntime, sessionKey = runtime.sessionKey): 
   runtime.cache.clear()
   runtime.requests.clear()
 }
-/** Clear only the current Nuxt application's capabilities and invalidate unfinished requests. */
-export function clearMediaAssetAccessCache(): void {
-  const runtime = runtimes.get(useNuxtApp())
-  if (runtime) resetRuntime(runtime)
-}
-
 export function useMediaAssetAccess(options: UseMediaAssetAccessOptions = {}): UseMediaAssetAccessHandle {
   const app = useNuxtApp()
   const config = useRuntimeConfig()

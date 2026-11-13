@@ -1,15 +1,7 @@
 /**
- * 视频实时通道：基于 STOMP-over-SockJS 与后端 WebSocketConfig 对接。
+ * 以分集标识订阅弹幕及在看人数，并发送实时弹幕。
  *
- * 后端契约（episode 是唯一弹幕房间标识）：
- *   - SockJS endpoint: <apiBase>/api/ws
- *   - 客户端 → 服务端发送弹幕：destination = /app/video-episode.send.{episodeId}
- *   - 服务端 → 客户端推送弹幕：destination = /topic/video-episode.{episodeId}
- *   - 服务端 → 客户端推送在看人数：destination = /topic/video-episode.stats.{episodeId}
- *     （服务端在订阅/退订/断连时自动广播）
- *
- * 该模块只承载“传输层”——STOMP Client + 订阅/发布 API；
- * UI 层通过 useVideoSocket 组合式封装订阅生命周期。
+ * 连接独立的 wsBase，握手使用短期票据；业务组合函数维护播放器与订阅的联动生命周期。
  */
 import type { RawStompClientLike } from '../../../services/stomp-types'
 import { bearerHeader, createRawStompClient } from '../../../services/stomp-client'
@@ -51,8 +43,6 @@ export interface VideoSocketOptions {
    * nitro proxy 不处理 Upgrade 头，会让握手失败。
    */
   wsBase?: string
-  /** @deprecated REST 用的 baseURL；WS 请用 wsBase */
-  apiBase?: string
   /** Bearer Token，连接时通过 STOMP CONNECT 帧的 Authorization 头透传 */
   authToken?: string
   /** 延迟读取最新 WS ticket，避免 setup 时 token 仍为 null。优先级高于 authToken。 */
@@ -77,13 +67,13 @@ export interface VideoSocketClient {
   /** Fired on every successful transport connection, including automatic reconnection. */
   onReady(handler: () => void): () => void
   onClose(handler: () => void): () => void
-  subscribeDanmaku(articleId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle
+  subscribeDanmaku(episodeId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle
   subscribeStats(
-    articleId: string,
+    episodeId: string,
     handler: (msg: VideoEpisodeWatching) => void,
     onSubscribed?: () => void
   ): VideoSocketSubscriptionHandle
-  sendDanmaku(articleId: string, payload: VideoSocketSendPayload): void
+  sendDanmaku(episodeId: string, payload: VideoSocketSendPayload): void
 }
 
 /** 抽象接口：让单元测试可以塞一个 Mock STOMP Client */
@@ -98,12 +88,10 @@ function trimTrailingSlash(url: string): string {
 }
 
 /**
- * WS 后端地址解析。优先 wsBase；apiBase 仅作向后兼容。
- * 不 fallback 到 window.location.origin——那会让 WS 走 nitro proxy 导致握手失败。
+ * 解析独立的 WebSocket 后端地址；生产调用方传入运行配置中的 wsBase。
  */
 function resolveWsBase(options: VideoSocketOptions): string {
   if (options.wsBase && options.wsBase.trim()) return trimTrailingSlash(options.wsBase.trim())
-  if (options.apiBase && options.apiBase.trim()) return trimTrailingSlash(options.apiBase.trim())
   return 'http://localhost:8080'
 }
 
@@ -272,11 +260,11 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     }
   }
 
-  function subscribeDanmaku(articleId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle {
+  function subscribeDanmaku(episodeId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅弹幕')
     }
-    const destination = `/topic/video-episode.${articleId}`
+    const destination = `/topic/video-episode.${episodeId}`
     const sub = raw.subscribe(destination, (frame) => {
       const payload = parseJsonBody<BackendDanmakuDTO | VideoSocketDanmaku>(frame.body, 'danmaku')
       if (!payload) return
@@ -286,15 +274,15 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
   }
 
   function subscribeStats(
-    articleId: string,
+    episodeId: string,
     handler: (msg: VideoEpisodeWatching) => void,
     onSubscribed?: () => void
   ): VideoSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅在看人数')
     }
-    const destination = `/topic/video-episode.stats.${articleId}`
-    const receiptId = `video-stats-${articleId}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const destination = `/topic/video-episode.stats.${episodeId}`
+    const receiptId = `video-stats-${episodeId}-${Date.now()}-${Math.random().toString(36).slice(2)}`
     if (onSubscribed && raw.watchForReceipt) raw.watchForReceipt(receiptId, onSubscribed)
     const sub = raw.subscribe(destination, (frame) => {
       const payload = parseJsonBody<{ watching?: number }>(frame.body, 'stats')
@@ -308,7 +296,7 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
-  function sendDanmaku(articleId: string, payload: VideoSocketSendPayload): void {
+  function sendDanmaku(episodeId: string, payload: VideoSocketSendPayload): void {
     if (!raw || !raw.connected) {
       throw new Error('VideoSocket 未连接，弹幕发送失败')
     }
@@ -319,10 +307,10 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
       mode: payload.mode ?? 0,
       userId: null,
       articleId: null,
-      episodeId: articleId
+      episodeId
     }
     raw.publish({
-      destination: `/app/video-episode.send.${articleId}`,
+      destination: `/app/video-episode.send.${episodeId}`,
       body: JSON.stringify(body),
       headers: { 'content-type': 'application/json' }
     })
@@ -338,10 +326,4 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     subscribeStats,
     sendDanmaku
   }
-}
-
-export const __testing = {
-  resolveSockJsUrl,
-  resolveWsBase,
-  resolveAuthToken
 }

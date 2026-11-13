@@ -1,16 +1,7 @@
 /**
- * 公开用户资料：函数级实例，每个调用方各持一份独立状态。
+ * 按被查看用户、当前会话和隐私修订加载公开资料。
  *
- * 与 [useCurrentUserProfile](./useCurrentUserProfile.ts) 的分工：
- * - useCurrentUserProfile：模块级单例，"我自己"的完整资料，跨页面共享。
- * - usePublicProfile：函数级实例，"别人"的资料（/user/[id]）。每个 id 独立状态，
- *   避免路由切换 (123 -> 456) 时旧数据闪烁。
- *
- * SSR：用 useAsyncData 接管，让 SSR 阶段就完成 fetchUserProfile，HTML 首屏直接带数据。
- * 调用方传入响应式 userId（route.params 派生），切 id 时由 watch 自动 refetch；
- * 乐观更新 setFollowed 直接写到 useAsyncData 的 data ref 上。
- *
- * 鉴权：cookie。后端能从 cookie 读到当前用户填充 followed 字段；匿名访问也能拿基础资料。
+ * SSR 请求转发当前凭据，响应式查询键变化时重新加载；关注操作更新当前查询结果。
  */
 import { computed, type Ref } from 'vue'
 import { useAsyncData, useRequestFetch, useRuntimeConfig, useState } from '#imports'

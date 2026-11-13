@@ -1,17 +1,6 @@
 <script setup lang="ts">
 /**
- * 等级徽章。简洁风：单色背景 + Lv.数字，无 icon、无渐变、无 ring。
- *
- * 设计要点：
- *   - 文案统一为 "Lv.N"（首字母大写、带点），与等级中心主标题 "Lv.1" 风格一致
- *   - 颜色按 4 档梯度走：1-3 / 4-6 / 7-9 / 10+，让用户能"一眼看出梯度"
- *     梯度本身是等级感的来源，不能丢；其它装饰（icon / 渐变 / ring）反而抢戏
- *   - 三个 size 都不带 icon，更克制：列表角标、个人主页、等级中心都用同一套视觉
- *
- * 使用：
- *   <LevelBadge :level="user.level" />              // sm 默认
- *   <LevelBadge :level="user.level" size="md" />    // 个人主页
- *   <LevelBadge :level="user.level" size="lg" />    // 等级中心 / 大型展示
+ * 按等级区间配色的共享徽章，统一展示 Lv.N，并提供三种尺寸。
  */
 import { computed } from 'vue'
 

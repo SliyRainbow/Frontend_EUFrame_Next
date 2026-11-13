@@ -22,17 +22,9 @@ export interface UseMerchantOrdersOptions {
 const DEFAULT_PAGE_SIZE = 20
 
 /**
- * 商户后台"订单"的页面状态。
+ * 商户订单列表及行级操作状态。
  *
- * <p>与 useMerchantProducts 同构：`pending` 只管整张表，`busyId` 只锁正在处理的那一行——
- * 共用一个会让点了某单的发货按钮，整张表都转成加载态。</p>
- *
- * <p>发货后端返回改完的整张订单，因此就地替换那一行而不是重拉列表。
- * 但订单会因此离开「待发货」筛选，所以带状态筛选时发完货要 `refresh()`——
- * 这个判断留给调用方，composable 不猜页面当前在看什么。</p>
- *
- * <p>首屏判据用 `loaded` 而不是 `pending`：SSR 阶段 onMounted 还没执行、pending 仍是 false，
- * 用 pending 判会让首屏直接渲染成「还没有订单」（与站内其它列表同一约定）。</p>
+ * 列表加载与操作中的订单分别标记；发货结果更新当前行，筛选范围变化后的列表刷新由调用方协调。
  */
 export function useMerchantOrders(options: UseMerchantOrdersOptions = {}) {
   const config = useRuntimeConfig()

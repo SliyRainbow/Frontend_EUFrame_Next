@@ -1,18 +1,7 @@
 /**
- * 管理后台用户管理服务。
+ * 用户资料与账户调整的管理 API。
  *
- * 后端契约（euframe-admin AdminUserController）：
- *   GET  /api/admin/users?keyword&page&size  -> Result<SpringPage<AdminUserView>>
- *   GET  /api/admin/users/{id}               -> Result<AdminUserView>
- *   POST /api/admin/users/{id}/update        -> Result<string>   body: UserUpdateReq
- *   POST /api/admin/users/{id}/wallet        -> Result<string>   body: WalletUpdateReq
- *
- * 注意：后端 page 是 1-indexed 查询参数，但响应里的 number 是 0-indexed
- * （Spring Data Page 原生口径），这里如实透传，由 UI 层做映射。
- *
- * 字段口径（与 AdminDTO.AdminUserView 严格对齐）：
- *   - balance 是 BigDecimal，Jackson 序列化成 string，避免 JS Number 精度坑。
- *   - 列表 / 详情接口绝不返回 password；前端类型也不要写 password 字段。
+ * 查询响应排除密码，标识符和金额保留安全的传输形式；分页元数据由调用方转换为界面页码。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'

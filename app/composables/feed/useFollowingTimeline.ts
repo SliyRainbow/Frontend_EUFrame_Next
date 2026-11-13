@@ -1,19 +1,8 @@
 /**
- * 首页「关注」频道（动态流）的数据访问层。
+ * 维护当前查看者的关注时间线及乐观互动状态。
  *
- * 与 [useContentFeed](../content/useContentFeed.ts) 的分工：那个是按 (类型, 排序) 缓存的公共频道流，
- * 同一份数据所有人共享；这里是**按人**的时间线，不能进任何共享缓存，换个账号必须整份作废——
- * 所以快照里带上 sessionKey，只有它与当前会话一致时才认。
- *
- * 状态分两层，与内容频道同一取向：
- * - 可序列化的快照进 useState（SSR 直出时能随 payload 过来，客户端不必重取）；
- * - pending / 在途 promise 这类跑不动的东西按 Nuxt 应用实例存进 WeakMap。服务端每个请求一个实例，
- *   不会串到别的用户身上；Promise 也进不了 payload。
- *
- * 点赞 / 收藏就地乐观更新：先改快照里的状态与计数，请求失败再原样退回。
- *
- * 「看哪条时间线」由两项筛选决定：来源（全部/作品/帖子）与作者（只看 TA），两项可以叠加。
- * 来源是界面偏好，换账号也保留；作者属于上一个人的关注列表，换账号必须清掉。
+ * 可序列化快照按会话共享，运行中的请求按 Nuxt 实例隔离。
+ * 账号变化时清理作者筛选和旧数据，来源筛选作为界面偏好保留。
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#imports'

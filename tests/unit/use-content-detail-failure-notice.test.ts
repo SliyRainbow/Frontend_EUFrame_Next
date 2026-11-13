@@ -1,29 +1,30 @@
 /**
- * 详情页不再渲染红色错误块——取不到数据就停在骨架屏，异常只靠 toast 告知。
- * 这让 SSR 失败成为一个必须单独堵的缺口：客户端请求失败由 http-errors.client.ts
- * 的全局钩子弹 toast，但那是 .client 插件，服务端根本没注册过。
+ * 验证 SSR 失败提示的本地化及权限门禁的静默处理。
  */
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { useContentDetailFailureNotice } from '../../app/composables/content/useContentDetailFailureNotice'
-import { setToastObserver, type Md3ToastInput } from '../../app/composables/ui/useToast'
+import { resetToastMocks, toastEntries } from '#imports'
 import { ApiError } from '../../app/services/http'
 import { ratingRestrictedErrorPayload } from '../../app/features/content/api/article-detail'
 
+vi.mock('../../app/composables/ui/useToast', async () => {
+  const { useToast } = await import('#imports')
+  return { useToast }
+})
+
 function mountWith(initialError: unknown) {
-  const seen: Md3ToastInput[] = []
-  setToastObserver(entry => seen.push(entry))
   const wrapper = mount(defineComponent({
     setup() {
       useContentDetailFailureNotice(ref(initialError), 'game.detail')
       return () => null
     }
   }))
-  return { seen, wrapper }
+  return { seen: toastEntries, wrapper }
 }
 
 describe('useContentDetailFailureNotice', () => {
-  afterEach(() => setToastObserver(null))
+  beforeEach(() => resetToastMocks())
 
   it('notifies once when the SSR fetch already failed before hydration', () => {
     const { seen } = mountWith(new ApiError(502, 'Bad Gateway', null, 'api.content.fetchContentArticle'))

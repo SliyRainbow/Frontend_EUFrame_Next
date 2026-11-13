@@ -1,9 +1,7 @@
 /**
- * 颜色换算：sRGB ↔ CIELAB（LCh），按明暗（色调，即 L*）取色，算 WCAG 对比度。
- * 主题配色（features/theme）与头衔徽章（features/decoration）共用。
+ * 主题和装扮共用的 sRGB、CIELAB 与 LCh 颜色转换。
  *
- * <p>对比度只取决于两色的亮度，而 L* 只由亮度决定——所以按固定色调取出来的两种颜色，
- * 不论色相、彩度是什么，对比度都是定的。主题配色正是靠这一点保证字永远看得清。</p>
+ * 在指定明度下通过降低彩度映射到 sRGB 色域，配色对比度由独立测试验证。
  */
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
@@ -68,14 +66,6 @@ export function toneOf(seed: string, tone: number, chromaCap = 52): string | nul
   return colorAt(tone, Math.min(source.c, chromaCap), source.h)
 }
 
-/** WCAG 对比度（1–21）。 */
-export function contrastRatio(foreground: string, background: string): number {
-  const a = relativeLuminance(foreground)
-  const b = relativeLuminance(background)
-  if (a === null || b === null) return 1
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-}
-
 // ---- sRGB ↔ 线性 RGB ↔ XYZ（D65）↔ CIELAB
 
 const WHITE = { x: 0.95047, y: 1, z: 1.08883 }
@@ -120,11 +110,4 @@ function labToRgb(l: number, a: number, b: number): [number, number, number] | n
   const tolerance = 1e-4
   if (linear.some(value => value < -tolerance || value > 1 + tolerance)) return null
   return linear.map(value => fromLinear(Math.min(1, Math.max(0, value)))) as [number, number, number]
-}
-
-function relativeLuminance(hex: string): number | null {
-  const rgb = hexToRgb(hex)
-  if (!rgb) return null
-  const [r, g, b] = rgb.map(toLinear) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }

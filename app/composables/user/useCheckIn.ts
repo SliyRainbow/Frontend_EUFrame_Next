@@ -3,15 +3,15 @@ import { storeToRefs } from 'pinia'
 import { useRuntimeConfig } from '#imports'
 import {
   fetchSignInCalendar,
-  performSignIn,
-  type GrowthFetcher
+  performSignIn
 } from '../../features/user/api/growth'
+import type { Fetcher } from '../../services/http'
 import { useCheckInClientRuntime } from '../../runtime/check-in.client'
 import { useCheckInStore } from '../../stores/check-in'
 import { useAuthSession } from '../auth/useAuthSession'
 
 export interface UseCheckInOptions {
-  fetcher?: GrowthFetcher
+  fetcher?: Fetcher
   apiBase?: string
 }
 
@@ -29,15 +29,15 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
 
   const hasOverrides = Boolean(options.fetcher || options.apiBase !== undefined)
   if (hasOverrides) {
-    runtime.testOverridesEnabled = true
+    runtime.transportOverridesEnabled = true
     if (options.fetcher) runtime.fetcher = options.fetcher
     if (options.apiBase !== undefined) runtime.apiBase = options.apiBase
-  } else if (!runtime.testOverridesEnabled) {
+  } else if (!runtime.transportOverridesEnabled) {
     runtime.apiBase = config.public.apiBase as string | undefined
   }
 
   function buildServiceOptions() {
-    const result: { token: string; fetcher?: GrowthFetcher; apiBase?: string } = { token: '' }
+    const result: UseCheckInOptions = {}
     if (runtime.fetcher) result.fetcher = runtime.fetcher
     if (runtime.apiBase) result.apiBase = runtime.apiBase
     return result

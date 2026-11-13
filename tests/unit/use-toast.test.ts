@@ -1,14 +1,11 @@
 /**
- * useToast 可见队列的去重行为。
- *
- * 背景：后端不可用时，一个详情页会并发发出详情 / 评论 / 推荐 / 互动状态等多个请求，
- * 它们各失败一次，全局 http 错误钩子就会连弹四五条一模一样的"服务器开小差了"，
- * 把整个右下角糊满。去重发生在入队这一层，observer 仍能看到每一次请求。
+ * 验证 Toast 队列的去重及 Nuxt 应用状态隔离。
  */
-import { setToastObserver, useToast, type Md3ToastInput } from '../../app/composables/ui/useToast'
+import { resetNuxtAppMock } from '#imports'
+import { useToast } from '../../app/composables/ui/useToast'
 
 describe('useToast', () => {
-  afterEach(() => setToastObserver(null))
+  beforeEach(() => resetNuxtAppMock())
 
   it('collapses identical toasts that are still visible', () => {
     const { toasts, add } = useToast()
@@ -46,16 +43,16 @@ describe('useToast', () => {
     expect(toasts.value).toHaveLength(1)
   })
 
-  it('still reports every request to the observer, including the collapsed ones', () => {
-    const seen: Md3ToastInput[] = []
-    setToastObserver(entry => seen.push(entry))
-    const { toasts, add } = useToast()
-    toasts.value = []
+  it('isolates both queue contents and identifiers between Nuxt applications', () => {
+    const first = useToast()
+    const initial = first.add({ title: '第一个请求' })
+    resetNuxtAppMock()
+    const second = useToast()
+    const next = second.add({ title: '第二个请求' })
 
-    add({ title: '服务器开小差了，请稍后重试' })
-    add({ title: '服务器开小差了，请稍后重试' })
-
-    expect(toasts.value).toHaveLength(1)
-    expect(seen).toHaveLength(2)
+    expect(initial.id).toBe(1)
+    expect(next.id).toBe(1)
+    expect(first.toasts.value.map(toast => toast.title)).toEqual(['第一个请求'])
+    expect(second.toasts.value.map(toast => toast.title)).toEqual(['第二个请求'])
   })
 })

@@ -1,16 +1,8 @@
 <script setup lang="ts">
 /**
- * 播放进度条：安卓媒体控件那种波浪线（AOSP SystemUI 的 SquigglyProgress）。
+ * 波形播放进度条，视觉参考 AOSP SystemUI 的 SquigglyProgress。
  *
- * 已播放的部分是一条缓缓流动的正弦波，没播放的部分是一条淡色直线，交界处一根竖条滑块；
- * 暂停或拖动时波浪压平成直线，接着放又长回来。数值照 AOSP 放大一倍（线宽 2→4、振幅 1.5→3、
- * 波长 20→40、流速 8→16px/s、滑块 4×16→8×32），线宽、振幅、波长正好与 Material 3 Expressive 的波浪进度条一致；
- * 压平 550ms、长回 800ms（先停 60ms），曲线也照 AOSP（standard / emphasized decelerate）。
- * 未播放部分用同一颜色、透明度 77/255，也是 AOSP 的取值。
- *
- * 交互交给一个透明的原生 range：键盘、读屏、拖动、触屏都是浏览器现成的。input 是拖动中、change 是松手，
- * 和原来的 md-slider 一样。画面是 aria-hidden 的 SVG；宽度量出来之前（服务端渲染、首帧）用百分比画直线。
- * 系统要求减少动态效果时，波浪不流动，压平与长回也不做过渡。
+ * 原生 range 提供键盘、读屏及触控交互，SVG 负责显示；减少动态效果设置下停用波形动画。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'

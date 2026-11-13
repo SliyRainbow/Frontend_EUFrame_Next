@@ -8,6 +8,7 @@ import { useMessageCenter } from '../../composables/messaging/useMessageCenter'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/theme-layout'
+import type { AppShellMode } from '../../types/layout'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -16,13 +17,10 @@ const { unreadTotal, hasUnread, refreshUnreadTotal } = useMessageCenter()
 const siteSettings = useSiteSettings()
 
 const props = defineProps<{
-  /** Explicit topbar mode. The legacy admin prop remains supported. */
-  mode?: 'public' | 'creator' | 'admin' | 'merchant'
-  /** 管理端顶栏：搜索切到设置项，并隐藏签到 / 上传。 */
-  admin?: boolean
+  mode?: AppShellMode
 }>()
 
-const mode = computed(() => props.mode ?? (props.admin ? 'admin' : 'public'))
+const mode = computed(() => props.mode ?? 'public')
 const isAdmin = computed(() => mode.value === 'admin')
 
 /** 前台顶栏上的快捷按钮，用户可以在主题里藏起来；后台、商户、创作者的顶栏不跟主题走。 */
@@ -32,11 +30,7 @@ function shows(action: TopbarAction): boolean {
 }
 
 /**
- * 顶栏是否带搜索。
- *
- * 前台搜内容、后台搜设置项；创作者中心与商户后台都是工作台，
- * 摆一个搜内容的框在那里只会误导——按模式正面列出比写成 `!isCreator` 的否定式
- * 更不容易在加新模式时漏掉。
+ * 公开模式提供内容搜索，管理模式提供设置搜索；工作台模式使用自身业务入口。
  */
 const showsSearch = computed(() =>
   (mode.value === 'public' && siteSettings.isModuleEnabled('search')) || isAdmin.value)

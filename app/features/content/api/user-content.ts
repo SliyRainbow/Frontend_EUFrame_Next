@@ -1,26 +1,11 @@
 /**
- * 用户内容服务：用户主页 4 个 tab 的真实数据接口。
+ * 作者作品、作品收藏和作品评论的 API。
  *
- * 后端契约：
- *   GET /api/content/authors/{userId}/articles                Result<Page<ContentSearchView.Item>>
- *     - 查询参数 type 可选（VIDEO/MUSIC/GALLERY/GAME/LITERATURE）
- *     - 不传 type 默认返回所有类型
- *   GET /api/collections/users/{userId}/articles              Result<Page<ContentSearchView.Item>>
- *   GET /api/interaction/users/{userId}/comments              Result<Page<UserCommentView>>
- *
- * 分页：page 1-indexed（前端友好），size 默认 20。
- *
- * 注意作品 tab vs 帖子 tab 的语义：
- *   - works  = type 不传 + 客户端过滤掉 POST（前端过滤）。或者后端日后新增 ?excludeType=POST
- *     现在的简单做法：works 拉默认列表，前端把 type=POST 的过滤掉
- *   - posts  = type=POST，单独走一遍
- *
- * 评论 tab 的字段不同，每条是 Map：
- *   { id, content, createTime, articleId, articleTitle, articleType, articleCover? }
+ * 作品范围包含五类内容，论坛帖子使用独立 API；收藏可见性由后端按当前查看者权限决定。
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safe-url'
-import { mapSearchContentToFeedItem, type SearchContentItem } from '../../search/api/search'
+import { mapContentSummaryToFeedItem, type ContentSummary } from '../model/content-summary'
 import type { ContentFeedItem } from '../model/content-feed'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
@@ -58,8 +43,8 @@ function mapCommentPage(page: SpringPage<UserCommentApiDTO>): SpringPage<UserCom
 export interface UserContentRequest {
   page?: number
   size?: number
-  /** 内容类型过滤：'VIDEO' | 'MUSIC' | 'GALLERY' | 'GAME' | 'LITERATURE' | 'POST'，不传返回全部 */
-  type?: string
+  /** 作品类型；省略时查询全部五类作品。 */
+  type?: ContentSummary['type']
 }
 
 export interface UserContentServiceOptions {
@@ -67,15 +52,11 @@ export interface UserContentServiceOptions {
   fetcher?: Fetcher
 }
 
-function emptyPage<T>(page: number, size: number): SpringPage<T> {
-  return { content: [], totalElements: 0, totalPages: 0, number: Math.max(0, page - 1), size, first: true, last: true, empty: true, numberOfElements: 0 }
+function mapPage(page: SpringPage<ContentSummary>): SpringPage<UserContentItem> {
+  return { ...page, content: (page.content ?? []).map(mapContentSummaryToFeedItem) }
 }
 
-function mapPage(page: SpringPage<SearchContentItem>): SpringPage<UserContentItem> {
-  return { ...page, content: (page.content ?? []).map(mapSearchContentToFeedItem) }
-}
-
-/** 用户发布的文章列表（作品 / 帖子共用，靠 type 区分） */
+/** 查询用户发布的作品，论坛帖子由论坛 API 提供。 */
 export async function fetchUserArticles(
   userId: ApiId,
   request: UserContentRequest = {},
@@ -83,10 +64,9 @@ export async function fetchUserArticles(
 ): Promise<SpringPage<UserContentItem>> {
   const page = request.page ?? 1
   const size = request.size ?? 20
-  if (request.type?.toUpperCase() === 'POST') return emptyPage(page, size)
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<SpringPage<SearchContentItem>>(
+    () => fetcher<SpringPage<ContentSummary>>(
       `/api/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
@@ -106,7 +86,7 @@ export async function fetchUserFavorites(
 ): Promise<SpringPage<UserContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<SpringPage<SearchContentItem>>(
+    () => fetcher<SpringPage<ContentSummary>>(
       `/api/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
