@@ -73,14 +73,17 @@ test('footer shortcuts and authentication notices open readable handbook pages',
   await footer.getByRole('link', { name: '关于我们', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/docs\/about$/)
+  await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText('关于我们')
   if (!info.project.name.includes('mobile')) {
     await page.setViewportSize({ width: 1440, height: 650 })
     const outline = page.getByTestId('documentation-outline')
     await expect(outline).toBeVisible()
     expect(await outline.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
-    const outlineBounds = await outline.boundingBox()
-    const footerBounds = await footer.boundingBox()
-    expect(outlineBounds!.y + outlineBounds!.height).toBeLessThan(footerBounds!.y)
+    await expect.poll(async () => {
+      const outlineBounds = await outline.boundingBox()
+      const footerBounds = await footer.boundingBox()
+      return outlineBounds && footerBounds ? outlineBounds.y + outlineBounds.height - footerBounds.y : Infinity
+    }).toBeLessThan(0)
     await outline.getByRole('link', { name: '使用说明 24', exact: true }).click()
     await expect(page.getByTestId('documentation-reader').locator('article').getByRole('heading', { name: '使用说明 24', exact: true })).toBeInViewport()
   }
