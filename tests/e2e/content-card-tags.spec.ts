@@ -198,10 +198,10 @@ test('tags expand inside masonry cards, reflow neighbours and support collapsing
   }
 })
 
-test('section grids grow for inline tags and mobile video keeps two columns', async ({ page }, info) => {
-  await mockContent(page)
-  const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
-  for (const kind of kinds) {
+for (const kind of kinds) {
+  test(`${kind.type} section grid grows for inline tags and retains responsive columns`, async ({ page }, info) => {
+    await mockContent(page)
+    const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
     await page.goto('/auth/login')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     const sidebar = page.getByTestId('desktop-sidebar-region')
@@ -264,8 +264,8 @@ test('section grids grow for inline tags and mobile video keeps two columns', as
         expect(Math.abs(collapsedBoxes[cols]!.top - beforeBoxes[cols]!.top)).toBeLessThan(1.5)
       }
     }
-  }
-})
+  })
+}
 
 test('mobile video skeleton and loaded cards both use two columns without overflowing', async ({ page }, info) => {
   await mockContent(page)

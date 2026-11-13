@@ -22,7 +22,8 @@ env:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Reserve time for prechecks and diagnostics outside the bounded browser step.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -61,13 +62,14 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: End-to-end tests
+        timeout-minutes: 20
         run: |
           # Production builds must also work after generated dev files are cleared.
           rm -rf .nuxt
           npm run test:e2e
 
       - name: Preserve browser failure reports
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-reports

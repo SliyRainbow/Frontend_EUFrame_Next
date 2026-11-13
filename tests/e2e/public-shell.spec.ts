@@ -59,25 +59,37 @@ test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
   await waitForAppHydration(page)
   const initialDocumentLoads = await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))
 
+  let releaseFeed!: () => void
+  const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
+  let waitingFeeds = 0
+  let completedFeeds = 0
   await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
-    if (new URL(route.request().url()).searchParams.get('type') === 'video') {
-      await new Promise(resolve => setTimeout(resolve, 1500))
+    if (new URL(route.request().url()).searchParams.get('type')?.toUpperCase() === 'VIDEO') {
+      waitingFeeds++
+      await pendingFeed
+      completedFeeds++
     }
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200,
       data: { items: [], nextCursor: null, hasMore: false, size: 20, personalized: false, seed: 42 } }) })
   })
 
-  const desktopSidebar = page.getByTestId('desktop-sidebar-region')
-  if (await desktopSidebar.isVisible()) {
-    await desktopSidebar.locator('[data-nav-key="video"]').click()
-  } else {
-    await page.getByTestId('topbar-mobile-menu').click()
-    await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').evaluate(element => (element as HTMLElement).click())
-  }
+  try {
+    const desktopSidebar = page.getByTestId('desktop-sidebar-region')
+    if (await desktopSidebar.isVisible()) {
+      await desktopSidebar.locator('[data-nav-key="video"]').click()
+    } else {
+      await page.getByTestId('topbar-mobile-menu').click()
+      await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').evaluate(element => (element as HTMLElement).click())
+    }
 
-  await expect(page).toHaveURL(/\/video$/, { timeout: 750 })
-  await expect(page.getByTestId('content-discovery-skeleton')).toBeVisible({ timeout: 750 })
-  expect(await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))).toBe(initialDocumentLoads)
+    await expect(page).toHaveURL(/\/video$/)
+    await expect(page.getByTestId('content-discovery-skeleton')).toBeVisible()
+    await expect.poll(() => waitingFeeds).toBeGreaterThan(0)
+    expect(completedFeeds).toBe(0)
+    expect(await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))).toBe(initialDocumentLoads)
+  } finally {
+    releaseFeed()
+  }
 })
 
 test('messages page is reachable from the topbar notification button on desktop and mobile and keeps guest-only actions behind authentication', async ({ page }) => {

@@ -29,33 +29,32 @@ async function appearance(card: Locator) {
   })
 }
 
-test('search, following and followers share card styling, fallbacks, navigation and pagination', async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const errors: string[] = []
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/user-card-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: avatar }))
-  await page.route('**/user-card-broken.png', route => route.fulfill({ status: 404 }))
-  await page.route('**/api/search/result?**', route => fulfill(route, result([owner, ...people.slice(0, 3)])))
-  await page.route(/\/api\/users\/(42|43)$/, route => {
-    const person = route.request().url().endsWith('/42') ? owner : people[0]!
-    return fulfill(route, { ...person, role: 'USER', followingCount: 9, followerCount: 21, followingListVisible: true, followerListVisible: true, standing: 'ACTIVE' })
-  })
-  await page.route('**/api/content/authors/*/articles?**', route => fulfill(route, result([])))
-  let release = () => {}
-  let holdFollowing = false
-  await page.route('**/api/users/42/following?**', async route => {
-    if (holdFollowing) await new Promise<void>(resolve => { release = resolve })
-    await fulfill(route, result(people.slice(0, 9)))
-  })
-  await page.route('**/api/users/42/followers?**', route => fulfill(route, result(people, Number(new URL(route.request().url()).searchParams.get('page')))))
-
-  for (const width of info.project.name.includes('mobile') ? [320, 412] : [1024, 1440]) {
-    await page.setViewportSize({ width, height: 1000 })
-    for (const theme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: theme })
+for (const viewport of [{ name: 'narrow', desktop: 1024, mobile: 320 }, { name: 'wide', desktop: 1440, mobile: 412 }]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`user cards share styling, fallbacks, navigation and pagination (${viewport.name}, ${theme})`, async ({ page }, info) => {
+      const width = info.project.name.includes('mobile') ? viewport.mobile : viewport.desktop
+      await page.setViewportSize({ width, height: 1000 })
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
+      const errors: string[] = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.route('**/api/users/me', route => route.fulfill({ status: 401, body: '{"code":401}' }))
+      await page.route('**/api/system/settings', route => fulfill(route, {}))
+      await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+      await page.route('**/user-card-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: avatar }))
+      await page.route('**/user-card-broken.png', route => route.fulfill({ status: 404 }))
+      await page.route('**/api/search/result?**', route => fulfill(route, result([owner, ...people.slice(0, 3)])))
+      await page.route(/\/api\/users\/(42|43)$/, route => {
+        const person = route.request().url().endsWith('/42') ? owner : people[0]!
+        return fulfill(route, { ...person, role: 'USER', followingCount: 9, followerCount: 21, followingListVisible: true, followerListVisible: true, standing: 'ACTIVE' })
+      })
+      await page.route('**/api/content/authors/*/articles?**', route => fulfill(route, result([])))
+      let release = () => {}
+      let holdFollowing = false
+      await page.route('**/api/users/42/following?**', async route => {
+        if (holdFollowing) await new Promise<void>(resolve => { release = resolve })
+        await fulfill(route, result(people.slice(0, 9)))
+      })
+      await page.route('**/api/users/42/followers?**', route => fulfill(route, result(people, Number(new URL(route.request().url()).searchParams.get('page')))))
       await page.goto('/search?q=users&tab=user', { waitUntil: 'domcontentloaded' })
       const searchCard = page.getByTestId('user-card').filter({ has: page.getByTestId('user-card-nickname').filter({ hasText: people[0]!.nickname }) })
       await expect(searchCard).toBeVisible()
@@ -94,7 +93,7 @@ test('search, following and followers share card styling, fallbacks, navigation 
       await first.focus()
       await first.press('Enter')
       await expect(page).toHaveURL(url => url.pathname === '/user/43')
-    }
+      expect(errors).toEqual([])
+    })
   }
-  expect(errors).toEqual([])
-})
+}
