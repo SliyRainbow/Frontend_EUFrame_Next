@@ -416,7 +416,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
       <template v-else-if="step === 'payout'">
         <md-text-button data-testid="admin-withdrawal-payout-close" @click="close">{{ t(`${PAGE}.payout.close`) }}</md-text-button>
         <md-outlined-button
-          class="payout-dialog__danger-outlined"
+          class="ui-danger-action-outlined"
           data-testid="admin-withdrawal-payout-to-reject"
           :disabled="busy || undefined"
           @click="enter('reject')"
@@ -441,7 +441,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         </md-filled-button>
         <md-filled-button
           v-else
-          class="payout-dialog__danger"
+          class="ui-danger-action"
           data-testid="admin-withdrawal-payout-submit"
           :disabled="!reasonValid || busy || undefined"
           @click="submitReject"
@@ -452,15 +452,3 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
     </template>
   </ModalDialog>
 </template>
-
-<style scoped>
-.payout-dialog__danger {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
-.payout-dialog__danger-outlined {
-  --md-outlined-button-label-text-color: var(--md-sys-color-error);
-  --md-outlined-button-hover-label-text-color: var(--md-sys-color-error);
-  --md-outlined-button-pressed-label-text-color: var(--md-sys-color-error);
-}
-</style>

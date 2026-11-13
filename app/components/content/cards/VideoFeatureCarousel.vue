@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import CarouselPagination from '../common/CarouselPagination.vue'
+import ActionLink from '../../ui/ActionLink.vue'
 import type { VideoCardData } from '../../../types/content'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -14,12 +18,11 @@ const active = computed(() => slides.value[activeIndex.value])
 const detailHref = computed(() => `/video/${encodeURIComponent(active.value?.id ?? '')}`)
 const hovered = ref(false)
 const focused = ref(false)
-const reducedMotion = ref(false)
+const reducedMotion = useReducedMotion()
 const pageHidden = ref(false)
 const direction = ref(1)
 const failedCovers = ref(new Set<string>())
 let timer: ReturnType<typeof setInterval> | undefined
-let motionQuery: MediaQueryList | undefined
 let mounted = false
 
 function stopRotation() {
@@ -60,12 +63,11 @@ function onCoverError(event: Event) {
 }
 
 function syncEnvironment() {
-  reducedMotion.value = Boolean(motionQuery?.matches)
   pageHidden.value = document.hidden
   startRotation()
 }
 
-watch([hovered, focused, () => props.loading], startRotation)
+watch([reducedMotion, hovered, focused, () => props.loading], startRotation)
 watch(() => slides.value.map(item => item.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
   activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
@@ -74,15 +76,12 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
 
 onMounted(() => {
   mounted = true
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionQuery.addEventListener('change', syncEnvironment)
   document.addEventListener('visibilitychange', syncEnvironment)
   syncEnvironment()
 })
 onBeforeUnmount(() => {
   mounted = false
   stopRotation()
-  motionQuery?.removeEventListener('change', syncEnvironment)
   document.removeEventListener('visibilitychange', syncEnvironment)
 })
 </script>
@@ -167,25 +166,13 @@ onBeforeUnmount(() => {
         </div>
         <div class="video-feature-carousel__controls">
           <template v-if="slides.length > 1">
-            <div class="video-feature-carousel__indicators" role="group" :aria-label="t('videoCarousel.selectLabel')">
-              <button
-                v-for="(item, index) in slides"
-                :key="item.id"
-                type="button"
-                :data-testid="`video-hero-indicator-${index}`"
-                :data-active="index === activeIndex"
-                :aria-pressed="index === activeIndex"
-                :aria-label="t('videoCarousel.select', { title: item.title })"
-                class="video-feature-carousel__indicator"
-                @click="select(index)"
-              ><span /><md-ripple /></button>
-            </div>
+            <CarouselPagination :items="slides.map(item => ({ id: item.id, label: t('videoCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :label="t('videoCarousel.selectLabel')" item-test-id="video-hero-indicator" indexed-test-ids @select="select" />
             <div class="flex shrink-0 gap-1">
-              <button type="button" data-testid="video-hero-previous" class="video-feature-carousel__arrow" :aria-label="t('videoCarousel.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-5" /><md-ripple /></button>
-              <button type="button" data-testid="video-hero-next" class="video-feature-carousel__arrow" :aria-label="t('videoCarousel.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-5" /><md-ripple /></button>
+              <IconButton data-testid="video-hero-previous" :label="t('videoCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+              <IconButton data-testid="video-hero-next" :label="t('videoCarousel.next')" icon="i-lucide-chevron-right" @click="move(1)" />
             </div>
           </template>
-          <NuxtLink v-else :to="detailHref" class="video-feature-carousel__watch text-sm font-medium">{{ t('videoCarousel.watch') }}<UIcon name="i-lucide-arrow-right" class="size-4" /><md-ripple /></NuxtLink>
+          <ActionLink v-else :to="detailHref" icon="i-lucide-arrow-right">{{ t('videoCarousel.watch') }}</ActionLink>
         </div>
       </template>
     </div>
@@ -250,18 +237,6 @@ onBeforeUnmount(() => {
 .video-feature-carousel__text { display: block; animation: video-text-enter 350ms var(--md-motion-emphasized-decelerate); }
 .video-feature-carousel__meta { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .video-feature-carousel__controls { display: flex; min-width: 0; min-height: 2.5rem; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.video-feature-carousel__indicators { display: flex; min-width: 0; }
-.video-feature-carousel__indicator { position: relative; display: grid; width: 2rem; height: 2.5rem; place-items: center; border-radius: var(--md-sys-shape-full); cursor: pointer; }
-.video-feature-carousel__indicator > span { width: 0.375rem; height: 0.375rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-outline); transition: width 400ms var(--md-motion-emphasized), background-color 200ms ease; }
-.video-feature-carousel__indicator[aria-pressed="true"] > span { width: 1.5rem; background: var(--md-sys-color-primary); }
-.video-feature-carousel__arrow,
-.video-feature-carousel__watch { position: relative; display: inline-flex; min-height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--md-sys-shape-full); cursor: pointer; }
-.video-feature-carousel__arrow { width: 2.5rem; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); transition: background-color 200ms ease; }
-.video-feature-carousel__arrow:hover { background: var(--md-sys-color-primary-container); }
-.video-feature-carousel__watch { gap: 0.5rem; padding: 0.5rem 1rem; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.video-feature-carousel__indicator:focus-visible,
-.video-feature-carousel__arrow:focus-visible,
-.video-feature-carousel__watch:focus-visible,
 .video-feature-carousel__title-link:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .video-feature-carousel__hit:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: -3px; }
 
@@ -286,8 +261,6 @@ onBeforeUnmount(() => {
   .video-feature-carousel__image,
   .video-feature-carousel__play,
   .video-feature-carousel__title-link,
-  .video-feature-carousel__indicator > span,
-  .video-feature-carousel__arrow,
   .video-cover-enter-active,
   .video-cover-leave-active { transition: none; }
   .video-feature-carousel__text { animation: none; }

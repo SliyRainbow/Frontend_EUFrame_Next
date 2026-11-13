@@ -8,7 +8,7 @@ import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
-import Pagination from '../Pagination.vue'
+import PaginationBar from '../../shared/PaginationBar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope, type ScopedRequest } from '../../../composables/ui/useRequestScope'
@@ -345,12 +345,12 @@ defineExpose({ reload: () => load(page.value) })
       </template>
     </DataTable>
 
-    <Pagination
-      :model-value="page"
+    <PaginationBar
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <!-- 驳回原因弹层 -->
@@ -380,7 +380,7 @@ defineExpose({ reload: () => load(page.value) })
           {{ t('admin.forum.boards.form.cancel') }}
         </md-text-button>
         <md-filled-button
-          class="danger-filled-action"
+          class="ui-danger-action"
           type="button"
           data-testid="admin-forum-reject-confirm"
           :disabled="busyId !== null"
@@ -417,8 +417,5 @@ defineExpose({ reload: () => load(page.value) })
   --md-icon-button-icon-color: var(--md-sys-color-error);
   color: var(--md-sys-color-error);
 }
-.danger-filled-action {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
+
 </style>

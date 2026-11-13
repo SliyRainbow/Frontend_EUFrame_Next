@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import DecorationCard, { type DecorationCardBadgeTone } from '../../components/decoration/DecorationCard.vue'
 import DecorationPurchaseDialog from '../../components/decoration/DecorationPurchaseDialog.vue'
 import { useDecorationShop } from '../../composables/decoration/useDecorationShop'

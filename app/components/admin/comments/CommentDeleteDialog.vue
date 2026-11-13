@@ -81,7 +81,7 @@ function confirm() {
     <template #actions>
       <md-text-button @click="emit('close')">{{ t('admin.common.cancel') }}</md-text-button>
       <md-filled-button
-        data-testid="comment-delete-confirm" class="comment-delete-dialog__danger"
+        data-testid="comment-delete-confirm" class="ui-danger-action"
         :disabled="busy || !reason.trim()" @click="confirm"
       >
         {{ t(`${DIALOG}.confirm`) }}
@@ -89,7 +89,3 @@ function confirm() {
     </template>
   </ModalDialog>
 </template>
-
-<style scoped>
-.comment-delete-dialog__danger { --md-filled-button-container-color:var(--md-sys-color-error); --md-filled-button-label-text-color:var(--md-sys-color-on-error); }
-</style>

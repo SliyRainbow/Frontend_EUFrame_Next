@@ -7,7 +7,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import TagsPage from '../../app/pages/admin/content/tags.vue'
-import AdminSearchField from '../../app/components/admin/AdminSearchField.vue'
+import SearchField from '../../app/components/ui/SearchField.vue'
 import type { AdminContentTag, AdminContentTagPage } from '../../app/features/content/model/content-tag'
 
 const tagApi = vi.hoisted(() => ({
@@ -93,7 +93,7 @@ describe('AdminContentTagsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-content-tag-merge-30"]').trigger('click')
-    const search = wrapper.findAllComponents(AdminSearchField).at(-1)!
+    const search = wrapper.findAllComponents(SearchField).at(-1)!
     search.vm.$emit('search', '暮光')
     await flushPromises()
 

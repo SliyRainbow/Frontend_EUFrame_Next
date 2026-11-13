@@ -78,7 +78,7 @@ function confirm() {
     <template #actions>
       <md-text-button @click="emit('close')">{{ t(`${DIALOG}.cancel`) }}</md-text-button>
       <md-filled-button
-        data-testid="review-reason-confirm" :class="{ 'review-reason-dialog__danger': shown !== 'reject' }"
+        data-testid="review-reason-confirm" :class="{ 'ui-danger-action': shown !== 'reject' }"
         :disabled="busy || !reason.trim()" @click="confirm"
       >
         {{ t(`${DIALOG}.${shown}.confirm`) }}
@@ -86,7 +86,3 @@ function confirm() {
     </template>
   </ModalDialog>
 </template>
-
-<style scoped>
-.review-reason-dialog__danger { --md-filled-button-container-color:var(--md-sys-color-error); --md-filled-button-label-text-color:var(--md-sys-color-on-error); }
-</style>

@@ -20,7 +20,7 @@ import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminCopyableText from '../../../components/admin/commerce/AdminCopyableText.vue'
 import AdminWithdrawalPayoutDialog from '../../../components/admin/commerce/AdminWithdrawalPayoutDialog.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -400,13 +400,13 @@ onMounted(() => { void load() })
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <AdminWithdrawalPayoutDialog
@@ -458,7 +458,7 @@ onMounted(() => { void load() })
       <template #actions>
         <md-text-button @click="rejecting = null">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
-          class="withdrawals-danger"
+          class="ui-danger-action"
           data-testid="admin-withdrawals-reject-confirm"
           :disabled="!rejectValid || busy || undefined"
           @click="confirmReject"
@@ -476,8 +476,5 @@ onMounted(() => { void load() })
   --md-text-button-hover-label-text-color: var(--md-sys-color-error);
   --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
 }
-.withdrawals-danger {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
+
 </style>

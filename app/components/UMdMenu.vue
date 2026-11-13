@@ -189,7 +189,7 @@ watch(() => props.items, () => {
     </button>
 
     <Teleport to="body">
-      <Transition name="md-menu-pop">
+      <Transition name="ui-popover">
         <div
           v-if="open"
           :id="menuId"
@@ -242,7 +242,7 @@ watch(() => props.items, () => {
     min-width: 0;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: var(--md-sys-shape-small);
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -265,7 +265,7 @@ watch(() => props.items, () => {
   width: max-content;
   min-width: 200px;
   overflow-y: auto;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-small);
   background: var(--md-sys-color-surface-container-high);
   padding: 4px;
   color: var(--md-sys-color-on-surface);
@@ -277,7 +277,7 @@ watch(() => props.items, () => {
   min-height: 48px;
   align-items: center;
   gap: 12px;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-small);
   padding: 0 12px;
   color: inherit;
   font: inherit;
@@ -298,25 +298,4 @@ watch(() => props.items, () => {
 .md-menu__item-icon { width: 18px; height: 18px; flex: none; color: var(--md-sys-color-primary); }
 .md-menu__item-label { min-width: 0; white-space: nowrap; }
 
-.md-menu-pop-enter-active,
-.md-menu-pop-leave-active {
-  transition: opacity 120ms ease, transform 120ms var(--md-motion-emphasized);
-}
-
-.md-menu-pop-enter-from,
-.md-menu-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.98);
-}
-
-/* 翻到上方时从下往上弹出 */
-.md-menu-pop-enter-from[data-placement='top'],
-.md-menu-pop-leave-to[data-placement='top'] {
-  transform: translateY(4px) scale(0.98);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .md-menu-pop-enter-active,
-  .md-menu-pop-leave-active { transition: none; }
-}
 </style>

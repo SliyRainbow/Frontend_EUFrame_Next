@@ -8,7 +8,7 @@ import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ReviewReasonDialog from '../../../components/admin/review/ReviewReasonDialog.vue'
 import ReviewWorkbench from '../../../components/admin/review/ReviewWorkbench.vue'
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
@@ -302,7 +302,7 @@ onMounted(() => {
           </template>
         </DataTable>
 
-        <Pagination :model-value="list.currentPage.value" :total-pages="list.totalPages.value" :total-elements="list.totalElements.value" :disabled="list.pending.value" @update:model-value="onPageChange" />
+        <PaginationBar :current="list.currentPage.value" :total-pages="list.totalPages.value" :total-elements="list.totalElements.value" :disabled="list.pending.value" @change="onPageChange" />
       </div>
 
       <div v-else key="review-detail" class="review-workspace-pane min-h-[calc(100dvh-8rem)] overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)]">

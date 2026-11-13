@@ -14,7 +14,7 @@ import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import EvaluationStars from '../../../components/commerce/EvaluationStars.vue'
 import EvaluationPhotos from '../../../components/commerce/EvaluationPhotos.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -257,14 +257,14 @@ onMounted(() => { void load() })
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
       class="mt-4"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="changePage"
+      @change="changePage"
     />
 
     <ModalDialog

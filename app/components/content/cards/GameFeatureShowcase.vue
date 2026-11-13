@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import CarouselPagination from '../common/CarouselPagination.vue'
+import ActionLink from '../../ui/ActionLink.vue'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -10,9 +14,8 @@ const props = withDefaults(defineProps<{ items: GameCardData[]; loading?: boolea
 const { t } = useI18n()
 const activeIndex = ref(0)
 const direction = ref(1)
-const reducedMotion = ref(false)
+const reducedMotion = useReducedMotion()
 const failedCovers = ref(new Set<string>())
-let motionQuery: MediaQueryList | undefined
 
 const games = computed(() => props.items.slice(0, 6))
 const activeGame = computed(() => games.value[activeIndex.value] ?? null)
@@ -43,13 +46,6 @@ function move(travel: -1 | 1) {
   if (games.value.length > 1) selectGame((activeIndex.value + travel + games.value.length) % games.value.length, travel)
 }
 
-function syncMotion() { reducedMotion.value = Boolean(motionQuery?.matches) }
-onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionQuery.addEventListener('change', syncMotion)
-  syncMotion()
-})
-onBeforeUnmount(() => motionQuery?.removeEventListener('change', syncMotion))
 </script>
 
 <template>
@@ -130,13 +126,11 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', syncMotion))
             </div>
           </div>
           <div class="game-showcase__footer" :class="{ 'has-navigation': games.length > 1 }">
-            <NuxtLink :to="detailHref" data-testid="game-showcase-read" class="game-showcase__read text-sm font-medium">{{ t('pages.games.shelves.popular.viewGame') }}<UIcon name="i-lucide-arrow-right" class="size-4" /><md-ripple /></NuxtLink>
-            <div v-if="games.length > 1" data-testid="game-showcase-pagination" class="game-showcase__pagination" role="group" :aria-label="t('pages.games.shelves.popular.otherSelections')">
-              <button v-for="(game, index) in games" :key="game.id" type="button" data-testid="game-showcase-pagination-dot" class="game-showcase__dot" :aria-label="t('pages.games.shelves.popular.selectGame', { title: game.title })" :aria-pressed="index === activeIndex" @click="selectGame(index)"><span /><md-ripple /></button>
-            </div>
+            <ActionLink :to="detailHref" data-testid="game-showcase-read" class="game-showcase__read" icon="i-lucide-arrow-right">{{ t('pages.games.shelves.popular.viewGame') }}</ActionLink>
+            <CarouselPagination v-if="games.length > 1" data-testid="game-showcase-pagination" class="game-showcase__pagination" :items="games.map(game => ({ id: game.id, label: t('pages.games.shelves.popular.selectGame', { title: game.title }) }))" :active-index="activeIndex" :label="t('pages.games.shelves.popular.otherSelections')" item-test-id="game-showcase-pagination-dot" @select="selectGame" />
             <div v-if="games.length > 1" class="game-showcase__navigation">
-              <button type="button" data-testid="game-showcase-previous" class="game-showcase__arrow" :aria-label="t('pages.games.shelves.popular.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-5" /><md-ripple /></button>
-              <button type="button" data-testid="game-showcase-next" class="game-showcase__arrow" :aria-label="t('pages.games.shelves.popular.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-5" /><md-ripple /></button>
+              <IconButton data-testid="game-showcase-previous" :label="t('pages.games.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+              <IconButton data-testid="game-showcase-next" :label="t('pages.games.shelves.popular.next')" icon="i-lucide-chevron-right" @click="move(1)" />
             </div>
           </div>
         </template>
@@ -161,19 +155,8 @@ h3 > .game-showcase__text { display: block; }
 .game-showcase__thumbnail[aria-pressed="true"] { outline-color: var(--md-sys-color-primary); }
 .game-showcase__thumbnail[aria-pressed="false"] { opacity: 0.7; }
 .game-showcase__thumbnail:hover { opacity: 1; }
-.game-showcase__read,
 .game-showcase__play { min-height: 2.5rem; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.game-showcase__read { position: relative; flex-shrink: 0; }
 .game-showcase__play { position: absolute; left: 0.75rem; bottom: 0.75rem; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); transition: background-color 200ms ease, color 200ms ease; }
-.game-showcase__arrow { position: relative; display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); cursor: pointer; transition: background-color 200ms ease; }
-.game-showcase__arrow:hover { background: var(--md-sys-color-primary-container); }
-.game-showcase__dot { position: relative; display: grid; min-width: 0; max-width: 2.5rem; height: 2.5rem; flex: 1; place-items: center; border-radius: var(--md-sys-shape-full); cursor: pointer; }
-.game-showcase__dot > span { width: 0.375rem; height: 0.375rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-outline); transition: width 400ms var(--md-motion-emphasized), background-color 200ms ease; }
-.game-showcase__dot[aria-pressed="true"] > span { width: 1.25rem; background: var(--md-sys-color-primary); }
-.game-showcase__arrow:focus-visible,
-.game-showcase__dot:focus-visible,
-.game-showcase__read:focus-visible,
-.game-showcase__title-link:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .game-showcase__thumbnail:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .game-showcase__cover-link:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: -3px; }
 
@@ -199,8 +182,6 @@ h3 > .game-showcase__text { display: block; }
   .game-showcase__title-link,
   .game-showcase__thumbnail,
   .game-showcase__play,
-  .game-showcase__arrow,
-  .game-showcase__dot > span,
   .game-cover-enter-active,
   .game-cover-leave-active { transition: none; }
   .game-showcase__text { animation: none; }

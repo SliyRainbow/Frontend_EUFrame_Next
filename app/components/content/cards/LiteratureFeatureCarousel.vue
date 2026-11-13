@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import ActionLink from '../../ui/ActionLink.vue'
 import type { LiteratureBookData } from '../../../types/content'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import LiteratureCoverDeck from './LiteratureCoverDeck.vue'
@@ -11,14 +14,13 @@ const activeIndex = ref(0)
 const hovered = ref(false)
 const focused = ref(false)
 const tagsOpen = ref(false)
-const reducedMotion = ref(false)
+const reducedMotion = useReducedMotion()
 const pageHidden = ref(false)
 const direction = ref(1)
 const books = computed(() => props.items.slice(0, 6))
 const activeBook = computed(() => books.value[activeIndex.value] ?? null)
 const detailHref = computed(() => `/literature/${encodeURIComponent(activeBook.value?.id ?? '')}`)
 let rotationTimer: ReturnType<typeof setInterval> | undefined
-let motionQuery: MediaQueryList | undefined
 let mounted = false
 
 function stopRotation() {
@@ -49,12 +51,11 @@ function onFocusOut(event: FocusEvent) {
 }
 
 function syncEnvironment() {
-  reducedMotion.value = Boolean(motionQuery?.matches)
   pageHidden.value = document.hidden
   startRotation()
 }
 
-watch([hovered, focused, tagsOpen, () => props.loading], startRotation)
+watch([reducedMotion, hovered, focused, tagsOpen, () => props.loading], startRotation)
 watch(() => books.value.map(book => book.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
   activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
@@ -63,15 +64,12 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
 
 onMounted(() => {
   mounted = true
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionQuery.addEventListener('change', syncEnvironment)
   document.addEventListener('visibilitychange', syncEnvironment)
   syncEnvironment()
 })
 onBeforeUnmount(() => {
   mounted = false
   stopRotation()
-  motionQuery?.removeEventListener('change', syncEnvironment)
   document.removeEventListener('visibilitychange', syncEnvironment)
 })
 </script>
@@ -154,21 +152,11 @@ onBeforeUnmount(() => {
             </dl>
 
             <div class="literature-feature__footer">
-              <NuxtLink :to="detailHref" data-testid="literature-carousel-read" class="literature-feature__read text-sm font-medium">
-                {{ t('pages.literature.shelves.popular.viewWork') }}
-                <UIcon name="i-lucide-arrow-right" class="size-4 shrink-0" />
-                <md-ripple />
-              </NuxtLink>
+              <ActionLink :to="detailHref" data-testid="literature-carousel-read" icon="i-lucide-arrow-right">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
               <div v-if="books.length > 1" class="literature-feature__navigation">
                 <span data-testid="literature-carousel-position" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true">{{ String(activeIndex + 1).padStart(2, '0') }} / {{ String(books.length).padStart(2, '0') }}</span>
-                <button type="button" data-testid="literature-carousel-previous" class="literature-feature__arrow" :aria-label="t('pages.literature.shelves.popular.previous')" @click="move(-1)">
-                  <UIcon name="i-lucide-chevron-left" class="size-5" />
-                  <md-ripple />
-                </button>
-                <button type="button" data-testid="literature-carousel-next" class="literature-feature__arrow" :aria-label="t('pages.literature.shelves.popular.next')" @click="move(1)">
-                  <UIcon name="i-lucide-chevron-right" class="size-5" />
-                  <md-ripple />
-                </button>
+                <IconButton data-testid="literature-carousel-previous" :label="t('pages.literature.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+                <IconButton data-testid="literature-carousel-next" :label="t('pages.literature.shelves.popular.next')" icon="i-lucide-chevron-right" @click="move(1)" />
               </div>
             </div>
           </template>

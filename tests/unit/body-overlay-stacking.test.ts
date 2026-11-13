@@ -38,11 +38,10 @@ describe('full-screen overlays teleported to body', () => {
       }))
     })
 
-    // 扫描本身要真的扫到东西：下载、举报、论坛确认这几个弹窗都在其中
+    // 扫描本身要真的扫到东西：下载、举报这些自定义弹窗；通用确认弹窗由 ModalDialog 覆盖都在其中
     expect(overlays.map(overlay => overlay.file)).toEqual(expect.arrayContaining([
       'app/components/content/detail/ContentDownloadDialog.vue',
-      'app/components/common/ReportDialog.vue',
-      'app/components/forum/ForumConfirmDialog.vue'
+      'app/components/common/ReportDialog.vue'
     ]))
     expect(overlays.filter(overlay => overlay.z === null || overlay.z <= SHELL_SIDEBAR_Z)).toEqual([])
   })

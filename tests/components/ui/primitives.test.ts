@@ -1,0 +1,98 @@
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { resetNuxtImportMocks } from '#imports'
+import PaginationBar from '../../../app/components/shared/PaginationBar.vue'
+import ConfirmDialog from '../../../app/components/ui/ConfirmDialog.vue'
+import SearchField from '../../../app/components/ui/SearchField.vue'
+import IconButton from '../../../app/components/ui/IconButton.vue'
+import CarouselPagination from '../../../app/components/content/common/CarouselPagination.vue'
+import DataTable from '../../../app/components/admin/DataTable.vue'
+
+const global = { stubs: { UIcon: true } }
+
+describe('shared UI interactions', () => {
+  beforeEach(() => resetNuxtImportMocks())
+
+  it('pages through the shared change event and rejects disabled or out-of-range clicks', async () => {
+    const wrapper = mount(PaginationBar, { props: { current: 1, totalPages: 3 }, global })
+    const buttons = wrapper.findAll('md-outlined-button')
+    await buttons[0]!.trigger('click')
+    expect(wrapper.emitted('change')).toBeUndefined()
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('change')).toEqual([[2]])
+    await wrapper.setProps({ current: 3 })
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('change')).toEqual([[2]])
+    await wrapper.setProps({ current: 2, disabled: true })
+    await buttons[0]!.trigger('click')
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('change')).toEqual([[2]])
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+    await wrapper.setProps({ totalPages: 0 })
+    expect(wrapper.find('nav').exists()).toBe(false)
+  })
+
+  it('does not submit a confirmation twice while pending or when its prerequisite is missing', async () => {
+    const wrapper = mount(ConfirmDialog, { props: { open: true, message: '删除这条记录？', submitting: true }, global })
+    const submit = () => document.querySelector('[data-testid="confirm-submit"]')!
+    submit().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    await wrapper.setProps({ submitting: false, confirmDisabled: true })
+    submit().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    await wrapper.setProps({ confirmDisabled: false })
+    submit().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(wrapper.emitted('confirm')).toEqual([[]])
+    wrapper.unmount()
+  })
+
+  it('keeps composition Enter separate from search and clears both the value and the query', async () => {
+    const wrapper = mount(SearchField, { props: { modelValue: 'pony' }, global })
+    const field = wrapper.get('md-filled-text-field')
+    await field.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(wrapper.emitted('search')).toBeUndefined()
+    await field.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('search')).toEqual([['pony']])
+    await wrapper.get('[data-testid="search-field-clear"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+    expect(wrapper.emitted('search')).toEqual([['pony'], ['']])
+    await wrapper.setProps({ disabled: true })
+    await field.trigger('keydown', { key: 'Enter' })
+    await wrapper.get('[data-testid="search-field-clear"]').trigger('click')
+    expect(wrapper.emitted('search')).toHaveLength(2)
+  })
+
+  it('preserves accessibility and disabled behavior on shared native carousel controls', async () => {
+    const wrapper = mount(CarouselPagination, { props: {
+      items: [{ id: 'a', label: '第一项' }, { id: 'b', label: '第二项' }],
+      activeIndex: 0, label: '选择作品', disabled: true
+    } })
+    const buttons = wrapper.findAll('button')
+    expect(buttons[0]!.attributes('aria-pressed')).toBe('true')
+    expect(buttons[1]!.attributes('aria-label')).toBe('第二项')
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
+    await wrapper.setProps({ disabled: false })
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[1]])
+    const icon = mount(IconButton, { props: { label: '下一项', disabled: true }, global })
+    await icon.trigger('click')
+    expect(icon.emitted('click')).toBeUndefined()
+  })
+
+  it('retains table rows during refresh and uses a separate shared empty state', async () => {
+    const wrapper = mount(DataTable, { props: {
+      columns: [{ key: 'name', label: '名称' }], rows: [{ id: 'a', name: '已加载的记录' }],
+      emptyText: '没有记录', loading: true
+    }, global })
+    expect(wrapper.get('tbody').text()).toContain('已加载的记录')
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+    expect(wrapper.find('md-circular-progress').exists()).toBe(false)
+    await wrapper.setProps({ rows: [] })
+    expect(wrapper.find('md-circular-progress').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('没有记录')
+  })
+})

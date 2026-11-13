@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import type { GalleryCardData } from '../../../types/content'
 import GalleryMiniCard from './GalleryMiniCard.vue'
 
@@ -10,11 +12,11 @@ const props = defineProps<{
   loading?: boolean
 }>()
 const { t } = useI18n()
+const reducedMotion = useReducedMotion()
 const row = ref<HTMLElement | null>(null)
 const canPrevious = ref(false)
 const canNext = ref(false)
 let observer: ResizeObserver | undefined
-let motionQuery: MediaQueryList | undefined
 
 function syncScroll() {
   const element = row.value
@@ -28,7 +30,7 @@ function scroll(travel: -1 | 1) {
   if (!element) return
   const width = element.firstElementChild?.getBoundingClientRect().width ?? element.clientWidth
   const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 0
-  element.scrollBy({ left: travel * (width + gap), behavior: motionQuery?.matches ? 'auto' : 'smooth' })
+  element.scrollBy({ left: travel * (width + gap), behavior: reducedMotion.value ? 'auto' : 'smooth' })
 }
 
 watch([() => props.items, () => props.loading], async () => {
@@ -36,7 +38,6 @@ watch([() => props.items, () => props.loading], async () => {
   syncScroll()
 })
 onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   if (typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(syncScroll)
     if (row.value) observer.observe(row.value)
@@ -54,8 +55,8 @@ onBeforeUnmount(() => observer?.disconnect())
         <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.gallery.shelves.popular.subtitle') }}</p>
       </div>
       <div v-if="canPrevious || canNext" class="flex shrink-0 gap-1">
-        <button type="button" data-testid="gallery-ranking-previous" class="gallery-ranking__arrow" :aria-label="t('pages.gallery.shelves.popular.previous')" :disabled="loading || !canPrevious" @click="scroll(-1)"><UIcon name="i-lucide-chevron-left" class="size-5" /><md-ripple /></button>
-        <button type="button" data-testid="gallery-ranking-next" class="gallery-ranking__arrow" :aria-label="t('pages.gallery.shelves.popular.next')" :disabled="loading || !canNext" @click="scroll(1)"><UIcon name="i-lucide-chevron-right" class="size-5" /><md-ripple /></button>
+        <IconButton data-testid="gallery-ranking-previous" :disabled="loading || !canPrevious" :label="t('pages.gallery.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="scroll(-1)" />
+        <IconButton data-testid="gallery-ranking-next" :disabled="loading || !canNext" :label="t('pages.gallery.shelves.popular.next')" icon="i-lucide-chevron-right" @click="scroll(1)" />
       </div>
     </div>
     <div ref="row" data-testid="gallery-ranking-scroll" class="gallery-ranking__items" tabindex="0" :aria-label="t('pages.gallery.shelves.popular.title')" @scroll.passive="syncScroll">
@@ -93,10 +94,6 @@ onBeforeUnmount(() => observer?.disconnect())
   padding-block: 0.25rem;
 }
 .gallery-ranking__items:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
-.gallery-ranking__arrow { position: relative; display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); cursor: pointer; transition: background-color 200ms ease, opacity 200ms ease; }
-.gallery-ranking__arrow:hover:not(:disabled) { background: var(--md-sys-color-primary-container); }
-.gallery-ranking__arrow:disabled { opacity: 0.38; cursor: default; }
-.gallery-ranking__arrow:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .gallery-ranking__entry { animation: gallery-card-enter 450ms calc(var(--gallery-order, 0) * 40ms) var(--md-motion-emphasized-decelerate) both; }
 @keyframes gallery-card-enter {
   from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
@@ -107,6 +104,5 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 @media (prefers-reduced-motion: reduce) {
   .gallery-ranking__entry { animation: none; }
-  .gallery-ranking__arrow { transition: none; }
-}
+  }
 </style>

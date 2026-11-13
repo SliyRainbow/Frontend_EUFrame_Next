@@ -12,7 +12,7 @@ import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminCommerceStatus from '../../../components/admin/commerce/AdminCommerceStatus.vue'
 import AdminAfterSaleDetailDialog from '../../../components/admin/commerce/AdminAfterSaleDetailDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -238,13 +238,13 @@ onMounted(() => { mounted = true; void load(1) })
       </template>
     </DataTable>
 
-    <Pagination
+    <PaginationBar
       v-if="totalPages > 1"
-      :model-value="page"
+      :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
-      @update:model-value="load($event)"
+      @change="load($event)"
     />
 
     <ClientOnly>

@@ -133,7 +133,7 @@ async function switchTab(wrapper: VueWrapper, index: number) {
 
 /** PaginationBar 的「下一页」。 */
 async function nextPage(wrapper: VueWrapper, testId: string) {
-  const buttons = wrapper.get(`[data-testid="${testId}"]`).findAll('button')
+  const buttons = wrapper.get(`[data-testid="${testId}"]`).findAll('md-outlined-button')
   await buttons[buttons.length - 1]!.trigger('click')
   await flushPromises()
 }

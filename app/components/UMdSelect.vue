@@ -225,13 +225,14 @@ watch(() => props.options, () => {
       <UIcon name="i-lucide-chevron-down" class="md-select__icon" aria-hidden="true" />
     </button>
 
-    <Transition name="md-select-menu">
+    <Transition name="ui-popover">
       <ul
         v-if="open"
         :id="listboxId"
         role="listbox"
         tabindex="-1"
         class="md-select__listbox"
+        :data-placement="placement"
         :class="placement === 'top' ? 'md-select__listbox--top' : 'md-select__listbox--bottom'"
         :style="listStyle"
         :aria-labelledby="label ? labelId : undefined"
@@ -286,7 +287,7 @@ watch(() => props.options, () => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-small);
   background: var(--md-sys-color-surface-container-high);
   padding: 0 12px;
   color: var(--md-sys-color-on-surface);
@@ -294,7 +295,7 @@ watch(() => props.options, () => {
   font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease, outline-color 160ms ease;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), outline-color var(--ui-duration-fast) var(--md-motion-emphasized);
 }
 
 .md-select__trigger:hover:not(:disabled) {
@@ -323,7 +324,7 @@ watch(() => props.options, () => {
   height: 18px;
   flex: none;
   color: var(--md-sys-color-on-surface-variant);
-  transition: transform 160ms var(--md-motion-emphasized);
+  transition: transform var(--ui-duration-fast) var(--md-motion-emphasized);
 }
 
 .md-select--open .md-select__icon {
@@ -336,7 +337,7 @@ watch(() => props.options, () => {
   left: 0;
   width: 100%;
   overflow-y: auto;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-small);
   background: var(--md-sys-color-surface-container-high);
   padding: 4px;
   color: var(--md-sys-color-on-surface);
@@ -358,7 +359,7 @@ watch(() => props.options, () => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-small);
   padding: 0 12px;
   font-size: 0.875rem;
   cursor: pointer;
@@ -395,28 +396,9 @@ watch(() => props.options, () => {
   cursor: not-allowed;
 }
 
-.md-select-menu-enter-active,
-.md-select-menu-leave-active {
-  transition: opacity 120ms ease, transform 120ms var(--md-motion-emphasized);
-  transform-origin: top;
-}
-
-.md-select-menu-enter-from,
-.md-select-menu-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scaleY(0.98);
-}
-
-.md-select__listbox--top.md-select-menu-enter-active,
-.md-select__listbox--top.md-select-menu-leave-active {
-  transform-origin: bottom;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .md-select__trigger,
-  .md-select__icon,
-  .md-select-menu-enter-active,
-  .md-select-menu-leave-active {
+  .md-select__icon {
     transition: none;
   }
 }

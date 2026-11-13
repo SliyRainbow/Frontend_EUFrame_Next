@@ -9,7 +9,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
-import EmptyState from '../../../components/content/common/EmptyState.vue'
+import EmptyState from '../../../components/ui/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'

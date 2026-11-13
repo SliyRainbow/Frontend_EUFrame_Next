@@ -15,7 +15,7 @@ describe('VideoFeatureCarousel', () => {
     const link = wrapper.get('[data-testid="video-hero-link"]')
     const titleLink = wrapper.get('[data-testid="video-hero-title"]').element.closest('a')!
     expect(link.attributes('href')).toBe('/video/9007199254740993')
-    expect(wrapper.findAll('.video-feature-carousel__indicator')).toHaveLength(5)
+    expect(wrapper.findAll('[data-testid^="video-hero-indicator-"]')).toHaveLength(5)
     titleLink.focus()
     await wrapper.get('[data-testid="video-hero-carousel"]').trigger('keydown', { key: 'ArrowRight' })
     expect(wrapper.get('[data-testid="video-hero-link"]').element).toBe(link.element)

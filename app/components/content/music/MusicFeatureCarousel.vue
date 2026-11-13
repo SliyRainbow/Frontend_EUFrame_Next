@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import CarouselPagination from '../common/CarouselPagination.vue'
 import type { MusicTrackData } from '../../../types/music'
 import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -12,7 +15,7 @@ const { t } = useI18n()
 const activeIndex = ref(0)
 const hovered = ref(false)
 const focused = ref(false)
-const reducedMotion = ref(false)
+const reducedMotion = useReducedMotion()
 const pageHidden = ref(false)
 const stage = ref<HTMLElement | null>(null)
 const failedCovers = ref(new Set<string>())
@@ -21,7 +24,6 @@ const wrapGeneration = ref<Record<string, number>>({})
 const items = computed(() => props.items.slice(0, 5))
 const active = computed(() => items.value[activeIndex.value] ?? null)
 let timer: ReturnType<typeof setInterval> | undefined
-let motionQuery: MediaQueryList | undefined
 let touch: { id: number; x: number; y: number } | undefined
 let suppressClickUntil = 0
 let mounted = false
@@ -117,12 +119,11 @@ function onClick(event: MouseEvent) {
 }
 
 function syncEnvironment() {
-  reducedMotion.value = Boolean(motionQuery?.matches)
   pageHidden.value = document.hidden
   startRotation()
 }
 
-watch([hovered, focused, () => props.loading], startRotation)
+watch([reducedMotion, hovered, focused, () => props.loading], startRotation)
 watch(() => items.value.map(item => item.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
   activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
@@ -133,15 +134,12 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
 
 onMounted(() => {
   mounted = true
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionQuery.addEventListener('change', syncEnvironment)
   document.addEventListener('visibilitychange', syncEnvironment)
   syncEnvironment()
 })
 onBeforeUnmount(() => {
   mounted = false
   stopRotation()
-  motionQuery?.removeEventListener('change', syncEnvironment)
   document.removeEventListener('visibilitychange', syncEnvironment)
 })
 </script>
@@ -180,14 +178,8 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-        <button v-if="items.length > 1" type="button" data-testid="music-carousel-previous" class="carousel-hover-control music-feature-carousel__arrow is-previous" :aria-label="t('musicCarousel.previous')" @click="move(-1)">
-          <UIcon name="i-lucide-chevron-left" class="size-5" />
-          <md-ripple />
-        </button>
-        <button v-if="items.length > 1" type="button" data-testid="music-carousel-next" class="carousel-hover-control music-feature-carousel__arrow is-next" :aria-label="t('musicCarousel.next')" @click="move(1)">
-          <UIcon name="i-lucide-chevron-right" class="size-5" />
-          <md-ripple />
-        </button>
+        <IconButton v-if="items.length > 1" data-testid="music-carousel-previous" class="carousel-hover-control music-feature-carousel__arrow is-previous" :label="t('musicCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+        <IconButton v-if="items.length > 1" data-testid="music-carousel-next" class="carousel-hover-control music-feature-carousel__arrow is-next" :label="t('musicCarousel.next')" icon="i-lucide-chevron-right" @click="move(1)" />
       </template>
     </div>
 
@@ -206,12 +198,7 @@ onBeforeUnmount(() => {
 
     <div v-if="loading || items.length > 1" class="music-feature-carousel__controls">
       <span v-if="loading" class="ef-shimmer h-2 w-24 rounded-full" aria-hidden="true" />
-      <template v-else>
-        <button v-for="(item, index) in items" :key="item.id" type="button" data-testid="music-carousel-dot" class="music-feature-carousel__dot" :aria-label="t('musicCarousel.select', { title: item.title })" :aria-pressed="index === activeIndex" @click="select(index)">
-          <span class="music-feature-carousel__indicator" />
-          <md-ripple />
-        </button>
-      </template>
+      <CarouselPagination v-else :items="items.map(item => ({ id: item.id, label: t('musicCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :label="t('musicCarousel.label')" item-test-id="music-carousel-dot" @select="select" />
     </div>
   </section>
 </template>
@@ -400,49 +387,15 @@ onBeforeUnmount(() => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.music-feature-carousel__dot {
-  position: relative;
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  place-items: center;
-  border-radius: var(--md-sys-shape-full);
-  color: var(--md-sys-color-primary);
-  cursor: pointer;
-}
-
-.music-feature-carousel__indicator {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-outline);
-  transition: width 300ms var(--md-motion-emphasized), background-color 200ms ease;
-}
-
-.music-feature-carousel__dot[aria-pressed="true"] .music-feature-carousel__indicator {
-  width: 1.5rem;
-  background: var(--md-sys-color-primary);
-}
-
 .music-feature-carousel__arrow {
   position: absolute;
   z-index: 4;
   top: 50%;
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
   transform: translateY(-50%);
-  place-items: center;
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  transition: opacity 200ms ease, background-color 200ms ease;
-  cursor: pointer;
 }
 
 .music-feature-carousel__arrow.is-previous { left: 0.5rem; }
 .music-feature-carousel__arrow.is-next { right: 0.5rem; }
-.music-feature-carousel__arrow:hover { background: var(--md-sys-color-primary-container); }
 .music-feature-carousel button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 
 @container music-feature (min-width: 40rem) {
@@ -458,9 +411,7 @@ onBeforeUnmount(() => {
   .music-feature-carousel__slide,
   .music-feature-carousel__jacket,
   .music-feature-carousel__jacket::after,
-  .music-feature-carousel__image,
-  .music-feature-carousel__indicator,
-  .music-feature-carousel__arrow { transition: none; }
+  .music-feature-carousel__image { transition: none; }
   .music-feature-carousel__jacket:focus-within,
   .music-feature-carousel__jacket:hover,
   .music-feature-carousel__jacket:hover .music-feature-carousel__image { transform: none; }

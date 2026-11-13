@@ -13,7 +13,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute } from '#imports'
-import EmptyState from '../../../components/content/common/EmptyState.vue'
+import EmptyState from '../../../components/ui/EmptyState.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'

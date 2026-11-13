@@ -8,7 +8,7 @@
  */
 import { computed, ref, toRef } from 'vue'
 import { useAsyncData, useI18n, useRuntimeConfig } from '#imports'
-import ForumConfirmDialog from './ForumConfirmDialog.vue'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { fetchBoardModerators, type ForumBoardModerator } from '../../features/forum/api/forum-moderation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
@@ -84,12 +84,13 @@ async function submitApplication() {
       {{ t('forum.moderation.apply') }}
     </md-text-button>
 
-    <ForumConfirmDialog
+    <ConfirmDialog
       :open="applyOpen"
       :message="t('forum.moderation.applyTitle')"
       :submitting="submitting"
       tone="primary"
       test-id="board-moderator-apply-dialog"
+      confirm-test-id="forum-confirm-submit"
       @confirm="submitApplication"
       @close="applyOpen = false"
     >
@@ -101,7 +102,7 @@ async function submitApplication() {
         :placeholder="t('forum.moderation.applyPlaceholder')"
         class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
       />
-    </ForumConfirmDialog>
+    </ConfirmDialog>
   </div>
 </template>
 

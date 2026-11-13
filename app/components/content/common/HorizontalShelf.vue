@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { gsap } from 'gsap'
+import { useI18n } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
+import EmptyState from '../../ui/EmptyState.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -22,6 +27,8 @@ const props = withDefaults(defineProps<{
 })
 
 const scroller = ref<HTMLElement | null>(null)
+const { t } = useI18n()
+const reducedMotion = useReducedMotion()
 const canPrevious = ref(false)
 const canNext = ref(false)
 const shelfEntering = ref(false)
@@ -40,12 +47,7 @@ function updateBoundaries() {
 function move(direction: -1 | 1) {
   const element = scroller.value
   if (!element) return
-  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  element.scrollBy({ left: direction * Math.max(element.clientWidth * 0.8, 240), behavior: reduced ? 'auto' : 'smooth' })
-}
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  element.scrollBy({ left: direction * Math.max(element.clientWidth * 0.8, 240), behavior: reducedMotion.value ? 'auto' : 'smooth' })
 }
 
 async function revealInitialItems() {
@@ -62,7 +64,7 @@ async function revealInitialItems() {
   revealTargets = cards
   shelfEntering.value = true
 
-  if (prefersReducedMotion()) {
+  if (reducedMotion.value) {
     shelfEntering.value = false
     return
   }
@@ -104,6 +106,12 @@ watch(() => [props.loading, props.empty, props.error], () => {
     void revealInitialItems()
   })
 })
+watch(reducedMotion, reduced => {
+  if (!reduced || !revealTargets.length) return
+  gsap.killTweensOf(revealTargets)
+  shelfEntering.value = false
+  gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+})
 </script>
 
 <template>
@@ -116,12 +124,8 @@ watch(() => [props.loading, props.empty, props.error], () => {
       <div class="flex shrink-0 items-center gap-2">
         <slot v-if="!headerOnly" name="actions" />
         <div v-if="!headerOnly" class="hidden items-center gap-2 sm:flex">
-          <button type="button" class="shelf-arrow" :disabled="!canPrevious" :aria-label="`${title}: previous`" data-testid="shelf-previous" @click="move(-1)">
-            <UIcon name="i-lucide-chevron-left" class="size-4" />
-          </button>
-          <button type="button" class="shelf-arrow" :disabled="!canNext" :aria-label="`${title}: next`" data-testid="shelf-next" @click="move(1)">
-            <UIcon name="i-lucide-chevron-right" class="size-4" />
-          </button>
+          <IconButton :disabled="loading || !canPrevious" :label="`${title}: ${t('common.pagination.prev')}`" data-testid="shelf-previous" icon="i-lucide-chevron-left" @click="move(-1)" />
+          <IconButton :disabled="loading || !canNext" :label="`${title}: ${t('common.pagination.next')}`" data-testid="shelf-next" icon="i-lucide-chevron-right" @click="move(1)" />
         </div>
       </div>
     </header>
@@ -137,10 +141,10 @@ watch(() => [props.loading, props.empty, props.error], () => {
         </div>
       </slot>
       <slot v-else-if="error" name="error">
-        <div class="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center text-sm text-red-700 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200" data-testid="shelf-error" role="alert" />
+        <LoadErrorState compact :retryable="false" data-testid="shelf-error" />
       </slot>
       <slot v-else-if="empty" name="empty">
-        <div class="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-400 dark:border-slate-800" data-testid="shelf-empty" />
+        <EmptyState compact data-testid="shelf-empty" />
       </slot>
       <div v-else ref="scroller" class="shelf-scroll flex gap-4 overflow-x-auto overscroll-x-contain pb-3" :class="shelfEntering ? 'shelf-items-entering' : ''" data-testid="shelf-scroller" tabindex="0" @scroll.passive="updateBoundaries">
         <slot />
@@ -151,5 +155,11 @@ watch(() => [props.loading, props.empty, props.error], () => {
 </template>
 
 <style scoped>
-.shelf-scroll{scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none}.shelf-scroll::-webkit-scrollbar{display:none}.shelf-scroll>:deep(*){scroll-snap-align:start}.shelf-arrow{display:grid;height:2.25rem;width:2.25rem;place-items:center;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:background-color .2s,color .2s,opacity .2s}.shelf-arrow:hover:not(:disabled){background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.shelf-arrow:disabled{cursor:not-allowed;opacity:.35}.shelf-items-entering>:deep(*){opacity:0}@media(prefers-reduced-motion:reduce){.shelf-arrow{transition:none}.shelf-scroll{scroll-behavior:auto}}
+.shelf-scroll { scroll-snap-type: x mandatory; scrollbar-width: none; }
+.shelf-scroll::-webkit-scrollbar { display: none; }
+.shelf-scroll > :deep(*) { scroll-snap-align: start; }
+.shelf-items-entering > :deep(*) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .shelf-scroll { scroll-behavior: auto; }
+}
 </style>

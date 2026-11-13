@@ -9,7 +9,7 @@ import { SEARCH_TAB_TYPE_MAP, useSearchResults, type SearchTabKey } from '../com
 import type { SearchUser } from '../features/search/api/search'
 import PageHeader from '../components/content/common/PageHeader.vue'
 import CardList from '../components/content/common/CardList.vue'
-import EmptyState from '../components/content/common/EmptyState.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 import SearchContentResults from '../components/content/search/SearchContentResults.vue'
 import UserCard from '../components/user/UserCard.vue'
 import UserCardSkeleton from '../components/user/UserCardSkeleton.vue'

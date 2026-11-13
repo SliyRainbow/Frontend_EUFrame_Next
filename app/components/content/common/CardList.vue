@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { gsap } from 'gsap'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 const props = withDefaults(defineProps<{
   items: T[]
@@ -26,12 +27,9 @@ const containerClass = computed(() =>
 
 const listRoot = ref<HTMLElement | { $el?: unknown } | null>(null)
 const feedEntering = ref(false)
+const reducedMotion = useReducedMotion()
 let revealTargets: HTMLElement[] = []
 let hasRevealed = false
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
 
 function getListElement() {
   const target = listRoot.value
@@ -55,7 +53,7 @@ async function revealInitialItems() {
   revealTargets = cards
   feedEntering.value = true
 
-  if (prefersReducedMotion()) {
+  if (reducedMotion.value) {
     feedEntering.value = false
     return
   }
@@ -79,6 +77,13 @@ watch(() => props.items.length, () => {
   void revealInitialItems()
 }, { flush: 'post' })
 
+watch(reducedMotion, reduced => {
+  if (!reduced || !revealTargets.length) return
+  gsap.killTweensOf(revealTargets)
+  feedEntering.value = false
+  gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+})
+
 onMounted(() => {
   void revealInitialItems()
 })
@@ -96,6 +101,7 @@ onBeforeUnmount(() => {
     ref="listRoot"
     tag="div"
     name="card-list"
+    :css="!reducedMotion"
     data-testid="card-list"
     :class="[containerClass, feedEntering ? 'card-list-stage-entering' : '']"
   >
@@ -116,11 +122,11 @@ onBeforeUnmount(() => {
    保留 opacity 让万一用到也不突兀。 */
 .card-list-enter-active {
   transition:
-    opacity 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+    opacity var(--ui-duration-enter) var(--md-motion-emphasized-decelerate),
+    transform var(--ui-duration-enter) var(--md-motion-emphasized-decelerate);
 }
 .card-list-leave-active {
-  transition: opacity 200ms ease-out;
+  transition: opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate);
   position: absolute;
 }
 .card-list-enter-from {
@@ -132,9 +138,15 @@ onBeforeUnmount(() => {
 }
 /* FLIP move：剩余卡片重排时走过渡动画，不是瞬间跳位 */
 .card-list-move {
-  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--ui-duration-enter) var(--md-motion-emphasized);
 }
 .card-list-stage-entering > .card-list-item {
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-list-enter-active,
+  .card-list-leave-active,
+  .card-list-move { transition: none; }
+  .card-list-enter-from { transform: none; }
 }
 </style>

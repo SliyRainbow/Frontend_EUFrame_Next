@@ -368,7 +368,7 @@ onMounted(() => {
       </p>
       <div slot="actions">
         <md-text-button @click="closeDeleteDialog">取消</md-text-button>
-        <md-filled-button class="danger-filled-action" @click="confirmDelete">确认删除</md-filled-button>
+        <md-filled-button class="ui-danger-action" @click="confirmDelete">确认删除</md-filled-button>
       </div>
     </md-dialog>
   </section>
@@ -380,8 +380,5 @@ onMounted(() => {
   --md-text-button-hover-label-text-color: var(--md-sys-color-error);
   --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
 }
-.danger-filled-action {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-}
+
 </style>

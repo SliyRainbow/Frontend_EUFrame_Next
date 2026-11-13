@@ -35,7 +35,7 @@ describe('nuxt runtime configuration', () => {
     expect(source).toContain('<NuxtPage :transition="pageTransition" />')
     expect(css).toContain('.layout-leave-active')
     expect(css).toMatch(/\.layout-leave-active \{\s*transition: none;/)
-    expect(css).toMatch(/\.layout-enter-active[\s\S]*?200ms/)
+    expect(css).toMatch(/\.layout-enter-active[\s\S]*?var\(--ui-duration-standard\)/)
     expect(css).toContain('translateY(4px)')
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.layout-enter-active/)
   })

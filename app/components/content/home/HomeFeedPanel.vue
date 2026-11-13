@@ -7,7 +7,7 @@ import type { ContentFeedHandle } from '../../../composables/content/useContentF
 import type { ContentFeedItem } from '../../../features/content/model/content-feed'
 import MixedContentCard from '../cards/MixedContentCard.vue'
 import MixedContentCardSkeleton from '../skeletons/MixedContentCardSkeleton.vue'
-import EmptyState from '../common/EmptyState.vue'
+import EmptyState from '../../ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
 import { resolveErrorMessage } from '../../../utils/error-message'

@@ -16,7 +16,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
-import EmptyState from '../../components/content/common/EmptyState.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import MerchantPayoutAccountForm from '../../components/merchant/MerchantPayoutAccountForm.vue'
 import MerchantSettlementRecord from '../../components/merchant/MerchantSettlementRecord.vue'
 import MerchantWithdrawalDialog from '../../components/merchant/MerchantWithdrawalDialog.vue'

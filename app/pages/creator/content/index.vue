@@ -2,7 +2,7 @@
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
-import Pagination from '../../../components/admin/Pagination.vue'
+import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
 import UMdSelect from '../../../components/UMdSelect.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -210,7 +210,7 @@ onMounted(() => { void reload() })
       <p class="text-xs text-slate-500">{{ t('creator.works.emptyDescription') }}</p>
     </section>
 
-    <Pagination :model-value="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="works.pending.value" @update:model-value="goToPage" />
+    <PaginationBar :current="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="works.pending.value" @change="goToPage" />
 
     <ModalDialog :open="deleting !== null" data-testid="creator-work-delete-dialog" icon="i-lucide-trash-2" :title="t('creator.works.deleteDialog.title')" @close="deleting = null">
       <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.works.deleteDialog.message', { title: deleting?.title ?? '' }) }}</p>
