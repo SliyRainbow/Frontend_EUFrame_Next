@@ -21,7 +21,7 @@ export default defineConfig({
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: process.env.CI ? 'retain-on-failure' : 'off'
+    video: process.env.CI ? 'on-first-retry' : 'off'
   },
   projects: [
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], ...browserUse, ...browserLaunchOptions } },

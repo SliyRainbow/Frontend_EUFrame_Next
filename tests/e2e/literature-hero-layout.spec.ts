@@ -30,101 +30,107 @@ async function geometry(root: Locator, skeleton = false) {
   }, skeleton)
 }
 
-test('literature hero fills its edges, hides the narrow chart and matches its loading layout', async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  let releaseFeed!: () => void
-  const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
-    await pendingFeed
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
-  })
-  await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { dimensions: [] } }) }))
-  await page.route('**/hero-cover-*.svg', route => {
-    const index = Number(route.request().url().match(/hero-cover-(\d)/)![1])
-    const [width, height] = sizes[index]!
-    return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#65577d"/><rect x="8" y="8" width="${width - 16}" height="${height - 16}" rx="20" fill="#e0cbea"/><circle cx="${width / 2}" cy="${height / 2}" r="70" fill="#9c81bc"/></svg>` })
-  })
-  const widths = info.project.name.includes('mobile') ? [412, 320, 640] : [1440, 1280, 1024, 900, 768]
-  const loading = new Map<number, Awaited<ReturnType<typeof geometry>>>()
-  try {
-    await page.goto('/auth/login')
-    await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-    const desktop = page.getByTestId('desktop-sidebar-region')
-    if (await desktop.isVisible()) await desktop.locator('[data-nav-key="literature"]').click()
-    else {
-      await page.getByTestId('topbar-mobile-menu').click()
-      await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="literature"]').click()
+for (const scenario of [
+  { name: 'wide', desktop: [1440, 1280], mobile: [412] },
+  { name: 'medium', desktop: [1024, 900], mobile: [320] },
+  { name: 'compact', desktop: [768], mobile: [640] }
+]) {
+  test(`literature hero matches its loading layout, fills its edges and preserves interactions (${scenario.name})`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    let releaseFeed!: () => void
+    const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
+    await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+      await pendingFeed
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
+    })
+    await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { dimensions: [] } }) }))
+    await page.route('**/hero-cover-*.svg', route => {
+      const index = Number(route.request().url().match(/hero-cover-(\d)/)![1])
+      const [width, height] = sizes[index]!
+      return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#65577d"/><rect x="8" y="8" width="${width - 16}" height="${height - 16}" rx="20" fill="#e0cbea"/><circle cx="${width / 2}" cy="${height / 2}" r="70" fill="#9c81bc"/></svg>` })
+    })
+    const widths = info.project.name.includes('mobile') ? scenario.mobile : scenario.desktop
+    const loading = new Map<number, Awaited<ReturnType<typeof geometry>>>()
+    try {
+      await page.goto('/auth/login')
+      await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+      const desktop = page.getByTestId('desktop-sidebar-region')
+      if (await desktop.isVisible()) await desktop.locator('[data-nav-key="literature"]').click()
+      else {
+        await page.getByTestId('topbar-mobile-menu').click()
+        await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="literature"]').click()
+      }
+      const skeleton = page.getByTestId('literature-popular-skeleton')
+      await expect(skeleton).toBeVisible()
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 1000 })
+        const layout = await geometry(skeleton, true)
+        expect(layout.rankingVisible).toBe(layout.width >= 1024)
+        expect(Math.abs(layout.leftGap)).toBeLessThan(1)
+        expect(Math.abs(layout.topGap)).toBeLessThan(1)
+        if (layout.width >= 640) expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
+        else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
+        expect(layout.overflow).toBe(false)
+        loading.set(width, layout)
+      }
+    } finally {
+      releaseFeed()
     }
-    const skeleton = page.getByTestId('literature-popular-skeleton')
-    await expect(skeleton).toBeVisible()
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 1000 })
-      const layout = await geometry(skeleton, true)
-      expect(layout.rankingVisible).toBe(layout.width >= 1024)
-      expect(Math.abs(layout.leftGap)).toBeLessThan(1)
-      expect(Math.abs(layout.topGap)).toBeLessThan(1)
-      if (layout.width >= 640) expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
-      else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
-      expect(layout.overflow).toBe(false)
-      loading.set(width, layout)
-    }
-  } finally {
-    releaseFeed()
-  }
-  const hero = page.getByTestId('literature-feature-carousel')
-  await expect(hero).toBeVisible()
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme })
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 1000 })
-      await hero.scrollIntoViewIfNeeded()
-      const layout = await geometry(hero)
-      expect(layout.rankingVisible).toBe(layout.width >= 1024)
-      expect(Math.abs(layout.leftGap)).toBeLessThan(1)
-      expect(Math.abs(layout.topGap)).toBeLessThan(1)
-      if (layout.width >= 640) {
-        expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
-        expect(layout.coverWidth / layout.coverHeight).toBeGreaterThan(0.5)
-      } else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
-      expect(layout.coverWidth).toBeCloseTo(loading.get(width)!.coverWidth, 0)
-      expect(layout.overflow).toBe(false)
-      if (width <= 640) expect(layout.height).toBeLessThan(900)
-      for (let index = 0; index < sizes.length; index++) {
-        const cover = hero.getByTestId('literature-carousel-cover')
-        await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
-        expect(await cover.evaluate(image => getComputedStyle(image).objectFit)).toBe('cover')
+    const hero = page.getByTestId('literature-feature-carousel')
+    await expect(hero).toBeVisible()
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme })
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 1000 })
+        await hero.scrollIntoViewIfNeeded()
+        const layout = await geometry(hero)
+        expect(layout.rankingVisible).toBe(layout.width >= 1024)
+        expect(Math.abs(layout.leftGap)).toBeLessThan(1)
+        expect(Math.abs(layout.topGap)).toBeLessThan(1)
+        if (layout.width >= 640) {
+          expect(Math.abs(layout.bottomGap)).toBeLessThan(1)
+          expect(layout.coverWidth / layout.coverHeight).toBeGreaterThan(0.5)
+        } else expect(layout.coverWidth).toBeCloseTo(layout.width, 0)
+        expect(layout.coverWidth).toBeCloseTo(loading.get(width)!.coverWidth, 0)
+        expect(layout.overflow).toBe(false)
+        if (width <= 640) expect(layout.height).toBeLessThan(900)
+        for (let index = 0; index < sizes.length; index++) {
+          const cover = hero.getByTestId('literature-carousel-cover')
+          await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+          expect(await cover.evaluate(image => getComputedStyle(image).objectFit)).toBe('cover')
+          expect((await geometry(hero)).overflow).toBe(false)
+          if (index < sizes.length - 1) {
+            await hero.hover()
+            await hero.getByTestId('literature-carousel-next').click()
+          }
+        }
+        await hero.getByTestId('literature-carousel-previous').focus()
+        await page.keyboard.press('Enter')
+        await hero.getByTestId('literature-carousel-previous').click()
+        await expect(hero.getByTestId('literature-carousel-frame')).toHaveAttribute('href', `/literature/${books[0]!.id}`)
+        await hero.getByTestId('content-card-tags-more').click()
+        const tagsPanel = hero.getByTestId('content-card-tags')
+        await expect(tagsPanel.locator('a')).toHaveCount(6)
+        await expect(tagsPanel).toHaveAttribute('data-expanded', 'true')
         expect((await geometry(hero)).overflow).toBe(false)
-        if (index < sizes.length - 1) {
-          await hero.hover()
-          await hero.getByTestId('literature-carousel-next').click()
+        await page.keyboard.press('Escape')
+        await expect(tagsPanel).toHaveAttribute('data-expanded', 'false')
+        await hero.screenshot({ path: info.outputPath(`hero-${width}-${theme}.png`), scale: 'css' })
+        if (layout.rankingVisible) {
+          expect(await hero.getByTestId('literature-carousel-rank').evaluateAll(items => items.every(item => {
+            const title = item.lastElementChild!.firstElementChild!
+            return title.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1
+          }))).toBe(true)
+          await hero.getByTestId('literature-carousel-rank').nth(5).click()
+          await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[5]!.title)
+          await hero.getByTestId('literature-carousel-rank').first().click()
         }
       }
-      await hero.getByTestId('literature-carousel-previous').focus()
-      await page.keyboard.press('Enter')
-      await hero.getByTestId('literature-carousel-previous').click()
-      await expect(hero.getByTestId('literature-carousel-frame')).toHaveAttribute('href', `/literature/${books[0]!.id}`)
-      await hero.getByTestId('content-card-tags-more').click()
-      const tagsPanel = hero.getByTestId('content-card-tags')
-      await expect(tagsPanel.locator('a')).toHaveCount(6)
-      await expect(tagsPanel).toHaveAttribute('data-expanded', 'true')
-      expect((await geometry(hero)).overflow).toBe(false)
-      await page.keyboard.press('Escape')
-      await expect(tagsPanel).toHaveAttribute('data-expanded', 'false')
-      await hero.screenshot({ path: info.outputPath(`hero-${width}-${theme}.png`), scale: 'css' })
-      if (layout.rankingVisible) {
-        expect(await hero.getByTestId('literature-carousel-rank').evaluateAll(items => items.every(item => {
-          const title = item.lastElementChild!.firstElementChild!
-          return title.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1
-        }))).toBe(true)
-        await hero.getByTestId('literature-carousel-rank').nth(5).click()
-        await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[5]!.title)
-        await hero.getByTestId('literature-carousel-rank').first().click()
-      }
     }
-  }
-  for (let index = 0; index < 3; index++) await hero.getByTestId('literature-carousel-next').click()
-  await expect(hero.getByTestId('literature-carousel-frame').getByTestId('content-cover-placeholder')).toBeVisible()
-  expect((await geometry(hero)).overflow).toBe(false)
-  await hero.getByTestId('content-card-tags').locator('a').first().click()
-  await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('tag') === 'MLP')
-})
+    for (let index = 0; index < 3; index++) await hero.getByTestId('literature-carousel-next').click()
+    await expect(hero.getByTestId('literature-carousel-frame').getByTestId('content-cover-placeholder')).toBeVisible()
+    expect((await geometry(hero)).overflow).toBe(false)
+    await hero.getByTestId('content-card-tags').locator('a').first().click()
+    await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('tag') === 'MLP')
+  })
+}

@@ -38,44 +38,43 @@ async function openMusic(page: Page) {
   }
 }
 
-test('music carousel supports centered previews, keyboard, touch and independent work links', async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  const requests: URLSearchParams[] = []
-  await mocks(page, gate, requests)
-  const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
-  const loadingWidths = new Map<number, number>()
-  try {
-    await openMusic(page)
-    await expect(page.getByTestId('music-feature-carousel-skeleton')).toBeVisible()
-    const skeletons = page.getByTestId('content-discovery-skeleton')
-    await expect(skeletons).toHaveCount(1)
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 1000 })
-      const layout = await skeletons.first().evaluate(element => ({
-        columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
-        cardWidth: element.firstElementChild!.getBoundingClientRect().width
-      }))
-      expect(layout.columns).toBe(width >= 1280 ? 6 : width >= 768 ? 4 : width >= 640 ? 3 : 2)
-      loadingWidths.set(width, layout.cardWidth)
-    }
-  } finally { release() }
-  const carousel = page.getByTestId('music-feature-carousel')
-  await expect(carousel).toBeVisible()
-  await expect(carousel.getByTestId('music-carousel-slide')).toHaveCount(5)
-  await expect(carousel.getByTestId('music-carousel-vinyl')).toHaveCount(5)
-  await expect(carousel.getByTestId('music-carousel-pause')).toHaveCount(0)
-  await expect(page.getByTestId('shelf-scroller')).toHaveCount(0)
-  await expect(page.getByTestId('music-random-section')).toHaveCount(0)
-  await expect(page.getByTestId('music-popular-section')).toHaveCount(0)
-  expect(requests.map(query => ({ sort: query.get('sort'), size: query.get('size'), seed: query.get('seed') }))
-    .sort((a, b) => a.sort!.localeCompare(b.sort!))).toEqual([
-    { sort: 'recommended', size: '12', seed: null },
-    { sort: 'trending', size: '5', seed: null }
-  ])
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme })
+for (const theme of ['light', 'dark'] as const) {
+  test(`music carousel preserves centered previews and keyboard controls (${theme})`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const requests: URLSearchParams[] = []
+    await mocks(page, gate, requests)
+    const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
+    const loadingWidths = new Map<number, number>()
+    try {
+      await openMusic(page)
+      await expect(page.getByTestId('music-feature-carousel-skeleton')).toBeVisible()
+      const skeletons = page.getByTestId('content-discovery-skeleton')
+      await expect(skeletons).toHaveCount(1)
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 1000 })
+        const layout = await skeletons.first().evaluate(element => ({
+          columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
+          cardWidth: element.firstElementChild!.getBoundingClientRect().width
+        }))
+        expect(layout.columns).toBe(width >= 1280 ? 6 : width >= 768 ? 4 : width >= 640 ? 3 : 2)
+        loadingWidths.set(width, layout.cardWidth)
+      }
+    } finally { release() }
+    const carousel = page.getByTestId('music-feature-carousel')
+    await expect(carousel).toBeVisible()
+    await expect(carousel.getByTestId('music-carousel-slide')).toHaveCount(5)
+    await expect(carousel.getByTestId('music-carousel-vinyl')).toHaveCount(5)
+    await expect(carousel.getByTestId('music-carousel-pause')).toHaveCount(0)
+    await expect(page.getByTestId('shelf-scroller')).toHaveCount(0)
+    await expect(page.getByTestId('music-random-section')).toHaveCount(0)
+    await expect(page.getByTestId('music-popular-section')).toHaveCount(0)
+    expect(requests.map(query => ({ sort: query.get('sort'), size: query.get('size'), seed: query.get('seed') }))
+      .sort((a, b) => a.sort!.localeCompare(b.sort!))).toEqual([
+      { sort: 'recommended', size: '12', seed: null },
+      { sort: 'trending', size: '5', seed: null }
+    ])
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1000 })
       {
@@ -152,7 +151,16 @@ test('music carousel supports centered previews, keyboard, touch and independent
       await carousel.screenshot({ path: info.outputPath(`music-carousel-${width}-${theme}.png`), scale: 'css' })
       await page.getByTestId('content-discovery-feed').screenshot({ path: info.outputPath(`music-grid-${width}-${theme}.png`), scale: 'css' })
     }
-  }
+  })
+}
+
+test('music carousel supports touch navigation and independent work links', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mocks(page)
+  await openMusic(page)
+  const carousel = page.getByTestId('music-feature-carousel')
+  await expect(carousel).toBeVisible()
+  await expect(carousel.getByTestId('music-carousel-title')).toHaveText(items[0]!.title)
   if (info.project.name.includes('mobile')) {
     await carousel.scrollIntoViewIfNeeded()
     const client = await page.context().newCDPSession(page)
