@@ -26,6 +26,8 @@ watch(source, () => { failed.value = false })
     class="w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)]"
   >
     <img
+      loading="lazy"
+      decoding="async"
       :src="source"
       :alt="alt"
       :width="hasDimensions ? width! : undefined"

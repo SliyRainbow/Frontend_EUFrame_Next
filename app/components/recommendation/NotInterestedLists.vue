@@ -87,7 +87,7 @@ function authorName(author: MutedAuthor): string {
           class="flex items-center gap-3 rounded-[var(--md-sys-shape-large)] p-2 transition hover:bg-[var(--md-sys-color-surface-container-low)]"
         >
           <NuxtLink :to="`/user/${encodeURIComponent(author.id)}`" class="flex min-w-0 flex-1 items-center gap-3">
-            <img v-if="author.avatarUrl" :src="author.avatarUrl" :alt="authorName(author)" class="size-9 rounded-full object-cover" loading="lazy">
+            <img v-if="author.avatarUrl" decoding="async" :src="author.avatarUrl" :alt="authorName(author)" class="size-9 rounded-full object-cover" loading="lazy">
             <span v-else class="grid size-9 place-items-center rounded-full bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]">
               <UIcon name="i-lucide-user" class="size-4" />
             </span>

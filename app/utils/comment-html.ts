@@ -78,7 +78,8 @@ export function commentTextToHtml(
   html += paragraphToHtml(text.slice(cursor), mentions)
 
   for (const url of images) {
-    if (SAFE_IMAGE_SRC.test(url)) html += `<p><img src="${escapeHtml(url)}" alt=""></p>`
+    // 懒加载写进 HTML 本身：这条路径产出的 <img> 不经过模板，客户端补属性已经太晚
+    if (SAFE_IMAGE_SRC.test(url)) html += `<p><img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async"></p>`
   }
   return html
 }

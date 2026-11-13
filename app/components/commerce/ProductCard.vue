@@ -91,6 +91,7 @@ const skuCountLabel = computed(() =>
     >
       <img
         v-if="hasCover"
+        decoding="async"
         data-testid="product-card-cover"
         class="absolute inset-0 h-full w-full object-cover"
         :src="coverUrl"

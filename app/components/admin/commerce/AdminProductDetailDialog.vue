@@ -98,7 +98,7 @@ function stockLabel(sku: ProductSku): string {
               :aria-label="t('admin.products.detail.openImage', { index: 1 })"
               class="absolute inset-0"
             >
-              <img :src="mainImage" :alt="product.title" class="size-full object-cover" @error="markFailed(mainImage)">
+              <img loading="lazy" decoding="async" :src="mainImage" :alt="product.title" class="size-full object-cover" @error="markFailed(mainImage)">
               <span class="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{{ t('admin.products.detail.mainImage') }}</span>
             </a>
             <div v-else data-testid="admin-product-detail-no-image" class="absolute inset-0 grid place-items-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -119,7 +119,7 @@ function stockLabel(sku: ProductSku): string {
               :aria-label="t('admin.products.detail.openImage', { index: index + 2 })"
               class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] transition hover:border-[var(--md-sys-color-primary)]"
             >
-              <img :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="markFailed(image)">
+              <img decoding="async" :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="markFailed(image)">
             </a>
           </div>
         </div>
@@ -155,7 +155,7 @@ function stockLabel(sku: ProductSku): string {
                   <tr v-for="sku in product.skus" :key="sku.id" :data-testid="`admin-product-detail-sku-${sku.id}`" :class="sku.active ? '' : 'opacity-60'">
                     <td class="px-3 py-2">
                       <span class="relative block size-9 overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]">
-                        <img v-if="skuImage(sku)" :src="skuImage(sku)" alt="" class="absolute inset-0 size-full object-cover">
+                        <img v-if="skuImage(sku)" loading="lazy" decoding="async" :src="skuImage(sku)" alt="" class="absolute inset-0 size-full object-cover">
                       </span>
                     </td>
                     <td class="px-3 py-2 text-[var(--md-sys-color-on-surface)]">

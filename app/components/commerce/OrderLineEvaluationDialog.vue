@@ -180,7 +180,7 @@ async function submit() {
             :data-testid="`order-evaluation-photo-${index}`"
             class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]"
           >
-            <img v-if="safeImageUrl(url)" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
+            <img v-if="safeImageUrl(url)" loading="lazy" decoding="async" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
             <button
               type="button"
               :data-testid="`order-evaluation-photo-remove-${index}`"

@@ -27,7 +27,7 @@ const title = computed(() => (props.item.kind === 'USER_TITLE' && props.item.tit
 <template>
   <div data-testid="decoration-preview" class="grid place-items-center">
     <div v-if="item.kind === 'AVATAR_FRAME'" class="relative size-16">
-      <img v-if="avatarUrl" :src="avatarUrl" alt="" class="size-16 rounded-full object-cover">
+      <img v-if="avatarUrl" loading="lazy" decoding="async" :src="avatarUrl" alt="" class="size-16 rounded-full object-cover">
       <div
         v-else
         class="grid size-16 place-items-center rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"

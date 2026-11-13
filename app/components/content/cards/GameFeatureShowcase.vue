@@ -67,7 +67,7 @@ function move(travel: -1 | 1) {
           <!-- 保留六张封面以提前加载，进入与离开同时进行，链接保持稳定。 -->
           <Transition v-for="(game, index) in games" :key="game.id" name="game-cover" :css="!reducedMotion">
             <div v-show="index === activeIndex" data-testid="game-showcase-visual" :data-active="index === activeIndex" class="game-showcase__visual" aria-hidden="true">
-              <img v-if="hasCover(game)" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined" class="game-showcase__image absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" decoding="async" @error="markCoverFailed">
+              <img v-if="hasCover(game)" loading="lazy" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined" class="game-showcase__image absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" decoding="async" @error="markCoverFailed">
               <ContentCoverPlaceholder v-else kind="game" :title="game.title" />
             </div>
           </Transition>
@@ -120,7 +120,7 @@ function move(travel: -1 | 1) {
             <p class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.games.shelves.popular.otherSelections') }}</p>
             <div class="game-showcase__thumbnails">
               <button v-for="(game, index) in games" :key="game.id" type="button" data-testid="game-showcase-thumbnail" class="game-showcase__thumbnail" :aria-label="t('pages.games.shelves.popular.selectGame', { title: game.title })" :aria-pressed="index === activeIndex" @click="selectGame(index)">
-                <span class="absolute inset-0" aria-hidden="true"><img v-if="hasCover(game)" class="absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" loading="lazy" @error="markCoverFailed"><ContentCoverPlaceholder v-else kind="game" :title="game.title" /></span>
+                <span class="absolute inset-0" aria-hidden="true"><img v-if="hasCover(game)" decoding="async" class="absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" loading="lazy" @error="markCoverFailed"><ContentCoverPlaceholder v-else kind="game" :title="game.title" /></span>
                 <md-ripple />
               </button>
             </div>

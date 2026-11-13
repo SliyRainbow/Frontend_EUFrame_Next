@@ -238,7 +238,7 @@ function inputValue(event: Event): string {
         />
       </li>
       <li v-for="item in uploads.pending.value" :key="item.id" :data-testid="`gallery-upload-${item.status}`" class="relative overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container-high)]">
-        <img :src="item.previewUrl" alt="" class="aspect-square w-full object-cover opacity-60">
+        <img loading="lazy" decoding="async" :src="item.previewUrl" alt="" class="aspect-square w-full object-cover opacity-60">
         <div class="absolute inset-x-0 bottom-0 space-y-1 bg-[color-mix(in_srgb,var(--md-sys-color-surface-container-highest)_92%,transparent)] p-2 text-xs">
           <p class="truncate font-medium">{{ item.fileName }}</p>
           <div v-if="item.status !== 'failed'" class="h-1 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-low)]">

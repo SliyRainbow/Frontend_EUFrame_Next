@@ -350,7 +350,7 @@ watch(
     <!-- 主输入框：输入区在上、工具条在下，工具条与提交按钮同处一个边框内 -->
     <div data-testid="comment-input-row" class="mb-6 flex gap-3">
       <div v-if="isAuthenticated && currentUserAvatarUrl" data-testid="comment-input-avatar" class="size-11 shrink-0 overflow-hidden rounded-full">
-        <img :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
+        <img loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
       </div>
       <div v-else data-testid="comment-input-avatar-fallback" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
         <UIcon name="i-lucide-user" class="size-5" />
@@ -392,10 +392,10 @@ watch(
           @click="handleInputClick"
         >
 
-        <!-- 待发送的贴图：缩略图 + 移除，发出后由 commentTextToHtml 拼成 <img> 块 -->
+        <!-- 待发送的贴图：缩略图 + 移除，发出后由 commentTextToHtml 拼成 <img loading="lazy" decoding="async"> 块 -->
         <ul v-if="attachments.length" data-testid="comment-attachments" class="flex flex-wrap gap-2 px-4 pb-1">
           <li v-for="url in attachments" :key="url" class="relative">
-            <img :src="url" alt="" class="size-16 rounded-lg object-cover">
+            <img loading="lazy" decoding="async" :src="url" alt="" class="size-16 rounded-lg object-cover">
             <button
               type="button"
               data-testid="comment-attachment-remove"

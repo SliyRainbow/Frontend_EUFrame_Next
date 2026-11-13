@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <div v-for="(item, index) in items" :key="`${item.id}:${wrapGeneration[item.id] ?? 0}`" class="music-feature-carousel__slide" :class="[`is-${position(index)}`, { 'is-repositioning': Boolean(repositioning[item.id]) }]" :data-cover-id="item.id" :data-wrap-from="repositioning[item.id]" :aria-hidden="position(index) === 'hidden'" :inert="position(index) === 'hidden'" data-testid="music-carousel-slide" :data-position="position(index)">
           <div class="music-feature-carousel__jacket">
-            <img v-if="safeImageUrl(item.coverUrl) && !failedCovers.has(item.id)" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" class="music-feature-carousel__image pointer-events-none h-full w-full object-cover" :loading="index === 0 ? 'eager' : 'lazy'" @error="failedCovers.add(item.id)">
+            <img v-if="safeImageUrl(item.coverUrl) && !failedCovers.has(item.id)" decoding="async" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" class="music-feature-carousel__image pointer-events-none h-full w-full object-cover" :loading="index === 0 ? 'eager' : 'lazy'" @error="failedCovers.add(item.id)">
             <ContentCoverPlaceholder v-else kind="music" :title="item.title" class="pointer-events-none" />
             <NuxtLink v-if="index === activeIndex" :to="`/music/${encodeURIComponent(item.id)}`" :aria-label="item.title" data-testid="music-carousel-cover-link" class="music-feature-carousel__hit">
               <md-ripple />

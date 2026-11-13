@@ -51,6 +51,7 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
   >
     <img
       v-if="hasCover"
+      decoding="async"
       data-testid="gallery-card-cover"
       class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
       :src="coverUrl"
@@ -69,6 +70,7 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
       <div class="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
         <img
           v-if="hasAvatar"
+          decoding="async"
           data-testid="gallery-card-avatar"
           class="size-4 shrink-0 rounded-full object-cover ring-1 ring-white/40"
           :src="avatarUrl"

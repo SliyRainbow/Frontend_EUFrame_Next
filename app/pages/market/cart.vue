@@ -111,6 +111,8 @@ onMounted(() => { void cart.refresh() })
           <div class="size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)]">
             <img
               v-if="safeImageUrl(item.coverUrl)"
+              loading="lazy"
+              decoding="async"
               :src="safeImageUrl(item.coverUrl)!"
               :alt="item.productTitle ?? ''"
               class="size-full object-cover"

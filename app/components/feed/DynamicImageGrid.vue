@@ -55,6 +55,7 @@ const LAYOUT_CLASS = {
       :class="layout === 'single' ? 'aspect-[4/3]' : 'aspect-square'"
     >
       <img
+        decoding="async"
         :src="image"
         :alt="`${alt} ${index + 1}`"
         loading="lazy"

@@ -98,7 +98,7 @@ watch(episode, () => {
         </div>
       </template>
       <div v-else class="review-article__cover" data-testid="review-cover">
-        <img v-if="article.cover?.url" :src="article.cover.url" :alt="t(`${PREVIEW}.coverAlt`)">
+        <img v-if="article.cover?.url" loading="lazy" decoding="async" :src="article.cover.url" :alt="t(`${PREVIEW}.coverAlt`)">
         <div v-else class="review-unavailable">
           <UIcon name="i-lucide-image-off" /><span>{{ coverNote }}</span>
         </div>

@@ -115,7 +115,7 @@ function valueFromEvent(event: Event): string {
       <p class="review-eyebrow">{{ t(`${INSPECTOR}.work.eyebrow`) }}</p>
       <figure v-if="showsCover" data-testid="review-cover-thumb" :class="['work-cover', { 'work-cover--square': article.type === 'MUSIC' }]">
         <a v-if="article.cover?.url" :href="article.cover.url" target="_blank" rel="noopener noreferrer" :title="t(`${INSPECTOR}.work.cover`)">
-          <img :src="article.cover.url" :alt="t(`${INSPECTOR}.work.cover`)">
+          <img loading="lazy" decoding="async" :src="article.cover.url" :alt="t(`${INSPECTOR}.work.cover`)">
         </a>
         <span v-else class="work-cover__empty"><UIcon name="i-lucide-image-off" />{{ coverNote }}</span>
       </figure>
@@ -139,7 +139,7 @@ function valueFromEvent(event: Event): string {
       <p class="review-eyebrow">{{ t(`${INSPECTOR}.author.eyebrow`) }}</p>
       <div class="author-row">
         <div class="author-avatar">
-          <img v-if="authorAvatar" data-testid="review-author-avatar" :src="authorAvatar" alt="" @error="avatarFailed = true">
+          <img v-if="authorAvatar" loading="lazy" decoding="async" data-testid="review-author-avatar" :src="authorAvatar" alt="" @error="avatarFailed = true">
           <template v-else>{{ authorName.slice(0, 1).toUpperCase() }}</template>
         </div>
         <div>

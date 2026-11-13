@@ -110,6 +110,7 @@ onBeforeUnmount(() => {
           <div v-show="index === activeIndex" class="video-feature-carousel__visual" aria-hidden="true">
             <img
               v-if="hasCover(item)"
+              loading="lazy"
               :data-testid="index === activeIndex ? 'video-hero-cover' : undefined"
               class="video-feature-carousel__image absolute inset-0 h-full w-full object-cover"
               :src="safeImageUrl(item.coverUrl)"

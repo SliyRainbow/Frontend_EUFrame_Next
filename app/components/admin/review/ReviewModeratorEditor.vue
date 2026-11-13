@@ -118,7 +118,7 @@ function save() {
       </div>
       <div class="moderator-editor__cover">
         <div class="moderator-editor__cover-preview">
-          <img v-if="selectedCoverUrl" :src="selectedCoverUrl" :alt="t(`${EDITOR}.cover.selectedAlt`)">
+          <img v-if="selectedCoverUrl" loading="lazy" decoding="async" :src="selectedCoverUrl" :alt="t(`${EDITOR}.cover.selectedAlt`)">
           <span v-else><UIcon name="i-lucide-image-off" />{{ t(`${EDITOR}.cover.empty`) }}</span>
         </div>
         <div class="moderator-editor__cover-options" role="radiogroup" :aria-label="t(`${EDITOR}.cover.groupLabel`)">
@@ -128,7 +128,7 @@ function save() {
           </label>
           <label v-for="media in imageOptions" :key="media.id">
             <md-radio name="review-cover" :value="media.id" :checked="draft.coverAssetId === media.id" @change="draft.coverAssetId = media.id" />
-            <img :src="media.previewUrl" alt="">
+            <img loading="lazy" decoding="async" :src="media.previewUrl" alt="">
             <span>{{ media.originalFilename || t(`${EDITOR}.cover.imageFallback`, { id: media.id }) }}</span>
           </label>
           <p v-if="!imageOptions.length">{{ t(`${EDITOR}.cover.noImages`) }}</p>

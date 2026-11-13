@@ -36,6 +36,7 @@ const badges = computed(() => {
   >
     <img
       v-if="topic.author.avatarUrl"
+      decoding="async"
       :src="topic.author.avatarUrl"
       :alt="topic.author.displayName"
       class="size-10 shrink-0 rounded-full object-cover"
@@ -87,6 +88,7 @@ const badges = computed(() => {
 
     <img
       v-if="topic.coverImage"
+      decoding="async"
       :src="topic.coverImage"
       alt=""
       class="hidden h-[4.5rem] w-28 shrink-0 rounded-lg object-cover sm:block"

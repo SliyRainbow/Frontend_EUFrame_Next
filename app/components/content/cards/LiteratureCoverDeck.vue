@@ -44,7 +44,7 @@ function depth(index: number) {
           data-testid="literature-cover-card"
           :data-expanded="index === activeIndex"
         >
-          <img v-if="hasCover(book)" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="safeImageUrl(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'" @error="failedCovers.add(safeImageUrl(book.coverUrl))">
+          <img v-if="hasCover(book)" decoding="async" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="safeImageUrl(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'" @error="failedCovers.add(safeImageUrl(book.coverUrl))">
           <ContentCoverPlaceholder v-else kind="literature" :title="book.title" />
           <NuxtLink v-if="index === activeIndex" :to="`/literature/${encodeURIComponent(book.id)}`" :aria-label="book.title" data-testid="literature-carousel-frame" class="literature-cover-deck__hit">
             <md-ripple />

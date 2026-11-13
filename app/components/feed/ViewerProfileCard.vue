@@ -45,7 +45,7 @@ const viewer = computed(() => {
     class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-4"
   >
     <NuxtLink :to="viewer.href" class="group flex min-w-0 items-center gap-3">
-      <img v-if="viewer.avatar" :src="viewer.avatar" alt="" class="size-12 shrink-0 rounded-full object-cover">
+      <img v-if="viewer.avatar" loading="lazy" decoding="async" :src="viewer.avatar" alt="" class="size-12 shrink-0 rounded-full object-cover">
       <span v-else class="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <UIcon name="i-lucide-user" class="size-6" />
       </span>

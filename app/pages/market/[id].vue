@@ -389,6 +389,8 @@ useSeo({
         >
           <img
             v-if="displayImageUrl"
+            loading="lazy"
+            decoding="async"
             data-testid="market-detail-cover"
             class="absolute inset-0 h-full w-full object-cover"
             :src="displayImageUrl"
@@ -424,6 +426,7 @@ useSeo({
             @click="selectGalleryImage(index)"
           >
             <img
+              decoding="async"
               :src="image"
               :alt="t('pages.market.detail.galleryImage', { index: index + 1 })"
               class="absolute inset-0 size-full object-cover"
@@ -554,6 +557,8 @@ useSeo({
               <span class="relative block size-16 overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]">
                 <img
                   v-if="skuImageShown(sku)"
+                  loading="lazy"
+                  decoding="async"
                   :src="skuImageShown(sku)!"
                   :alt="sku.displayName"
                   class="absolute inset-0 size-full object-cover"

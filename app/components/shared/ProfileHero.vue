@@ -69,6 +69,8 @@ function onAvatarClick() {
     >
       <img
         v-if="profile.banner"
+        loading="lazy"
+        decoding="async"
         :src="safeImageUrl(profile.banner)"
         :alt="profile.nickname"
         class="h-full w-full object-cover"
@@ -101,6 +103,8 @@ function onAvatarClick() {
           >
             <img
               v-if="avatarUrl"
+              loading="lazy"
+              decoding="async"
               :src="avatarUrl"
               :alt="profile.nickname"
               class="h-full w-full object-cover"

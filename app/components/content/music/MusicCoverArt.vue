@@ -15,7 +15,7 @@ watch(() => props.url, () => { failed.value = false })
 
 <template>
   <div class="aspect-square overflow-hidden bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
-    <img v-if="source" :src="source" :alt="alt" class="size-full object-cover" @error="failed = true">
+    <img v-if="source" loading="lazy" decoding="async" :src="source" :alt="alt" class="size-full object-cover" @error="failed = true">
     <div v-else data-testid="music-cover-placeholder" class="grid size-full place-items-center">
       <UIcon name="i-mdi-music-note" class="size-[40%]" />
     </div>

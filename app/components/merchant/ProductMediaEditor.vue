@@ -114,7 +114,7 @@ function removeAttribute(index: number) {
         :data-testid="`merchant-product-image-row-${index}`"
       >
         <span class="relative size-12 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
-          <img v-if="previewUrl(url)" :src="previewUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
+          <img v-if="previewUrl(url)" loading="lazy" decoding="async" :src="previewUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
           <span v-else class="grid size-full place-items-center text-[var(--md-sys-color-on-surface-variant)]">
             <UIcon name="i-lucide-image" class="size-4" />
           </span>

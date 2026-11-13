@@ -25,10 +25,11 @@ watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
     <NuxtLink data-testid="music-mini-card-link" :to="`/music/${encodeURIComponent(data.id)}`" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
       data-testid="music-mini-card-cover"
-      class="relative aspect-square w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+      class="relative aspect-square w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)]"
     >
       <img
         v-if="hasCover"
+        decoding="async"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
         :src="coverUrl"
         :alt="data.title"
@@ -59,7 +60,7 @@ watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
         class="mt-auto flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
         :title="data.author"
       >
-        <img v-if="avatarUrl" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy" @error="avatarFailed = true">
+        <img v-if="avatarUrl" decoding="async" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy" @error="avatarFailed = true">
         <span v-else data-testid="music-mini-card-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="data.author">
           <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
         </span>

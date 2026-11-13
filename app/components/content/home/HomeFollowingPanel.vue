@@ -214,6 +214,8 @@ function react(entry: FollowingEntry) {
         >
           <img
             v-if="timeline.author.value.avatar"
+            loading="lazy"
+            decoding="async"
             :src="timeline.author.value.avatar"
             alt=""
             class="size-9 shrink-0 rounded-full object-cover"

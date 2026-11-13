@@ -32,10 +32,11 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
     <div class="literature-book-card__layout">
       <div
         data-testid="literature-book-card-cover"
-        class="literature-book-card__cover relative self-start overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+        class="literature-book-card__cover relative self-start overflow-hidden bg-[var(--ef-content-card-media)]"
       >
         <img
           v-if="hasCover"
+          decoding="async"
           class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
           :src="coverUrl"
           :alt="data.title"
@@ -87,6 +88,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
           <span data-testid="literature-book-card-author" :title="data.author" class="flex min-w-0 items-center gap-1.5">
             <img
               v-if="hasAvatar"
+              decoding="async"
               data-testid="literature-book-card-avatar"
               class="size-5 shrink-0 rounded-full object-cover"
               :src="avatarUrl"

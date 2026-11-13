@@ -95,13 +95,13 @@ describe('commentTextToHtml code blocks and images', () => {
 
   it('appends attached images as their own blocks', () => {
     const html = commentTextToHtml('看图', [], ['https://cdn.example.com/a.png', '/api/uploads/b.png'])
-    expect(html).toBe('<p>看图</p><p><img src="https://cdn.example.com/a.png" alt=""></p>'
-      + '<p><img src="/api/uploads/b.png" alt=""></p>')
+    expect(html).toBe('<p>看图</p><p><img src="https://cdn.example.com/a.png" alt="" loading="lazy" decoding="async"></p>'
+      + '<p><img src="/api/uploads/b.png" alt="" loading="lazy" decoding="async"></p>')
   })
 
   it('allows an image-only reply', () => {
     expect(commentTextToHtml('', [], ['https://cdn.example.com/a.png']))
-      .toBe('<p><img src="https://cdn.example.com/a.png" alt=""></p>')
+      .toBe('<p><img src="https://cdn.example.com/a.png" alt="" loading="lazy" decoding="async"></p>')
   })
 
   it('drops image urls that are neither http(s) nor a site-relative path', () => {

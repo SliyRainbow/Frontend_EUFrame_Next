@@ -281,6 +281,7 @@ watch(() => props.images.map(image => image.id).join('|'), () => {
         <div class="relative overflow-hidden">
           <img
             v-if="imageUrl(image, true) && !failed.has(image.id)"
+            decoding="async"
             :src="imageUrl(image, true)"
             :alt="image.altText"
             class="h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
@@ -402,6 +403,8 @@ watch(() => props.images.map(image => image.id).join('|'), () => {
             <img
               v-if="activeImage && imageUrl(activeImage)"
               :key="activeImage.id"
+              loading="lazy"
+              decoding="async"
               :src="imageUrl(activeImage)"
               :alt="activeImage.altText"
               class="gallery-lightbox__image max-h-[84vh] max-w-[90vw] object-contain drop-shadow-[0_12px_40px_rgba(0,0,0,0.85)] will-change-transform select-none pointer-events-auto"
@@ -463,6 +466,7 @@ watch(() => props.images.map(image => image.id).join('|'), () => {
                 >
                   <img
                     v-if="imageUrl(img, true)"
+                    decoding="async"
                     :src="imageUrl(img, true)"
                     :alt="img.altText"
                     class="size-full object-cover"

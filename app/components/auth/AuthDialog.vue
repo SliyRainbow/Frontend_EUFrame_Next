@@ -49,6 +49,7 @@ watch(() => route.fullPath, closeAuthDialog)
       <!-- Decorative image; excluded from the accessibility tree. -->
       <div class="auth-split__art" aria-hidden="true">
         <img
+          loading="lazy"
           data-testid="auth-dialog-art"
           class="auth-split__image dark:brightness-[0.85]"
           src="/auth/panel.webp"

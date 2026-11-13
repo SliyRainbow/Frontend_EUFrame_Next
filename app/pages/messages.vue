@@ -149,6 +149,8 @@ async function openNotification(item: NotificationItem) {
             >
               <img
                 v-if="safeImageUrl(conv.otherUserAvatar)"
+                loading="lazy"
+                decoding="async"
                 :src="safeImageUrl(conv.otherUserAvatar)"
                 :alt="conv.otherUserName"
                 class="size-10 shrink-0 rounded-full object-cover"
@@ -219,6 +221,8 @@ async function openNotification(item: NotificationItem) {
               >
                 <img
                   v-if="safeImageUrl(item.actorAvatar)"
+                  loading="lazy"
+                  decoding="async"
                   :src="safeImageUrl(item.actorAvatar)"
                   :alt="item.actorName ?? ''"
                   class="size-9 shrink-0 rounded-full object-cover"
@@ -306,6 +310,8 @@ async function openNotification(item: NotificationItem) {
           </button>
           <img
             v-if="safeImageUrl(activeConversation.otherUserAvatar)"
+            loading="lazy"
+            decoding="async"
             :src="safeImageUrl(activeConversation.otherUserAvatar)"
             :alt="activeConversation.otherUserName"
             class="size-9 shrink-0 rounded-full object-cover"

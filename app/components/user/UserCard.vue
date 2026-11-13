@@ -32,6 +32,7 @@ const hasAvatarImage = computed(() => Boolean(avatarUrl.value && !avatarFailed.v
     <div data-testid="user-card-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
       <img
         v-if="hasAvatarImage"
+        decoding="async"
         :src="avatarUrl"
         :alt="displayName"
         class="size-full object-cover"

@@ -30,6 +30,7 @@ watch(avatarUrl, () => { avatarFailed.value = false })
     <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--ef-content-card-media)]">
       <img
         v-if="coverUrl && !coverFailed"
+        decoding="async"
         :src="coverUrl"
         alt=""
         class="gallery-mini-card__image size-full object-cover"
@@ -67,6 +68,7 @@ watch(avatarUrl, () => { avatarFailed.value = false })
         <div class="flex min-w-0 items-center gap-1">
           <img
             v-if="avatarUrl && !avatarFailed"
+            decoding="async"
             :src="avatarUrl"
             alt=""
             class="size-3.5 shrink-0 rounded-full object-cover"

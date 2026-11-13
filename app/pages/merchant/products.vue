@@ -309,6 +309,8 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
         <div class="flex flex-wrap items-start gap-4">
           <img
             v-if="product.coverUrl"
+            loading="lazy"
+            decoding="async"
             :src="product.coverUrl"
             :alt="product.title"
             class="size-20 shrink-0 rounded-[var(--md-sys-shape-medium)] object-cover"

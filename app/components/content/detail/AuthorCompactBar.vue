@@ -46,7 +46,7 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
     </template>
     <template v-else>
       <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
-        <img v-if="avatarUrl" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname">
+        <img v-if="avatarUrl" loading="lazy" decoding="async" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname">
         <div v-else data-testid="author-compact-avatar" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 shadow-xs">
           <UIcon name="i-lucide-user" class="size-5" />
         </div>
