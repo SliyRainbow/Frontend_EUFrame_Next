@@ -265,7 +265,7 @@ describe('AppSidebar', () => {
       .attributes('href')).toBe('/admin/system/third-party-login')
   })
 
-  it('打开一组设置里的某一项时，这一组亮起并展开，别的组不动', () => {
+  it('打开设置子路由时只更新选中态，子菜单保持收起', () => {
     // 维护模式与这一组的标题（站点基础）是平级路径，不在它之下
     setMockRoute({ path: '/admin/system/maintenance' })
     const wrapper = mount(AppSidebar, {
@@ -274,7 +274,7 @@ describe('AppSidebar', () => {
     })
 
     expect(wrapper.get('[data-nav-key="admin-site-settings"]').attributes('data-active')).toBe('true')
-    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('[data-nav-key="admin-setting-maintenance"]').attributes('data-active')).toBe('true')
     expect(wrapper.get('[data-nav-key="admin-service-settings"]').attributes('data-active')).toBe('false')
     expect(wrapper.get('[data-nav-toggle="admin-service-settings"]').attributes('aria-expanded')).toBe('false')
@@ -590,15 +590,26 @@ describe('UserMenu', () => {
       expect(wrapper.emitted('navigate')).toBeUndefined()
     })
 
-    it('进入分区后自动展开子菜单', () => {
+    it('进入分区后保持收起，只有右侧按钮可以展开子菜单', async () => {
       setMockRoute({ path: '/video' })
       const wrapper = mount(AppSidebar, {
         props: { collapsed: false, groups: groupsWithChildren },
         global
       })
 
-      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('false')
       expect(wrapper.get('[data-nav-key="video"]').attributes('data-active')).toBe('true')
+      await wrapper.get('[data-nav-key="video"]').trigger('click')
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('false')
+      await wrapper.get('[data-nav-toggle="video"]').trigger('click')
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('true')
+      setMockRoute({ path: '/video/42' })
+      await nextTick()
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('true')
+      await wrapper.get('[data-nav-toggle="video"]').trigger('click')
+      setMockRoute({ path: '/video/43' })
+      await nextTick()
+      expect(wrapper.get('[data-nav-toggle="video"]').attributes('aria-expanded')).toBe('false')
     })
 
     it('折叠态退化为图标直达链接，不渲染子菜单与箭头', () => {

@@ -47,15 +47,113 @@ describe('content discovery cards', () => {
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').attributes('href')).toBe('/literature/book-1')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
-    expect(wrapper.get('[data-testid="literature-carousel-rank-list"]').classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-[var(--md-sys-shape-extra-large)]', 'bg-[var(--md-sys-color-surface-container-low)]']))
-    expect(wrapper.get('[data-testid="literature-carousel-rank"]').classes()).toEqual(expect.arrayContaining(['min-h-16', 'items-center', 'px-4', 'py-3']))
-    expect(wrapper.get('[data-testid="literature-carousel-rank"]').find('.min-w-0').classes()).toContain('pl-2')
-    expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')[1].find('.tabular-nums').classes()).toContain('text-[var(--md-sys-color-on-surface)]')
+    expect(wrapper.get('[data-testid="literature-carousel-read"]').attributes('href')).toBe('/literature/book-1')
+    expect(wrapper.get('[data-testid="literature-carousel-rank"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.find('[data-testid="literature-carousel-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
     await wrapper.get('[data-testid="literature-carousel-next"]').trigger('click')
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    expect(wrapper.get('[data-testid="literature-carousel-read"]').attributes('href')).toBe('/literature/book-2')
+    expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')[1]!.attributes('aria-pressed')).toBe('true')
     wrapper.unmount()
+  })
+
+  it('keeps literature rotation paused until both pointer and keyboard focus leave', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
+    const region = wrapper.get('section')
+    await region.trigger('focusin')
+    await region.trigger('mouseenter')
+    await region.trigger('mouseleave')
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+
+    await region.trigger('focusout', { relatedTarget: wrapper.get('[data-testid="literature-carousel-next"]').element })
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    await region.trigger('focusout', { relatedTarget: document.body })
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('unfolds a selected cover, collapses the previous cover and moves focus to the work link', async () => {
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global, attachTo: document.body })
+    const cards = () => wrapper.findAll('[data-testid="literature-cover-card"]')
+    expect(cards().map(card => card.attributes('data-expanded'))).toEqual(['true', 'false'])
+    await wrapper.get('[data-testid="literature-cover-select"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(cards().map(card => card.attributes('data-expanded'))).toEqual(['false', 'true'])
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    const link = wrapper.get('[data-testid="literature-carousel-frame"]')
+    expect(link.attributes('href')).toBe('/literature/book-2')
+    expect(document.activeElement).toBe(link.element)
+    await wrapper.get('[data-testid="literature-cover-select"]').trigger('click')
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+  })
+
+  it('recovers a folded cover when its failed image URL is replaced', async () => {
+    const book = { ...literature, coverUrl: '/first-cover.png' }
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [book, literatureTwo] }, global })
+    await wrapper.get('[data-testid="literature-carousel-cover"]').trigger('error')
+    expect(wrapper.find('[data-testid="literature-carousel-cover"]').exists()).toBe(false)
+    expect(wrapper.get('[data-expanded="true"]').find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+    await wrapper.setProps({ items: [{ ...book, coverUrl: '/replacement-cover.png' }, literatureTwo] })
+    expect(wrapper.get('[data-testid="literature-carousel-cover"]').attributes('src')).toBe('/replacement-cover.png')
+  })
+
+  it('starts literature rotation after loading and retains the selected work when reordered', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo], loading: true }, global })
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(wrapper.get('[data-testid="literature-popular-skeleton"]').attributes('aria-busy')).toBe('true')
+    expect(wrapper.find('[data-testid="literature-carousel-read"]').exists()).toBe(false)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    await wrapper.setProps({ items: [literatureTwo, literature] })
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+    await wrapper.setProps({ items: [literature] })
+    expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+    expect(wrapper.find('[data-testid="literature-carousel-next"]').exists()).toBe(false)
+    await wrapper.setProps({ items: [] })
+    expect(wrapper.find('section').exists()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('responds to reduced motion and page visibility changes while allowing manual selection', async () => {
+    vi.useFakeTimers()
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const matches = vi.spyOn(query, 'matches', 'get').mockReturnValue(false)
+    const media = vi.spyOn(window, 'matchMedia').mockReturnValue(query)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    try {
+      const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
+      matches.mockReturnValue(true)
+      query.dispatchEvent(new Event('change'))
+      await vi.advanceTimersByTimeAsync(9000)
+      expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+      await wrapper.get('[data-testid="literature-carousel-next"]').trigger('click')
+      expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+      matches.mockReturnValue(false)
+      query.dispatchEvent(new Event('change'))
+      hidden.mockReturnValue(true)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(9000)
+      expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
+      hidden.mockReturnValue(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(8000)
+      expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      matches.mockRestore()
+      media.mockRestore()
+      hidden.mockRestore()
+    }
   })
 
   it('switches the active game without enlarging a regular game card', async () => {
@@ -75,7 +173,7 @@ describe('content discovery cards', () => {
     wrapper.unmount()
   })
 
-  it('renders the gallery mini card with an optional rank badge (top-1 highlighted)', () => {
+  it('renders the gallery link with an optional rank badge', () => {
     const item: GalleryCardData = {
       id: 'g1', title: '画集一', author: '画师', avatarUrl: null, coverUrl: '/g1.jpg',
       ratio: '1:1', thumbHue: 0, likes: '12', views: '34', ago: '今天', tags: []
@@ -87,9 +185,9 @@ describe('content discovery cards', () => {
     const ranked = mount(GalleryMiniCard, { props: { data: item, rank: 1 }, global })
     const badge = ranked.get('[data-testid="gallery-mini-card-rank"]')
     expect(badge.text()).toBe('1')
-    expect(badge.classes()).toContain('bg-slate-900')
+    expect(badge.text()).toBe('1')
 
     const third = mount(GalleryMiniCard, { props: { data: item, rank: 3 }, global })
-    expect(third.get('[data-testid="gallery-mini-card-rank"]').classes()).toContain('bg-black/45')
+    expect(third.get('[data-testid="gallery-mini-card-rank"]').text()).toBe('3')
   })
 })

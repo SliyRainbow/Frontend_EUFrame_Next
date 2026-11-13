@@ -1,61 +1,204 @@
-/* 热门文学与骨架共用容器断点；封面贴合外框，内边距只作用于资料区。 */
+/* 头图与骨架共用结构、表面和容器断点，按内容区宽度调整封面与资料的顺序。 */
 .literature-feature {
   container: literature-feature / inline-size;
+  color: var(--md-sys-color-on-surface);
 }
 
 .literature-feature__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
+  gap: 1rem;
 }
 
 .literature-feature__content {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-areas: "media" "details";
+  gap: 1.25rem;
+  padding: 1rem;
+  border-radius: var(--md-sys-shape-extra-large);
+  background: var(--md-sys-color-surface-container-low);
 }
 
-.literature-feature__cover {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 22rem;
+.literature-feature__media {
+  position: relative;
+  grid-area: media;
+  display: grid;
+  min-width: 0;
+  height: 17rem;
+  overflow: hidden;
+  isolation: isolate;
+  place-items: center;
+  border-radius: var(--md-sys-shape-extra-large);
+  background: var(--md-sys-color-secondary-container);
 }
 
 .literature-feature__details {
-  padding: 1.25rem;
+  grid-area: details;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
 }
+
+.literature-feature__title-link {
+  display: block;
+}
+
+.literature-feature__story { animation: literature-story-enter 360ms var(--md-motion-emphasized-decelerate); }
+.literature-feature__metrics--animated { animation: literature-story-enter 400ms 55ms var(--md-motion-emphasized-decelerate) both; }
+
+.literature-feature__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.literature-feature__metric {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.literature-feature__footer {
+  display: flex;
+  min-width: 0;
+  margin-block-start: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.literature-feature__read,
+.literature-feature__arrow {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-sys-shape-full);
+  cursor: pointer;
+}
+
+.literature-feature__read {
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  --md-ripple-hover-color: var(--md-sys-color-on-primary);
+  --md-ripple-pressed-color: var(--md-sys-color-on-primary);
+}
+
+.literature-feature__navigation {
+  display: flex;
+  margin-inline-start: auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.literature-feature__navigation > span { margin-inline-end: 0.25rem; }
+
+.literature-feature__arrow {
+  width: 2.5rem;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  transition: background-color 200ms ease;
+}
+
+.literature-feature__arrow:hover { background: var(--md-sys-color-primary-container); }
 
 .literature-feature__ranking {
   display: none;
   min-width: 0;
+  padding: 1rem;
+  border-radius: var(--md-sys-shape-extra-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.literature-feature__rank-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.literature-feature__rank {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 4rem;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--md-sys-shape-large);
+  text-align: start;
+  transition: background-color 200ms ease, color 200ms ease;
+  cursor: pointer;
+}
+
+.literature-feature__rank-number {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.literature-feature__rank[aria-pressed="true"] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.literature-feature__rank[aria-pressed="true"] .literature-feature__rank-number {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.literature-feature__title-link:focus-visible,
+.literature-feature__read:focus-visible,
+.literature-feature__arrow:focus-visible,
+.literature-feature__rank:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
 }
 
 @container literature-feature (min-width: 40rem) {
   .literature-feature__content {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    min-height: 30rem;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    grid-template-areas: "details media";
+    gap: 1.5rem;
+    padding: 1.5rem;
   }
 
-  .literature-feature__cover {
-    aspect-ratio: auto;
-    min-height: 26rem;
-    max-height: none;
-  }
-
-  .literature-feature__details {
-    padding: 2rem;
-  }
+  .literature-feature__media { height: auto; min-height: 26rem; }
 }
 
 @container literature-feature (min-width: 64rem) {
-  .literature-feature__layout {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
+  .literature-feature__layout.has-ranking {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 28%);
   }
 
-  .literature-feature__ranking {
-    display: block;
-    align-self: stretch;
-    border-left: 1px solid var(--md-sys-color-outline-variant);
-    padding: 1.5rem;
-  }
+  .literature-feature__ranking { display: block; }
+}
+
+@keyframes literature-story-enter {
+  from { opacity: 0.35; transform: translateX(calc(var(--literature-direction, 1) * 0.5rem)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .literature-feature__arrow,
+  .literature-feature__rank,
+  .literature-feature__rank-number { transition: none; }
+  .literature-feature__story,
+  .literature-feature__metrics--animated { animation: none; }
 }

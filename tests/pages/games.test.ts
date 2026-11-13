@@ -76,13 +76,13 @@ describe('GamesPage', () => {
     }
   })
 
-  it('renders a Steam-style featured showcase with selectable game thumbnails', () => {
+  it('renders a featured showcase with all six game previews', () => {
     const wrapper = mount(GamesPage, { global })
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="games-popular-shelf"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="game-feature-showcase"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="game-showcase-thumbnail"]')).toHaveLength(4)
+    expect(wrapper.findAll('[data-testid="game-showcase-thumbnail"]')).toHaveLength(6)
     expect(wrapper.find('[data-testid="games-showcase"] [data-testid="game-card"]').exists()).toBe(false)
     // 非分类态不出现分类专属模块，分类热门数据槽不补拉
     expect(wrapper.find('[data-testid="games-category-popular-shelf"]').exists()).toBe(false)
