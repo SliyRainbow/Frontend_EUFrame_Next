@@ -21,6 +21,10 @@ test('sidebar navigation keeps submenus closed until their arrow is activated', 
     if (await drawer.getAttribute('data-open') !== 'true') await page.getByTestId('topbar-mobile-menu').click()
     return drawer
   }
+  // Browser route mocks do not intercept SSR requests. Enter a content page so
+  // its client-side catalog request supplies the mocked sidebar categories.
+  await (await sidebar()).locator('[data-nav-key="video"]').click()
+  await expect(page).toHaveURL(url => url.pathname === '/video')
   for (const section of sections) {
     let nav = await sidebar()
     await expect(nav.locator(`[data-nav-toggle="${section.key}"]`)).toHaveAttribute('aria-expanded', 'false')
