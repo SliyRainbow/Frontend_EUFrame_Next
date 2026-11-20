@@ -405,10 +405,28 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
     })).toBe(true)
   }
   await checkMosaic()
+  // 在触摸选择前暂停布局动画，使几何采样不依赖链接的导航等待时间。
+  await hero.evaluate(element => {
+    const original = Element.prototype.animate
+    const target = element as HTMLElement & { restoreAnimation?: () => void }
+    target.restoreAnimation = () => { Element.prototype.animate = original }
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      const animation = original.call(this, keyframes, options)
+      if (this.hasAttribute('data-gallery-original')) {
+        animation.pause()
+        this.getAnimations({ subtree: true }).forEach(candidate => {
+          if (candidate instanceof CSSAnimation && candidate.animationName === 'gallery-caption-enter') candidate.pause()
+        })
+      }
+      return animation
+    }
+  })
   await cards.nth(1).getByTestId('gallery-feature-link').tap()
   await expect(page).toHaveURL(/\/gallery$/)
   await expect(cards.nth(1)).toHaveAttribute('data-active', 'true')
   const motion = await hero.evaluate(element => {
+    const target = element as HTMLElement & { restoreAnimation?: () => void }
+    target.restoreAnimation?.()
     const moves = element.getAnimations({ subtree: true }).filter(animation => animation.id === 'gallery-mosaic-move')
     if (!moves.length) throw new Error('Missing mosaic movement')
     const caption = element.getAnimations({ subtree: true }).find(animation => animation instanceof CSSAnimation && animation.animationName === 'gallery-caption-enter')!

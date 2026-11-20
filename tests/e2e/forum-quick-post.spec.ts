@@ -171,7 +171,12 @@ test('images use the shared upload flow and publish with the selected cover', as
   await expect(page).toHaveURL(/\/community\?board=water$/)
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({ draft: false, coverImage: imageUrl })
-  expect(writes[0]!.content).toContain('<p><img src="' + imageUrl + '" alt=""></p>')
+  const attachment = await page.evaluate(html => {
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const image = document.querySelector('img')
+    return { src: image?.getAttribute('src'), alt: image?.getAttribute('alt') }
+  }, writes[0]!.content)
+  expect(attachment).toEqual({ src: imageUrl, alt: '' })
 })
 
 test('changing filters preserves the local draft and leaving prompts before discarding it', async ({ page }) => {

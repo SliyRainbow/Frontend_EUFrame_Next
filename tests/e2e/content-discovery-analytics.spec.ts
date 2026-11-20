@@ -55,7 +55,7 @@ async function login(page: Page, context: BrowserContext, target: string) {
 }
 
 for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME'] as const) {
-  test(`${type} shows useful header facts and navigates by an exact tag`, async ({ page, context }, info) => {
+  test(`${type} shares basic header metadata and navigates by an exact tag`, async ({ page, context }, info) => {
     if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
     await mockDetail(page, type)
     const queries: URLSearchParams[] = []
@@ -77,24 +77,20 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME'] as const) {
       await expect(page.getByTestId('footer-actions').getByTestId('article-action-rail')).toHaveCount(1)
       await expect(page.getByTestId('app-footer')).toBeVisible()
     }
-    // 游戏信息平时叠在封面上；这份夹具没有封面，信息退回标题下那一行，与其他类型同在页头
-    const infoRegion = header
-    const expected = { VIDEO: ['2 集', '总时长 00:30'], MUSIC: ['Artist name', '2 首', '总时长 01:00'], GALLERY: ['3 张图片'], GAME: ['版本', '1.5', 'Windows', 'Android'] }[type]
-    for (const label of expected) await expect(infoRegion).toContainText(label)
+    const metadata = header.getByTestId(`${prefix}-detail-metadata`)
+    await expect(header.getByRole('heading', { level: 1 })).toHaveText(`${type} metadata example`)
+    await expect(metadata).toContainText(type)
+    await expect(metadata.locator('time')).toContainText('2026/11/08')
+    await expect(metadata).toContainText('120')
+    await expect(metadata).toContainText('8')
     await expect(header.getByTestId('content-fact-categories')).toHaveCount(0)
     await expect(header.getByTestId('content-feature-facts')).toHaveCount(0)
     if (type === 'GAME') {
       await expect(header.locator('[data-testid^="content-fact-"]')).toHaveCount(0)
       await expect(header).not.toContainText('提供版本')
       await expect(header).not.toContainText('下载文件')
-    } else expect(await header.locator('[data-testid^="content-fact-"]').first().evaluate(element => element.parentElement?.querySelector('time') !== null)).toBe(true)
-    if (type === 'MUSIC' && !info.project.name.includes('mobile')) {
-      const date = (await header.locator('time').boundingBox())!
-      const format = (await header.getByTestId('content-fact-formats').boundingBox())!
-      expect(Math.abs(date.y + date.height / 2 - format.y - format.height / 2)).toBeLessThan(2)
     }
-    const extra = { VIDEO: ['字幕语言', '中文', 'MP4', '640 × 400'], MUSIC: ['专辑', 'Album', 'MP3'], GALLERY: ['PNG'], GAME: ['开发者', 'Studio', '引擎', 'Godot'] }[type]
-    for (const label of extra) await expect(infoRegion).toContainText(label)
+    await expect(header.locator('[data-testid^="content-fact-"]')).toHaveCount(0)
     expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     await header.screenshot({ path: info.outputPath(`${prefix}-header.png`) })
     await page.getByRole('link', { name: `浏览标签「${tag}」`, exact: true }).click()

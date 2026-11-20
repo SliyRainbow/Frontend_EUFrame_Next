@@ -11,6 +11,7 @@ import ContentCoverToolbar from '../common/ContentCoverToolbar.vue'
 import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
+import { parseCssDurationMs } from '../../../utils/ui-motion'
 
 const props = withDefaults(defineProps<{ items: GalleryCardData[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
@@ -40,7 +41,7 @@ function stopMosaicMotion() {
 function animateMosaic(previous: { element: HTMLElement; bounds: DOMRect }[]) {
   if (!compact.value || reducedMotion.value || !track.value) return
   const style = getComputedStyle(track.value)
-  const duration = Number.parseFloat(style.getPropertyValue('--gallery-feature-transition')) || 400
+  const duration = parseCssDurationMs(style.getPropertyValue('--gallery-feature-transition'), 400)
   const easing = style.getPropertyValue('--md-motion-emphasized').trim() || 'ease-out'
   for (const { element, bounds } of previous) {
     const next = element.getBoundingClientRect()
