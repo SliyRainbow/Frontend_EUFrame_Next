@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
           @pointermove="activeIndex = index"
           @click="pick(user)"
         >
-          <img v-if="user.avatar" :src="user.avatar" alt="" class="mention-picker__avatar" referrerpolicy="no-referrer">
+          <img v-if="user.avatar" loading="lazy" decoding="async" :src="user.avatar" alt="" class="mention-picker__avatar" referrerpolicy="no-referrer">
           <span v-else class="mention-picker__avatar mention-picker__avatar--empty">
             <UIcon name="i-lucide-user" class="size-3.5" />
           </span>

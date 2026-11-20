@@ -305,7 +305,7 @@ onMounted(() => { void load() })
       <template #cell-product="{ row }">
         <div class="flex items-start gap-3">
           <span :data-testid="`admin-products-thumbnail-${row.id}`" class="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]">
-            <img v-if="thumbnailOf(row)" :src="thumbnailOf(row)" alt="" loading="lazy" class="absolute inset-0 size-full object-cover">
+            <img v-if="thumbnailOf(row)" decoding="async" :src="thumbnailOf(row)" alt="" loading="lazy" class="absolute inset-0 size-full object-cover">
             <UIcon v-else name="i-lucide-image-off" class="size-5" />
           </span>
           <span class="min-w-0 space-y-1">

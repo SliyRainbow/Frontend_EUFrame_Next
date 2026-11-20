@@ -39,10 +39,11 @@ const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
     <NuxtLink data-testid="game-card-link" :to="detailHref" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
       data-testid="game-card-thumb"
-      class="relative aspect-video w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+      class="relative aspect-video w-full shrink-0 overflow-hidden bg-[var(--ef-content-card-media)]"
     >
       <img
         v-if="hasCover"
+        decoding="async"
         data-testid="game-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
         :src="coverUrl"
@@ -74,6 +75,7 @@ const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
       >
         <img
           v-if="hasAvatar"
+          decoding="async"
           data-testid="game-card-avatar"
           class="size-5 shrink-0 rounded-full object-cover"
           :src="avatarUrl"

@@ -66,6 +66,7 @@ async function submitApplication() {
         class="inline-flex max-w-full items-center gap-1 text-xs text-slate-500 transition-colors hover:text-blue-600 dark:text-slate-400"
       >
         <img
+          decoding="async"
           :src="safeImageUrl(person.avatarUrl)"
           :alt="person.displayName"
           class="size-4 rounded-full object-cover"

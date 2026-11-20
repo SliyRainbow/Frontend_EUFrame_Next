@@ -114,6 +114,8 @@ onBeforeUnmount(() => observer?.disconnect())
     >
       <img
         v-if="previewType === 'image' && access.url.value && !mediaFailed"
+        loading="lazy"
+        decoding="async"
         :src="access.url.value"
         :alt="asset.originalFilename"
         class="absolute inset-0 block size-full min-h-0 min-w-0 object-contain"

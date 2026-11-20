@@ -65,14 +65,14 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
     </div>
     <template v-else>
       <div class="relative h-40 bg-slate-100 dark:bg-slate-900">
-        <img v-if="coverUrl && !failedImages.has(coverUrl)" v-image-failure="markImageFailed" data-testid="author-cover-image" class="h-full w-full object-cover" :src="coverUrl" alt="">
+        <img v-if="coverUrl && !failedImages.has(coverUrl)" v-image-failure="markImageFailed" data-testid="author-cover-image" class="h-full w-full object-cover" :src="coverUrl" alt="" loading="lazy" decoding="async">
         <div v-else data-testid="author-cover-fallback" class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
           <UIcon name="i-lucide-image-off" class="size-6" />
         </div>
       </div>
       <div class="px-4 pb-5 text-center">
         <button type="button" class="block w-full text-center group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
-          <img v-if="avatarUrl && !failedImages.has(avatarUrl)" v-image-failure="markImageFailed" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white transition-all group-hover:scale-105 group-hover:ring-blue-400 dark:ring-slate-900 dark:group-hover:ring-blue-500 shadow-md" :src="avatarUrl" :alt="author.nickname">
+          <img v-if="avatarUrl && !failedImages.has(avatarUrl)" v-image-failure="markImageFailed" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white transition-all group-hover:scale-105 group-hover:ring-blue-400 dark:ring-slate-900 dark:group-hover:ring-blue-500 shadow-md" :src="avatarUrl" :alt="author.nickname" loading="lazy" decoding="async">
           <div v-else data-testid="author-avatar-fallback" class="relative z-10 mx-auto -mt-12 grid size-24 place-items-center rounded-full bg-white text-slate-400 ring-4 ring-white transition-all group-hover:scale-105 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-900 shadow-md">
             <UIcon name="i-lucide-user" class="size-10" />
           </div>

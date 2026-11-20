@@ -57,7 +57,7 @@ watch(open, value => { if (value) void nextTick(() => closeButton.value?.focus()
       :aria-label="t('musicPlayer.nowPlaying')"
     >
       <div class="music-full__backdrop" aria-hidden="true">
-        <img v-if="backdrop" :src="backdrop" alt="">
+        <img v-if="backdrop" loading="lazy" decoding="async" :src="backdrop" alt="">
       </div>
 
       <header class="music-full__bar">

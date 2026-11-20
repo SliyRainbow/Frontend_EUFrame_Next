@@ -436,7 +436,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
               <input ref="coverFileInput" type="file" :accept="coverAccept" class="sr-only" @change="onCoverPicked">
 
               <div v-if="coverImage" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
-                <img :src="coverImage" alt="" class="aspect-video w-full object-cover">
+                <img loading="lazy" decoding="async" :src="coverImage" alt="" class="aspect-video w-full object-cover">
                 <div class="flex items-center justify-end gap-1 border-t border-[var(--md-sys-color-outline-variant)] px-2 py-1.5">
                   <button
                     type="button"

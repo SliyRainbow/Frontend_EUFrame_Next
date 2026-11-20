@@ -176,6 +176,8 @@ function changeTheme(value: ThemeMode) {
         class="sidebar-brand__logo flex size-9 shrink-0 items-center overflow-hidden"
       >
         <img
+          loading="lazy"
+          decoding="async"
           :src="brandLogo"
           :alt="brandName"
           class="size-full object-contain object-left"

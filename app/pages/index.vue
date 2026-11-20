@@ -258,6 +258,9 @@ onBeforeUnmount(() => {
         ]"
       >
         <img
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
           data-testid="home-hero-image"
           :src="heroImage"
           alt=""

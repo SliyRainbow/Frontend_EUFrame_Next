@@ -135,7 +135,7 @@ function blockerMessage(blocker: CheckoutBlocker): string {
             class="flex gap-3 px-4 py-3"
           >
             <span class="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]">
-              <img v-if="safeImageUrl(line.imageUrl)" :src="safeImageUrl(line.imageUrl)" alt="" class="absolute inset-0 size-full object-cover">
+              <img v-if="safeImageUrl(line.imageUrl)" loading="lazy" decoding="async" :src="safeImageUrl(line.imageUrl)" alt="" class="absolute inset-0 size-full object-cover">
               <UIcon v-else name="i-lucide-package" class="size-6" />
             </span>
             <!-- 标题与小计一行、单价与数量一行（对齐京东）：窄屏上标题不会被右侧一整列挤成两三个字宽 -->

@@ -75,6 +75,7 @@ function onMenu(item: UMdMenuItem) {
       <NuxtLink :to="`/user/${encodeURIComponent(author.id)}`" class="shrink-0" :aria-label="author.name">
         <img
           v-if="author.avatar"
+          decoding="async"
           :src="author.avatar"
           :alt="author.name"
           class="size-10 rounded-full object-cover"

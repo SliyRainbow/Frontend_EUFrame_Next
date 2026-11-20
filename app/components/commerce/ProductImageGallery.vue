@@ -83,6 +83,7 @@ watch(displayImage, () => { previewIndex.value = null })
           :alt="title"
           class="absolute inset-0 size-full object-contain"
           fetchpriority="high"
+          decoding="async"
           @load="loadedImages.add(displayImage)"
           @error="failedImages.add(displayImage)"
         >

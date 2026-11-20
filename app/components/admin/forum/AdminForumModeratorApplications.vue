@@ -129,6 +129,8 @@ onMounted(() => { void load() })
         <div class="flex min-w-0 items-center gap-2">
           <img
             v-if="(row as AdminForumModeratorApplication).avatarUrl"
+            loading="lazy"
+            decoding="async"
             :src="(row as AdminForumModeratorApplication).avatarUrl"
             :alt="(row as AdminForumModeratorApplication).displayName"
             class="size-7 shrink-0 rounded-full object-cover"

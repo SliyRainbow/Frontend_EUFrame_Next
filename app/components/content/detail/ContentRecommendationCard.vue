@@ -47,7 +47,7 @@ const showViews = computed(() => Boolean(props.item.views))
       data-testid="recommendation-cover"
       class="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100 sm:w-28 dark:bg-slate-800"
     >
-      <img v-if="imageUrl" data-testid="recommendation-cover-image" class="h-full w-full object-cover" :src="imageUrl" :alt="item.title" loading="lazy" @error="imageFailed = true">
+      <img v-if="imageUrl" decoding="async" data-testid="recommendation-cover-image" class="h-full w-full object-cover" :src="imageUrl" :alt="item.title" loading="lazy" @error="imageFailed = true">
       <div v-else data-testid="recommendation-cover-fallback" class="grid h-full place-items-center text-slate-400 dark:text-slate-500">
         <UIcon :name="item.type === 'MUSIC' ? 'i-lucide-music' : 'i-lucide-image-off'" class="size-5" />
       </div>
@@ -57,7 +57,7 @@ const showViews = computed(() => Boolean(props.item.views))
       <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
       <div data-testid="recommendation-meta" class="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
         <div data-testid="recommendation-author" class="flex min-w-0 flex-1 items-center gap-1.5" :title="item.author">
-          <img v-if="avatarUrl" data-testid="recommendation-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="item.author" loading="lazy" @error="avatarFailed = true">
+          <img v-if="avatarUrl" decoding="async" data-testid="recommendation-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="item.author" loading="lazy" @error="avatarFailed = true">
           <span v-else data-testid="recommendation-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" role="img" :aria-label="item.author">
             <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
           </span>

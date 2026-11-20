@@ -186,7 +186,7 @@ function valueFromEvent(event: Event): string {
             :key="person.userId"
             class="flex items-center gap-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2"
           >
-            <img :src="person.avatarUrl" :alt="person.displayName" class="size-7 rounded-full object-cover">
+            <img loading="lazy" decoding="async" :src="person.avatarUrl" :alt="person.displayName" class="size-7 rounded-full object-cover">
             <span class="min-w-0 flex-1 truncate text-sm">{{ person.displayName }}</span>
             <md-text-button type="button" :disabled="saving" @click="revoke(person)">
               {{ t('admin.forum.moderators.revoke') }}
@@ -215,7 +215,7 @@ function valueFromEvent(event: Event): string {
             :key="user.id"
             class="flex items-center gap-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2"
           >
-            <img :src="safeImageUrl(user.avatar)" :alt="user.nickname ?? ''" class="size-7 rounded-full object-cover">
+            <img loading="lazy" decoding="async" :src="safeImageUrl(user.avatar)" :alt="user.nickname ?? ''" class="size-7 rounded-full object-cover">
             <span class="min-w-0 flex-1 truncate text-sm">{{ user.nickname || user.username }}</span>
             <md-text-button type="button" :disabled="saving" @click="grant(user)">
               {{ t('admin.forum.moderators.grant') }}

@@ -548,6 +548,8 @@ function onMessage() {
                   </div>
                   <img
                     v-if="c.articleCover"
+                    loading="lazy"
+                    decoding="async"
                     :src="safeImageUrl(c.articleCover)"
                     :alt="c.articleTitle"
                     class="size-16 shrink-0 rounded-md object-cover"

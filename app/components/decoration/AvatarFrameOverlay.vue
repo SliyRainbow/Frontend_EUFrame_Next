@@ -12,6 +12,7 @@ defineProps<{ src: string | null | undefined }>()
 <template>
   <img
     v-if="src"
+    decoding="async"
     data-testid="avatar-frame"
     :src="src"
     alt=""

@@ -213,7 +213,7 @@ onMounted(() => {
         </div>
         <div v-else-if="pendingContents.length" class="divide-y divide-slate-100 dark:divide-slate-800">
           <NuxtLink v-for="item in pendingContents" :key="item.id" :to="{ path: '/admin/content', query: { review: item.id } }" class="group grid gap-3 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/50 md:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <span class="h-11 w-[72px] overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"><img v-if="item.coverUrl" :src="item.coverUrl" alt="" class="size-full object-cover"><span v-else class="grid size-full place-items-center text-slate-400"><UIcon name="i-lucide-image-off" class="size-4" /></span></span>
+            <span class="h-11 w-[72px] overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"><img v-if="item.coverUrl" loading="lazy" decoding="async" :src="item.coverUrl" alt="" class="size-full object-cover"><span v-else class="grid size-full place-items-center text-slate-400"><UIcon name="i-lucide-image-off" class="size-4" /></span></span>
             <span class="min-w-0"><strong class="block truncate text-sm text-slate-800 group-hover:text-blue-600 dark:text-slate-100">{{ item.title }}</strong><span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400"><span>{{ contentTypeLabel(item.type) }}</span><span>{{ item.authorNickname || `@${item.authorUsername}` }}</span><span>{{ formatDate(item.submittedAt) }}</span></span></span>
             <span class="self-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ t(`admin.content.subject.${item.subject}`) }}</span>
           </NuxtLink>

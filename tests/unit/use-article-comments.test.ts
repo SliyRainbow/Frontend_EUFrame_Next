@@ -132,13 +132,13 @@ describe('useArticleComments', () => {
 
     await state.submit({ content: '看这段\n```js\nconst a = 1 < 2\n```', images: ['/api/uploads/a.png'] })
     expect(post).toHaveBeenCalledWith('article-1', expect.objectContaining({
-      content: '<p>看这段</p><pre><code>const a = 1 &lt; 2</code></pre><p><img src="/api/uploads/a.png" alt=""></p>'
+      content: '<p>看这段</p><pre><code>const a = 1 &lt; 2</code></pre><p><img src="/api/uploads/a.png" alt="" loading="lazy" decoding="async"></p>'
     }), expect.anything())
 
     // 只贴图不写字也要能发出去
     await state.submit({ content: '  ', images: ['/api/uploads/b.png'] })
     expect(post).toHaveBeenLastCalledWith('article-1', expect.objectContaining({
-      content: '<p><img src="/api/uploads/b.png" alt=""></p>'
+      content: '<p><img src="/api/uploads/b.png" alt="" loading="lazy" decoding="async"></p>'
     }), expect.anything())
 
     // 既没正文也没贴图时不发请求

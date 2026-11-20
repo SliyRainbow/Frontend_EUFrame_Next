@@ -38,10 +38,11 @@ watch(() => props.data.avatarUrl, () => {
     <NuxtLink data-testid="video-card-link" :to="detailHref" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
       data-testid="video-card-thumb"
-      class="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-[var(--ef-content-card-media)] ring-1 ring-slate-100 dark:ring-slate-800"
+      class="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-[var(--ef-content-card-media)]"
     >
       <img
         v-if="hasCover"
+        decoding="async"
         data-testid="video-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
         :src="coverUrl"
@@ -77,6 +78,7 @@ watch(() => props.data.avatarUrl, () => {
       >
         <img
           v-if="hasAvatar"
+          decoding="async"
           data-testid="video-card-avatar"
           class="size-5 shrink-0 rounded-full object-cover"
           :src="avatarUrl"

@@ -70,6 +70,7 @@ async function follow(creator: SuggestedCreator) {
         <NuxtLink :to="`/user/${encodeURIComponent(creator.id)}`" class="shrink-0" :aria-label="creator.displayName">
           <img
             v-if="safeImageUrl(creator.avatarUrl)"
+            decoding="async"
             :src="safeImageUrl(creator.avatarUrl)!"
             :alt="creator.displayName"
             class="size-10 rounded-full object-cover"

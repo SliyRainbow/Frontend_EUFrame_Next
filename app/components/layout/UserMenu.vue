@@ -242,6 +242,8 @@ async function signOut() {
         <!-- 优先头像图片；缺失时显示占位 i-lucide-user 图标 -->
         <img
           v-if="isAuthenticated && avatarUrl"
+          loading="lazy"
+          decoding="async"
           :src="avatarUrl"
           :alt="currentUser?.nickname"
           class="size-full object-cover"

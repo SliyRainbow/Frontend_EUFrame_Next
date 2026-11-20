@@ -35,6 +35,7 @@ function markCoverFailed() {
   >
     <img
       v-image-failure="markCoverFailed"
+      decoding="async"
       :src="source"
       :alt="alt"
       :width="hasDimensions ? width! : undefined"

@@ -34,7 +34,7 @@ const placeholderIcon = computed(() => {
 <template>
   <article :data-testid="`evaluation-${evaluation.id}`" class="flex gap-3 py-4">
     <span class="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
-      <img v-if="avatarUrl" :src="avatarUrl" alt="" class="absolute inset-0 size-full object-cover" @error="avatarFailed = true">
+      <img v-if="avatarUrl" loading="lazy" decoding="async" :src="avatarUrl" alt="" class="absolute inset-0 size-full object-cover" @error="avatarFailed = true">
       <UIcon v-else :name="placeholderIcon" class="size-4" />
     </span>
 

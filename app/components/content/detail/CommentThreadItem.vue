@@ -122,7 +122,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       :aria-label="comment.author"
       @click="comment.userId && emit('view-user', comment.userId)"
     >
-      <img v-if="avatarUrl(comment.avatarUrl)" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="comment.author">
+      <img v-if="avatarUrl(comment.avatarUrl)" loading="lazy" decoding="async" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="comment.author">
       <div v-else data-testid="comment-avatar-fallback" class="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <UIcon name="i-lucide-user" class="size-5" />
       </div>
@@ -321,7 +321,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             <UIcon name="i-lucide-user" class="size-4" />
           </div>
           <button v-else type="button" class="relative size-8 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900" :aria-label="child.author" @click="child.userId && emit('view-user', child.userId)">
-            <img v-if="avatarUrl(child.avatarUrl)" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="child.author">
+            <img v-if="avatarUrl(child.avatarUrl)" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="child.author">
             <div v-else class="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"><UIcon name="i-lucide-user" class="size-4" /></div>
             <AvatarFrameOverlay :src="appearanceOf(child)?.avatarFrame?.imageUrl" />
           </button>

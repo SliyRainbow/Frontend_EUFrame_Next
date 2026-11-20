@@ -61,7 +61,7 @@ function onKeydown(event: KeyboardEvent) {
       class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition hover:border-[var(--md-sys-color-primary)]"
       @click="openViewer(index, $event)"
     >
-      <img :src="url" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" @error="markFailed(url)">
+      <img decoding="async" :src="url" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" @error="markFailed(url)">
     </button>
 
     <ModalDialog
@@ -82,6 +82,8 @@ function onKeydown(event: KeyboardEvent) {
         </md-icon-button>
         <img
           v-if="current"
+          loading="lazy"
+          decoding="async"
           :src="current"
           alt=""
           data-testid="evaluation-photo-large"

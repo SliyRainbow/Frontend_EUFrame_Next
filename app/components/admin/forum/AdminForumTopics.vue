@@ -265,6 +265,7 @@ defineExpose({ reload: () => load(page.value) })
         <div class="flex min-w-0 items-center gap-2.5">
           <img
             v-if="(row as AdminForumTopicItem).coverImage"
+            decoding="async"
             :src="(row as AdminForumTopicItem).coverImage"
             alt=""
             loading="lazy"

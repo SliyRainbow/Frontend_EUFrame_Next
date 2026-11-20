@@ -120,6 +120,7 @@ watch([() => currentUser.value?.id, () => props.revision], () => load(1), { imme
         >
           <img
             v-if="person.avatar"
+            decoding="async"
             :src="person.avatar"
             alt=""
             class="size-8 shrink-0 rounded-full object-cover"

@@ -57,6 +57,7 @@ const detail = computed(() => {
     <div class="relative shrink-0 overflow-hidden rounded-xl bg-[var(--ef-content-card-media)]" :class="mediaClass">
       <img
         v-if="work.coverUrl && !coverFailed"
+        decoding="async"
         :src="work.coverUrl"
         :alt="work.title"
         loading="lazy"
