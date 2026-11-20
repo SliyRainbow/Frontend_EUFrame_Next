@@ -141,7 +141,9 @@ describe('quick forum publishing', () => {
     expect(form.cover.value).toBe('/api/content/media-assets/123/content')
     await form.submit()
     expect(api.createForumTopic.mock.lastCall![0]).toMatchObject({ coverImage: '/api/content/media-assets/123/content' })
-    expect(api.createForumTopic.mock.lastCall![0].content).toContain('<p><img src="/api/content/media-assets/123/content" alt=""></p>')
+    const submitted = new DOMParser().parseFromString(api.createForumTopic.mock.lastCall![0].content, 'text/html')
+    expect(submitted.querySelector('img')?.getAttribute('src')).toBe('/api/content/media-assets/123/content')
+    expect(submitted.querySelector('img')?.getAttribute('alt')).toBe('')
   })
 
   it('enforces the attachment limit and updates the cover after removing an image', async () => {
