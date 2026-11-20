@@ -19,7 +19,7 @@ describe('useMusicDetail', () => {
   it('marks an injected SSR base detail as loaded without fetching it again', async () => {
     const initial = detail('1', 'SSR detail')
     const baseFetcher = vi.fn(async () => initial)
-    const commentsFetcher = vi.fn(async () => [])
+    const commentsFetcher = vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false }))
     const recommendationsFetcher = vi.fn(async () => [])
     const state = useMusicDetail(ref('1'), { initialDetail: initial, fetcher: baseFetcher, commentsFetcher, recommendationsFetcher })
 
@@ -38,7 +38,7 @@ describe('useMusicDetail', () => {
     const recommendations = deferred<MusicDetailDTO['recommendations']>()
     const state = useMusicDetail(ref('1'), {
       fetcher: vi.fn(async () => detail('1', 'Base detail')),
-      commentsFetcher: vi.fn(() => comments.promise),
+      commentsFetcher: vi.fn(async () => ({ items: await comments.promise, nextCursor: null, hasMore: false })),
       recommendationsFetcher: vi.fn(() => recommendations.promise)
     })
 
@@ -71,7 +71,7 @@ describe('useMusicDetail', () => {
     const fetcher = vi.fn((requestedId: string) => requestedId === 'old' ? oldBase.promise : newBase.promise)
     const state = useMusicDetail(id, {
       fetcher,
-      commentsFetcher: vi.fn(async () => []),
+      commentsFetcher: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
       recommendationsFetcher: vi.fn(async () => [])
     })
 

@@ -192,6 +192,7 @@ export interface ForumServiceOptions {
 
 export interface ForumTopicListRequest {
   board?: string
+  subject?: string
   sort?: ForumTopicSort
   filter?: ForumTopicFilter
   cursor?: string
@@ -263,6 +264,7 @@ export async function fetchForumTopics(
       signal: options.signal,
       query: {
         board: request.board || undefined,
+        subject: request.subject ? normalizeId(request.subject, 'subject id') : undefined,
         sort: request.sort,
         filter: request.filter && request.filter !== 'all' ? request.filter : undefined,
         cursor: request.cursor,

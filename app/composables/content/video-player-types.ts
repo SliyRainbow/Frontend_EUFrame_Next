@@ -33,7 +33,14 @@ export interface ArtplayerSubtitleOption {
   escape?: boolean
 }
 
-export interface ArtplayerInstance {
+export interface ArtplayerPlayback {
+  readonly playing: boolean
+  play(): Promise<void>
+  pause(): void
+  switchUrl(url: string): Promise<void>
+}
+
+export interface ArtplayerInstance extends ArtplayerPlayback {
   notice: { show: string }
   destroy?: (removeHTML?: boolean) => void
   on?: (event: string, handler: (...args: unknown[]) => void) => void
@@ -42,7 +49,6 @@ export interface ArtplayerInstance {
   fullscreen?: boolean
   fullscreenWeb?: boolean
   poster?: string
-  switchUrl?: (url: string, name?: string) => Promise<void>
   /** artplayer 自己的元素表：$player 是播放器元素（网页全屏时会被挪到 body 里） */
   template?: { $player?: HTMLElement }
   subtitle?: {

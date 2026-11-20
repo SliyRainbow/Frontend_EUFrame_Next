@@ -15,7 +15,7 @@ export function findPendingLayoutScrollContainer(root: ParentNode): HTMLElement 
   return scope?.querySelector<HTMLElement>(SCROLL_CONTAINER) ?? null
 }
 
-export function applyPendingLayoutScroll(root: ParentNode, hash = ''): boolean {
+export function applyPendingLayoutScroll(root: ParentNode, hash = '', behavior: ScrollBehavior = 'auto'): boolean {
   const main = findPendingLayoutScrollContainer(root)
   if (!main) return false
 
@@ -25,7 +25,7 @@ export function applyPendingLayoutScroll(root: ParentNode, hash = ''): boolean {
   if (pending.top === null && hash) {
     try {
       const target = main.querySelector<HTMLElement>(hash)
-      if (target) main.scrollTo({ top: target.offsetTop - main.offsetTop })
+      if (target) main.scrollTo({ top: target.offsetTop - main.offsetTop, behavior })
     } catch {
       // An invalid hash must not break navigation after the target layout mounts.
     }

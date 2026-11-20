@@ -11,7 +11,7 @@ import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
 import { changeAccountEmail, requestEmailChangeCode } from '../../features/account/api/account-email'
-import { validateEmail, validateVerificationCode } from '../../utils/formValidation'
+import { validateEmail, validateVerificationCode } from '../../features/user/model/account-validation'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 const DIALOG = 'account.security.emailDialog'

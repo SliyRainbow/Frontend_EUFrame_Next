@@ -10,7 +10,7 @@ import type { Fetcher } from '../../app/services/http'
 
 function wireSku(id: number | string) {
   return {
-    id,
+    regularPriceAmount: '30.00', regularPricePoints: null, id,
     skuCode: null,
     displayName: '默认',
     imageUrl: 'https://cdn.example.com/sku.png',

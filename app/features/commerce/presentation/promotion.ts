@@ -1,5 +1,5 @@
 import { formatMoneyAmount, compareAmounts } from '../../../utils/amount'
-import { sortTiers, tenthsFromRate, type ShippingPolicy, type SpendDiscount } from '../model/promotion'
+import { sortTiers, tenthsFromRate, type ActiveProductDiscount, type ShippingPolicy, type SpendDiscount } from '../model/promotion'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
@@ -8,11 +8,11 @@ export function compactMoney(amount: string): string {
   return formatMoneyAmount(amount).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
 }
 
-/** 限时折扣的角标：中文写「限时 8.5 折」，英文写「15% off」——同一个折扣的两种说法。 */
-export function flashSaleLabel(rate: string, t: Translate): string {
-  return t('pages.market.flashSale.badge', {
-    tenths: tenthsFromRate(rate),
-    percent: Math.round((1 - Number(rate)) * 100)
+/** 按活动期限展示折扣标签，长期活动不使用限时文案。 */
+export function productDiscountLabel(discount: Pick<ActiveProductDiscount, 'rate' | 'endsAt'>, t: Translate): string {
+  return t(discount.endsAt === null ? 'pages.market.productDiscount.ongoingBadge' : 'pages.market.productDiscount.badge', {
+    tenths: tenthsFromRate(discount.rate),
+    percent: Math.round((1 - Number(discount.rate)) * 100)
   })
 }
 
@@ -29,11 +29,14 @@ export function spendDiscountTiersLabel(discount: SpendDiscount, t: Translate): 
 /**
  * 商品页的运费一句话，按这件商品能用的付法写——只收现金的商品不提积分运费；
  * 对这件商品不收运费就写「包邮」。
+ *
+ * @param includeLabel 独立展示时保留运费前缀；标签列已显示运费时可省略前缀
  */
 export function shippingOfferLabel(
   policy: ShippingPolicy,
   accepts: { cash: boolean; points: boolean },
-  t: Translate
+  t: Translate,
+  includeLabel = true
 ): string {
   const cashFee = accepts.cash && (compareAmounts(policy.feeAmount, '0') ?? 0) > 0
   const pointsFee = accepts.points && policy.feePoints > 0
@@ -41,7 +44,8 @@ export function shippingOfferLabel(
   const fees: string[] = []
   if (cashFee) fees.push(t('pages.market.card.money', { amount: compactMoney(policy.feeAmount) }))
   if (pointsFee) fees.push(t('pages.market.card.points', { points: policy.feePoints }))
-  const parts = [t('pages.market.offers.shippingFee', { fee: fees.join(t('pages.market.card.priceSeparator')) })]
+  const fee = fees.join(t('pages.market.card.priceSeparator'))
+  const parts = [includeLabel ? t('pages.market.offers.shippingFee', { fee }) : fee]
   if (cashFee && policy.freeOverAmount !== null) {
     parts.push(t('pages.market.offers.freeOverAmount', { amount: compactMoney(policy.freeOverAmount) }))
   }
@@ -75,5 +79,5 @@ export function countdownParts(endsAt: string, now: number): CountdownParts | nu
 export function countdownLabel(parts: CountdownParts, t: Translate): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   const clock = `${pad(parts.hours)}:${pad(parts.minutes)}:${pad(parts.seconds)}`
-  return parts.days > 0 ? `${t('pages.market.flashSale.days', { count: parts.days })} ${clock}` : clock
+  return parts.days > 0 ? `${t('pages.market.productDiscount.days', { count: parts.days })} ${clock}` : clock
 }

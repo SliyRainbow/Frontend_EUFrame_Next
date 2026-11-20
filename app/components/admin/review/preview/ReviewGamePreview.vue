@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleTypedContent, GameDownloadLink, GamePackage } from '../../../../features/content/model/content-article'
-import { inferGameArchitecture, inferGamePlatform, linkHost, readablePackageName } from '../../../../features/content/model/game'
+import { linkHost } from '../../../../features/content/model/game'
 import { formatFileSize } from '../../../../utils/file-size'
 
 const props = defineProps<{ content: Extract<ArticleTypedContent, { kind: 'GAME' }> }>()
@@ -24,22 +24,17 @@ function platformName(platform: string): string {
   return t(`game.detail.platforms.${platform}`)
 }
 
-/** 与作品页同一口径：作者没选平台、架构的老资源按文件名推断，审核员看到的就是读者看到的 */
-function packagePlatform(item: GamePackage): string {
-  return item.platform !== 'OTHER' ? item.platform : inferGamePlatform(item.fileName)
-}
-
 function packageTitle(item: GamePackage): string {
-  return item.label || readablePackageName(item.fileName) || platformName(packagePlatform(item))
+  return item.label || item.fileName || platformName(item.platform)
 }
 
 function packageMeta(item: GamePackage): string {
-  const architecture = item.architecture !== 'ANY' ? item.architecture : inferGameArchitecture(item.fileName)
+  const architecture = item.architecture
   return [
-    platformName(packagePlatform(item)),
+    platformName(item.platform),
     architecture !== 'ANY' ? architecture.toLowerCase() : '',
     item.source.byteSize ? formatFileSize(item.source.byteSize) : '',
-    item.label && item.fileName ? readablePackageName(item.fileName) : ''
+    item.label && item.fileName ? item.fileName : ''
   ].filter(Boolean).join(' · ')
 }
 

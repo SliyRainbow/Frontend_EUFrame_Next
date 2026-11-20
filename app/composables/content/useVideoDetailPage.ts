@@ -16,13 +16,11 @@ import type { FetchVideoDetailOptions, VideoDetailFetcher, VideoEpisodeDTO } fro
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import {
   fetchArticleActionStatus,
-  fetchArticleComments,
   setArticleCollected,
   setArticleLike
 } from '../../features/content/api/article-actions'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/content-video-detail'
 import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
-import { useContentDetailFailureNotice } from './useContentDetailFailureNotice'
 import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
 export function useVideoDetailPage() {
@@ -94,15 +92,7 @@ export function useVideoDetailPage() {
     viewerKey: session.sessionKey,
     fetcher: fetchPageBase,
     danmakuFetcher: async () => [],
-    commentsFetcher: async (id: string, options: FetchVideoDetailOptions = {}) => {
-      const page = await fetchArticleComments(id, {
-        apiBase: options.apiBase,
-        signal: options.signal
-      })
-      commentCursor.value = page.nextCursor
-      commentHasMore.value = page.hasMore
-      return page.items
-    },
+    commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
     autoLoadOnIdChange: false
   })
   if (import.meta.server) {
@@ -115,7 +105,6 @@ export function useVideoDetailPage() {
   }
   const error = computed(() => clientError.value ?? initialError.value)
   const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-  useContentDetailFailureNotice(initialError, 'video.detail')
   useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
   const pageMounted = ref(false)
   const playerPanelRef = ref<{
@@ -311,6 +300,7 @@ export function useVideoDetailPage() {
     busyKeys,
     showSkeleton,
     handlePageAction,
+    loaded, error, refreshInitialDetail,
     isRatingRestricted,
     hasTitle,
     titleLikeCount,

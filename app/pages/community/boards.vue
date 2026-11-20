@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
- * 版块目录：按分类（老站 plate_cat）分组罗列全部版块。
- *
- * 侧栏的版块子菜单是扁平的，版块一多就读不出层次；这一页承担"总览"的角色：
- * 分类分组 + 简介 + 统计 + 权限门槛，点进去仍是 /community?board=slug 那条流。
+ * 版块目录按业务分类展示简介、统计和访问条件，提供完整的版块浏览入口。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
@@ -13,6 +10,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { ForumBoard } from '../../features/forum/api/forum'
+import { groupForumBoards } from '../../features/forum/presentation/forum-board-groups'
 
 const { t } = useI18n()
 useSeo({
@@ -22,34 +20,7 @@ useSeo({
 
 const { boards, pending, loaded, errorKey, load } = useForumBoards({ immediate: true })
 
-interface BoardGroup {
-  slug: string
-  name: string
-  boards: ForumBoard[]
-}
-
-/**
- * 分组保持后端给的顺序（listBoards 已按 分类 sort → 版块 sort 排好），
- * 所以这里只做"相邻同分类归并"，不重新排序。未分类的一组放最后。
- */
-const groups = computed<BoardGroup[]>(() => {
-  const ordered: BoardGroup[] = []
-  const index = new Map<string, BoardGroup>()
-  for (const board of boards.value) {
-    const key = board.categorySlug || ''
-    let group = index.get(key)
-    if (!group) {
-      group = { slug: key, name: board.categoryName || t('forum.boards.uncategorized'), boards: [] }
-      index.set(key, group)
-      ordered.push(group)
-    }
-    group.boards.push(board)
-  }
-  return [
-    ...ordered.filter(group => group.slug),
-    ...ordered.filter(group => !group.slug)
-  ]
-})
+const groups = computed(() => groupForumBoards(boards.value))
 
 /** 只在有门槛时给徽标：默认的"公开阅读 / 登录发帖"不值得占版面。 */
 function accessBadges(board: ForumBoard): string[] {
@@ -83,7 +54,7 @@ function accessBadges(board: ForumBoard): string[] {
 
     <template v-else>
     <section v-for="group in groups" :key="group.slug || 'uncategorized'" class="mt-4">
-      <h2 class="px-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ group.name }}</h2>
+      <h2 class="px-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ group.name || t('forum.boards.uncategorized') }}</h2>
       <div class="mt-2 grid gap-2 sm:grid-cols-2">
         <NuxtLink
           v-for="board in group.boards"

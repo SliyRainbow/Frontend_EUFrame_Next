@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { assessNpmAudit, cveRecordUrl, readCveRecord, rejectedAdvisoryUrl, rejectedCveId } from '../../scripts/audit-dependencies.mjs'
+import {
+  assessNpmAudit, cveRecordUrl, readCveRecord, rejectedAdvisoryUrl, rejectedCveId,
+  picomatchAdvisoryUrl, picomatchAdvisoryRecordUrl, picomatchCveId, picomatchCveRecordUrl, readPicomatchWithdrawal
+} from '../../scripts/audit-dependencies.mjs'
 
 interface AuditEntry {
   name: string
@@ -38,6 +41,29 @@ function rejection() {
       lang: 'en',
       value: 'This CVE ID has been rejected because it does not describe a security vulnerability.'
     }] } }
+  }
+}
+
+function picomatchFinding(overrides: Parameters<typeof finding>[0] = {}) {
+  return finding({ name: 'picomatch', dependency: 'picomatch', url: picomatchAdvisoryUrl, severity: 'high', range: '<=4.0.7', ...overrides })
+}
+
+function picomatchReport() {
+  return report({
+    picomatch: { name: 'picomatch', severity: 'high', via: [picomatchFinding()] },
+    consumer: { name: 'consumer', severity: 'high', via: ['picomatch'] }
+  })
+}
+
+function withdrawal() {
+  return {
+    advisory: {
+      ghsa_id: 'GHSA-fc5q-39xc-vjpf', cve_id: picomatchCveId, html_url: picomatchAdvisoryUrl,
+      withdrawn_at: '2026-11-18T15:38:56Z',
+      description: 'Withdrawal evidence: https://github.com/micromatch/picomatch/pull/235#issuecomment-6315749381',
+      vulnerabilities: [{ package: { ecosystem: 'npm', name: 'picomatch' }, vulnerable_version_range: '<= 4.0.7' }]
+    },
+    cve: { cveMetadata: { cveId: picomatchCveId, state: 'PUBLISHED' } }
   }
 }
 
@@ -136,6 +162,75 @@ describe('dependency audit policy', () => {
       consumer: { name: 'consumer', severity: 'high', via: ['deepmerge'] }
     })
     expect(() => assessNpmAudit(audit, rejection())).toThrow('Inconsistent audit severity')
+  })
+
+  it('records the verified GitHub withdrawal, raw findings and separately published CVE status', () => {
+    const result = assessNpmAudit(picomatchReport(), undefined, withdrawal())
+    expect(result.rawCounts).toMatchObject({ high: 2, total: 2 })
+    expect(result.blocking).toEqual([])
+    expect(result.withdrawn).toEqual([expect.objectContaining({
+      advisory: picomatchAdvisoryUrl, source: picomatchAdvisoryRecordUrl,
+      cve: picomatchCveId, cveState: 'PUBLISHED', cveSource: picomatchCveRecordUrl,
+      packages: ['consumer', 'picomatch']
+    })])
+  })
+
+  it.each([
+    { name: 'another-package' }, { dependency: 'another-package' },
+    { url: 'https://github.com/advisories/GHSA-new-issue' }, { range: '<=5.0.0' }, { severity: 'critical' }
+  ])('keeps changed or new advisory scope blocking: %j', changes => {
+    const source = picomatchFinding(changes)
+    const audit = report({ picomatch: { name: 'picomatch', severity: source.severity, via: [source] } })
+    expect(assessNpmAudit(audit, undefined, withdrawal()).blocking).toHaveLength(1)
+  })
+
+  it('keeps a new advisory on the same package blocking and does not dismiss its consumers', () => {
+    const audit = picomatchReport()
+    audit.vulnerabilities.picomatch.via.push(picomatchFinding({ url: 'https://github.com/advisories/GHSA-new-issue' }))
+    const result = assessNpmAudit(audit, undefined, withdrawal())
+    expect(result.blocking).toHaveLength(1)
+    expect(result.withdrawn[0].packages).toEqual([])
+  })
+
+  it.each([undefined, null, {}])('fails closed when withdrawal evidence is absent: %j', evidence => {
+    expect(() => assessNpmAudit(picomatchReport(), undefined, evidence)).toThrow('withdrawal could not be verified')
+  })
+
+  it.each([
+    { withdrawn_at: null }, { withdrawn_at: '2026-12-01T00:00:00Z' },
+    { ghsa_id: 'GHSA-another-issue' }, { cve_id: 'CVE-2026-00000' },
+    { html_url: 'https://example.com/advisory' }, { description: 'A different withdrawal rationale.' },
+    { vulnerabilities: [] },
+    { vulnerabilities: [{ package: { ecosystem: 'npm', name: 'picomatch' }, vulnerable_version_range: '<=5.0.0' }] }
+  ])('fails closed if the advisory is reinstated or the verified evidence changes: %j', changes => {
+    const evidence = withdrawal()
+    expect(() => assessNpmAudit(picomatchReport(), undefined, {
+      ...evidence, advisory: { ...evidence.advisory, ...changes }
+    })).toThrow('withdrawal could not be verified')
+  })
+
+  it('requires the matching independent CVE record', () => {
+    const evidence = withdrawal()
+    evidence.cve.cveMetadata.cveId = 'CVE-2026-00000'
+    expect(() => assessNpmAudit(picomatchReport(), undefined, evidence)).toThrow('withdrawal could not be verified')
+  })
+
+  it('reads both authoritative withdrawal sources without following redirects', async () => {
+    const evidence = withdrawal()
+    const fetchRecord = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true, json: async () => url === picomatchAdvisoryRecordUrl ? evidence.advisory : evidence.cve
+    }))
+    expect(await readPicomatchWithdrawal(fetchRecord)).toEqual(evidence)
+    for (const url of [picomatchAdvisoryRecordUrl, picomatchCveRecordUrl]) {
+      expect(fetchRecord).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: 'error' }))
+    }
+  })
+
+  it.each([picomatchAdvisoryRecordUrl, picomatchCveRecordUrl])('fails closed when a withdrawal source is unavailable: %s', unavailableUrl => {
+    const fetchRecord = vi.fn().mockImplementation(async (url: string) => ({
+      ok: url !== unavailableUrl, status: 503, json: async () => ({})
+    }))
+    return expect(readPicomatchWithdrawal(fetchRecord)).rejects.toThrow('HTTP 503')
   })
 
   it('reads the live authoritative CVE record without following redirects', async () => {

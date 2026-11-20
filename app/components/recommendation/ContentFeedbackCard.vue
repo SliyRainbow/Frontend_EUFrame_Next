@@ -34,7 +34,8 @@ const REASON_ICONS: Record<RecommendationReasonChannel, string> = {
   SIMILAR: 'i-lucide-users',
   TITLE: 'i-lucide-library',
   TRENDING: 'i-lucide-flame',
-  FRESH: 'i-lucide-sparkle'
+  FRESH: 'i-lucide-sparkle',
+  DISCOVERY: 'i-lucide-compass'
 }
 /** 这些推荐理由包含关联作品或标签名称，名称缺失时使用通用文案。 */
 const NAMED_REASONS = new Set<RecommendationReasonChannel>(['INTEREST', 'SIMILAR', 'TITLE'])
@@ -98,7 +99,7 @@ function recordOpen(event: MouseEvent) {
   if (!enabled.value || dismissed.value) return
   const link = event.target instanceof Element ? event.target.closest('a[href]') : null
   const href = resolveArticleDetailRoute(props.item.type, articleId.value)
-  if (href && link?.getAttribute('href') === href) feedback.value?.recordOpen(articleId.value, reason.value)
+  if (href && link?.getAttribute('href') === href) feedback.value?.recordOpen(articleId.value, reason.value, props.item.recommendationTracking)
 }
 
 function recordMiddleClick(event: MouseEvent) {

@@ -8,14 +8,25 @@
 | 页面分页 | `components/shared/PaginationBar` | 页码从 1 开始；传入 `current`、`totalPages`，通过 `@change` 加载对应页；加载期间传 `disabled` |
 | 图标操作 | `components/ui/IconButton` | 必须传可读的 `label`；支持 `standard`、`tonal`、`filled`，以原生按钮保留键盘与禁用行为 |
 | 导航操作 | `components/ui/ActionLink` | 传 `to`；使用原生链接语义；支持 `text`、`tonal`、`filled` |
+| 封面标签与入口 | `components/content/common/ContentCoverToolbar` | 默认插槽放标签，`action` 插槽放入口；收起时标签在左、按钮在右，展开时按钮移到右上方，标签在下方占满整行；入口继续使用 `ui-carousel-action` 管理手机可见性 |
+| 阅读数据块 | `components/content/common/ContentMetricGrid` | 默认插槽放成对的 `dt` / `dd` 分组，统一两列排布、主题表面和间距；文学 Hero、导读及对应骨架共用 |
 | 轮播页点 | `components/content/common/CarouselPagination` | 每项提供稳定 `id` 和可读 `label`；`activeIndex` 从 0 开始，通过 `@select` 切换 |
-| 空列表 | `components/ui/EmptyState` | 传 `message`；小区域使用 `compact`，操作放入 `actions` 插槽 |
+| 空内容、空列表、无搜索结果 | `components/ui/EmptyState` | 传业务 `message`，可补充 `title` 和资源类型 `icon`；独立区域使用带圆角、主题表面和柔和图标底色的默认样式，卡片内部、侧栏和表格使用 `compact`，操作放入 `actions` 插槽 |
 | 加载失败 | `components/ui/LoadErrorState` | 通过 `@retry` 重试；重试时传 `pending`；分页失败使用紧凑展示并保留已有内容 |
+| 分区加载状态 | `components/content/common/ContentDiscoverySection` | 传 `type` 与 `hero` 信息流句柄，精选内容放入 `hero` 插槽；统一管理探索列表，整页无可展示内容且失败时合并为一个居中提示，并一起重试相关请求 |
 | 操作确认 | `components/ui/ConfirmDialog` | 传 `open`、`message`；`@confirm` 提交，`@close` 关闭；通过 `submitting` 和 `confirmDisabled` 阻止重复操作 |
 | 业务表单弹窗 | `components/ui/ModalDialog` | 复用视口边界、焦点管理和过渡；业务表单保留自己的正文和操作插槽 |
 
 `StatePanel` 只负责空状态和失败状态共用的排版；业务页面使用对应的语义组件。
 
+空状态只在数据加载成功且确实为空时展示，加载中继续使用对应骨架，失败继续使用 `LoadErrorState`。图库、播放来源、说明、资源库、文档、消息及工作台的空内容提示复用 `EmptyState`。评论区无评论时保留原有的简洁文字，不套用带图标、边框的大空状态卡片。空态文案描述当前结果，不把数据缺失归因于发布者。
+
+页面包含 Hero 和下方列表等独立请求时，使用 `composables/ui/usePageLoadState` 协调失败状态。所有区域都完成首次请求且没有可展示内容时，只渲染一个完整失败状态；整页重试覆盖当前可见区域，并保持失败布局直到重试结束。已有内容继续展示，部分失败可用紧凑提示重试失败区域。筛选改变时传入新的查询标识，避免旧重试影响新页面状态。分页错误仍由列表管理，保留已经加载的条目。
+
 公共原生控件样式和菜单过渡位于 `assets/css/ui-primitives.css`。调用方保留位置、显示条件和业务版式，避免重新定义同类按钮的颜色、尺寸、圆角或动画。危险操作使用 `ui-danger-action` / `ui-danger-action-outlined`，不在各弹窗重复覆盖 Material 令牌。
 
 JavaScript 动画和自动轮播使用 `composables/ui/useReducedMotion` 获取响应式偏好，并在卸载时清理定时器和动画。普通控件使用 CSS 反馈，避免全局指针监听对控件叠加缩放。显式 Vue 弹窗过渡时长位于 `utils/ui-motion`，与 CSS 时长令牌保持一致；页面导航继续由 `utils/route-transition` 管理交互和滚动状态。
+
+Hero 的作品入口按钮及对应骨架使用 `ui-carousel-action`；内容容器不足 40rem 时统一隐藏，封面或标题链接继续提供作品导航。鼠标悬停与键盘焦点可以暂停轮播，触摸留下的焦点不应持续阻止自动轮换；键盘操作时通过捕获阶段恢复焦点暂停。
+
+关闭过渡期间保留的菜单、下拉列表通过 `createTransitionInteraction` 暂停交互；事件处理同时检查打开和禁用状态。菜单高亮与键盘焦点保持一致，下拉列表只在打开期间监听外部点击及视口变化。

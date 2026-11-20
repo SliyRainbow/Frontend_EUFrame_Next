@@ -18,7 +18,6 @@ import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestricte
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import {
   fetchArticleActionStatus,
-  fetchArticleComments,
   setArticleCollected,
   setArticleLike
 } from '../../features/content/api/article-actions'
@@ -32,19 +31,16 @@ import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
-import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
+import ContentDescription from '../../components/content/detail/ContentDescription.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
+import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
-import { useContentDetailFailureNotice } from '../../composables/content/useContentDetailFailureNotice'
 import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 
-const { t, locale } = useI18n(), route = useRoute(), config = useRuntimeConfig()
-function categoryLabel(term: { termNameZh: string; termNameEn: string }): string {
-  return locale.value.startsWith('zh') ? term.termNameZh : (term.termNameEn || term.termNameZh)
-}
+const { t } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const feedback = useFeedback()
@@ -52,6 +48,7 @@ const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
 const id = computed(() => String(Array.isArray(route.params.id) ? route.params.id[0] : route.params.id ?? ''))
 const commentCursor = ref<string | null>(null)
+const commentHasMore = ref(true)
 const targetCommentId = computed(() => {
   const raw = (route.query as Record<string, string | string[] | undefined>).comment
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -88,15 +85,7 @@ const { detail, loaded, commentsPending, recommendationsPending, error: clientEr
   initialDetail,
   viewerKey: sessionKey,
   fetcher: fetchPageBase,
-  commentsFetcher: async (articleId, options = {}) => {
-    const page = await fetchArticleComments(articleId, {
-      apiBase: options.apiBase,
-      signal: options.signal
-    })
-    commentCursor.value = page.nextCursor
-    commentHasMore.value = page.hasMore
-    return page.items
-  },
+  commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
   autoLoadOnIdChange: false
 })
 const {
@@ -119,7 +108,6 @@ if (import.meta.server) {
 }
 const error = computed(() => clientError.value ?? initialError.value)
 const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-useContentDetailFailureNotice(initialError, 'music.detail')
 const pageMounted = ref(false)
 // 全局播放器：离开本页继续播放（迷你条常驻）。进入/刷新详情页时把当前
 // 作品的队列预装载进全局队列，面板上的播放按钮直接接管全局播放。
@@ -157,8 +145,6 @@ const pagePlayer = computed<AudioPlayerController>(() => ({
   }
 }))
 
-// 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
-// 这样五类详情页在失败时的结构完全一致。
 const showSkeleton = computed(() => !loaded.value)
 const hasTitle = computed(() => detail.value.title.trim().length > 0)
 // 正在放本作品的哪一首就显示哪一首的歌词，那一首没有就不显示；全局播放器放着别的作品时，面板显示本作品第一首
@@ -166,7 +152,6 @@ const activeLyrics = computed(() => {
   const playingHere = detail.value.audioSources.some(track => track.id === player.activeId.value)
   return playingHere ? detail.value.lyricsByTrackId[player.activeId.value] ?? null : detail.value.lyrics
 })
-const commentHasMore = ref(true)
 const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
 const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, initialize: initializeActions, refresh: refreshActions, handleAction } = useArticleActions({
   articleId: () => detail.value.id,
@@ -216,7 +201,7 @@ const {
   onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
 })
-useSeo({ title: () => detail.value.title || t('seo.music.title'), description: () => richTextToPlainText(detail.value.description).slice(0,155) || t('seo.music.description'), image: () => detail.value.coverUrl || null, ogType: 'article' })
+useSeo({ title: () => detail.value.title || t('seo.music.title'), description: () => (detail.value.summary.trim() || richTextToPlainText(detail.value.description)).slice(0,155) || t('seo.music.description'), image: () => detail.value.coverUrl || null, ogType: 'article' })
 onMounted(() => {
   pageMounted.value = true
   void loadDeferred()
@@ -235,7 +220,10 @@ const contentDownload = useContentDownload()
 <template>
   <div>
     <ContentDetailLayout
-      :focus-mode="isRatingRestricted" page-test-id="music-detail-page" sidebar-class="hidden lg:block">
+      :focus-mode="isRatingRestricted"
+      :load-error="loaded ? undefined : error"
+      :failure-message="t('music.detail.loadFailed')" :not-found-message="t('music.detail.notFound')"
+      :retry="refreshInitialDetail" page-test-id="music-detail-page" sidebar-class="hidden lg:block">
       <template #actions>
         <ArticleActionRail
           :actions="detail.actions"
@@ -256,17 +244,10 @@ const contentDownload = useContentDownload()
           :type="detail.type"
           :loading="!hasTitle"
           :title="detail.title"
-          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="titleLikeCount"
-        >
-          <template #meta>
-            <span v-if="detail.artist" class="inline-flex min-w-0 items-center gap-1"><UIcon name="i-lucide-mic" class="size-4 shrink-0" /><span class="max-w-64 truncate" :title="detail.artist">{{ detail.artist }}</span></span>
-            <span v-if="detail.audioSources.length" data-testid="music-detail-track-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-music" class="size-4" />{{ t('contentMeta.tracks', { count: detail.audioSources.length }) }}</span>
-            <span v-if="detail.totalDuration" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-4" />{{ t('contentMeta.duration', { duration: detail.totalDuration }) }}</span>
-          </template>
-        </ContentDetailHeader>
+        />
         <MusicPlayer
           :title="detail.title"
           :artist="detail.artist"
@@ -293,10 +274,15 @@ const contentDownload = useContentDownload()
           @view-user-center="handleViewUserCenter"
           @view-author="handleViewAuthor"
         />
-        <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-          <div v-if="showSkeleton" data-testid="music-detail-description-skeleton" class="space-y-2.5" aria-hidden="true"><div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-11/12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div>
-          <template v-else><ArticleRichText v-if="detail.description" :html="detail.description" /><p v-else class="text-slate-400 dark:text-slate-500">{{ t('music.detail.emptyDescription') }}</p><div v-if="detail.taxonomy?.length" class="mt-5 flex flex-wrap gap-2" data-testid="music-detail-taxonomy"><NuxtLink v-for="term in detail.taxonomy" :key="term.termId" :to="{ path: '/music', query: { category: term.termKey } }" class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90">{{ categoryLabel(term) }}</NuxtLink></div><ContentTagList v-if="detail.tags.length" class="mt-5" :tags="detail.tags" /></template>
-        </section>
+        <ContentDescription
+          test-id-prefix="music-detail"
+          :html="detail.description"
+          :loading="showSkeleton"
+          :empty-text="t('music.detail.emptyDescription')"
+        >
+          <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="music-detail-taxonomy" :terms="detail.taxonomy" section-path="/music" />
+          <ContentTagList v-if="detail.tags.length" :tags="detail.tags" />
+        </ContentDescription>
         <CommentPanel
           reportable
           mentionable

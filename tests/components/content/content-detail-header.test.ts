@@ -1,6 +1,6 @@
 /**
- * 五类详情页共用的页头：标题、类型角标、日期、浏览与点赞一行排开，各类的补充信息接在后面；
- * 加载中是同样位置的骨架。测试标识按页面前缀生成，各页原有的 video-detail-title 等标识不变。
+ * 五类详情页共用的页头只展示标题、类型、发布日期、浏览与点赞。
+ * 加载占位及长标题展开行为保持一致，测试标识按页面前缀生成。
  */
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -9,9 +9,9 @@ import ContentDetailHeader from '../../../app/components/content/detail/ContentD
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
 
 describe('ContentDetailHeader', () => {
-  it('keeps the full title in the heading and the metadata in its own row, then the summary', () => {
+  it('keeps the full title in the heading and the metadata in its own row', () => {
     const wrapper = mount(ContentDetailHeader, {
-      props: { testIdPrefix: 'gallery-detail', type: 'GALLERY', title: '【设定集】马国记忆吉祥物', publishedAt: '2026/02/28', views: '152', likes: '3', summary: '欢迎二创' },
+      props: { testIdPrefix: 'gallery-detail', type: 'GALLERY', title: '【设定集】马国记忆吉祥物', publishedAt: '2026/02/28', views: '152', likes: '3' },
       global
     })
 
@@ -24,18 +24,17 @@ describe('ContentDetailHeader', () => {
     expect(meta.textContent).toContain('2026/02/28')
     expect(meta.querySelector('[data-icon="i-lucide-eye"]')?.parentElement?.textContent).toBe('152')
     expect(meta.querySelector('[data-icon="i-lucide-thumbs-up"]')?.parentElement?.textContent).toBe('3')
-    expect(wrapper.get('[data-testid="gallery-detail-summary"]').text()).toBe('欢迎二创')
+    expect(wrapper.find('[data-testid="gallery-detail-summary"]').exists()).toBe(false)
   })
 
-  it('appends what only one kind of work has after the likes', () => {
+  it.each(['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME'] as const)('limits %s header metadata to the four base fields', type => {
     const wrapper = mount(ContentDetailHeader, {
-      props: { testIdPrefix: 'literature-detail', type: 'LITERATURE', title: '长夜', views: '9' },
-      slots: { meta: '<span data-testid="extra">27,577 字</span>' },
+      props: { testIdPrefix: 'content-detail', type, title: '星光旅行', publishedAt: '2026/11/18', views: '9', likes: '0' },
       global
     })
 
-    const meta = wrapper.get('[data-testid="literature-detail-metadata"]').element
-    expect(meta.lastElementChild?.getAttribute('data-testid')).toBe('extra')
+    const meta = wrapper.get('[data-testid="content-detail-metadata"]').element
+    expect(Array.from(meta.children, child => child.textContent)).toEqual([type, '2026/11/18', '9', '0'])
   })
 
   it('leaves out what the work does not have', () => {

@@ -2,9 +2,10 @@
 /** 音乐封面卡片展示作品与发布者，供分区货架、聚合信息流和个人主页复用。 */
 import { computed, ref, watch } from 'vue'
 import type { MusicTrackData } from '../../../types/music'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: MusicTrackData; rank?: number }>(), { rank: 0 })
 
@@ -48,11 +49,13 @@ watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium tabular-nums text-white"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="music-mini-card-content" class="flex flex-1 flex-col gap-1 px-4 pb-4 pt-2">
+    <div data-testid="music-mini-card-content" class="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
       <h3
         data-testid="music-mini-card-title"
-        class="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
+        :title="data.title"
+        class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
+      <ContentCardSummary data-testid="music-mini-card-summary" :text="data.summary" />
       <ContentCardTags :tags="data.tags" />
       <div
         data-testid="music-mini-card-meta"

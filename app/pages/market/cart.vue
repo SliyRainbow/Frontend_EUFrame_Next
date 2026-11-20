@@ -19,7 +19,7 @@ import QuantityStepper from '../../components/commerce/QuantityStepper.vue'
 import type { CheckoutSource } from '../../composables/commerce/useCheckout'
 import { useCart } from '../../composables/commerce/useCart'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { cartLineAmount, cartLinePoints, type CartItem } from '../../features/commerce/model/cart'
 import { MAX_PURCHASE_QUANTITY } from '../../features/commerce/model/storefront'
 

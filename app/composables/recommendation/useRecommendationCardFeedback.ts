@@ -4,11 +4,12 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useContentFeedInvalidation } from '../content/useContentFeed'
 import { fetchNotInterestedOptions } from '../../features/recommendation/api/recommendation-explanation'
 import { markNotInterested, undoNotInterested } from '../../features/recommendation/api/not-interested'
-import { reportRecommendationClick } from '../../features/recommendation/api/recommendations'
+import { reportRecommendationClick, reportRecommendationExposure } from '../../features/recommendation/api/recommendations'
 import type {
   NotInterestedOptions,
   NotInterestedTarget,
-  RecommendationReason
+  RecommendationReason,
+  RecommendationTracking
 } from '../../features/recommendation/model/recommendation'
 
 /**
@@ -28,7 +29,7 @@ export interface RecommendationCardFeedback {
   markNotInterested: (articleId: string, target: NotInterestedTarget) => Promise<boolean>
   undo: (articleId: string) => Promise<boolean>
   /** 他点开了这张卡；没有理由（不是个性化推荐）时什么也不做 */
-  recordOpen: (articleId: string, reason: RecommendationReason | undefined) => void
+  recordOpen: (articleId: string, reason: RecommendationReason | undefined, tracking?: RecommendationTracking) => void
 }
 
 export function useRecommendationCardFeedback(): RecommendationCardFeedback {
@@ -96,11 +97,14 @@ export function useRecommendationCardFeedback(): RecommendationCardFeedback {
     })
   }
 
-  function recordOpen(articleId: string, reason: RecommendationReason | undefined): void {
-    if (!reason || reported.has(articleId)) return
-    reported.add(articleId)
+  function recordOpen(articleId: string, reason: RecommendationReason | undefined, tracking?: RecommendationTracking): void {
+    const key = `${tracking?.batchId ?? 'legacy'}:${articleId}`
+    if (!reason || reported.has(key)) return
+    reported.add(key)
     if (reported.size > 1000) reported.delete(reported.values().next().value!)
-    reportRecommendationClick(articleId, reason.channel, { apiBase }).catch(() => undefined)
+    const request = tracking ? reportRecommendationExposure(tracking, [articleId], true, { apiBase })
+      : reportRecommendationClick(articleId, reason.channel, { apiBase })
+    request.catch(() => { reported.delete(key) })
   }
 
   watch(sessionKey, () => {

@@ -6,7 +6,7 @@ import { useContentDiscovery, type ContentDiscoveryOrder } from '../../../compos
 import { useContentTaxonomyCatalog } from '../../../composables/content/useContentTaxonomyCatalog'
 
 const props = defineProps<{ type: ContentType; refreshing?: boolean }>()
-const emit = defineEmits<{ navigate: []; refresh: [] }>()
+const emit = defineEmits<{ navigate: []; refresh: [event: MouseEvent] }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 const { category, sort, section } = useContentDiscovery(props.type)
@@ -16,7 +16,7 @@ const categories = computed(() => catalog.value.dimensions
   .flatMap(dimension => dimension.terms.filter(term => term.active))
   .filter((term, index, terms) => terms.findIndex(item => item.key === term.key) === index))
 const categoryLinks = computed(() => [
-  { key: '', label: t('contentDiscovery.all') },
+  { key: '', label: t('contentDiscovery.allCategories') },
   ...categories.value.map(term => ({ key: term.key, label: locale.value.startsWith('zh') ? term.nameZh : (term.nameEn || term.nameZh) }))
 ])
 
@@ -61,13 +61,14 @@ async function navigate(event: MouseEvent, target: ReturnType<typeof destination
             >{{ t(`contentDiscovery.${ordering}`) }}</a>
           </NuxtLink>
         </nav>
+        <!-- 刷新期间保留键盘焦点，重复激活由事件处理器拦截。 -->
         <button
           type="button"
           data-testid="content-feed-refresh"
-          class="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)] disabled:opacity-50"
-          :disabled="refreshing"
+          class="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)] aria-disabled:opacity-50"
+          :aria-disabled="refreshing"
           :aria-busy="refreshing"
-          @click="emit('refresh')"
+          @click="!refreshing && emit('refresh', $event)"
         >
           <UIcon name="i-lucide-refresh-cw" class="size-3.5" :class="{ 'animate-spin': refreshing }" aria-hidden="true" />
           {{ t(sort === 'recommended' ? 'contentDiscovery.shuffle' : 'contentDiscovery.refresh') }}

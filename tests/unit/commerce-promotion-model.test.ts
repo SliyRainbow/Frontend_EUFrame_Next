@@ -1,12 +1,12 @@
 /**
  * 运费设置、满减与限时折扣的前端规则。
  *
- * 钉住：与后端同口径（ShippingPolicy / SpendDiscount / FlashSale 的构造校验）——金额至多两位小数且在范围内、
+ * 钉住：与后端同口径（ShippingPolicy / SpendDiscount / ProductDiscount 的构造校验）——金额至多两位小数且在范围内、
  * 门槛留空即不设；满减 1–5 档、减的少于门槛、同一门槛一档、门槛越高减得越多、结束晚于开始且在将来；
  * 折扣按「几折」输入（1–9.9 折、至多一位小数）换成 0.10–0.99 的折扣率，最长 31 天；活动期是 [开始, 结束)。
  */
 import {
-  flashSaleProblem,
+  productDiscountProblem,
   promotionStatus,
   rateFromTenths,
   shippingPolicyFromForm,
@@ -105,14 +105,17 @@ describe('flash sale', () => {
   })
 
   it('checks the rate, the window, the length and that it is not already over', () => {
-    const form = (tenths: string, startsAt: string | null, endsAt: string | null) => ({ tenths, startsAt, endsAt })
-    expect(flashSaleProblem(form('8.5', '2026-10-20T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBeNull()
-    expect(flashSaleProblem(form('10', '2026-10-20T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBe('rate')
-    expect(flashSaleProblem(form('8', null, '2026-10-27T08:00:00Z'), NOW)).toBe('window')
-    expect(flashSaleProblem(form('8', '2026-10-27T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBe('window')
+    const form = (tenths: string, startsAt: string | null, endsAt: string | null) => ({ name: '', tenths, startsAt, endsAt })
+    expect(productDiscountProblem(form('8.5', '2026-10-20T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBeNull()
+    expect(productDiscountProblem(form('10', '2026-10-20T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBe('rate')
+    expect(productDiscountProblem(form('8', null, '2026-10-27T08:00:00Z'), NOW)).toBe('window')
+    expect(productDiscountProblem(form('8', '2026-10-27T08:00:00Z', '2026-10-27T08:00:00Z'), NOW)).toBe('window')
     // 恰好 31 天可以，多一秒不行
-    expect(flashSaleProblem(form('8', '2026-10-20T08:00:00Z', '2026-11-20T08:00:00Z'), NOW)).toBeNull()
-    expect(flashSaleProblem(form('8', '2026-10-20T08:00:00Z', '2026-11-20T08:00:01Z'), NOW)).toBe('tooLong')
-    expect(flashSaleProblem(form('8', '2026-10-19T08:00:00Z', '2026-10-20T08:00:00Z'), NOW)).toBe('alreadyOver')
+    expect(productDiscountProblem(form('8', '2026-10-20T08:00:00Z', '2026-11-20T08:00:00Z'), NOW)).toBeNull()
+    expect(productDiscountProblem(form('8', '2026-10-20T08:00:00Z', '2026-11-20T08:00:01Z'), NOW)).toBe('tooLong')
+    expect(productDiscountProblem(form('8', '2026-10-19T08:00:00Z', '2026-10-20T08:00:00Z'), NOW)).toBe('alreadyOver')
+    expect(productDiscountProblem({ ...form('5', '2020-01-01T00:00:00Z', null), name: '消费立减' }, NOW)).toBeNull()
+    expect(productDiscountProblem({ ...form('5', 'invalid', null), name: '消费立减' }, NOW)).toBe('window')
+    expect(productDiscountProblem({ ...form('5', '2020-01-01T00:00:00Z', null), name: '名'.repeat(61) }, NOW)).toBe('name')
   })
 })

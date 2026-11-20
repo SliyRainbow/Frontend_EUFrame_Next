@@ -1,0 +1,46 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { resetNuxtImportMocks } from '#imports'
+import StorefrontDiscovery from '../../../app/components/commerce/StorefrontDiscovery.vue'
+import type { StorefrontProduct } from '../../../app/features/commerce/model/storefront'
+
+const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path + \'?category=\' + to.query.category"><slot /></a>' } } }
+const product: StorefrontProduct = { id: '111', title: '溯光钥匙扣', coverUrl: null, minPriceAmount: null, minPricePoints: 499,
+  categoryId: '10', merchantId: '1', merchantName: '测试店', merchantAvatarUrl: null, subtitle: null, description: null,
+  imageUrls: [], attributes: [], listedAt: null, originalAmount: null, originalPoints: 998, soldOut: false, skus: [],
+  skuCount: 1, productDiscount: { name: '消费立减', rate: '0.50', endsAt: null } }
+const empty = { arrivals: [], promotions: [], departments: [] }
+
+beforeEach(() => { resetNuxtImportMocks() })
+
+it('shows named offers and switches the arrival product without inventing prices', async () => {
+  const data = { arrivals: [product, { ...product, id: '112', title: '挂件', minPricePoints: 1500 }], promotions: [product],
+    departments: [{ category: { id: '10', slug: 'accessories', displayName: '饰品/挂件', parentId: null, description: null }, products: [product] }] }
+  const wrapper = mount(StorefrontDiscovery, { props: { data }, global })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="storefront-promotion-product"]').attributes('href')).toBe('/market/111')
+  expect(wrapper.get('[data-testid="storefront-promotion-discount"]').text()).toBe('5 折')
+  expect(wrapper.get('[data-testid="storefront-promotion-price"] [data-price-amount="points"]').text()).toBe('499')
+  expect(wrapper.get('[data-testid="storefront-promotion-original"] [data-price-amount="points"]').text()).toBe('998')
+  expect(wrapper.get('[data-testid="storefront-feature-link"]').text()).toBe('溯光钥匙扣')
+  await wrapper.get('[data-testid="storefront-feature-next"]').trigger('click')
+  expect(wrapper.get('[data-testid="storefront-feature-link"]').attributes('href')).toBe('/market/112')
+  expect(wrapper.get('[data-testid="storefront-feature"] [data-price-amount="points"]').text()).toBe('1500')
+  expect(wrapper.get('[data-testid="storefront-department-link"]').attributes('href')).toBe('/market?category=10')
+})
+
+it('renders loading and empty data without owning a separate failure state', async () => {
+  const wrapper = mount(StorefrontDiscovery, { props: { data: null }, global })
+  expect(wrapper.find('[data-testid="storefront-discovery-skeleton"]').exists()).toBe(true)
+  await wrapper.setProps({ data: empty })
+  expect(wrapper.find('[data-testid="storefront-discovery"]').exists()).toBe(false)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})
+
+it('retains arrivals when no promotions exist and omits empty departments', async () => {
+  const wrapper = mount(StorefrontDiscovery, { props: { data: { ...empty, arrivals: [product] } }, global })
+  await flushPromises()
+  expect(wrapper.find('[data-testid="storefront-feature"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="storefront-promotions"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="storefront-department"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="storefront-feature-next"]').exists()).toBe(false)
+})

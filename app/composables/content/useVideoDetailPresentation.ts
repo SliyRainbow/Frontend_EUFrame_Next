@@ -13,7 +13,7 @@ export function useVideoDetailPresentation(
   useSeo({
     title: () => detail.value.title || t('seo.video.index.title'),
     description: () => {
-      const plainText = richTextToPlainText(detail.value.description)
+      const plainText = detail.value.summary.trim() || richTextToPlainText(detail.value.description)
       if (!plainText) return t('seo.video.detail.descriptionFallback')
       return plainText.length > 155 ? `${plainText.slice(0, 155)}…` : plainText
     },

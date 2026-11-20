@@ -106,33 +106,43 @@ describe('VideoPage', () => {
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
   })
 
-  it('renders a featured video carousel beside the recommendation grid', () => {
+  it('shows one complete featured group above the independent exploration grid', () => {
     const wrapper = mount(VideoPage, { global })
-    const hero = wrapper.get('[data-testid="video-hero"]')
-    expect(hero.classes()).toEqual(expect.arrayContaining(['grid', 'gap-3', 'xl:grid-cols-5']))
-    expect(hero.classes()).not.toEqual(expect.arrayContaining(['rounded-xl', 'bg-gradient-to-br', 'p-4']))
-    expect(hero.text()).not.toContain('编辑精选')
-    const carousel = hero.get('[data-testid="video-hero-carousel"]')
-    const cover = hero.get('[data-testid="video-hero-cover"]')
-    expect(carousel.find('[data-testid="video-hero-frame"]').exists()).toBe(true)
-    expect(cover.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'h-full', 'w-full', 'object-cover']))
-    expect(hero.get('[data-testid="video-hero-side-grid"]').classes()).toEqual(
-      expect.arrayContaining(['hidden', 'grid-cols-3', 'xl:grid'])
-    )
-    expect(hero.findAll('[data-testid="video-card"]').length).toBe(6)
+    expect(wrapper.findAll('[data-testid="video-hero"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid^="video-hero-thumbnail-"]')).toHaveLength(5)
+    expect(wrapper.findAll('[data-testid^="video-hero-thumbnail-"]').every(button => button.text() === '' && Boolean(button.attributes('aria-label')))).toBe(true)
+    expect(wrapper.find('[data-testid="content-discovery-leading-grid"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="content-feed-header"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="video-hero-toggle-rotation"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="video-hero-carousel"]').text()).not.toContain('编辑精选')
+    expect(wrapper.get('[data-testid="content-discovery-grid"]').findAll('[data-testid="video-card-title"]').map(card => card.text()))
+      .toEqual(feeds.latest.items.value.map(item => item.title))
   })
 
-  it('switches hero carousel item from the indicator', async () => {
+  it('switches the displayed work and keyboard focus through group thumbnails', async () => {
+    const wrapper = mount(VideoPage, { global, attachTo: document.body })
+    try {
+      await wrapper.get('[data-testid="video-hero-thumbnail-1"]').trigger('click')
+      expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/2')
+      expect(wrapper.get('[data-testid="video-hero-thumbnail-1"]').attributes('aria-pressed')).toBe('true')
+      await wrapper.get('[data-testid="video-hero-thumbnail-1"]').trigger('keydown', { key: 'ArrowRight' })
+      expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/3')
+      expect(document.activeElement).toBe(wrapper.get('[data-testid="video-hero-thumbnail-2"]').element)
+    } finally { wrapper.unmount() }
+  })
+
+
+  it('switches hero carousel item from the thumbnail', async () => {
     const wrapper = mount(VideoPage, { global })
 
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('后端视频 1')
     expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/1')
 
-    await wrapper.get('[data-testid="video-hero-indicator-1"]').trigger('click')
+    await wrapper.get('[data-testid="video-hero-thumbnail-1"]').trigger('click')
 
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('后端视频 2')
     expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/2')
-    expect(wrapper.get('[data-testid="video-hero-indicator-1"]').element.closest('a')).toBeNull()
+    expect(wrapper.get('[data-testid="video-hero-thumbnail-1"]').element.closest('a')).toBeNull()
     await wrapper.get('[data-testid="video-hero-previous"]').trigger('click')
     expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/1')
     await wrapper.get('[data-testid="video-hero-previous"]').trigger('click')
@@ -154,6 +164,7 @@ describe('VideoPage', () => {
     const wrapper = mount(VideoPage, { global })
     const carousel = wrapper.get('[data-testid="video-hero-carousel"]')
     await carousel.trigger('focusin')
+    await carousel.trigger('keydown', { key: 'Tab' })
     await vi.advanceTimersByTimeAsync(5500)
     expect(wrapper.get('[data-testid="video-hero-link"]').attributes('href')).toBe('/video/9007199254740993')
     await carousel.trigger('focusout', { relatedTarget: null })
@@ -164,7 +175,7 @@ describe('VideoPage', () => {
   it('renders B-station-style grid with at least 8 video cards', () => {
     const wrapper = mount(VideoPage, { global })
     expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
+      expect.arrayContaining(['content-card-grid'])
     )
     const titles = wrapper.findAll('[data-testid="video-card-title"]')
     expect(titles.length).toBeGreaterThanOrEqual(8)

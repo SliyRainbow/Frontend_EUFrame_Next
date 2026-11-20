@@ -2,10 +2,11 @@
 /** 文学卡片按自身宽度调整布局，与骨架共用封面比例和宽度断点。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import type { LiteratureBookData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: LiteratureBookData; rank?: number }>(), { rank: 0 })
 const { t } = useI18n()
@@ -50,17 +51,14 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
         >{{ String(rank).padStart(2, '0') }}</span>
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
         <h3
           data-testid="literature-book-card-title"
-          class="line-clamp-2 break-words text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
+          :title="data.title"
+          class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
         >{{ data.title }}</h3>
 
-        <p
-          v-if="data.summary"
-          data-testid="literature-book-card-summary"
-          class="line-clamp-2 break-words text-xs leading-relaxed text-slate-500 dark:text-slate-400"
-        >{{ data.summary }}</p>
+        <ContentCardSummary data-testid="literature-book-card-summary" :text="data.summary" />
 
         <div v-if="data.words || data.readingMinutes > 0" data-testid="literature-book-card-facts" class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
           <span

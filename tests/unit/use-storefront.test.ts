@@ -29,10 +29,10 @@ function product(id: string): StorefrontProduct {
     merchantName: '周边小铺', merchantAvatarUrl: null,
     minPriceAmount: '39.90',
     minPricePoints: null,
-    originalAmount: null,
+    originalPoints: null, originalAmount: null,
     skuCount: 1,
     soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: []
   }
 }
@@ -46,7 +46,7 @@ function setup(options: Parameters<typeof useStorefront>[3] = {}) {
   const categoryId = ref<string | null>(null)
   const sort = ref<StorefrontSort>('latest')
   const keyword = ref<string | null>(null)
-  const state = useStorefront(categoryId, sort, keyword, options)
+  const state = useStorefront(categoryId, sort, keyword, { categoryLoader: async () => [], ...options })
   return { categoryId, sort, keyword, state }
 }
 
@@ -55,12 +55,61 @@ describe('useStorefront', () => {
     resetNuxtImportMocks()
   })
 
+  it('isolates shop catalog data and preserves its scope on subsequent pages', async () => {
+    const loader = vi.fn(async ({ merchantId, page: number }) => page([product(`${merchantId}-${number}`)], 2))
+    const first = setup({ merchantId: ref('11'), loader, categoryLoader: async () => [] })
+    const second = setup({ merchantId: ref('12'), loader, categoryLoader: async () => [] })
+    await flushPromises()
+    expect(first.state.items.value.map(item => item.id)).toEqual(['11-1'])
+    expect(second.state.items.value.map(item => item.id)).toEqual(['12-1'])
+    await first.state.loadMore()
+    expect(first.state.items.value.map(item => item.id)).toEqual(['11-1', '11-2'])
+    expect(second.state.items.value.map(item => item.id)).toEqual(['12-1'])
+    expect(loader).toHaveBeenLastCalledWith(expect.objectContaining({ merchantId: '11', page: 2 }))
+  })
+
   it('reports emptiness only after the first load settles', async () => {
     const { state } = setup({ loader: async () => page([], 0) })
 
     // 数据还没到时不能说"空"，否则首屏会闪一下空态再换成骨架
     expect(state.isEmpty.value).toBe(false)
     await flushPromises()
+    expect(state.isEmpty.value).toBe(true)
+  })
+
+  it('reports an initial request failure and recovers through refresh', async () => {
+    let offline = true
+    const { state } = setup({
+      loader: async () => {
+        if (offline) throw new Error('storefront offline')
+        return page([product('recovered')], 1)
+      },
+      categoryLoader: async () => []
+    })
+    await flushPromises()
+    expect(state.pending.value).toBe(false)
+    expect(state.error.value).toBeTruthy()
+    expect(state.loaded.value).toBe(false)
+    expect(state.isEmpty.value).toBe(false)
+    offline = false
+    await state.refresh()
+    expect(state.error.value).toBeFalsy()
+    expect(state.items.value.map(item => item.id)).toEqual(['recovered'])
+  })
+
+  it('retries failed filter categories together with the product list', async () => {
+    let offline = true
+    const categoryLoader = vi.fn(async () => {
+      if (offline) throw new Error('categories offline')
+      return [{ id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null }]
+    })
+    const { state } = setup({ loader: async () => page([], 0), categoryLoader })
+    await flushPromises()
+    expect(state.categories.value).toEqual([])
+    offline = false
+    await state.refresh()
+    expect(categoryLoader).toHaveBeenCalledTimes(2)
+    expect(state.categories.value).toHaveLength(1)
     expect(state.isEmpty.value).toBe(true)
   })
 
@@ -99,8 +148,11 @@ describe('useStorefront', () => {
 
     failNext = true
     await expect(state.loadMore()).rejects.toThrow('boom')
+    expect(state.loadMoreError.value).toBeTruthy()
+    expect(state.items.value.map(item => item.id)).toEqual(['1'])
     failNext = false
     await state.loadMore()
+    expect(state.loadMoreError.value).toBeNull()
 
     // 失败那次请求的是第 2 页；重试仍应请求第 2 页，而不是跳到第 3 页漏掉一页
     expect(requested).toEqual([1, 2, 2])
@@ -249,5 +301,21 @@ describe('useStorefront', () => {
     finishNew(page([product('new-first')], 1))
     await flushPromises()
     expect(state.items.value.map(item => item.id)).toEqual(['new-first'])
+  })
+
+  it('does not carry a stale pagination failure into a different category', async () => {
+    let rejectOld!: (reason: Error) => void
+    const { categoryId, state } = setup({ loader: async params => {
+      if (params.page === 2) return new Promise((_resolve, reject) => { rejectOld = reject })
+      return page([product(params.categoryId ?? 'all')], 2)
+    }, categoryLoader: async () => [] })
+    await flushPromises()
+    const oldPage = state.loadMore()
+    categoryId.value = 'new'
+    await flushPromises()
+    rejectOld(new Error('old category failed'))
+    await oldPage
+    expect(state.loadMoreError.value).toBeNull()
+    expect(state.items.value.map(item => item.id)).toEqual(['new'])
   })
 })

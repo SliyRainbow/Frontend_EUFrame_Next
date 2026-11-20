@@ -40,9 +40,7 @@ onBeforeUnmount(() => { if (open.value) emit('open-change', false) })
     ref="row"
     data-testid="content-card-tags"
     :data-expanded="String(open)"
-    class="content-card-tags flex min-w-0 items-center gap-1.5"
-    :class="{ 'flex-wrap': open }"
-    :style="{ '--tag-count': visibleTags.length, '--more-space': remaining ? '3rem' : '0px' }"
+    class="content-card-tags flex min-w-0 flex-wrap items-center gap-1.5"
     @keydown.esc="collapse"
   >
     <NuxtLink
@@ -53,7 +51,7 @@ onBeforeUnmount(() => { if (open.value) emit('open-change', false) })
       :title="tag"
       class="content-card-tags__chip relative z-20 min-w-0"
     >
-      <span :class="open ? 'min-w-0 whitespace-normal [overflow-wrap:anywhere]' : 'truncate'">{{ tag }}</span>
+      <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ tag }}</span>
     </NuxtLink>
     <button
       v-if="remaining || open"
@@ -70,15 +68,8 @@ onBeforeUnmount(() => { if (open.value) emit('open-change', false) })
 </template>
 
 <style scoped>
-.content-card-tags {
-  container-type: inline-size;
-}
-
-.content-card-tags[data-expanded="false"] > a {
-  max-width: calc((100cqw - var(--more-space) - (var(--tag-count) - 1) * 6px) / var(--tag-count));
-}
-
-.content-card-tags[data-expanded="true"] > a {
+.content-card-tags > a {
+  flex: 0 0 auto;
   max-width: 100%;
 }
 

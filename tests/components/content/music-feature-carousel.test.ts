@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import MusicFeatureCarousel from '../../../app/components/content/music/MusicFeatureCarousel.vue'
 import type { MusicTrackData } from '../../../app/types/music'
+import ContentCardTags from '../../../app/components/content/common/ContentCardTags.vue'
 
 const items: MusicTrackData[] = Array.from({ length: 6 }, (_, index) => ({
   id: String(index + 1), rank: index + 1, title: `音乐 ${index + 1}`, author: '发布者', artist: '艺人',
@@ -9,6 +10,64 @@ const items: MusicTrackData[] = Array.from({ length: 6 }, (_, index) => ({
 const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UIcon: true } }
 
 describe('MusicFeatureCarousel', () => {
+  beforeEach(() => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps music tag interaction separate from rotation and collapses tags for a new work', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const wrapper = mount(MusicFeatureCarousel, { props: { items: [
+      { ...items[0]!, tags: ['C++ & MLP', '同人', '专辑', '配乐', '社区', '友情'] },
+      { ...items[1]!, tags: ['歌曲'] }
+    ] }, global, attachTo: document.body })
+    try {
+      expect(wrapper.find('a a').exists()).toBe(false)
+      await wrapper.get('[data-testid="content-card-tags-more"]').trigger('click')
+      const tagLink = wrapper.get('[data-testid="content-card-tags"] a')
+      ;(tagLink.element as HTMLAnchorElement).focus()
+      await tagLink.trigger('keydown', { key: 'ArrowRight' })
+      expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 1')
+      ;(tagLink.element as HTMLAnchorElement).blur()
+      await wrapper.get('section').trigger('mouseleave')
+      await vi.advanceTimersByTimeAsync(16000)
+      expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 1')
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      expect(wrapper.getComponent(ContentCardTags).props('tags')).toEqual(['歌曲'])
+      expect(wrapper.get('[data-testid="content-card-tags"]').attributes('data-expanded')).toBe('false')
+    } finally { wrapper.unmount() }
+  })
+
+  it('keeps publisher names and avatars synchronized with the selected music and handles failed avatars', async () => {
+    const wrapper = mount(MusicFeatureCarousel, { props: { items: [{ ...items[0]!, avatarUrl: '/publisher.jpg' }, { ...items[1]!, author: '另一位发布者', avatarUrl: '/other-publisher.jpg' }, items[2]!] }, global })
+    try {
+      const publisher = () => wrapper.get('[data-testid="music-carousel-publisher"]')
+      expect(publisher().text()).toBe('发布者')
+      expect(publisher().get('img').attributes('src')).toBe('/publisher.jpg')
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      expect(publisher().text()).toBe('另一位发布者')
+      expect(publisher().get('img').attributes('src')).toBe('/other-publisher.jpg')
+      await publisher().get('img').trigger('error')
+      expect(publisher().find('[data-testid="content-publisher-avatar-fallback"]').exists()).toBe(true)
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      expect(publisher().text()).toBe('发布者')
+      expect(publisher().find('[data-testid="content-publisher-avatar-fallback"]').exists()).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('keeps focus on the active work when keyboard navigation replaces its link', async () => {
+    const wrapper = mount(MusicFeatureCarousel, { props: { items }, global, attachTo: document.body })
+    try {
+      const link = wrapper.get('[data-testid="music-carousel-cover-link"]')
+      ;(link.element as HTMLAnchorElement).focus()
+      await link.trigger('keydown', { key: 'ArrowLeft' })
+      const activeLink = wrapper.get('[data-testid="music-carousel-cover-link"]')
+      expect(activeLink.attributes('href')).toBe('/music/5')
+      expect(document.activeElement).toBe(activeLink.element)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('cycles up to five works and keeps the current work when feed order changes', async () => {
     const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
     expect(wrapper.findAll('[data-testid="music-carousel-slide"]')).toHaveLength(5)
@@ -18,6 +77,8 @@ describe('MusicFeatureCarousel', () => {
     expect(positions()).toEqual(['previous', 'active', 'next', 'next-outer', 'previous-outer'])
     expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 2')
     expect(wrapper.get('[data-testid="music-carousel-cover-link"]').attributes('href')).toBe('/music/2')
+    expect(wrapper.get('[data-testid="music-carousel-listen"]').attributes('href')).toBe('/music/2')
+    expect(wrapper.get('[data-testid="music-carousel-listen"]').text()).toBe('聆听音乐')
     await wrapper.setProps({ items: [items[1]!, items[0]!] })
     expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 2')
     await wrapper.get('[data-testid="music-carousel-previous"]').trigger('click')
@@ -34,10 +95,10 @@ describe('MusicFeatureCarousel', () => {
     const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
     await vi.advanceTimersByTimeAsync(8000)
     expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 2')
-    await wrapper.get('section').trigger('mouseenter')
+    await wrapper.get('section').trigger('pointerenter', { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(9000)
     expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 2')
-    await wrapper.get('section').trigger('mouseleave')
+    await wrapper.get('section').trigger('pointerleave')
     await vi.advanceTimersByTimeAsync(8000)
     expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 3')
     expect(wrapper.find('[data-testid="music-carousel-pause"]').exists()).toBe(false)
@@ -59,7 +120,7 @@ describe('MusicFeatureCarousel', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
     try {
       const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
-      await wrapper.get('section').trigger('focusin')
+      await wrapper.get('section').trigger('keydown', { key: 'Tab' })
       await vi.advanceTimersByTimeAsync(9000)
       expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 1')
       hidden.mockReturnValue(true)

@@ -1,21 +1,20 @@
-import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
 import { createPlaceholderContentActions } from './article-view'
 import type { DownloadResourceGroup } from './content-download'
+import type { ArticleTaxonomyTerm } from './content-article'
 
 export interface GamePackageView {
   id: string
   /** 下载时换取受控下载地址用 */
   assetId: string
   label: string
-  /** 老数据平台记作 OTHER、架构记作 ANY 时，按文件名推断 */
   platform: string
   architecture: string
   url: string
   mimeType: string
   byteSize: number
-  /** 给读者看的文件名（去掉了老站的上传时间前缀）；下载时的文件名由后端决定 */
+  /** 资源包登记的文件名。 */
   fileName: string
 }
 
@@ -37,7 +36,7 @@ export interface GameReleaseView {
   links: GameDownloadLinkView[]
 }
 
-export interface GameDetailDTO {
+export interface GameDetailView {
   id: string
   type: 'GAME'
   title: string
@@ -50,7 +49,7 @@ export interface GameDetailDTO {
   liked: boolean
   collected: boolean
   tags: string[]
-  facts?: ContentFact[]
+  taxonomy?: ArticleTaxonomyTerm[]
   coverUrl: string
   coverWidth?: number | null
   coverHeight?: number | null
@@ -65,10 +64,10 @@ export interface GameDetailDTO {
   downloadGroups?: DownloadResourceGroup[]
 }
 
-export function createEmptyGameDetail(id: string): GameDetailDTO {
+export function createEmptyGameDetail(id: string): GameDetailView {
   return {
     id, type: 'GAME', title: '', summary: '', bodyHtml: '', publishedAt: '',
-    views: '', likes: '', commentCount: 0, liked: false, collected: false, tags: [], coverUrl: '',
+    views: '', likes: '', commentCount: 0, liked: false, collected: false, tags: [], taxonomy: [], coverUrl: '',
     developer: '', engine: '', releaseDate: '', releases: [],
     author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
     actions: createPlaceholderContentActions(), comments: [], recommendations: []

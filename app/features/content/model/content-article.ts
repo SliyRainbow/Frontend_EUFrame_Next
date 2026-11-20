@@ -106,6 +106,12 @@ export interface GameRelease {
   links: GameDownloadLink[]
 }
 
+export interface GameShowcaseMedia {
+  position: number
+  label: string
+  source: MediaSource
+}
+
 /**
  * 小说目录里的一章，按顺序；正文按章单独读取。publishedAt 为这一章首次对读者可见的时间，缺失时为 null。
  * 修订稿（只有作者与审核员看得到）里新加的章节 id 为空串；改过或新加的章节带着那一版正文 bodyHtml——
@@ -125,7 +131,7 @@ export type ArticleTypedContent =
   | { kind: 'MUSIC'; albumTitle: string; albumArtist: string; releaseDate: string | null; tracks: MusicTrack[] }
   | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number; chapters: LiteratureChapterEntry[] }
   | { kind: 'GALLERY'; layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'; images: Array<{ id: string; position: number; title: string; caption: string; altText: string; source: MediaSource; thumbnail: MediaSource | null }> }
-  | { kind: 'GAME'; developer: string; engine: string; releaseDate: string | null; releases: GameRelease[] }
+  | { kind: 'GAME'; developer: string; engine: string; releaseDate: string | null; releases: GameRelease[]; media?: GameShowcaseMedia[] }
 
 export interface ContentArticleDetail {
   id: string

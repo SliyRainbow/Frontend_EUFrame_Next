@@ -1,6 +1,6 @@
 import { readBoundedResponse, ResponseBodyTooLargeError } from '../../../utils/response-body'
 import { mediaRequestCredentials } from '../../../utils/media-file'
-import { safeLyricsUrl } from '../../../utils/music-lyrics'
+import { safeLyricsUrl } from '../model/music-lyrics'
 
 /** Preview budgets are independent of upload limits; larger valid files remain downloadable. */
 export const MAX_LYRIC_PREVIEW_BYTES = 256 * 1024

@@ -33,16 +33,34 @@ describe('ContentDetailLayout', () => {
       slots: {
         actions: '<button data-testid="actions">Actions</button>',
         default: '<div data-testid="gate">Restricted</div>',
-        sidebar: '<div data-testid="sidebar">Sidebar</div>'
+        sidebar: '<div data-testid="sidebar">Sidebar</div>',
+        discussion: '<section data-testid="discussion">Replies</section>'
       }
     })
 
     expect(wrapper.find('[data-testid="actions"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discussion"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="restricted-page"]').classes()).toContain('grid-cols-1')
     expect(wrapper.get('[data-testid="restricted-main"]').classes()).toEqual(expect.arrayContaining([
       'flex', 'min-h-[60vh]', 'items-center', 'justify-center'
     ]))
     expect(wrapper.get('[data-testid="gate"]').text()).toBe('Restricted')
+  })
+
+  it('renders secondary information once before the separate discussion region', () => {
+    const wrapper = mount(ContentDetailLayout, {
+      props: { pageTestId: 'detail-page', mainTestId: 'detail-main', sidebarTestId: 'detail-sidebar' },
+      slots: {
+        default: '<article data-testid="article">Body</article>',
+        sidebar: '<section data-testid="board">Board information</section>',
+        discussion: '<section data-testid="discussion">Replies</section>'
+      }
+    })
+    const board = wrapper.get('[data-testid="board"]').element
+    const discussion = wrapper.get('[data-testid="discussion"]').element
+    expect(wrapper.findAll('[data-testid="board"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="detail-sidebar"]').element.contains(board)).toBe(true)
+    expect(board.compareDocumentPosition(discussion) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   })
 })

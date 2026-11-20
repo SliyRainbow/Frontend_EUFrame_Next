@@ -5,10 +5,11 @@
  * 封面保持视频比例，标签支持展开；悬停和键盘聚焦遵循共享卡片交互规范。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import type { VideoCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: VideoCardData; rank?: number }>(), { rank: 0 })
 const coverFailed = ref(false)
@@ -61,11 +62,13 @@ watch(() => props.data.avatarUrl, () => {
         class="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-white tabular-nums"
       >{{ data.duration }}</span>
     </div>
-    <div data-testid="video-card-content" class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-2">
+    <div data-testid="video-card-content" class="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
       <h3
         data-testid="video-card-title"
-        class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
+        :title="data.title"
+        class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
+      <ContentCardSummary data-testid="video-card-summary" :text="data.summary" />
       <ContentCardTags :tags="data.tags" />
       <div
         data-testid="video-card-meta"

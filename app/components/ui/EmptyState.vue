@@ -10,9 +10,9 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <StatePanel data-testid="empty-state" :title="title" :compact="compact">
+  <StatePanel data-testid="empty-state" class="ui-empty-state" :title="title" :compact="compact">
     <template #icon><UIcon data-testid="empty-state-icon" :name="icon" :class="compact ? 'size-5' : 'size-8'" /></template>
-    <p data-testid="empty-state-message" class="text-sm leading-6">{{ message ?? t('pages.common.empty') }}</p>
+    <p data-testid="empty-state-message" class="text-sm leading-6" :class="{ 'font-medium text-[var(--md-sys-color-on-surface)]': !title }"><slot>{{ message ?? t('pages.common.empty') }}</slot></p>
     <template v-if="$slots.actions" #actions><slot name="actions" /></template>
   </StatePanel>
 </template>

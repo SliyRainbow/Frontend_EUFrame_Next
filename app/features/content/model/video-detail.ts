@@ -1,6 +1,5 @@
-import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
-import type { ApiResult } from '../../../services/http'
+import type { Fetcher } from '../../../services/http'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
 import { createPlaceholderContentActions } from './article-view'
 import type { ArticleTaxonomyTerm } from './content-article'
@@ -54,15 +53,14 @@ export interface VideoDetailDTO {
   likes: string
   liked: boolean
   collected: boolean
+  summary: string
   description: string
   tags: string[]
-  facts?: ContentFact[]
   taxonomy?: ArticleTaxonomyTerm[]
   player: VideoPlayerDTO
   author: VideoAuthorDTO
   actions: ArticleActionView[]
   episodes: VideoEpisodeDTO[]
-  totalDuration?: string
   recommendations: ContentRecommendationItem[]
   comments: VideoCommentDTO[]
   danmaku: VideoDanmakuDTO[]
@@ -70,14 +68,7 @@ export interface VideoDetailDTO {
   downloadGroups?: DownloadResourceGroup[]
 }
 
-export interface VideoDetailFetchOptions {
-  baseURL?: string
-  headers?: Record<string, string>
-  credentials?: 'omit' | 'same-origin' | 'include'
-  signal?: AbortSignal
-}
-
-export type VideoDetailFetcher = <T>(url: string, options?: VideoDetailFetchOptions) => Promise<ApiResult<T>>
+export type VideoDetailFetcher = Fetcher
 
 export interface FetchVideoDetailOptions {
   apiBase?: string
@@ -89,7 +80,7 @@ export interface FetchVideoDetailOptions {
 export function createEmptyVideoDetail(id: string): VideoDetailDTO {
   return {
     id, type: 'VIDEO', title: '', publishedAt: '', views: '', likes: '', liked: false, collected: false,
-    description: '', tags: [],
+    summary: '', description: '', tags: [],
     player: { provider: 'artplayer', sourceUrl: '', posterUrl: '', duration: '00:00', danmakuCount: 0, subtitles: [] },
     author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
     actions: createPlaceholderContentActions(),

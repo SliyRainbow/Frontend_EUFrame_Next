@@ -8,6 +8,10 @@ import { useMessageCenter } from './useMessageCenter'
 import { fetchUserProfile } from '../../features/user/api/profile'
 import { formatMessageTime } from '../../utils/message-time'
 import { isValidId } from '../../utils/id'
+import { fetchShopContact } from '../../features/commerce/api/shop'
+import type { ShopContact } from '../../features/commerce/model/shop'
+import { ApiError } from '../../services/http'
+import { useFeedback } from '../ui/useFeedback'
 
 export type MessageCenterTab = 'chats' | 'system' | 'interactions'
 
@@ -19,6 +23,7 @@ export function useMessagesPage() {
   const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
   const { goToAuthPage } = useAuthNavigation()
   const center = useMessageCenter()
+  const feedback = useFeedback()
 
   useSeo({
     title: () => t('seo.messages.title'),
@@ -29,17 +34,20 @@ export function useMessagesPage() {
     const raw = (route.query as Record<string, string | string[] | undefined>)[key]
     return Array.isArray(raw) ? raw[0] : raw
   }
-  const navigation = useRequestScope(() => JSON.stringify([sessionKey.value, queryValue('with')]))
+  const navigation = useRequestScope(() => JSON.stringify([sessionKey.value, queryValue('with'), queryValue('shop'), queryValue('product')]))
   let disposed = false
   let scrollFrame: number | null = null
 
   // A plain /messages navigation must start at the list. Deep links retain the requested chat.
-  if (!queryValue('with') && center.activeOtherUserId.value !== null) {
+  if (!queryValue('with') && !queryValue('shop') && center.activeOtherUserId.value !== null) {
     center.closeConversation()
   }
 
   const activeTab = ref<MessageCenterTab>('chats')
   const draft = ref('')
+  const shopContact = ref<ShopContact | null>(null)
+  const contactPending = ref(false)
+  const contactError = ref<unknown>(null)
   const messageScroll = ref<HTMLDivElement | null>(null)
   const showChatOnMobile = ref(false)
   const sendBurst = ref(false)
@@ -89,17 +97,59 @@ export function useMessagesPage() {
   }
 
   async function selectConversation(otherUserId: string) {
+    const context = shopContact.value?.userId === otherUserId ? shopContact.value : null
+    shopContact.value = context
+    contactError.value = null
+    contactPending.value = false
+    if (!context && queryValue('shop')) await router.replace({ path: '/messages' })
     const request = navigation.begin(true)
     try {
       showChatOnMobile.value = true
       await center.openConversation(otherUserId)
-      if (request.current()) pinScrollToBottom()
+      if (request.current()) {
+        shopContact.value = context
+        pinScrollToBottom()
+      }
     } finally { request.finish() }
   }
 
   async function consumeConversationDeepLink() {
+    const shopId = queryValue('shop')?.trim()
+    contactError.value = null
+    contactPending.value = false
+    shopContact.value = null
+    if (!shopId && !queryValue('with')) {
+      await center.ensureReady()
+      return
+    }
     const request = navigation.begin(true)
     try {
+      if (shopId) {
+        contactPending.value = true
+        contactError.value = null
+        shopContact.value = null
+        center.closeConversation()
+        showChatOnMobile.value = true
+        const productId = queryValue('product')?.trim() || null
+        if (!isValidId(shopId) || (productId && !isValidId(productId))) throw new ApiError(400, 'Invalid shop contact')
+        const contact = await fetchShopContact(shopId, productId, { apiBase: config.public.apiBase, signal: request.signal })
+        if (!request.current()) return
+        if (contact.userId === myId.value) {
+          showChatOnMobile.value = false
+          contactPending.value = false
+          await router.replace({ path: '/messages' })
+          return
+        }
+        await center.ensureReady()
+        if (!request.current()) return
+        center.seedConversation(contact.userId, contact.displayName, contact.avatarUrl)
+        activeTab.value = 'chats'
+        await center.openConversation(contact.userId)
+        if (!request.current()) return
+        shopContact.value = contact
+        pinScrollToBottom()
+        return
+      }
       await center.ensureReady()
       if (!request.current()) return
       const otherUserId = queryValue('with')?.trim()
@@ -122,13 +172,36 @@ export function useMessagesPage() {
       if (!request.current()) return
       pinScrollToBottom()
       void router.replace({ path: '/messages' })
-    } finally { request.finish() }
+    } catch (reason) {
+      if (reason instanceof ApiError) reason.silent = true
+      if (request.current()) contactError.value = reason
+    } finally {
+      if (request.current()) contactPending.value = false
+      request.finish()
+    }
+  }
+
+  function insertShopProduct() {
+    const product = shopContact.value?.product
+    if (!product || shopContact.value?.userId !== center.activeOtherUserId.value) return
+    const url = new URL(`/market/${product.id}`, config.public.siteUrl || window.location.origin).href
+    const inquiry = t('pages.market.shop.inquiry', { title: product.title, url })
+    const next = [draft.value.trim(), inquiry].filter(Boolean).join(' ')
+    if (next.length > 2000) {
+      feedback.warning(t('pages.market.shop.draftTooLong'))
+      return
+    }
+    draft.value = next
   }
 
   function backToList() {
     navigation.invalidate()
     showChatOnMobile.value = false
     center.closeConversation()
+    shopContact.value = null
+    contactError.value = null
+    contactPending.value = false
+    if (queryValue('shop')) void router.replace({ path: '/messages' })
   }
 
   async function loadEarlierMessages() {
@@ -178,6 +251,9 @@ export function useMessagesPage() {
   })
 
   watch(sessionKey, () => {
+    shopContact.value = null
+    contactError.value = null
+    contactPending.value = false
     draft.value = ''
     showChatOnMobile.value = false
     activeTab.value = 'chats'
@@ -188,6 +264,7 @@ export function useMessagesPage() {
   }, { flush: 'sync' })
 
   watch(center.activeOtherUserId, () => {
+    shopContact.value = null
     draft.value = ''
     cancelScroll()
   }, { flush: 'sync' })
@@ -198,7 +275,7 @@ export function useMessagesPage() {
   })
 
   watch(
-    [sessionKey, () => queryValue('with')],
+    [sessionKey, () => queryValue('with'), () => queryValue('shop'), () => queryValue('product')],
     async () => {
       // Chat history/socket state is initialized in the browser. An unawaited SSR
       // watcher must not issue private requests or resume outside the request's Nuxt context.
@@ -215,6 +292,11 @@ export function useMessagesPage() {
     goToAuthPage,
     activeTab,
     draft,
+    shopContact,
+    contactPending,
+    contactError,
+    retryContact: consumeConversationDeepLink,
+    insertShopProduct,
     messageScroll,
     showChatOnMobile,
     sendBurst,

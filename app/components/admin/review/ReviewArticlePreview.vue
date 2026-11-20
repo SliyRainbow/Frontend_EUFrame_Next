@@ -9,7 +9,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ArticleRichText from '../../content/detail/ArticleRichText.vue'
+import RichTextContent from '../../common/RichTextContent.vue'
 import GalleryImageCollection from '../../content/detail/GalleryImageCollection.vue'
 import MusicPlayer from '../../content/music/MusicPlayer.vue'
 import VideoPlayerPanel from '../../content/detail/VideoPlayerPanel.vue'
@@ -113,9 +113,9 @@ watch(episode, () => {
       </section>
       <section v-if="showsBody" class="review-article__body">
         <h2>{{ t(`${PREVIEW}.${article.type === 'LITERATURE' ? 'introduction' : 'body'}`) }}</h2>
-        <ArticleRichText :html="article.bodyHtml" data-testid="review-article-body">
+        <RichTextContent :html="article.bodyHtml" data-testid="review-article-body">
           <template #empty>{{ t(`${PREVIEW}.bodyEmpty`) }}</template>
-        </ArticleRichText>
+        </RichTextContent>
       </section>
     </div>
   </div>

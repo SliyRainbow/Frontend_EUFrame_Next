@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
@@ -217,9 +218,7 @@ onMounted(() => {
             <span class="self-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ t(`admin.content.subject.${item.subject}`) }}</span>
           </NuxtLink>
         </div>
-        <div v-else class="grid min-h-64 place-items-center p-8 text-center">
-          <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"><UIcon name="i-lucide-circle-check-big" class="size-7" /></span><h3 class="mt-3 font-bold text-slate-800 dark:text-slate-100">{{ t('admin.dashboard.queue.emptyTitle') }}</h3><p class="mt-1 text-sm text-slate-500">{{ t('admin.dashboard.queue.emptyHint') }}</p></div>
-        </div>
+        <EmptyState v-else icon="i-lucide-circle-check-big" :title="t('admin.dashboard.queue.emptyTitle')" :message="t('admin.dashboard.queue.emptyHint')" />
       </section>
 
       <section class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5">

@@ -10,12 +10,25 @@ const items: VideoCardData[] = Array.from({ length: 6 }, (_, index) => ({
 const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UIcon: true } }
 
 describe('VideoFeatureCarousel', () => {
+  beforeEach(() => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('shows likes for the selected video and keeps a zero count visible', async () => {
+    const wrapper = mount(VideoFeatureCarousel, { props: { items: [{ ...items[0]!, likes: '157' }, { ...items[1]!, likes: '0' }] }, global })
+    expect(wrapper.get('[data-testid="video-hero-likes"]').text()).toBe('157')
+    await wrapper.get('[data-testid="video-hero-next"]').trigger('click')
+    expect(wrapper.get('[data-testid="video-hero-likes"]').text()).toBe('0')
+    wrapper.unmount()
+  })
+
   it('keeps the current work after reordering and keeps the focused link during navigation', async () => {
     const wrapper = mount(VideoFeatureCarousel, { props: { items }, global, attachTo: document.body })
     const link = wrapper.get('[data-testid="video-hero-link"]')
     const titleLink = wrapper.get('[data-testid="video-hero-title"]').element.closest('a')!
     expect(link.attributes('href')).toBe('/video/9007199254740993')
-    expect(wrapper.findAll('[data-testid^="video-hero-indicator-"]')).toHaveLength(5)
+    expect(wrapper.findAll('[data-testid^="video-hero-thumbnail-"]')).toHaveLength(5)
+    expect(wrapper.find('.ui-carousel-pagination__items').exists()).toBe(false)
+    expect(wrapper.findAll('.carousel-progress--outline')).toHaveLength(1)
     titleLink.focus()
     await wrapper.get('[data-testid="video-hero-carousel"]').trigger('keydown', { key: 'ArrowRight' })
     expect(wrapper.get('[data-testid="video-hero-link"]').element).toBe(link.element)
@@ -38,9 +51,9 @@ describe('VideoFeatureCarousel', () => {
     const hero = wrapper.get('section')
     await vi.advanceTimersByTimeAsync(5000)
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('视频 2')
-    await hero.trigger('mouseenter')
-    await hero.trigger('focusin')
-    await hero.trigger('mouseleave')
+    await hero.trigger('pointerenter', { pointerType: 'mouse' })
+    await hero.trigger('keydown', { key: 'Tab' })
+    await hero.trigger('pointerleave')
     await vi.advanceTimersByTimeAsync(6000)
     expect(wrapper.get('[data-testid="video-hero-title"]').text()).toBe('视频 2')
     await hero.trigger('focusout', { relatedTarget: wrapper.get('[data-testid="video-hero-next"]').element })

@@ -10,7 +10,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import type { AudioPlayerController } from '../../../composables/content/useAudioPlayer'
 import { numberOf, selectedOf } from '../../../utils/control-value'
-import { formatPlaybackTime } from '../../../utils/music-time'
+import { formatPlaybackTime } from '../../../utils/playback-time'
 import MusicSeekBar from './MusicSeekBar.vue'
 
 const props = withDefaults(defineProps<{

@@ -83,7 +83,7 @@ test('card tags navigate independently from the work link with pointer and keybo
   }
 })
 
-test('home cards keep tags on one row and reduce their count in narrow columns', async ({ page }, info) => {
+test('home cards wrap tags naturally and reduce their count in narrow columns', async ({ page }, info) => {
   await mockContent(page)
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
@@ -112,12 +112,12 @@ test('home cards keep tags on one row and reduce their count in narrow columns',
             statsRightGap: stats ? metaBounds.right - stats.right : 0,
             linksFit: controls.every(link => {
               const rect = link.getBoundingClientRect()
-              return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top === bounds.top && rect.height === bounds.height
+              return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top >= bounds.top && rect.bottom <= bounds.bottom + 1
             }) }
         })
         expect(geometry.count).toBe(geometry.width >= 336 ? 4 : geometry.width >= 256 ? 3 : geometry.width >= 176 ? 2 : 1)
         await expect(card.getByTestId('content-card-tags-more')).toHaveText(`+${6 - geometry.count}`)
-        expect(geometry.height).toBe(24)
+        expect(geometry.height).toBeGreaterThanOrEqual(24)
         expect(geometry.overflow).toBe(false)
         expect(geometry.metaOverflow).toBe(false)
         expect(Math.abs(geometry.statsRightGap)).toBeLessThan(1)
@@ -125,8 +125,8 @@ test('home cards keep tags on one row and reduce their count in narrow columns',
         expect(await card.locator('a a').count()).toBe(0)
       }
       await expect(feed.getByTestId('video-card').nth(1).getByTestId('content-card-tags')).toBeHidden()
-      await expect(feed.getByTestId('gallery-card').getByTestId('content-card-tags')).toHaveCount(0)
-      await feed.screenshot({ path: info.outputPath(`card-tags-${width}-${theme}.png`) })
+      await expect(feed.getByTestId('gallery-card').getByTestId('content-card-tags')).toHaveCount(1)
+      await page.screenshot({ path: info.outputPath(`card-tags-${width}-${theme}.png`) })
     }
   }
   const expanded = feed.getByTestId('video-card').first()
@@ -220,9 +220,8 @@ for (const kind of kinds) {
       await more.scrollIntoViewIfNeeded()
       const before = await media.boundingBox()
       const cols = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length)
-      if (kind.type === 'VIDEO') {
-        expect(cols).toBe(width >= 1280 ? 4 : width >= 1024 ? 3 : 2)
-      }
+      const panelWidth = await grid.evaluate(element => element.clientWidth)
+      expect(cols).toBe(Math.max(1, Math.min(5, Math.floor((panelWidth + 16) / 296))))
       const measureGridCards = () => grid.evaluate((gridEl, cardTestId) => {
         const gridTop = gridEl.getBoundingClientRect().top
         return [...gridEl.querySelectorAll<HTMLElement>(`[data-testid="${cardTestId}"]`)]
@@ -255,7 +254,7 @@ for (const kind of kinds) {
         }
       }
       await card.screenshot({ path: info.outputPath(`${kind.type}-grid-expanded-${width}.png`), scale: 'css' })
-      if (kind.type === 'VIDEO') await page.screenshot({ path: info.outputPath(`video-two-columns-${width}.png`), scale: 'css' })
+      if (kind.type === 'VIDEO') await page.screenshot({ path: info.outputPath(`video-responsive-columns-${width}.png`), scale: 'css' })
       await more.click()
       await expect(more).toHaveAttribute('aria-expanded', 'false')
       await expectNoOverlaps(grid, ':scope > [data-testid="mixed-content-card"]')
@@ -267,7 +266,7 @@ for (const kind of kinds) {
   })
 }
 
-test('mobile video skeleton and loaded cards both use two columns without overflowing', async ({ page }, info) => {
+test('mobile video skeleton and loaded cards both use one column without overflowing', async ({ page }, info) => {
   await mockContent(page)
   await page.setViewportSize({ width: 320, height: 900 })
   let release!: () => void
@@ -284,15 +283,15 @@ test('mobile video skeleton and loaded cards both use two columns without overfl
     await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').click()
     const skeleton = page.getByTestId('content-discovery-skeleton')
     await expect(skeleton).toBeVisible()
-    expect(await skeleton.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2)
+    expect(await skeleton.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1)
     expect(await skeleton.getByTestId('video-card-skeleton').evaluateAll(cards => cards.every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true)
   } finally { release() }
   const grid = page.getByTestId('content-discovery-grid')
   await expect(grid.getByTestId('video-card')).toHaveCount(8)
-  expect(await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2)
+  expect(await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1)
   const first = grid.getByTestId('video-card').first()
   await first.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: info.outputPath('video-mobile-two-columns-collapsed.png'), scale: 'css' })
+  await page.screenshot({ path: info.outputPath('video-mobile-one-column.png'), scale: 'css' })
 })
 
 test('recommendation feedback covers tag links and only work navigation records an open', async ({ page }) => {

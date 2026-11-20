@@ -76,13 +76,15 @@ describe('GamesPage', () => {
     }
   })
 
-  it('renders a featured showcase with all six game previews', () => {
+  it('renders six featured games with pagination and no thumbnail strip', () => {
     const wrapper = mount(GamesPage, { global })
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="games-popular-shelf"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="game-feature-showcase"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="game-showcase-thumbnail"]')).toHaveLength(6)
+    expect(wrapper.findAll('[data-testid="game-showcase-choice"]')).toHaveLength(6)
+    expect(wrapper.findAll('[data-testid="game-showcase-choice"]')).toHaveLength(6)
+    expect(wrapper.find('.ui-carousel-pagination__items').exists()).toBe(false)
     expect(wrapper.find('[data-testid="games-showcase"] [data-testid="game-card"]').exists()).toBe(false)
     // 非分类态不出现分类专属模块，分类热门数据槽不补拉
     expect(wrapper.find('[data-testid="games-category-popular-shelf"]').exists()).toBe(false)
@@ -92,7 +94,7 @@ describe('GamesPage', () => {
   it('renders the latest feed in a four-column desktop grid', () => {
     const wrapper = mount(GamesPage, { global })
     expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-3', 'xl:grid-cols-4'])
+      expect.arrayContaining(['content-card-grid'])
     )
     expect(wrapper.findAll('[data-testid="content-discovery-grid"] [data-testid="game-card"]')).toHaveLength(8)
   })
@@ -125,7 +127,8 @@ describe('GamesPage', () => {
 
     expect(wrapper.find('[data-testid="games-showcase"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('该分类下暂无内容')
+    expect(wrapper.text()).toContain('暂时没有匹配的推荐')
+    expect(wrapper.get('[data-testid="content-discovery-catalogue"]').text()).toBe('浏览完整目录')
   })
 
   it('keeps one server-filtered category grid with shared navigation', async () => {

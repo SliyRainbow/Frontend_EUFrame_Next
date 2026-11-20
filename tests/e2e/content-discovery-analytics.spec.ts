@@ -77,18 +77,24 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME'] as const) {
       await expect(page.getByTestId('footer-actions').getByTestId('article-action-rail')).toHaveCount(1)
       await expect(page.getByTestId('app-footer')).toBeVisible()
     }
-    const expected = { VIDEO: ['2 集', '总时长 00:30'], MUSIC: ['Artist name', '2 首', '总时长 01:00'], GALLERY: ['3 张图片'], GAME: ['版本 1.5', 'Windows', 'Android'] }[type]
-    for (const label of expected) await expect(header).toContainText(label)
+    // 游戏信息平时叠在封面上；这份夹具没有封面，信息退回标题下那一行，与其他类型同在页头
+    const infoRegion = header
+    const expected = { VIDEO: ['2 集', '总时长 00:30'], MUSIC: ['Artist name', '2 首', '总时长 01:00'], GALLERY: ['3 张图片'], GAME: ['版本', '1.5', 'Windows', 'Android'] }[type]
+    for (const label of expected) await expect(infoRegion).toContainText(label)
     await expect(header.getByTestId('content-fact-categories')).toHaveCount(0)
     await expect(header.getByTestId('content-feature-facts')).toHaveCount(0)
-    expect(await header.locator('[data-testid^="content-fact-"]').first().evaluate(element => element.parentElement?.querySelector('time') !== null)).toBe(true)
+    if (type === 'GAME') {
+      await expect(header.locator('[data-testid^="content-fact-"]')).toHaveCount(0)
+      await expect(header).not.toContainText('提供版本')
+      await expect(header).not.toContainText('下载文件')
+    } else expect(await header.locator('[data-testid^="content-fact-"]').first().evaluate(element => element.parentElement?.querySelector('time') !== null)).toBe(true)
     if (type === 'MUSIC' && !info.project.name.includes('mobile')) {
       const date = (await header.locator('time').boundingBox())!
       const format = (await header.getByTestId('content-fact-formats').boundingBox())!
       expect(Math.abs(date.y + date.height / 2 - format.y - format.height / 2)).toBeLessThan(2)
     }
     const extra = { VIDEO: ['字幕语言', '中文', 'MP4', '640 × 400'], MUSIC: ['专辑', 'Album', 'MP3'], GALLERY: ['PNG'], GAME: ['开发者', 'Studio', '引擎', 'Godot'] }[type]
-    for (const label of extra) await expect(header).toContainText(label)
+    for (const label of extra) await expect(infoRegion).toContainText(label)
     expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     await header.screenshot({ path: info.outputPath(`${prefix}-header.png`) })
     await page.getByRole('link', { name: `浏览标签「${tag}」`, exact: true }).click()
@@ -108,7 +114,100 @@ async function expectSingleLine(title: Locator) {
   await expect.poll(() => title.evaluate(element => Math.abs(element.getBoundingClientRect().height - parseFloat(getComputedStyle(element).lineHeight)))).toBeLessThan(1)
 }
 
+for (const type of ['GALLERY', 'VIDEO', 'MUSIC'] as const) {
+  test(`${type} uses the shared empty-content presentation at desktop and mobile widths`, async ({ page, context }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await mockDetail(page, type)
+    const content = type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', images: [] }
+      : type === 'VIDEO' ? { kind: type, episodes: [] }
+        : { kind: type, albumTitle: '', albumArtist: '', releaseDate: null, tracks: [] }
+    await page.route('**/api/content/articles/678', route => fulfill(route, {
+      ...article(type, `${type} 空内容预览`), content, bodyHtml: '', tags: [], taxonomy: []
+    }))
+    const routeName = { GALLERY: 'gallery', VIDEO: 'video', MUSIC: 'music' }[type]
+    await login(page, context, `/${routeName}/678`)
+    const state = page.getByTestId({ GALLERY: 'gallery-images-empty', VIDEO: 'video-player-empty', MUSIC: 'music-player-empty' }[type])
+    await expect(state).toBeVisible()
+    await expect(state.getByTestId('empty-state-icon')).toBeVisible()
+    await expect(state).toContainText({ GALLERY: '暂无图片', VIDEO: '暂无视频', MUSIC: '没有可播放的音频来源' }[type])
+    await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 10000 })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme })
+      for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
+        await page.setViewportSize({ width, height: 1000 })
+        await state.scrollIntoViewIfNeeded()
+        expect(await state.evaluate(element => element.classList.contains('ui-empty-state')
+          && element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+        if (type !== 'MUSIC') {
+          expect(await state.evaluate(element => {
+            const style = getComputedStyle(element)
+            return style.backgroundColor !== 'rgba(0, 0, 0, 0)' && Number.parseFloat(style.borderRadius) > 0
+          })).toBe(true)
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const preview = type === 'MUSIC' ? page.getByTestId('music-player') : state
+        await preview.screenshot({ path: info.outputPath(`${routeName}-empty-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
+      }
+    }
+    await expect(page.getByTestId('comment-empty')).not.toHaveClass(/ui-empty-state/)
+    await expect(page.getByTestId('comment-empty').locator('svg')).toHaveCount(0)
+    if (type === 'GALLERY') {
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.getByTestId('comment-empty').screenshot({ path: info.outputPath('gallery-comments-empty.png'), animations: 'disabled', scale: 'css' })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 for (const type of ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const) {
+  test(`${type} places its mobile author below the media or reading guide and above the description`, async ({ page, context }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const mobile = info.project.name.includes('mobile')
+    await page.setViewportSize({ width: mobile ? 412 : 1440, height: 1000 })
+    await mockDetail(page, type)
+    const value = article(type, `${type} 作者卡片位置`)
+    await page.route('**/api/content/articles/678', route => fulfill(route, {
+      ...value,
+      cover: { id: '999', url: '/detail-author-cover.svg', width: 640, height: 400 },
+      ...(type === 'LITERATURE' ? { content: { kind: type, wordCount: 2400, readingMinutes: 8,
+        chapters: [1, 2].map(id => ({ id: String(id), title: `第 ${id} 章`, position: id - 1, wordCount: 1200, publishedAt: '2026-11-08T00:00:00Z' })) } } : {})
+    }))
+    await page.route('**/detail-author-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/><circle cx="470" cy="100" r="65" fill="#ecd8ad"/><path d="M0 400L230 110L500 400Z" fill="#afa3c1"/></svg>' }))
+    await page.route('**/api/users/42', route => fulfill(route, { ...profile, bio: '作者资料' }))
+    if (type === 'GALLERY') await page.route('**/api/content/media-assets/*/content', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/></svg>' }))
+    const routeName = { VIDEO: 'video', MUSIC: 'music', LITERATURE: 'literature', GALLERY: 'gallery', GAME: 'games' }[type]
+    const selectors = {
+      VIDEO: { media: '[data-testid="video-player-panel"]', body: '[data-testid="video-detail-description"]' },
+      MUSIC: { media: '[data-testid="music-player"]', body: '[data-testid="music-detail-description"]' },
+      GALLERY: { media: '[data-testid="gallery-image-collection"]', body: '[data-testid="gallery-description-surface"]' },
+      GAME: { media: '[data-testid="game-detail-cover"]', body: '[data-testid="game-description-surface"]' },
+      LITERATURE: { media: '[data-testid="literature-reading-surface"]', body: '[data-testid="literature-intro"]' }
+    }[type]
+    await login(page, context, `/${routeName}/678`)
+    const author = page.getByTestId('author-compact-bar')
+    await expect(page.locator(selectors.body)).toContainText('About this work.')
+    if (!mobile) {
+      await expect(author).toBeHidden()
+      await expect(page.getByTestId('author-profile-card')).toBeVisible()
+      return
+    }
+    for (const width of [412, 320]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect(author).toBeVisible()
+      await expect(page.getByTestId('author-profile-card')).toBeHidden()
+      await expect.poll(() => author.evaluate((element, selectors) => {
+        const media = document.querySelector(selectors.media)!.getBoundingClientRect()
+        const body = document.querySelector(selectors.body)!.getBoundingClientRect()
+        const card = element.getBoundingClientRect()
+        return card.top >= media.bottom - 1 && card.bottom <= body.top + 1
+          && element.scrollWidth <= element.clientWidth + 1
+      }, selectors)).toBe(true)
+      await page.screenshot({ path: info.outputPath(`${type.toLowerCase()}-author-${width}.png`), animations: 'disabled', scale: 'css' })
+    }
+  })
+
   test(`${type} long title expands and collapses without moving the header out of bounds`, async ({ page, context }, info) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -160,6 +259,136 @@ for (const type of ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const)
     expect(errors).toEqual([])
   })
 }
+
+test('literature reading guide contains a collapsible directory alongside its reading actions and facts', async ({ page, context }, info) => {
+  test.setTimeout(60000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockDetail(page, 'LITERATURE')
+  const synopsis = '这段简介只显示在作品列表卡片里。'
+  const introduction = '详细作品介绍与作者的话仍放在下方内容区域。'
+  const chapterTitle = '第一章：长夜尽头的来信'
+  await page.route('**/api/content/articles/678', route => fulfill(route, {
+    ...article('LITERATURE', '【短篇】书封与阅读导读'), summary: synopsis, bodyHtml: `<p>${introduction}</p>`.repeat(24),
+    cover: { id: '999', url: '/reading-guide-cover.svg', width: 300, height: 400 },
+    content: { kind: 'LITERATURE', wordCount: 5741, readingMinutes: 12,
+      chapters: [{ id: '1', title: chapterTitle, position: 0, wordCount: 5741, publishedAt: '2023-11-14T00:00:00Z' }] }
+  }))
+  await page.route('**/reading-guide-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#75678d"/><circle cx="220" cy="90" r="55" fill="#ecd8ad"/><path d="M0 400L120 130L300 400Z" fill="#ada0bf"/></svg>' }))
+  await login(page, context, '/literature/678')
+  await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 10000 })
+  const surface = page.getByTestId('literature-reading-surface')
+  const metrics = page.getByTestId('literature-reading-metrics')
+  const contents = surface.getByTestId('literature-toc-section')
+  const toggle = surface.getByTestId('literature-browse-contents')
+  await expect(metrics.locator(':scope > div')).toHaveCount(4)
+  for (const value of ['5,741 字', '约 12 分钟', '共 1 章', '2023/11/14']) await expect(metrics).toContainText(value)
+  await expect(surface).not.toContainText(synopsis)
+  await expect(surface).not.toContainText(introduction)
+  await expect(page.getByTestId('literature-intro')).toContainText(introduction)
+  await expect(surface.getByTestId('literature-start-reading')).toHaveAttribute('href', '/literature/678/chapters/1')
+  await expect(surface.getByTestId('literature-latest-chapter')).toHaveAttribute('href', '/literature/678/chapters/1')
+  await expect(surface.getByTestId('literature-latest-chapter')).toContainText('更新至')
+  await expect(surface.getByTestId('literature-latest-chapter')).toContainText(chapterTitle)
+  await expect(surface.getByTestId('literature-browse-intro')).toHaveCount(0)
+  await expect(surface.locator('nav a')).toHaveCount(1)
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(contents).toBeHidden()
+  await expect(page.getByTestId('literature-toc-section')).toHaveCount(1)
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024, 768]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await surface.scrollIntoViewIfNeeded()
+      await expect.poll(() => surface.evaluate(element => {
+        const frame = element.getBoundingClientRect()
+        const facts = [...element.querySelectorAll('[data-testid^="literature-reading-metric-"]')]
+        const body = getComputedStyle(element).backgroundColor
+        const cover = element.querySelector('[data-testid="literature-detail-cover"]')!.getBoundingClientRect()
+        const latest = element.querySelector('[data-testid="literature-latest-chapter"]')!.getBoundingClientRect()
+        const start = element.querySelector('[data-testid="literature-start-reading"]')!.getBoundingClientRect()
+        const contents = element.querySelector('[data-testid="literature-browse-contents"]')!.getBoundingClientRect()
+        return Math.abs(cover.width / cover.height - 0.75) < 0.01
+          && latest.left >= cover.right && latest.bottom > cover.top && latest.top < cover.bottom
+          && Math.abs(start.top - contents.top) < 1 && contents.left >= start.right
+          && facts.every(fact => {
+            const bounds = fact.getBoundingClientRect()
+            const style = getComputedStyle(fact)
+            return style.backgroundColor !== body && style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+              && Number.parseFloat(style.borderRadius) > 0 && bounds.left >= frame.left && bounds.right <= frame.right + 1
+              && fact.scrollWidth <= fact.clientWidth + 1
+          })
+          && [...element.querySelectorAll('a')].filter(link => !link.closest('[inert]')).every(link => {
+            const bounds = link.getBoundingClientRect()
+            return bounds.left >= frame.left && bounds.right <= frame.right + 1 && bounds.top >= frame.top && bounds.bottom <= frame.bottom + 1
+          })
+      })).toBe(true)
+      const buttons = surface.locator('nav a, nav button')
+      for (const button of await buttons.all()) await expect(button).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await surface.screenshot({ path: info.outputPath(`reading-guide-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await expect(toggle).toHaveText('收起目录')
+      await expect(contents).toBeVisible()
+      await expect(contents.getByTestId('literature-toc-1')).toHaveAttribute('href', '/literature/678/chapters/1')
+      await expect(contents).not.toContainText('5,741 字')
+      expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await surface.screenshot({ path: info.outputPath(`reading-guide-${width}-${theme}-contents.png`), animations: 'disabled', scale: 'css' })
+      await toggle.click()
+      await expect(contents).toBeHidden()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    }
+  }
+  await expect(page).toHaveURL(url => url.hash === '')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await toggle.click()
+  await expect.poll(() => contents.evaluate(element => element.getAnimations().some(animation => (
+    animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows' && animation.playState === 'running'
+  )))).toBe(true)
+  await expect(contents).toHaveCSS('opacity', '1')
+  await contents.getByTestId('literature-toc-1').focus()
+  await page.keyboard.press('Escape')
+  await expect(contents).toBeHidden()
+  await expect(toggle).toBeFocused()
+  await page.evaluate(() => { window.location.hash = '#literature-toc' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(errors).toEqual([])
+})
+
+test('literature guide keeps a long chapter directory inside the card and scrolls it independently', async ({ page, context }, info) => {
+  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 320 : 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockDetail(page, 'LITERATURE')
+  await page.route('**/api/content/articles/678', route => fulfill(route, {
+    ...article('LITERATURE', '【长篇】星光与长夜'),
+    content: { kind: 'LITERATURE', wordCount: 36000, readingMinutes: 72,
+      chapters: Array.from({ length: 36 }, (_, index) => ({ id: String(index + 1), title: `第 ${index + 1} 章：远方朋友的来信与长夜尽头的星光`, position: index, wordCount: 1000, publishedAt: '2026-11-17T00:00:00Z' })) }
+  }))
+  await login(page, context, '/literature/678')
+  await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 10000 })
+  const surface = page.getByTestId('literature-reading-surface')
+  const toggle = surface.getByTestId('literature-browse-contents')
+  const list = surface.getByTestId('literature-guide-toc-list')
+  await toggle.click()
+  await expect(list).toBeVisible()
+  await expect(list.locator('li')).toHaveCount(36)
+  expect(await list.evaluate(element => element.clientHeight <= 320 && element.scrollHeight > element.clientHeight)).toBe(true)
+  expect(await list.getByTestId('literature-toc').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(info.project.name.includes('mobile') ? 1 : 2)
+  const scrollTop = () => page.getByTestId('app-content').evaluate(element => element.scrollTop)
+  const before = await scrollTop()
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight })
+  expect(await scrollTop()).toBe(before)
+  await expect(list.getByTestId('literature-toc-36')).toHaveAttribute('href', '/literature/678/chapters/36')
+  await expect(list.getByTestId('literature-toc-36')).toBeInViewport()
+  expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  await surface.screenshot({ path: info.outputPath('reading-guide-long-directory.png'), animations: 'disabled', scale: 'css' })
+  await list.getByTestId('literature-toc-36').focus()
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(toggle).toBeFocused()
+})
 
 test('title toggle follows available width and resets when the full title fits', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })

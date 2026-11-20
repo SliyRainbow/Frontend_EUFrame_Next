@@ -9,7 +9,7 @@ import { useI18n } from '#imports'
 import LevelBadge from './LevelBadge.vue'
 import AvatarFrameOverlay from '../decoration/AvatarFrameOverlay.vue'
 import UserTitleBadge from '../decoration/UserTitleBadge.vue'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import type { Appearance } from '../../features/decoration/model/decoration'
 
 interface ProfileLike {

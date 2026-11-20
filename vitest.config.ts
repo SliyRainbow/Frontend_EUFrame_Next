@@ -26,7 +26,7 @@ export default defineConfig({
     }
   },
   test: {
-    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
+    exclude: [...configDefaults.exclude, '.euframe-cache/**', 'tests/e2e/**'],
     server: {
       deps: {
         // nuxt-security 的运行时插件是给 Nitro 打包用的（导入不带扩展名），交给 Vite 处理才加载得了；

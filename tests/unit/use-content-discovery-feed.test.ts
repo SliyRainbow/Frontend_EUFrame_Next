@@ -93,32 +93,47 @@ describe('section discovery feeds', () => {
     expect(fetchContentFeed).not.toHaveBeenCalled()
   })
 
-  it('shares recommendations with a featured region while keeping latest sorting independent', async () => {
+  it('uses the full requested batch for the active order without preloading another source', async () => {
     setMockRoute({ query: { sort: 'latest' } })
-    const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 20, {
-      recommendationSize: 26, preloadRecommendations: true
-    }))!
+    const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 26))!
     await flushPromises()
-    expect(fetchRecommendations).toHaveBeenCalledTimes(1)
-    expect(fetchRecommendations).toHaveBeenCalledWith(expect.objectContaining({ type: 'video', size: 26 }), expect.any(Object))
+    expect(fetchRecommendations).not.toHaveBeenCalled()
+    expect(fetchContentFeed).toHaveBeenCalledWith(expect.objectContaining({ type: 'video', size: 26 }), expect.any(Object))
     expect(feed.items.value.map(item => item.id)).toEqual([2])
-    expect(feed.recommendations.items.value.map(item => item.id)).toEqual([1])
     setMockRoute({ query: {} })
     await flushPromises()
-    expect(feed.items.value).toBe(feed.recommendations.items.value)
+    expect(feed.items.value.map(item => item.id)).toEqual([1])
+    expect(fetchRecommendations).toHaveBeenCalledWith(expect.objectContaining({ type: 'video', size: 26 }), expect.any(Object))
     expect(fetchRecommendations).toHaveBeenCalledTimes(1)
   })
 
-  it('does not request the loading recommendation feed again when the desktop layout mounts', async () => {
-    const preload = ref(false)
-    let finish!: (value: ReturnType<typeof page>) => void
-    vi.mocked(fetchRecommendations).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
-    const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 20, { preloadRecommendations: preload }))!
-    preload.value = true
+  it('replaces the selected recommendation batch without loading an ordered feed', async () => {
+    vi.mocked(fetchRecommendations).mockResolvedValueOnce(page(1)).mockResolvedValueOnce(page(9))
+    const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 20))!
     await flushPromises()
     expect(fetchRecommendations).toHaveBeenCalledTimes(1)
-    finish(page(1))
+    await feed.reshuffle()
+    expect(feed.items.value.map(item => item.id)).toEqual([9])
+    expect(fetchRecommendations).toHaveBeenLastCalledWith(expect.objectContaining({ seed: expect.any(Number) }), expect.any(Object))
+    expect(fetchContentFeed).not.toHaveBeenCalled()
+  })
+
+  it('keeps a visible recommendation showcase independent of the ordered exploration list', async () => {
+    setMockRoute({ query: { sort: 'latest' } })
+    const active = ref(true)
+    const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 26, { recommendationsActive: active }))!
     await flushPromises()
-    expect(feed.items.value.map(item => item.id)).toEqual([1])
+    expect(feed.items.value.map(item => item.id)).toEqual([2])
+    expect(feed.recommendations.items.value.map(item => item.id)).toEqual([1])
+    expect(fetchRecommendations).toHaveBeenCalledTimes(1)
+    vi.mocked(fetchContentFeed).mockResolvedValueOnce(page(8))
+    await feed.softRefresh()
+    expect(feed.items.value.map(item => item.id)).toEqual([8])
+    expect(feed.recommendations.items.value.map(item => item.id)).toEqual([1])
+    expect(fetchRecommendations).toHaveBeenCalledTimes(1)
+    active.value = false
+    setMockRoute({ query: { category: 'example', sort: 'latest' } })
+    await flushPromises()
+    expect(fetchRecommendations).toHaveBeenCalledTimes(1)
   })
 })

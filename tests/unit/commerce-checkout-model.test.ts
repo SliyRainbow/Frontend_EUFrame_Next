@@ -50,13 +50,13 @@ function group(merchantId: string, lines: CheckoutLine[]): CheckoutGroup {
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
     id: '100', categoryId: null, title: '手办', subtitle: null, description: null,
-    coverUrl: 'https://cdn.example.com/cover.png', imageUrls: [], attributes: [], originalAmount: null, skuCount: 2,
+    coverUrl: 'https://cdn.example.com/cover.png', imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 2,
     listedAt: null, merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: null, soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: [
-      { id: 's1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '30.00', pricePoints: 300,
+      { regularPriceAmount: '30.00', regularPricePoints: 300, id: 's1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '30.00', pricePoints: 300,
         originalAmount: null, stockQuantity: 5, position: 0, active: true, acceptsMoney: true, acceptsPoints: true },
-      { id: 's2', skuCode: null, displayName: '限定', imageUrl: 'https://cdn.example.com/s2.png', priceAmount: '45.00',
+      { regularPriceAmount: '45.00', regularPricePoints: null, id: 's2', skuCode: null, displayName: '限定', imageUrl: 'https://cdn.example.com/s2.png', priceAmount: '45.00',
         pricePoints: null, originalAmount: null, stockQuantity: 0, position: 1, active: true, acceptsMoney: true, acceptsPoints: false }
     ],
     ...overrides

@@ -17,6 +17,7 @@ export type ProductStatus = 'DRAFT' | 'IN_REVIEW' | 'LISTED' | 'REJECTED' | 'DEL
  */
 export const PRODUCT_TITLE_MAX_LENGTH = 120
 export const PRODUCT_SUBTITLE_MAX_LENGTH = 200
+export const PRODUCT_DESCRIPTION_MAX_LENGTH = 300_000
 export const PRODUCT_COVER_URL_MAX_LENGTH = 500
 export const SKU_CODE_MAX_LENGTH = 64
 export const SKU_NAME_MAX_LENGTH = 80
@@ -51,6 +52,9 @@ export interface ProductSku {
   /** 积分价；为 null 表示不支持积分购买。 */
   pricePoints: number | null
   originalAmount: string | null
+  /** 服务端提供的活动前单价，用于展示真实优惠金额。 */
+  regularPriceAmount: string | null
+  regularPricePoints: number | null
   /** 为 null 表示不限量——只有早先建的规格会这样，新建规格与调库存都必须给数量。 */
   stockQuantity: number | null
   position: number
@@ -69,6 +73,7 @@ export interface Product {
   categoryId: string | null
   title: string
   subtitle: string | null
+  /** 经服务端净化的商品详情 HTML。 */
   description: string | null
   coverUrl: string | null
   /** 商品图册，顺序即展示顺序；首图通常与 `coverUrl` 同一张。 */

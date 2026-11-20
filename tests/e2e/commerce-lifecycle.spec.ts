@@ -152,10 +152,10 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
       await action(seller, 'PUT', '/api/commerce/merchant/spend-discount',
         () => seller.getByTestId('merchant-spend-discount-save').click())
       await seller.goto('/merchant/products')
-      await seller.getByTestId(`merchant-products-flash-sale-${product.id}`).click()
-      await field(seller, 'merchant-flash-sale-tenths', '8')
-      await action(seller, 'PUT', `/api/commerce/merchant/products/${product.id}/flash-sale`,
-        () => seller.getByTestId('merchant-flash-sale-save').click())
+      await seller.getByTestId(`merchant-products-product-discount-${product.id}`).click()
+      await field(seller, 'merchant-product-discount-tenths', '8')
+      await action(seller, 'PUT', `/api/commerce/merchant/products/${product.id}/discount`,
+        () => seller.getByTestId('merchant-product-discount-save').click())
     })
 
     await test.step('cart removal, points payment and refund preserve points and stock', async () => {

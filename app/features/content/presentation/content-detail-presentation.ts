@@ -21,33 +21,6 @@ export function formatMediaDuration(milliseconds: number | null): string {
     : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-/** A total is meaningful only when every playable item's duration is known. */
-export function totalMediaDuration(sources: ReadonlyArray<{ durationMs: number | null }>): string {
-  if (!sources.length || sources.some(source => source.durationMs == null || !Number.isFinite(source.durationMs) || source.durationMs <= 0)) return ''
-  return formatMediaDuration(sources.reduce((sum, source) => sum + source.durationMs!, 0))
-}
-
-const IMAGE_SOURCE = /<img\b[^>]*?\ssrc\s*=\s*(["'])(.*?)\1/gi
-
-/** 比较图片是不是同一张：只看路径（解码、不分大小写），不看站点、查询串与 CDN 处理后缀（`…jpg@1256w_942h_web.webp`） */
-function imagePathKey(url: string): string {
-  try {
-    return decodeURIComponent(new URL(url, 'https://image.invalid').pathname).replace(/@[^/]*$/, '').toLowerCase()
-  } catch {
-    return ''
-  }
-}
-
-/**
- * 正文里是否已经有这张图。老站的正文常把题图再嵌一遍，详情页据此决定标题下还要不要另放封面，
- * 免得同一张图上下连着出现两次。
- */
-export function htmlContainsImage(imageUrl: string, ...htmlParts: Array<string | null | undefined>): boolean {
-  const key = imagePathKey(imageUrl)
-  if (!key || key === '/') return false
-  return htmlParts.some(html => [...(html ?? '').matchAll(IMAGE_SOURCE)].some(match => imagePathKey(match[2] ?? '') === key))
-}
-
 export function mapContentAuthor(article: ContentArticleDetail): ArticleAuthorView {
   return {
     id: article.author?.id ?? article.authorId,

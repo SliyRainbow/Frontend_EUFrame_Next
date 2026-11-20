@@ -6,7 +6,7 @@
     "strict": false,
     "noUncheckedIndexedAccess": false,
     "noImplicitAny": false,
-    "types": ["vitest/globals", "node"],
+    "types": ["vitest/globals", "node", "vite/client"],
     "paths": {
       "#imports": ["./tests/mocks/nuxt-imports-type.ts"]
     }

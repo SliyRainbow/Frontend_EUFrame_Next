@@ -73,8 +73,10 @@ export function mapContentToRecommendation(content: ContentFeedItem): ContentRec
 
 export function mapContentToVideoCard(content: ContentFeedItem): VideoCardData {
   return {
+    editorRecommendation: content.editorRecommendation?.trim() || '',
     id: String(content.id),
     title: content.title,
+    summary: content.summary?.trim() || '',
     coverUrl: content.coverUrl,
     uploader: authorName(content),
     avatarUrl: content.authorAvatar,
@@ -97,8 +99,10 @@ function pickRatio(content: ContentFeedItem): GalleryCardData['ratio'] {
 
 export function mapContentToGalleryCard(content: ContentFeedItem): GalleryCardData {
   return {
+    editorRecommendation: content.editorRecommendation?.trim() || '',
     id: String(content.id),
     title: content.title,
+    summary: content.summary?.trim() || '',
     coverUrl: content.coverUrl,
     coverWidth: content.coverWidth ?? null,
     coverHeight: content.coverHeight ?? null,
@@ -115,6 +119,7 @@ export function mapContentToGalleryCard(content: ContentFeedItem): GalleryCardDa
 
 export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
   return {
+    editorRecommendation: content.editorRecommendation?.trim() || '',
     id: String(content.id),
     title: content.title,
     summary: content.summary ?? '',
@@ -133,6 +138,7 @@ export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
 
 export function mapContentToLiteratureBook(content: ContentFeedItem): LiteratureBookData {
   return {
+    editorRecommendation: content.editorRecommendation?.trim() || '',
     id: String(content.id),
     title: content.title,
     summary: content.summary ?? '',
@@ -150,6 +156,7 @@ export function mapContentToLiteratureBook(content: ContentFeedItem): Literature
 
 export function mapContentToMusicTrack(content: ContentFeedItem, rank = 1): MusicTrackData {
   return {
+    editorRecommendation: content.editorRecommendation?.trim() || '',
     id: String(content.id),
     rank,
     title: content.title,

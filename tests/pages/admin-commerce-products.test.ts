@@ -113,7 +113,7 @@ describe('AdminCommerceProductsPage', () => {
 
 describe('AdminCommerceProductsPage · review detail', () => {
   const sku = {
-    id: '21', skuCode: 'ACR-01', displayName: '标准款', imageUrl: 'https://cdn.example.com/sku.png',
+    regularPriceAmount: '39.90', regularPricePoints: null, id: '21', skuCode: 'ACR-01', displayName: '标准款', imageUrl: 'https://cdn.example.com/sku.png',
     priceAmount: '39.90', pricePoints: null, originalAmount: '59.00', stockQuantity: 12,
     position: 0, active: true, acceptsMoney: true, acceptsPoints: false
   }

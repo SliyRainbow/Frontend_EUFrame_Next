@@ -4,7 +4,7 @@ import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig, useSeo
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
 import { publishSessionChange } from '../../../services/auth/session-events'
-import { safeInternalRoute } from '../../../composables/ui/useSafeUrl'
+import { safeInternalRoute } from '../../../utils/safe-url'
 import { resolveErrorMessage } from '../../../utils/error-message'
 
 definePageMeta({ layout: 'default' })

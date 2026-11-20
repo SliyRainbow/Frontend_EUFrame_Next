@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import GameFeatureShowcase from '../../components/content/cards/GameFeatureShowcase.vue'
 import ContentCategoryHeader from '../../components/content/common/ContentCategoryHeader.vue'
-import ContentDiscoveryFeed from '../../components/content/common/ContentDiscoveryFeed.vue'
+import ContentDiscoverySection from '../../components/content/common/ContentDiscoverySection.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { useContentDiscovery } from '../../composables/content/useContentDiscovery'
 import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed'
@@ -14,8 +14,7 @@ import { mapContentToGameCard } from '../../features/content/presentation/conten
 const { t } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('GAME')
 const popular = useContentHeroFeed('GAME', 6)
-const popularGames = computed(() => popular.items.value.map(mapContentToGameCard))
-const showcaseGames = popularGames
+const popularGames = computed(() => popular.items.value.slice(0, 6).map(mapContentToGameCard))
 const showPopularSkeleton = computed(() => !popular.loaded.value && !popularGames.value.length && !popular.error.value)
 const showPopularEmpty = computed(() => popular.loaded.value && !popularGames.value.length)
 useSeo({
@@ -36,15 +35,15 @@ useSeo({
     />
 
 
-    <div class="space-y-10">
-      <section v-if="!activeCategory" data-testid="games-showcase" :aria-label="t('pages.games.shelves.popular.title')">
-        <GameFeatureShowcase v-if="showPopularSkeleton" :items="[]" loading />
-        <LoadErrorState v-else-if="popular.error.value && !popularGames.length" data-testid="games-popular-error" :message="t('common.loadFailed')" :pending="popular.pending.value" @retry="popular.loadInitial" />
-        <EmptyState v-else-if="showPopularEmpty" :message="t('pages.games.shelves.popular.empty')" />
-        <GameFeatureShowcase v-else :items="showcaseGames" />
-      </section>
-
-      <ContentDiscoveryFeed type="GAME" :refresh-featured="popular.reshuffle" />
-    </div>
+    <ContentDiscoverySection type="GAME" :hero="popular">
+      <template #hero>
+        <div v-if="!activeCategory" data-testid="games-showcase">
+          <GameFeatureShowcase v-if="showPopularSkeleton" :items="[]" loading />
+          <LoadErrorState v-else-if="popular.error.value && !popularGames.length" data-testid="games-popular-error" :message="t('common.loadFailed')" :pending="popular.pending.value" @retry="popular.loadInitial" />
+          <EmptyState v-else-if="showPopularEmpty" :message="t('pages.games.shelves.popular.empty')" />
+          <GameFeatureShowcase v-else :items="popularGames" />
+        </div>
+      </template>
+    </ContentDiscoverySection>
   </div>
 </template>

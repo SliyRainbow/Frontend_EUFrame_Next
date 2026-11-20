@@ -108,7 +108,7 @@ describe('useVideoDetail', () => {
     initial.recommendations = []
     const baseFetcher = vi.fn(async () => initial)
     const danmakuFetcher = vi.fn(async () => [{ text: 'hi', time: 1, color: '#fff', mode: 0 as const }])
-    const commentsFetcher = vi.fn(async () => [] as VideoDetailDTO['comments'])
+    const commentsFetcher = vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false }))
     const recommendationsFetcher = vi.fn(async () => [] as VideoDetailDTO['recommendations'])
     const composable = useVideoDetail('42', {
       initialDetail: initial,

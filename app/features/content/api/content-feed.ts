@@ -16,6 +16,7 @@ export interface ApiFeedItem {
   type: 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
   title: string
   summary: string
+  editorRecommendation?: string | null
   cover: { id: string | number; url: string; width: number | null; height: number | null } | null
   author: { id: string | number; displayName: string; avatarUrl: string | null } | null
   stats: { views: number; likes: number; comments: number; favorites: number }
@@ -53,6 +54,7 @@ export function mapContentFeedItem(item: ApiFeedItem): ContentFeedItem {
     coverWidth: imageDimension(item.cover?.width),
     coverHeight: imageDimension(item.cover?.height),
     summary: item.summary || null,
+    editorRecommendation: item.editorRecommendation?.trim() || null,
     type: item.type,
     viewCount: Math.max(0, Number(item.stats?.views) || 0),
     likeCount: Math.max(0, Number(item.stats?.likes) || 0),

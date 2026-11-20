@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 
 test.use({ locale: 'zh-CN' })
 
@@ -9,6 +10,7 @@ const books = Array.from({ length: 6 }, (_, index) => {
     id: String(983000 + index), authorId: '42', type: 'LITERATURE',
     title: index === 1 ? 'VeryLongTitleWithoutSpacesThatMustStayInsideTheHeroContentArea' : `【短篇／翻译】写给未来的一封信：友情与冒险 ${index + 1}`,
     summary: '一次意外的相遇，让她们踏上了寻找答案的旅途。这段作品简介应保持原有的内容与行数限制。',
+    editorRecommendation: '编辑推荐：细腻的情感与温柔的日常交织，让一封写给未来的信成为友情的见证。值得留出一段安静的时间，跟随她们慢慢读下去。',
     cover: index === 3 ? null : { id: String(index + 1), url: `/hero-cover-${index % 3}.svg`, width, height },
     author: { id: '42', displayName: '作品作者', avatarUrl: null },
     stats: { views: 113, likes: 12, comments: 0, favorites: 0 },
@@ -23,20 +25,22 @@ async function geometry(root: Locator, skeleton = false) {
     const media = element.querySelector('.literature-feature__media')!.getBoundingClientRect()
     const details = element.querySelector('.literature-feature__details')!.getBoundingClientRect()
     const content = element.querySelector('.literature-feature__content')!.getBoundingClientRect()
-    const ranking = element.querySelector('.literature-feature__ranking')!.getBoundingClientRect()
+    const sidebar = element.querySelector('.literature-feature__sidebar')!
+    const ranking = sidebar.getBoundingClientRect()
     const footer = element.querySelector('.literature-feature__footer')!
     const footerBounds = footer.getBoundingClientRect()
     return { width: element.clientWidth, height: element.clientHeight, coverWidth: frame.width, coverHeight: frame.height,
       coverFits: frame.left >= media.left && frame.right <= media.right && frame.top >= media.top && frame.bottom <= media.bottom,
-      detailsBeside: details.right <= media.left,
+      detailsBeside: details.left >= media.right,
       detailsBelow: details.top >= media.bottom,
-      rankingVisible: ranking.height > 0,
+      rankingVisible: getComputedStyle(sidebar.querySelector('.literature-feature__choices')!).display !== 'none',
       rankingBeside: ranking.left >= content.right,
       controlsFit: [...footer.children].every(child => {
         const bounds = child.getBoundingClientRect()
+        if (!bounds.width || !bounds.height) return true
         return bounds.left >= footerBounds.left - 1 && bounds.right <= footerBounds.right + 1
       }),
-      overflow: [...element.querySelectorAll<HTMLElement>('.literature-feature__content, .literature-feature__metrics, [data-testid="literature-carousel-title"]')]
+      overflow: [...element.querySelectorAll<HTMLElement>('.literature-feature__content, .literature-feature__details, .literature-feature__metrics')]
         .some(region => region.scrollWidth > region.clientWidth + 1) || element.scrollWidth > element.clientWidth + 1 }
   }, skeleton)
 }
@@ -114,6 +118,46 @@ for (const scenario of [
         await page.setViewportSize({ width, height: 1000 })
         await hero.scrollIntoViewIfNeeded()
         const layout = await geometry(hero)
+        const title = hero.getByTestId('literature-carousel-title')
+        const titleHeight = (await title.boundingBox())!.height
+        expect(titleHeight).toBeLessThanOrEqual(await title.evaluate(element => Number.parseFloat(getComputedStyle(element).lineHeight)) + 1)
+        if (layout.width < 640) {
+          const summary = hero.getByTestId('literature-carousel-summary')
+          expect((await summary.boundingBox())!.height).toBe(40)
+        }
+        await expectCarouselControls(hero)
+        const readAction = hero.getByTestId('literature-carousel-read')
+        const previousButton = hero.getByTestId('literature-carousel-previous')
+        expect(await readAction.evaluate(element => {
+          const style = getComputedStyle(element)
+          return { color: style.color, background: style.backgroundColor }
+        })).toEqual({
+          color: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(56, 30, 114)',
+          background: theme === 'light' ? 'rgb(79, 55, 139)' : 'rgb(208, 188, 255)'
+        })
+        expect(await previousButton.evaluate(element => {
+          const style = getComputedStyle(element)
+          return { color: style.color, background: style.backgroundColor, hovered: element.matches(':hover') }
+        })).toEqual({
+          color: theme === 'light' ? 'rgb(29, 25, 43)' : 'rgb(232, 222, 248)',
+          background: expect.any(String),
+          hovered: expect.any(Boolean)
+        })
+        expect(await previousButton.evaluate((element, theme) => {
+          const style = getComputedStyle(element)
+          const expected = theme === 'light'
+            ? ['rgb(232, 222, 248)', 'rgb(233, 221, 255)']
+            : ['rgb(74, 68, 88)', 'rgb(79, 55, 139)']
+          return expected.includes(style.backgroundColor)
+        }, theme)).toBe(true)
+        if (layout.width >= 640) {
+          const card = (await hero.locator('.literature-feature__content').boundingBox())!
+          const navigation = (await hero.locator('.literature-feature__navigation').boundingBox())!
+          expect(navigation.x + navigation.width).toBeCloseTo(card.x + card.width - 24, 0)
+          expect(navigation.y + navigation.height).toBeCloseTo(card.y + card.height - 24, 0)
+          if (layout.width < 1024) await expect(hero.locator('.literature-feature__compact-progress')).toBeVisible()
+          else await expect(hero.locator('.literature-feature__compact-progress')).toBeHidden()
+        }
         expect(layout.rankingVisible).toBe(layout.width >= 1024)
         expect(layout.coverFits && layout.controlsFit).toBe(true)
         expect(layout.width >= 640 ? layout.detailsBeside : layout.detailsBelow).toBe(true)
@@ -122,6 +166,20 @@ for (const scenario of [
         expect(layout.coverWidth).toBeCloseTo(loading.get(width)!.coverWidth, 0)
         expect(layout.overflow).toBe(false)
         const cards = hero.getByTestId('literature-cover-card')
+        const choices = hero.getByTestId('literature-carousel-choice')
+        await expect(hero.locator('.ui-carousel-pagination__items')).toHaveCount(0)
+        await expect(choices).toHaveCount(6)
+        if (layout.rankingVisible) expect(await choices.evaluateAll(buttons => buttons.every(button => {
+          const bounds = button.getBoundingClientRect()
+          return bounds.width >= 24 && bounds.height >= 40
+        }))).toBe(true)
+        await selectCarouselItem(page, hero, 1)
+        await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[1]!.title)
+        expect((await title.boundingBox())!.height).toBeCloseTo(titleHeight, 0)
+        await expect(title).toHaveCSS('text-overflow', 'ellipsis')
+        await expect(title.locator('..')).toHaveAttribute('title', books[1]!.title)
+        await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true')
+        await selectCarouselItem(page, hero, 0)
         await expect(cards).toHaveCount(6)
         await selectStackedCover(page, cards.nth(1))
         await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[1]!.title)
@@ -137,38 +195,47 @@ for (const scenario of [
           expect((await geometry(hero)).overflow).toBe(false)
           if (index < sizes.length - 1) {
             await hero.hover()
-            await hero.getByTestId('literature-carousel-next').click()
+            await selectCarouselItem(page, hero, index + 1)
           }
         }
         await hero.getByTestId('literature-carousel-previous').focus()
         await page.keyboard.press('Enter')
         await hero.getByTestId('literature-carousel-previous').click()
         await expect(hero.getByTestId('literature-carousel-frame')).toHaveAttribute('href', `/literature/${books[0]!.id}`)
-        await hero.getByTestId('content-card-tags-more').click()
         const tagsPanel = hero.getByTestId('content-card-tags')
-        await expect(tagsPanel.locator('a')).toHaveCount(6)
-        await expect(tagsPanel).toHaveAttribute('data-expanded', 'true')
-        expect((await geometry(hero)).overflow).toBe(false)
-        await page.keyboard.press('Escape')
-        await expect(tagsPanel).toHaveAttribute('data-expanded', 'false')
+        await expect(tagsPanel).toBeVisible()
+        {
+          await hero.getByTestId('content-card-tags-more').click()
+          await expect(tagsPanel.locator('a')).toHaveCount(6)
+          await expect(tagsPanel).toHaveAttribute('data-expanded', 'true')
+          expect((await geometry(hero)).overflow).toBe(false)
+          await page.keyboard.press('Escape')
+          await expect(tagsPanel).toHaveAttribute('data-expanded', 'false')
+        }
         await hero.screenshot({ path: info.outputPath(`hero-${width}-${theme}.png`), scale: 'css' })
         if (layout.rankingVisible) {
-          expect(await hero.getByTestId('literature-carousel-rank').evaluateAll(items => items.every(item => {
+          expect(await hero.getByTestId('literature-carousel-choice').evaluateAll(items => items.every(item => {
             const title = item.querySelector('.line-clamp-1')!
             return title.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1
           }))).toBe(true)
-          await hero.getByTestId('literature-carousel-rank').nth(5).click()
+          await hero.getByTestId('literature-carousel-choice').nth(5).click()
           await expect(hero.getByTestId('literature-carousel-title')).toHaveText(books[5]!.title)
           await expect(hero.getByTestId('literature-carousel-read')).toHaveAttribute('href', `/literature/${books[5]!.id}`)
-          await expect(hero.getByTestId('literature-carousel-rank').nth(5)).toHaveAttribute('aria-pressed', 'true')
-          await hero.getByTestId('literature-carousel-rank').first().click()
+          await expect(hero.getByTestId('literature-carousel-choice').nth(5)).toHaveAttribute('aria-pressed', 'true')
+          await hero.getByTestId('literature-carousel-choice').first().click()
         }
       }
     }
-    for (let index = 0; index < 3; index++) await hero.getByTestId('literature-carousel-next').click()
+    await selectCarouselItem(page, hero, 3)
     await expect(hero.locator('[data-testid="literature-cover-card"][data-expanded="true"]').getByTestId('content-cover-placeholder')).toBeVisible()
     expect((await geometry(hero)).overflow).toBe(false)
-    await hero.getByTestId('content-card-tags').locator('a').first().click()
-    await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('tag') === 'MLP')
+    if ((await hero.boundingBox())!.width >= 640) {
+      await hero.getByTestId('content-card-tags').locator('a').first().click()
+      await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('tag') === 'MLP')
+    } else {
+      await expect(hero.getByTestId('literature-carousel-read')).toBeHidden()
+      await hero.getByTestId('literature-carousel-frame').click()
+      await expect(page).toHaveURL(url => url.pathname === '/literature/' + books[3]!.id)
+    }
   })
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { fetchDocumentCategories, fetchDocuments } from '../../features/content/api/documentation'
@@ -68,7 +69,7 @@ useSeo({ title: () => t('documentation.title'), description: () => t('documentat
           </ul>
         </div>
         <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="refresh()" />
-        <p v-else-if="!data?.documents.content.length" class="py-8 text-[var(--md-sys-color-on-surface-variant)]">{{ t('documentation.empty') }}</p>
+        <EmptyState v-else-if="!data?.documents.content.length" icon="i-lucide-file-text" :message="t('documentation.empty')" />
         <ul v-else class="documentation-grid">
           <li v-for="document in data.documents.content" :key="document.id" class="min-w-0">
             <NuxtLink :to="`/docs/${document.slug}`" class="documentation-entry group flex h-full items-start gap-3 p-4" data-testid="documentation-entry">

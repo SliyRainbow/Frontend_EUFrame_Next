@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 /**
  * 从自己的媒体资源库里挑资源。
@@ -192,12 +193,7 @@ onBeforeUnmount(() => {
 
           <LoadErrorState v-else-if="catalog.error.value" compact :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
 
-          <div v-else class="grid min-h-64 place-items-center text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            <div>
-              <UIcon name="i-lucide-library" class="mx-auto mb-3 size-8" />
-              <p>{{ t('creator.mediaAsset.library.empty') }}</p>
-            </div>
-          </div>
+          <EmptyState v-else icon="i-lucide-library" :message="t('creator.mediaAsset.library.empty')" />
 
           <div v-if="catalog.items.value.length && catalog.hasMore.value" class="flex justify-center py-5">
             <button type="button" data-testid="media-library-load-more" :disabled="catalog.pending.value" class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--md-sys-color-outline)] px-5 text-sm font-semibold disabled:opacity-50" @click="catalog.loadMore">

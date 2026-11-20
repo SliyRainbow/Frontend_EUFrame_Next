@@ -53,6 +53,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   /** forbid 模式下用户拖入或粘贴的图片文件，由外层决定去处（图集把它们加进图集区） */
   'image-files': [files: File[]]
+  /** 仍有上传任务或待处理的失败项时，调用方可阻止提前提交正文。 */
+  'images-pending': [pending: boolean]
 }>()
 
 const { t, locale } = useI18n()
@@ -154,6 +156,7 @@ const editor = useEditor(editorOptions)
 defineExpose({ editor })
 
 const imageUpload = props.images === 'upload' ? useRichTextImageUpload(editor) : null
+watch(() => Boolean(imageUpload?.pending.value.length), pending => emit('images-pending', pending), { immediate: true })
 const imageInput = ref<HTMLInputElement>()
 const imagePickerPosition = ref(0)
 const imageLibraryOpen = ref(false)

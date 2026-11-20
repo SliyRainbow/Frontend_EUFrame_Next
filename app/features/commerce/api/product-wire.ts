@@ -13,10 +13,11 @@ import type { AdminProduct, Product, ProductSku } from '../model/product'
  * BigDecimal 金额可能是 JSON number；imageUrl 这类 string|null 字段没有
  * number 问题，随展开符透传。</p>
  */
-export type ProductSkuWire = Omit<ProductSku, 'id' | 'priceAmount' | 'originalAmount'> & {
+export type ProductSkuWire = Omit<ProductSku, 'id' | 'priceAmount' | 'originalAmount' | 'regularPriceAmount'> & {
   id: ApiId
   priceAmount: ApiAmount
   originalAmount: ApiAmount
+  regularPriceAmount: ApiAmount
 }
 
 export type ProductWire = Omit<Product, 'id' | 'merchantId' | 'categoryId' | 'skus' | 'imageUrls' | 'attributes'> & {
@@ -37,7 +38,8 @@ export function mapProductSku(wire: ProductSkuWire): ProductSku {
     ...wire,
     id: normalizeId(wire.id, 'product sku id'),
     priceAmount: normalizeAmount(wire.priceAmount),
-    originalAmount: normalizeAmount(wire.originalAmount)
+    originalAmount: normalizeAmount(wire.originalAmount),
+    regularPriceAmount: normalizeAmount(wire.regularPriceAmount)
   }
 }
 

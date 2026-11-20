@@ -1,11 +1,6 @@
-import {
-  getArticleDetailFetcher,
-  articleRequestOptions,
-  unwrapArticleResult,
-  type FetchArticleDetailOptions,
-  type ArticleCommentView
-} from './article-detail'
-import { sanitizeRichText } from '../presentation/rich-text-sanitizer'
+import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
+import type { FetchArticleDetailOptions } from './article-detail'
+import type { ArticleCommentView } from '../model/article-view'
 export interface ArticleActionStatus {
   liked: boolean
   collected: boolean
@@ -41,20 +36,8 @@ interface ApiCommentPage {
   hasMore: boolean
 }
 
-type RequestOptions = ReturnType<typeof articleRequestOptions> & { method?: string; body?: unknown }
-
-function requestOptions(input: ArticleInteractionOptions, method?: string, body?: unknown): RequestOptions {
-  const options: RequestOptions = {
-    ...articleRequestOptions(input.apiBase, input.authToken, input.signal),
-    ...(method ? { method } : {}),
-    ...(body === undefined ? {} : { body })
-  }
-  // articleRequestOptions predates the shared HTTP helper.  Cookie-authenticated
-  // writes still need the same CSRF intent header as every other REST client.
-  if (method && !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method.toUpperCase())) {
-    options.headers = { ...options.headers, 'X-EUFrame-CSRF': '1' }
-  }
-  return options
+function requestOptions(input: ArticleInteractionOptions, method?: string, body?: unknown) {
+  return buildOptions({ apiBase: input.apiBase, token: input.authToken, signal: input.signal, method, body })
 }
 
 function mapComment(comment: ApiCommentView): ArticleCommentView {
@@ -65,7 +48,7 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
     avatarUrl: comment.avatarUrl ?? '',
     content: comment.content ?? '',
     // 空串表示这是条纯文本老评论，交给展示层按 content 渲染
-    ...(comment.contentHtml ? { contentHtml: sanitizeRichText(comment.contentHtml, { renderSmilies: true }) } : {}),
+    ...(comment.contentHtml ? { contentHtml: comment.contentHtml } : {}),
     postedAt: (comment.createdAt ?? '').replace('T', ' ').slice(0, 16),
     likes: Math.max(0, Number(comment.likes) || 0),
     isLiked: Boolean(comment.liked),
@@ -87,13 +70,13 @@ export async function fetchArticleActionStatus(
   articleId: string,
   input: ArticleInteractionOptions = {}
 ): Promise<ArticleActionStatus> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
+  const fetcher = input.fetcher ?? getDefaultFetcher()
   const [interaction, collection] = await Promise.all([
-    unwrapArticleResult(() => fetcher<{ liked?: boolean }>(
+    unwrap(() => fetcher<{ liked?: boolean }>(
       `/api/interaction/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
     ), '获取点赞状态失败'),
-    unwrapArticleResult(() => fetcher<{ collected?: boolean }>(
+    unwrap(() => fetcher<{ collected?: boolean }>(
       `/api/collections/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
     ), '获取收藏状态失败')
@@ -106,8 +89,8 @@ export async function setArticleLike(
   input: ArticleInteractionOptions = {},
   active = true
 ): Promise<boolean> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
-  return unwrapArticleResult(() => fetcher<boolean>(
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  return unwrap(() => fetcher<boolean>(
     `/api/interaction/articles/${encodeURIComponent(articleId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '点赞失败' : '取消点赞失败')
@@ -118,8 +101,8 @@ export async function setArticleCollected(
   input: ArticleInteractionOptions = {},
   active = true
 ): Promise<boolean> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
-  return unwrapArticleResult(() => fetcher<boolean>(
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  return unwrap(() => fetcher<boolean>(
     `/api/collections/default/articles/${encodeURIComponent(articleId)}`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '收藏失败' : '取消收藏失败')
@@ -131,11 +114,11 @@ export async function fetchArticleComments(
   articleId: string,
   input: ArticleInteractionOptions & { cursor?: string | null; size?: number; sort?: ArticleCommentSort } = {}
 ): Promise<{ items: ArticleCommentView[]; nextCursor: string | null; hasMore: boolean }> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
+  const fetcher = input.fetcher ?? getDefaultFetcher()
   const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
   if (input.cursor) query.set('cursor', input.cursor)
   if (input.sort) query.set('sort', input.sort)
-  const page = await unwrapArticleResult(() => fetcher<ApiCommentPage>(
+  const page = await unwrap(() => fetcher<ApiCommentPage>(
     `/api/interaction/articles/${encodeURIComponent(articleId)}/comments?${query}`,
     requestOptions(input)
   ), '评论加载失败')
@@ -158,8 +141,8 @@ export async function postArticleComment(
   },
   input: ArticleInteractionOptions = {}
 ): Promise<ArticleCommentView> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
-  const comment = await unwrapArticleResult(() => fetcher<ApiCommentView>(
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const comment = await unwrap(() => fetcher<ApiCommentView>(
     `/api/interaction/articles/${encodeURIComponent(articleId)}/comments`,
     requestOptions(input, 'POST', {
       content: payload.content,
@@ -179,8 +162,8 @@ export async function setCommentLike(
   active: boolean,
   input: ArticleInteractionOptions = {}
 ): Promise<boolean> {
-  const fetcher = input.fetcher ?? getArticleDetailFetcher()
-  return unwrapArticleResult(() => fetcher<boolean>(
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  return unwrap(() => fetcher<boolean>(
     `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '评论点赞失败' : '取消评论点赞失败')

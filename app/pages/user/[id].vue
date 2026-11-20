@@ -35,7 +35,7 @@ import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import { totalFavoriteCount } from '../../features/user/api/profile'
 import { CONTENT_CARD_COLUMNS } from '../../features/content/presentation/content-card-layout'
@@ -476,14 +476,14 @@ function onMessage() {
             <CardList v-else-if="panelKind === 'followers'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
               <template #default><UserCardSkeleton /></template>
             </CardList>
-            <div v-else-if="panelKind === 'products'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div v-else-if="panelKind === 'products'" class="product-grid">
               <ProductCardSkeleton v-for="i in 8" :key="i" />
             </div>
             <div v-else-if="panelKind === 'topics'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
               <ForumTopicItemSkeleton v-for="i in 5" :key="i" />
             </div>
             <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
-            <div v-else class="columns-1 gap-4 @min-[576px]:columns-2 @min-[872px]:columns-3 @min-[1168px]:columns-4">
+            <div v-else class="content-card-columns">
               <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
             </div>
           </template>
@@ -518,7 +518,7 @@ function onMessage() {
             </div>
 
             <!-- 收藏的商品：复用店面的商品卡，下架商品后端已经滤掉 -->
-            <div v-else-if="panelKind === 'products'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div v-else-if="panelKind === 'products'" class="product-grid">
               <ProductCard
                 v-for="r in (activeSlot.items.value as StorefrontProduct[])"
                 :key="r.id"

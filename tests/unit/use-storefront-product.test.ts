@@ -6,8 +6,8 @@ function product(id: string): StorefrontProduct {
   return {
     id, categoryId: null, title: id, subtitle: null, description: null, coverUrl: null, imageUrls: [],
     attributes: [], listedAt: null, merchantId: '1', merchantName: null, merchantAvatarUrl: null,
-    minPriceAmount: null, minPricePoints: null, originalAmount: null, skuCount: 0, soldOut: true,
-    flashSale: null, skus: []
+    minPriceAmount: null, minPricePoints: null, originalPoints: null, originalAmount: null, skuCount: 0, soldOut: true,
+    productDiscount: null, skus: []
   }
 }
 

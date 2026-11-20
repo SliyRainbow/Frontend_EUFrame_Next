@@ -1,0 +1,14 @@
+/* Match CONTENT_CARD_COLUMNS: 280px cards, 16px gaps, at most five columns.
+   The available panel width controls density, including when a sidebar opens. */
+.content-card-grid {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 4rem) / 5))), 1fr));
+}
+
+.content-card-columns {
+  column-width: 280px;
+  column-count: var(--content-card-max-columns, 5);
+  column-gap: 1rem;
+}

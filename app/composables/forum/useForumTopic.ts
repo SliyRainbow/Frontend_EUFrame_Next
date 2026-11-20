@@ -120,7 +120,10 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     try {
       const result = await fetchRelatedForumTopics(id.value, 5, { apiBase, signal: request.signal })
       if (request.current()) related.value = result
-    } catch { /* 相关推荐失败不影响主内容 */ } finally { request.finish() }
+    } catch (failure) {
+      // 相关帖子属于辅助内容，失败或取消时保留正文，不触发全局错误提示。
+      if (failure instanceof ApiError) failure.silent = true
+    } finally { request.finish() }
   }
 
   /** A successful write can update only the view that initiated it; cancellation never rolls it back. */

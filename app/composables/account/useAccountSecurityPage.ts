@@ -4,7 +4,7 @@ import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useFeedback } from '../ui/useFeedback'
 import { useSeo } from '../ui/useSeo'
 import { resolveErrorMessage } from '../../utils/error-message'
-import { validatePassword } from '../../utils/formValidation'
+import { validatePassword } from '../../features/user/model/account-validation'
 
 interface PasswordForm {
   oldPassword: string

@@ -109,3 +109,27 @@ test('public profiles use the same five content cards as mixed home and search f
     }
   }
 })
+
+test('product favorites reuse the storefront cards without overflowing the profile panel', async ({ page, context }, info) => {
+  await mockProfile(page, context)
+  const favorite = { id: '995300', categoryId: null, title: 'FoE系列角色吧唧', subtitle: '系列纪念品', description: null,
+    coverUrl: null, imageUrls: [], attributes: [], listedAt: '2026-11-20T00:00:00Z', merchantId: '995301',
+    merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: null, minPricePoints: 2500,
+    originalAmount: null, originalPoints: 5000, skuCount: 7, soldOut: false, skus: [],
+    productDiscount: { name: '消费立减', rate: '0.50', endsAt: null } }
+  await page.route('**/api/commerce/product-favorites?**', route => fulfill(route, resultPage([favorite, { ...favorite, id: '995302' }])))
+  await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=favorites&kind=products'))
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await page.getByTestId('auth-login-account').fill('collection-owner')
+  await page.getByTestId('auth-login-password').fill('Password1234')
+  await page.getByTestId('auth-login-submit').click()
+  await expect(page.getByTestId('product-card')).toHaveCount(2)
+  await expect(page.getByTestId('product-card').first().getByTestId('product-card-original-price').locator('[data-price-amount="points"]')).toHaveText('5000')
+  for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
+    await page.setViewportSize({ width, height: 1000 })
+    const card = page.getByTestId('product-card').first()
+    await card.scrollIntoViewIfNeeded()
+    expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`favorite-products-${width}.png`), scale: 'css' })
+  }
+})

@@ -170,6 +170,6 @@ describe('MusicPage', () => {
     const wrapper = mount(MusicPage, { global })
     expect(wrapper.find('[data-testid="music-category-popular-section"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('该分类下暂无内容')
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('暂时没有匹配的推荐')
   })
 })

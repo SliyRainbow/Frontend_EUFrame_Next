@@ -31,6 +31,7 @@ interface ApiHomeFeedMetrics {
 }
 
 export interface RecommendationMetricsRequestOptions {
+  scope?: string
   apiBase?: string
   signal?: AbortSignal
   fetcher?: Fetcher
@@ -50,7 +51,8 @@ export async function fetchRecommendationMetrics(
 ): Promise<HomeFeedMetrics> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    () => fetcher<ApiHomeFeedMetrics>(PATH, buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { days } })),
+    () => fetcher<ApiHomeFeedMetrics>(PATH, buildOptions({ apiBase: options.apiBase, signal: options.signal,
+      query: { days, ...(options.scope ? { scope: options.scope } : {}) } })),
     'api.admin.fetchRecommendationMetrics'
   )
   return {

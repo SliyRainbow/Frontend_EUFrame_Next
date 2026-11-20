@@ -1,4 +1,4 @@
-import { computed, reactive, watch, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRequestFetch, useRuntimeConfig } from '#imports'
 import { useContentFeed, type ContentFeedHandle } from './useContentFeed'
 import { useContentDiscovery } from './useContentDiscovery'
@@ -12,19 +12,19 @@ import type { Fetcher } from '../../services/http'
 /** 分区推荐与普通排序使用独立缓存，只加载当前选中的信息流。 */
 export function useContentDiscoveryFeed(type: ContentType, size: number, options: {
   recommendationSize?: number
-  preloadRecommendations?: MaybeRefOrGetter<boolean>
+  recommendationsActive?: MaybeRefOrGetter<boolean>
 } = {}) {
   const { category, sort } = useContentDiscovery(type)
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
   const contentType = type.toLowerCase() as ContentFeedType
-  const preloadRecommendations = () => toValue(options.preloadRecommendations) === true
+  const recommendationsActive = () => sort.value === 'recommended' || toValue(options.recommendationsActive) === true
   const scope = { type: contentType, size, apiBase, category: category.value || undefined }
   const recommendedOptions = reactive({
     ...scope,
     size: options.recommendationSize ?? size,
     sort: 'trending' as const,
-    immediate: sort.value === 'recommended' || preloadRecommendations(),
+    immediate: recommendationsActive(),
     cacheKey: `${contentType}-discovery:recommended`,
     fetchFeed: (params: ContentFeedRequest, context?: { signal: AbortSignal }) => fetchRecommendations(
       { type: contentType, category: params.category, cursor: params.cursor, seed: params.seed, size: params.size },
@@ -45,17 +45,17 @@ export function useContentDiscoveryFeed(type: ContentType, size: number, options
     orderedOptions.category = value || undefined
     orderedOptions.sort = order === 'trending' ? 'trending' : 'latest'
     void current().ensureLoaded()
-    if (preloadRecommendations() && current() !== recommended) void recommended.ensureLoaded()
+    if (recommendationsActive() && current() !== recommended) void recommended.ensureLoaded()
   })
-  watch(preloadRecommendations, enabled => {
-    if (enabled && sort.value !== 'recommended') void recommended.ensureLoaded()
+  watch(() => toValue(options.recommendationsActive), active => {
+    if (active && current() !== recommended) void recommended.ensureLoaded()
   })
-  useFeedRevalidation(recommended, { active: () => sort.value === 'recommended' || preloadRecommendations() })
+  useFeedRevalidation(recommended, { active: recommendationsActive })
   useFeedRevalidation(ordered, { active: () => sort.value !== 'recommended' })
   const { sessionKey } = useAuthSession()
   watch(sessionKey, () => {
     void current().loadInitial()
-    if (preloadRecommendations() && current() !== recommended) void recommended.loadInitial()
+    if (recommendationsActive() && current() !== recommended) void recommended.loadInitial()
   }, { flush: 'post' })
 
   const result = {

@@ -71,6 +71,8 @@ export default {
     inputPlaceholder: 'Type a message...',
     send: 'Send',
     online: 'Online',
+    connectionReady: 'Messaging connected',
+    connectionLost: 'Messaging disconnected',
     offline: 'Offline',
     read: 'Read',
     delivered: 'Sent',

@@ -23,6 +23,7 @@ export interface ContentFeedItem {
   coverWidth?: number | null
   coverHeight?: number | null
   summary: string | null
+  editorRecommendation?: string | null
   type: Uppercase<ContentFeedType>
   viewCount: number
   likeCount: number
@@ -50,6 +51,8 @@ export interface CursorPageDTO<T> {
    * 与 seed 一样，不带这个字段的接口不动快照里已有的值。
    */
   personalized?: boolean
+  /** 推荐排序快照标识；服务器重建快照时改变，用于清理旧游标。 */
+  batchId?: string | null
 }
 
 export interface ContentFeedParams {

@@ -368,7 +368,7 @@ export default {
     },
     promotions: {
       title: 'Promotions',
-      description: 'Spend-and-save is set per shop, flash sales per product. The shop bears both; buyers see the same prices on the product page, in the cart and at checkout as they are charged.',
+      description: 'Spend-and-save is set per shop; timed or ongoing discounts are set per product. The shop bears both; buyers see the same prices on the product page, in the cart and at checkout as they are charged.',
       readOnly: 'Promotions cannot be changed while the shop is suspended or closed.',
       status: {
         upcoming: 'Upcoming',
@@ -377,7 +377,7 @@ export default {
       },
       spendDiscount: {
         title: 'Spend & save',
-        hint: 'Take money off an order whose goods reach a threshold; the highest tier reached applies. Money payments only — orders paid with points get nothing off. Thresholds count flash-sale prices, and free shipping counts the amount after this discount.',
+        hint: 'Take money off an order whose goods reach a threshold; the highest tier reached applies. Money payments only — orders paid with points get nothing off. Thresholds count product-discount prices, and free shipping counts the amount after this discount.',
         threshold: 'Spend (¥)',
         discount: 'Save (¥)',
         addTier: 'Add a tier (up to {max})',
@@ -401,33 +401,39 @@ export default {
           alreadyOver: 'The end time has already passed'
         }
       },
-      flashSale: {
-        title: 'Flash sale',
-        hint: 'During the sale every variant of this product is discounted in both money and points (rounded, at least ¥0.01 / 1 point), with the regular price struck through. Editing the product still shows the regular price — do not lower it there. A sale lasts {days} days at most; for a lasting markdown change the price instead.',
-        whereToSet: 'Flash sales are set per product: open Products and choose “Flash sale” on a product.',
+      productDiscount: {
+        title: 'Product discount',
+        hint: 'The discount applies to every variant, in both money and points. Regular prices remain available when editing the product. Timed promotions last up to {days} days; ongoing promotions have no scheduled end and can be cancelled at any time.',
+        whereToSet: 'Choose “Product discount” on the Products page to set a timed or ongoing promotion.',
+        name: 'Promotion name (optional)',
+        ongoing: 'Ongoing, with no scheduled end',
         goToProducts: 'Go to products',
         tenths: 'Price as tenths (8.5 = 15% off)',
         tenthsSuffix: '/10',
         startsAt: 'Starts',
         endsAt: 'Ends',
-        save: 'Save sale',
+        save: 'Save discount',
         end: 'End now',
-        saved: 'Flash sale saved',
-        ended: 'Flash sale ended',
-        loadFailed: 'Could not load the flash sale',
+        saved: 'Product discount saved',
+        ended: 'Product discount ended',
+        loadFailed: 'Could not load the product discount',
         errors: {
+          name: 'Promotion names must be 60 characters or fewer',
           rate: 'Enter 1 to 9.9 with at most one decimal (e.g. 8.5)',
-          window: 'Fill in both times; the end must be after the start',
-          tooLong: 'A flash sale lasts {days} days at most; change the price for a lasting markdown',
+          window: 'Enter a valid start time; timed promotions must end after they start',
+          tooLong: 'Timed promotions last up to {days} days; select ongoing for a promotion without an end date',
           alreadyOver: 'The end time has already passed'
         }
       }
     },
     products: {
+      descriptionHint: 'Use headings, lists, links and up to 60 images. Description images are separate from the product gallery.',
+      descriptionUploadPending: 'Wait for image uploads to finish or remove failed tasks before saving.',
+      descriptionTooLong: 'The description is too long. Shorten it before saving.',
       title: 'My products',
       description: 'Create products, configure variants and stock, and decide when to list them.',
       create: 'New product',
-      flashSale: 'Flash sale',
+      productDiscount: 'Product discount',
       createTitle: 'New product',
       editTitle: 'Edit product',
       edit: 'Edit',

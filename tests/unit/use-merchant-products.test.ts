@@ -13,7 +13,7 @@ import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 function sku(overrides: Partial<ProductSku> = {}): ProductSku {
   return {
-    id: '10',
+    regularPriceAmount: '39.90', regularPricePoints: null, id: '10',
     skuCode: 'AC-001',
     displayName: '标准款',
     imageUrl: null,

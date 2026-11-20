@@ -1,7 +1,7 @@
 /**
  * 文学作品页：页头与其他四类详情页相同（标题、类型角标、日期、浏览、点赞），字数与阅读时长接在后面，只说一次；
- * 多章作品在页头说共几章、最近更新，目录上方给「开始阅读」；单章作品的正文直接在页上。
- * 封面在页头下面完整显示，正文里已经嵌着同一张图就不再放；标签在正文区块末尾。
+ * 单章与多章作品都先展示封面、简介与阅读入口，完整正文留在章节页。
+ * 导读中已经嵌着同一张封面就不重复放；标签留在导读末尾。
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -46,7 +46,7 @@ const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    ArticleRichText: { props: ['html'], template: '<div data-testid="rich-text" v-html="html" />' },
+    RichTextContent: { props: ['html'], template: '<div data-testid="rich-text" v-html="html" />' },
     CommentPanel: true,
     ArticleActionRail: true,
     AuthorCompactBar: true,
@@ -62,6 +62,7 @@ function work(overrides: Partial<LiteratureDetailDTO> = {}): LiteratureDetailDTO
   return {
     ...createEmptyLiteratureDetail('9'),
     title: '【中篇/翻译】与自己共舞',
+    summary: '星光熠熠与另一个自己相遇，一次关于身份与选择的冒险。',
     publishedAt: '2025/09/27',
     views: '157',
     likes: '1',
@@ -70,7 +71,6 @@ function work(overrides: Partial<LiteratureDetailDTO> = {}): LiteratureDetailDTO
     tags: ['悬疑', '爱情'],
     coverUrl: COVER,
     chapters: [chapter('11')],
-    inlineChapter: { id: '11', title: '【中篇/翻译】与自己共舞', bodyHtml: '<p>星光熠熠推开了门。</p>' },
     ...overrides
   }
 }
@@ -84,57 +84,110 @@ async function mountPage() {
 
 describe('LiteratureDetailPage', () => {
   beforeEach(() => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
     ;(globalThis as { $fetch?: unknown }).$fetch = pageFetch
     setMockRoute({ params: { id: '9' } })
     state.detail.value = work()
     state.loaded.value = true
   })
+  afterEach(() => vi.restoreAllMocks())
 
   it('opens with the same header as the other detail pages and says words and reading time only once', async () => {
     const wrapper = await mountPage()
 
     const header = wrapper.get('[data-testid="literature-detail-header"]')
     expect(header.get('[data-testid="literature-detail-title"]').text()).toBe('【中篇/翻译】与自己共舞')
-    for (const text of ['LITERATURE', '2025/09/27', '157', '27,577 字', '约 56 分钟']) expect(header.text()).toContain(text)
+    for (const text of ['LITERATURE', '2025/09/27', '157']) expect(header.text()).toContain(text)
     expect(wrapper.text().split('27,577').length - 1).toBe(1)
     expect(wrapper.text().split('56 分钟').length - 1).toBe(1)
-    // 单章作品正文就在页上，不需要章节数与入口
-    expect(wrapper.find('[data-testid="literature-detail-chapter-count"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="literature-start-reading"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="literature-inline-chapter"]').text()).toContain('星光熠熠推开了门。')
+    expect(wrapper.get('[data-testid="literature-detail-chapter-count"]').text()).toBe('共 1 章')
+    expect(header.find('[data-testid="literature-detail-summary"]').exists()).toBe(false)
+    const guide = wrapper.get('[data-testid="literature-reading-guide"]')
+    expect(guide.text()).toContain('27,577 字')
+    expect(guide.text()).toContain('约 56 分钟')
+    expect(guide.text()).not.toContain(state.detail.value.summary)
+    expect(guide.get('[data-testid="literature-start-reading"]').attributes('href')).toBe('/literature/9/chapters/11')
+    expect(guide.get('[data-testid="literature-latest-chapter"]').text()).toContain('更新至')
+    expect(guide.get('[data-testid="literature-latest-chapter"]').text()).toContain('第11章')
+    expect(guide.get('[data-testid="literature-latest-chapter"]').attributes('href')).toBe('/literature/9/chapters/11')
+    expect(guide.find('[data-testid="literature-browse-intro"]').exists()).toBe(false)
+    const contentsToggle = guide.get('[data-testid="literature-browse-contents"]')
+    expect(contentsToggle.attributes('aria-controls')).toBe('literature-toc')
+    expect(contentsToggle.attributes('aria-expanded')).toBe('false')
+    await contentsToggle.trigger('click')
+    expect(contentsToggle.attributes('aria-expanded')).toBe('true')
+    const contents = wrapper.get('[data-testid="literature-toc-section"]')
+    expect(wrapper.get('[data-testid="literature-reading-surface"]').element.contains(contents.element)).toBe(true)
+    expect(wrapper.findAll('[data-testid="literature-toc-section"]')).toHaveLength(1)
+    expect(contents.text()).not.toContain('1,200 字')
+    expect(wrapper.get('[data-testid="literature-toc-11"]').attributes('href')).toBe('/literature/9/chapters/11')
+    expect(wrapper.find('[data-testid="literature-inline-chapter"]').exists()).toBe(false)
+    await contents.trigger('keydown', { key: 'Escape' })
+    expect(contentsToggle.attributes('aria-expanded')).toBe('false')
   })
 
-  it('shows the cover whole under the header and the tags at the end of the text', async () => {
+  it('uses the standard book cover frame and places tags in the work description', async () => {
     const wrapper = await mountPage()
 
     const cover = wrapper.get('[data-testid="literature-detail-cover"]')
     expect(header(wrapper).element.compareDocumentPosition(cover.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(cover.findAll('img')).toHaveLength(1)
-    expect(cover.get('img').classes()).toEqual(expect.arrayContaining(['w-full', 'h-auto', 'object-contain']))
-    const surface = wrapper.get('[data-testid="literature-reading-surface"]')
+    expect(cover.classes()).toContain('aspect-[3/4]')
+    expect(cover.get('img').classes()).toEqual(expect.arrayContaining(['w-full', 'h-full', 'object-cover']))
+    expect(wrapper.get('[data-testid="literature-reading-surface"]').find('[data-testid="literature-detail-tags"]').exists()).toBe(false)
+    const surface = wrapper.get('[data-testid="literature-intro"]')
     expect(surface.element.lastElementChild?.getAttribute('data-testid')).toBe('literature-detail-tags')
     expect(surface.get('[data-testid="literature-detail-tags"]').text()).toContain('悬疑')
   })
 
-  it('leaves the cover out when the text already shows the same image', async () => {
+  it('keeps the reading guide cover independent of body illustrations', async () => {
     state.detail.value = work({
-      inlineChapter: { id: '11', title: '', bodyHtml: `<p><img src="https://cdn.example${COVER}?w=800"></p><p>正文</p>` }
+      bodyHtml: `<p><img src="https://cdn.example${COVER}?w=800"></p><p>作品背景</p>`
     })
     const wrapper = await mountPage()
 
-    expect(wrapper.find('[data-testid="literature-detail-cover"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-detail-cover"]').exists()).toBe(true)
   })
 
-  it('tells how far a serialized work has got in the header and starts it from the first chapter above the contents', async () => {
-    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2', inlineChapter: null })
+  it('reclaims the cover column after an image failure and restores it for another cover', async () => {
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="literature-detail-cover"] img').trigger('error')
+
+    expect(wrapper.find('[data-testid="literature-detail-cover"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="literature-reading-guide"]').classes()).not.toContain('has-cover')
+    expect(wrapper.get('[data-testid="literature-start-reading"]').attributes('href')).toBe('/literature/9/chapters/11')
+
+    state.detail.value = work({ coverUrl: '/another-cover.jpg' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="literature-detail-cover"] img').attributes('src')).toBe('/another-cover.jpg')
+  })
+
+  it('tells how far a serialized work has got and starts it from the first chapter', async () => {
+    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2' })
     const wrapper = await mountPage()
 
     expect(wrapper.get('[data-testid="literature-detail-chapter-count"]').text()).toBe('共 2 章')
-    expect(header(wrapper).text()).toContain('最近更新 2026/9/2')
+    expect(wrapper.get('[data-testid="literature-reading-guide"]').text()).toContain('2026/9/2')
+    expect(header(wrapper).text()).not.toContain('2026/9/2')
     expect(wrapper.text().split('共 2 章').length - 1).toBe(1)
-    const toc = wrapper.get('[data-testid="literature-toc-section"]')
-    expect(toc.get('[data-testid="literature-start-reading"]').attributes('href')).toBe('/literature/9/chapters/3')
+    expect(wrapper.get('[data-testid="literature-start-reading"]').attributes('href')).toBe('/literature/9/chapters/3')
+    expect(wrapper.get('[data-testid="literature-toc-4"]').attributes('href')).toBe('/literature/9/chapters/4')
+    const latest = wrapper.get('[data-testid="literature-latest-chapter"]')
+    expect(latest.attributes('href')).toBe('/literature/9/chapters/4')
+    expect(latest.text()).toContain('第4章')
+  })
+
+  it('keeps an introduction visible without inventing a reading destination when no chapter is published', async () => {
+    state.detail.value = work({ chapters: [], coverUrl: '', bodyHtml: '<p>作者的话与版权说明</p>' })
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('[data-testid="literature-intro"]').text()).toContain('作者的话与版权说明')
+    expect(wrapper.find('[data-testid="literature-browse-intro"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-reading-surface"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-latest-chapter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="literature-start-reading"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="literature-toc-section"]').text()).toContain('暂无在线章节。')
   })
 
   it('shows the header skeleton in the same place while the work loads', async () => {

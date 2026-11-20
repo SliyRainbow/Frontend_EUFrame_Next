@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
-  gap: 1rem;
+  gap: 0;
 }
 
 .literature-feature__content {
@@ -28,11 +28,11 @@
   display: grid;
   min-width: 0;
   height: 17rem;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   place-items: center;
   border-radius: var(--md-sys-shape-extra-large);
-  background: var(--md-sys-color-secondary-container);
+  background: transparent;
 }
 
 .literature-feature__details {
@@ -47,22 +47,12 @@
 .literature-feature__title-link {
   display: block;
 }
+.literature-feature__title-skeleton { height: 1lh; }
+.literature-feature__summary { height: 2.5rem; overflow-wrap: anywhere; }
+.literature-feature__tags { display: flex; }
 
 .literature-feature__story { animation: literature-story-enter 360ms var(--md-motion-emphasized-decelerate); }
 .literature-feature__metrics--animated { animation: literature-story-enter 400ms 55ms var(--md-motion-emphasized-decelerate) both; }
-
-.literature-feature__metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.literature-feature__metric {
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--md-sys-shape-large);
-  background: var(--md-sys-color-surface-container-high);
-}
 
 .literature-feature__footer {
   display: flex;
@@ -76,86 +66,106 @@
 
 .literature-feature__navigation {
   display: flex;
-  margin-inline-start: auto;
+  min-width: 0;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.25rem;
+  margin-inline-start: auto;
 }
 
-.literature-feature__navigation > span { margin-inline-end: 0.25rem; }
+.literature-feature__sidebar {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
 
-.literature-feature__ranking {
+.literature-feature__compact-progress {
+  position: relative;
+  display: block;
+  width: 2rem;
+  height: 0.375rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-full);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-surface-container-high));
+}
+
+.literature-feature__choices {
   display: none;
   min-width: 0;
-  padding: 1rem;
-  border-radius: var(--md-sys-shape-extra-large);
-  background: var(--md-sys-color-surface-container-low);
-}
-
-.literature-feature__rank-list {
-  display: grid;
+  flex: 1;
   gap: 0.25rem;
 }
 
-.literature-feature__rank {
+.literature-feature__choice {
   position: relative;
   display: grid;
   width: 100%;
-  min-height: 4rem;
+  min-height: 3.5rem;
   grid-template-columns: 2rem minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem;
+  padding: 0.375rem 0.5rem;
   border-radius: var(--md-sys-shape-large);
   text-align: start;
   transition: background-color 200ms ease, color 200ms ease;
   cursor: pointer;
 }
 
-.literature-feature__rank-number {
-  display: grid;
+.literature-feature__choice-cover {
+  position: relative;
+  z-index: 1;
+  display: block;
   width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border-radius: var(--md-sys-shape-full);
+  height: calc(2rem * 4 / 3);
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-small);
   background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface-variant);
-  transition: background-color 200ms ease, color 200ms ease;
 }
 
-.literature-feature__rank[aria-pressed="true"] {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
+.literature-feature__choice-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.literature-feature__choice-text { position: relative; z-index: 1; }
+.literature-feature__choice-progress { --carousel-progress-color: var(--md-sys-color-surface-container-highest); }
 
-.literature-feature__rank[aria-pressed="true"] .literature-feature__rank-number {
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
+.literature-feature__choice[aria-pressed="true"] {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
 }
 
 .literature-feature__title-link:focus-visible,
-.literature-feature__rank:focus-visible {
+.literature-feature__choice:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 3px;
 }
 
 @container literature-feature (min-width: 40rem) {
+  .literature-feature__layout { gap: 0.75rem; }
+  .literature-feature__tags { display: flex; }
+  .literature-feature__summary { height: auto; font-size: 0.875rem; line-height: 1.5rem; -webkit-line-clamp: 3; }
+  .literature-feature__summary.ef-shimmer { height: 4rem; }
+  p.literature-feature__summary:empty { display: none; }
   .literature-feature__content {
-    min-height: 30rem;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    grid-template-areas: "details media";
+    min-height: 26rem;
+    grid-template-columns: minmax(10rem, 36%) minmax(0, 1fr);
+    grid-template-areas: "media details";
     gap: 1.5rem;
     padding: 1.5rem;
   }
 
-  .literature-feature__media { height: auto; min-height: 26rem; }
+  .literature-feature__media { height: auto; min-height: 23rem; }
 }
 
 @container literature-feature (min-width: 64rem) {
-  .literature-feature__layout.has-ranking {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 28%);
+  .literature-feature__layout.has-sidebar {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 26%);
+    gap: 1rem;
   }
 
-  .literature-feature__ranking { display: block; }
+  .literature-feature__sidebar { padding: 0.5rem; border-radius: var(--md-sys-shape-extra-large); background: var(--md-sys-color-surface-container-low); }
+  .literature-feature__choices { display: grid; grid-auto-rows: minmax(0, 1fr); }
+  .literature-feature__choice { height: 100%; }
+  .literature-feature__compact-progress { display: none; }
 }
 
 @keyframes literature-story-enter {
@@ -164,8 +174,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .literature-feature__rank,
-  .literature-feature__rank-number { transition: none; }
+  .literature-feature__choice { transition: none; }
   .literature-feature__story,
   .literature-feature__metrics--animated { animation: none; }
 }

@@ -20,12 +20,11 @@ const theme = useUserTheme()
 
 const groups = computed<NavigationGroup[]>(() => {
   if (isCreator.value) return creatorNavigationGroups
-  // 公共侧栏：把动态子分类注入到 video/music/gallery/literature/games 五个内容项之下，
-  // 再按用户主题排先后、藏入口、加快捷入口（创作者中心是工作台，不跟主题走）
+  // 公共导航复用各业务目录，完成子项组合后再应用用户主题。
   const children = childrenByNavKey.value
   const withChildren = navigationGroups.map(group => ({
     ...group,
-    items: group.items.map(item => (children[item.key] ? { ...item, children: children[item.key] } : item))
+    items: group.items.map(item => children[item.key] ? { ...item, children: children[item.key] } : item)
   }))
   return arrangeNavigation(withChildren, theme.settings.value.sidebar)
 })

@@ -9,9 +9,7 @@ const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    ContentRatingGate: { template: '<div data-testid="rating-gate" />' },
-    ModalDialog: { props: ['open', 'title'], template: '<div v-if="open"><slot /><slot name="actions" /></div>' },
-    'md-text-button': { template: '<button type="button"><slot /></button>' }
+    ContentRatingGate: { template: '<div data-testid="rating-gate" />' }
   }
 }
 
@@ -78,16 +76,30 @@ describe('literature chapter reader page', () => {
     expect(wrapper.find('[data-testid="literature-chapter-next"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="literature-chapter-end"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="literature-chapter-work-link"]').attributes('href')).toBe('/literature/9')
+    expect(wrapper.find('a[href$="#comments"]').exists()).toBe(false)
   })
 
-  it('opens the table of contents with the current chapter marked', async () => {
+  it('toggles the directory, marks the current chapter and closes it with Escape', async () => {
     stubFetch({ '/api/content/articles/9': article, '/api/content/articles/9/chapters/12': () => chapter(13) })
     const wrapper = await mountPage()
 
-    await wrapper.get('[data-testid="literature-chapter-toc-open"]').trigger('click')
+    const toggle = wrapper.get('[data-testid="literature-chapter-toc-open"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBe('literature-chapter-toc-panel')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="literature-toc-12"]').attributes('aria-current')).toBe('page')
     expect(wrapper.get('[data-testid="literature-toc-11"]').attributes('aria-current')).toBeUndefined()
     expect(wrapper.get('[data-testid="literature-chapter-next"]').attributes('href')).toBe('/literature/9/chapters/13')
+    await wrapper.get('[data-testid="literature-chapter-toc"]').trigger('keydown', { key: 'Escape' })
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    await wrapper.get('[data-testid="literature-chapter-toc-close"]').trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    await wrapper.get('[data-testid="literature-toc-12"]').trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
   })
 
   it('shows the rating gate when the chapter is above the reader\'s rating', async () => {

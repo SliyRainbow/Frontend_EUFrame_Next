@@ -3,15 +3,19 @@
  * Mirror of [zh-CN/content](../zh-CN/content.ts).
  */
 export default {
-  videoCarousel: { label: 'Featured popular videos', carousel: 'carousel', featured: 'Popular videos', watch: 'Watch video', selectLabel: 'Choose a featured video', select: 'Switch to {title}', previous: 'Previous featured video', next: 'Next featured video' },
+  galleryCarousel: { select: 'Switch to {title}', previous: 'Previous gallery', next: 'Next gallery' },
+  videoCarousel: { likes: '{count} likes', label: 'Featured videos', carousel: 'carousel', watch: 'Watch video', selectLabel: 'Choose a featured video', select: 'Switch to {title}', previous: 'Previous featured video', next: 'Next featured video' },
   contentDiscovery: {
+    allCategories: 'All categories', browseCatalogue: 'Browse the full catalogue',
+    recommendationEnd: 'You have reached the end of this batch. Refresh recommendations or browse the full catalogue.',
+    emptyRecommendations: 'No matching recommendations right now. Browse the full catalogue to keep exploring.',
     shuffle: 'Shuffle', refresh: 'Refresh',
     recommended: 'Recommended', loadFailed: 'Could not load content. Please try again.', empty: 'No works to display yet',
     all: 'All', latest: 'Latest', trending: 'Popular', ordering: 'Content order', categories: 'Choose a category',
     titles: { VIDEO: 'Explore videos', MUSIC: 'Explore music', LITERATURE: 'Explore literature', GAME: 'Explore games', GALLERY: 'Explore galleries' },
     descriptions: { VIDEO: 'Browse videos and films from the community', MUSIC: 'Find music and albums you enjoy', LITERATURE: 'Discover stories, short works and novels', GAME: 'Find your next game to play', GALLERY: 'Browse galleries and visual works from the community' }
   },
-  musicCarousel: { label: 'Featured popular music', carousel: 'carousel', previous: 'Previous music recommendation', next: 'Next music recommendation', select: 'Switch to {title}' },
+  musicCarousel: { listen: 'Listen to music', label: 'Featured popular music', carousel: 'carousel', previous: 'Previous music recommendation', next: 'Next music recommendation', select: 'Switch to {title}' },
   home: {
     heroTitle: 'EUFRAME NEXT',
     heroSubtitle: 'CONNECT TO THE WORLD OF LOVE',
@@ -115,12 +119,25 @@ export default {
       empty: 'No content to display yet'
     },
     video:      { title: 'Video',       description: 'A world of moving images, waiting to be discovered', sections: { featured: 'Featured', subtext: 'Editor\'s Pick · Updated Daily' } },
-    gallery:    { title: 'Gallery',     description: 'A picture says more than words, share what you see', shelves: { popular: { title: 'Featured Gallery', subtitle: 'Curated visual art and community favorites', viewWork: 'View Gallery', previous: 'Previous galleries', next: 'Next galleries', empty: 'No featured galleries yet' }, trending: { title: 'Trending Art', subtitle: 'Discover the most popular illustrations and collections' } }, sections: { allGenres: 'All', explore: 'Explore Galleries', exploreSubtext: 'Browse all image collections and art created by the community' } },
+    gallery:    { title: 'Gallery',     description: 'A picture says more than words, share what you see', shelves: { popular: { title: 'Featured Gallery', subtitle: 'Curated visual art and community favorites', viewWork: 'Browse gallery', previous: 'Previous galleries', next: 'Next galleries', empty: 'No featured galleries yet' }, trending: { title: 'Trending Art', subtitle: 'Discover the most popular illustrations and collections' } }, sections: { allGenres: 'All', explore: 'Explore Galleries', exploreSubtext: 'Browse all image collections and art created by the community' } },
     music:      { title: 'Music', description: 'Sounds across genres, every note resonates', emptyAll: 'No music has been published yet', fallback: { artist: 'Unknown artist', single: 'Single', untitled: 'Untitled track' }, collections: { back: 'Back to Music', navigation: 'Music list categories', loadFailed: 'The music list could not be loaded. Please try again.', loadMoreFailed: 'More music could not be loaded', retry: 'Try again', popular: { tab: 'Popular', title: 'Popular Music', description: 'The music getting the most community attention', empty: 'No popular music yet' }, latest: { tab: 'Latest', title: 'Latest Music', description: 'Freshly published tracks and releases', empty: 'No recent music yet' } } },
-    games:      { title: 'Games',       description: 'Discover great games and share your highlights', shelves: { popular: { title: 'Featured Games', subtitle: 'Games drawing the most community attention right now', ranking: 'Popular chart', featuredLabel: 'Featured now', carousel: 'carousel', viewGame: 'View game', otherSelections: 'More featured games', previous: 'Previous game', next: 'Next game', selectGame: 'Switch to {title}', empty: 'No popular games yet', error: 'Popular games could not be loaded' } }, sections: { latest: 'Recently added', latestSubtext: 'Recently published and collected game resources', loadFailed: 'The game list could not be loaded. Please try again.', retry: 'Try again', empty: 'No games have been published yet' } },
-    literature: { title: 'Literature',  description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'View work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
+    games:      { title: 'Games',       description: 'Discover great games and share your highlights', shelves: { popular: { title: 'Featured Games', subtitle: 'Games drawing the most community attention right now', ranking: 'Popular chart', featuredLabel: 'Editor\'s picks', viewsLabel: 'views', likesLabel: 'likes', publisherLabel: 'Publisher', engineLabel: 'Engine', carousel: 'carousel', viewGame: 'Explore game', otherSelections: 'More featured games', previous: 'Previous game', next: 'Next game', selectGame: 'Switch to {title}', empty: 'No popular games yet', error: 'Popular games could not be loaded' } }, sections: { latest: 'Recently added', latestSubtext: 'Recently published and collected game resources', loadFailed: 'The game list could not be loaded. Please try again.', retry: 'Try again', empty: 'No games have been published yet' } },
+    literature: { title: 'Literature',  description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'Read work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
     community:  { title: 'Discussions', description: 'Speak your mind here' },
     market: {
+      home: {
+        discovery: 'Explore the shop', arrivals: 'Recently listed',
+        viewProduct: 'View product', previous: 'Previous arrival', next: 'Next arrival',
+        promotions: 'Current offers', promotionHint: 'Find a little something you love', promotionsFailed: 'Offers are temporarily unavailable', originalPrice: 'Price before the offer',
+        shortcuts: 'Shopping shortcuts', orders: 'My orders', cart: 'Cart', browse: 'Explore the shop', categories: 'Product categories', sort: 'Sort'
+      },
+      shop: {
+        notFound: 'This shop does not exist or is not currently open.', draftTooLong: 'Shorten your draft before adding product information.',
+        title: 'Shop', contact: 'Contact', visit: 'Visit shop', search: 'Search this shop', searchButton: 'Search',
+        loadFailed: 'Could not load this shop. It may no longer be open.', contactFailed: 'Shop support is unavailable. Please try again.',
+        serviceTitle: '{name} · Shop support', receivedBy: 'Assisted by {name}', insertProduct: 'Add product to draft',
+        inquiry: 'Hello, I have a question about “{title}”: {url}'
+      },
       title: 'Market', description: 'Curated goods, take what you love home',
       empty: 'Nothing on sale in this category yet',
       filters: {
@@ -149,11 +166,18 @@ export default {
         skuCount: '{count} options'
       },
       detail: {
+        totalPrice: '{count} item(s), subtotal {price}, before shipping and checkout discounts',
+        gallery: 'Product images',
+        previewImage: 'View larger image',
+        noImage: 'No product image',
+        imageLoadFailed: 'Could not load the product image',
+        imagePosition: 'Product image {index} of {total}',
         skus: 'Choose a variant',
         galleryImage: 'Product image {index}',
         attributes: 'Specifications',
         viewGrid: 'Grid',
         viewList: 'List',
+        skuView: 'Variant display mode',
         stock: '{count} in stock',
         unlimitedStock: 'In stock',
         quantity: 'Quantity',
@@ -165,13 +189,26 @@ export default {
         addedToCart: 'Added to cart'
       },
       // Flash sale: prices are already discounted; this only says how much and for how long
-      flashSale: {
+      productDiscount: {
+        ongoingBadge: '{percent}% off',
+        ongoing: 'No scheduled end',
         badge: 'Flash sale · {percent}% off',
         endsIn: 'Ends in {time}',
         endsAt: 'Ends {time}',
         ended: 'The flash sale has ended — refresh for the current price',
         refresh: 'Refresh',
         days: '{count}d'
+      },
+      pricing: {
+        title: 'Price and offers', activityPrice: 'Sale price', goodsPrice: 'Item subtotal',
+        applied: 'Applied', available: 'Available', save: 'Save', saved: 'You save',
+        quantityTotal: '{count} item(s)', details: 'Offer details', beforeDiscount: 'Before discount',
+        productDiscount: 'Product discount',
+        appliedRule: 'Applies to all variants. Already included in the price; no claim is needed.',
+        shopDiscount: 'Shop spend and save',
+        shopDiscountRule: 'Combine items from this shop at checkout. The highest eligible tier applies to discounted merchandise, for cash payments only.',
+        checkoutNote: 'Amounts reflect the selected variant and quantity. Shipping and eligible offers are confirmed at checkout.',
+        offersFailed: 'Shipping and shop offers are temporarily unavailable'
       },
       // Shop offers: for display only; checkout works out what an order actually costs
       offers: {
@@ -558,8 +595,7 @@ export default {
   },
   recommendations: { title: 'More content', subtitle: 'Keep exploring popular works from the community' },
   detailError: { timeout: 'The request timed out. Check your connection and try again.' },
-  contentMeta: { episodes: '{count} episodes', tracks: '{count} tracks', images: '{count} images', duration: 'Total {duration}', version: 'Version {version}', tagged: 'Tag: {tag}', browseTag: 'Browse the tag “{tag}”', moreTags: 'Show {count} more tags', collapseTags: 'Collapse', allTags: 'All tags', clearTag: 'Clear tag filter', expandTitle: 'Expand full title', collapseTitle: 'Collapse title' },
-  contentFacts: { subtitles: 'Subtitles', formats: 'Format', resolution: 'Frame size', album: 'Album', releaseDate: 'Release date', developer: 'Developer', engine: 'Engine', lyricsTracks: 'Tracks with lyrics', discs: 'Discs', downloadFiles: 'Download files', releases: 'Releases' },
+  contentMeta: { introduction: 'Introduction', tagged: 'Tag: {tag}', browseTag: 'Browse the tag “{tag}”', moreTags: 'Show {count} more tags', collapseTags: 'Collapse', allTags: 'All tags', clearTag: 'Clear tag filter', expandTitle: 'Expand full title', collapseTitle: 'Collapse title' },
   download: {
     settings: {
       title: 'Resource downloads', description: 'Set download conditions for each file and add attachments here. Playback and reading use their own access rules.',
@@ -607,9 +643,10 @@ export default {
   literature: {
     detail: {
       words: '{count} words', minutes: 'About {count} min',
+      readingGuide: 'Reading guide', collapseToc: 'Hide contents',
       notFound: 'This literary work does not exist', loadFailed: 'The literary work could not be loaded', retry: 'Reload', emptyBody: 'The author has not published the main text yet.',
       intro: 'About this work', toc: 'Contents', chapterCount: '{count} chapters', chapterWords: '{count} words', startReading: 'Start reading',
-      latestChapter: 'Updated {date}', noChapters: 'The author has not published any chapters yet.',
+      latestChapter: 'Updated {date}', updated: 'Last updated', updatedTo: 'Updated to', latest: 'Latest chapter', noChapters: 'No online chapters are available.',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },
       actions: { like: 'Like', favorite: 'Save', comment: 'Comment', share: 'Share' },
@@ -618,7 +655,7 @@ export default {
     reader: {
       backToWork: 'Back to the work', toc: 'Contents', closeToc: 'Close contents', previous: 'Previous chapter', next: 'Next chapter',
       position: 'Chapter {current} of {total}', words: '{count} words in this chapter', publishedAt: 'Published {date}',
-      end: 'This is the latest chapter', comments: 'Comment on the work page', notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
+      end: 'This is the latest chapter', notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
       retry: 'Try again', pager: 'Chapter navigation'
     }
   },
@@ -626,7 +663,8 @@ export default {
     detail: {
       type: 'Game resource', developer: 'Developer', engine: 'Engine', views: 'Views', likes: 'Likes', unknown: 'Not provided',
       notFound: 'This game resource does not exist', loadFailed: 'The game details could not be loaded', retry: 'Reload', emptyBody: 'The publisher has not added a game description yet.',
-      descriptionTitle: 'About this game', infoTitle: 'Game information', releaseDate: 'First release', platformsLabel: 'Platforms', updatedAt: 'Last updated {date}',
+      descriptionTitle: 'About this game', infoTitle: 'Game information', releaseDate: 'Release date', platformsLabel: 'Platforms', versionsLabel: 'Versions', updatedAt: 'Last updated {date}',
+      cover: { title: 'Game cover and information', viewer: 'View the cover of {title}', expand: 'View full cover', loadFailed: 'The game cover could not be loaded. Try again.' },
       packages: { codeCopied: 'Extraction code copied', copyFailed: 'Copy failed. Please copy the code manually.' },
       platforms: { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', IOS: 'iOS', WEB: 'Web', OTHER: 'Other' },
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
@@ -635,12 +673,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
+  imageViewer: { zoomIn: 'Zoom in', resetZoom: 'Reset zoom', choose: 'Choose image' },
   gallery: {
     detail: {
       type: 'Gallery work', images: 'Images', views: 'Views', likes: 'Likes',
       notFound: 'This gallery does not exist', loadFailed: 'The gallery could not be loaded', retry: 'Reload',
-      emptyImages: 'The publisher has not added any browsable images.', emptyBody: 'The publisher has not added a description yet.', descriptionTitle: 'About this work',
+      emptyImagesTitle: 'No images yet', emptyImages: 'This gallery does not currently have any browsable images.', emptyBody: 'The publisher has not added a description yet.', descriptionTitle: 'About this work',
       openImage: 'Open image {number}', previous: 'Previous image', next: 'Next image', close: 'Close', loadMoreImages: 'Show {remaining} more images',
+      imageCount: 'Images: {count}', imageLoading: 'Loading image {number}', imageLoadFailed: 'Image could not be loaded', viewAllImages: 'View all {count} images',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },
       actions: { like: 'Like', favorite: 'Save', comment: 'Comment', share: 'Share' },
@@ -653,6 +693,7 @@ export default {
     source: { none: 'This release does not currently include a playable audio source.' },
     lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', tooLarge: 'Lyrics exceed the 256 KiB player preview limit. Use a smaller lyrics file.', retry: 'Try again', backToCurrent: 'Back to current line' },
     detail: {
+      notFound: 'This music work does not exist',
       loadFailed: 'Failed to load music details', retry: 'Reload', emptyDescription: 'No description yet',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'User center', composeArticle: 'New post', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },
@@ -661,9 +702,10 @@ export default {
   },
   video: {
     detail: {
+      notFound: 'This video does not exist',
       loadFailed: 'Failed to load. Please try again later.',
       retry: 'Reload',
-      emptyDescription: 'No description yet',
+      emptyDescription: 'No description yet', emptySourceTitle: 'No video yet', emptySource: 'This work does not currently include a playable video source.',
       promotionTag: 'Promotion',
       promotionTitle: 'Join the EUFrame Pro creator program',
       promotionSubtitle: 'Unlock 4K downloads, unlimited cloud storage, and exclusive featured slots.',

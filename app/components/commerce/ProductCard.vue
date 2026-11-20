@@ -1,194 +1,75 @@
 <script setup lang="ts">
-/**
- * 店面商品卡，展示方形封面、当前报价、规格及卖家信息。
- *
- * 复用共享主题和卡片交互规则，商品占位与作品媒介占位分别定义。
- */
-import { computed, ref, watch } from 'vue'
+/** 商品卡按图片、标题、售价和店铺组织信息；活动价直接使用服务端报价。 */
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import MerchantAvatar from './MerchantAvatar.vue'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import ProductPrice from './ProductPrice.vue'
+import UIcon from '../UIcon.vue'
+import { safeImageUrl } from '../../utils/safe-url'
 import { hasPrice, type StorefrontProduct } from '../../features/commerce/model/storefront'
-import { flashSaleLabel } from '../../features/commerce/presentation/promotion'
+import { productDiscountLabel } from '../../features/commerce/presentation/promotion'
 
 const props = defineProps<{ data: StorefrontProduct }>()
-
 const { t } = useI18n()
-
 const coverFailed = ref(false)
+const cover = ref<HTMLImageElement | null>(null)
 watch(() => props.data.coverUrl, () => { coverFailed.value = false })
-
+onMounted(() => { if (cover.value?.complete && !cover.value.naturalWidth) coverFailed.value = true })
 const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
 const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
-const detailHref = computed(() => `/market/${encodeURIComponent(props.data.id)}`)
-
-/**
- * 起售价。
- *
- * 现金价与积分价同时存在时是「二选一」而不是加总，所以用「或」连接——
- * 写成 "¥39.90 + 500 积分" 会让买家以为要同时付。
- */
-const priceParts = computed(() => {
-  const parts: string[] = []
-  if (props.data.minPriceAmount !== null) {
-    parts.push(t('pages.market.card.money', { amount: props.data.minPriceAmount }))
-  }
-  if (props.data.minPricePoints !== null) {
-    parts.push(t('pages.market.card.points', { points: props.data.minPricePoints }))
-  }
-  return parts
-})
 const priced = computed(() => hasPrice(props.data))
-
-/**
- * 划线原价。后端已经保证它高于现价且与现价同出一条规格，这里直接画。
- * 纯积分商品没有现金现价可比，不画划线价——否则就是拿积分价跟现金原价比。
- */
-const originalPrice = computed(() => {
-  if (props.data.originalAmount === null || props.data.minPriceAmount === null) return null
-  return t('pages.market.card.money', { amount: props.data.originalAmount })
-})
-
-/**
- * 折扣角标。
- *
- * <p>同时给出「折」与「% off」两个数：中文说"8 折"，英文说"20% off"，
- * 指的是同一个折扣但是互补的两个数字，一个参数换不出另一个
- * （i18n 的消息串里没法做算术）。各语言各取所需。</p>
- */
-const discountLabel = computed(() => {
-  const original = props.data.originalAmount
-  const current = props.data.minPriceAmount
-  if (original === null || current === null) return null
-  const ratio = Number(current) / Number(original)
-  if (!Number.isFinite(ratio) || ratio <= 0 || ratio >= 1) return null
-  // 8.0 折要写成 "8 折"，8.5 折要保留那位小数
-  const tenths = Math.round(ratio * 100) / 10
-  return t('pages.market.card.discount', {
-    tenths: Number.isInteger(tenths) ? tenths : tenths.toFixed(1),
-    percent: Math.round((1 - ratio) * 100)
-  })
-})
-
-/** 限时折扣中：角标写「限时几折」，取后端给的折扣率，而不是拿现价与划线价倒推。 */
-const flashSaleBadge = computed(() => (props.data.flashSale ? flashSaleLabel(props.data.flashSale.rate, t) : null))
-
-/** 多规格才提示：单规格商品写"1 种规格"是废话。 */
-const skuCountLabel = computed(() =>
-  props.data.skuCount > 1 ? t('pages.market.card.skuCount', { count: props.data.skuCount }) : null)
+const originalAmount = computed(() => props.data.minPriceAmount !== null ? props.data.originalAmount : null)
+const originalPoints = computed(() => props.data.minPricePoints !== null ? props.data.originalPoints : null)
+const discountLabel = computed(() => props.data.productDiscount ? productDiscountLabel(props.data.productDiscount, t) : null)
 </script>
 
 <template>
-  <NuxtLink
-    data-testid="product-card"
-    :to="detailHref"
-    :aria-label="data.title"
-    class="group flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-200/60 bg-[var(--md-sys-color-surface-container-low)] transition-colors hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700"
-  >
-    <div
-      data-testid="product-card-thumb"
-      class="product-card-media relative aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
-    >
-      <img
-        v-if="hasCover"
-        data-testid="product-card-cover"
-        class="absolute inset-0 h-full w-full object-cover"
-        :src="coverUrl"
-        :alt="data.title"
-        loading="lazy"
-        @error="coverFailed = true"
-      >
-      <div
-        v-else
-        data-testid="product-card-cover-placeholder"
-        class="absolute inset-0 grid place-items-center text-slate-400 dark:text-slate-500"
-        role="img"
-        :aria-label="data.title"
-      >
-        <UIcon name="i-lucide-package" class="size-8" />
-      </div>
-
-      <!-- 折扣角标压在右上：它是价格信息，但放在价格行里会把那一行挤成三段 -->
-      <span
-        v-if="flashSaleBadge"
-        data-testid="product-card-flash-sale"
-        class="absolute right-2 top-2 z-10 inline-flex items-center gap-0.5 rounded-full bg-[var(--md-sys-color-error)] px-2 py-0.5 text-[11px] font-bold text-[var(--md-sys-color-on-error)]"
-      ><UIcon name="i-lucide-zap" class="size-3" aria-hidden="true" />{{ flashSaleBadge }}</span>
-      <span
-        v-else-if="discountLabel"
-        data-testid="product-card-discount"
-        class="absolute right-2 top-2 z-10 rounded-full bg-[var(--md-sys-color-error)] px-2 py-0.5 text-[11px] font-bold text-[var(--md-sys-color-on-error)]"
-      >{{ discountLabel }}</span>
-
-      <!-- 售罄遮罩：不下架但买不到，说清楚比让人点进去才发现好 -->
-      <div
-        v-if="data.soldOut"
-        data-testid="product-card-sold-out"
-        class="absolute inset-0 z-10 grid place-items-center bg-slate-950/45 backdrop-blur-[1px]"
-      >
-        <span class="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-1 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-          {{ t('pages.market.card.soldOut') }}
-        </span>
+  <NuxtLink :to="`/market/${encodeURIComponent(data.id)}`" :aria-label="data.title" data-testid="product-card" class="product-card">
+    <div data-testid="product-card-thumb" class="product-card__media">
+      <img v-if="hasCover" ref="cover" data-testid="product-card-cover" :src="coverUrl" :alt="data.title" loading="lazy" decoding="async" @error="coverFailed = true">
+      <div v-else data-testid="product-card-cover-placeholder" class="product-card__placeholder" role="img" :aria-label="data.title"><UIcon name="i-lucide-package" class="size-8" aria-hidden="true" /></div>
+      <span v-if="data.soldOut" data-testid="product-card-sold-out" class="product-card__sold-out">{{ t('pages.market.card.soldOut') }}</span>
+      <div v-if="discountLabel && !data.soldOut" data-testid="product-card-product-discount" class="product-card__promotion">
+        <span class="min-w-0 truncate">{{ data.productDiscount?.name || t('pages.market.pricing.productDiscount') }}</span>
+        <span class="shrink-0 font-semibold">{{ discountLabel }}</span>
       </div>
     </div>
-
-    <div class="flex flex-1 flex-col justify-between p-3">
-      <div class="min-w-0">
-        <h3
-          data-testid="product-card-title"
-          class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
-        >{{ data.title }}</h3>
-
-        <p
-          data-testid="product-card-price"
-          class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-base font-bold text-[var(--md-sys-color-primary)]"
-        >
-          <template v-if="priced">
-            <template v-for="(part, index) in priceParts" :key="part">
-              <span
-                v-if="index > 0"
-                class="text-xs font-normal text-slate-400"
-              >{{ t('pages.market.card.priceSeparator') }}</span>
-              <span>{{ part }}</span>
-            </template>
-            <span class="text-[11px] font-normal text-slate-400">{{ t('pages.market.card.from') }}</span>
-            <span
-              v-if="originalPrice"
-              data-testid="product-card-original-price"
-              class="text-xs font-normal text-slate-400 line-through"
-            >{{ originalPrice }}</span>
-          </template>
-          <span v-else class="text-sm font-medium text-slate-400">{{ t('pages.market.card.noPrice') }}</span>
-        </p>
+    <div class="product-card__body">
+      <h3 data-testid="product-card-title" class="product-card__title">{{ data.title }}</h3>
+      <p class="product-card__subtitle" :title="data.subtitle || undefined">{{ data.subtitle }}</p>
+      <div data-testid="product-card-price" class="product-card__price">
+        <template v-if="priced">
+          <ProductPrice :amount="data.minPriceAmount" :points="data.minPricePoints" />
+          <span v-if="data.skuCount > 1" data-testid="product-card-from" class="product-card__from">{{ t('pages.market.card.from') }}</span>
+          <ProductPrice v-if="originalAmount != null || originalPoints != null" :amount="originalAmount" :points="originalPoints" data-testid="product-card-original-price" class="product-card__original" />
+        </template>
+        <span v-else class="text-sm font-normal text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.market.card.noPrice') }}</span>
       </div>
-
-      <div
-        data-testid="product-card-meta"
-        class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80 dark:text-slate-500"
-      >
-        <span class="inline-flex min-w-0 items-center gap-1.5">
-          <MerchantAvatar :src="data.merchantAvatarUrl" :name="data.merchantName" size="xs" />
-          <span class="truncate font-medium text-slate-600 dark:text-slate-300">
-            {{ data.merchantName ?? t('pages.market.card.unknownSeller') }}
-          </span>
-        </span>
-        <span
-          v-if="skuCountLabel"
-          data-testid="product-card-sku-count"
-          class="shrink-0 whitespace-nowrap"
-        >{{ skuCountLabel }}</span>
+      <div data-testid="product-card-meta" class="product-card__meta">
+        <span class="inline-flex min-w-0 items-center gap-1.5"><MerchantAvatar :src="data.merchantAvatarUrl" :name="data.merchantName" size="xs" /><span class="truncate">{{ data.merchantName || t('pages.market.card.unknownSeller') }}</span></span>
+        <span v-if="data.skuCount > 1" data-testid="product-card-sku-count" class="shrink-0">{{ t('pages.market.card.skuCount', { count: data.skuCount }) }}</span>
       </div>
     </div>
   </NuxtLink>
 </template>
 
 <style scoped>
-[data-testid="product-card"] {
-  --product-card-radius: var(--md-sys-shape-extra-large);
-}
-
-.product-card-media,
-.product-card-media > img {
-  border-radius: var(--product-card-radius);
-}
+.product-card { display: flex; height: 100%; min-width: 0; flex-direction: column; padding: .375rem; border-radius: var(--md-sys-shape-medium); color: var(--md-sys-color-on-surface); transition: background-color var(--ui-duration-standard); }
+.product-card:hover { background: var(--md-sys-color-surface-container-low); }
+.product-card:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.product-card__media { position: relative; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-surface-container); }
+.product-card__media > img { width: 100%; height: 100%; object-fit: cover; }
+.product-card__placeholder { display: grid; height: 100%; place-items: center; color: var(--md-sys-color-on-surface-variant); }
+.product-card__sold-out { position: absolute; top: .5rem; left: .5rem; padding: .25rem .625rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); font-size: .75rem; font-weight: 500; }
+.product-card__promotion { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.75rem; padding: .25rem .625rem; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-size: .75rem; }
+.product-card__body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: .375rem; padding: .625rem .125rem .25rem; }
+.product-card__title { display: -webkit-box; min-height: 2.625rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .875rem; line-height: 1.3125rem; font-weight: 500; overflow-wrap: anywhere; }
+.product-card:hover .product-card__title { color: var(--md-sys-color-primary); }
+.product-card__subtitle { height: 1.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; line-height: 1.125rem; color: var(--md-sys-color-on-surface-variant); }
+.product-card__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .375rem; min-height: 1.75rem; color: var(--md-sys-color-primary); font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; }
+.product-card__from { color: var(--md-sys-color-on-surface-variant); font-size: .75rem; font-weight: 400; }
+.product-card__original { color: var(--md-sys-color-on-surface-variant); font-size: .75rem; font-weight: 400; text-decoration: line-through; }
+.product-card__meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.375rem; margin-top: auto; padding-top: .125rem; color: var(--md-sys-color-on-surface-variant); font-size: .75rem; line-height: 1.25rem; }
+@container (max-width: 26rem) { .product-card__meta > [data-testid="product-card-sku-count"] { display: none; } }
+@media (prefers-reduced-motion: reduce) { .product-card { transition: none; } }
 </style>

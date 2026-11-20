@@ -11,6 +11,8 @@ import EmptyState from '../../ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
 import { resolveErrorMessage } from '../../../utils/error-message'
+import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/content-card-layout'
+import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
 // 最矮列算法。每个 panel 使用独立前缀，避免两个常驻频道之间出现调试歧义。
@@ -26,29 +28,15 @@ const props = defineProps<{
   /** 换一换请求进行中：整块信息流短暂降透明度，作为获取阶段的视觉反馈 */
   shuffling?: boolean
   /** 给了才在卡片上放「不感兴趣」：只有按他本人兴趣排的推荐才给（见首页） */
-  /** 宽屏上每行最多几列，来自用户主题（默认 4）；容器窄了自动少排几列，最少两列 */
+  /** 宽屏最多五列，保留用户选择的更少列数；手机单列。 */
   columns?: number
 }>()
 
 const { t } = useI18n()
 
-/** 骨架用 CSS 多列排版：类名要完整写出来，Tailwind 才会生成 */
-const SKELETON_COLUMNS: Record<number, string> = { 3: 'xl:columns-3', 4: 'xl:columns-4', 5: 'xl:columns-5', 6: 'xl:columns-6' }
-/** 卡片至少这么宽（px），再窄就少排一列 */
-const MIN_CARD_WIDTH = 200
 const GAP = 16
-const wideColumns = computed(() => (props.columns && SKELETON_COLUMNS[props.columns] ? props.columns : 4))
-/**
- * 每行几列：最多 wideColumns 列，容器放不下就按卡片最小宽度往下减，最少两列。
- * 按瀑布流容器的宽度算，不按窗口：侧栏展开、收起时，同一块屏幕放得下的列数不一样。
- */
-const columnBreakpoints = computed(() => {
-  const breakpoints: Array<{ minWidth: number; columns: number }> = []
-  for (let columns = wideColumns.value; columns > 2; columns--) {
-    breakpoints.push({ minWidth: columns * MIN_CARD_WIDTH + (columns - 1) * GAP, columns })
-  }
-  return [...breakpoints, { minWidth: 0, columns: 2 }]
-})
+const wideColumns = computed(() => props.columns && props.columns >= 3 && props.columns <= 6 ? Math.min(5, props.columns) : 5)
+const columnBreakpoints = computed(() => CONTENT_CARD_COLUMNS.filter(breakpoint => breakpoint.columns <= wideColumns.value))
 
 const masonryLayoutReady = ref(false)
 const feedEntering = ref(false)
@@ -59,6 +47,8 @@ function isSkeletonItem(item: FeedItem): item is FeedSkeletonItem {
 }
 
 const items = computed(() => props.feed.items.value)
+const root = ref<HTMLElement | null>(null)
+useRecommendationImpressions(root, () => props.active && masonryLayoutReady.value ? items.value : [])
 const masonryItems = computed<FeedItem[]>(() => {
   const real = items.value
   if (!props.feed.loadingMore.value) return real
@@ -153,6 +143,7 @@ async function continueMore() {
 
 <template>
   <section
+    ref="root"
     :data-testid="`home-feed-panel-${channel}`"
     :data-channel="channel"
     class="relative mt-6 transition-opacity duration-300"
@@ -161,7 +152,8 @@ async function continueMore() {
     <div
       v-if="showSkeleton"
       :data-testid="`home-card-waterfall-skeleton-${channel}`"
-      :class="['columns-2 gap-4 sm:columns-2 sm:gap-4', SKELETON_COLUMNS[wideColumns]]"
+      class="content-card-columns"
+      :style="{ '--content-card-max-columns': wideColumns }"
     >
       <MixedContentCardSkeleton v-for="index in 12" :key="index" :index="index" />
     </div>

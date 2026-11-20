@@ -1,5 +1,5 @@
 import { useRoute, useRouter } from '#imports'
-import { safeInternalRoute } from '../ui/useSafeUrl'
+import { safeInternalRoute } from '../../utils/safe-url'
 import { useAuthDialog } from './useAuthDialog'
 
 export type AuthPageMode = 'login' | 'register' | 'forgot-password'

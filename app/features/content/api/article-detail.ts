@@ -1,44 +1,15 @@
-import { ApiError, unwrap, type ApiResult } from '../../../services/http'
+import { ApiError, type Fetcher } from '../../../services/http'
 import { ApiBusinessCode } from '../../../services/api-business-code'
 // 展示模型住在 model 层（内层）；这里再导出，既有调用点无需改动。
 export type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../model/article-view'
 
-export interface ArticleDetailFetchOptions {
-  baseURL?: string
-  headers?: Record<string, string>
-  credentials?: 'omit' | 'same-origin' | 'include'
-  signal?: AbortSignal
-}
-
-export type ArticleDetailFetcher = <T>(url: string, options?: ArticleDetailFetchOptions) => Promise<ApiResult<T>>
+export type ArticleDetailFetcher = Fetcher
 
 export interface FetchArticleDetailOptions {
   apiBase?: string
   authToken?: string
   fetcher?: ArticleDetailFetcher
   signal?: AbortSignal
-}
-
-export function getArticleDetailFetcher(): ArticleDetailFetcher {
-  const fetcher = (globalThis as { $fetch?: ArticleDetailFetcher }).$fetch
-  if (!fetcher) throw new Error('Nuxt $fetch is not available')
-  return fetcher
-}
-
-export function articleRequestOptions(
-  apiBase?: string,
-  authToken?: string,
-  signal?: AbortSignal
-): ArticleDetailFetchOptions {
-  const options: ArticleDetailFetchOptions = { credentials: 'include' }
-  if (apiBase) options.baseURL = apiBase
-  if (authToken) options.headers = { Authorization: authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken}` }
-  if (signal) options.signal = signal
-  return options
-}
-
-export async function unwrapArticleResult<T>(promise: Promise<ApiResult<T>> | (() => Promise<ApiResult<T>>), fallbackMessage: string): Promise<T> {
-  return unwrap(promise, fallbackMessage)
 }
 
 export function isArticleNotFoundError(error: unknown): boolean {

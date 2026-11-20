@@ -12,7 +12,7 @@ import type { Fetcher } from '../../app/services/http'
 /** 线上形状：id 与 BigDecimal 金额刻意写成 number。 */
 function wireSku() {
   return {
-    id: 10,
+    regularPriceAmount: 39.9, regularPricePoints: null, id: 10,
     skuCode: 'AC-001',
     displayName: '标准款',
     imageUrl: 'https://cdn.example.com/sku.png',

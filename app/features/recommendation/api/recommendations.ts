@@ -6,11 +6,12 @@ import {
   isRecommendationReasonChannel,
   type RecommendationReason,
   type RecommendationReasonChannel,
+  type RecommendationTracking,
   type RecommendedFeedItem
 } from '../model/recommendation'
 
 /**
- * 首页与分区推荐。分区和分类限制由服务端应用于候选查询，游客与关闭个性化的用户使用范围内热度排序。
+ * 首页与分区推荐。分区和分类限制由服务端应用于候选查询，非个性化推荐使用完整可见目录的加权轮换。
  *
  * 返回的 seed 是这一串推荐的种子：记进列表快照，重新取第一页（失焦回来的重新验证）时带回去，
  * 拿到的还是同一串，不会在用户眼前突然换了一批。personalized 说明这一串是不是按他本人的兴趣排的，
@@ -20,6 +21,7 @@ interface ApiRecommendationPage extends ApiFeedPage {
   seed: number | null
   personalized: boolean
   reasons?: ApiRecommendationReason[]
+  batchId?: string | null
 }
 
 interface ApiRecommendationReason {
@@ -65,14 +67,29 @@ export async function fetchRecommendations(
         throw new Error('Recommendation response does not match the requested content type')
       }
       const reason = reasons.get(String(item.id))
-      return reason ? { ...item, recommendationReason: reason } : item
+      return {
+        ...item,
+        ...(reason ? { recommendationReason: reason } : {}),
+        ...(page?.batchId ? { recommendationTracking: { batchId: page.batchId, type: request.type, category: request.category } } : {})
+      }
     }),
     nextCursor: page?.nextCursor ?? null,
     hasMore: Boolean(page?.hasMore),
     size: page?.size ?? request.size ?? 20,
-    seed: typeof page?.seed === 'number' && Number.isSafeInteger(page.seed) ? page.seed : null,
-    personalized: page?.personalized === true
+    ...(typeof page?.seed === 'number' && Number.isSafeInteger(page.seed) ? { seed: page.seed } : request.cursor ? {} : { seed: null }),
+    personalized: page?.personalized === true,
+    ...(page?.batchId !== undefined ? { batchId: page.batchId } : {})
   }
+}
+
+/** 实际可见曝光及点击共用服务端批次校验；业务失败不影响浏览。 */
+export async function reportRecommendationExposure(tracking: RecommendationTracking, articleIds: string[], clicked = false,
+                                                    options: RecommendationRequestOptions = {}): Promise<void> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  await unwrap(() => fetcher<null>('/api/recommendations/exposures', buildOptions({
+    apiBase: options.apiBase, method: 'POST', signal: options.signal,
+    body: { ...tracking, articleIds, clicked }
+  })), 'api.recommendation.reportRecommendationClick', { silent: true })
 }
 
 /** 认不出的理由（服务端多了一路、前端还没跟上）不显示：卡片照常，只是少一行说明。 */

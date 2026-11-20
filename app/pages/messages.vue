@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import EmptyState from '../components/ui/EmptyState.vue'
 import LoadErrorState from '../components/ui/LoadErrorState.vue'
+import ShopConversationContext from '../components/commerce/ShopConversationContext.vue'
 import { watch } from 'vue'
 import { navigateTo } from '#imports'
 import PageHeader from '../components/content/common/PageHeader.vue'
@@ -8,7 +10,7 @@ import SmileyText from '../components/common/SmileyText.vue'
 import { useMessagesPage } from '../composables/messaging/useMessagesPage'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useNotifications } from '../composables/messaging/useNotifications'
-import { safeImageUrl } from '../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../utils/safe-url'
 import { notificationDestination } from '../composables/messaging/notification-destination'
 import { commerceNotificationDetails } from '../composables/messaging/notification-details'
 import { collapseSmilies } from '../utils/smilies'
@@ -21,6 +23,11 @@ const {
   goToAuthPage,
   activeTab,
   draft,
+  shopContact,
+  contactPending,
+  contactError,
+  retryContact,
+  insertShopProduct,
   messageScroll,
   showChatOnMobile,
   sendBurst,
@@ -66,8 +73,9 @@ async function openNotification(item: NotificationItem) {
 </script>
 
 <template>
-  <div data-testid="messages-page">
+  <div data-testid="messages-page" class="flex h-full min-h-0 flex-col">
     <PageHeader
+      class="shrink-0"
       icon="i-lucide-bell"
       :title="t('messages.title')"
       :description="t('messages.description')"
@@ -93,7 +101,7 @@ async function openNotification(item: NotificationItem) {
     <div
       v-else
       data-testid="messages-shell"
-      class="mt-3 grid h-[calc(100dvh-11.5rem)] grid-cols-1 gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 sm:h-[calc(100dvh-15rem)] md:grid-cols-[18rem_minmax(0,1fr)]"
+      class="mt-3 grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[18rem_minmax(0,1fr)]"
     >
       <aside
         data-testid="messages-sidebar"
@@ -132,8 +140,8 @@ async function openNotification(item: NotificationItem) {
               {{ t('messages.loading') }}
             </li>
             <li v-else-if="center.error.value"><LoadErrorState compact :message="t('messages.loadFailed')" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" /></li>
-            <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty" class="px-4 py-10 text-center text-xs text-slate-400">
-              {{ t('messages.empty') }}
+            <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty">
+              <EmptyState compact icon="i-lucide-message-circle" :message="t('messages.empty')" />
             </li>
             <li
               v-for="conv in center.conversations.value"
@@ -206,9 +214,7 @@ async function openNotification(item: NotificationItem) {
             <p v-else-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </p>
-            <p v-else-if="notifications.items.value.length === 0" data-testid="notifications-empty" class="px-4 py-10 text-center text-xs text-slate-400">
-              {{ t('messages.notifications.empty') }}
-            </p>
+            <EmptyState v-else-if="notifications.items.value.length === 0" data-testid="notifications-empty" compact icon="i-lucide-bell" :message="t('messages.notifications.empty')" />
             <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
               <li
                 v-for="item in notifications.items.value"
@@ -290,6 +296,8 @@ async function openNotification(item: NotificationItem) {
           !showChatOnMobile && 'hidden md:flex'
         ]"
       >
+        <LoadErrorState v-if="contactError" compact :message="t('pages.market.shop.contactFailed')" :pending="contactPending" retry-test-id="shop-contact-retry" @retry="retryContact" />
+        <p v-else-if="contactPending" role="status" class="p-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('messages.loading') }}</p>
         <header
           v-if="activeConversation"
           data-testid="messages-chat-header"
@@ -321,12 +329,12 @@ async function openNotification(item: NotificationItem) {
             <p class="text-[11px] text-slate-400">
               <span v-if="center.connected.value" class="text-emerald-500">●</span>
               <span v-else class="text-slate-300">●</span>
-              <span class="ml-1">{{ center.connected.value ? t('messages.online') : t('messages.offline') }}</span>
+              <span class="ml-1">{{ center.connected.value ? t('messages.connectionReady') : t('messages.connectionLost') }}</span>
             </p>
           </div>
         </header>
         <div
-          v-else
+          v-else-if="!contactPending && !contactError"
           data-testid="messages-chat-placeholder"
           class="grid flex-1 place-items-center text-sm text-slate-400"
         >
@@ -335,6 +343,8 @@ async function openNotification(item: NotificationItem) {
             <p class="mt-3 text-xs">{{ t('messages.placeholder') }}</p>
           </div>
         </div>
+
+        <ShopConversationContext v-if="shopContact && activeConversation" :contact="shopContact" @insert-product="insertShopProduct" />
 
         <div
           v-if="activeConversation"
@@ -346,9 +356,7 @@ async function openNotification(item: NotificationItem) {
             {{ t('messages.loading') }}
           </p>
           <LoadErrorState v-else-if="center.activeError.value" compact :message="t('messages.loadFailed')" :retryable="Boolean(activeMessages.length === 0 && center.activeOtherUserId.value)" retry-test-id="messages-history-retry" @retry="center.activeOtherUserId.value && selectConversation(center.activeOtherUserId.value)" />
-          <p v-else-if="activeMessages.length === 0" class="text-center text-xs text-slate-400">
-            {{ t('messages.chatEmpty') }}
-          </p>
+          <EmptyState v-else-if="activeMessages.length === 0" compact icon="i-lucide-message-circle" :message="t('messages.chatEmpty')" />
           <div v-if="center.activeHasMore.value" class="mb-3 text-center">
             <md-text-button data-testid="messages-load-earlier" :disabled="center.activeLoadingMore.value" @click="loadEarlierMessages">
               {{ t(center.activeLoadingMore.value ? 'messages.loading' : 'messages.loadEarlier') }}
@@ -419,7 +427,7 @@ async function openNotification(item: NotificationItem) {
             type="text"
             maxlength="2000"
             :placeholder="t('messages.inputPlaceholder')"
-            class="h-10 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
+            class="h-10 min-w-0 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
             :disabled="!center.connected.value"
           >
           <!-- 聊天底栏的表情按钮贴在发送键左边，面板要向左展开才不会越过输入框右缘 -->
@@ -428,7 +436,7 @@ async function openNotification(item: NotificationItem) {
             data-testid="messages-chat-send"
             type="submit"
             :class="[
-              'group inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-transform duration-150 hover:bg-blue-500 active:scale-95 disabled:opacity-60 disabled:active:scale-100',
+              'group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-transform duration-150 hover:bg-blue-500 active:scale-95 disabled:opacity-60 disabled:active:scale-100',
               sendBurst && 'send-burst'
             ]"
             :disabled="!center.connected.value || !draft.trim()"

@@ -6,7 +6,7 @@ import { withSessionMutationLock } from '../../../services/auth/session-mutation
 import { publishSessionChange } from '../../../services/auth/session-events'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
-import { safeInternalRoute } from '../../../composables/ui/useSafeUrl'
+import { safeInternalRoute } from '../../../utils/safe-url'
 
 const route = useRoute()
 const config = useRuntimeConfig()

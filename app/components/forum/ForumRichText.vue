@@ -2,11 +2,11 @@
 /**
  * 论坛正文渲染：把后端输出的隐藏块占位 <div data-hide-locked="type"></div>
  * 拆成独立段落用模板渲染（锁定卡不经过 v-html），其余 HTML 片段仍走
- * ArticleRichText 的统一白名单渲染边界。
+ * RichTextContent 的统一白名单渲染边界。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import ArticleRichText from '../content/detail/ArticleRichText.vue'
+import RichTextContent from '../common/RichTextContent.vue'
 
 const props = defineProps<{
   html: string | null | undefined
@@ -50,7 +50,7 @@ const LOCK_LABEL_KEYS: Record<string, string> = {
 <template>
   <div data-testid="forum-rich-text">
     <template v-for="(segment, index) in segments" :key="index">
-      <ArticleRichText v-if="segment.type === 'html'" :html="segment.html" :variant="variant" />
+      <RichTextContent v-if="segment.type === 'html'" :html="segment.html" :variant="variant" />
       <div
         v-else
         data-testid="forum-hidden-block"

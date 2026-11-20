@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { createTransitionInteraction } from '../utils/ui-motion'
 
 export interface UMdSelectOption {
   value: string
@@ -37,6 +38,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const open = ref(false)
 const activeIndex = ref(-1)
+const interaction = createTransitionInteraction()
 const placement = ref<'top' | 'bottom'>('bottom')
 const maxListHeight = ref(280)
 
@@ -68,6 +70,7 @@ function clampIndex(index: number): number {
 function setActive(index: number) {
   activeIndex.value = clampIndex(index)
   nextTick(() => {
+    if (!open.value || props.disabled) return
     document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: 'nearest' })
   })
 }
@@ -89,6 +92,7 @@ async function openList(initialIndex = selectedIndex.value) {
   open.value = true
   activeIndex.value = initialIndex >= 0 ? initialIndex : 0
   await nextTick()
+  if (!open.value || props.disabled) return
   updatePlacement()
   document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: 'nearest' })
 }
@@ -101,6 +105,7 @@ function closeList({ restoreFocus = false } = {}) {
 }
 
 function choose(index: number) {
+  if (!open.value || props.disabled) return
   const option = props.options[index]
   if (!option) return
   if (option.value !== props.modelValue) emit('update:modelValue', option.value)
@@ -114,6 +119,7 @@ function toggleList() {
 
 function handleKeydown(event: KeyboardEvent) {
   if (props.disabled) return
+  if (!open.value && event.currentTarget !== triggerRef.value) return
 
   if (!open.value) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
@@ -171,10 +177,17 @@ function handleViewportChange() {
   if (open.value) updatePlacement()
 }
 
-onMounted(() => {
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-  window.addEventListener('resize', handleViewportChange)
-  window.addEventListener('scroll', handleViewportChange, true)
+watch(open, isOpen => {
+  if (typeof window === 'undefined') return
+  if (isOpen) {
+    document.addEventListener('pointerdown', handleDocumentPointerDown)
+    window.addEventListener('resize', handleViewportChange)
+    window.addEventListener('scroll', handleViewportChange, true)
+  } else {
+    document.removeEventListener('pointerdown', handleDocumentPointerDown)
+    window.removeEventListener('resize', handleViewportChange)
+    window.removeEventListener('scroll', handleViewportChange, true)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -225,11 +238,12 @@ watch(() => props.options, () => {
       <UIcon name="i-lucide-chevron-down" class="md-select__icon" aria-hidden="true" />
     </button>
 
-    <Transition name="ui-popover">
+    <Transition name="ui-popover" @before-enter="interaction.restore" @before-leave="interaction.suspend" @after-leave="interaction.restore" @leave-cancelled="interaction.restore">
       <ul
         v-if="open"
         :id="listboxId"
         role="listbox"
+        :inert="disabled"
         tabindex="-1"
         class="md-select__listbox"
         :data-placement="placement"

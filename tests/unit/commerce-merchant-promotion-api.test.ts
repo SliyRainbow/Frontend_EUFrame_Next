@@ -5,12 +5,12 @@
  * 店铺优惠里没有进行中的满减为 null；商品的限时折扣跟着店面商品映射下来。
  */
 import {
-  cancelFlashSale,
+  cancelProductDiscount,
   cancelSpendDiscount,
-  fetchFlashSale,
+  fetchProductDiscount,
   fetchShippingPolicy,
   fetchSpendDiscount,
-  saveFlashSale,
+  saveProductDiscount,
   saveShippingPolicy,
   saveSpendDiscount
 } from '../../app/features/commerce/api/merchant-promotion'
@@ -54,21 +54,21 @@ describe('merchant promotion api', () => {
   })
 
   it('reads, sets and ends a product flash sale under that product', async () => {
-    const read = recordingFetcher({ productId: 31, rate: 0.85, startsAt: '2026-10-20T08:00:00Z', endsAt: '2026-10-27T08:00:00Z' })
-    expect(await fetchFlashSale('31', { fetcher: read.fetcher })).toEqual({
-      productId: '31', rate: '0.85', startsAt: '2026-10-20T08:00:00Z', endsAt: '2026-10-27T08:00:00Z'
+    const read = recordingFetcher({ productId: 31, name: null, rate: 0.85, startsAt: '2026-10-20T08:00:00Z', endsAt: '2026-10-27T08:00:00Z' })
+    expect(await fetchProductDiscount('31', { fetcher: read.fetcher })).toEqual({
+      productId: '31', name: null, rate: '0.85', startsAt: '2026-10-20T08:00:00Z', endsAt: '2026-10-27T08:00:00Z'
     })
-    expect(read.calls[0]?.url).toBe('/api/commerce/merchant/products/31/flash-sale')
-    expect(await fetchFlashSale('31', { fetcher: recordingFetcher(null).fetcher })).toBeNull()
+    expect(read.calls[0]?.url).toBe('/api/commerce/merchant/products/31/discount')
+    expect(await fetchProductDiscount('31', { fetcher: recordingFetcher(null).fetcher })).toBeNull()
 
-    const input = { rate: '0.80', startsAt: '2026-10-20T08:00:00Z', endsAt: '2026-10-27T08:00:00Z' }
+    const input = { name: '消费立减', rate: '0.50', startsAt: '2026-10-20T08:00:00Z', endsAt: null }
     const write = recordingFetcher({ productId: 31, ...input })
-    await saveFlashSale('31', input, { fetcher: write.fetcher })
-    expect(write.calls[0]).toMatchObject({ url: '/api/commerce/merchant/products/31/flash-sale', options: { method: 'PUT', body: input } })
+    await saveProductDiscount('31', input, { fetcher: write.fetcher })
+    expect(write.calls[0]).toMatchObject({ url: '/api/commerce/merchant/products/31/discount', options: { method: 'PUT', body: input } })
 
     const end = recordingFetcher(null)
-    await cancelFlashSale('31', { fetcher: end.fetcher })
-    expect(end.calls[0]).toMatchObject({ url: '/api/commerce/merchant/products/31/flash-sale', options: { method: 'DELETE' } })
+    await cancelProductDiscount('31', { fetcher: end.fetcher })
+    expect(end.calls[0]).toMatchObject({ url: '/api/commerce/merchant/products/31/discount', options: { method: 'DELETE' } })
   })
 })
 
@@ -86,15 +86,17 @@ describe('storefront promotions', () => {
     expect(calls[0]?.url).toBe('/api/commerce/storefront/shops/41/offers')
   })
 
-  it('carries the running flash sale of a product, and none from an older server', () => {
+  it('maps timed, ongoing and absent product discounts', () => {
     const wire = {
       id: 100, categoryId: null, title: '抱枕', subtitle: null, description: null, coverUrl: null, listedAt: null,
       merchantId: 41, merchantName: null, merchantAvatarUrl: null, minPriceAmount: 31.92, minPricePoints: null,
-      originalAmount: 39.9, skuCount: 1, soldOut: false, skus: []
+      originalPoints: null, originalAmount: 39.9, skuCount: 1, soldOut: false, skus: [], productDiscount: null
     }
 
-    expect(mapStorefrontProduct({ ...wire, flashSale: { rate: 0.8, endsAt: '2026-10-27T08:00:00Z' } }).flashSale)
-      .toEqual({ rate: '0.8', endsAt: '2026-10-27T08:00:00Z' })
-    expect(mapStorefrontProduct(wire).flashSale).toBeNull()
+    expect(mapStorefrontProduct({ ...wire, productDiscount: { name: null, rate: 0.8, endsAt: '2026-10-27T08:00:00Z' } }).productDiscount)
+      .toEqual({ name: null, rate: '0.8', endsAt: '2026-10-27T08:00:00Z' })
+    expect(mapStorefrontProduct({ ...wire, productDiscount: { name: '消费立减', rate: 0.5, endsAt: null } }).productDiscount)
+      .toEqual({ name: '消费立减', rate: '0.5', endsAt: null })
+    expect(mapStorefrontProduct(wire).productDiscount).toBeNull()
   })
 })

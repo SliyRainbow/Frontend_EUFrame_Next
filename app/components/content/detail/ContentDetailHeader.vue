@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * 五类详情页共用的页头：标题，下面一行类型角标、发布日期、浏览与点赞。
- * 各类自己的补充信息（文学的字数、阅读时长、章节）放进 meta 插槽，接在点赞后面；有简介时排在最下面。
- * 加载中显示同样位置的骨架。测试标识按页面前缀生成（video-detail-title 等），各页沿用原有标识。
+ * 五类详情页共用的标题栏，元信息仅包含类型、发布日期、浏览与点赞。
+ * 业务资料由各分区的展示区域承载，加载占位保持相同布局。
  */
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ContentArticleType } from '../../../features/content/model/content-article'
-import type { ContentFact } from '../../../features/content/model/content-facts'
-import ContentFeatureFacts from './ContentFeatureFacts.vue'
 
 const props = withDefaults(defineProps<{
   testIdPrefix: string
@@ -17,17 +14,13 @@ const props = withDefaults(defineProps<{
   publishedAt?: string
   views?: string
   likes?: string
-  summary?: string
   loading?: boolean
-  facts?: ContentFact[]
 }>(), {
   title: '',
   publishedAt: '',
   views: '',
   likes: '',
-  summary: '',
-  loading: false,
-  facts: () => []
+  loading: false
 })
 
 const { t } = useI18n()
@@ -115,11 +108,6 @@ onBeforeUnmount(() => {
       <time v-if="publishedAt">{{ publishedAt }}</time>
       <span v-if="views" class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ views }}</span>
       <span v-if="likes" class="inline-flex items-center gap-1"><UIcon name="i-lucide-thumbs-up" class="size-4" />{{ likes }}</span>
-      <slot name="meta" />
-      <ContentFeatureFacts :facts="facts" />
     </div>
-    <p v-if="summary" :data-testid="`${testIdPrefix}-summary`" class="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-      {{ summary }}
-    </p>
   </header>
 </template>

@@ -18,7 +18,7 @@ export default {
     },
     privacy: {
       personalized: 'Personalized recommendations',
-      personalizedHint: 'Recommends works based on what you view, like, comment on, favorite and follow. When off, home and section recommendations use popularity within the selected scope, without using your personal data.',
+      personalizedHint: 'Recommends works based on what you view, like, comment on, favorite and follow. When off, home and section feeds rotate public works without using your personal data.',
       history: 'Record viewing history',
       historyHint: 'When off, new views are not recorded. Existing records are kept; you can remove them one by one or clear them all.'
     },
@@ -74,7 +74,8 @@ export default {
       title: 'Because you viewed “{subject}”',
       titleGeneric: 'Related to something you viewed',
       trending: 'Trending now',
-      fresh: 'Newly published'
+      fresh: 'Newly published',
+      discovery: 'Discover more works'
     },
     notInterested: {
       menu: 'Not interested',

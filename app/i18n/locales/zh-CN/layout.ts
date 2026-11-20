@@ -72,6 +72,8 @@ export default {
     inputPlaceholder: '输入私信内容...',
     send: '发送',
     online: '在线',
+    connectionReady: '消息连接正常',
+    connectionLost: '消息连接已断开',
     offline: '离线',
     read: '已读',
     delivered: '已送达',

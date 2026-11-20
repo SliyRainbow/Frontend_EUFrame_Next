@@ -92,4 +92,23 @@ describe('UMdSelect', () => {
     await trigger.trigger('click')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
   })
+
+  it('registers viewport and outside handlers only while the select is open', async () => {
+    const addDocument = vi.spyOn(document, 'addEventListener')
+    const removeDocument = vi.spyOn(document, 'removeEventListener')
+    const addWindow = vi.spyOn(window, 'addEventListener')
+    const removeWindow = vi.spyOn(window, 'removeEventListener')
+    const wrapper = mountSelect()
+    expect(addDocument.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+    expect(addWindow.mock.calls.filter(([type]) => ['resize', 'scroll'].includes(type))).toHaveLength(0)
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    expect(addDocument.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
+    expect(addWindow.mock.calls.filter(([type]) => ['resize', 'scroll'].includes(type))).toHaveLength(2)
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Escape' })
+    expect(removeDocument.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
+    expect(removeWindow.mock.calls.filter(([type]) => ['resize', 'scroll'].includes(type))).toHaveLength(2)
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
 })

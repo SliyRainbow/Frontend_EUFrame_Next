@@ -47,7 +47,7 @@ const showSkeleton = computed(() =>
   <section
     id="evaluations"
     data-testid="product-evaluations"
-    class="scroll-mt-24 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-5"
+    class="scroll-mt-20 p-5"
   >
     <header class="flex flex-wrap items-end justify-between gap-4">
       <h2 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
@@ -79,7 +79,7 @@ const showSkeleton = computed(() =>
       </div>
     </header>
 
-    <div data-testid="product-evaluations-filters" class="mt-4 flex flex-wrap gap-2">
+    <div v-if="evaluations.summary.value && evaluations.summary.value.total > 0" data-testid="product-evaluations-filters" class="mt-4 flex flex-wrap gap-2">
       <md-filter-chip
         v-for="filter in FILTERS"
         :key="filter"
@@ -104,7 +104,7 @@ const showSkeleton = computed(() =>
     <p
       v-else-if="evaluations.items.value.length === 0"
       data-testid="product-evaluations-empty"
-      class="mt-6 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+      class="my-6 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
     >
       {{ evaluations.filter.value === 'all' ? t('pages.market.evaluations.empty') : t('pages.market.evaluations.emptyFiltered') }}
     </p>

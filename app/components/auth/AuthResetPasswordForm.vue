@@ -13,7 +13,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
 import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/auth-service'
-import { validateEmail, validatePassword, validateVerificationCode } from '../../utils/formValidation'
+import { validateEmail, validatePassword, validateVerificationCode } from '../../features/user/model/account-validation'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 const { t } = useI18n()

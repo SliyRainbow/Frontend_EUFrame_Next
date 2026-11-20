@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useFloatingPanel } from '../composables/ui/useFloatingPanel'
+import { createTransitionInteraction } from '../utils/ui-motion'
 
 export interface UMdMenuItem {
   key: string
@@ -35,6 +36,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 const activeIndex = ref(-1)
+const interaction = createTransitionInteraction()
 // 菜单 Teleport 到 body、贴着触发按钮 fixed 定位：卡片、工具栏这类 overflow 容器里就地展开会被裁掉
 const floating = useFloatingPanel(() => triggerRef.value, menuRef, () => open.value, { gap: 8, maxHeight: 320 })
 
@@ -47,9 +49,11 @@ function itemElement(index: number): HTMLElement | null {
 }
 
 function focusItem(index: number) {
-  if (!enabledIndexes.value.includes(index)) return
+  if (!open.value || props.disabled || !enabledIndexes.value.includes(index)) return
+  if (activeIndex.value === index && document.activeElement === itemElement(index)) return
   activeIndex.value = index
   nextTick(() => {
+    if (!open.value || props.disabled || activeIndex.value !== index) return
     const element = itemElement(index)
     element?.focus({ preventScroll: true })
     element?.scrollIntoView({ block: 'nearest' })
@@ -82,6 +86,7 @@ function closeMenu({ restoreFocus = false } = {}) {
 }
 
 function choose(index: number) {
+  if (!open.value || props.disabled) return
   const item = props.items[index]
   if (!item || item.disabled) return
   emit('select', item)
@@ -104,6 +109,7 @@ function handleTriggerKeydown(event: KeyboardEvent) {
 }
 
 function handleMenuKeydown(event: KeyboardEvent) {
+  if (!open.value || props.disabled) return
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault()
@@ -189,12 +195,13 @@ watch(() => props.items, () => {
     </button>
 
     <Teleport to="body">
-      <Transition name="ui-popover">
+      <Transition name="ui-popover" @before-enter="interaction.restore" @before-leave="interaction.suspend" @after-leave="interaction.restore" @leave-cancelled="interaction.restore">
         <div
           v-if="open"
           :id="menuId"
           ref="menuRef"
           role="menu"
+          :inert="!open || disabled"
           class="md-menu__surface"
           :data-placement="floating.placement.value"
           :style="floating.style.value"
@@ -213,7 +220,7 @@ watch(() => props.items, () => {
             :tabindex="index === activeIndex ? 0 : -1"
             :disabled="item.disabled"
             @focus="activeIndex = index"
-            @pointermove="!item.disabled && (activeIndex = index)"
+            @pointermove="focusItem(index)"
             @click="choose(index)"
           >
             <UIcon v-if="item.icon" :name="item.icon" class="md-menu__item-icon" aria-hidden="true" />

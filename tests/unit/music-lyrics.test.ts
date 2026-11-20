@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/utils/music-lyrics'
+import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/features/content/model/music-lyrics'
 import { fetchMusicLyrics } from '../../app/features/content/api/media-files'
 
 describe('music lyrics utilities', () => {

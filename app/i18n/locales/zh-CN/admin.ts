@@ -1230,6 +1230,12 @@ export default {
       actions: { review: '审核', open: '打开' },
       untitled: '未命名稿件',
       noSummary: '作者未填写简介',
+      editorRecommendation: {
+        title: '编辑推荐语', label: '推荐语',
+        hint: '显示在分区顶部的推荐封面上。清空后隐藏，不影响作者填写的作品简介。',
+        saved: '编辑推荐语已保存', loadFailed: '推荐语加载失败', saveFailed: '推荐语保存失败',
+        reload: '重新加载最新版本'
+      },
       queueEmpty: '待审队列已清空，没有等待审核的稿件。',
       loadingDetail: '正在加载审核台…',
       feedback: {
@@ -1407,12 +1413,13 @@ export default {
       }
     },
     recommendationMetrics: {
+      scopeLabel: '展示范围', scopes: { ALL: '全部实际曝光', HOME: '首页', VIDEO: '视频', MUSIC: '音乐', GALLERY: '图集', LITERATURE: '文学', GAME: '游戏', LEGACY: '旧版统计' },
       title: '推荐效果',
       description: '汇总首页和分区个性化推荐中各推荐理由的曝光、点击与点击率，用于评估推荐效果与调整排序权重。',
       rangeLabel: '统计时段',
       range: '近 {days} 天',
       period: '{from} ~ {to}',
-      note: '曝光、点击都按人去重：同一人 3 天内同一部只算一次。只统计登录且开着个性化推荐的用户，游客看到的热度排序不计入。',
+      note: '卡片至少一半可见并停留 1 秒，或被用户打开，才计入曝光。按账号、业务日期、分区和作品去重，点击归因于当天该分区首次曝光的推荐理由。仅统计开启个性化的登录用户，旧版统计单独保留。',
       impressions: '曝光',
       clicks: '点击',
       clickRate: '点击率',
@@ -1432,7 +1439,8 @@ export default {
         SIMILAR: '看过的人也在看',
         TITLE: '同一系列（标题相近）',
         TRENDING: '近期热门',
-        FRESH: '新发布'
+        FRESH: '新发布',
+        DISCOVERY: '目录探索'
       }
     },
     contentTags: {

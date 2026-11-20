@@ -11,6 +11,7 @@ import { resetNuxtImportMocks } from '#imports'
 import MerchantProductsPage from '../../app/pages/merchant/products.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import type { Product } from '../../app/features/commerce/model/product'
+import ContentRichTextEditor from '../../app/components/content/editor/ContentRichTextEditor.vue'
 
 const shop = vi.hoisted(() => ({
   editListing: vi.fn(),
@@ -121,6 +122,32 @@ describe('merchant products · gallery and specs', () => {
       imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'],
       attributes: [{ name: '材质', value: '亚克力' }]
     }))
+  })
+
+  it('preserves escaped characters and line breaks in canonical descriptions', async () => {
+    const wrapper = await openEditor(product({ description: '<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>' }))
+    const editor = wrapper.findComponent(ContentRichTextEditor)
+    expect(editor.props('modelValue')).toBe('<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>')
+    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
+      description: '<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>'
+    }))
+  })
+
+  it('keeps rich descriptions and blocks saving until pending image tasks are resolved', async () => {
+    const html = '<h2>材质</h2><p>说明</p><img src="/api/content/media-assets/42/content">'
+    const wrapper = await openEditor(product({ description: html }))
+    const editor = wrapper.findComponent(ContentRichTextEditor)
+    expect(editor.props('modelValue')).toBe(html)
+    editor.vm.$emit('images-pending', true)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="merchant-products-product-save"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    expect(shop.editListing).not.toHaveBeenCalled()
+    editor.vm.$emit('images-pending', false)
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({ description: html }))
   })
 
   it('submits images and specs the merchant just added', async () => {

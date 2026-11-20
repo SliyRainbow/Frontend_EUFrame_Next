@@ -102,6 +102,16 @@ describe('AdminRecommendationMetrics', () => {
     expect(wrapper.get('[data-testid="toolbar"]').attributes('data-active')).toBe('30')
   })
 
+  it('requests metrics for the selected section', async () => {
+    const wrapper = mount(AdminRecommendationMetrics, { global })
+    await flushPromises()
+    const select = wrapper.get('[data-testid="admin-recommendation-scope"]')
+    Object.assign(select.element, { value: 'GAME' })
+    await select.trigger('change')
+    await flushPromises()
+    expect(fetchMetrics).toHaveBeenLastCalledWith(14, expect.objectContaining({ scope: 'GAME' }))
+  })
+
   it('says so itself when the report cannot be loaded', async () => {
     const failure = new ApiError(500, 'down', null, 'api.admin.fetchRecommendationMetrics')
     fetchMetrics.mockRejectedValueOnce(failure)

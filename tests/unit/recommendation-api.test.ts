@@ -7,7 +7,7 @@
  * 历史里作品已看不到（content 为 null）的条目不进模型；写操作带上 CSRF 头；
  * 隐私开关读不全时按服务端默认值（都开）理解，而不是悄悄当成关掉。
  */
-import { fetchRecommendations, reportRecommendationClick } from '../../app/features/recommendation/api/recommendations'
+import { fetchRecommendations, reportRecommendationClick, reportRecommendationExposure } from '../../app/features/recommendation/api/recommendations'
 import {
   clearViewHistory,
   fetchViewHistory,
@@ -97,6 +97,20 @@ describe('recommendations api', () => {
         headers: { 'X-EUFrame-CSRF': '1' }
       }
     })
+  })
+
+  it('carries the recommendation batch and scope into visible impression reports', async () => {
+    const tracking = { batchId: '11111111-1111-4111-8111-111111111111', type: 'video', category: 'animations' }
+    const api = recordingFetcher({ items: [apiItem], batchId: tracking.batchId, personalized: true, seed: 5,
+      reasons: [{ articleId: 42, channel: 'DISCOVERY', subject: null }] })
+    const page = await fetchRecommendations({ type: 'video', category: 'animations' }, { fetcher: api.fetcher })
+    expect(page.batchId).toBe(tracking.batchId)
+    expect(page.items[0]?.recommendationTracking).toEqual(tracking)
+    const post = recordingFetcher(null)
+    await reportRecommendationExposure(tracking, ['42'], false, { fetcher: post.fetcher })
+    expect(post.calls[0]).toMatchObject({ url: '/api/recommendations/exposures', options: {
+      method: 'POST', body: { ...tracking, articleIds: ['42'], clicked: false }, headers: { 'X-EUFrame-CSRF': '1' }
+    } })
   })
 
   it('declares the click report silent: a failed report never shows a notice', async () => {

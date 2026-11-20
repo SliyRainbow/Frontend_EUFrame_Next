@@ -1230,6 +1230,12 @@ export default {
       actions: { review: 'Review', open: 'Open' },
       untitled: 'Untitled submission',
       noSummary: 'No summary provided',
+      editorRecommendation: {
+        title: 'Editorial recommendation', label: 'Recommendation',
+        hint: 'Shown on the featured cover at the top of its section. Clear it to hide the text; the author’s summary stays unchanged.',
+        saved: 'Editorial recommendation saved', loadFailed: 'Could not load the recommendation', saveFailed: 'Could not save the recommendation',
+        reload: 'Reload the latest version'
+      },
       queueEmpty: 'The review queue is clear. Nothing is waiting for review.',
       loadingDetail: 'Loading the review desk…',
       feedback: {
@@ -1410,12 +1416,13 @@ export default {
       }
     },
     recommendationMetrics: {
+      scopeLabel: 'Placement', scopes: { ALL: 'All visible impressions', HOME: 'Home', VIDEO: 'Video', MUSIC: 'Music', GALLERY: 'Gallery', LITERATURE: 'Literature', GAME: 'Games', LEGACY: 'Legacy metrics' },
       title: 'Recommendation metrics',
       description: 'Combined impressions, clicks and click-through rates by recommendation reason across personalized home and section feeds, for evaluating recommendations and tuning ranking weights.',
       rangeLabel: 'Period',
       range: 'Last {days} days',
       period: '{from} – {to}',
-      note: 'Impressions and clicks are counted once per person: the same work shown to or opened by the same person within 3 days counts once. Only signed-in members with personalized recommendations on are counted; the trending feed shown to visitors is not.',
+      note: 'An impression requires at least half the card to be visible for one second, or a click. Counts are deduplicated by member, business day, section and work; clicks use the first impression reason. Only personalized members are counted. Legacy metrics are kept separately.',
       impressions: 'Impressions',
       clicks: 'Clicks',
       clickRate: 'CTR',
@@ -1435,7 +1442,8 @@ export default {
         SIMILAR: 'Viewed by the same people',
         TITLE: 'Same series (similar title)',
         TRENDING: 'Trending',
-        FRESH: 'Newly published'
+        FRESH: 'Newly published',
+        DISCOVERY: 'Catalogue discovery'
       }
     },
     contentTags: {

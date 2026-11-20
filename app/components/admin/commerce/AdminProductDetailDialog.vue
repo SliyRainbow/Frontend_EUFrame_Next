@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RichTextContent from '../../common/RichTextContent.vue'
 /**
  * 商品审核详情，展示图册、规格、参数及正文。
  *
@@ -7,7 +8,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import { formatOrderTime, priceOptionsLabel } from '../../../features/commerce/presentation/order'
 import type { AdminProduct, ProductSku } from '../../../features/commerce/model/product'
 
@@ -199,11 +200,12 @@ function stockLabel(sku: ProductSku): string {
 
       <section class="space-y-2 text-sm">
         <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.description') }}</h3>
-        <p
+        <RichTextContent
           v-if="product.description"
           data-testid="admin-product-detail-description"
-          class="max-h-64 overflow-y-auto whitespace-pre-line break-words rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] p-3 leading-relaxed text-[var(--md-sys-color-on-surface-variant)]"
-        >{{ product.description }}</p>
+          :html="product.description"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] p-3 text-[var(--md-sys-color-on-surface)]"
+        />
         <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.products.detail.noDescription') }}</p>
       </section>
     </div>

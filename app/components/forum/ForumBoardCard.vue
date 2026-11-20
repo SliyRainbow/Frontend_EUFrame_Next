@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 版块信息卡：图标、简介、统计与关注按钮。用于社区首页（选中版块时）与帖子详情右栏。 */
+/** 帖子所属版块的信息卡，展示简介、统计、关注操作及版主信息。 */
 import { useI18n } from '#imports'
 import ForumBoardModerators from './ForumBoardModerators.vue'
 import type { ForumBoard } from '../../features/forum/api/forum'
@@ -29,7 +29,7 @@ const { t } = useI18n()
     </div>
 
     <div class="mt-3 flex items-center justify-between gap-2">
-      <p class="flex gap-3 text-xs text-slate-400">
+      <p class="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400 [&>span]:whitespace-nowrap">
         <span>{{ t('forum.stats.topics', { count: board.topicCount }) }}</span>
         <span>{{ t('forum.stats.replies', { count: board.replyCount }) }}</span>
         <span>{{ t('forum.stats.follows', { count: board.followCount }) }}</span>

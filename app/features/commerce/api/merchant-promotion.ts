@@ -1,10 +1,10 @@
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { FlashSale, ShippingPolicy, SpendDiscount } from '../model/promotion'
+import type { ProductDiscount, ShippingPolicy, SpendDiscount } from '../model/promotion'
 
 /**
- * 店主设置自己店的运费与满减、给自己的商品设限时折扣。
+ * 店主设置自己店的运费与满减、给自己的商品设商品折扣。
  *
  * <p>与其余店主接口一样不接受 merchantId——哪家店由登录者的商户身份决定；别家的商品是 404。
  * 运费与促销都是卖价的一部分：被暂停、关闭的店能看不能改（后端拒绝），页面据工作台状态置为只读。</p>
@@ -30,11 +30,12 @@ interface SpendDiscountApiView {
   endsAt: string | null
 }
 
-interface FlashSaleApiView {
+interface ProductDiscountApiView {
   productId: ApiId
+  name: string | null
   rate: ApiAmount
   startsAt: string
-  endsAt: string
+  endsAt: string | null
 }
 
 export function mapShippingPolicy(view: ShippingPolicyApiView): ShippingPolicy {
@@ -57,17 +58,18 @@ export function mapSpendDiscount(view: SpendDiscountApiView): SpendDiscount {
   }
 }
 
-function mapFlashSale(view: FlashSaleApiView): FlashSale {
+function mapProductDiscount(view: ProductDiscountApiView): ProductDiscount {
   return {
-    productId: normalizeId(view.productId, 'flash sale product id'),
+    productId: normalizeId(view.productId, 'product discount product id'),
+    name: view.name,
     rate: normalizeAmount(view.rate) ?? '0',
     startsAt: view.startsAt,
     endsAt: view.endsAt
   }
 }
 
-function flashSalePath(productId: string): string {
-  return `${BASE_PATH}/products/${encodeURIComponent(productId)}/flash-sale`
+function productDiscountPath(productId: string): string {
+  return `${BASE_PATH}/products/${encodeURIComponent(productId)}/discount`
 }
 
 /** 本店的运费设置；没设过时后端给全 0（包邮）。 */
@@ -132,44 +134,44 @@ export async function cancelSpendDiscount(options: MerchantPromotionRequestOptio
   )
 }
 
-/** 这件商品的限时折扣（含还没开始、已经过期的）；没设为 null。 */
-export async function fetchFlashSale(
+/** 这件商品的商品折扣（含还没开始、已经过期的）；没设为 null。 */
+export async function fetchProductDiscount(
   productId: string,
   options: MerchantPromotionRequestOptions = {}
-): Promise<FlashSale | null> {
+): Promise<ProductDiscount | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const sale = await unwrap(
-    () => fetcher<FlashSaleApiView | null>(flashSalePath(productId),
+    () => fetcher<ProductDiscountApiView | null>(productDiscountPath(productId),
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
-    'api.commerce.fetchFlashSale'
+    'api.commerce.fetchProductDiscount'
   )
-  return sale ? mapFlashSale(sale) : null
+  return sale ? mapProductDiscount(sale) : null
 }
 
-/** 设或整份替换限时折扣：rate 是折扣率（0.85 即 8.5 折）。 */
-export async function saveFlashSale(
+/** 设或整份替换商品折扣：rate 是折扣率（0.85 即 8.5 折）。 */
+export async function saveProductDiscount(
   productId: string,
-  input: { rate: string; startsAt: string; endsAt: string },
+  input: { name: string | null; rate: string; startsAt: string; endsAt: string | null },
   options: MerchantPromotionRequestOptions = {}
-): Promise<FlashSale> {
+): Promise<ProductDiscount> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const saved = await unwrap(
-    () => fetcher<FlashSaleApiView>(flashSalePath(productId),
+    () => fetcher<ProductDiscountApiView>(productDiscountPath(productId),
       buildOptions({ apiBase: options.apiBase, method: 'PUT', body: input, signal: options.signal })),
-    'api.commerce.saveFlashSale'
+    'api.commerce.saveProductDiscount'
   )
-  return mapFlashSale(saved)
+  return mapProductDiscount(saved)
 }
 
-/** 提前结束（或撤掉还没开始的）限时折扣。 */
-export async function cancelFlashSale(
+/** 提前结束（或撤掉还没开始的）商品折扣。 */
+export async function cancelProductDiscount(
   productId: string,
   options: MerchantPromotionRequestOptions = {}
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    () => fetcher<null>(flashSalePath(productId),
+    () => fetcher<null>(productDiscountPath(productId),
       buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
-    'api.commerce.cancelFlashSale'
+    'api.commerce.cancelProductDiscount'
   )
 }

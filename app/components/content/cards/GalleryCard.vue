@@ -3,32 +3,25 @@
  * 图集卡。交互对齐 [VideoCard](./VideoCard.vue)（卡片家族基准）：悬停只放大图片，
  * 卡片不加深阴影；键盘聚焦给 focus-visible 描边。
  *
- * 图集分区专属的是版式：整张卡就是图片本身（按原图比例），标题与画师放在底部渐变浮层里，
- * 精细指针设备上悬停才浮现——看图墙时先看图，这是图集分区的浏览方式。
+ * 各端都以整张图片为卡片；桌面悬浮显示资料，触屏默认显示简介与标签。
+ * 标签自然换行；内容较多时图片随卡片增高，标签搜索与作品导航保持独立。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import type { GalleryCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentCardSummary from '../common/ContentCardSummary.vue'
+import ContentCardTags from '../common/ContentCardTags.vue'
+import { getGalleryCoverAspectRatio } from '../../../features/content/presentation/content-card-layout'
 
 const props = defineProps<{ data: GalleryCardData }>()
+const summary = computed(() => props.data.summary?.trim() ?? '')
+const tags = computed(() => [...new Set(props.data.tags.map(tag => tag.trim()).filter(Boolean))])
+const hasDetails = computed(() => Boolean(summary.value || tags.value.length))
+const tagsOpen = ref(false)
+watch(() => props.data.id, () => { tagsOpen.value = false })
 
-const MIN_CARD_RATIO = 0.65
-const MAX_CARD_RATIO = 1.8
-
-const aspectRatio = computed(() => {
-  const width = Number(props.data.coverWidth)
-  const height = Number(props.data.coverHeight)
-  if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
-    return Math.min(MAX_CARD_RATIO, Math.max(MIN_CARD_RATIO, width / height))
-  }
-  if (!props.data.coverUrl) return 4 / 5
-  switch (props.data.ratio) {
-    case '1:1': return 1
-    case '4:5': return 4 / 5
-    default: return 16 / 9
-  }
-})
+const aspectRatio = computed(() => getGalleryCoverAspectRatio(props.data))
 
 const coverFailed = ref(false)
 const avatarFailed = ref(false)
@@ -42,35 +35,53 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
 </script>
 
 <template>
-  <NuxtLink
+  <article
     data-testid="gallery-card"
-    :to="detailHref"
-    :aria-label="data.title"
-    class="group relative mb-2 block w-full overflow-hidden rounded-[var(--md-sys-shape-extra-large)] break-inside-avoid bg-[var(--ef-content-card-media)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-    :style="{ aspectRatio: String(aspectRatio) }"
+    class="gallery-card group relative grid w-full min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] break-inside-avoid bg-[var(--ef-content-card-media)]"
+    :class="{ 'is-tags-open': tagsOpen }"
+    :style="{ '--gallery-cover-ratio': String(aspectRatio) }"
   >
-    <img
-      v-if="hasCover"
-      data-testid="gallery-card-cover"
-      class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-      :src="coverUrl"
-      :alt="data.title"
-      loading="lazy"
-      @error="coverFailed = true"
-    >
-    <ContentCoverPlaceholder v-else kind="gallery" :title="data.title" />
+    <NuxtLink
+      data-testid="gallery-card-link"
+      :to="detailHref"
+      :aria-label="data.title"
+      :aria-description="summary || undefined"
+      class="gallery-card__link absolute inset-0 z-10 rounded-[inherit]"
+    />
+    <div data-testid="gallery-card-media" class="gallery-card__media relative bg-[var(--ef-content-card-media)]">
+      <img
+        v-if="hasCover"
+        data-testid="gallery-card-cover"
+        class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+        :src="coverUrl"
+        :alt="data.title"
+        loading="lazy"
+        @error="coverFailed = true"
+      >
+      <ContentCoverPlaceholder v-else kind="gallery" :title="data.title" />
+    </div>
 
-    <!-- Pixiv / ArtStation 风格底部渐变浮层：标题 + 画师头像 + 赞数 -->
+    <!-- 资料和图片叠在同一网格，资料自然撑高卡片，不另设滚动区域。 -->
     <div
       data-testid="gallery-card-hover"
-      class="gallery-card__overlay pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2.5 text-white transition duration-200"
+      class="gallery-card__overlay pointer-events-none min-w-0 space-y-1.5 p-4 transition duration-200"
     >
-      <h3 class="line-clamp-1 text-xs sm:text-sm font-bold leading-snug">{{ data.title }}</h3>
-      <div class="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
+      <h3 :title="data.title" class="gallery-card__title min-w-0 truncate text-sm font-semibold leading-5">{{ data.title }}</h3>
+      <div
+        v-if="hasDetails"
+        data-testid="gallery-card-description"
+        class="gallery-card__description min-w-0 space-y-1.5"
+      >
+        <ContentCardSummary data-testid="gallery-card-summary" class="gallery-card__summary" :text="summary" />
+        <div v-if="tags.length" data-testid="gallery-card-tags" class="gallery-card__tags">
+          <ContentCardTags :key="data.id" :tags="tags" @open-change="tagsOpen = $event" />
+        </div>
+      </div>
+      <div class="flex min-w-0 items-center gap-1.5 text-xs">
         <img
           v-if="hasAvatar"
           data-testid="gallery-card-avatar"
-          class="size-4 shrink-0 rounded-full object-cover ring-1 ring-white/40"
+          class="size-4 shrink-0 rounded-full object-cover"
           :src="avatarUrl"
           :alt="data.author"
           loading="lazy"
@@ -79,35 +90,45 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
         <span
           v-else
           data-testid="gallery-card-avatar-fallback"
-          class="grid size-4 shrink-0 place-items-center rounded-full bg-white/20 text-white/80"
+          class="gallery-card__avatar grid size-4 shrink-0 place-items-center rounded-full"
         >
           <UIcon name="i-lucide-user" class="size-2.5" />
         </span>
-        <span class="min-w-0 truncate">{{ data.author }}</span>
+        <span class="gallery-card__author min-w-0 truncate">{{ data.author }}</span>
         <span data-testid="gallery-card-stats" class="ml-auto inline-flex shrink-0 items-center gap-2">
           <span class="inline-flex items-center gap-1">
             <UIcon name="i-lucide-eye" class="size-3 shrink-0" />
-            <span class="tabular-nums font-mono text-[10px]">{{ data.views }}</span>
+            <span class="tabular-nums">{{ data.views }}</span>
           </span>
-          <span class="inline-flex items-center gap-1 text-rose-300">
+          <span class="inline-flex items-center gap-1">
             <UIcon name="i-lucide-heart" class="size-3 shrink-0" />
-            <span class="tabular-nums font-mono text-[10px]">{{ data.likes }}</span>
+            <span class="tabular-nums">{{ data.likes }}</span>
           </span>
         </span>
       </div>
     </div>
-  </NuxtLink>
+  </article>
 </template>
 
 <style scoped>
+.gallery-card { container: gallery-card / inline-size; grid-template-columns: minmax(0, 1fr); }
+.gallery-card__media { grid-area: 1 / 1; width: 100%; aspect-ratio: var(--gallery-cover-ratio); min-height: 100%; overflow: hidden; }
 .gallery-card__overlay {
-  color: #fff !important;
+  grid-area: 1 / 1;
+  align-self: end;
+  position: relative;
+  z-index: 20;
+  background: linear-gradient(to top, rgb(0 0 0 / 85%), rgb(0 0 0 / 45%), transparent);
+  color: #fff;
 }
-
-.gallery-card__overlay :where(*) {
-  color: #fff !important;
+.gallery-card__title { color: #fff; }
+.gallery-card__avatar { background: rgb(255 255 255 / 20%); }
+.gallery-card__summary { color: #fff; }
+.gallery-card__link:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.gallery-card__tags { pointer-events: auto; }
+@container gallery-card (max-width: 10rem) {
+  .gallery-card__author { display: none; }
 }
-
 @media (hover: hover) and (pointer: fine) {
   .gallery-card__overlay {
     opacity: 0;
@@ -115,7 +136,8 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
   }
 
   .group:hover .gallery-card__overlay,
-  .group:focus-within .gallery-card__overlay {
+  .group:focus-within .gallery-card__overlay,
+  .is-tags-open .gallery-card__overlay {
     opacity: 1;
     transform: translateY(0);
   }

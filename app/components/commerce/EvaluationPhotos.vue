@@ -7,7 +7,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 
 const props = defineProps<{ urls: string[] }>()
 

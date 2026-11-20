@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useForumTopic } from '../../app/composables/forum/useForumTopic'
 import type { ForumReply, ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
+import { ApiError } from '../../app/services/http'
 
 vi.mock('#imports', async original => {
   const imports = await original<typeof import('#imports')>()
@@ -77,6 +78,17 @@ describe('forum topic response ownership', () => {
     await second
     expect(topic.topic.value?.favoriteCount).toBe(4)
     expect(topic.togglingAction.value).toBeNull()
+  })
+
+  it('keeps auxiliary related-topic failures silent while retaining the topic and replies', async () => {
+    const failure = new ApiError(0, 'Request aborted')
+    api.fetchRelatedForumTopics.mockRejectedValue(failure)
+    const { topic } = setup()
+    await flushPromises()
+    expect(failure.silent).toBe(true)
+    expect(topic.topic.value?.id).toBe('1')
+    expect(topic.replies.value.map(reply => reply.id)).toEqual(['initial'])
+    expect(topic.related.value).toEqual([])
   })
 
   it('orders competing sort/filter requests and ignores an obsolete finally', async () => {

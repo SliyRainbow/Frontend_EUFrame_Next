@@ -51,8 +51,8 @@ function infer<T>(rules: ReadonlyArray<InferenceRule<T>>, fileName: string, fall
 }
 
 /**
- * 从文件名推断平台：老站的包平台一律记作「其他」，文件名里却常写着 Windows64、【Mac】、PC；
- * 投稿时选好文件也先按这个预填，作者再改。只看文件名，不看地址（存储域名会误判）。推断不出就是 OTHER。
+ * 根据用户选择的文件名为投稿表单建议平台。
+ * 编辑者可以修改建议值，保存后以明确选择的平台为准。
  */
 export function inferGamePlatform(fileName: string): GamePlatform {
   return infer(PLATFORM_RULES, fileName, 'OTHER')
@@ -60,11 +60,6 @@ export function inferGamePlatform(fileName: string): GamePlatform {
 
 export function inferGameArchitecture(fileName: string): GameArchitecture {
   return infer(ARCHITECTURE_RULES, fileName, 'ANY')
-}
-
-/** 老站上传的文件名前面带着上传时间（如 20240105145956227-，有的叠了两层），给读者看时去掉 */
-export function readablePackageName(fileName: string): string {
-  return fileName.replace(/^(?:\d{14,17}-)+/, '') || fileName
 }
 
 /** 常见网盘与发布站的名称：粘贴链接时预填名称，读者看到的也更好认。条目放行自身及子域名。 */

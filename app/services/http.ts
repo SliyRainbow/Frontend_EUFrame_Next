@@ -239,7 +239,7 @@ export interface BuildOptionsArgs {
 
 export function buildOptions(args: BuildOptionsArgs): FetchOptions {
   const headers: Record<string, string> = { ...args.headers }
-  if (args.token) headers.Authorization = `Bearer ${args.token}`
+  if (args.token) headers.Authorization = args.token.startsWith('Bearer ') ? args.token : `Bearer ${args.token}`
 
   const method = args.method?.toUpperCase()
   if (method && !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {

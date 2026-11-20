@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useGalleryDetail } from '../../composables/content/useGalleryDetail'
@@ -17,18 +18,16 @@ import { fetchContentArticle } from '../../features/content/api/content-article'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/content-gallery-detail'
 import {
   fetchArticleActionStatus,
-  fetchArticleComments,
   setArticleCollected,
   setArticleLike
 } from '../../features/content/api/article-actions'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
-import { useContentDetailFailureNotice } from '../../composables/content/useContentDetailFailureNotice'
 import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
 import GalleryImageCollection from '../../components/content/detail/GalleryImageCollection.vue'
-import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
+import RichTextContent from '../../components/common/RichTextContent.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
@@ -79,18 +78,12 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
 
 const commentCursor = ref<string | null>(null)
 const commentHasMore = ref(true)
-const commentsFetcher = async (articleId: string, options: FetchArticleDetailOptions = {}) => {
-  const page = await fetchArticleComments(articleId, { apiBase: options.apiBase, signal: options.signal })
-  commentCursor.value = page.nextCursor
-  commentHasMore.value = page.hasMore
-  return page.items
-}
 const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useGalleryDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
   viewerKey: sessionKey,
   fetcher: fetchPageBase,
-  commentsFetcher,
+  commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
   autoLoadOnIdChange: false
 })
 
@@ -103,11 +96,8 @@ if (import.meta.server) {
 
 const error = computed(() => clientError.value ?? initialError.value)
 const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-// 取不到数据就一直停在骨架屏：页面不渲染独立错误块，异常只通过 toast 告知，
-// 这样五类详情页在失败时的结构完全一致（不会出现某些页面还露着播放器/评论区）。
 const showSkeleton = computed(() => !loaded.value)
 const hasAuthor = computed(() => Boolean(detail.value.author.id))
-useContentDetailFailureNotice(initialError, 'gallery.detail')
 useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
 const pageMounted = ref(false)
 
@@ -181,7 +171,10 @@ const contentDownload = useContentDownload()
 <template>
   <div>
     <ContentDetailLayout
-      :focus-mode="isRatingRestricted" page-test-id="gallery-detail-page" main-test-id="gallery-detail-main" sidebar-test-id="gallery-detail-sidebar" sidebar-class="hidden lg:block">
+      :focus-mode="isRatingRestricted"
+      :load-error="loaded ? undefined : error"
+      :failure-message="t('gallery.detail.loadFailed')" :not-found-message="t('gallery.detail.notFound')"
+      :retry="refreshInitialDetail" page-test-id="gallery-detail-page" main-test-id="gallery-detail-main" sidebar-test-id="gallery-detail-sidebar" sidebar-class="hidden lg:block">
       <template #actions>
         <ArticleActionRail :actions="detail.actions" :show-report="!isAuthorSelf" :active-keys="activeKeys" :busy-keys="busyKeys" :loading="showSkeleton" i18n-namespace="gallery.detail.actions" @action="p => p.key === 'report' ? report.open({ targetType: 'ARTICLE', targetId: id }) : p.key === 'download' ? contentDownload.open(detail.downloadGroups ?? []) : handleAction(p)" />
       </template>
@@ -193,29 +186,23 @@ const contentDownload = useContentDownload()
           test-id-prefix="gallery-detail"
           :type="detail.type"
           :title="detail.title"
-          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="actionCount('like') ?? detail.likes"
-          :summary="detail.summary"
-        >
-          <template #meta>
-            <span v-if="detail.images.length" data-testid="gallery-detail-image-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-images" class="size-4" />{{ t('contentMeta.images', { count: detail.images.length }) }}</span>
-          </template>
-        </ContentDetailHeader>
-
-        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        />
 
         <!-- 图集核心展示舞台 -->
         <GalleryImageCollection :images="detail.images" :layout-style="detail.layoutStyle" :title="detail.title" />
 
+        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+
         <!-- 图集作品说明与标签卡片 -->
         <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
           <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">{{ t('gallery.detail.descriptionTitle') }}</h2>
-          <ArticleRichText v-if="detail.bodyHtml" :html="detail.bodyHtml" variant="reading">
+          <RichTextContent v-if="detail.bodyHtml" :html="detail.bodyHtml" variant="reading">
             <template #empty>{{ t('gallery.detail.emptyBody') }}</template>
-          </ArticleRichText>
-          <p v-else class="text-slate-400 dark:text-slate-500">{{ t('gallery.detail.emptyBody') }}</p>
+          </RichTextContent>
+          <EmptyState v-else compact icon="i-lucide-file-text" :message="t('gallery.detail.emptyBody')" />
 
           <ContentTagList v-if="detail.tags.length" class="mt-5" :tags="detail.tags" />
         </section>
@@ -226,6 +213,7 @@ const contentDownload = useContentDownload()
       <div v-else-if="!isRatingRestricted" data-testid="gallery-detail-skeleton" class="space-y-5" aria-hidden="true">
         <ContentDetailHeader loading test-id-prefix="gallery-detail" :type="detail.type" />
         <div class="columns-2 gap-3.5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-4 dark:bg-slate-900 sm:columns-3"><div v-for="image in 8" :key="image" class="mb-3 animate-pulse break-inside-avoid rounded-[var(--md-sys-shape-large)] bg-slate-100 dark:bg-slate-800" :class="image % 3 === 0 ? 'aspect-square' : 'aspect-[4/5]'" /></div>
+        <AuthorCompactBar :author="detail.author" i18n-prefix="gallery.detail" loading />
       </div>
 
       <!-- 评论区 -->

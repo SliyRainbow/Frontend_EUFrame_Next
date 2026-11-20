@@ -10,7 +10,7 @@ import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../feature
 import type { ContentReviewDetail, ReviewEvent, ReviewMediaItem } from '../../../features/content/model/content-review'
 import type { VideoEpisodeDTO } from '../../../features/content/model/video-detail'
 import { mapContentArticleToVideoDetail } from '../../../features/content/presentation/content-video-detail'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import { formatFileSize } from '../../../utils/file-size'
 
 const props = withDefaults(defineProps<{

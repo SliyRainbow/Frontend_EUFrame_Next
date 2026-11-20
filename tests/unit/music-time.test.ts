@@ -1,5 +1,5 @@
 /** 播放时间：秒数显示成 m:ss / h:mm:ss；曲目上记的「03:45」读回秒数，读不懂就是 0 */
-import { formatPlaybackTime, parsePlaybackTime } from '../../app/utils/music-time'
+import { formatPlaybackTime, parsePlaybackTime } from '../../app/utils/playback-time'
 
 describe('music playback time', () => {
   it('shows seconds as minutes and seconds, with hours once past an hour', () => {

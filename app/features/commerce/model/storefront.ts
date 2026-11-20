@@ -1,5 +1,5 @@
 import type { ProductAttribute, ProductSku } from './product'
-import type { ActiveFlashSale } from './promotion'
+import type { ActiveProductDiscount } from './promotion'
 
 export type { ProductAttribute, ProductSku } from './product'
 
@@ -44,16 +44,18 @@ export interface StorefrontProduct {
    * 否则为 null。展示层因此可以无脑画，不用自己判"这个折扣是不是假的"。</p>
    */
   originalAmount: string | null
+  /** 最低积分价对应规格的活动前价；没有商品折扣时为空。 */
+  originalPoints: number | null
   /** 在售规格数，卡片用来提示"多规格可选"。列表与详情都下发。 */
   skuCount: number
   soldOut: boolean
   /** 列表接口不下发规格明细（一页二十件×若干规格是几倍传输量），详情接口才有。 */
   skus: ProductSku[]
   /**
-   * 此刻生效的限时折扣；没有为 null。规格价与起售价已经是折后价、划线价是折前价——
+   * 此刻生效的商品折扣；没有为 null。规格价与起售价已经是折后价、划线价是折前价——
    * 价格照常画，它只用来画「限时几折」与倒计时。
    */
-  flashSale: ActiveFlashSale | null
+  productDiscount: ActiveProductDiscount | null
 }
 
 export interface ProductCategoryOption {
@@ -62,6 +64,13 @@ export interface ProductCategoryOption {
   slug: string
   displayName: string
   description: string | null
+}
+
+/** 首页导购只引用目录中的真实在售商品，不改变目录总数与排序。 */
+export interface StorefrontDiscovery {
+  arrivals: StorefrontProduct[]
+  promotions: StorefrontProduct[]
+  departments: Array<{ category: ProductCategoryOption; products: StorefrontProduct[] }>
 }
 
 /**

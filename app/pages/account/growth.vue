@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 /**
  * 我的等级：左卡（当前等级 + 进度）+ 右卡（等级阈值阶梯图） + 经验任务/经验记录 tab。
  *
@@ -220,10 +221,7 @@ function taskProgress(task: GrowthTaskVO): number {
           <UIcon name="i-lucide-alert-circle" class="size-5" />
           <span>{{ t('account.growth.level.loadFailed') }}</span>
         </div>
-        <div v-else-if="levelStepsState === 'empty'" class="flex h-24 flex-col items-center justify-center gap-1 text-sm text-slate-400">
-          <UIcon name="i-lucide-inbox" class="size-5" />
-          <span>{{ t('account.growth.level.empty') }}</span>
-        </div>
+        <EmptyState v-else-if="levelStepsState === 'empty'" compact icon="i-lucide-trending-up" :message="t('account.growth.level.empty')" />
         <div v-else class="overflow-x-auto pb-1">
           <div class="flex h-28 min-w-full items-end gap-3 sm:gap-4" :style="{ minWidth: `${levelSteps.length * 60}px` }">
             <div
@@ -368,21 +366,14 @@ class="font-mono text-xs"
             </ul>
           </section>
 
-          <div v-if="!growthPending && !dailyTasks.length && !onceTasks.length" class="py-12 text-center text-sm text-slate-400">
-            {{ t('account.growth.tasks.empty') }}
-          </div>
+          <EmptyState v-if="!growthPending && !dailyTasks.length && !onceTasks.length" icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
         </div>
 
         <div v-else>
           <div v-if="growthPending && !stats" class="py-12 text-center text-sm text-slate-400">
             {{ t('common.loading') }}
           </div>
-          <div v-else-if="!recentLogs.length" class="flex flex-col items-center justify-center gap-3 py-16">
-            <div class="grid size-32 place-items-center rounded-full bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600">
-              <UIcon name="i-lucide-inbox" class="size-16" />
-            </div>
-            <p class="text-sm text-slate-400">{{ t('account.growth.expLog.empty') }}</p>
-          </div>
+          <EmptyState v-else-if="!recentLogs.length" icon="i-lucide-history" :message="t('account.growth.expLog.empty')" />
           <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
             <li v-for="(log, idx) in recentLogs" :key="idx" class="flex items-center justify-between gap-3 py-3 text-sm">
               <div class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">{{ log.description }}</div>

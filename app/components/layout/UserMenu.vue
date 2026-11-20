@@ -7,7 +7,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 
 const props = defineProps<{
   collapsed: boolean

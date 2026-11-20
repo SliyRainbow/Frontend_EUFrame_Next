@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminForumTopics from '../../../components/admin/forum/AdminForumTopics.vue'
+import AdminForumHighlights from '../../../components/admin/forum/AdminForumHighlights.vue'
 import AdminForumBoards from '../../../components/admin/forum/AdminForumBoards.vue'
 import AdminForumBoardCategories from '../../../components/admin/forum/AdminForumBoardCategories.vue'
 import AdminForumModeratorApplications from '../../../components/admin/forum/AdminForumModeratorApplications.vue'
@@ -19,10 +20,11 @@ const { t } = useI18n()
 const { isAdministrator } = useAuthSession()
 useSeo({ title: () => t('admin.forum.title'), robots: 'noindex,nofollow' })
 
-type ForumAdminTab = 'topics' | 'boards' | 'categories' | 'applications'
+type ForumAdminTab = 'topics' | 'highlights' | 'boards' | 'categories' | 'applications'
 const activeTab = ref<ForumAdminTab>('topics')
 const allTabs: Array<{ key: ForumAdminTab, labelKey: string, icon: string }> = [
   { key: 'topics', labelKey: 'admin.forum.tabs.topics', icon: 'i-lucide-file-text' },
+  { key: 'highlights', labelKey: 'forum.highlight.heading', icon: 'i-lucide-panels-top-left' },
   { key: 'boards', labelKey: 'admin.forum.tabs.boards', icon: 'i-lucide-layout-list' },
   { key: 'categories', labelKey: 'admin.forum.tabs.categories', icon: 'i-lucide-folder-tree' },
   { key: 'applications', labelKey: 'admin.forum.tabs.applications', icon: 'i-lucide-user-check' }
@@ -72,5 +74,6 @@ function onTabChange(event: Event) {
     <AdminForumBoards v-else-if="activeTab === 'boards'" />
     <AdminForumBoardCategories v-else-if="activeTab === 'categories'" />
     <AdminForumModeratorApplications v-else-if="activeTab === 'applications' && isAdministrator" />
+    <KeepAlive><AdminForumHighlights v-if="activeTab === 'highlights'" /></KeepAlive>
   </div>
 </template>

@@ -8,7 +8,7 @@
  * <p>纯装饰（aria-hidden）：用到它的地方旁边都写着店名，读屏再念一遍只是噪音。</p>
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 
 const props = withDefaults(defineProps<{
   src: string | null | undefined

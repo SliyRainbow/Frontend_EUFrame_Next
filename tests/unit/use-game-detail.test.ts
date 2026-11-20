@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useGameDetail } from '../../app/composables/content/useGameDetail'
-import { createEmptyGameDetail, type GameDetailDTO } from '../../app/features/content/model/game-detail'
+import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/game-detail'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -10,7 +10,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function detail(id: string, title: string): GameDetailDTO {
+function detail(id: string, title: string): GameDetailView {
   return { ...createEmptyGameDetail(id), title }
 }
 
@@ -18,7 +18,7 @@ describe('useGameDetail', () => {
   it('loads recommendations as a deferred section alongside comments', async () => {
     const initial = detail('1', 'SSR detail')
     const baseFetcher = vi.fn(async () => initial)
-    const commentsFetcher = vi.fn(async () => [])
+    const commentsFetcher = vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false }))
     const recommendationsFetcher = vi.fn(async () => [])
     const state = useGameDetail(ref('1'), { initialDetail: initial, fetcher: baseFetcher, commentsFetcher, recommendationsFetcher })
 
@@ -31,10 +31,10 @@ describe('useGameDetail', () => {
   })
 
   it('publishes base detail before recommendations settle, then fills the sidebar block', async () => {
-    const recommendations = deferred<GameDetailDTO['recommendations']>()
+    const recommendations = deferred<GameDetailView['recommendations']>()
     const state = useGameDetail(ref('1'), {
       fetcher: vi.fn(async () => detail('1', 'Base detail')),
-      commentsFetcher: vi.fn(async () => []),
+      commentsFetcher: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
       recommendationsFetcher: vi.fn(() => recommendations.promise)
     })
 

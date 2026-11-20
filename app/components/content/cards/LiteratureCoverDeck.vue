@@ -2,7 +2,8 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
 import type { LiteratureBookData } from '../../../types/content'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
+import { vImageFailure } from '../../../utils/image-failure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 const props = withDefaults(defineProps<{ items: LiteratureBookData[]; activeIndex: number; loading?: boolean }>(), { loading: false })
@@ -21,6 +22,9 @@ async function select(index: number) {
 function hasCover(book: LiteratureBookData) {
   const url = safeImageUrl(book.coverUrl)
   return Boolean(url && !failedCovers.value.has(url))
+}
+function markCoverFailed(source: string) {
+  failedCovers.value.add(source)
 }
 
 function depth(index: number) {
@@ -44,7 +48,7 @@ function depth(index: number) {
           data-testid="literature-cover-card"
           :data-expanded="index === activeIndex"
         >
-          <img v-if="hasCover(book)" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="safeImageUrl(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'" @error="failedCovers.add(safeImageUrl(book.coverUrl))">
+          <img v-if="hasCover(book)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="safeImageUrl(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'">
           <ContentCoverPlaceholder v-else kind="literature" :title="book.title" />
           <NuxtLink v-if="index === activeIndex" :to="`/literature/${encodeURIComponent(book.id)}`" :aria-label="book.title" data-testid="literature-carousel-frame" class="literature-cover-deck__hit">
             <md-ripple />
@@ -95,8 +99,6 @@ function depth(index: number) {
   border-radius: var(--md-sys-shape-large);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
-  outline: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent);
-  outline-offset: -1px;
   transform:
     translate(-50%, -50%)
     translate3d(
@@ -114,7 +116,6 @@ function depth(index: number) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border-radius: inherit;
   background: var(--md-sys-color-surface);
   opacity: calc(var(--depth) * 0.035);
   transition: opacity 400ms var(--md-motion-emphasized);

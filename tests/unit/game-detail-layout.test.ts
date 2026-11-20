@@ -12,26 +12,36 @@ describe('game detail recommendation layout', () => {
     expect(gamePage).toContain(':loading="showSkeleton || recommendationsPending"')
   })
 
-  it('keeps downloads in the action bar dialog, cloud-drive links included, instead of a second list in the page', () => {
-    // 操作栏的下载按钮在移动端是悬浮栏，正文列不再另列一份下载
+  it('keeps downloads in the action bar dialog, cloud-drive links included, instead of a second list or button in the page', () => {
+    // 操作栏的下载按钮在移动端是悬浮栏，页面里不再另列下载，也不另放下载按钮
     expect(gamePage).not.toContain('GameDownloadSection')
     expect(gamePage).toContain(`p.key === 'download' ? contentDownload.open(detail.downloadGroups ?? [])`)
+    expect(gamePage.match(/contentDownload\.open\(/g)).toHaveLength(1)
+    expect(gamePage).not.toMatch(/<md-[a-z-]*button/)
     expect(gamePage).toContain(':revealed="gameLinks.revealed.value"')
     expect(gamePage).toContain('@reveal-link="gameLinks.reveal"')
     expect(gamePage).toContain('@copy-code="gameLinks.copyCode"')
   })
 
   it('wraps the introduction in the same white block as the video and music pages', () => {
-    const surface = gamePage.match(/<article data-testid="game-description-surface" class="([^"]+)"/)?.[1] ?? ''
+    const surface = gamePage.match(/<article\b[^>]*data-testid="game-description-surface" class="([^"]+)"/)?.[1] ?? ''
     expect(surface.split(' ')).toEqual(expect.arrayContaining(['border', 'border-slate-100', 'bg-white', 'p-5', 'dark:bg-slate-900']))
   })
 
-  it('opens with the shared detail header and keeps the tags at the end of the introduction, like the other detail pages', () => {
+  it('opens with the shared detail header and keeps categories and tags at the end of the introduction, like the other detail pages', () => {
     expect(gamePage).toContain('<ContentDetailHeader')
-    expect(gamePage).not.toContain('GameDetailHero')
-    const article = gamePage.slice(gamePage.indexOf('<article data-testid="game-description-surface"'), gamePage.indexOf('</article>'))
-    expect(article).toContain('<ContentTagList')
+    expect(gamePage).not.toContain('<ContentCoverBanner')
+    const article = gamePage.slice(gamePage.indexOf('data-testid="game-description-surface"'), gamePage.indexOf('</article>'))
+    expect(article).toMatch(/<ContentTaxonomyList[^>]*section-path="\/games"[\s\S]*<ContentTagList/)
     expect(gamePage.match(/<ContentTagList\b/g)).toHaveLength(1)
+  })
+
+  it('keeps game information in the hero for games with or without a cover', () => {
+    const loaded = gamePage.slice(gamePage.indexOf('v-else-if="loaded'), gamePage.indexOf('data-testid="game-detail-skeleton"'))
+    expect(loaded.indexOf('<GameDetailHero')).toBeLessThan(loaded.indexOf('data-testid="game-description-surface"'))
+    expect(loaded.indexOf('<ContentDetailHeader')).toBeLessThan(loaded.indexOf('<GameDetailHero'))
+    expect(loaded).toContain('<GameDetailHero :url="detail.coverUrl" :title="detail.title" :info="gameInfo" />')
+    expect(gamePage).not.toContain('GameInfoFacts')
   })
 
   it('takes recommendationsPending out of useGameDetail so the block can render its skeleton', () => {

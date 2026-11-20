@@ -35,7 +35,7 @@ export const SCALE_RANGE = { min: 90, max: 120, step: 5, fallback: 100 } as cons
 export const SHOW_THROUGH_RANGE = { min: 0, max: 60, step: 5, fallback: 30 } as const
 export const BLUR_RANGE = { min: 0, max: 24, step: 2, fallback: 0 } as const
 export const ANGLE_RANGE = { min: 0, max: 359, step: 15, fallback: 135 } as const
-export const COLUMNS_RANGE = { min: 3, max: 6, step: 1, fallback: 4 } as const
+export const COLUMNS_RANGE = { min: 3, max: 5, step: 1, fallback: 5 } as const
 
 export const HERO_TITLE_MAX_LENGTH = 24
 export const HERO_SUBTITLE_MAX_LENGTH = 48

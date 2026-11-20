@@ -38,9 +38,8 @@ describe('full-screen overlays teleported to body', () => {
       }))
     })
 
-    // 扫描本身要真的扫到东西：下载、举报这些自定义弹窗；通用确认弹窗由 ModalDialog 覆盖都在其中
+    // ReportDialog uses a body teleport and anchors this stacking check.
     expect(overlays.map(overlay => overlay.file)).toEqual(expect.arrayContaining([
-      'app/components/content/detail/ContentDownloadDialog.vue',
       'app/components/common/ReportDialog.vue'
     ]))
     expect(overlays.filter(overlay => overlay.z === null || overlay.z <= SHELL_SIDEBAR_Z)).toEqual([])

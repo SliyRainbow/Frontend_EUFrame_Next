@@ -8,7 +8,7 @@ import {
   compactMoney,
   countdownLabel,
   countdownParts,
-  flashSaleLabel,
+  productDiscountLabel,
   shippingOfferLabel,
   spendDiscountTiersLabel
 } from '../../app/features/commerce/presentation/promotion'
@@ -18,8 +18,9 @@ const t = (key: string, values: Record<string, unknown> = {}) => {
     'pages.market.card.money': '¥{amount}',
     'pages.market.card.points': '{points} 积分',
     'pages.market.card.priceSeparator': ' 或 ',
-    'pages.market.flashSale.badge': '限时 {tenths} 折',
-    'pages.market.flashSale.days': '{count} 天',
+    'pages.market.productDiscount.badge': '限时 {tenths} 折',
+    'pages.market.productDiscount.ongoingBadge': '{tenths} 折',
+    'pages.market.productDiscount.days': '{count} 天',
     'pages.market.offers.tier': '满 {threshold} 减 {discount}',
     'pages.market.offers.freeShipping': '包邮',
     'pages.market.offers.shippingFee': '运费 {fee}',
@@ -40,7 +41,8 @@ describe('promotion presentation', () => {
   })
 
   it('labels a flash sale by its rate and lists spend-and-save tiers from low to high', () => {
-    expect(flashSaleLabel('0.85', t)).toBe('限时 8.5 折')
+    expect(productDiscountLabel({ rate: '0.85', endsAt: '2026-10-27T08:00:00Z' }, t)).toBe('限时 8.5 折')
+    expect(productDiscountLabel({ rate: '0.5', endsAt: null }, t)).toBe('5 折')
     expect(spendDiscountTiersLabel({
       tiers: [{ threshold: '200.00', discount: '30.00' }, { threshold: '100.00', discount: '10.00' }],
       startsAt: null,

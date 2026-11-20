@@ -50,6 +50,26 @@ const episodes = [
 ]
 
 describe('video detail visual density', () => {
+  beforeEach(() => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('replaces failed author images and retries when the author image URLs change', async () => {
+    const profile = mount(AuthorProfileCard, { global, props: { author } })
+    const compact = mount(AuthorCompactBar, { global, props: { author } })
+    await profile.get('[data-testid="author-cover-image"]').trigger('error')
+    await profile.get('[data-testid="author-avatar-image"]').trigger('error')
+    await compact.get('img[data-testid="author-compact-avatar"]').trigger('error')
+    expect(profile.find('[data-testid="author-cover-fallback"]').exists()).toBe(true)
+    expect(profile.find('[data-testid="author-avatar-fallback"]').exists()).toBe(true)
+    expect(compact.find('img').exists()).toBe(false)
+    const changed = { ...author, avatarUrl: '/new-avatar.svg', coverUrl: '/new-cover.svg' }
+    await profile.setProps({ author: changed })
+    await compact.setProps({ author: changed })
+    expect(profile.get('[data-testid="author-cover-image"]').attributes('src')).toBe('/new-cover.svg')
+    expect(profile.get('[data-testid="author-avatar-image"]').attributes('src')).toBe('/new-avatar.svg')
+    expect(compact.get('img[data-testid="author-compact-avatar"]').attributes('src')).toBe('/new-avatar.svg')
+  })
+
   it('gives the player and interaction bar stronger content-page weight', () => {
     const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
 

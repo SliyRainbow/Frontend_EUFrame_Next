@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 /**
  * 当前用户的关注时间线，按发布时间展示作品和论坛动态。
@@ -249,9 +250,7 @@ function react(entry: FollowingEntry) {
         <LoadErrorState v-else-if="showError" data-testid="home-following-error" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
 
         <template v-else-if="showEmpty">
-          <p data-testid="home-following-empty" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            {{ emptyMessage }}
-          </p>
+          <EmptyState data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
           <SuggestedCreatorList
             v-if="suggestInline"
             :creators="timeline.suggestedCreators.value"

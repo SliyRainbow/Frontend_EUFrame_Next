@@ -7,6 +7,7 @@ export interface MusicTrackData {
   artist: string
   album: string
   summary: string
+  editorRecommendation?: string
   duration: string
   coverHue: number
   coverUrl?: string | null

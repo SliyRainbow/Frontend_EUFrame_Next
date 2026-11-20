@@ -2,7 +2,7 @@ import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { ShopOffers } from '../model/promotion'
-import type { ProductCategoryOption, StorefrontProduct, StorefrontSort } from '../model/storefront'
+import type { ProductCategoryOption, StorefrontDiscovery, StorefrontProduct, StorefrontSort } from '../model/storefront'
 import { mapShippingPolicy, mapSpendDiscount } from './merchant-promotion'
 
 /**
@@ -33,6 +33,7 @@ export interface StorefrontProductPage {
  * 前端不需要为"选根看全部子类"自己展开 id 列表。</p>
  */
 export interface StorefrontProductQuery {
+  merchantId?: string | null
   categoryId?: string | null
   /** 缺省由后端按 latest 处理。 */
   sort?: StorefrontSort
@@ -44,12 +45,28 @@ export interface StorefrontProductQuery {
 
 const BASE_PATH = '/api/commerce/storefront'
 
+/** 首页导购由一次有限查询提供，上新与类目预览均经过可售性过滤。 */
+export async function fetchStorefrontDiscovery(options: StorefrontRequestOptions = {}): Promise<StorefrontDiscovery> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(() => fetcher<{
+    arrivals: StorefrontProductWire[]
+    promotions: StorefrontProductWire[]
+    departments: Array<{ category: Parameters<typeof mapCategoryOption>[0]; products: StorefrontProductWire[] }>
+  }>(`${BASE_PATH}/discovery`,
+    buildOptions({ apiBase: options.apiBase, signal: options.signal })), 'api.commerce.fetchStorefrontProducts')
+  return {
+    arrivals: result.arrivals.map(mapStorefrontProduct),
+    promotions: result.promotions.map(mapStorefrontProduct),
+    departments: result.departments.map(department => ({ category: mapCategoryOption(department.category), products: department.products.map(mapStorefrontProduct) }))
+  }
+}
+
 /**
  * 线上 id 可能是 JSON number，进模型前统一字符串化（精度坑不能留到页面里）。
  * 曾经没做这层归一：详情页带出去的 skuId 是字符串、详情接口回来的 sku.id 是数字，
  * 结算页 `===` 比较永远落空，直接表现成"没有可结算的商品"。
  */
-export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' | 'categoryId' | 'skus' | 'minPriceAmount' | 'originalAmount' | 'skuCount' | 'imageUrls' | 'attributes' | 'flashSale'> & {
+export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' | 'categoryId' | 'skus' | 'minPriceAmount' | 'originalAmount' | 'skuCount' | 'imageUrls' | 'attributes' | 'productDiscount'> & {
   id: ApiId
   merchantId: ApiId
   categoryId: ApiId | null
@@ -64,12 +81,13 @@ export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' 
    */
   imageUrls?: StorefrontProduct['imageUrls'] | null
   attributes?: StorefrontProduct['attributes'] | null
-  /** 限时折扣（V91）：旧后端不下发，按没有处理。 */
-  flashSale?: { rate: ApiAmount; endsAt: string } | null
-  skus: Array<Omit<StorefrontProduct['skus'][number], 'id' | 'priceAmount' | 'originalAmount'> & {
+  /** 当前生效的原生商品折扣，结束时间为空表示长期活动。 */
+  productDiscount: { name: string | null; rate: ApiAmount; endsAt: string | null } | null
+  skus: Array<Omit<StorefrontProduct['skus'][number], 'id' | 'priceAmount' | 'originalAmount' | 'regularPriceAmount'> & {
     id: ApiId
     priceAmount: ApiAmount
     originalAmount: ApiAmount
+    regularPriceAmount: ApiAmount
   }>
 }
 
@@ -88,14 +106,15 @@ export function mapStorefrontProduct(wire: StorefrontProductWire): StorefrontPro
     skuCount: wire.skuCount ?? 0,
     imageUrls: wire.imageUrls ?? [],
     attributes: wire.attributes ?? [],
-    flashSale: wire.flashSale
-      ? { rate: normalizeAmount(wire.flashSale.rate) ?? '0', endsAt: wire.flashSale.endsAt }
+    productDiscount: wire.productDiscount
+      ? { name: wire.productDiscount.name, rate: normalizeAmount(wire.productDiscount.rate) ?? '0', endsAt: wire.productDiscount.endsAt }
       : null,
     skus: wire.skus.map((sku) => ({
       ...sku,
       id: normalizeId(sku.id, 'storefront sku id'),
       priceAmount: normalizeAmount(sku.priceAmount),
-      originalAmount: normalizeAmount(sku.originalAmount)
+      originalAmount: normalizeAmount(sku.originalAmount),
+      regularPriceAmount: normalizeAmount(sku.regularPriceAmount)
     }))
   }
 }
@@ -120,6 +139,7 @@ export async function fetchStorefrontProducts(
       signal: options.signal,
       // 空值不带参数（buildOptions 会丢掉 undefined 与空串），让后端走各自的不限分支
       query: {
+        merchantId: params.merchantId ?? undefined,
         categoryId: params.categoryId ?? undefined,
         sort: params.sort,
         keyword: params.keyword ?? undefined,

@@ -1,9 +1,8 @@
 /**
  * 商品详情页。
  *
- * 钉住淘宝式购买面板的结构：价格面板、规格选择、数量步进器（含库存上限与换规格重置）、
- * 以及两个真实购买按钮——加购物车调接口、立即购买带 skuId+quantity 进结算页；
- * 未登录点它们跳登录，售罄/无货时禁用。
+ * 验证规格、商品合计、库存数量限制及购物车和结算的数据传递。
+ * 未登录购买进入认证流程；售罄商品禁用购买，仍允许收藏。
  *
  * mock 用真实的 ref/computed 而不是普通对象：页面会 watch selectedSkuId 来重置数量，
  * 普通对象没有响应式，watch 永远不触发，换规格重置这条行为就测不到。
@@ -17,7 +16,7 @@ import type { ProductSku } from '../../app/features/commerce/model/product'
 
 function sku(overrides: Partial<ProductSku> = {}): ProductSku {
   return {
-    id: 's1',
+    regularPriceAmount: '30.00', regularPricePoints: null, id: 's1',
     skuCode: null,
     displayName: '默认',
     imageUrl: null,
@@ -43,7 +42,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     coverUrl: 'https://cdn.example.com/cover.png',
     imageUrls: [],
     attributes: [],
-    originalAmount: null,
+    originalPoints: null, originalAmount: null,
     skuCount: 1,
     listedAt: '2026-09-20T08:00:00Z',
     merchantId: '1',
@@ -51,7 +50,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     minPriceAmount: '30.00',
     minPricePoints: null,
     soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: [sku(), sku({ id: 's2', displayName: '烫金款', priceAmount: '35.00', stockQuantity: 2 })],
     ...overrides
   }
@@ -111,6 +110,10 @@ const evaluationApi = vi.hoisted(() => ({
   fetchProductEvaluations: vi.fn()
 }))
 vi.mock('../../app/features/commerce/api/product-evaluation', () => evaluationApi)
+const shopApi = vi.hoisted(() => ({ fetchShopOffers: vi.fn() }))
+vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()), ...shopApi
+}))
 
 const EMPTY_SUMMARY = {
   total: 0, averageScore: null, positive: 0, neutral: 0, negative: 0, withImages: 0, systemDefaults: 0,
@@ -127,19 +130,11 @@ const CheckoutDialogStub = defineComponent({
 
 const global = {
   stubs: {
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     UIcon: { props: ['name'], template: '<span :name="name" />' },
     CheckoutDialog: CheckoutDialogStub,
-    // 店铺优惠自己取数，在 shop-offers-panel.test.ts 里测；这里只看页面交给它的店铺与付法
-    ShopOffersPanel: {
-      props: ['merchantId', 'accepts'],
-      template: '<div data-testid="shop-offers-stub" :data-merchant="merchantId" :data-cash="accepts.cash" :data-points="accepts.points" />'
-    }
+    Teleport: true
   }
-}
-
-/** 等价格的拨动动画（gsap 350ms）落定。 */
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 describe('MarketDetailPage', () => {
@@ -161,6 +156,7 @@ describe('MarketDetailPage', () => {
     for (const spy of Object.values(feedback)) spy.mockClear()
     evaluationApi.fetchEvaluationSummary.mockReset().mockResolvedValue(EMPTY_SUMMARY)
     evaluationApi.fetchProductEvaluations.mockReset().mockResolvedValue(EMPTY_PAGE)
+    shopApi.fetchShopOffers.mockReset().mockResolvedValue({ shipping: { feeAmount: '0', feePoints: 0, freeOverAmount: null, freeOverPoints: null }, spendDiscount: null })
   })
 
   it('renders the purchase panel: price band, skus, quantity stepper and live buy actions', async () => {
@@ -183,20 +179,17 @@ describe('MarketDetailPage', () => {
 
   it('shows a running flash sale with the regular price struck, and the offers of this shop', async () => {
     detail.product.value = product({
-      flashSale: { rate: '0.80', endsAt: '2099-01-01T00:00:00Z' },
+      productDiscount: { name: null, rate: '0.80', endsAt: '2099-01-01T00:00:00Z' },
       skus: [sku({ priceAmount: '24.00', originalAmount: '30.00' })]
     })
     const wrapper = mount(MarketDetailPage, { global })
     await flushPromises()
-    await sleep(400)
 
     expect(wrapper.get('[data-testid="market-detail-price"]').text()).toContain('¥24.00')
-    expect(wrapper.get('[data-testid="market-detail-original-price"]').text()).toBe('¥30.00')
-    expect(wrapper.get('[data-testid="flash-sale-banner"]').text()).toContain('限时 8 折')
-    const offers = wrapper.get('[data-testid="shop-offers-stub"]')
-    expect(offers.attributes('data-merchant')).toBe('1')
-    expect(offers.attributes('data-cash')).toBe('true')
-    expect(offers.attributes('data-points')).toBe('false')
+    expect(wrapper.get('[data-testid="market-detail-original-price"] .sr-only').text()).toBe('¥30.00')
+    expect(wrapper.get('[data-testid="product-discount-summary"]').text()).toContain('限时 8 折')
+    expect(shopApi.fetchShopOffers).toHaveBeenCalledWith('1', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    expect(wrapper.get('[data-testid="shop-offers-shipping"]').text()).toContain('包邮')
   })
 
   it('adds the selected sku to the cart with the chosen quantity', async () => {
@@ -213,8 +206,6 @@ describe('MarketDetailPage', () => {
       { apiBase: 'http://localhost:8080', signal: expect.any(AbortSignal) }
     )
     expect(feedback.success).toHaveBeenCalledOnce()
-    // 数量变了会起价格拨动动画（gsap 350ms），等它落定再收尾，免得 teardown 时还有挂起的定时器
-    await sleep(500)
   })
 
   it('sends guests to login instead of calling the cart api', async () => {
@@ -243,7 +234,6 @@ describe('MarketDetailPage', () => {
     dialog.vm.$emit('close')
     await flushPromises()
     expect(dialog.props('source')).toBeNull()
-    await sleep(500)
   })
 
   it('sends a visitor to log in instead of opening the order confirmation', async () => {
@@ -274,25 +264,22 @@ describe('MarketDetailPage', () => {
     await plus.trigger('click')
     await plus.trigger('click')
     expect(wrapper.get('[data-testid="market-detail-quantity"]').text()).toBe('3')
-    // 大价格就是应付合计（¥30 × 3），拨动动画落定后显示 ¥90.00
-    await sleep(500)
-    expect(wrapper.get('[data-testid="market-detail-price"]').text()).toContain('90.00')
+    expect(wrapper.get('[data-testid="market-detail-price"]').attributes('aria-label')).toContain('3 件商品合计 ¥90.00')
+    expect(wrapper.find('[data-testid="market-detail-subtotal"]').exists()).toBe(false)
 
     // 换到库存只有 2 的规格：数量回 1，且最多加到 2
     await wrapper.get('[data-testid="market-detail-sku-s2"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="market-detail-quantity"]').text()).toBe('1')
     // 价格跟随规格变化：烫金款是 ¥35
-    await sleep(500)
     expect(wrapper.get('[data-testid="market-detail-price"]').text()).toContain('35.00')
-    // 规格 chip 的标签带价格，价差在点之前就看得见（自定义元素的 label 在 attribute 上）
-    expect(wrapper.get('[data-testid="market-detail-sku-s2"]').attributes('label')).toContain('35.00')
+    expect(wrapper.get('[data-testid="market-detail-sku-s2"]').text()).toContain('35.00')
+    expect(wrapper.get('[data-testid="market-detail-sku-s2"]').attributes('aria-pressed')).toBe('true')
     await plus.trigger('click')
     await plus.trigger('click')
     expect(wrapper.get('[data-testid="market-detail-quantity"]').text()).toBe('2')
     // 合计跟着数量走：¥35 × 2 = ¥70
-    await sleep(500)
-    expect(wrapper.get('[data-testid="market-detail-price"]').text()).toContain('70.00')
+    expect(wrapper.get('[data-testid="market-detail-price"]').attributes('aria-label')).toContain('2 件商品合计 ¥70.00')
     expect(plus.attributes('disabled')).toBeDefined()
   })
 
@@ -303,6 +290,21 @@ describe('MarketDetailPage', () => {
 
     expect(wrapper.find('[data-testid="market-detail-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="market-detail-page"] article').exists()).toBe(false)
+  })
+
+  it('updates the main and original totals exactly without accumulating rounded prices', async () => {
+    detail.product.value = product({ skus: [sku({ priceAmount: '0.10', originalAmount: '0.20' })] })
+    const wrapper = mount(MarketDetailPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="market-detail-quantity-plus"]').trigger('click')
+    await wrapper.get('[data-testid="market-detail-quantity-plus"]').trigger('click')
+    const price = wrapper.get('[data-testid="market-detail-price"]')
+    expect(price.find('.sr-only').text()).toBe('¥0.30')
+    expect(wrapper.get('[data-testid="market-detail-original-price"] .sr-only').text()).toBe('¥0.60')
+    expect(price.attributes('aria-label')).toContain('3 件商品合计 ¥0.30')
+    await wrapper.get('[data-testid="market-detail-quantity-minus"]').trigger('click')
+    expect(price.find('.sr-only').text()).toBe('¥0.20')
+    expect(wrapper.get('[data-testid="market-detail-original-price"] .sr-only').text()).toBe('¥0.40')
   })
 
   it('renders the image grid selector when any sku has an image', async () => {
@@ -378,8 +380,6 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-sku-s2"]').trigger('click')
     // 选中带图规格：主图联动切换成规格图（淘宝式）
     expect(wrapper.get('[data-testid="market-detail-cover"]').attributes('src')).toBe('https://cdn.example.com/gold.png')
-    // 换规格会起价格拨动动画，等它落定再收尾
-    await sleep(500)
   })
 
   // ------------------------------------------------------------------
@@ -433,7 +433,6 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-sku-s2"]').trigger('click')
     expect(wrapper.get('[data-testid="market-detail-cover"]').attributes('src'))
       .toBe('https://cdn.example.com/gold.png')
-    await sleep(500)
   })
 
   it('marks the thumbnail the main image is currently showing', async () => {
@@ -458,10 +457,9 @@ describe('MarketDetailPage', () => {
     // 规格图不在图册里，主图不来自图册，一个都不高亮才是实情
     await wrapper.get('[data-testid="market-detail-sku-s2"]').trigger('click')
     expect(current()).toEqual([false, false])
-    await sleep(500)
   })
 
-  it('drops a gallery image that fails to load instead of leaving a broken tile', async () => {
+  it('preserves failed gallery positions and lets the buyer retry the selected image', async () => {
     detail.product.value = product({
       coverUrl: null,
       imageUrls: [
@@ -477,10 +475,12 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-gallery-1"]').find('img').trigger('error')
 
     const remaining = wrapper.findAll('[data-testid^="market-detail-gallery-"]')
-    expect(remaining).toHaveLength(2)
-    // 剔掉的是坏的那张，后面的 c.png 没被连累
-    expect(remaining.map((tile) => tile.find('img').attributes('src')))
-      .toEqual(['https://cdn.example.com/a.png', 'https://cdn.example.com/c.png'])
+    expect(remaining).toHaveLength(3)
+    expect(remaining[1]!.find('img').exists()).toBe(false)
+    expect(remaining[2]!.find('img').attributes('src')).toBe('https://cdn.example.com/c.png')
+    await remaining[1]!.trigger('click')
+    await wrapper.get('[data-testid="market-detail-image-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="market-detail-cover"]').attributes('src')).toBe('https://cdn.example.com/broken.png')
   })
 
   it('falls back to the cover when the product carries no gallery', async () => {

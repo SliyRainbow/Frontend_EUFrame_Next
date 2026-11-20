@@ -57,6 +57,7 @@ function interpolate(template: string, values: Record<string, unknown>): string 
 export function useI18n() {
   return {
     locale,
+    n(value: number) { return new Intl.NumberFormat(locale.value).format(value) },
     setLocale(value: LocaleCode) {
       locale.value = value
     },

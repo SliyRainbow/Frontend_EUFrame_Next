@@ -13,7 +13,7 @@ import { fetchBoardModerators, type ForumBoardModerator } from '../../features/f
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 
 const props = defineProps<{ boardSlug: string }>()
 

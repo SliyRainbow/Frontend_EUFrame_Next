@@ -5,8 +5,7 @@ import {
   inferGamePlatform,
   isAllowedLinkHost,
   knownLinkHostName,
-  linkHost,
-  readablePackageName
+  linkHost
 } from '../../app/features/content/model/game'
 
 describe('game platform inference', () => {
@@ -32,17 +31,6 @@ describe('game platform inference', () => {
   ])('reads %s as %s / %s', (fileName, platform, architecture) => {
     expect(inferGamePlatform(fileName)).toBe(platform)
     expect(inferGameArchitecture(fileName)).toBe(architecture)
-  })
-})
-
-describe('readablePackageName', () => {
-  it.each([
-    ['20240105145956227-【Windows】Pink-Marmalade.zip', '【Windows】Pink-Marmalade.zip'],
-    ['20231012092141184-20231005193405521-luna-game合集.zip', 'luna-game合集.zip'],
-    ['2024-release-win64.zip', '2024-release-win64.zip'],
-    ['20240105145956227-', '20240105145956227-']
-  ])('shows %s as %s', (fileName, readable) => {
-    expect(readablePackageName(fileName)).toBe(readable)
   })
 })
 

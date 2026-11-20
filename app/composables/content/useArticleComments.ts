@@ -12,6 +12,27 @@ import { ApiBusinessCode } from '../../services/api-business-code'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 
+export interface CommentPagination {
+  cursor: Ref<string | null>
+  hasMore: Ref<boolean>
+}
+
+/** The detail loader checks the current article and session before applying the entire comment page. */
+export function articleCommentsSection<T extends { comments: ArticleCommentView[] }>(
+  pagination?: CommentPagination, fetcher: typeof fetchArticleComments = fetchArticleComments
+) {
+  return {
+    fetcher,
+    apply(detail: T, page: Awaited<ReturnType<typeof fetchArticleComments>>): T {
+      if (pagination) {
+        pagination.cursor.value = page.nextCursor
+        pagination.hasMore.value = page.hasMore
+      }
+      return { ...detail, comments: page.items }
+    }
+  }
+}
+
 export interface ArticleCommentSubmitPayload {
   content: string
   parentId?: string
@@ -69,7 +90,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
   const { sessionKey } = useAuthSession()
   const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
   const actions = useRequestScope(identity)
-  const pages = useRequestScope(() => JSON.stringify([identity.value, sort.value]))
+  const pages = useRequestScope(identity)
   const totalCount = computed(() => {
     const supplied = options.count === undefined ? undefined : toValue(options.count)
     return typeof supplied === 'number' && Number.isFinite(supplied)
@@ -144,7 +165,6 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     const target: ArticleCommentSort = next === 'hot' ? 'hot' : 'latest'
     const articleId = toValue(options.articleId)
     if (!articleId || target === sort.value || loadingMore.value) return
-    sort.value = target
     const request = pages.begin(true)
     loadingMore.value = true
     try {
@@ -155,6 +175,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         apiBase: toValue(options.apiBase), signal: request.signal
       })
       if (!request.current()) return
+      sort.value = target
       options.comments.value = page.items
       options.cursor.value = page.nextCursor
       options.hasMore.value = page.hasMore

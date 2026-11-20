@@ -18,6 +18,7 @@ export interface ContentFeedSnapshotData {
   seed?: number | null
   /** 快照是不是按查看者本人的兴趣排的；缺省（undefined）同 seed，表示沿用当前的。 */
   personalized?: boolean
+  batchId?: string | null
 }
 
 export interface FeedFingerprint {
@@ -227,6 +228,7 @@ export function normalizeHydratedEntry(
     loaded: value.loaded === true,
     seed: typeof value.seed === 'number' && Number.isSafeInteger(value.seed) ? value.seed : null,
     personalized: value.personalized === true,
+    ...(value.batchId !== undefined ? { batchId: value.batchId } : {}),
     fingerprint,
     invalidated: value.invalidated === true,
     // SSR 下发的时刻按服务器时钟记；客户端时钟慢的话它会落在「未来」，
@@ -261,5 +263,6 @@ export function snapshotFromPage(page: CursorPageDTO<ContentFeedItem>): ContentF
   // 服务端指定了种子（推荐会话）才记；没这个字段的接口不能把快照里已有的种子抹掉
   if (page.seed !== undefined) snapshot.seed = page.seed
   if (page.personalized !== undefined) snapshot.personalized = page.personalized
+  if (page.batchId !== undefined) snapshot.batchId = page.batchId
   return snapshot
 }

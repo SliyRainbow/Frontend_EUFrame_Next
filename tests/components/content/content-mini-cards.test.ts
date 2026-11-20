@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import GameFeatureShowcase from '../../../app/components/content/cards/GameFeatureShowcase.vue'
-import GalleryMiniCard from '../../../app/components/content/cards/GalleryMiniCard.vue'
+import GalleryFeatureCard from '../../../app/components/content/cards/GalleryFeatureCard.vue'
 import LiteratureFeatureCarousel from '../../../app/components/content/cards/LiteratureFeatureCarousel.vue'
 import ContentCardTags from '../../../app/components/content/common/ContentCardTags.vue'
 import type { GalleryCardData, GameCardData, LiteratureBookData } from '../../../app/types/content'
@@ -26,6 +26,8 @@ const literature: LiteratureBookData = {
 const literatureTwo: LiteratureBookData = { ...literature, id: 'book-2', title: 'Book Two', author: 'Writer Two' }
 
 describe('content discovery cards', () => {
+  beforeEach(() => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false))
+  afterEach(() => vi.restoreAllMocks())
   it('pauses literature rotation while the complete tag list is open', async () => {
     vi.useFakeTimers()
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
@@ -48,13 +50,16 @@ describe('content discovery cards', () => {
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').attributes('href')).toBe('/literature/book-1')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
     expect(wrapper.get('[data-testid="literature-carousel-read"]').attributes('href')).toBe('/literature/book-1')
-    expect(wrapper.get('[data-testid="literature-carousel-rank"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="literature-carousel-choice"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('.ui-carousel-pagination__items').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('热门阅读')
+    expect(wrapper.text()).not.toContain('读者热榜')
     expect(wrapper.find('[data-testid="literature-carousel-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="literature-carousel-next"]').trigger('click')
+    await wrapper.findAll('[data-testid="literature-carousel-choice"]')[1]!.trigger('click')
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book Two')
     expect(wrapper.get('[data-testid="literature-carousel-read"]').attributes('href')).toBe('/literature/book-2')
-    expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')[1]!.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="literature-carousel-choice"]')[1]!.attributes('aria-pressed')).toBe('true')
     wrapper.unmount()
   })
 
@@ -63,8 +68,9 @@ describe('content discovery cards', () => {
     const wrapper = mount(LiteratureFeatureCarousel, { props: { items: [literature, literatureTwo] }, global })
     const region = wrapper.get('section')
     await region.trigger('focusin')
-    await region.trigger('mouseenter')
-    await region.trigger('mouseleave')
+    await region.trigger('keydown', { key: 'Tab' })
+    await region.trigger('pointerenter', { pointerType: 'mouse' })
+    await region.trigger('pointerleave', { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(9000)
     expect(wrapper.get('[data-testid="literature-carousel-title"]').text()).toBe('Book')
 
@@ -156,38 +162,33 @@ describe('content discovery cards', () => {
     }
   })
 
-  it('switches the active game without enlarging a regular game card', async () => {
+  it('switches the selected game within its own preview cards', async () => {
     const wrapper = mount(GameFeatureShowcase, { props: { items: [game, gameTwo] }, global })
-
-    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
-    expect(wrapper.get('[data-testid="game-showcase-media"]').classes()).toContain('group')
-    expect(wrapper.findAll('[data-testid="game-showcase-title"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="game-showcase-overlay-title"]').exists()).toBe(false)
+    const selected = () => wrapper.get('[data-testid="game-showcase-feature"]')
+    expect(selected().get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(wrapper.findAll('[data-testid="game-showcase-choice"]')).toHaveLength(2)
     expect(wrapper.find('[data-testid="game-card"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-showcase-cover"]').exists()).toBe(false)
     await wrapper.get('[data-testid="game-showcase-next"]').trigger('click')
-    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game Two')
-    await wrapper.findAll('[data-testid="game-showcase-pagination-dot"]')[0]!.trigger('click')
-    expect(wrapper.get('[data-testid="game-showcase-title"]').text()).toBe('Game')
-    expect(wrapper.get('[data-testid="game-showcase-title-link"]').attributes('href')).toBe('/games/game-1')
+    expect(selected().get('[data-testid="game-showcase-title"]').text()).toBe('Game Two')
+    await wrapper.findAll('[data-testid="game-showcase-choice"]')[0]!.trigger('click')
+    expect(selected().get('[data-testid="game-showcase-title"]').text()).toBe('Game')
+    expect(selected().get('[data-testid="game-showcase-cover-link"]').attributes('href')).toBe('/games/game-1')
     wrapper.unmount()
   })
 
-  it('renders the gallery link with an optional rank badge', () => {
+  it('presents a gallery work with its own dimensions, publisher and engagement data', () => {
     const item: GalleryCardData = {
-      id: 'g1', title: '画集一', author: '画师', avatarUrl: null, coverUrl: '/g1.jpg',
+      id: '9007199254740993', title: '画集一', author: '画师', avatarUrl: '/artist.jpg', coverUrl: '/g1.jpg',
+      coverWidth: 900, coverHeight: 1200,
       ratio: '1:1', thumbHue: 0, likes: '12', views: '34', ago: '今天', tags: []
     }
-    const plain = mount(GalleryMiniCard, { props: { data: item }, global })
-    expect(plain.get('[data-testid="gallery-mini-card"]').attributes('href')).toBe('/gallery/g1')
-    expect(plain.find('[data-testid="gallery-mini-card-rank"]').exists()).toBe(false)
-
-    const ranked = mount(GalleryMiniCard, { props: { data: item, rank: 1 }, global })
-    const badge = ranked.get('[data-testid="gallery-mini-card-rank"]')
-    expect(badge.text()).toBe('1')
-    expect(badge.text()).toBe('1')
-
-    const third = mount(GalleryMiniCard, { props: { data: item, rank: 3 }, global })
-    expect(third.get('[data-testid="gallery-mini-card-rank"]').text()).toBe('3')
+    const wrapper = mount(GalleryFeatureCard, { props: { data: item }, global })
+    expect(wrapper.get('[data-testid="gallery-feature-link"]').attributes('href')).toBe('/gallery/9007199254740993')
+    expect(wrapper.get('[data-testid="gallery-feature-card"]').classes()).not.toContain('is-long-cover')
+    expect(wrapper.get('[data-testid="gallery-feature-title"]').text()).toBe('画集一')
+    expect(wrapper.get('[data-testid="gallery-feature-likes"]').text()).toBe('12')
+    expect(wrapper.get('[data-testid="content-publisher-avatar-image"]').attributes('src')).toBe('/artist.jpg')
+    expect(wrapper.find('[data-testid="gallery-mini-card-rank"]').exists()).toBe(false)
   })
 })

@@ -20,7 +20,7 @@ describe('literature detail presentation', () => {
     expect(result).toMatchObject({
       id: '91', title: 'The Long Read', bodyHtml: '<p>An introduction</p>', coverUrl: '/cover.jpg', coverWidth: 600, coverHeight: 800,
       wordCount: 12800, readingMinutes: 43, commentCount: 8, author: { id: '7', nickname: 'Writer' },
-      chapters: [], latestChapterAt: '', inlineChapter: null
+      chapters: [], latestChapterAt: ''
     })
     expect(result.actions.map(action => action.key)).toEqual(['like', 'favorite', 'comment', 'share'])
   })

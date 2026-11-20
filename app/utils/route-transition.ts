@@ -1,4 +1,5 @@
 import { gsap } from 'gsap'
+import { createTransitionInteraction } from './ui-motion'
 
 interface RouteWithLayout {
   matched?: unknown[]
@@ -26,17 +27,11 @@ function prefersReducedMotion() {
 }
 
 export function createSameLayoutPageTransition(applyPendingScroll: (element: Element) => void) {
-  const interactionSuspended = new WeakSet<Element>()
-
-  function suspendInteraction(element: Element) {
-    if (element.hasAttribute('inert')) return
-    interactionSuspended.add(element)
-    element.setAttribute('inert', '')
-  }
+  const interaction = createTransitionInteraction()
 
   function finishTransition(element: Element) {
     clearTransitionStyles(element)
-    if (interactionSuspended.delete(element)) element.removeAttribute('inert')
+    interaction.restore(element)
   }
 
   function cancelTransition(element: Element) {
@@ -50,7 +45,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
     css: false,
     onBeforeLeave(element: Element) {
       gsap.killTweensOf(element)
-      suspendInteraction(element)
+      interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return
@@ -77,7 +72,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
     },
     onBeforeEnter(element: Element) {
       gsap.killTweensOf(element)
-      suspendInteraction(element)
+      interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return

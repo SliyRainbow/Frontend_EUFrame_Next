@@ -1,0 +1,68 @@
+import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+
+export interface CarouselAutoplayProgress {
+  durationMs: number
+  elapsedMs: number
+  running: boolean
+  revision: number
+}
+
+interface CarouselAutoplayOptions {
+  intervalMs: number
+  enabled: () => boolean
+  paused: () => boolean
+  onAdvance: () => void
+}
+
+/** 轮播与装饰性进度共用时钟，暂停期间保留已经经过的展示时间。 */
+export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
+  const progress = shallowRef<CarouselAutoplayProgress>({ durationMs: options.intervalMs, elapsedMs: 0, running: false, revision: 0 })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let startedAt: number | undefined
+  let elapsedMs = 0
+  let mounted = false
+
+  function stop() {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+    if (startedAt !== undefined) elapsedMs = Math.min(options.intervalMs, elapsedMs + Math.max(0, performance.now() - startedAt))
+    startedAt = undefined
+  }
+
+  function sync() {
+    stop()
+    const enabled = options.enabled()
+    if (!enabled) elapsedMs = 0
+    const running = mounted && enabled && !options.paused() && !document.hidden
+    progress.value = { durationMs: options.intervalMs, elapsedMs, running, revision: progress.value.revision + 1 }
+    if (!running) return
+    startedAt = performance.now()
+    timer = setTimeout(() => {
+      timer = undefined
+      startedAt = undefined
+      elapsedMs = 0
+      options.onAdvance()
+      if (timer === undefined) sync()
+    }, options.intervalMs - elapsedMs)
+  }
+
+  function reset() {
+    stop()
+    elapsedMs = 0
+    sync()
+  }
+
+  watch([options.enabled, options.paused], sync, { flush: 'sync' })
+  onMounted(() => {
+    mounted = true
+    document.addEventListener('visibilitychange', sync)
+    sync()
+  })
+  onBeforeUnmount(() => {
+    mounted = false
+    stop()
+    document.removeEventListener('visibilitychange', sync)
+  })
+
+  return { progress, reset }
+}

@@ -96,14 +96,16 @@ describe('MixedContentCard', () => {
     expect(wrapper.get('a').attributes('href')).toBe('/games/9')
   })
 
-  it('renders a gallery as exactly one link, without nesting anchors', () => {
+  it('keeps gallery work and tag links independent without nesting anchors', () => {
     const wrapper = mount(MixedContentCard, {
       props: { item: makeContent({ id: 9, type: 'GALLERY', preview: { kind: 'GALLERY', layoutStyle: 'GRID', aspectRatio: '16:9' } }) },
       global
     })
 
-    expect(wrapper.get('[data-testid="gallery-card"]').attributes('href')).toBe('/gallery/9')
-    expect(wrapper.findAll('a')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="gallery-card-link"]').attributes('href')).toBe('/gallery/9')
+    expect(wrapper.findAll('[data-testid="gallery-card-link"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="content-card-tags"] a')).toHaveLength(1)
+    expect(wrapper.find('a a, a button').exists()).toBe(false)
   })
 
   it('keeps the waterfall spacing wrapper (mb-3 + break-inside-avoid)', () => {

@@ -7,7 +7,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
-import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../utils/music-lyrics'
+import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/music-lyrics'
 import { useMusicLyrics } from '../../../composables/content/useMusicLyrics'
 
 const props = withDefaults(defineProps<{

@@ -1,16 +1,8 @@
-/**
- * 帖子流：按 (版块, 栏目筛选, 排序) 维度加载 + 游标翻页。
- *
- * 首屏走 useAsyncData（与文章列表页的 useContentFeed 同一策略）：
- *   - SSR 直出第一页数据，避免首帧闪现空态；
- *   - 客户端路由切换时 lazy 进页，pending 立即为 true，由页面骨架屏兜底；
- *   - 切换版块/排序触发 refresh，dedupe:'cancel' 中断在途请求，无竞态。
- *
- * 翻页增量不进 useAsyncData 快照：payload 只承载第一页，深翻的数据留在
- * tailPage（客户端内存），第一页快照被替换（维度切换/刷新）时整体丢弃。
- */
-import { computed, ref, watch, type Ref } from 'vue'
-import { useAsyncData, useRuntimeConfig } from '#imports'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
+import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
+import { ApiError, type Fetcher } from '../../services/http'
 import {
   fetchForumTopics,
   type ForumTopicPage,
@@ -19,78 +11,127 @@ import {
   type ForumTopicSummary
 } from '../../features/forum/api/forum'
 
-interface ForumTopicTail {
+interface TopicSnapshot {
+  owner: string
+  page: ForumTopicPage
+}
+
+interface TopicTail {
   items: ForumTopicSummary[]
   nextCursor: string | null
   hasMore: boolean
 }
 
+/** 帖子首屏由 SSR 提供；分页和重试结果仅对当前账号、版块及筛选条件生效。 */
 export function useForumTopics(
   board: Ref<string | null>,
   sort: Ref<ForumTopicSort>,
-  filter: Ref<ForumTopicFilter>
+  filter: Ref<ForumTopicFilter>,
+  subject?: Ref<string | null>
 ) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
-
-  /** 深翻状态；null 表示未翻页，游标/hasMore 以第一页快照为准 */
-  const tailPage = ref<ForumTopicTail | null>(null)
+  const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
+  const { sessionKey } = useAuthSession()
+  const identity = computed(() => JSON.stringify([sessionKey.value, board.value, sort.value, filter.value, subject?.value ?? null]))
+  const tailRequests = useRequestScope(identity)
+  const previousSnapshot = shallowRef<TopicSnapshot | null>(null)
+  const tail = shallowRef<TopicTail | null>(null)
   const loadingMore = ref(false)
+  const loadMoreError = ref<unknown>(null)
 
-  const { data, pending, error, refresh: execute } = useAsyncData<ForumTopicPage | null>(
-    'forum-topics',
-    (_app, context: { signal: AbortSignal }) => fetchForumTopics(
-      { board: board.value ?? undefined, sort: sort.value, filter: filter.value },
-      { apiBase, signal: context.signal }
-    ),
+  function query() {
+    return { board: board.value ?? undefined, sort: sort.value, filter: filter.value, subject: subject?.value ?? undefined }
+  }
+
+  function pageError(reason: unknown): never {
+    if (reason instanceof ApiError) reason.silent = true
+    throw reason
+  }
+
+  const { data, pending, error, refresh: execute } = useAsyncData<TopicSnapshot | null>(
+    computed(() => `forum-topics:${identity.value}`),
+    async (_app, context) => {
+      const owner = identity.value
+      const page = await fetchForumTopics(query(), { apiBase, fetcher: requestFetch, signal: context.signal }).catch(pageError)
+      return { owner, page }
+    },
     { lazy: true, dedupe: 'cancel', default: () => null }
   )
 
-  // 第一页快照被替换（维度切换/刷新）时丢弃深翻缓存
-  watch(data, () => { tailPage.value = null })
-  watch([board, sort, filter], () => { void refresh() })
+  const snapshot = computed(() => {
+    const current = data.value?.owner === identity.value ? data.value : previousSnapshot.value
+    return current?.owner === identity.value ? current : null
+  })
 
-  /** 当前分页游标来源：翻过页用 tailPage，否则用第一页快照 */
-  const pagination = computed(() => tailPage.value ?? data.value)
+  function cancelPagination() {
+    tailRequests.invalidate()
+    loadingMore.value = false
+    loadMoreError.value = null
+  }
+
+  watch(identity, () => {
+    cancelPagination()
+    previousSnapshot.value = null
+    tail.value = null
+  }, { flush: 'sync' })
+
+  watch(data, value => {
+    if (!value || value.owner !== identity.value) return
+    previousSnapshot.value = value
+    cancelPagination()
+    tail.value = null
+  }, { immediate: true, flush: 'sync' })
+
+  const pagination = computed(() => tail.value ?? snapshot.value?.page)
+  const items = computed(() => [...(snapshot.value?.page.items ?? []), ...(tail.value?.items ?? [])])
 
   async function refresh() {
+    if (pending.value) return
+    cancelPagination()
     await execute({ dedupe: 'cancel' })
   }
 
   async function loadMore() {
-    const base = data.value
+    const base = snapshot.value
     const cursor = pagination.value?.nextCursor
     if (!base || !pagination.value?.hasMore || !cursor || loadingMore.value || pending.value) return
+    const request = tailRequests.begin()
     loadingMore.value = true
     try {
       const page = await fetchForumTopics(
-        { board: board.value ?? undefined, sort: sort.value, filter: filter.value, cursor },
-        { apiBase }
-      )
-      // 等待期间第一页快照已被替换（维度切换）则丢弃本次结果
-      if (data.value !== base) return
-      tailPage.value = {
-        items: [...(tailPage.value?.items ?? []), ...page.items],
+        { ...query(), cursor }, { apiBase, signal: request.signal }
+      ).catch(pageError)
+      if (!request.current() || snapshot.value !== base) return
+      const knownIds = new Set([...base.page.pinned, ...items.value].map(topic => topic.id))
+      const additions = page.items.filter(topic => {
+        if (knownIds.has(topic.id)) return false
+        knownIds.add(topic.id)
+        return true
+      })
+      tail.value = {
+        items: [...(tail.value?.items ?? []), ...additions],
         nextCursor: page.nextCursor,
         hasMore: page.hasMore
       }
+      loadMoreError.value = null
+    } catch (reason) {
+      if (request.current()) loadMoreError.value = reason
     } finally {
-      loadingMore.value = false
+      if (request.current()) loadingMore.value = false
+      request.finish()
     }
   }
 
-  const errorMessage = computed(() => {
-    if (!error.value) return null
-    return error.value instanceof Error ? error.value.message : '帖子加载失败'
-  })
-
   return {
-    pinned: computed(() => data.value?.pinned ?? []),
-    items: computed(() => [...(data.value?.items ?? []), ...(tailPage.value?.items ?? [])]),
+    pinned: computed(() => snapshot.value?.page.pinned ?? []),
+    items,
     hasMore: computed(() => pagination.value?.hasMore ?? false),
+    loaded: computed(() => snapshot.value !== null),
     pending,
     loadingMore: computed(() => loadingMore.value),
-    error: errorMessage,
+    loadMoreError: computed(() => loadMoreError.value),
+    error,
     refresh,
     loadMore
   }

@@ -49,7 +49,7 @@ const layoutNotes = computed(() => {
     topbar.hidden.length ? t('theme.summary.topbarHidden', { count: topbar.hidden.length }) : null,
     home.hero.display !== 'STANDARD' || home.hero.image || home.hero.title ? t('theme.summary.heroChanged') : null,
     home.feeds.order.length || home.feeds.hidden.length || home.feeds.initial ? t('theme.summary.feedsArranged') : null,
-    home.columns !== 4 ? t('theme.summary.columns', { count: home.columns }) : null
+    home.columns !== 5 ? t('theme.summary.columns', { count: home.columns }) : null
   ].filter((note): note is string => note !== null)
 })
 </script>

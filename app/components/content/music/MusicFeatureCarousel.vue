@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
+import ActionLink from '../../ui/ActionLink.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import type { MusicTrackData } from '../../../types/music'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
+import { vImageFailure } from '../../../utils/image-failure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
+import ContentCoverScrim from '../common/ContentCoverScrim.vue'
+import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
+import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import ContentCardTags from '../common/ContentCardTags.vue'
+import ContentCoverToolbar from '../common/ContentCoverToolbar.vue'
+import { useElementWidth } from '../../../composables/ui/useElementWidth'
 
 type CoverPosition = 'active' | 'previous' | 'next' | 'previous-outer' | 'next-outer' | 'hidden'
 
@@ -15,18 +24,56 @@ const { t } = useI18n()
 const activeIndex = ref(0)
 const hovered = ref(false)
 const focused = ref(false)
+const tagsOpen = ref(false)
 const reducedMotion = useReducedMotion()
-const pageHidden = ref(false)
 const stage = ref<HTMLElement | null>(null)
+const stageWidth = useElementWidth(stage)
+const wide = computed(() => stageWidth.value >= 640)
+const coverTagsHost = ref<HTMLElement | null>(null)
+const expandedTagsHost = ref<HTMLElement | null>(null)
+const expandedTagsOutside = ref(false)
+function setCoverTagsHost(element: Element | ComponentPublicInstance | null, index: number) {
+  if (index === activeIndex.value) coverTagsHost.value = element instanceof HTMLElement ? element : null
+}
+// Move the whole toolbar together if expanded tags or the rising summary would
+// push it outside the square artwork, retaining the user's focused control.
+watch([tagsOpen, stageWidth, coverTagsHost], async ([open], _previous, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  if (!open) { expandedTagsOutside.value = false; return }
+  await nextTick()
+  const host = coverTagsHost.value
+  const cover = host?.closest('.music-feature-carousel__jacket')
+  if (!current || !wide.value || expandedTagsOutside.value || !host || !cover) return
+  function keepToolbarVisible() {
+    if (!current || expandedTagsOutside.value || !host || !cover || host.getBoundingClientRect().top >= cover.getBoundingClientRect().top) return
+    const focusedTag = document.activeElement instanceof HTMLElement && host.contains(document.activeElement) ? document.activeElement : null
+    expandedTagsOutside.value = true
+    void nextTick(() => focusedTag?.focus({ preventScroll: true }))
+  }
+  keepToolbarVisible()
+  if (typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(keepToolbarVisible)
+  observer.observe(host)
+  const details = host.closest('.music-feature-carousel__cover-details')
+  if (details) observer.observe(details)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
 const failedCovers = ref(new Set<string>())
+function markCoverFailed(source: string) {
+  failedCovers.value.add(source)
+}
 const repositioning = ref<Record<string, CoverPosition>>({})
 const wrapGeneration = ref<Record<string, number>>({})
 const items = computed(() => props.items.slice(0, 5))
 const active = computed(() => items.value[activeIndex.value] ?? null)
-let timer: ReturnType<typeof setInterval> | undefined
-let touch: { id: number; x: number; y: number } | undefined
-let suppressClickUntil = 0
-let mounted = false
+const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && items.value.length > 1, onSwipe: move })
+const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+  intervalMs: 8000,
+  enabled: () => !props.loading && items.value.length > 1 && !reducedMotion.value,
+  paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
+  onAdvance: () => move(1)
+})
 
 function position(index: number): CoverPosition {
   const distance = (index - activeIndex.value + items.value.length) % items.value.length
@@ -38,21 +85,11 @@ function position(index: number): CoverPosition {
   return 'hidden'
 }
 
-function stopRotation() {
-  if (timer) clearInterval(timer)
-  timer = undefined
-}
-
-function startRotation() {
-  stopRotation()
-  if (!mounted || props.loading || items.value.length < 2 || hovered.value || focused.value || reducedMotion.value || pageHidden.value) return
-  timer = setInterval(() => move(1), 8000)
-}
-
 function select(index: number) {
-  if (index < 0 || index >= items.value.length) return
+  if (props.loading || index < 0 || index >= items.value.length) return
+  tagsOpen.value = false
   const offsets = { active: 0, previous: -1, next: 1, 'previous-outer': -2, 'next-outer': 2, hidden: 0 }
-  const focusedCover = stage.value?.querySelector<HTMLElement>('[data-testid="music-carousel-slide"]:focus-within')
+  const focusedCover = document.activeElement?.closest('[data-testid="music-carousel-slide"]')
   const previous = items.value.map((_, itemIndex) => position(itemIndex))
   activeIndex.value = index
   // 换位前保留原位置：先在原侧淡出，再在另一侧展开，反向切换也一样。
@@ -61,10 +98,10 @@ function select(index: number) {
       ? [[item.id, previous[itemIndex]!]] : []
   )))
   for (const id of Object.keys(repositioning.value)) wrapGeneration.value[id] = (wrapGeneration.value[id] ?? 0) + 1
-  if (focusedCover?.dataset.coverId && repositioning.value[focusedCover.dataset.coverId]) {
+  if (focusedCover && stage.value?.contains(focusedCover)) {
     void nextTick(() => stage.value?.querySelector<HTMLAnchorElement>('[data-testid="music-carousel-cover-link"]')?.focus({ preventScroll: true }))
   }
-  startRotation()
+  resetAutoplay()
 }
 
 function move(direction: -1 | 1) {
@@ -81,124 +118,112 @@ function onFocusOut(event: FocusEvent) {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
 }
 
-function onPointerDown(event: PointerEvent) {
-  if (event.pointerType === 'mouse' || (event.target as Element).closest('button')) return
-  touch = { id: event.pointerId, x: event.clientX, y: event.clientY }
-  stopRotation()
-}
-
-function onPointerMove(event: PointerEvent) {
-  if (!touch || touch.id !== event.pointerId) return
-  const dx = Math.abs(event.clientX - touch.x)
-  const dy = Math.abs(event.clientY - touch.y)
-  if (dx > 40 && dx > dy) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-}
-
-function cancelTouch() {
-  touch = undefined
-  startRotation()
-}
-
-function onPointerUp(event: PointerEvent) {
-  if (!touch || touch.id !== event.pointerId) return
-  const dx = event.clientX - touch.x
-  const dy = event.clientY - touch.y
-  touch = undefined
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-    suppressClickUntil = Date.now() + 500
-    move(dx < 0 ? 1 : -1)
-  }
-  startRotation()
-}
-
-function onClick(event: MouseEvent) {
-  if (Date.now() < suppressClickUntil && !(event.target as Element).closest('button')) {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-}
-
-function syncEnvironment() {
-  pageHidden.value = document.hidden
-  startRotation()
-}
-
-watch([reducedMotion, hovered, focused, () => props.loading], startRotation)
 watch(() => items.value.map(item => item.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
   activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
   repositioning.value = {}
   wrapGeneration.value = Object.fromEntries(ids.map(id => [id, wrapGeneration.value[id] ?? 0]))
-  startRotation()
-})
-
-onMounted(() => {
-  mounted = true
-  document.addEventListener('visibilitychange', syncEnvironment)
-  syncEnvironment()
-})
-onBeforeUnmount(() => {
-  mounted = false
-  stopRotation()
-  document.removeEventListener('visibilitychange', syncEnvironment)
+  resetAutoplay()
 })
 </script>
 
 <template>
   <section
     v-if="loading || active"
-    class="carousel-hover-region music-feature-carousel"
+    class="music-feature-carousel"
     :data-testid="loading ? 'music-feature-carousel-skeleton' : 'music-feature-carousel'"
     :aria-label="t('musicCarousel.label')"
     :aria-roledescription="t('musicCarousel.carousel')"
     :aria-busy="loading"
-    @mouseenter="hovered = true"
-    @mouseleave="hovered = false"
-    @focusin="focused = true"
+    @pointerenter="hovered = $event.pointerType === 'mouse'"
+    @pointerleave="hovered = false"
+    @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
+    @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
+    @keydown.capture="focused = true"
     @focusout="onFocusOut"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
   >
-    <div ref="stage" data-testid="music-carousel-stage" class="music-feature-carousel__stage" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="cancelTouch" @click.capture="onClick">
+    <div ref="expandedTagsHost" data-testid="music-carousel-expanded-tags-host" class="music-feature-carousel__expanded-tags-host" />
+    <div ref="stage" v-bind="swipeHandlers" data-testid="music-carousel-stage" class="music-feature-carousel__stage ui-carousel-swipe">
       <template v-if="loading">
         <div v-for="state in ['previous-outer', 'previous', 'next', 'next-outer', 'active']" :key="state" class="music-feature-carousel__slide" :class="`is-${state}`" aria-hidden="true">
-          <span class="music-feature-carousel__jacket ef-shimmer" />
+          <div class="music-feature-carousel__jacket ef-shimmer">
+            <div v-if="state === 'active'" class="music-feature-carousel__cover-details">
+              <div class="music-feature-carousel__cover-tags-host music-feature-carousel__cover-tags-skeleton">
+                <ContentCoverToolbar class="music-feature-carousel__toolbar">
+                  <div class="flex flex-wrap gap-1.5"><span v-for="tag in 3" :key="tag" class="ef-shimmer h-6 w-16 rounded-full" /></div>
+                  <template #action><div class="music-feature-carousel__cover-action ui-carousel-action ef-shimmer h-10 w-32 rounded-full" /></template>
+                </ContentCoverToolbar>
+              </div>
+            </div>
+          </div>
         </div>
       </template>
       <template v-else>
         <div v-for="(item, index) in items" :key="`${item.id}:${wrapGeneration[item.id] ?? 0}`" class="music-feature-carousel__slide" :class="[`is-${position(index)}`, { 'is-repositioning': Boolean(repositioning[item.id]) }]" :data-cover-id="item.id" :data-wrap-from="repositioning[item.id]" :aria-hidden="position(index) === 'hidden'" :inert="position(index) === 'hidden'" data-testid="music-carousel-slide" :data-position="position(index)">
           <div class="music-feature-carousel__jacket">
-            <img v-if="safeImageUrl(item.coverUrl) && !failedCovers.has(item.id)" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" class="music-feature-carousel__image pointer-events-none h-full w-full object-cover" :loading="index === 0 ? 'eager' : 'lazy'" @error="failedCovers.add(item.id)">
+            <img v-if="safeImageUrl(item.coverUrl) && !failedCovers.has(safeImageUrl(item.coverUrl))" v-image-failure="markCoverFailed" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" class="music-feature-carousel__image pointer-events-none h-full w-full object-cover" :loading="index === 0 ? 'eager' : 'lazy'">
             <ContentCoverPlaceholder v-else kind="music" :title="item.title" class="pointer-events-none" />
-            <NuxtLink v-if="index === activeIndex" :to="`/music/${encodeURIComponent(item.id)}`" :aria-label="item.title" data-testid="music-carousel-cover-link" class="music-feature-carousel__hit">
+            <NuxtLink v-if="index === activeIndex" :to="`/music/${encodeURIComponent(item.id)}`" :aria-label="item.title" :aria-description="item.editorRecommendation?.trim() || undefined" data-testid="music-carousel-cover-link" class="music-feature-carousel__hit">
               <md-ripple />
             </NuxtLink>
-            <button v-else type="button" class="music-feature-carousel__hit" :aria-label="t('musicCarousel.select', { title: item.title })" @click="selectPreview(index)">
+            <button v-else type="button" class="music-feature-carousel__hit" :aria-label="t('musicCarousel.select', { title: item.title })" :aria-description="item.editorRecommendation?.trim() || undefined" @click="selectPreview(index)">
               <md-ripple />
             </button>
+            <div v-if="index === activeIndex || item.editorRecommendation?.trim()" class="music-feature-carousel__cover-details" :class="{ 'has-summary': Boolean(item.editorRecommendation?.trim()) }">
+              <div v-if="index === activeIndex" :ref="element => setCoverTagsHost(element, index)" data-testid="music-carousel-cover-tags-host" class="music-feature-carousel__cover-tags-host" />
+              <div v-if="item.editorRecommendation?.trim()" data-testid="music-carousel-cover-summary" class="music-feature-carousel__cover-summary" aria-hidden="true">
+                <ContentCoverScrim class="music-feature-carousel__cover-scrim" />
+                <div class="music-feature-carousel__summary-content">
+                  <div class="px-4 pt-2"><p class="line-clamp-2 text-xs leading-5">{{ item.editorRecommendation.trim() }}</p></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <IconButton v-if="items.length > 1" data-testid="music-carousel-previous" class="carousel-hover-control music-feature-carousel__arrow is-previous" :label="t('musicCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
-        <IconButton v-if="items.length > 1" data-testid="music-carousel-next" class="carousel-hover-control music-feature-carousel__arrow is-next" :label="t('musicCarousel.next')" icon="i-lucide-chevron-right" @click="move(1)" />
       </template>
     </div>
 
     <div class="music-feature-carousel__caption" aria-live="polite" aria-atomic="true">
       <template v-if="loading">
-        <div class="ef-shimmer mx-auto h-5 w-3/4 rounded" />
-        <div class="ef-shimmer mx-auto mt-2 h-4 w-1/3 rounded" />
+        <div class="ef-shimmer mx-auto h-6 w-3/4 rounded" />
+        <div class="music-feature-carousel__tags music-feature-carousel__caption-tags-skeleton" aria-hidden="true"><div class="flex justify-center gap-1.5"><span v-for="tag in 3" :key="tag" class="ef-shimmer h-6 w-16 rounded-full" /></div></div>
+        <div class="music-feature-carousel__summary ef-shimmer mt-1 w-full rounded" />
+        <div class="ef-shimmer mx-auto mt-1 h-6 w-1/3 rounded" />
       </template>
       <div v-else-if="active" :key="active.id" class="music-feature-carousel__caption-content">
         <NuxtLink :to="`/music/${encodeURIComponent(active.id)}`" data-testid="music-carousel-title-link" class="hover:text-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)]">
-          <h2 data-testid="music-carousel-title" class="line-clamp-2 break-words text-base font-semibold leading-6">{{ active.title }}</h2>
+          <h2 data-testid="music-carousel-title" class="music-feature-carousel__title line-clamp-2 break-words text-base font-semibold leading-6">{{ active.title }}</h2>
         </NuxtLink>
-        <p class="mt-1 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ active.author }}</p>
+        <Teleport :to="(expandedTagsOutside ? expandedTagsHost : coverTagsHost) ?? 'body'" :disabled="!wide || !coverTagsHost">
+          <ContentCoverToolbar class="music-feature-carousel__toolbar">
+            <div v-if="active.tags.length" data-carousel-swipe-ignore class="music-feature-carousel__tags" @keydown.stop @keydown.left.prevent @keydown.right.prevent>
+              <ContentCardTags :tags="active.tags" :class="wide ? 'justify-start' : 'justify-center'" @open-change="tagsOpen = $event" />
+            </div>
+            <template #action>
+              <ActionLink :to="`/music/${encodeURIComponent(active.id)}`" data-testid="music-carousel-listen" data-carousel-swipe-ignore class="music-feature-carousel__cover-action ui-carousel-action" icon="i-lucide-headphones">{{ t('musicCarousel.listen') }}</ActionLink>
+            </template>
+          </ContentCoverToolbar>
+        </Teleport>
+        <p v-if="active.editorRecommendation?.trim()" data-testid="music-carousel-summary" class="music-feature-carousel__summary mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ active.editorRecommendation.trim() }}</p>
+        <p data-testid="music-carousel-publisher" class="mt-1 flex min-w-0 items-center justify-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <ContentPublisherAvatar :src="active.avatarUrl" loading="eager" />
+          <span class="min-w-0 truncate">{{ active.author }}</span>
+        </p>
       </div>
     </div>
 
-    <div v-if="loading || items.length > 1" class="music-feature-carousel__controls">
-      <span v-if="loading" class="ef-shimmer h-2 w-24 rounded-full" aria-hidden="true" />
-      <CarouselPagination v-else :items="items.map(item => ({ id: item.id, label: t('musicCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :label="t('musicCarousel.label')" item-test-id="music-carousel-dot" @select="select" />
+    <div v-if="loading || items.length > 1" class="music-feature-carousel__controls ui-carousel-controls">
+      <div v-if="loading" class="ef-shimmer h-10 w-72 max-w-full rounded-full" aria-hidden="true" />
+      <CarouselPagination v-else :items="items.map(item => ({ id: item.id, label: t('musicCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :progress="autoplayProgress" :label="t('musicCarousel.label')" item-test-id="music-carousel-dot" @select="select">
+        <template #previous>
+          <IconButton data-testid="music-carousel-previous" :label="t('musicCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+        </template>
+        <template #next>
+          <IconButton data-testid="music-carousel-next" :label="t('musicCarousel.next')" icon="i-lucide-chevron-right" @click="move(1)" />
+        </template>
+      </CarouselPagination>
     </div>
   </section>
 </template>
@@ -208,6 +233,8 @@ onBeforeUnmount(() => {
   container: music-feature / inline-size;
   color: var(--md-sys-color-on-surface);
 }
+.music-feature-carousel__expanded-tags-host { width: 100%; max-width: 36rem; margin: 0 auto 0.5rem; padding-inline: 1rem; }
+.music-feature-carousel__expanded-tags-host:empty { display: none; }
 
 .music-feature-carousel__stage {
   --cover-size: min(56cqw, 14.5rem);
@@ -216,10 +243,7 @@ onBeforeUnmount(() => {
   max-width: 100rem;
   height: calc(var(--cover-size) + 1.5rem);
   margin-inline: auto;
-  overflow: hidden;
-  border-radius: var(--md-sys-shape-extra-large);
-  background: var(--md-sys-color-surface-container-low);
-  touch-action: pan-y pinch-zoom;
+  overflow: clip;
 }
 
 .music-feature-carousel__slide {
@@ -246,10 +270,11 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: visible;
+  isolation: isolate;
+  clip-path: inset(0 round var(--md-sys-shape-extra-large));
   border-radius: inherit;
   background: var(--ef-content-card-media);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow) 16%, transparent);
   transition: transform 300ms var(--md-motion-emphasized);
 }
 
@@ -259,7 +284,6 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  border-radius: inherit;
   background: var(--md-sys-color-surface);
   opacity: var(--cover-tone);
   transition: opacity 500ms var(--md-motion-emphasized);
@@ -281,10 +305,24 @@ onBeforeUnmount(() => {
 .music-feature-carousel__hit {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   border-radius: inherit;
   cursor: pointer;
 }
+.music-feature-carousel__cover-details { position: absolute; z-index: 4; inset: auto 0 0; display: flex; flex-direction: column; padding: 1.5rem 0 1rem; color: var(--md-sys-color-on-surface); pointer-events: none; }
+.music-feature-carousel__cover-tags-host { min-width: 0; margin: 0 1rem 0.5rem; pointer-events: auto; }
+.music-feature-carousel__cover-tags-host:empty,
+.music-feature-carousel__cover-tags-skeleton { display: none; }
+.music-feature-carousel__cover-tags-host .music-feature-carousel__tags { margin-top: 0; }
+.music-feature-carousel__toolbar { margin-top: 0.5rem; }
+.music-feature-carousel__toolbar .music-feature-carousel__tags,
+.music-feature-carousel__cover-tags-host .music-feature-carousel__toolbar,
+.music-feature-carousel__expanded-tags-host .music-feature-carousel__toolbar { margin-top: 0; }
+.music-feature-carousel__cover-summary { position: relative; display: none; min-height: 0; grid-template-rows: 0fr; isolation: isolate; padding-bottom: 1rem; opacity: 0; transform: translateY(0.5rem); transition: grid-template-rows var(--ui-duration-standard) var(--md-motion-emphasized), transform var(--ui-duration-standard) var(--md-motion-emphasized), opacity var(--ui-duration-standard) var(--md-motion-emphasized); }
+.music-feature-carousel__summary-content { min-height: 0; overflow: hidden; }
+.music-feature-carousel__cover-scrim { --cover-scrim-mask: linear-gradient(180deg, transparent, black 0.5rem); z-index: -1; }
+.music-feature-carousel__cover-summary p { overflow-wrap: anywhere; }
+.music-feature-carousel__cover-action { max-width: 100%; pointer-events: auto; }
 
 .music-feature-carousel .music-feature-carousel__hit:focus-visible {
   outline: 3px solid var(--md-sys-color-primary);
@@ -364,7 +402,7 @@ onBeforeUnmount(() => {
 
 .music-feature-carousel__caption {
   max-width: 36rem;
-  min-height: 4.25rem;
+  min-height: 6rem;
   margin: 0.5rem auto 0;
   padding: 0 1rem;
   text-align: center;
@@ -372,39 +410,53 @@ onBeforeUnmount(() => {
 
 .music-feature-carousel__controls {
   display: flex;
-  height: 3rem;
   align-items: center;
   justify-content: center;
   margin-top: 0.5rem;
 }
 
 .music-feature-carousel__caption-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
   animation: music-caption-enter 300ms var(--md-motion-emphasized-decelerate);
 }
+.music-feature-carousel__tags { min-width: 0; margin-top: 0.5rem; }
+.music-feature-carousel__title { -webkit-line-clamp: 1; }
+.music-feature-carousel__summary { display: -webkit-box; height: 2.5rem; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+p.music-feature-carousel__summary:empty { display: none; }
 
 @keyframes music-caption-enter {
   from { opacity: 0; transform: translateY(0.375rem); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.music-feature-carousel__arrow {
-  position: absolute;
-  z-index: 4;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.music-feature-carousel__arrow.is-previous { left: 0.5rem; }
-.music-feature-carousel__arrow.is-next { right: 0.5rem; }
 .music-feature-carousel button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 
 @container music-feature (min-width: 40rem) {
+  .music-feature-carousel__caption .music-feature-carousel__toolbar { display: none; }
+  .music-feature-carousel__cover-details { padding: 1.5rem 0 0; }
+  .music-feature-carousel__cover-details:not(.has-summary) { padding-bottom: 1rem; }
+  .music-feature-carousel__cover-summary { display: grid; }
+  .music-feature-carousel__jacket:focus-within .music-feature-carousel__cover-summary { grid-template-rows: 1fr; opacity: 1; transform: translateY(0); }
+  .music-feature-carousel__caption { min-height: 5rem; }
+  .music-feature-carousel__caption-tags-skeleton { display: none; }
+  .music-feature-carousel__cover-tags-skeleton { display: block; }
+  .music-feature-carousel__tags { display: block; }
+  .music-feature-carousel__title { -webkit-line-clamp: 2; }
+  .music-feature-carousel__summary { display: none; }
   .music-feature-carousel__stage {
-    --cover-size: clamp(16rem, 29cqw, 26rem);
+    --cover-size: clamp(16rem, min(29cqw, calc((100svh - 10rem) * 0.5)), 25rem);
   }
 
   .music-feature-carousel__slide.is-previous-outer,
   .music-feature-carousel__slide.is-next-outer { visibility: visible; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  @container music-feature (min-width: 40rem) {
+    .music-feature-carousel__jacket:hover .music-feature-carousel__cover-summary { grid-template-rows: 1fr; opacity: 1; transform: translateY(0); }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -412,6 +464,7 @@ onBeforeUnmount(() => {
   .music-feature-carousel__jacket,
   .music-feature-carousel__jacket::after,
   .music-feature-carousel__image { transition: none; }
+  .music-feature-carousel__cover-summary { transition: none; }
   .music-feature-carousel__jacket:focus-within,
   .music-feature-carousel__jacket:hover,
   .music-feature-carousel__jacket:hover .music-feature-carousel__image { transform: none; }

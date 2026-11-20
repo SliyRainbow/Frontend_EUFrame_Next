@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContentCardSummary from '../common/ContentCardSummary.vue'
 withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
 
 /** 文学卡片骨架与实际卡片共用按容器宽度切换的布局。 */
@@ -14,8 +15,8 @@ withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
       <template v-if="plain">
         <div data-testid="literature-book-card-skeleton-cover" class="literature-book-card__cover ef-shimmer self-start rounded-[var(--md-sys-shape-extra-large)]" />
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div data-testid="literature-book-card-skeleton-title" class="ef-shimmer h-6 w-3/5 rounded-[var(--md-sys-shape-extra-large)]" />
-          <div data-testid="literature-book-card-skeleton-summary" class="ef-shimmer h-10 w-full rounded-[var(--md-sys-shape-extra-large)]" />
+          <div data-testid="literature-book-card-skeleton-title" class="ef-shimmer h-5 w-3/5 rounded-[var(--md-sys-shape-extra-large)]" />
+          <ContentCardSummary loading data-testid="literature-book-card-skeleton-summary" />
           <div data-testid="literature-book-card-skeleton-tags" class="ef-shimmer h-6 w-1/2 rounded-[var(--md-sys-shape-extra-large)]" />
           <div data-testid="literature-book-card-skeleton-meta" class="ef-shimmer mt-auto h-5 w-4/5 rounded-[var(--md-sys-shape-extra-large)]" />
         </div>
@@ -23,9 +24,8 @@ withDefaults(defineProps<{ plain?: boolean }>(), { plain: false })
       <template v-else>
         <div class="literature-book-card__cover ef-shimmer self-start rounded-md" />
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div class="ef-shimmer h-4 w-3/5 rounded-full" />
-          <div class="ef-shimmer h-2.5 w-full rounded-full" />
-          <div class="ef-shimmer h-2.5 w-4/5 rounded-full" />
+          <div class="ef-shimmer h-5 w-3/5 rounded-full" />
+          <ContentCardSummary loading data-testid="literature-book-card-skeleton-summary" />
           <div class="ef-shimmer h-6 w-1/2 rounded-full" />
           <div class="mt-auto flex items-center gap-2">
             <div class="ef-shimmer h-2.5 w-12 rounded-full" />

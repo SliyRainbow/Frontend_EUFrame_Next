@@ -10,7 +10,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import MarketPage from '../../app/pages/market/index.vue'
-import type { ProductCategoryOption, StorefrontProduct } from '../../app/features/commerce/model/storefront'
+import type { ProductCategoryOption, StorefrontDiscovery, StorefrontProduct } from '../../app/features/commerce/model/storefront'
 
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
@@ -22,7 +22,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     coverUrl: null,
     imageUrls: [],
     attributes: [],
-    originalAmount: null,
+    originalPoints: null, originalAmount: null,
     skuCount: 1,
     listedAt: '2026-09-20T08:00:00Z',
     merchantId: '11',
@@ -30,39 +30,60 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     minPriceAmount: '39.90',
     minPricePoints: null,
     soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: [],
     ...overrides
   }
 }
 
-const storefront = vi.hoisted(() => ({
-  items: { value: [] as StorefrontProduct[] },
-  categories: { value: [] as ProductCategoryOption[] },
-  pending: { value: false },
-  loadingMore: { value: false },
-  loaded: { value: true },
-  hasMore: { value: false },
-  isEmpty: { value: false },
-  totalElements: { value: 0 },
-  autoLoadExhausted: { value: false },
-  loadMore: vi.fn(),
-  continueAutoLoad: vi.fn(),
-  refresh: vi.fn()
-}))
+const storefront = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return {
+    items: ref<StorefrontProduct[]>([]),
+    categories: ref<ProductCategoryOption[]>([]),
+    pending: ref(false),
+    error: ref<unknown>(null),
+    loadMoreError: ref<unknown>(null),
+    loadingMore: ref(false),
+    loaded: ref(true),
+    hasMore: ref(false),
+    isEmpty: ref(false),
+    totalElements: ref(0),
+    autoLoadExhausted: ref(false),
+    loadMore: vi.fn(),
+    continueAutoLoad: vi.fn(),
+    refresh: vi.fn()
+  }
+})
 vi.mock('../../app/composables/commerce/useStorefront', () => ({ useStorefront: () => storefront }))
+const discovery = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return { data: ref<StorefrontDiscovery | null>({ arrivals: [], promotions: [], departments: [] }),
+    error: ref<unknown>(null), pending: ref(false), refresh: vi.fn(async () => {}) }
+})
+vi.mock('../../app/composables/commerce/useStorefrontDiscovery', () => ({ useStorefrontDiscovery: () => discovery }))
 
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' } } }
+const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' },
+  NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, StorefrontDiscovery: true } }
 
 function reset() {
   storefront.items.value = []
   storefront.categories.value = []
   storefront.pending.value = false
+  storefront.error.value = null
+  storefront.loadMoreError.value = null
   storefront.loaded.value = true
   storefront.isEmpty.value = false
   storefront.hasMore.value = false
   storefront.totalElements.value = 0
   storefront.loadingMore.value = false
+  storefront.loadMore.mockReset()
+  storefront.continueAutoLoad.mockReset()
+  storefront.refresh.mockReset()
+  discovery.data.value = { arrivals: [], promotions: [], departments: [] }
+  discovery.error.value = null
+  discovery.pending.value = false
+  discovery.refresh.mockReset().mockResolvedValue(undefined)
 }
 
 describe('MarketPage', () => {
@@ -71,9 +92,22 @@ describe('MarketPage', () => {
     reset()
   })
 
-  it('renders the localized header', () => {
+  it('keeps an accessible page title without duplicating the global navigation', () => {
     const wrapper = mount(MarketPage, { global })
-    expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('周边商城')
+    expect(wrapper.get('h1').text()).toBe('周边商城')
+    expect(wrapper.get('h1').classes()).toContain('sr-only')
+    expect(wrapper.find('nav').exists()).toBe(false)
+  })
+
+  it('keeps home promotions out of search and category views without changing the catalogue', () => {
+    storefront.items.value = [product()]
+    discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }
+    const home = mount(MarketPage, { global })
+    expect(home.find('storefront-discovery-stub').exists()).toBe(true)
+    setMockRoute({ query: { category: '1' } })
+    const category = mount(MarketPage, { global })
+    expect(category.find('storefront-discovery-stub').exists()).toBe(false)
+    expect(category.findAll('[data-testid="product-card"]')).toHaveLength(1)
   })
 
   it('reads the active filters off the URL rather than holding them itself', () => {
@@ -84,8 +118,8 @@ describe('MarketPage', () => {
     const wrapper = mount(MarketPage, { global })
 
     // 首屏加载由 useStorefront 内部的 useAsyncData 接管，页面只负责把条件读出来
-    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('selected')).toBe('true')
-    expect(wrapper.get('[data-testid="market-sort-price"]').attributes('selected')).toBe('true')
+    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="market-sort-price"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-testid="market-keyword-banner"]').text()).toContain('徽章')
   })
 
@@ -94,7 +128,7 @@ describe('MarketPage', () => {
     const wrapper = mount(MarketPage, { global })
 
     // 查询串是用户可以随手改的，落回默认排序比把垃圾值透传给接口好
-    expect(wrapper.get('[data-testid="market-sort-latest"]').attributes('selected')).toBe('true')
+    expect(wrapper.get('[data-testid="market-sort-latest"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('shows card-shaped skeletons on the first load, not an empty grid', () => {
@@ -117,6 +151,128 @@ describe('MarketPage', () => {
 
     expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="market-grid"]').exists()).toBe(false)
+  })
+
+  it('replaces the skeleton with one retryable error and recovers without duplicate retries', async () => {
+    storefront.loaded.value = false
+    storefront.error.value = new Error('offline')
+    let finish!: () => void
+    storefront.refresh.mockImplementation(() => new Promise<void>(resolve => {
+      storefront.pending.value = true
+      finish = () => {
+        storefront.items.value = [product()]
+        storefront.loaded.value = true
+        storefront.pending.value = false
+        storefront.error.value = null
+        resolve()
+      }
+    }))
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(false)
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    const retry = wrapper.get('[data-testid="market-load-error"] md-filled-button')
+    await retry.trigger('click')
+    expect(retry.attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(false)
+    await retry.trigger('click')
+    expect(storefront.refresh).toHaveBeenCalledOnce()
+    finish()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="market-load-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(1)
+  })
+
+  it('keeps existing products and stops automatic pagination when a later page fails', async () => {
+    storefront.items.value = [product()]
+    storefront.hasMore.value = true
+    storefront.loadMoreError.value = new Error('next page offline')
+    storefront.loadMore.mockRejectedValueOnce(new Error('still offline'))
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="market-feed-sentinel"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="market-load-more-error"] md-text-button').trigger('click')
+    await flushPromises()
+    expect(storefront.loadMore).toHaveBeenCalledOnce()
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(1)
+  })
+
+  it('combines hero and catalogue failures and retries them together while preserving the error layout', async () => {
+    discovery.data.value = null
+    discovery.error.value = new Error('hero offline')
+    storefront.loaded.value = false
+    storefront.error.value = new Error('catalogue offline')
+    let finishHero!: () => void
+    let finishCatalogue!: () => void
+    discovery.refresh.mockImplementation(() => new Promise<void>(resolve => {
+      discovery.pending.value = true
+      discovery.error.value = null
+      finishHero = () => { discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }; discovery.pending.value = false; resolve() }
+    }))
+    storefront.refresh.mockImplementation(() => new Promise<void>(resolve => {
+      storefront.pending.value = true
+      storefront.error.value = null
+      finishCatalogue = () => { storefront.items.value = [product()]; storefront.loaded.value = true; storefront.pending.value = false; resolve() }
+    }))
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(wrapper.find('storefront-discovery-stub').exists()).toBe(false)
+    const retry = wrapper.get('[data-testid="market-load-error"] md-filled-button')
+    await retry.trigger('click')
+    await retry.trigger('click')
+    expect(discovery.refresh).toHaveBeenCalledOnce()
+    expect(storefront.refresh).toHaveBeenCalledOnce()
+    expect(retry.attributes('disabled')).toBeDefined()
+    finishHero()
+    await flushPromises()
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(wrapper.find('storefront-discovery-stub').exists()).toBe(false)
+    finishCatalogue()
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(1)
+  })
+
+  it('keeps loaded products and retries only the failed hero from one compact page error', async () => {
+    storefront.items.value = [product()]
+    discovery.data.value = null
+    discovery.error.value = new Error('hero offline')
+    discovery.refresh.mockImplementation(async () => { discovery.error.value = null; discovery.data.value = { arrivals: [product()], promotions: [], departments: [] } })
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.find('[data-testid="market-load-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="product-card"]')).toHaveLength(1)
+    await wrapper.get('[data-testid="market-partial-error"] md-text-button').trigger('click')
+    await flushPromises()
+    expect(discovery.refresh).toHaveBeenCalledOnce()
+    expect(storefront.refresh).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('keeps a successful hero visible when the catalogue fails', () => {
+    discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }
+    storefront.loaded.value = false
+    storefront.error.value = new Error('catalogue offline')
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.find('storefront-discovery-stub').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="market-load-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="market-skeleton"]').exists()).toBe(false)
+  })
+
+  it('waits for the other region and ignores a failed hidden hero on category pages', async () => {
+    storefront.loaded.value = false
+    storefront.error.value = new Error('catalogue offline')
+    discovery.data.value = null
+    discovery.pending.value = true
+    const wrapper = mount(MarketPage, { global })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('storefront-discovery-stub').exists()).toBe(true)
+    setMockRoute({ query: { category: '1' } })
+    const filtered = mount(MarketPage, { global })
+    await filtered.get('[data-testid="market-load-error"] md-filled-button').trigger('click')
+    await flushPromises()
+    expect(discovery.refresh).not.toHaveBeenCalled()
+    expect(storefront.refresh).toHaveBeenCalledOnce()
   })
 
   it('renders a product card per item once loaded', async () => {
@@ -214,7 +370,7 @@ describe('MarketPage', () => {
     const row = wrapper.get('[data-testid="market-subcategories"]')
     expect(row.get('[data-testid="market-subcategory-badge"]').attributes('selected')).toBe('true')
     // 根行对应的根分类 chip 保持高亮，用户才知道自己在哪个大类下
-    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('selected')).toBe('true')
+    expect(wrapper.get('[data-testid="market-category-physical"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('hides the child row for the "all" view and for childless roots', () => {
@@ -247,11 +403,11 @@ describe('MarketPage', () => {
     // 方向箭头直接画在 chip 文案上，用户不用猜现在是升是降
     setMockRoute({ query: { sort: 'price_asc' } })
     const asc = mount(MarketPage, { global })
-    expect(asc.get('[data-testid="market-sort-price"]').attributes('label')).toContain('↑')
+    expect(asc.get('[data-testid="market-sort-price"]').text()).toContain('↑')
 
     setMockRoute({ query: { sort: 'price_desc' } })
     const desc = mount(MarketPage, { global })
-    expect(desc.get('[data-testid="market-sort-price"]').attributes('label')).toContain('↓')
+    expect(desc.get('[data-testid="market-sort-price"]').text()).toContain('↓')
   })
 
   it('returns to the default sort by dropping the parameter, not by writing latest', async () => {

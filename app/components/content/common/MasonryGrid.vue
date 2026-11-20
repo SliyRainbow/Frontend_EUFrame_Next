@@ -8,6 +8,7 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import type { ComponentPublicInstance } from 'vue'
+import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/content-card-layout'
 
 interface CellLayout {
   top: number
@@ -19,16 +20,13 @@ interface CellLayout {
 const props = withDefaults(defineProps<{
   items: T[]
   animated?: boolean
-  /** 响应式列数：从大到小匹配，命中即停。默认对齐首页瀑布流 (默认 2 列，xl 4 列)。 */
+  /** 响应式列数：从大到小匹配，默认手机一列、宽屏最多五列。 */
   columnBreakpoints?: Array<{ minWidth: number; columns: number }>
   /** 列间距，px。默认 8（对齐 tailwind gap-2）。 */
   gap?: number
 }>(), {
   animated: false,
-  columnBreakpoints: () => [
-    { minWidth: 1280, columns: 4 },
-    { minWidth: 0, columns: 2 }
-  ],
+  columnBreakpoints: () => CONTENT_CARD_COLUMNS,
   gap: 8
 })
 
@@ -66,7 +64,7 @@ function pickColumns(width: number): number {
   for (const bp of props.columnBreakpoints) {
     if (width >= bp.minWidth) return bp.columns
   }
-  return 2
+  return 1
 }
 
 function prefersReducedMotion() {

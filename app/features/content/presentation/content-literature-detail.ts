@@ -1,4 +1,3 @@
-import { contentFacts } from './content-facts'
 import type { ContentArticleDetail } from '../model/content-article'
 import type { LiteratureDetailDTO } from '../model/literature-detail'
 import {
@@ -33,7 +32,7 @@ export function mapContentArticleToLiteratureDetail(article: ContentArticleDetai
     commentCount: Math.max(0, article.stats.comments),
     liked: false,
     collected: false,
-    tags: [...article.tags], facts: contentFacts(article),
+    tags: [...article.tags],
     coverUrl: article.cover?.url ?? '',
     coverWidth: article.cover?.width ?? null,
     coverHeight: article.cover?.height ?? null,
@@ -43,7 +42,6 @@ export function mapContentArticleToLiteratureDetail(article: ContentArticleDetai
       id: chapter.id, title: chapter.title, wordCount: Math.max(0, chapter.wordCount), publishedAt: formatContentDate(chapter.publishedAt)
     })),
     latestChapterAt: formatContentDate(latestChapterAt),
-    inlineChapter: null,
     author: mapContentAuthor(article),
     actions: buildContentActions(article, downloadGroups.length > 0),
     comments: [],

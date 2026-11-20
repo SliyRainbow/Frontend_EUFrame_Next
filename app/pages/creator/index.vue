@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
@@ -13,7 +14,7 @@ import type { CreatorWorkItem, CreatorWorkStatus } from '../../features/content/
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
-const { t, locale } = useI18n()
+const { t, locale, n } = useI18n()
 const router = useRouter()
 const { dashboard, pending, error, hasWorks, load } = useCreatorDashboard()
 
@@ -37,9 +38,7 @@ const summaryMetrics = computed(() => [
   { key: 'likes', label: t('creator.dashboard.summary.likes'), value: dashboard.value?.totals.totalLikes ?? 0 }
 ])
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat(locale.value).format(value)
-}
+
 
 function formatDate(value?: string | null, withTime = false): string {
   if (!value) return t('creator.common.notAvailable')
@@ -101,21 +100,13 @@ onMounted(() => { void reload() })
       <section data-testid="creator-summary" class="grid grid-cols-2 border-y border-slate-200 dark:border-slate-800 sm:grid-cols-5">
         <div v-for="(metric, index) in summaryMetrics" :key="metric.key" class="min-w-0 px-3 py-3 sm:px-4" :class="index ? 'border-l border-slate-200 dark:border-slate-800' : ''">
           <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ metric.label }}</p>
-          <p class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ formatNumber(metric.value) }}</p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ n(metric.value) }}</p>
         </div>
       </section>
 
       <CreatorOverviewCharts v-if="hasWorks" :dashboard="dashboard" />
 
-      <section v-if="!hasWorks" data-testid="creator-dashboard-empty" class="flex flex-col gap-4 rounded-md border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
-        <div class="flex min-w-0 items-start gap-3">
-          <span class="grid size-10 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300"><UIcon name="i-lucide-rocket" class="size-5" /></span>
-          <div>
-            <h2 class="font-semibold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.onboarding.title') }}</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t('creator.dashboard.onboarding.description') }}</p>
-          </div>
-        </div>
-      </section>
+      <EmptyState v-if="!hasWorks" data-testid="creator-dashboard-empty" icon="i-lucide-rocket" :title="t('creator.dashboard.onboarding.title')" :message="t('creator.dashboard.onboarding.description')" />
 
       <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <main class="min-w-0 space-y-5">
@@ -133,7 +124,7 @@ onMounted(() => { void reload() })
                 </span>
                 <span :class="['shrink-0 rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span>
               </button>
-              <p v-if="!dashboard.recentItems.length" class="px-4 py-8 text-center text-sm text-slate-500">{{ t('creator.dashboard.recent.empty') }}</p>
+              <EmptyState v-if="!dashboard.recentItems.length" compact icon="i-lucide-files" :message="t('creator.dashboard.recent.empty')" />
             </div>
           </section>
 
@@ -149,11 +140,11 @@ onMounted(() => { void reload() })
                   <p class="mt-0.5 text-xs text-slate-500">{{ t(`creator.types.${item.type}.label`) }}</p>
                 </div>
                 <div class="text-right text-xs text-slate-500 dark:text-slate-400">
-                  <p class="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{{ formatNumber(item.views) }} {{ t('creator.metrics.views') }}</p>
-                  <p>{{ formatNumber(item.likes) }} {{ t('creator.metrics.likes') }}</p>
+                  <p class="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{{ n(item.views) }} {{ t('creator.metrics.views') }}</p>
+                  <p>{{ n(item.likes) }} {{ t('creator.metrics.likes') }}</p>
                 </div>
               </button>
-              <p v-if="!dashboard.topItems.length" class="px-4 py-8 text-center text-sm text-slate-500">{{ t('creator.dashboard.top.empty') }}</p>
+              <EmptyState v-if="!dashboard.topItems.length" compact icon="i-lucide-bar-chart-3" :message="t('creator.dashboard.top.empty')" />
             </div>
           </section>
         </main>
@@ -173,7 +164,7 @@ onMounted(() => { void reload() })
                   <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-slate-400" />
                 </div>
               </button>
-              <p v-if="!dashboard.pendingItems.length" class="px-4 py-6 text-center text-sm text-slate-500">{{ t('creator.dashboard.pending.empty') }}</p>
+              <EmptyState v-if="!dashboard.pendingItems.length" compact icon="i-lucide-circle-check-big" :message="t('creator.dashboard.pending.empty')" />
             </div>
           </section>
 

@@ -14,7 +14,7 @@ import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'

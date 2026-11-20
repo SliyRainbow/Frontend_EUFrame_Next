@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
@@ -12,7 +13,7 @@ import { useSeo } from '../../../composables/ui/useSeo'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
-const { t, locale } = useI18n()
+const { t, n } = useI18n()
 const router = useRouter()
 const { dashboard, pending, error, load } = useCreatorDashboard()
 
@@ -27,9 +28,7 @@ const metrics = computed(() => [
 ])
 
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat(locale.value).format(value)
-}
+
 
 function barWidth(value: number): string {
   return `${Math.max(0, value / maxTopViews.value * 100)}%`
@@ -67,7 +66,7 @@ onMounted(() => { void reload() })
       <section data-testid="creator-data-totals" class="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 lg:grid-cols-4">
         <div v-for="metric in metrics" :key="metric.key" class="bg-white p-4 dark:bg-slate-900">
           <div class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"><UIcon :name="metric.icon" :class="['size-4', metric.tone]" />{{ metric.label }}</div>
-          <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ formatNumber(metric.value) }}</p>
+          <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ n(metric.value) }}</p>
         </div>
       </section>
 
@@ -87,16 +86,16 @@ onMounted(() => { void reload() })
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-3">
                   <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</p>
-                  <p class="shrink-0 text-xs tabular-nums text-slate-500">{{ formatNumber(item.views) }}</p>
+                  <p class="shrink-0 text-xs tabular-nums text-slate-500">{{ n(item.views) }}</p>
                 </div>
                 <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                   <div class="h-full rounded-full bg-blue-600 dark:bg-blue-400" :style="{ width: barWidth(item.views) }" />
                 </div>
               </div>
-              <span class="hidden text-xs tabular-nums text-slate-500 sm:block">{{ formatNumber(item.likes) }} {{ t('creator.metrics.likes') }}</span>
+              <span class="hidden text-xs tabular-nums text-slate-500 sm:block">{{ n(item.likes) }} {{ t('creator.metrics.likes') }}</span>
             </button>
           </div>
-          <p v-else class="px-4 py-10 text-center text-sm text-slate-500">{{ t('creator.data.top.empty') }}</p>
+          <EmptyState v-else compact icon="i-lucide-bar-chart-3" :message="t('creator.data.top.empty')" />
         </section>
       </div>
 

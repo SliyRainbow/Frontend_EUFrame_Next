@@ -5,10 +5,11 @@
  * 16:9 主视觉图配合标题、共用标签行及发布者信息。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{
   data: GameCardData
@@ -57,12 +58,13 @@ const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
       >{{ String(rank).padStart(2, '0') }}</span>
     </div>
 
-    <div class="flex flex-1 flex-col gap-2 px-4 pb-4 pt-2">
+    <div class="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
       <h3
         data-testid="game-card-title"
-        class="line-clamp-2 h-10 text-sm font-semibold leading-snug text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
+        :title="data.title"
+        class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
-
+      <ContentCardSummary data-testid="game-card-summary" :text="data.summary" />
       <ContentCardTags :tags="data.tags" />
 
       <div

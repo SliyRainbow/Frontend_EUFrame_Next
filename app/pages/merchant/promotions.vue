@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 商户平台 · 促销：店铺满减。限时折扣跟着商品走，在「商品」页按商品设置。
+ * 商户平台 · 促销：店铺满减。商品折扣跟着商品走，在「商品」页按商品设置。
  *
  * <p>两种促销都由店铺承担，买家在商品页、购物车与结算时看到的就是下单时收的（都在后端按同一段定价算）。
  * 店铺暂停或关闭期间能看不能改。</p>
@@ -36,19 +36,19 @@ useSeo({ title: () => t('merchant.promotions.title'), robots: 'noindex,nofollow'
     <MerchantSpendDiscountForm :readonly="merchant.suspended.value" />
 
     <section
-      data-testid="merchant-promotions-flash-sale"
+      data-testid="merchant-promotions-product-discount"
       class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
     >
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.promotions.flashSale.title') }}</h2>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.promotions.productDiscount.title') }}</h2>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('merchant.promotions.flashSale.whereToSet') }}
+        {{ t('merchant.promotions.productDiscount.whereToSet') }}
       </p>
       <NuxtLink
         to="/merchant/products"
         data-testid="merchant-promotions-to-products"
         class="inline-flex items-center gap-1 text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
       >
-        {{ t('merchant.promotions.flashSale.goToProducts') }}
+        {{ t('merchant.promotions.productDiscount.goToProducts') }}
         <UIcon name="i-lucide-chevron-right" class="size-4" />
       </NuxtLink>
     </section>

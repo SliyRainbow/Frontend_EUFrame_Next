@@ -44,6 +44,12 @@ describe('navigationGroups', () => {
     expect(icons.every((icon) => !emojiPattern.test(icon))).toBe(true)
   })
 
+  it('keeps forum boards inside the community instead of duplicating them in global navigation', () => {
+    const forum = navigationGroups.flatMap(group => group.items).find(item => item.key === 'discussions')!
+    expect(forum.to).toBe('/community')
+    expect(forum.children).toBeUndefined()
+  })
+
   it('uses i18n keys for all labels', () => {
     const labelKeys = navigationGroups.flatMap((group) => [
       group.labelKey,

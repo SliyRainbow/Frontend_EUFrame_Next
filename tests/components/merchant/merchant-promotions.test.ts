@@ -7,7 +7,7 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
-import MerchantFlashSaleDialog from '../../../app/components/merchant/MerchantFlashSaleDialog.vue'
+import MerchantProductDiscountDialog from '../../../app/components/merchant/MerchantProductDiscountDialog.vue'
 import MerchantShippingForm from '../../../app/components/merchant/MerchantShippingForm.vue'
 import MerchantSpendDiscountForm from '../../../app/components/merchant/MerchantSpendDiscountForm.vue'
 import { fromLocalDateTimeInput } from '../../../app/utils/local-date-time'
@@ -19,9 +19,9 @@ const api = vi.hoisted(() => ({
   fetchSpendDiscount: vi.fn(),
   saveSpendDiscount: vi.fn(),
   cancelSpendDiscount: vi.fn(),
-  fetchFlashSale: vi.fn(),
-  saveFlashSale: vi.fn(),
-  cancelFlashSale: vi.fn()
+  fetchProductDiscount: vi.fn(),
+  saveProductDiscount: vi.fn(),
+  cancelProductDiscount: vi.fn()
 }))
 vi.mock('../../../app/features/commerce/api/merchant-promotion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchant-promotion')>()),
@@ -159,30 +159,61 @@ describe('MerchantSpendDiscountForm', () => {
   })
 })
 
-describe('MerchantFlashSaleDialog', () => {
+describe('MerchantProductDiscountDialog', () => {
   const PRODUCT = { id: '31', title: '亚克力立牌' }
 
   beforeEach(() => {
     resetNuxtImportMocks()
-    api.fetchFlashSale.mockReset().mockResolvedValue(null)
-    api.saveFlashSale.mockReset().mockImplementation(async (productId: string, input: Record<string, string>) => ({ productId, ...input }))
-    api.cancelFlashSale.mockReset().mockResolvedValue(undefined)
+    api.fetchProductDiscount.mockReset().mockResolvedValue(null)
+    api.saveProductDiscount.mockReset().mockImplementation(async (productId: string, input: Record<string, string>) => ({ productId, ...input }))
+    api.cancelProductDiscount.mockReset().mockResolvedValue(undefined)
     for (const spy of Object.values(feedback)) spy.mockClear()
   })
 
+  it('preserves an ongoing promotion without synthesizing an end date', async () => {
+    api.fetchProductDiscount.mockResolvedValue({ productId: '31', name: '消费立减', rate: '0.50', startsAt: '2025-10-01T00:00:00Z', endsAt: null })
+    const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="merchant-product-discount-name"]').attributes('value')).toBe('消费立减')
+    expect(wrapper.find('[data-testid="merchant-product-discount-ends-at"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="merchant-product-discount-save"]').trigger('click')
+    await flushPromises()
+    expect(api.saveProductDiscount).toHaveBeenCalledWith('31', {
+      name: '消费立减', rate: '0.50', startsAt: '2025-10-01T00:00:00.000Z', endsAt: null
+    }, expect.anything())
+    wrapper.unmount()
+  })
+
+  it('requires an end date in timed mode and submits null only when ongoing is selected', async () => {
+    const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
+    await flushPromises()
+    await type(wrapper, 'merchant-product-discount-tenths', '5')
+    await type(wrapper, 'merchant-product-discount-ends-at', '')
+    expect(wrapper.get('[data-testid="merchant-product-discount-save"]').attributes('disabled')).toBeDefined()
+    const toggle = wrapper.get('[data-testid="merchant-product-discount-ongoing"]')
+    ;(toggle.element as HTMLElement & { selected: boolean }).selected = true
+    await toggle.trigger('change')
+    await type(wrapper, 'merchant-product-discount-name', ' 消费立减 ')
+    await wrapper.get('[data-testid="merchant-product-discount-save"]').trigger('click')
+    await flushPromises()
+    expect(api.saveProductDiscount).toHaveBeenCalledWith('31', expect.objectContaining({ name: '消费立减', rate: '0.50', endsAt: null }), expect.anything())
+    wrapper.unmount()
+  })
+
   it('sets a sale in tenths and sends the rate with ISO times', async () => {
-    const wrapper = mount(MerchantFlashSaleDialog, { props: { product: PRODUCT }, global })
+    const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
 
-    await type(wrapper, 'merchant-flash-sale-tenths', '10')
-    expect(wrapper.get('[data-testid="merchant-flash-sale-save"]').attributes('disabled')).toBeDefined()
-    await type(wrapper, 'merchant-flash-sale-tenths', '8.5')
-    await type(wrapper, 'merchant-flash-sale-starts-at', '2099-10-20T08:00')
-    await type(wrapper, 'merchant-flash-sale-ends-at', '2099-10-27T08:00')
-    await wrapper.get('[data-testid="merchant-flash-sale-save"]').trigger('click')
+    await type(wrapper, 'merchant-product-discount-tenths', '10')
+    expect(wrapper.get('[data-testid="merchant-product-discount-save"]').attributes('disabled')).toBeDefined()
+    await type(wrapper, 'merchant-product-discount-tenths', '8.5')
+    await type(wrapper, 'merchant-product-discount-starts-at', '2099-10-20T08:00')
+    await type(wrapper, 'merchant-product-discount-ends-at', '2099-10-27T08:00')
+    await wrapper.get('[data-testid="merchant-product-discount-save"]').trigger('click')
     await flushPromises()
 
-    expect(api.saveFlashSale).toHaveBeenCalledWith('31', {
+    expect(api.saveProductDiscount).toHaveBeenCalledWith('31', {
+      name: null,
       rate: '0.85',
       startsAt: fromLocalDateTimeInput('2099-10-20T08:00'),
       endsAt: fromLocalDateTimeInput('2099-10-27T08:00')
@@ -191,35 +222,35 @@ describe('MerchantFlashSaleDialog', () => {
   })
 
   it('refuses a sale longer than a month and ends an existing one early', async () => {
-    api.fetchFlashSale.mockResolvedValue({ productId: '31', rate: '0.80', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
-    const wrapper = mount(MerchantFlashSaleDialog, { props: { product: PRODUCT }, global })
+    api.fetchProductDiscount.mockResolvedValue({ productId: '31', rate: '0.80', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
+    const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
-    expect(wrapper.get('[data-testid="merchant-flash-sale-tenths"]').attributes('value')).toBe('8')
+    expect(wrapper.get('[data-testid="merchant-product-discount-tenths"]').attributes('value')).toBe('8')
 
-    await type(wrapper, 'merchant-flash-sale-starts-at', '2099-01-01T00:00')
-    await type(wrapper, 'merchant-flash-sale-ends-at', '2099-03-01T00:00')
-    expect(wrapper.get('[data-testid="merchant-flash-sale-problem"]').text()).toContain('最长 31 天')
+    await type(wrapper, 'merchant-product-discount-starts-at', '2099-01-01T00:00')
+    await type(wrapper, 'merchant-product-discount-ends-at', '2099-03-01T00:00')
+    expect(wrapper.get('[data-testid="merchant-product-discount-problem"]').text()).toContain('最长 31 天')
 
-    await wrapper.get('[data-testid="merchant-flash-sale-end"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-product-discount-end"]').trigger('click')
     await flushPromises()
-    expect(api.cancelFlashSale).toHaveBeenCalledWith('31', expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith('限时折扣已结束')
+    expect(api.cancelProductDiscount).toHaveBeenCalledWith('31', expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('商品折扣已结束')
   })
 
   it('does not close a different product when ending the previous product offer completes', async () => {
-    api.fetchFlashSale.mockResolvedValueOnce({ productId: '31', rate: '0.8', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
+    api.fetchProductDiscount.mockResolvedValueOnce({ productId: '31', rate: '0.8', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
     let finish!: () => void
-    api.cancelFlashSale.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
-    const wrapper = mount(MerchantFlashSaleDialog, { props: { product: PRODUCT }, global })
+    api.cancelProductDiscount.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
-    await wrapper.get('[data-testid="merchant-flash-sale-end"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-product-discount-end"]').trigger('click')
     await wrapper.setProps({ product: { id: '32', title: '另一个商品' } })
     await flushPromises()
     finish()
     await flushPromises()
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(feedback.success).not.toHaveBeenCalled()
-    expect(api.cancelFlashSale.mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(api.cancelProductDiscount.mock.calls[0]![1].signal.aborted).toBe(true)
     wrapper.unmount()
   })
 })

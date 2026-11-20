@@ -1,0 +1,7 @@
+/* 商品目录与收藏列表共用列宽，骨架和真实卡片沿用同一网格。 */
+.product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem .75rem; }
+@container (min-width: 38rem) { .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 56rem) { .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 1rem; } }
+@container (min-width: 74rem) { .product-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container (min-width: 90rem) { .product-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 108rem) { .product-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }

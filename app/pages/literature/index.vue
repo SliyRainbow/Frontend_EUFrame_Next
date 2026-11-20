@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LiteratureFeatureCarousel from '../../components/content/cards/LiteratureFeatureCarousel.vue'
 import ContentCategoryHeader from '../../components/content/common/ContentCategoryHeader.vue'
-import ContentDiscoveryFeed from '../../components/content/common/ContentDiscoveryFeed.vue'
+import ContentDiscoverySection from '../../components/content/common/ContentDiscoverySection.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { useContentDiscovery } from '../../composables/content/useContentDiscovery'
 import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed'
@@ -35,14 +35,14 @@ useSeo({
     />
 
 
-    <div class="space-y-10">
-      <section v-if="!activeCategory" data-testid="literature-editorial" :aria-label="t('pages.literature.shelves.popular.title')">
-        <LoadErrorState v-if="popular.error.value && !popularBooks.length" data-testid="literature-popular-error" :message="t('common.loadFailed')" :pending="popular.pending.value" @retry="popular.loadInitial" />
-        <EmptyState v-else-if="showPopularEmpty" :message="t('pages.literature.shelves.popular.empty')" />
-        <LiteratureFeatureCarousel v-else :items="popularBooks" :loading="showPopularSkeleton" />
-      </section>
-
-      <ContentDiscoveryFeed type="LITERATURE" :refresh-featured="popular.reshuffle" />
-    </div>
+    <ContentDiscoverySection type="LITERATURE" :hero="popular">
+      <template #hero>
+        <section v-if="!activeCategory" data-testid="literature-editorial" :aria-label="t('pages.literature.shelves.popular.title')">
+          <LoadErrorState v-if="popular.error.value && !popularBooks.length" data-testid="literature-popular-error" :message="t('common.loadFailed')" :pending="popular.pending.value" @retry="popular.loadInitial" />
+          <EmptyState v-else-if="showPopularEmpty" :message="t('pages.literature.shelves.popular.empty')" />
+          <LiteratureFeatureCarousel v-else :items="popularBooks" :loading="showPopularSkeleton" />
+        </section>
+      </template>
+    </ContentDiscoverySection>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../../components/ui/EmptyState.vue'
 /**
  * 成长体系：等级 / 任务 / 签到三组规则。
  *
@@ -241,7 +242,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="!drafts.levels.length">
-                <td colspan="6" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
+                <td colspan="6"><EmptyState compact :message="t('admin.common.empty')" /></td>
               </tr>
               <tr v-for="(row, idx) in drafts.levels" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
                 <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.level)" @input="row.level = numberFromEvent($event)" /></td>
@@ -285,7 +286,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="!drafts.tasks.length">
-                <td colspan="8" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
+                <td colspan="8"><EmptyState compact :message="t('admin.common.empty')" /></td>
               </tr>
               <tr v-for="(row, idx) in drafts.tasks" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
                 <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.taskCode" @input="row.taskCode = valueFromEvent($event)" /></td>
@@ -342,7 +343,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="!drafts.signIn.length">
-                <td colspan="6" class="h-16 text-center text-slate-400">{{ t('admin.common.empty') }}</td>
+                <td colspan="6"><EmptyState compact :message="t('admin.common.empty')" /></td>
               </tr>
               <tr v-for="(row, idx) in drafts.signIn" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
                 <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.dayNumber)" @input="row.dayNumber = numberFromEvent($event)" /></td>

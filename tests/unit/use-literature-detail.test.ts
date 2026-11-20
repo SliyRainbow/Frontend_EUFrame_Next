@@ -18,7 +18,7 @@ describe('useLiteratureDetail', () => {
   it('loads recommendations as a deferred section alongside comments', async () => {
     const initial = detail('1', 'SSR detail')
     const baseFetcher = vi.fn(async () => initial)
-    const commentsFetcher = vi.fn(async () => [])
+    const commentsFetcher = vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false }))
     const recommendationsFetcher = vi.fn(async () => [])
     const state = useLiteratureDetail(ref('1'), { initialDetail: initial, fetcher: baseFetcher, commentsFetcher, recommendationsFetcher })
 
@@ -34,7 +34,7 @@ describe('useLiteratureDetail', () => {
     const recommendations = deferred<LiteratureDetailDTO['recommendations']>()
     const state = useLiteratureDetail(ref('1'), {
       fetcher: vi.fn(async () => detail('1', 'Base detail')),
-      commentsFetcher: vi.fn(async () => []),
+      commentsFetcher: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
       recommendationsFetcher: vi.fn(() => recommendations.promise)
     })
 

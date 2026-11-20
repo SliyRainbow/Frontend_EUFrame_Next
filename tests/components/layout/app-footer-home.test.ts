@@ -115,7 +115,7 @@ describe('IndexPage', () => {
     expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').classes()).toContain('mt-6')
     // 没有真实数据时显示当前频道的骨架瀑布流，而不是固定的 7 张静态卡 + 2 张插卡
     expect(wrapper.get('[data-testid="home-card-waterfall-skeleton-recommended"]').classes()).toEqual(
-      expect.arrayContaining(['columns-2', 'sm:columns-2', 'xl:columns-4'])
+      expect.arrayContaining(['content-card-columns'])
     )
     expect(wrapper.findAll('[data-testid="mixed-content-card-skeleton"]').length).toBeGreaterThan(0)
     expect(wrapper.find('[data-testid="home-card-waterfall-recommended"]').exists()).toBe(false)

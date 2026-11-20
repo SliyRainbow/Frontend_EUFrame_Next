@@ -1,256 +1,337 @@
 <script setup lang="ts">
-import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-/**
- * 社区讨论（论坛）首页：帖子流（置顶区 + 游标翻页）。
- * 版块切换完全交给侧栏"社区讨论"子菜单（?board=slug），页面不再放版块 tab；
- * 选中某个版块时顶部展示该版块的信息卡（简介/统计/关注）。
- * 发帖统一走创作者中心 /creator/new?type=FORUM。
- */
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n, useRoute, navigateTo } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import UMdMenu, { type UMdMenuItem } from '../../components/UMdMenu.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import ForumBoardCard from '../../components/forum/ForumBoardCard.vue'
-import ForumBoardCardSkeleton from '../../components/forum/ForumBoardCardSkeleton.vue'
 import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
-import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
+import ForumTopicCard from '../../components/forum/ForumTopicCard.vue'
+import ForumTopicCardSkeleton from '../../components/forum/ForumTopicCardSkeleton.vue'
+import ForumBoardNavigation from '../../components/forum/ForumBoardNavigation.vue'
+import ForumQuickPost from '../../components/forum/ForumQuickPost.vue'
+import ForumHighlightsSection from '../../components/forum/ForumHighlightsSection.vue'
+import ForumSubjectDiscovery from '../../components/forum/ForumSubjectDiscovery.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useForumTopics } from '../../composables/forum/useForumTopics'
+import { useForumSubjects } from '../../composables/forum/useForumSubjects'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
+import { usePageLoadState } from '../../composables/ui/usePageLoadState'
+import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
 
-/** 模块级常量：activeFilter 的白名单校验在 setup 顶部就要用到。 */
-const FILTER_TABS: Array<{ key: ForumTopicFilter, labelKey: string }> = [
-  { key: 'all', labelKey: 'forum.filter.all' },
-  { key: 'featured', labelKey: 'forum.filter.featured' },
-  { key: 'question', labelKey: 'forum.filter.question' },
-  { key: 'solved', labelKey: 'forum.filter.solved' },
-  { key: 'poll', labelKey: 'forum.filter.poll' },
-  { key: 'following', labelKey: 'forum.filter.following' }
+const FILTERS: ForumTopicFilter[] = ['all', 'featured', 'question', 'solved', 'poll', 'following']
+const SORTS: Array<{ key: ForumTopicSort; label: string; icon: string }> = [
+  { key: 'latest-reply', label: 'forum.sort.latestReply', icon: 'i-lucide-messages-square' },
+  { key: 'newest', label: 'forum.sort.newest', icon: 'i-lucide-clock' },
+  { key: 'hot', label: 'forum.sort.hot', icon: 'i-lucide-flame' },
+  { key: 'score', label: 'forum.sort.score', icon: 'i-lucide-award' }
 ]
-
 const { t } = useI18n()
 const route = useRoute()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
-
-useSeo({
-  title: () => t('seo.forum.index.title'),
-  description: () => t('seo.forum.index.description')
-})
-
-// immediate：SSR 直出版块卡、客户端跳转 onMounted 兜底，页面无需手动 load
-const { setFollowing: setBoardFollowing, following, findBySlug, loaded: boardsLoaded } = useForumBoards({ immediate: true })
-// 治理权限只决定要不要显示"待审队列"入口，拉失败静默降级（见 useForumModeration）
+const directory = useForumBoards({ immediate: true })
 const { hasAnyAuthority } = useForumModeration({ immediate: true })
 
-const activeBoard = computed<string | null>(() => {
-  const value = route.query.board
-  const slug = Array.isArray(value) ? value[0] : value
-  return typeof slug === 'string' && slug ? slug : null
+function queryValue(key: string) {
+  const value = route.query[key]
+  return Array.isArray(value) ? value[0] : value
+}
+const activeBoard = computed(() => queryValue('board') || null)
+const activeSubject = computed(() => queryValue('subject') || null)
+const subjects = useForumSubjects(activeSubject)
+useSeo({
+  title: () => subjects.selected.value ? `# ${subjects.selected.value.name}` : t('seo.forum.index.title'),
+  description: () => t('seo.forum.index.description')
 })
-const currentBoard = computed(() => findBySlug(activeBoard.value))
-const sort = ref<ForumTopicSort>('latest-reply')
-
-/**
- * 栏目筛选走 URL（?filter=），这样"精华""问答"这些栏目可以被分享和收藏，
- * 前进/后退也符合预期；排序仍是纯前端态（属于查看偏好，不值得进历史）。
- */
+const currentBoard = computed(() => directory.findBySlug(activeBoard.value))
 const activeFilter = computed<ForumTopicFilter>(() => {
-  const value = route.query.filter
-  const key = Array.isArray(value) ? value[0] : value
-  return FILTER_TABS.some(tab => tab.key === key) ? key as ForumTopicFilter : 'all'
+  const value = queryValue('filter') as ForumTopicFilter
+  if (value === 'following' && !isAuthenticated.value) return 'all'
+  return FILTERS.includes(value) ? value : 'all'
 })
+const sort = computed<ForumTopicSort>(() => {
+  const value = queryValue('sort')
+  return SORTS.find(item => item.key === value)?.key ?? 'latest-reply'
+})
+const questionFilter = computed(() => activeFilter.value === 'question' || activeFilter.value === 'solved')
+const visibleFilters = computed(() => FILTERS.filter(key => key !== 'solved' && (key !== 'following' || isAuthenticated.value)))
+const boardItems = computed<UMdMenuItem[]>(() => [
+  { key: '', label: t('forum.feed.allBoards'), icon: 'i-lucide-layout-grid' },
+  ...directory.boards.value.map(board => ({ key: board.slug, label: board.name, icon: board.icon || 'i-lucide-message-square' }))
+])
+const sortItems = computed<UMdMenuItem[]>(() => SORTS.map(item => ({ ...item, label: t(item.label) })))
+const sortLabel = computed(() => sortItems.value.find(item => item.key === sort.value)!.label)
+const utilityItems = computed<UMdMenuItem[]>(() => [
+  { key: 'directory', label: t('forum.boards.directory'), icon: 'i-lucide-panels-top-left' },
+  ...(hasAnyAuthority.value ? [{ key: 'moderation', label: t('forum.moderation.queue.entry'), icon: 'i-lucide-clipboard-check' }] : [])
+])
 
-// 首屏加载由 useForumTopics 内部的 useAsyncData 接管：SSR 直出、客户端跳转由骨架屏兜底
-const {
-  pinned, items, hasMore, pending, loadingMore, error,
-  refresh, loadMore
-} = useForumTopics(activeBoard, sort, activeFilter)
+const { pinned, items, hasMore, loaded, pending, loadingMore, loadMoreError, error, refresh, loadMore } = useForumTopics(activeBoard, sort, activeFilter, activeSubject)
+const pageState = usePageLoadState(() => [
+  {
+    key: `boards:${sessionKey.value}`,
+    pending: directory.pending.value,
+    loaded: directory.loaded.value,
+    hasContent: false,
+    error: directory.errorKey.value,
+    refresh: () => directory.load(true)
+  },
+  {
+    key: JSON.stringify([sessionKey.value, activeBoard.value, activeFilter.value, sort.value, activeSubject.value]),
+    pending: pending.value,
+    loaded: loaded.value,
+    hasContent: pinned.value.length > 0 || items.value.length > 0,
+    error: error.value,
+    refresh
+  }
+])
+const showSkeleton = computed(() => !loaded.value && !error.value)
+const showPartialError = computed(() => pageState.retrying.value || (pageState.settled.value && pageState.hasError.value))
+const showPageError = pageState.showPageError
 
-// 兼容旧的 ?compose=1 入口：发帖已统一到创作者中心
-watch(() => route.query.compose, (value) => {
+function updateQuery(key: 'board' | 'filter' | 'sort' | 'subject', value: string, defaultValue = '') {
+  const query = { ...route.query }
+  if (value === defaultValue) delete query[key]
+  else query[key] = value
+  return navigateTo({ path: route.path, query })
+}
+function pickFilter(filter: ForumTopicFilter) {
+  if (filter !== activeFilter.value) void updateQuery('filter', filter, 'all')
+}
+function pickBoard(item: UMdMenuItem) {
+  void updateQuery('board', item.key)
+}
+function pickSort(item: UMdMenuItem) {
+  void updateQuery('sort', item.key, 'latest-reply')
+}
+function pickUtility(item: UMdMenuItem) {
+  if (item.key === 'directory') void navigateTo('/community/boards')
+  else if (item.key === 'moderation') void navigateTo('/community/moderation')
+}
+
+watch(() => route.query.compose, value => {
   if (value === '1') navigateTo('/creator/new?type=FORUM', { replace: true })
 }, { immediate: true })
 
-function openComposer() {
-  if (isAuthenticated.value) navigateTo('/creator/new?type=FORUM')
-  else openAuthDialog('login', { redirect: '/creator/new?type=FORUM' })
+async function onPublished(topic: ForumTopicDetail) {
+  if (topic.status === 'PUBLISHED') await Promise.allSettled([refresh(), directory.load(true), subjects.refresh()])
 }
-
 async function onFollowBoard() {
   if (!isAuthenticated.value) {
     openAuthDialog('login')
     return
   }
-  if (currentBoard.value) await setBoardFollowing(currentBoard.value.slug, !currentBoard.value.followed)
-}
-
-const sortTabs: Array<{ key: ForumTopicSort, labelKey: string }> = [
-  { key: 'latest-reply', labelKey: 'forum.sort.latestReply' },
-  { key: 'newest', labelKey: 'forum.sort.newest' },
-  { key: 'hot', labelKey: 'forum.sort.hot' },
-  { key: 'score', labelKey: 'forum.sort.score' }
-]
-
-/** 栏目筛选，对齐老站论坛首页。following 只对登录用户有意义，游客不显示。 */
-const visibleFilterTabs = computed(() =>
-  FILTER_TABS.filter(tab => tab.key !== 'following' || isAuthenticated.value))
-
-function pickFilter(key: ForumTopicFilter) {
-  if (key === activeFilter.value) return
-  const query = { ...route.query }
-  if (key === 'all') delete query.filter
-  else query.filter = key
-  // 换栏目要回到第一页，cursor 不在 URL 里，refresh 由 composable 的 watch 触发
-  navigateTo({ path: route.path, query })
+  if (currentBoard.value) await directory.setFollowing(currentBoard.value.slug, !currentBoard.value.followed)
 }
 </script>
 
 <template>
-  <div>
-    <!-- 选中版块时版块卡即页头，不再重复渲染标题行（用路由参数判断，避免 SSR 首帧闪现） -->
-    <PageHeader
-      v-if="!activeBoard"
-      icon="i-lucide-message-square"
-      :title="t('forum.title')"
-      :description="t('forum.description')"
-    />
+  <div data-testid="community-page" class="forum-page">
+    <h1 class="sr-only">{{ subjects.selected.value?.name ?? currentBoard?.name ?? t('forum.title') }}</h1>
+    <ForumHighlightsSection v-if="!activeBoard && !activeSubject && activeFilter === 'all'" />
+    <div class="forum-layout">
+      <section class="forum-feed" :aria-label="t('forum.title')">
+        <ForumQuickPost
+          :boards="directory.boards.value"
+          :active-board="activeBoard"
+          :boards-pending="directory.pending.value"
+          :active-subject="subjects.selected.value?.name ?? ''"
+          class="mb-4"
+          @published="onPublished"
+        />
 
-    <ForumBoardCard
-      v-if="currentBoard"
-      :board="currentBoard"
-      :following="following"
-      class="mt-2"
-      @follow="onFollowBoard"
-    />
-    <!-- 版块目录还没就绪时先占位，避免卡片迟到插入把帖子列表往下顶 -->
-    <ForumBoardCardSkeleton v-else-if="activeBoard && !boardsLoaded" class="mt-2" />
+        <section v-if="activeSubject" data-testid="forum-subject-context" class="mb-4 space-y-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="break-words text-lg font-semibold">{{ subjects.selected.value ? `# ${subjects.selected.value.name}` : t('forum.subject.title') }}</h2>
+              <p v-if="subjects.selected.value" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.subject.totalPosts', { count: subjects.selected.value.postCount }) }}</p>
+              <p v-else-if="subjects.unavailable.value" class="mt-1 text-sm">{{ t('forum.subject.not_found') }}</p>
+              <div v-else-if="subjects.pending.value" class="ef-shimmer mt-2 h-4 w-32 rounded" aria-hidden="true" />
+            </div>
+            <md-text-button type="button" data-testid="forum-subject-reset" class="shrink-0" @click="updateQuery('subject', '')">{{ t('forum.subject.clearFilter') }}</md-text-button>
+          </div>
+          <LoadErrorState v-if="subjects.error.value" compact :message="t('forum.subject.loadFailed')" :pending="subjects.pending.value" @retry="!subjects.pending.value && subjects.refresh()" />
+        </section>
 
-    <!-- 帖子列表卡片：栏目筛选 + 排序 tab + 发帖入口 + 置顶区 + 时间线 -->
-    <section class="mt-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <!-- 栏目（精华/问答/投票/我关注的）与排序是两个正交维度，分两行避免混成一排 -->
-      <div
-        data-testid="forum-filter-tabs"
-        class="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800"
-      >
-        <button
-          v-for="tab in visibleFilterTabs"
-          :key="tab.key"
-          type="button"
-          :data-filter-key="tab.key"
-          :aria-pressed="activeFilter === tab.key ? 'true' : 'false'"
-          :class="[
-            'rounded-full px-3 py-1 text-xs transition-colors duration-150',
-            activeFilter === tab.key
-              ? 'bg-blue-600 font-semibold text-white'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-          ]"
-          @click="pickFilter(tab.key)"
-        >
-          {{ t(tab.labelKey) }}
-        </button>
-      </div>
-      <div class="flex items-center gap-1 border-b border-slate-100 px-4 pt-1.5 dark:border-slate-800">
-        <button
-          v-for="tab in sortTabs"
-          :key="tab.key"
-          type="button"
-          :class="[
-            '-mb-px border-b-2 px-3 py-2.5 text-sm transition-colors duration-150',
-            sort === tab.key
-              ? 'border-blue-600 font-semibold text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-          ]"
-          @click="sort = tab.key"
-        >
-          {{ t(tab.labelKey) }}
-        </button>
-        <!-- 版主/管理员：待审队列入口。列表流只查已发布，本版待审帖只能从这里进 -->
-        <NuxtLink
-          v-if="hasAnyAuthority"
-          to="/community/moderation"
-          data-testid="forum-queue-link"
-          class="ml-auto mb-1 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs text-slate-500 transition-colors hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-        >
-          <UIcon name="i-lucide-clipboard-check" class="size-3.5" />
-          {{ t('forum.moderation.queue.entry') }}
-        </NuxtLink>
-        <button
-          type="button"
-          data-testid="forum-compose-button"
-          :class="[
-            'mb-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500',
-            hasAnyAuthority ? 'ml-1.5' : 'ml-auto'
-          ]"
-          @click="openComposer"
-        >
-          <UIcon name="i-lucide-pen-line" class="size-3.5" />
-          {{ t('forum.compose') }}
-        </button>
-      </div>
+        <details class="forum-subjects-mobile mb-4">
+          <summary class="min-h-11 cursor-pointer py-2 text-sm font-medium">{{ t('forum.subject.discover') }}</summary>
+          <ForumSubjectDiscovery :items="subjects.items.value" :pending="subjects.pending.value" :error="subjects.error.value" :active-id="activeSubject" @retry="subjects.refresh()" />
+        </details>
 
-      <!-- 版块/排序切换的内容过渡 -->
-      <Transition name="forum-list" mode="out-in">
-        <div :key="`${activeBoard ?? 'all'}:${activeFilter}:${sort}`">
-          <!-- 首屏/切换骨架：行结构对齐 ForumTopicItem -->
-          <div v-if="pending" class="p-1" data-testid="forum-skeleton" aria-hidden="true">
-            <ForumTopicItemSkeleton v-for="n in 8" :key="n" />
+        <LoadErrorState
+          v-if="showPageError"
+          data-testid="forum-page-error"
+          :message="t('forum.loadFailed')"
+          :pending="pageState.pending.value"
+          retry-test-id="forum-retry"
+          @retry="pageState.retry()"
+        />
+
+        <template v-else>
+          <header class="forum-toolbar" data-testid="forum-toolbar">
+            <UMdMenu
+              :items="boardItems"
+              :disabled="!directory.loaded.value && directory.pending.value"
+              :aria-label="t('forum.feed.selectBoard')"
+              test-id="forum-board-menu"
+              trigger-class="min-h-11 max-w-full gap-2 rounded-full px-2 text-sm font-semibold"
+              class="forum-toolbar__board"
+              @select="pickBoard"
+            >
+              <template #trigger>
+                <UIcon :name="currentBoard?.icon || 'i-lucide-layout-grid'" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+                <span class="truncate">{{ currentBoard?.name ?? (activeBoard ? t('forum.feed.selectBoard') : t('forum.feed.allBoards')) }}</span>
+                <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0" aria-hidden="true" />
+              </template>
+            </UMdMenu>
+            <div data-testid="forum-filter-tabs" class="forum-toolbar__filters" role="group" :aria-label="t('forum.feed.filter')">
+              <button
+                v-for="filter in visibleFilters"
+                :key="filter"
+                type="button"
+                :data-filter-key="filter"
+                :aria-pressed="filter === 'question' ? questionFilter : activeFilter === filter"
+                class="forum-toolbar__filter"
+                @click="pickFilter(filter)"
+              >{{ t(`forum.filter.${filter}`) }}</button>
+            </div>
+            <UMdMenu :items="sortItems" :aria-label="t('forum.feed.sort')" test-id="forum-sort-menu" trigger-class="min-h-11 gap-1.5 rounded-full px-2 text-xs" class="forum-toolbar__sort" @select="pickSort">
+              <template #trigger>
+                <UIcon name="i-lucide-arrow-down-wide-narrow" class="size-4" aria-hidden="true" />
+                <span>{{ sortLabel }}</span>
+                <UIcon name="i-lucide-chevron-down" class="size-3" aria-hidden="true" />
+              </template>
+            </UMdMenu>
+            <UMdMenu :items="utilityItems" :aria-label="t('forum.feed.moreActions')" test-id="forum-tools-menu" trigger-class="size-11 rounded-full" class="forum-toolbar__tools" @select="pickUtility">
+              <template #trigger><UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" /></template>
+            </UMdMenu>
+          </header>
+
+          <div v-if="questionFilter" class="forum-feed__question-filter" role="group" :aria-label="t('forum.feed.questionStatus')">
+            <button type="button" :aria-pressed="activeFilter === 'question'" @click="pickFilter('question')">{{ t('forum.feed.allQuestions') }}</button>
+            <button type="button" :aria-pressed="activeFilter === 'solved'" @click="pickFilter('solved')">{{ t('forum.filter.solved') }}</button>
           </div>
 
-          <LoadErrorState v-else-if="error" :message="t('forum.loadFailed')" retry-test-id="forum-retry" @retry="refresh" />
+          <div v-if="currentBoard" data-testid="forum-board-context" class="forum-feed__board-context">
+            <div class="min-w-0">
+              <p v-if="currentBoard.description" class="text-sm">{{ currentBoard.description }}</p>
+              <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                <span>{{ t('forum.stats.topics', { count: currentBoard.topicCount }) }}</span>
+                <span>{{ t('forum.stats.follows', { count: currentBoard.followCount }) }}</span>
+                <span>{{ t(`forum.boards.postAccess.${currentBoard.postAccess}`) }}</span>
+              </p>
+            </div>
+            <md-outlined-button :disabled="directory.following.value" data-testid="board-follow-button" class="shrink-0" @click="onFollowBoard">
+              {{ currentBoard.followed ? t('forum.board.following') : t('forum.board.follow') }}
+            </md-outlined-button>
+          </div>
+          <div v-else-if="activeBoard && !directory.loaded.value && !directory.errorKey.value" data-testid="forum-board-context-skeleton" class="forum-feed__board-context" aria-hidden="true">
+            <div class="w-full space-y-2"><div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-3 w-1/3 rounded" /></div>
+          </div>
 
+          <LoadErrorState
+            v-if="showPartialError"
+            data-testid="forum-partial-error"
+            compact
+            :pending="pageState.pending.value"
+            retry-test-id="forum-retry"
+            @retry="pageState.retry(true)"
+          />
+
+          <details v-if="pinned.length" :key="`${activeBoard}:${activeFilter}:${sort}`" class="forum-feed__pinned" data-testid="forum-pinned">
+            <summary class="forum-feed__pinned-heading" data-testid="forum-toggle-pins">
+              <UIcon name="i-lucide-pin" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+              <span class="shrink-0">{{ t('forum.feed.pinned') }} <span class="ml-1 tabular-nums">{{ pinned.length }}</span></span>
+              <span class="forum-feed__pinned-preview">{{ pinned[0]?.title }}</span>
+              <UIcon name="i-lucide-chevron-down" class="forum-feed__pinned-chevron size-4 shrink-0" aria-hidden="true" />
+            </summary>
+            <div class="pb-2">
+              <ForumTopicItem v-for="topic in pinned" :key="topic.id" :topic="topic" :show-board="false" compact />
+            </div>
+          </details>
+
+          <div v-if="showSkeleton" data-testid="forum-skeleton" class="forum-feed__topics" aria-hidden="true">
+            <ForumTopicCardSkeleton v-for="n in 8" :key="n" />
+          </div>
           <template v-else>
-            <div v-if="pinned.length" class="border-b border-slate-50 bg-blue-50/40 px-2 py-1.5 dark:border-slate-800/60 dark:bg-slate-800/30">
-              <ForumTopicItem v-for="topic in pinned" :key="topic.id" :topic="topic" />
+            <div class="forum-feed__topics" data-testid="forum-topic-list" :aria-busy="pending || loadingMore">
+              <ForumTopicCard v-for="topic in items" :key="topic.id" :topic="topic" :show-board="!activeBoard" />
             </div>
-
-            <div class="divide-y divide-slate-50 px-2 dark:divide-slate-800/60">
-              <ForumTopicItem v-for="topic in items" :key="topic.id" :topic="topic" />
-            </div>
-
-            <EmptyState v-if="!pinned.length && !items.length" :message="t('forum.empty')" class="py-10" />
-
-            <div v-else class="flex justify-center py-4">
-              <button
-                v-if="hasMore"
-                type="button"
-                data-testid="forum-load-more"
-                :disabled="loadingMore"
-                class="h-10 rounded-full bg-slate-100 px-5 text-sm text-slate-600 transition-colors hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                @click="loadMore"
-              >
+            <EmptyState v-if="loaded && !error && !items.length" :message="t(activeSubject ? 'forum.subject.emptyFeed' : 'forum.empty')" class="py-10" />
+            <LoadErrorState
+              v-if="loadMoreError"
+              compact
+              data-testid="forum-load-more-error"
+              :message="t('forum.feed.loadMoreFailed')"
+              :pending="loadingMore"
+              retry-test-id="forum-load-more-retry"
+              @retry="loadMore"
+            />
+            <div v-else-if="items.length" class="forum-feed__footer">
+              <md-outlined-button v-if="hasMore" data-testid="forum-load-more" :disabled="loadingMore || pending" @click="loadMore">
                 {{ loadingMore ? t('forum.loadingMore') : t('forum.loadMore') }}
-              </button>
-              <p v-else class="py-2 text-xs text-slate-400">{{ t('forum.noMore') }}</p>
+              </md-outlined-button>
+              <p v-else>{{ t('forum.noMore') }}</p>
             </div>
           </template>
-        </div>
-      </Transition>
-    </section>
+        </template>
+      </section>
+
+      <aside v-if="!showPageError" data-testid="forum-home-sidebar" class="forum-sidebar space-y-4">
+        <ForumSubjectDiscovery :items="subjects.items.value" :pending="subjects.pending.value" :error="subjects.error.value" :active-id="activeSubject" @retry="subjects.refresh()" />
+        <ForumBoardNavigation
+          v-if="directory.boards.value.length || (!directory.loaded.value && !directory.errorKey.value)"
+          :boards="directory.boards.value"
+          :active-board="activeBoard"
+          :filter="activeFilter"
+          :sort="sort"
+          :subject="activeSubject"
+          :loading="!directory.loaded.value && !directory.errorKey.value"
+        />
+      </aside>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.forum-list-enter-active,
-.forum-list-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+.forum-page { container: forum / inline-size; max-width: 84rem; margin-inline: auto; padding-block: 0.5rem 1.5rem; }
+.forum-layout { display: grid; align-items: start; gap: 1.5rem; }
+.forum-feed { container: forum-feed / inline-size; min-width: 0; color: var(--md-sys-color-on-surface); }
+.forum-sidebar { display: none; min-width: 0; }
+.forum-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "board sort tools" "filters filters filters"; align-items: center; gap: 0.25rem 0.5rem; margin-bottom: 1rem; }
+.forum-toolbar__board { grid-area: board; min-width: 0; max-width: min(100%, 16rem); justify-self: start; }
+.forum-toolbar__sort { grid-area: sort; }
+.forum-toolbar__tools { grid-area: tools; }
+.forum-toolbar__filters { grid-area: filters; display: flex; min-width: 0; align-items: center; gap: 0.25rem; overflow-x: auto; }
+.forum-toolbar__filter { min-height: 2.75rem; flex-shrink: 0; border-radius: var(--md-sys-shape-full); padding-inline: 0.75rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem; white-space: nowrap; }
+.forum-toolbar__filter[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.forum-feed__board-context { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; padding: 0.5rem 0.75rem 1rem; color: var(--md-sys-color-on-surface-variant); }
+.forum-feed__question-filter { display: flex; gap: 0.5rem; margin-bottom: 1rem; padding-inline: 0.75rem; }
+.forum-feed__question-filter button { min-height: 2.25rem; border-radius: var(--md-sys-shape-full); padding-inline: 0.75rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; }
+.forum-feed__question-filter button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.forum-feed__pinned { margin-block: 0.5rem 1rem; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-surface-container-low); }
+.forum-feed__pinned-heading { display: flex; min-height: 3rem; align-items: center; gap: 0.75rem; padding-inline: 1rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; cursor: pointer; list-style: none; }
+.forum-feed__pinned-heading::-webkit-details-marker { display: none; }
+.forum-feed__pinned-heading:focus-visible { outline: 2px solid var(--md-sys-color-primary); border-radius: inherit; }
+.forum-feed__pinned-preview { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forum-feed__pinned-chevron { margin-left: auto; }
+.forum-feed__pinned[open] .forum-feed__pinned-chevron { transform: rotate(180deg); }
+.forum-feed__pinned[open] .forum-feed__pinned-preview { visibility: hidden; }
+.forum-feed__topics { display: grid; gap: 0.75rem; }
+.forum-feed__footer { display: flex; justify-content: center; padding-block: 1.5rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; }
+@container forum (min-width: 64rem) {
+  .forum-subjects-mobile { display: none; }
+  .forum-layout { grid-template-columns: minmax(0, 1fr) 20rem; }
+  .forum-sidebar { display: block; }
 }
-.forum-list-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
+@container forum-feed (min-width: 44rem) {
+  .forum-toolbar { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "board filters sort tools"; }
 }
-.forum-list-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .forum-list-enter-active,
-  .forum-list-leave-active {
-    transition-duration: 0.01ms;
-  }
+@container forum-feed (max-width: 39.999rem) {
+  .forum-toolbar__filter { padding-inline: 0.625rem; }
+  .forum-feed__board-context { padding-inline: 0.5rem; }
 }
 </style>

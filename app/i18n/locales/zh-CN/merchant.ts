@@ -367,7 +367,7 @@ export default {
     },
     promotions: {
       title: '促销',
-      description: '满减按店设置，限时折扣按商品设置。优惠由店铺承担，买家在商品页、购物车与结算时看到的就是下单时收的。',
+      description: '满减按店设置，商品折扣支持限时和长期活动。优惠由店铺承担，买家在商品页、购物车与结算时看到的就是下单时收的。',
       readOnly: '店铺暂停或关闭期间，促销不能修改。',
       status: {
         upcoming: '未开始',
@@ -376,7 +376,7 @@ export default {
       },
       spendDiscount: {
         title: '满减',
-        hint: '一张单的商品金额满多少减多少，取够得着的最高一档；只减现金，用积分付的单不减。门槛按限时折扣之后的金额判断，包邮门槛按减过之后的金额判断。',
+        hint: '一张单的商品金额满多少减多少，取够得着的最高一档；只减现金，用积分付的单不减。门槛按商品折扣之后的金额判断，包邮门槛按减过之后的金额判断。',
         threshold: '满（元）',
         discount: '减（元）',
         addTier: '加一档（最多 {max} 档）',
@@ -400,33 +400,39 @@ export default {
           alreadyOver: '结束时间已经过去了'
         }
       },
-      flashSale: {
-        title: '限时折扣',
-        hint: '折扣期间，这件商品所有规格的现金价与积分价都打折（四舍五入，至少 ¥0.01 / 1 积分），原价作为划线价。编辑商品时看到的仍是原价，不要在那里改成折后价。一次最长 {days} 天，长期降价请直接改价。',
-        whereToSet: '限时折扣按商品设置：在「商品」页点商品的「限时折扣」。',
+      productDiscount: {
+        title: '商品折扣',
+        hint: '活动适用于这件商品的全部规格，现金价与积分价按同一折扣计算。编辑商品时仍保留原价。限时活动最长 {days} 天；长期活动不自动结束，可随时取消。',
+        whereToSet: '在「商品」页选择「商品折扣」，设置限时或长期活动。',
+        name: '活动名称（选填）',
+        ongoing: '长期有效，不设结束时间',
         goToProducts: '去设置',
         tenths: '打几折',
         tenthsSuffix: '折',
         startsAt: '开始时间',
         endsAt: '结束时间',
         save: '保存折扣',
-        end: '提前结束',
-        saved: '限时折扣已保存',
-        ended: '限时折扣已结束',
-        loadFailed: '限时折扣加载失败',
+        end: '结束活动',
+        saved: '商品折扣已保存',
+        ended: '商品折扣已结束',
+        loadFailed: '商品折扣加载失败',
         errors: {
+          name: '活动名称最多 60 个字符',
           rate: '填 1 到 9.9 之间的折扣，最多一位小数（如 8.5）',
-          window: '请填写开始与结束时间，结束要晚于开始',
-          tooLong: '限时折扣最长 {days} 天，长期降价请直接改价',
+          window: '请填写有效的开始时间；限时活动的结束时间须晚于开始',
+          tooLong: '限时折扣最长 {days} 天；长期活动请选择「长期有效」',
           alreadyOver: '结束时间已经过去了'
         }
       }
     },
     products: {
+      descriptionHint: '支持标题、列表、链接和图片。正文插图与顶部商品图册分别维护，最多 60 张。',
+      descriptionUploadPending: '请等待图片上传完成，或移除失败的任务后再保存。',
+      descriptionTooLong: '图文内容过长，请适当精简后保存。',
       title: '我的商品',
       description: '新建商品、配置规格与库存，并决定何时上架。',
       create: '新建商品',
-      flashSale: '限时折扣',
+      productDiscount: '商品折扣',
       createTitle: '新建商品',
       editTitle: '编辑商品',
       edit: '编辑',

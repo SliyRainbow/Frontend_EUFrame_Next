@@ -5,7 +5,7 @@ import type { ContentTagRef } from '../../content/model/content-tag'
  * 推荐理由那一路（与服务端 RecallChannel 同名）：关注的人发布的、兴趣标签、看过同一部的人也在看（协同过滤）、
  * 和他看过的作品标题相近（多半是同一系列）、近期热门、新发布。
  */
-export const RECOMMENDATION_REASON_CHANNELS = ['FOLLOWING', 'INTEREST', 'SIMILAR', 'TITLE', 'TRENDING', 'FRESH'] as const
+export const RECOMMENDATION_REASON_CHANNELS = ['FOLLOWING', 'INTEREST', 'SIMILAR', 'TITLE', 'TRENDING', 'FRESH', 'DISCOVERY'] as const
 export type RecommendationReasonChannel = typeof RECOMMENDATION_REASON_CHANNELS[number]
 
 export function isRecommendationReasonChannel(value: unknown): value is RecommendationReasonChannel {
@@ -22,7 +22,16 @@ export interface RecommendationReason {
 }
 
 /** 个性化推荐里的卡片：内容卡片的数据，外加推荐理由（热度排序、认不出的理由没有这一项）。 */
-export type RecommendedFeedItem = ContentFeedItem & { recommendationReason?: RecommendationReason }
+export interface RecommendationTracking {
+  batchId: string
+  type?: string
+  category?: string
+}
+
+export type RecommendedFeedItem = ContentFeedItem & {
+  recommendationReason?: RecommendationReason
+  recommendationTracking?: RecommendationTracking
+}
 
 /** 后台「推荐效果」里一个推荐理由的曝光与点击（都按人去重）；clickRate 在没有曝光时为 null。 */
 export interface ReasonMetrics {
@@ -60,7 +69,7 @@ export interface ViewHistoryPage {
 /**
  * 推荐的隐私开关。
  * - historyEnabled：是否记录新的浏览历史（关掉不删已有的，清空是另一个动作）
- * - personalizedEnabled：是否按兴趣推荐；关掉后「推荐」和游客看到的一样，是热度排序
+ * - personalizedEnabled：是否按兴趣推荐；关闭后与游客一样使用完整可见目录的加权轮换
  */
 export interface RecommendationPrivacySetting {
   historyEnabled: boolean

@@ -6,7 +6,7 @@
  */
 import { ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { formatCount } from '../../features/content/presentation/content-feed-mappers'
 import { setFollowing } from '../../features/user/api/follow'
 import type { SuggestedCreator } from '../../features/feed/model/following-timeline'

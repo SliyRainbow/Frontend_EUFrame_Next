@@ -32,6 +32,7 @@ const forumTopicId = computed(() => {
   const value = Array.isArray(raw) ? raw[0] : raw
   return typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value : undefined
 })
+const forumInitialBoard = computed(() => typeof route.query.board === 'string' ? route.query.board : undefined)
 
 // 类型选择卡与各编辑器之间的切换复用全站统一的页面过渡（?type= 变化不触发路由级动画）。
 const stepTransition = createSameLayoutPageTransition(() => {})
@@ -86,7 +87,7 @@ function saved(articleId: string) {
         </section>
 
         <section v-else-if="isForum" data-testid="creator-forum-step">
-          <ForumTopicEditor :key="forumTopicId ?? 'new'" :topic-id="forumTopicId" />
+          <ForumTopicEditor :key="forumTopicId ?? 'new'" :topic-id="forumTopicId" :initial-board="forumInitialBoard" />
         </section>
 
         <section v-else data-testid="creator-editor-step">

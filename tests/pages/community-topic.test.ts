@@ -66,9 +66,11 @@ function stubFetch(topicDetail: () => Promise<ForumTopicDetail>) {
 
 describe('CommunityTopicPage', () => {
   beforeEach(() => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
     setMockRoute({ params: { id: '42' }, path: '/community/topic/42' })
   })
+  afterEach(() => vi.restoreAllMocks())
 
   it('shows the detail skeleton while loading instead of the error state', async () => {
     const pending = deferred<ForumTopicDetail>()
@@ -93,8 +95,44 @@ describe('CommunityTopicPage', () => {
 
     expect(wrapper.get('h1').text()).toContain('讨论帖标题')
     expect(wrapper.text()).toContain('帖子正文内容')
+    expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="forum-comment-panel"]').exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('shows the authored cover above the body and retries a failed image without hiding the discussion', async () => {
+    stubFetch(async () => detail('42', '有封面的讨论', { coverImage: '/forum-cover.jpg' }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    const cover = wrapper.get('[data-testid="forum-topic-cover"]')
+    expect(cover.get('img').attributes('src')).toBe('/forum-cover.jpg')
+    expect(cover.get('img').attributes('alt')).toBe('《有封面的讨论》的封面')
+    const contentOrder = cover.element.compareDocumentPosition(wrapper.get('[data-testid="forum-topic-body"]').element)
+    expect(contentOrder & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    await cover.get('img').trigger('error')
+    expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="forum-topic-cover-error"]').text()).toContain('帖子封面加载失败')
+    expect(wrapper.get('[data-testid="forum-topic-body"]').text()).toContain('帖子正文内容')
+    await wrapper.get('[data-testid="forum-topic-cover-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="forum-topic-cover"] img').attributes('src')).toBe('/forum-cover.jpg')
+    expect(wrapper.find('[data-testid="forum-topic-cover-error"]').exists()).toBe(false)
+  })
+
+  it('keeps a public cover visible when the body requires sign-in', async () => {
+    stubFetch(async () => detail('42', '需要登录的正文', { coverImage: '/forum-cover.jpg', accessible: false, viewAccess: 'SIGNIN', contentHtml: '' }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-topic-cover"] img').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-topic-gate"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-topic-body"]').exists()).toBe(false)
+  })
+
+  it('rejects an unsafe cover address without creating a placeholder', async () => {
+    stubFetch(async () => detail('42', '讨论', { coverImage: 'javascript:alert(1)' }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-topic-cover-error"]').exists()).toBe(false)
   })
 
   it('shows the error state with a working retry when loading fails', async () => {
@@ -119,13 +157,14 @@ describe('CommunityTopicPage', () => {
 
   // 服务端已把标题、正文清空；页面只剩屏蔽提示，评分、收藏、举报也一并收起（回复区照常）
   it('shows only the masked notice for a banned author\'s topic and drops the endorsement actions', async () => {
-    stubFetch(async () => detail('42', '', { contentHtml: '', authorBanned: true, contentMasked: true }))
+    stubFetch(async () => detail('42', '', { contentHtml: '', coverImage: '/masked-cover.jpg', authorBanned: true, contentMasked: true }))
     const wrapper = mount(Host, { global })
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toContain('内容已屏蔽')
     expect(wrapper.get('[data-testid="forum-topic-masked"]').text()).toContain('作者被禁止，内容自动屏蔽')
     expect(wrapper.find('[data-testid="forum-topic-banned-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
     const actionKeys = wrapper.findAll('[data-action-key]').map(node => node.attributes('data-action-key'))
     expect(actionKeys).toEqual(['comment', 'share'])
     expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(false)
@@ -134,13 +173,14 @@ describe('CommunityTopicPage', () => {
   })
 
   it('lets moderators read a banned author\'s topic with a note about the ban', async () => {
-    stubFetch(async () => detail('42', '版主看到的原标题', { authorBanned: true }))
+    stubFetch(async () => detail('42', '版主看到的原标题', { authorBanned: true, coverImage: '/forum-cover.jpg' }))
     const wrapper = mount(Host, { global })
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toContain('版主看到的原标题')
     expect(wrapper.text()).toContain('帖子正文内容')
     expect(wrapper.find('[data-testid="forum-topic-masked"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-topic-cover"] img').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-banned-notice"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(true)
     wrapper.unmount()

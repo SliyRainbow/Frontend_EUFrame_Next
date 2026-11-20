@@ -96,7 +96,7 @@ describe('section content cards', () => {
     const extremeRatio = (extreme.vm as unknown as { aspectRatio: number }).aspectRatio
     expect(portraitRatio).toBeCloseTo(3541 / 5016, 5)
     expect(extremeRatio).toBe(0.65)
-    expect(portrait.get('[data-testid="gallery-card"]').attributes('href')).toBe('/gallery/gallery-3')
+    expect(portrait.get('[data-testid="gallery-card-link"]').attributes('href')).toBe('/gallery/gallery-3')
   })
 
   it('renders an MD-tonal rank badge inside the cover only when rank is set', () => {

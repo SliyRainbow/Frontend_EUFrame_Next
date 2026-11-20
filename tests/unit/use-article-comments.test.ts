@@ -184,6 +184,26 @@ describe('useArticleComments', () => {
     expect(state.likingIds.value).toEqual([])
   })
 
+  it('keeps the previous sort and cursor on failure and accepts a retry of the same sort', async () => {
+    const values = ref([comment('latest')])
+    const cursor = ref<string | null>('latest-cursor')
+    const hasMore = ref(true)
+    const fetchPage = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      items: [comment('popular')], nextCursor: null, hasMore: false
+    })
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({
+      articleId: 'one', comments: computed({ get: () => values.value, set: next => { values.value = next } }),
+      cursor, hasMore, apiBase: '', isAuthenticated: false, allowCreation: false,
+      onLoginRequired: vi.fn(), services: { fetchPage }
+    }))!
+    await state.changeSort('hot')
+    expect([state.sort.value, values.value[0]?.id, cursor.value]).toEqual(['latest', 'latest', 'latest-cursor'])
+    await state.changeSort('hot')
+    expect([state.sort.value, values.value[0]?.id, cursor.value, hasMore.value]).toEqual(['hot', 'popular', null, false])
+    scope.stop()
+  })
+
   it('loads cursor pages and resets pagination when the article changes', async () => {
     const articleId = ref('article-1')
     const values = ref<ArticleCommentView[]>([comment('first')])

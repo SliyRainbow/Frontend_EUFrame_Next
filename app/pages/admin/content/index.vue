@@ -11,6 +11,8 @@ import DataTable, { type AdminTableColumn } from '../../../components/admin/Data
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ReviewReasonDialog from '../../../components/admin/review/ReviewReasonDialog.vue'
 import ReviewWorkbench from '../../../components/admin/review/ReviewWorkbench.vue'
+import EditorRecommendationDialog from '../../../components/admin/review/EditorRecommendationDialog.vue'
+import IconButton from '../../../components/ui/IconButton.vue'
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
 import { useReviewWorkbench } from '../../../composables/admin/useReviewWorkbench'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -45,7 +47,8 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
 /** 正在填原因的处置；note 是审核台上写的内部备注 */
 const moderation = ref<{ action: ModerationAction, note?: string } | null>(null)
-watch(sessionKey, () => { moderation.value = null }, { flush: 'sync' })
+const editorialArticle = ref<{ id: string; title: string } | null>(null)
+watch(sessionKey, () => { moderation.value = null; editorialArticle.value = null }, { flush: 'sync' })
 /** 这一篇是从待审队列打开的：处理完自动打开下一篇 */
 const openedFromQueue = ref(false)
 const workspaceDirection = ref<'forward' | 'back'>('forward')
@@ -296,9 +299,12 @@ onMounted(() => {
           </template>
           <template #cell-updatedAt="{ row }">{{ formatDate((row as AdminContentItem).updatedAt) }}</template>
           <template #cell-actions="{ row }">
+            <div class="inline-flex items-center">
+            <IconButton :data-testid="`work-recommendation-${(row as AdminContentItem).id}`" :label="t(`${PAGE}.editorRecommendation.title`)" icon="i-lucide-message-square-heart" @click="editorialArticle = { id: (row as AdminContentItem).id, title: (row as AdminContentItem).title }" />
             <md-text-button trailing-icon :data-testid="`work-open-${(row as AdminContentItem).id}`" @click="openReview((row as AdminContentItem).id, false)">
               {{ t(`${PAGE}.actions.open`) }}<UIcon slot="icon" name="i-lucide-chevron-right" />
             </md-text-button>
+            </div>
           </template>
         </DataTable>
 
@@ -320,6 +326,7 @@ onMounted(() => {
       :action="moderation?.action ?? null" :subject-title="moderationSubject" :revision="desk.detail.value?.pending === 'REVISION'"
       :busy="desk.busy.value" @confirm="confirmModeration" @close="moderation = null"
     />
+    <EditorRecommendationDialog :article="editorialArticle" @close="editorialArticle = null" @saved="reload" />
   </section>
 </template>
 

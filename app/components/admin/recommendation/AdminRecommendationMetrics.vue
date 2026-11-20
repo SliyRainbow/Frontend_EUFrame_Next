@@ -32,10 +32,13 @@ const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
 const days = ref<number>(14)
+const scope = ref('ALL')
+const scopeOptions = computed(() => ['ALL', 'HOME', 'VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME', 'LEGACY']
+  .map(value => ({ value, label: t(`admin.recommendationMetrics.scopes.${value}`) })))
 const metrics = ref<HomeFeedMetrics | null>(null)
 const pending = ref(false)
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, days.value]))
+const reads = useRequestScope(() => JSON.stringify([sessionKey.value, days.value, scope.value]))
 watch(sessionKey, () => { metrics.value = null; pending.value = false }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => RANGES.map(range => ({
@@ -85,7 +88,7 @@ async function load() {
   const request = reads.begin(true)
   pending.value = true
   try {
-    const result = await fetchRecommendationMetrics(days.value, { apiBase, signal: request.signal })
+    const result = await fetchRecommendationMetrics(days.value, { apiBase, signal: request.signal, scope: scope.value })
     if (request.current()) metrics.value = result
   } catch (error) {
     if (!request.current()) return
@@ -103,7 +106,13 @@ function pickRange(key: string) {
   void load()
 }
 
+function pickScope(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  if (scopeOptions.value.some(option => option.value === value)) scope.value = value
+}
+
 onMounted(load)
+watch(scope, () => { metrics.value = null; void load() })
 </script>
 
 <template>
@@ -125,6 +134,12 @@ onMounted(load)
       @refresh="load"
     />
 
+    <md-outlined-select data-testid="admin-recommendation-scope" :value="scope" :label="t('admin.recommendationMetrics.scopeLabel')" @change="pickScope">
+      <md-select-option v-for="option in scopeOptions" :key="option.value" :value="option.value">
+        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses native slots. -->
+        <div slot="headline">{{ option.label }}</div>
+      </md-select-option>
+    </md-outlined-select>
     <div class="grid gap-3 sm:grid-cols-3">
       <StatCard
         data-testid="admin-recommendation-metrics-impressions"

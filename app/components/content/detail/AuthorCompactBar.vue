@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
+import { vImageFailure } from '../../../utils/image-failure'
 import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
@@ -29,6 +30,11 @@ const { t } = useI18n()
 const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
 const followLabel = computed(() => props.author.followed ? (t(`${prefix.value}.author.followed`) || '已关注') : (t(`${prefix.value}.author.follow`) || '关注'))
 const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
+const failedImage = ref('')
+watch(avatarUrl, () => { failedImage.value = '' })
+function markImageFailed(source: string) {
+  failedImage.value = source
+}
 </script>
 
 <template>
@@ -46,7 +52,7 @@ const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
     </template>
     <template v-else>
       <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
-        <img v-if="avatarUrl" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname">
+        <img v-if="avatarUrl && avatarUrl !== failedImage" v-image-failure="markImageFailed" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname">
         <div v-else data-testid="author-compact-avatar" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 shadow-xs">
           <UIcon name="i-lucide-user" class="size-5" />
         </div>

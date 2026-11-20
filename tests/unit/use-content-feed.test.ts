@@ -237,6 +237,40 @@ describe('useContentFeed', () => {
     expect(surfaced.cause).toBe(failure)
   })
 
+  it('reopens pagination when a previously exhausted feed receives a new first page', async () => {
+    const fetchFeed = vi.fn().mockResolvedValueOnce(page([1, 2, 3]))
+      .mockResolvedValueOnce(page([4, 1], 'next-new', true)).mockResolvedValueOnce(page([2, 3, 5]))
+    const feed = useContentFeed({ type: 'game', size: 2, immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await feed.softRefresh({ preservePagination: true })
+    expect(feed.hasMore.value).toBe(true)
+    expect(feed.nextCursor.value).toBe('next-new')
+    await feed.loadMore()
+    expect(feed.items.value.map(item => item.id)).toEqual([4, 1, 2, 3, 5])
+  })
+
+  it('replaces obsolete recommendation pages when the server rebuilds a batch', async () => {
+    const fetchFeed = vi.fn().mockResolvedValueOnce({ ...page([1, 2], 'old-next', true), batchId: 'old' })
+      .mockResolvedValueOnce({ ...page([3, 4], 'new-next', true), batchId: 'new' })
+    const feed = useContentFeed({ type: 'game', size: 2, immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await feed.loadMore()
+    expect(feed.items.value.map(item => item.id)).toEqual([3, 4])
+    expect(feed.nextCursor.value).toBe('new-next')
+  })
+
+  it('recovers a rejected pagination cursor once from the first page', async () => {
+    const fetchFeed = vi.fn().mockResolvedValueOnce(page([1], 'old-version', true))
+      .mockRejectedValueOnce(new ApiError(400, 'Cursor is no longer valid')).mockResolvedValueOnce(page([7, 8], 'new-version', true))
+    const feed = useContentFeed({ type: 'game', immediate: false, fetchFeed })
+    await feed.ensureLoaded()
+    await feed.loadMore()
+    expect(fetchFeed.mock.calls[2]?.[0]).not.toHaveProperty('cursor')
+    expect(feed.items.value.map(item => item.id)).toEqual([7, 8])
+    expect(feed.nextCursor.value).toBe('new-version')
+    expect(feed.error.value).toBeUndefined()
+  })
+
   it('keeps the current cards on refresh failure and clears the error after retry', async () => {
     const fetchFeed = vi.fn()
       .mockResolvedValueOnce(page([1], 'cursor-1', true))

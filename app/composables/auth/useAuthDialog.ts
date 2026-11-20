@@ -1,5 +1,5 @@
 import { useRoute, useState } from '#imports'
-import { safeInternalRoute } from '../ui/useSafeUrl'
+import { safeInternalRoute } from '../../utils/safe-url'
 import type { AuthPageMode } from './useAuthNavigation'
 
 /** Authentication dialog state belongs to the current Nuxt application or SSR request. */

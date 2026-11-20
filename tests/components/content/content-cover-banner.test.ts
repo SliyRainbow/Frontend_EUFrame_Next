@@ -6,6 +6,9 @@ import { mount } from '@vue/test-utils'
 import ContentCoverBanner from '../../../app/components/content/detail/ContentCoverBanner.vue'
 
 describe('ContentCoverBanner', () => {
+  beforeEach(() => vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false))
+  afterEach(() => vi.restoreAllMocks())
+
   it('shows a single full-width cover with its intrinsic dimensions', () => {
     const wrapper = mount(ContentCoverBanner, { props: { url: 'https://cdn.example/cover.jpg', alt: '小马国余烬', width: 600, height: 800 } })
 

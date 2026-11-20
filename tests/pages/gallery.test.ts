@@ -77,11 +77,12 @@ describe('GalleryPage', () => {
     }
   })
 
-  it('renders Pixiv-style gallery ranking and discovery masonry cleanly', () => {
+  it('shows one featured gallery above the independent discovery masonry', () => {
     const wrapper = mount(GalleryPage, { global })
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="gallery-ranking-section"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="gallery-feature-showcase"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="gallery-feature-card"]')).toHaveLength(6)
     expect(wrapper.find('[data-testid="content-discovery-grid"]').exists()).toBe(true)
     // 非分类态不出现分类专属模块，分类热门数据槽不补拉
     expect(wrapper.find('[data-testid="gallery-category-popular-shelf"]').exists()).toBe(false)
@@ -98,15 +99,12 @@ describe('GalleryPage', () => {
     expect(wrapper.find('[data-testid="content-discovery-sentinel"]').exists()).toBe(true)
   })
 
-  it('uses native columns for the initial gallery layout', () => {
+  it('uses the shared responsive grid for the gallery waterfall', () => {
     const wrapper = mount(GalleryPage, { global })
     const masonry = wrapper.get('[data-testid="content-discovery-grid"]')
     expect(wrapper.find('[data-testid="masonry-grid"]').exists()).toBe(false)
     expect(masonry.classes()).toEqual(expect.arrayContaining([
-      'columns-2',
-      'sm:columns-3',
-      'lg:columns-5',
-      'xl:columns-6'
+      'content-card-grid'
     ]))
   })
 
@@ -145,7 +143,7 @@ describe('GalleryPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('该分类下暂无内容')
-    expect(wrapper.find('[data-testid="gallery-ranking-wrapper"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('暂时没有匹配的推荐')
+    expect(wrapper.find('[data-testid="gallery-feature-showcase"]').exists()).toBe(false)
   })
 })

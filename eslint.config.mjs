@@ -32,6 +32,7 @@ export default withNuxt({
     }],
     '@typescript-eslint/unified-signatures': 'off',
     'vue/no-multiple-template-root': 'off',
+    'vue/no-v-html': 'error',
     'vue/no-mutating-props': ['error', { shallowOnly: true }]
   }
 }, {

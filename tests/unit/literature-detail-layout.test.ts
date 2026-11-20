@@ -17,16 +17,16 @@ describe('literature detail recommendation layout', () => {
     expect(literaturePage).not.toContain('LiteratureReadingHero')
     // 右栏不再另放一块「阅读信息」重复字数与阅读时长
     expect(literaturePage).not.toContain('literature.detail.readingInfo')
-    expect(literaturePage.match(/'literature\.detail\.words'/g)).toHaveLength(1)
-    expect(literaturePage.match(/'literature\.detail\.minutes'/g)).toHaveLength(1)
+    expect(literaturePage).toContain('<LiteratureReadingGuide')
   })
 
   it('puts the text in the same white block as the video and music descriptions, tags at its end', () => {
-    const surface = literaturePage.match(/<article data-testid="literature-reading-surface" class="([^"]+)"/)?.[1] ?? ''
+    const surface = literaturePage.match(/<section\b[^>]*data-testid="literature-intro" class="([^"]+)"/)?.[1] ?? ''
     expect(surface.split(' ')).toEqual(expect.arrayContaining(['border', 'border-slate-100', 'bg-white', 'dark:bg-slate-900']))
     expect(surface).not.toContain('md-sys-color-surface')
-    const article = literaturePage.slice(literaturePage.indexOf('<article data-testid="literature-reading-surface"'), literaturePage.indexOf('</article>'))
-    expect(article).toContain('<ContentTagList')
+    const start = literaturePage.indexOf('data-testid="literature-intro"')
+    const description = literaturePage.slice(start, literaturePage.indexOf('</section>', start))
+    expect(description).toContain('<ContentTagList')
   })
 
   it('takes recommendationsPending out of useLiteratureDetail so the block can render its skeleton', () => {

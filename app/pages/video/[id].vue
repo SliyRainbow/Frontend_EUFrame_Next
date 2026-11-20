@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed } from 'vue'
-import { useI18n, useRoute } from '#imports'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { useRoute } from '#imports'
+import { safeImageUrl } from '../../utils/safe-url'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import VideoPlayerPanel from '../../components/content/detail/VideoPlayerPanel.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
@@ -13,10 +14,11 @@ import ReportDialog from '../../components/common/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
-import ArticleRichText from '../../components/content/detail/ArticleRichText.vue'
+import ContentDescription from '../../components/content/detail/ContentDescription.vue'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
+import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
 import { useVideoDetailPage } from '../../composables/content/useVideoDetailPage'
 
@@ -26,6 +28,7 @@ const {
   activeActionKeys,
   busyKeys,
   showSkeleton,
+  loaded, error, refreshInitialDetail,
   handlePageAction,
   isRatingRestricted,
   hasTitle,
@@ -67,11 +70,6 @@ const {
   hasPromotion
 } = useVideoDetailPage()
 
-const { locale } = useI18n()
-function categoryLabel(term: { termNameZh: string; termNameEn: string }): string {
-  return locale.value.startsWith('zh') ? term.termNameZh : (term.termNameEn || term.termNameZh)
-}
-
 const report = useReportDialog()
 const contentDownload = useContentDownload()
 const reportRoute = useRoute()
@@ -86,6 +84,9 @@ const reportArticleId = computed(() => {
   <div>
     <ContentDetailLayout
       :focus-mode="isRatingRestricted"
+      :load-error="loaded ? undefined : error"
+      :failure-message="t('video.detail.loadFailed')" :not-found-message="t('video.detail.notFound')"
+      :retry="refreshInitialDetail"
       page-test-id="video-detail-page"
       main-test-id="video-detail-main"
       sidebar-test-id="video-detail-sidebar"
@@ -111,18 +112,13 @@ const reportArticleId = computed(() => {
           :type="detail.type"
           :loading="!hasTitle"
           :title="detail.title"
-          :facts="detail.facts"
           :published-at="detail.publishedAt"
           :views="detail.views"
           :likes="titleLikeCount"
-        >
-          <template #meta>
-            <span v-if="detail.episodes.length" data-testid="video-detail-episode-count" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-video" class="size-4" />{{ t('contentMeta.episodes', { count: detail.episodes.length }) }}</span>
-            <span v-if="detail.totalDuration" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-4" />{{ t('contentMeta.duration', { duration: detail.totalDuration }) }}</span>
-          </template>
-        </ContentDetailHeader>
+        />
 
         <VideoPlayerPanel
+          v-if="showSkeleton || detail.player.sourceUrl"
           ref="playerPanelRef"
           :player="{ ...detail.player, danmakuCount: windowDanmaku.length }"
           :danmaku="windowDanmaku"
@@ -133,6 +129,7 @@ const reportArticleId = computed(() => {
           @time-change="handlePlaybackTime"
           @request-auth="handleRequestAuth"
         />
+        <EmptyState v-else data-testid="video-player-empty" icon="i-lucide-film" :title="t('video.detail.emptySourceTitle')" :message="t('video.detail.emptySource')" />
 
         <AuthorCompactBar
           v-if="hasAuthor || showSkeleton"
@@ -150,32 +147,15 @@ const reportArticleId = computed(() => {
           <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
         </div>
 
-        <section v-if="hasDescription" data-testid="video-detail-description" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-          <!-- 文章正文统一通过 ArticleRichText 的白名单清洗后渲染。 -->
-          <ArticleRichText v-if="detail.description" :html="detail.description" />
-          <div v-if="detail.taxonomy?.length" class="flex flex-wrap gap-2.5" :class="{ 'mt-4': detail.description }" data-testid="video-detail-taxonomy">
-            <NuxtLink
-              v-for="term in detail.taxonomy"
-              :key="term.termId"
-              :to="{ path: '/video', query: { category: term.termKey } }"
-              class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 py-1.5 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90"
-            >
-              {{ categoryLabel(term) }}
-            </NuxtLink>
-          </div>
-          <ContentTagList v-if="detail.tags.length" :class="{ 'mt-4': detail.description || detail.taxonomy?.length }" :tags="detail.tags" />
-        </section>
-        <!-- 简介/标签骨架：跟真简介区域同高，避免加载完成后页面突然抖动 -->
-        <section
-          v-else-if="showSkeleton"
-          data-testid="video-detail-description-skeleton"
-          class="space-y-2.5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          aria-hidden="true"
+        <ContentDescription
+          v-if="hasDescription || showSkeleton"
+          test-id-prefix="video-detail"
+          :html="detail.description"
+          :loading="showSkeleton"
         >
-          <div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-          <div class="h-4 w-11/12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-          <div class="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-        </section>
+          <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="video-detail-taxonomy" :terms="detail.taxonomy" section-path="/video" />
+          <ContentTagList v-if="detail.tags.length" :tags="detail.tags" />
+        </ContentDescription>
 
 
         <CommentPanel

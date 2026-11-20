@@ -6,6 +6,7 @@ export function createVideoDetailFixture(id: string): VideoDetailDTO {
     type: 'VIDEO',
     title: '【马图记忆独家/教程】入门级教学：乌妈教你画小马！',
     publishedAt: '2025/9/6', views: '528', likes: '22', liked: false, collected: false,
+    summary: '',
     description: '【马图记忆独家/教程】入门级教学：乌妈教你画小马！本页为视频内页原型，播放器区域预留 Artplayer 与弹幕能力。',
     tags: ['VIDEO', '绘画教程', '小马', '入门教学'],
     player: { provider: 'artplayer', sourceUrl: '/test-fixtures/video-detail/demo.mp4', posterUrl: '/test-fixtures/video-detail/poster.svg', duration: '05:24', danmakuCount: 1, subtitles: [] },

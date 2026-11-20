@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from '#imports'
 import AuthPanel from './AuthPanel.vue'
 import { useAuthNavigation, type AuthPageMode } from '../../composables/auth/useAuthNavigation'
-import { safeInternalRoute } from '../../composables/ui/useSafeUrl'
+import { safeInternalRoute } from '../../utils/safe-url'
 
 defineProps<{ mode: AuthPageMode }>()
 const route = useRoute()

@@ -1,17 +1,43 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { computed, ref } from 'vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
+import { isArticleNotFoundError } from '../../../features/content/api/article-detail'
+
+const props = withDefaults(defineProps<{
   pageTestId: string
   mainTestId?: string
   sidebarTestId?: string
   sidebarClass?: string
   /** 详情不可见时隐藏两侧工具栏，并把引导内容置于主区域中央。 */
   focusMode?: boolean
+  loadError?: unknown
+  failureMessage?: string
+  notFoundMessage?: string
+  retry?: () => Promise<unknown>
 }>(), {
   mainTestId: undefined,
   sidebarTestId: undefined,
   sidebarClass: '',
-  focusMode: false
+  focusMode: false,
+  loadError: undefined,
+  failureMessage: undefined,
+  notFoundMessage: undefined,
+  retry: undefined
 })
+const retryPending = ref(false)
+const failed = computed(() => !props.focusMode && (Boolean(props.loadError) || retryPending.value))
+const focused = computed(() => props.focusMode || failed.value)
+const missing = computed(() => isArticleNotFoundError(props.loadError))
+
+async function retryLoad() {
+  if (retryPending.value || !props.retry) return
+  retryPending.value = true
+  try {
+    await props.retry()
+  } finally {
+    retryPending.value = false
+  }
+}
 </script>
 
 <template>
@@ -19,10 +45,11 @@ withDefaults(defineProps<{
     :data-testid="pageTestId"
     :class="[
       'grid gap-6',
-      focusMode ? 'grid-cols-1' : 'lg:grid-cols-[5.5rem_minmax(0,1fr)] xl:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'
+      focused ? 'grid-cols-1' : 'lg:grid-cols-[5.5rem_minmax(0,1fr)] xl:grid-cols-[5.5rem_minmax(0,1fr)_20rem]',
+      !focused && $slots.discussion ? 'xl:grid-rows-[auto_1fr]' : ''
     ]"
   >
-    <aside v-if="!focusMode" class="contents lg:order-1 lg:block">
+    <aside v-if="!focused" class="contents lg:order-1 lg:block" :class="{ 'lg:row-span-3 xl:row-span-2': $slots.discussion }">
       <slot name="actions" />
     </aside>
 
@@ -30,16 +57,22 @@ withDefaults(defineProps<{
       :data-testid="mainTestId"
       :class="[
         'order-1 min-w-0 lg:order-2',
-        focusMode
+        focused
           ? 'flex min-h-[60vh] w-full items-center justify-center'
           : 'space-y-5'
       ]"
     >
-      <slot />
+      <LoadErrorState v-if="failed" :message="missing ? notFoundMessage : failureMessage" :pending="retryPending" :retryable="!missing && Boolean(retry)" @retry="retryLoad" />
+      <slot v-else />
     </main>
 
-    <aside v-if="!focusMode" :data-testid="sidebarTestId" :class="['order-3 min-w-0 space-y-5 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:pt-10', sidebarClass]">
+    <aside v-if="!focused" :data-testid="sidebarTestId" :class="['order-3 min-w-0 space-y-5 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:pt-10', { 'xl:row-span-2': $slots.discussion }, sidebarClass]">
       <slot name="sidebar" />
     </aside>
+
+    <!-- 独立讨论区在窄屏排于侧栏内容之后，宽屏接续正文；侧栏内容仅挂载一次。 -->
+    <div v-if="!focused && $slots.discussion" class="order-4 min-w-0 lg:col-start-2 xl:row-start-2">
+      <slot name="discussion" />
+    </div>
   </div>
 </template>

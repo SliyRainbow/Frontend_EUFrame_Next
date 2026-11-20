@@ -6,7 +6,7 @@ import LoadErrorState from '../../../ui/LoadErrorState.vue'
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import ArticleRichText from '../../../content/detail/ArticleRichText.vue'
+import RichTextContent from '../../../common/RichTextContent.vue'
 import { fetchReviewChapter } from '../../../../features/content/api/content-review'
 import type { LiteratureChapterEntry } from '../../../../features/content/model/content-article'
 import { resolveErrorMessage } from '../../../../utils/error-message'
@@ -111,9 +111,9 @@ async function loadActive() {
         </header>
         <p v-if="loadingId && loadingId === active.id" class="review-novel__state">{{ t(`${PREVIEW}.loading`) }}</p>
         <LoadErrorState v-else-if="loadError && loadError.id === active.id" compact :message="loadError.message" retry-test-id="review-chapter-retry" @retry="loadActive" />
-        <ArticleRichText v-else :html="activeBody" variant="reading" data-testid="review-chapter-body">
+        <RichTextContent v-else :html="activeBody" variant="reading" data-testid="review-chapter-body">
           <template #empty>{{ t(`${PREVIEW}.emptyBody`) }}</template>
-        </ArticleRichText>
+        </RichTextContent>
         <footer>
           <md-text-button :disabled="activeIndex === 0" @click="select(activeIndex - 1)">{{ t(`${PREVIEW}.previous`) }}</md-text-button>
           <md-text-button :disabled="activeIndex >= chapters.length - 1" @click="select(activeIndex + 1)">{{ t(`${PREVIEW}.next`) }}</md-text-button>

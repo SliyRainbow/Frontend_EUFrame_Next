@@ -6,10 +6,11 @@
  *   - 关注按钮采用高对比度现代药丸/圆角设计，已关注态精致轻盈（带勾选图标与柔和背景）
  *   - 边框 / 圆角统一为 rounded-[var(--md-sys-shape-extra-large)]
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
+import { vImageFailure } from '../../../utils/image-failure'
 import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
 
 const props = defineProps<{
@@ -36,6 +37,12 @@ const { t, te } = useI18n()
 const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
 const followLabel = computed(() => props.author.followed ? (t(`${prefix.value}.author.followed`) || '已关注') : (t(`${prefix.value}.author.follow`) || '关注'))
 const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
+const coverUrl = computed(() => safeImageUrl(props.author.coverUrl))
+const failedImages = ref(new Set<string>())
+watch([avatarUrl, coverUrl], () => { failedImages.value = new Set() })
+function markImageFailed(source: string) {
+  failedImages.value.add(source)
+}
 
 function statLabel(stat: ArticleAuthorView['stats'][number]): string {
   if (!stat.key) return stat.label
@@ -58,14 +65,14 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
     </div>
     <template v-else>
       <div class="relative h-40 bg-slate-100 dark:bg-slate-900">
-        <img v-if="author.coverUrl" data-testid="author-cover-image" class="h-full w-full object-cover" :src="safeImageUrl(author.coverUrl)" alt="">
+        <img v-if="coverUrl && !failedImages.has(coverUrl)" v-image-failure="markImageFailed" data-testid="author-cover-image" class="h-full w-full object-cover" :src="coverUrl" alt="">
         <div v-else data-testid="author-cover-fallback" class="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
           <UIcon name="i-lucide-image-off" class="size-6" />
         </div>
       </div>
       <div class="px-4 pb-5 text-center">
         <button type="button" class="block w-full text-center group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
-          <img v-if="avatarUrl" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white transition-all group-hover:scale-105 group-hover:ring-blue-400 dark:ring-slate-900 dark:group-hover:ring-blue-500 shadow-md" :src="avatarUrl" :alt="author.nickname">
+          <img v-if="avatarUrl && !failedImages.has(avatarUrl)" v-image-failure="markImageFailed" data-testid="author-avatar-image" class="relative z-10 mx-auto -mt-12 size-24 rounded-full object-cover ring-4 ring-white transition-all group-hover:scale-105 group-hover:ring-blue-400 dark:ring-slate-900 dark:group-hover:ring-blue-500 shadow-md" :src="avatarUrl" :alt="author.nickname">
           <div v-else data-testid="author-avatar-fallback" class="relative z-10 mx-auto -mt-12 grid size-24 place-items-center rounded-full bg-white text-slate-400 ring-4 ring-white transition-all group-hover:scale-105 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-900 shadow-md">
             <UIcon name="i-lucide-user" class="size-10" />
           </div>

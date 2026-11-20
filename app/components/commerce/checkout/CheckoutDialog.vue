@@ -17,7 +17,7 @@ import CheckoutPayMethods from './CheckoutPayMethods.vue'
 import MerchantAvatar from '../MerchantAvatar.vue'
 import QuantityStepper from '../QuantityStepper.vue'
 import { useCheckout, type CheckoutBlocker, type CheckoutSource } from '../../../composables/commerce/useCheckout'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import {
   lineAmount,
   linePoints,

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatPlaybackTime } from '../../../utils/playback-time'
+import { formatFileSize } from '../../../utils/file-size'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMediaAssetAccess } from '../../../composables/content/useMediaAssetAccess'
@@ -18,7 +20,7 @@ const props = withDefaults(defineProps<{
   interactive: true
 })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const root = ref<HTMLElement | null>(null)
 const active = ref(false)
 const mediaFailed = ref(false)
@@ -44,36 +46,13 @@ const kindIcon = computed(() => ({
 } as Partial<Record<MediaAssetSummary['kind'], string>>)[props.asset.kind] ?? 'i-lucide-file-text')
 const kindLabel = computed(() => t(`creator.mediaAsset.kind.${props.asset.kind}`))
 const detailText = computed(() => {
-  const details = props.asset.byteSize > 0 ? [formatBytes(props.asset.byteSize)] : []
+  const details = props.asset.byteSize > 0 ? [formatFileSize(props.asset.byteSize)] : []
   if (props.asset.width != null && props.asset.height != null) {
     details.push(`${props.asset.width} x ${props.asset.height}`)
   }
-  if (props.asset.durationMs != null) details.push(formatDuration(props.asset.durationMs))
+  if (props.asset.durationMs != null) details.push(formatPlaybackTime(props.asset.durationMs / 1000))
   return details.join(' · ')
 })
-
-function formatBytes(bytes: number): string {
-  const size = Math.max(0, bytes)
-  if (size < 1024) return `${size} B`
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let value = size / 1024
-  let unit = units[0]!
-  for (let index = 1; index < units.length && value >= 1024; index += 1) {
-    value /= 1024
-    unit = units[index]!
-  }
-  return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: value >= 10 ? 1 : 2 }).format(value)} ${unit}`
-}
-
-function formatDuration(milliseconds: number): string {
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    : `${minutes}:${String(seconds).padStart(2, '0')}`
-}
 
 function requestPreview(): void {
   // File rows never initialize video/audio players or request their signed URLs.

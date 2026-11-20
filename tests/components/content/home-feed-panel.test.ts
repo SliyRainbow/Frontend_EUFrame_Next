@@ -118,21 +118,22 @@ describe('HomeFeedPanel', () => {
     expect(recommended.get('[data-testid="home-card-waterfall-stage-recommended"]').classes()).toContain('relative')
   })
 
-  it('lays out at most the chosen number of columns and drops one whenever a card would get narrower than 200px', () => {
+  it('uses the shared card width thresholds, caps desktop at five and keeps mobile single-column', () => {
     const breakpoints = (columns?: number) => JSON.parse(mount(HomeFeedPanel, {
       props: { feed: createFeed({ items: [content(1)], loaded: true }), active: true, channel: 'recommended', columns },
       global
     }).get('[data-testid="home-card-waterfall-recommended"]').attributes('data-breakpoints')!)
 
-    // 默认最多 4 列：1440 宽、展开侧栏时瀑布流约 1136px，排得下 4 列
     expect(breakpoints()).toEqual([
-      { minWidth: 848, columns: 4 },
-      { minWidth: 632, columns: 3 },
-      { minWidth: 0, columns: 2 }
+      { minWidth: 1464, columns: 5 },
+      { minWidth: 1168, columns: 4 },
+      { minWidth: 872, columns: 3 },
+      { minWidth: 576, columns: 2 },
+      { minWidth: 0, columns: 1 }
     ])
-    expect(breakpoints(6)[0]).toEqual({ minWidth: 1280, columns: 6 })
-    expect(breakpoints(6).at(-1)).toEqual({ minWidth: 0, columns: 2 })
-    expect(breakpoints(9)[0]).toEqual({ minWidth: 848, columns: 4 })
+    expect(breakpoints(6)).toEqual(breakpoints())
+    expect(breakpoints(3)[0]).toEqual({ minWidth: 872, columns: 3 })
+    expect(breakpoints(9)).toEqual(breakpoints())
   })
 
   it('adds six tail skeletons for loadMore and only mounts the active sentinel', () => {

@@ -1,9 +1,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../utils/sanitizeDanmaku'
+import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmaku-text'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
+import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/video-playback.client'
 import type { VideoDanmakuDTO } from '../../features/content/model/video-detail'
 import type {
   ArtplayerInstance,
@@ -73,6 +74,8 @@ export function useVideoPlayerPanel(
   let disposed = false
   let mounted = false
   let switching: Promise<unknown> = Promise.resolve()
+  let resumeAfterSourceSwitch = false
+  const sourceSwitcher = createVideoSourceSwitcher()
   const { sessionKey } = useAuthSession()
   const playerIdentity = computed(() => JSON.stringify([sessionKey.value, props.player.sourceUrl, props.player.subtitles]))
   const playerRequests = useRequestScope(playerIdentity)
@@ -221,7 +224,7 @@ export function useVideoPlayerPanel(
           { html: t('video.detail.menu.videoStats'), click: (art: unknown) => { try { const a = art as Record<string, Record<string, boolean>>; if (a?.info) a.info.show = true } catch (_e) { /* noop */ } } }
         ],
 
-        plugins: danmakuModule ? [
+        plugins: [videoPlaybackPlugin, ...(danmakuModule ? [
           danmakuModule.default({
             danmuku: mapDanmakuForPlugin(props.danmaku),
             speed: 5,
@@ -254,7 +257,7 @@ export function useVideoPlayerPanel(
               return true
             }
           })
-        ] : []
+        ] : [])]
       }
       if (props.player.posterUrl) {
         artOptions.poster = props.player.posterUrl
@@ -304,7 +307,9 @@ export function useVideoPlayerPanel(
   }
 
   function disposeArtplayer() {
+    sourceSwitcher.clear()
     activeSourceUrl = null
+    resumeAfterSourceSwitch = false
     if (!instance) return
     try {
       instance.destroy?.(true)
@@ -357,19 +362,27 @@ export function useVideoPlayerPanel(
         const next = props.player.sourceUrl
         if (!next) { disposeArtplayer(); return }
         const art = instance
+        const playbackRequest = { current: () => instance === art && request.current(), signal: request.signal }
         if (art && activeSourceUrl === next) {
+          if (resumeAfterSourceSwitch) {
+            await resumeVideoPlayback(art, playbackRequest)
+            if (!request.current()) return
+            resumeAfterSourceSwitch = false
+          }
           if (props.player.posterUrl) art.poster = props.player.posterUrl
           await applySubtitles(props.player.subtitles, next)
           return
         }
         if (art?.switchUrl) {
+          resumeAfterSourceSwitch ||= art.playing
           try {
-            await art.switchUrl(next)
+            await sourceSwitcher.switchSource(art, next, resumeAfterSourceSwitch, playbackRequest)
             if (instance !== art) return
             // Even a superseded switch changed the real player; the next request must know
             // which source actually loaded before deciding whether another switch is needed.
             activeSourceUrl = next
             if (!request.current()) return
+            resumeAfterSourceSwitch = false
             if (props.player.posterUrl) art.poster = props.player.posterUrl
             await applySubtitles(props.player.subtitles, next)
             return

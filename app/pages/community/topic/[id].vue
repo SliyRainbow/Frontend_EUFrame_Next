@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
- * 帖子详情页：复用文章详情页的三栏骨架与组件——左侧 ArticleActionRail 操作栏、
- * 右栏 AuthorProfileCard（数据来自公开主页接口）+ 版块卡 + 相关帖子，
- * 回复区复用 CommentPanel（楼层号/采纳通过其论坛扩展点渲染）。
+ * 帖子详情复用文章布局、操作栏及作者卡。
+ * 宽屏侧栏展示作者、版块和相关帖子；窄屏将侧栏信息排在正文与回复之间。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, navigateTo } from '#imports'
 import ContentDetailLayout from '../../../components/content/detail/ContentDetailLayout.vue'
+import ContentCoverBanner from '../../../components/content/detail/ContentCoverBanner.vue'
+import ImageLightbox from '../../../components/content/common/ImageLightbox.vue'
 import ArticleActionRail from '../../../components/content/common/ArticleActionRail.vue'
 import AuthorProfileCard from '../../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../../components/content/detail/CommentPanel.vue'
 import ForumRichText from '../../../components/forum/ForumRichText.vue'
+import ForumSubjectLink from '../../../components/forum/ForumSubjectLink.vue'
 import ForumBoardCard from '../../../components/forum/ForumBoardCard.vue'
 import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkeleton.vue'
 import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
@@ -31,12 +33,13 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
-import { sanitizeRichText } from '../../../features/content/presentation/rich-text-sanitizer'
 import type { ForumReply } from '../../../features/forum/api/forum'
 import { commentHtmlToText, commentTextToHtml } from '../../../utils/comment-html'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../../../features/content/api/article-detail'
+import { formatContentDate } from '../../../features/content/presentation/content-detail-presentation'
 import { formatMessageTime } from '../../../utils/message-time'
 import { routeParamId, isValidId } from '../../../utils/id'
+import { safeImageUrl } from '../../../utils/safe-url'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,7 +68,7 @@ const {
   deleteTopic, deleteReply, removeReplyLocally, refreshDetail, rate
 } = useForumTopic(topicId)
 
-// immediate：SSR 直出侧栏版块卡、客户端跳转 onMounted 兜底，页面无需手动 load
+// 版块目录由共享组合函数预取，客户端跳转时复用当前会话的目录。
 const { findBySlug, setFollowing: setBoardFollowing, following: boardFollowing, loaded: boardsLoaded } = useForumBoards({ immediate: true })
 
 // 封禁作者的帖子不展示作者卡（简介、关注、私信是给正常账号的），也就不取他的主页资料
@@ -77,6 +80,15 @@ const { pending: followBusy, setFollowing: setUserFollowing } = useFollow()
 const displayTitle = computed(() => topic.value?.contentMasked
   ? t('common.bannedAuthor.title')
   : topic.value?.title ?? '')
+/** 封面属于公开预览资料；正文阅读权限继续由正文区域的门禁控制。 */
+const coverUrl = computed(() => topic.value?.contentMasked ? '' : safeImageUrl(topic.value?.coverImage))
+const coverFailed = ref(false)
+const coverPreviewOpen = ref(false)
+const coverPreviewImages = computed(() => [{ id: 'cover', src: coverUrl.value, alt: displayTitle.value }])
+watch([pageIdentity, coverUrl], () => {
+  coverFailed.value = false
+  coverPreviewOpen.value = false
+})
 
 useSeo({
   title: () => displayTitle.value || t('seo.forum.index.title'),
@@ -225,9 +237,7 @@ function toCommentView(reply: ForumReply): ArticleCommentView {
     author: reply.author.displayName,
     avatarUrl: reply.author.avatarUrl,
     content: commentHtmlToText(reply.contentHtml),
-    // 过一遍展示层清洗：把 span[data-mention] 渲染成指向个人主页的链接（与帖子正文一致），
-    // 顺带给 v-html 加一层前端白名单——后端已净化，这里是纵深防御。
-    contentHtml: sanitizeRichText(reply.contentHtml, { renderSmilies: true }),
+    contentHtml: reply.contentHtml,
     postedAt: formatMessageTime(reply.createdAt),
     likes: reply.likeCount,
     isLiked: reply.liked,
@@ -481,15 +491,15 @@ const typeBadge = computed(() => {
             {{ topic.boardName }}
           </NuxtLink>
         </p>
-        <div data-testid="forum-topic-heading" class="flex items-start gap-3">
-          <h1 class="min-w-0 flex-1 break-words text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ displayTitle }}</h1>
-          <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex shrink-0 flex-col items-end gap-1.5 pt-1 sm:flex-row sm:items-center">
+        <div data-testid="forum-topic-heading" class="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <h1 class="min-w-0 max-w-full break-words text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ displayTitle }}</h1>
+          <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex flex-wrap items-center gap-1.5">
             <span v-if="typeBadge" :class="['whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium', typeBadge.cls]">{{ typeBadge.label }}</span>
             <span v-if="topic.featured" class="whitespace-nowrap rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300">{{ t('forum.badge.featured') }}</span>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-          <span>{{ t('forum.topic.publishedAt', { time: formatMessageTime(topic.createdAt) }) }}</span>
+          <time v-if="topic.createdAt" :datetime="topic.createdAt">{{ formatContentDate(topic.createdAt) }}</time>
           <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>
           <!-- 楼主：编辑 / 删除。举报不在这里——它和文章详情页一样收在左侧操作栏。 -->
           <template v-if="isTopicAuthor">
@@ -519,20 +529,48 @@ const typeBadge = computed(() => {
             @removed="navigateTo('/community')"
             @edit="handleEditTopic"
           />
-          <template v-if="topic.labels.length">
-            <span
-              v-for="label in topic.labels"
-              :key="label.id"
-              :class="[
-                'rounded-full px-2.5 py-0.5 text-xs',
-                label.kind === 'TOPIC'
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-              ]"
-            >{{ label.kind === 'TOPIC' ? '# ' : '' }}{{ label.name }}</span>
+          <template v-for="label in topic.labels" :key="label.id">
+            <ForumSubjectLink v-if="label.kind === 'TOPIC'" :id="label.id" :name="label.name" />
+            <span v-else class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ label.name }}</span>
           </template>
         </div>
       </header>
+
+      <template v-if="coverUrl">
+        <LoadErrorState
+          v-if="coverFailed"
+          data-testid="forum-topic-cover-error"
+          compact
+          :message="t('forum.topic.coverLoadFailed')"
+          retry-test-id="forum-topic-cover-retry"
+          @retry="coverFailed = false"
+        />
+        <button
+          v-else
+          :key="`${topic.id}:${coverUrl}`"
+          type="button"
+          data-testid="forum-topic-cover-open"
+          class="block w-full cursor-zoom-in rounded-[var(--md-sys-shape-large)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+          :aria-label="t('forum.topic.coverExpand')"
+          @click="coverPreviewOpen = true"
+        >
+          <ContentCoverBanner
+            data-testid="forum-topic-cover"
+            variant="banner"
+            :url="coverUrl"
+            :alt="t('forum.topic.coverAlt', { title: displayTitle })"
+            @error="coverFailed = true; coverPreviewOpen = false"
+          />
+        </button>
+        <ImageLightbox
+          v-if="coverPreviewOpen && !coverFailed"
+          data-testid="forum-topic-cover-preview"
+          :title="displayTitle"
+          :images="coverPreviewImages"
+          :index="0"
+          @close="coverPreviewOpen = false"
+        />
+      </template>
 
       <!-- 只对作者说"仅你自己可见"；版主看到的是同一篇帖子，那句话对他不成立 -->
       <p v-if="topic.status === 'PENDING' && isTopicAuthor" class="rounded-xl bg-orange-50 px-4 py-3 text-sm text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
@@ -577,7 +615,7 @@ const typeBadge = computed(() => {
         </md-filled-button>
       </div>
 
-      <section v-else class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section v-else data-testid="forum-topic-body" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <ForumRichText :html="topic.contentHtml" variant="reading" />
         <ForumPollPanel
           v-if="topic.poll"
@@ -591,40 +629,6 @@ const typeBadge = computed(() => {
 
       <!-- 首屏/切换骨架：结构对齐真实布局避免加载完跳动 -->
       <ForumTopicDetailSkeleton v-else />
-
-      <div data-testid="forum-comment-panel">
-        <CommentPanel
-          :comments="commentViews"
-          :highlighted-comments="highlightedViews"
-          :total-count="topic?.replyCount ?? 0"
-          :loading="pending"
-          :submitting="submitting"
-          :has-more="hasMore"
-          :loading-more="repliesPending"
-          :liking-ids="likingReplyIds"
-          :expanding-ids="expandingReplyIds"
-          :allow-creation="canReply"
-          :acceptable="canAccept"
-          :sort="replySort"
-          :sort-options="replySortOptions"
-          i18n-prefix="forum.topic"
-          deletable
-          reportable
-          mentionable
-          multiline
-          :moderating="canModerateTopic"
-          @comment-submit="handleCommentSubmit"
-          @comment-like="handleCommentLike"
-          @comment-accept="handleCommentAccept"
-          @comment-delete="handleCommentDelete"
-          @comment-report="({ commentId }) => openReport(commentId)"
-          @comment-highlight="handleCommentHighlight"
-          @comment-expand-children="({ commentId }) => expandChildren(commentId)"
-          @load-more="loadMoreReplies"
-          @sort-change="handleReplySortChange"
-          @view-user="handleViewUser"
-        />
-      </div>
 
       <ConfirmDialog
         :open="confirmTarget !== null"
@@ -658,36 +662,74 @@ const typeBadge = computed(() => {
           />
         </div>
 
-        <ForumBoardCard
-          v-if="board"
-          :board="board"
-          :following="boardFollowing"
-          @follow="onFollowBoard"
-        />
-        <!-- 帖子已就绪但版块目录未就绪：等高占位避免侧栏跳动 -->
-        <ForumBoardCardSkeleton v-else-if="topic && !boardsLoaded" />
+        <div v-if="board || (topic && !boardsLoaded) || related.length" data-testid="forum-topic-context" class="space-y-5">
+          <ForumBoardCard
+            v-if="board"
+            :board="board"
+            :following="boardFollowing"
+            @follow="onFollowBoard"
+          />
+          <ForumBoardCardSkeleton v-else-if="topic && !boardsLoaded" />
 
-        <section
-          v-if="related.length"
-          data-testid="forum-related"
-          class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 xl:sticky xl:top-0"
-        >
-          <p class="px-2 pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('forum.topic.related') }}</p>
-          <div class="mt-1.5">
-            <NuxtLink
-              v-for="item in related"
-              :key="item.id"
-              :to="`/community/topic/${item.id}`"
-              class="block rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
-            >
-              <p class="line-clamp-2 text-sm text-slate-700 dark:text-slate-200">{{ item.title }}</p>
-              <p class="mt-1 text-xs text-slate-400">
-                {{ t('forum.stats.replies', { count: item.replyCount }) }}
-                · {{ formatMessageTime(item.lastReplyAt) }}
-              </p>
-            </NuxtLink>
-          </div>
-        </section>
+          <section
+            v-if="related.length"
+            data-testid="forum-related"
+            class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <h2 class="px-2 pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('forum.topic.related') }}</h2>
+            <div class="mt-1.5">
+              <NuxtLink
+                v-for="item in related"
+                :key="item.id"
+                :to="`/community/topic/${item.id}`"
+                class="block rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              >
+                <p class="line-clamp-2 text-sm text-slate-700 dark:text-slate-200">{{ item.title }}</p>
+                <p class="mt-1 text-xs text-slate-400">
+                  {{ t('forum.stats.replies', { count: item.replyCount }) }}
+                  · {{ formatMessageTime(item.lastReplyAt) }}
+                </p>
+              </NuxtLink>
+            </div>
+          </section>
+        </div>
+
+      </template>
+
+      <template #discussion>
+        <div data-testid="forum-comment-panel">
+          <CommentPanel
+            :comments="commentViews"
+            :highlighted-comments="highlightedViews"
+            :total-count="topic?.replyCount ?? 0"
+            :loading="pending"
+            :submitting="submitting"
+            :has-more="hasMore"
+            :loading-more="repliesPending"
+            :liking-ids="likingReplyIds"
+            :expanding-ids="expandingReplyIds"
+            :allow-creation="canReply"
+            :acceptable="canAccept"
+            :sort="replySort"
+            :sort-options="replySortOptions"
+            i18n-prefix="forum.topic"
+            deletable
+            reportable
+            mentionable
+            multiline
+            :moderating="canModerateTopic"
+            @comment-submit="handleCommentSubmit"
+            @comment-like="handleCommentLike"
+            @comment-accept="handleCommentAccept"
+            @comment-delete="handleCommentDelete"
+            @comment-report="({ commentId }) => openReport(commentId)"
+            @comment-highlight="handleCommentHighlight"
+            @comment-expand-children="({ commentId }) => expandChildren(commentId)"
+            @load-more="loadMoreReplies"
+            @sort-change="handleReplySortChange"
+            @view-user="handleViewUser"
+          />
+        </div>
       </template>
     </ContentDetailLayout>
   </div>

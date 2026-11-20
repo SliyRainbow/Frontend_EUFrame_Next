@@ -36,15 +36,15 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
     id: '100', categoryId: null, title: '手办', subtitle: null, description: null,
-    coverUrl: null, imageUrls: [], attributes: [], originalAmount: null, skuCount: 3, listedAt: null,
+    coverUrl: null, imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 3, listedAt: null,
     merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: null, soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: [
-      { id: 's1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '30.00', pricePoints: null,
+      { regularPriceAmount: '30.00', regularPricePoints: null, id: 's1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '30.00', pricePoints: null,
         originalAmount: null, stockQuantity: 3, position: 0, active: true, acceptsMoney: true, acceptsPoints: false },
-      { id: 's2', skuCode: null, displayName: '限定', imageUrl: null, priceAmount: '45.00', pricePoints: null,
+      { regularPriceAmount: '45.00', regularPricePoints: null, id: 's2', skuCode: null, displayName: '限定', imageUrl: null, priceAmount: '45.00', pricePoints: null,
         originalAmount: null, stockQuantity: null, position: 1, active: true, acceptsMoney: true, acceptsPoints: false },
-      { id: 's3', skuCode: null, displayName: '售罄款', imageUrl: null, priceAmount: '50.00', pricePoints: null,
+      { regularPriceAmount: '50.00', regularPricePoints: null, id: 's3', skuCode: null, displayName: '售罄款', imageUrl: null, priceAmount: '50.00', pricePoints: null,
         originalAmount: null, stockQuantity: 0, position: 2, active: true, acceptsMoney: true, acceptsPoints: false }
     ],
     ...overrides

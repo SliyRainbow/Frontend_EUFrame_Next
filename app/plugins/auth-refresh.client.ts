@@ -4,7 +4,7 @@
  * 协调状态归当前 Nuxt 实例；刷新拒绝时清理本地会话并提示，服务端渲染不执行刷新。
  */
 import { useRuntimeConfig, useRoute, navigateTo } from '#imports'
-import { safeInternalRoute } from '../composables/ui/useSafeUrl'
+import { safeInternalRoute } from '../utils/safe-url'
 import { registerRequestReplayer } from '../services/http'
 import { createRefreshCoordinator, type RefreshScope } from '../services/auth/refresh-coordinator'
 import { hasCurrentAccessSession, refreshSession } from '../services/auth/auth-service'

@@ -420,7 +420,7 @@ describe('IndexPage follows the user theme', () => {
 
     const buttons = wrapper.get('[data-testid="home-channel-tabs"]').findAll('button').map(button => button.attributes('data-testid'))
     expect(buttons).toEqual(['home-latest-button', 'home-recommended-button'])
-    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-columns')).toBe('6')
+    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-columns')).toBe('5')
   })
 
   it('loads the channel the theme opens first along with the page, and the other one only when opened', () => {

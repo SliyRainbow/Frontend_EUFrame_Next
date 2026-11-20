@@ -40,7 +40,7 @@ describe('Content MUSIC presentation mapper', () => {
     const detail = mapContentArticleToMusicDetail(article())
 
     expect(detail.id).toBe('9007199254740997')
-    expect(detail).toMatchObject({ title: 'Structured Album', artist: 'Artist', album: 'Album', publishedAt: '2026/07/19', views: '1.2万' })
+    expect(detail).toMatchObject({ title: 'Structured Album', artist: 'Artist', album: 'Album', publishedAt: '2026/07/19', views: '1.2万', summary: 'Summary', description: '<p>Article body</p>' })
     expect(detail.audioSources).toEqual([
       expect.objectContaining({ id: 'track-1', title: 'Opening', duration: '03:05', sourceUrl: 'https://cdn.example/opening.flac' }),
       expect.objectContaining({ id: 'track-2', title: 'Ending', duration: '01:05', sourceUrl: 'https://cdn.example/ending.mp3' })

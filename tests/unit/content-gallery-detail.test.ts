@@ -24,8 +24,8 @@ describe('gallery detail presentation', () => {
     const result = mapContentArticleToGalleryDetail(article())
     expect(result).toMatchObject({ id: '64', title: 'A Gallery', layoutStyle: 'MASONRY', commentCount: 6, author: { nickname: 'Artist' } })
     expect(result.images).toEqual([
-      expect.objectContaining({ id: 'i1', sourceUrl: '/one.jpg', thumbnailUrl: '/one.jpg', altText: 'First' }),
-      expect.objectContaining({ id: 'i2', sourceUrl: '/two.jpg', thumbnailUrl: '/two-thumb.jpg', altText: 'Second image' })
+      expect.objectContaining({ id: 'i1', sourceUrl: '/one.jpg', thumbnailUrl: '/one.jpg', altText: 'First', width: 900, height: 1200, thumbnailWidth: 900, thumbnailHeight: 1200 }),
+      expect.objectContaining({ id: 'i2', sourceUrl: '/two.jpg', thumbnailUrl: '/two-thumb.jpg', altText: 'Second image', width: null, height: null, thumbnailWidth: 300, thumbnailHeight: 300 })
     ])
     expect(result.actions.map(action => action.key)).toEqual(['like', 'favorite', 'comment', 'share', 'download'])
   })

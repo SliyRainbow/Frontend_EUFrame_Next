@@ -1,4 +1,3 @@
-import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { MusicLyricsSource } from '../../../types/music'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
@@ -29,13 +28,12 @@ export interface MusicDetailDTO {
   likes: string
   liked: boolean
   collected: boolean
+  summary: string
   description: string
   tags: string[]
-  facts?: ContentFact[]
   taxonomy?: ArticleTaxonomyTerm[]
   coverUrl: string
   audioSources: MusicMediaSource[]
-  totalDuration?: string
   author: ArticleAuthorView
   actions: ArticleActionView[]
   comments: ArticleCommentView[]
@@ -48,7 +46,7 @@ export interface MusicDetailDTO {
 export function createEmptyMusicDetail(id: string): MusicDetailDTO {
   return {
     id, type: 'MUSIC', title: '', artist: '', album: '', publishedAt: '', views: '', likes: '',
-    liked: false, collected: false, description: '', tags: [], coverUrl: '', audioSources: [],
+    liked: false, collected: false, summary: '', description: '', tags: [], coverUrl: '', audioSources: [],
     author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
     actions: createPlaceholderContentActions(), comments: [], recommendations: [], lyrics: null, lyricsByTrackId: {}
   }

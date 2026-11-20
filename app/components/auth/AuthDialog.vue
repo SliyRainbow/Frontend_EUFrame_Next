@@ -5,7 +5,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import AuthPanel from './AuthPanel.vue'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { safeInternalRoute } from '../../composables/ui/useSafeUrl'
+import { safeInternalRoute } from '../../utils/safe-url'
 
 /** Application-level authentication dialog with an optional decorative image. */
 const { t } = useI18n()

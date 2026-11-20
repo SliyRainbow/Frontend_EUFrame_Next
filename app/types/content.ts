@@ -26,6 +26,8 @@ export interface ContentRecommendationItem {
 export interface VideoCardData {
   id: string
   title: string
+  summary?: string
+  editorRecommendation?: string
   coverUrl?: string | null
   uploader: string
   avatarUrl?: string | null
@@ -45,6 +47,7 @@ export interface GameCardData {
   id: string
   title: string
   summary: string
+  editorRecommendation?: string
   author: string
   avatarUrl?: string | null
   coverUrl?: string | null
@@ -60,13 +63,15 @@ export interface GameCardData {
 /**
  * 图库卡片数据。设计参考 DeviantArt：
  *   - 卡片本体 = 一张图（chromeless tile），无白底/无下方标题区
- *   - 标题 / 作者 / 点赞 / 浏览全部走 hover 浮层
+ *   - 标题 / 作者 / 点赞 / 浏览使用图内浮层，手机常显简短资料
  *   - 作者带头像（跟视频卡同款），缺图时按 i-lucide-user 兜底
- *   - tags 留作前端 genre 过滤的语义来源（卡内不再渲染，由分区页 genre 条承担）
+ *   - 简介和标签在桌面悬浮显示，手机通过详情入口展开；标签独立跳转到搜索
  */
 export interface GalleryCardData {
   id: string
   title: string
+  summary?: string
+  editorRecommendation?: string
   author: string
   avatarUrl?: string | null
   coverUrl?: string | null
@@ -85,6 +90,7 @@ export interface LiteratureBookData {
   id: string
   title: string
   summary: string
+  editorRecommendation?: string
   author: string
   avatarUrl?: string | null
   words: string

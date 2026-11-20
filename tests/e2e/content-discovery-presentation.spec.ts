@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
 
 test.use({ locale: 'zh-CN' })
@@ -21,6 +22,7 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
   const requests: Array<{ type: string | null; category: string | null; sort: string | null }> = []
   await page.route('**/api/content/taxonomy**', route => fulfill(route, catalog))
   await page.route('**/discovery-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#6c597e"/><circle cx="270" cy="190" r="145" fill="#d6b1d8"/><path d="M470 450V130L790 450" fill="#a6cbbe"/></svg>' }))
+  await page.route('**/discovery-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#e4d6f5"/><circle cx="24" cy="18" r="8" fill="#65577d"/><path d="M8 48V40a16 16 0 0 1 32 0V48" fill="#65577d"/></svg>' }))
   const respond = (route: Route) => {
     const url = new URL(route.request().url())
     const query = url.searchParams
@@ -34,8 +36,9 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
     const items = Array.from({ length: count }, (_, index) => ({
       id: String(987000 + offset + sortOffset + index), authorId: '42', type,
       title: category ? `${category}-${sort}-${index}` : `${sort} 【作品】一段比较长的作品标题与没有空格的英文VeryLongTitleWithoutSpaces ${index}`,
-      summary: '作品介绍', cover: { id: '1', url: '/discovery-cover.svg', width: 800, height: 450 },
-      author: { id: '42', displayName: '作品作者', avatarUrl: null },
+      summary: '与朋友一起踏上新的旅程，发现隐藏在日常生活中的故事与风景。每一次相遇都会带来不同的选择，在不断变化的世界中寻找属于自己的答案。', cover: { id: '1', url: '/discovery-cover.svg', width: 800, height: 450 },
+      editorRecommendation: '编辑推荐：值得细细品味的创作，用独特的视角与细腻的表达记录友情、日常和远方。每一次重温都能发现新的感动，也值得与朋友一起分享。',
+      author: { id: '42', displayName: '作品作者', avatarUrl: type === 'VIDEO' ? '/discovery-avatar.svg' : null },
       stats: { views: 100, likes: 12, comments: 0, favorites: 0 }, publishedAt: '2026-11-10T00:00:00Z', tags,
       preview: type === 'VIDEO' ? { kind: type, durationMs: 60000 }
         : type === 'MUSIC' ? { kind: type, artist: '', album: '', durationMs: 60000 }
@@ -62,6 +65,12 @@ async function navigate(page: Page, path: string) {
   }
 }
 
+async function selectFeatured(page: Page, index: number) {
+  const thumbnail = page.getByTestId(`video-hero-thumbnail-${index}`)
+  if (await thumbnail.isVisible()) await thumbnail.click()
+  else await selectCarouselItem(page, page.getByTestId('video-hero-carousel'), index)
+}
+
 for (const kind of types) {
   test(`${kind.type} shares feed controls, keeps mobile content compact and applies category sorting on the server`, async ({ page }, info) => {
     test.setTimeout(60_000)
@@ -84,43 +93,81 @@ for (const kind of types) {
         if (kind.type === 'VIDEO') {
           const hero = page.getByTestId('video-hero-carousel')
           await hero.scrollIntoViewIfNeeded()
-          const frame = await hero.getByTestId('video-hero-frame').boundingBox()
-          const title = await hero.getByTestId('video-hero-title').boundingBox()
-          expect(title!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height)
-          if (width < 1280) expect(frame!.width / frame!.height).toBeCloseTo(16 / 9, 2)
-          else {
-            const side = page.getByTestId('video-hero-side-grid')
-            await expect(side.getByTestId('video-card')).toHaveCount(6)
-            const rows = await side.getByTestId('video-card').evaluateAll(cards => {
-              const counts = new Map<number, number>()
-              cards.forEach(card => {
-                const top = Math.round(card.getBoundingClientRect().top)
-                counts.set(top, (counts.get(top) ?? 0) + 1)
-              })
-              return [...counts.values()]
-            })
-            expect(rows).toEqual([3, 3])
-            expect((await hero.boundingBox())!.y).toBeCloseTo((await side.boundingBox())!.y, 0)
-            await expect.poll(async () => Math.abs((await hero.boundingBox())!.height - (await side.boundingBox())!.height)).toBeLessThan(1)
+          expect(await hero.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+          await expect(hero.getByTestId('video-hero-cover')).toHaveCSS('object-fit', 'cover')
+          const rippleBounds = await hero.evaluate(element => [...element.querySelectorAll('button')].flatMap(button => {
+            const control = button.getBoundingClientRect()
+            const ripple = button.querySelector('md-ripple')?.getBoundingClientRect()
+            if (!ripple || !control.width || !control.height) return []
+            return [{ label: button.getAttribute('aria-label'), contained: ripple.left >= control.left - 1 && ripple.top >= control.top - 1
+              && ripple.right <= control.right + 1 && ripple.bottom <= control.bottom + 1,
+            controlWidth: control.width, rippleWidth: ripple.width }]
+          }))
+          expect(rippleBounds.every(bounds => bounds.contained), JSON.stringify(rippleBounds)).toBe(true)
+          await expectCarouselControls(hero)
+          if ((await hero.boundingBox())!.width >= 640) {
+            await hero.getByTestId('video-hero-next').hover()
+            const previousArrow = (await hero.getByTestId('video-hero-previous').boundingBox())!
+            const nextArrow = (await hero.getByTestId('video-hero-next').boundingBox())!
+            expect(previousArrow.x + previousArrow.width).toBeLessThanOrEqual(nextArrow.x + 1)
           }
-          await expect(hero).not.toContainText('编辑精选')
-          await expect(hero).not.toContainText('每日更新')
-          if (width < 1280) await expect(page.getByTestId('video-hero-side-grid')).toBeHidden()
+          const palette = await hero.evaluate(element => {
+            const background = getComputedStyle(element).backgroundColor
+            const context = document.createElement('canvas').getContext('2d')!
+            const luminance = (color: string, surface: string) => {
+              context.clearRect(0, 0, 1, 1)
+              context.fillStyle = surface
+              context.fillRect(0, 0, 1, 1)
+              context.fillStyle = color
+              context.fillRect(0, 0, 1, 1)
+              const channels = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map(channel => {
+                const value = channel / 255
+                return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+              })
+              return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722
+            }
+            const contrast = (selector: string, useOwnSurface = false) => {
+              const style = getComputedStyle(element.querySelector(selector)!)
+              const surface = useOwnSurface ? style.backgroundColor : background
+              const first = luminance(style.color, surface)
+              const second = luminance(surface, surface)
+              return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
+            }
+            return { background, scrim: getComputedStyle(element.querySelector('.video-feature-carousel__scrim')!).backgroundImage,
+              title: contrast('.video-feature-carousel__title-link'), meta: contrast('.video-feature-carousel__meta'),
+              action: contrast('.video-feature-carousel__watch', true) }
+          })
+          expect(palette.background).toBe(theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')
+          expect(palette.scrim).toContain(palette.background)
+          expect(palette.title).toBeGreaterThanOrEqual(4.5)
+          expect(palette.meta).toBeGreaterThanOrEqual(4.5)
+          expect(palette.action).toBeGreaterThanOrEqual(4.5)
+          const avatar = hero.getByTestId('content-publisher-avatar-image')
+          await expect(avatar).toHaveAttribute('src', '/discovery-avatar.svg')
+          await expect.poll(() => avatar.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(48)
+          expect((await avatar.boundingBox())!.width).toBe(24)
+          await expect(hero.getByTestId('content-featured-badge')).toHaveCount(0)
+          expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual((await hero.boundingBox())!.y + (await hero.boundingBox())!.height)
+          await expect(page.getByTestId('content-discovery-grid').getByTestId('video-card')).toHaveCount(20)
+          await expect(page.getByTestId('content-discovery-leading-grid')).toHaveCount(0)
+          await expect(page.getByTestId('content-feed-refresh')).toHaveCount(1)
           const before = await hero.getByTestId('video-hero-link').getAttribute('href')
-          await hero.getByTestId('video-hero-indicator-1').click()
+          await selectFeatured(page, 1)
           await expect(hero.getByTestId('video-hero-link')).not.toHaveAttribute('href', before!)
-          await hero.getByTestId('video-hero-indicator-0').click()
+          await selectFeatured(page, 0)
+          await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+          await page.screenshot({ path: info.outputPath(`video-full-hero-${width}-${theme}.png`), scale: 'css' })
         }
         if (kind.type === 'GALLERY') {
-          const scroll = page.getByTestId('gallery-ranking-scroll')
+          const scroll = page.getByTestId('gallery-feature-scroll')
           await scroll.scrollIntoViewIfNeeded()
           const geometry = await scroll.evaluate(element => {
-            const bounds = [...element.children].map(child => child.getBoundingClientRect())
-            return { height: element.clientHeight, topRows: new Set(bounds.map(bound => Math.round(bound.top))).size, scroll: element.scrollWidth > element.clientWidth }
+            const bounds = [...element.querySelectorAll('[data-testid="gallery-feature-card"]')].map(child => child.getBoundingClientRect()).filter(bounds => bounds.width > 0)
+            return { width: element.clientWidth, height: element.clientHeight, topRows: new Set(bounds.map(bound => Math.round(bound.top))).size, scroll: element.scrollWidth > element.clientWidth }
           })
-          expect(geometry.height).toBeLessThan(270)
-          expect(geometry.topRows).toBe(1)
-          if (width < 1280) {
+          expect(geometry.height).toBeLessThanOrEqual(geometry.width < 640 ? 448 : 528)
+          expect(geometry.topRows).toBe(geometry.width < 640 ? 3 : 1)
+          if (width < 1280 && geometry.width >= 640) {
             expect(geometry.scroll).toBe(true)
             await scroll.evaluate(element => { element.scrollLeft = element.scrollWidth })
             await expect.poll(() => scroll.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
@@ -159,119 +206,183 @@ for (const kind of types) {
   })
 }
 
-test('video hero stays the same size while side tags expand and collapse', async ({ page }, info) => {
-  test.skip(info.project.name.includes('mobile'), 'Side recommendations are displayed on wide desktop screens.')
+test('video exploration handles failed and empty batches without changing the featured work', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockFeeds(page)
+  let outcome: 'failed' | 'empty' | 'ready' = 'failed'
+  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => {
+    if (outcome === 'failed') return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Temporarily unavailable"}' })
+    if (outcome === 'empty') return fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 })
+    return route.fallback()
+  })
+  await navigate(page, 'video')
+  const hero = page.getByTestId('video-hero-carousel')
+  const work = await hero.getByTestId('video-hero-link').getAttribute('href')
+  const error = page.getByTestId('content-discovery-error')
+  await expect(error).toBeVisible()
+  outcome = 'empty'
+  await error.getByRole('button', { name: '重试' }).click()
+  await expect(error).toHaveCount(0)
+  await expect(page.getByTestId('empty-state')).toBeVisible()
+  outcome = 'ready'
+  await page.getByTestId('content-feed-refresh').click()
+  await expect(page.getByTestId('content-feed-refresh')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByTestId('content-discovery-grid').getByTestId('video-card')).toHaveCount(20)
+  await expect(page.getByTestId('content-discovery-leading-grid')).toHaveCount(0)
+  await expect(hero.getByTestId('video-hero-link')).toHaveAttribute('href', work!)
+})
+
+for (const kind of types) {
+  test(`${kind.type} shows one centered failure and retries the whole section`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockFeeds(page)
+    let recovered = false
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const attempts = { hero: 0, discovery: 0 }
+    const respond = async (route: Route) => {
+      const key = new URL(route.request().url()).pathname === '/api/recommendations' ? 'discovery' : 'hero'
+      attempts[key]++
+      if (!recovered) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+      await gate
+      return route.fallback()
+    }
+    await page.route('**/api/content/feed**', respond)
+    await page.route(/\/api\/recommendations(?:\?.*)?$/, respond)
+    await navigate(page, kind.path)
+    const section = page.getByTestId('content-discovery-section')
+    const frame = section.getByTestId('content-section-error')
+    const error = section.getByTestId('content-discovery-error')
+    await expect(frame).toBeVisible()
+    await expect(section.getByRole('alert')).toHaveCount(1)
+    await expect(page.getByTestId('content-feed-header')).toHaveCount(0)
+    for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
+      await page.setViewportSize({ width, height: 1000 })
+      expect(await frame.evaluate(element => {
+        const frame = element.getBoundingClientRect()
+        const panel = element.querySelector('[role="alert"]')!.getBoundingClientRect()
+        return Math.abs(panel.x + panel.width / 2 - frame.x - frame.width / 2) < 2
+          && Math.abs(panel.y + panel.height / 2 - frame.y - frame.height / 2) < 2
+          && element.scrollWidth <= element.clientWidth + 1
+      })).toBe(true)
+      await frame.screenshot({ path: info.outputPath(`${kind.path}-combined-error-${width}.png`), scale: 'css', animations: 'disabled' })
+    }
+    const before = { ...attempts }
+    recovered = true
+    const retry = error.getByRole('button', { name: '重试', exact: true })
+    await retry.click()
+    await expect(retry).toBeDisabled()
+    await expect.poll(() => attempts).toEqual({ hero: before.hero + 1, discovery: before.discovery + 1 })
+    await retry.evaluate(element => (element as HTMLElement).click())
+    expect(attempts).toEqual({ hero: before.hero + 1, discovery: before.discovery + 1 })
+    await expect(section.getByRole('alert')).toHaveCount(1)
+    release()
+    await expect(frame).toHaveCount(0)
+    await expect(page.getByTestId('content-feed-header')).toBeVisible()
+    await expect(page.getByTestId('content-discovery-grid').getByTestId(kind.card).first()).toBeVisible()
+  })
+}
+
+test('complete video hero preserves cover geometry, group controls and exploration visibility', async ({ page }, info) => {
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await mockFeeds(page, false, Array.from({ length: 26 }, (_, index) => `内容标签 ${index + 1}`))
-  let releaseFeed!: () => void
-  const feedGate = new Promise<void>(resolve => { releaseFeed = resolve })
-  await page.route('**/api/content/feed**', async route => {
-    await feedGate
-    await route.fallback()
-  })
-  const widths = [1920, 1440, 1280, 1024, 320]
-  const loadingSizes = new Map<number, { width: number; height: number; frameHeight: number; cardHeight: number }>()
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await mockFeeds(page, false, ['C++ & MLP', '冒险', '友情', '同人', '剧情', '很长的标签WithoutWordBreaksForResponsiveWrapping'])
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/content/feed**', async route => { await gate; await route.fallback() })
+  const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
+  const loading = new Map<number, { width: number; height: number; frame: number }>()
   try {
     await navigate(page, 'video')
-    const skeleton = page.getByTestId('video-hero-skeleton')
+    const skeleton = page.getByTestId('video-hero-skeleton-carousel')
     await expect(skeleton).toBeVisible()
     for (const width of widths) {
-      await page.setViewportSize({ width, height: 1000 })
-      if (width >= 1280) {
-        await expect.poll(async () => Math.abs((await skeleton.getByTestId('video-hero-skeleton-carousel').boundingBox())!.height
-          - (await skeleton.getByTestId('video-hero-skeleton-side-grid').boundingBox())!.height)).toBeLessThan(1)
-      }
-      const carousel = (await skeleton.getByTestId('video-hero-skeleton-carousel').boundingBox())!
-      const frame = (await skeleton.getByTestId('video-hero-skeleton-frame').boundingBox())!
-      const card = await skeleton.getByTestId('video-card-skeleton').first().boundingBox()
-      loadingSizes.set(width, { width: carousel.width, height: carousel.height, frameHeight: frame.height, cardHeight: card?.height ?? 0 })
+      await page.setViewportSize({ width, height: 900 })
+      const root = (await skeleton.boundingBox())!
+      loading.set(width, { width: root.width, height: root.height, frame: (await skeleton.getByTestId('video-hero-skeleton-frame').boundingBox())!.height })
     }
-  } finally {
-    releaseFeed()
-  }
+  } finally { release() }
   const hero = page.getByTestId('video-hero-carousel')
-  const frame = hero.getByTestId('video-hero-frame')
-  const side = page.getByTestId('video-hero-side-grid')
-  const cards = side.getByTestId('video-card')
-  await expect(cards).toHaveCount(6)
+  await expect(hero).toBeVisible()
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 1000 })
-    if (width >= 1280) {
-      await expect.poll(async () => Math.abs((await hero.boundingBox())!.height - (await side.boundingBox())!.height)).toBeLessThan(1)
-    }
-    const carousel = (await hero.boundingBox())!
-    const cover = (await frame.boundingBox())!
-    const loading = loadingSizes.get(width)!
-    expect(carousel.width).toBeCloseTo(loading.width, 0)
-    expect(carousel.height).toBeCloseTo(loading.height, 0)
-    expect(cover.height).toBeCloseTo(loading.frameHeight, 0)
-    if (width >= 1280) {
-      expect((await cards.first().boundingBox())!.height).toBeCloseTo(loading.cardHeight, 0)
-      await hero.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: info.outputPath(`video-hero-collapsed-${width}.png`), scale: 'css' })
-    }
-  }
-  const measureCards = () => cards.evaluateAll(elements => {
-    const gridTop = elements[0]!.closest('[data-testid="video-hero-side-grid"]')!.getBoundingClientRect().top
-    return elements.map(element => {
-      const rect = element.getBoundingClientRect()
-      return { top: rect.top - gridTop, height: rect.height, bottom: rect.bottom - gridTop }
-    })
-  })
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme })
-    for (const width of [1920, 1440, 1280]) {
-      await page.setViewportSize({ width, height: 1000 })
-      await hero.scrollIntoViewIfNeeded()
-      await expect.poll(async () => Math.abs((await hero.boundingBox())!.height - (await side.boundingBox())!.height)).toBeLessThan(1)
-      const heroBefore = (await hero.boundingBox())!
-      const frameBefore = (await frame.boundingBox())!
-      for (const index of [0, 4]) {
-        const before = await measureCards()
-        const card = cards.nth(index)
-        const more = card.getByTestId('content-card-tags-more')
-        await more.click()
-        await expect(more).toHaveAttribute('aria-expanded', 'true')
-        await expect(card.getByTestId('content-card-tags').locator('a')).toHaveCount(26)
-        await expect.poll(async () => (await measureCards())[index]!.height).toBeGreaterThan(before[index]!.height)
-        await expect.poll(async () => Math.abs((await frame.boundingBox())!.height - frameBefore.height)).toBeLessThan(1)
-        expect((await hero.boundingBox())!.height).toBeCloseTo(heroBefore.height, 0)
-        await expect.poll(async () => {
-          const after = await measureCards()
-          return [0, 1, 2].every(column => Math.abs(after[column + 3]!.top - after[column]!.bottom - 12) < 1.5)
-        }).toBe(true)
-        const expanded = await measureCards()
-        for (let other = 0; other < expanded.length; other++) {
-          if (other % 3 !== index % 3) {
-            expect(expanded[other]!.height).toBeCloseTo(before[other]!.height, 0)
-            expect(expanded[other]!.top).toBeCloseTo(before[other]!.top, 0)
-          }
-        }
-        const section = (await page.getByTestId('video-hero').boundingBox())!
-        const feed = (await page.getByTestId('content-discovery-feed').boundingBox())!
-        expect(feed.y).toBeGreaterThanOrEqual(section.y + section.height)
-        expect(await side.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
-        if (index === 0) {
-          await hero.scrollIntoViewIfNeeded()
-          await page.screenshot({ path: info.outputPath(`video-hero-expanded-${width}-${theme}.png`), scale: 'css' })
-        }
-        await more.press('Escape')
-        await expect(more).toHaveAttribute('aria-expanded', 'false')
-        await expect.poll(async () => Math.abs((await measureCards())[index]!.height - before[index]!.height)).toBeLessThan(1)
-        expect((await frame.boundingBox())!.height).toBeCloseTo(frameBefore.height, 0)
+    for (const height of [900, 650]) {
+      await page.setViewportSize({ width, height })
+      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await expect(page.getByTestId('content-feed-heading')).toBeInViewport({ ratio: 1 })
+      const block = (await hero.boundingBox())!
+      if (block.width < 640) {
+        expect((await hero.getByTestId('video-hero-title').boundingBox())!.height).toBeLessThanOrEqual(24)
+        const summary = hero.getByTestId('video-hero-summary')
+        await expect(summary).toBeVisible()
+        expect((await summary.boundingBox())!.height).toBe(40)
+        expect(await summary.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
       }
+      const exploration = (await page.getByTestId('content-discovery-feed').boundingBox())!
+      const main = (await page.getByTestId('app-content').boundingBox())!
+      expect(block.x).toBeCloseTo(exploration.x, 0)
+      expect(block.width).toBeCloseTo(exploration.width, 0)
+      expect(block.x - main.x).toBeGreaterThanOrEqual(16)
+      expect(block.y).toBeGreaterThanOrEqual(main.y + 16)
+      await expect(hero).toHaveCSS('border-top-left-radius', '28px')
+      await expectCarouselControls(hero)
+      expect(await page.getByTestId('app-content').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await expect(hero.getByTestId('video-hero-cover')).toHaveCSS('object-fit', 'cover')
+      if (height === 900) {
+        const actual = (await hero.boundingBox())!
+        expect(actual.width).toBeCloseTo(loading.get(width)!.width, 0)
+        expect(actual.height).toBeCloseTo(loading.get(width)!.height, 0)
+        expect((await hero.getByTestId('video-hero-frame').boundingBox())!.height).toBeCloseTo(loading.get(width)!.frame, 0)
+      }
+      const thumbnails = hero.getByRole('button').filter({ has: page.locator('img') }).filter({ visible: true })
+      if ((await hero.boundingBox())!.width >= 640) await expect(thumbnails).toHaveCount(5)
+      else await expectCarouselControls(hero)
+      await expect(hero.getByTestId('video-hero-thumbnail-0')).toHaveText('')
+      await expect(hero.getByTestId('video-hero-thumbnail-0')).toHaveAttribute('title', /作品/)
+      await expect(hero.getByTestId('video-hero-likes')).toHaveText('12')
+      const tags = hero.getByTestId('content-card-tags')
+      expect(await hero.locator('a a').count()).toBe(0)
+      await expect(tags).toBeVisible()
+      {
+        await expect(tags).toBeVisible()
+        expect(new URL((await tags.locator('a').first().getAttribute('href'))!, 'https://example.test').searchParams.get('tag')).toBe('C++ & MLP')
+        const more = tags.getByTestId('content-card-tags-more')
+        await more.click()
+        await expect(tags).toHaveAttribute('data-expanded', 'true')
+        const expanded = await tags.evaluate(element => {
+          const area = element.parentElement!.getBoundingClientRect()
+          const story = element.closest('.video-feature-carousel__story')!
+          const title = story.querySelector('[data-testid="video-hero-title"]')!.getBoundingClientRect()
+          const meta = story.querySelector('.video-feature-carousel__meta')!.getBoundingClientRect()
+          return { top: area.top, bottom: area.bottom, titleBottom: title.bottom, metaTop: meta.top,
+            overflow: element.scrollWidth > element.clientWidth + 1 }
+        })
+        expect(expanded.overflow).toBe(false)
+        expect(expanded.top).toBeGreaterThanOrEqual(expanded.titleBottom)
+        expect(expanded.bottom).toBeLessThanOrEqual(expanded.metaTop)
+        await more.scrollIntoViewIfNeeded()
+        await more.press('Escape')
+        await expect(tags).toHaveAttribute('data-expanded', 'false')
+        await expect(more).toBeFocused()
+      }
+      expect((await hero.boundingBox())!.height).toBeCloseTo(block.height, 0)
+      await selectFeatured(page, 1)
+      await expect(tags).toHaveAttribute('data-expanded', 'false')
+      await expect(hero.getByTestId('video-hero-thumbnail-1')).toHaveAttribute('aria-pressed', 'true')
+      await expectCarouselControls(hero)
+      const thumbnail = hero.getByTestId('video-hero-thumbnail-1')
+      if (await thumbnail.isVisible()) {
+        await thumbnail.focus()
+        await page.keyboard.press('ArrowRight')
+        await expect(hero.getByTestId('video-hero-thumbnail-2')).toBeFocused()
+        await expect(hero.getByTestId('video-hero-thumbnail-2')).toHaveAttribute('aria-pressed', 'true')
+      }
+      await selectFeatured(page, 0)
+      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.screenshot({ path: info.outputPath(`video-complete-${width}-${height}.png`), scale: 'css' })
     }
-  }
-  await cards.first().getByTestId('content-card-tags-more').click()
-  await cards.nth(4).getByTestId('content-card-tags-more').click()
-  for (const width of [1440, 1920, 1024, 320, 1280]) {
-    await page.setViewportSize({ width, height: 1000 })
-    await expect.poll(async () => Math.abs((await hero.boundingBox())!.height - loadingSizes.get(width)!.height)).toBeLessThan(1)
-    await expect(cards.first().getByTestId('content-card-tags-more')).toHaveAttribute('aria-expanded', 'true')
   }
 })
+
 
 test('section feedback is shared by all three orders, supports keyboard and undo, and preserves card geometry', async ({ page }, info) => {
   await mockFeeds(page, true)

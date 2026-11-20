@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url'
 export const rejectedAdvisoryUrl = 'https://github.com/advisories/GHSA-gcqx-w48m-w2h4'
 export const rejectedCveId = 'CVE-2026-93753'
 export const cveRecordUrl = `https://cveawg.mitre.org/api/cve/${rejectedCveId}`
+export const picomatchAdvisoryUrl = 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf'
+export const picomatchAdvisoryRecordUrl = 'https://api.github.com/advisories/GHSA-fc5q-39xc-vjpf'
+export const picomatchCveId = 'CVE-2026-112366'
+export const picomatchCveRecordUrl = `https://cveawg.mitre.org/api/cve/${picomatchCveId}`
+const picomatchWithdrawalDate = '2026-11-18T15:38:56Z'
+const picomatchMaintainerStatementUrl = 'https://github.com/micromatch/picomatch/pull/235#issuecomment-6315749381'
 const rejectedReason = 'This CVE ID has been rejected because it does not describe a security vulnerability.'
 const severities = ['info', 'low', 'moderate', 'high', 'critical']
 
@@ -21,6 +27,27 @@ function matchesRejectedAdvisory(advisory) {
   return advisory.name === 'deepmerge' && advisory.dependency === 'deepmerge'
     && advisory.url === rejectedAdvisoryUrl && advisory.severity === 'low'
     && advisory.range === '>=4.2.0 <=4.3.1'
+}
+
+function matchesWithdrawnPicomatchAdvisory(advisory) {
+  return advisory.name === 'picomatch' && advisory.dependency === 'picomatch'
+    && advisory.url === picomatchAdvisoryUrl && advisory.severity === 'high'
+    && advisory.range === '<=4.0.7'
+}
+
+/** Verify the reviewed withdrawal and retain the independently published CVE status. */
+function verifiesPicomatchWithdrawal(evidence) {
+  const advisory = evidence?.advisory
+  return advisory?.ghsa_id === 'GHSA-fc5q-39xc-vjpf' && advisory.cve_id === picomatchCveId
+    && advisory.html_url === picomatchAdvisoryUrl && advisory.withdrawn_at === picomatchWithdrawalDate
+    && typeof advisory.description === 'string' && advisory.description.includes(picomatchMaintainerStatementUrl)
+    && Array.isArray(advisory.vulnerabilities) && advisory.vulnerabilities.length === 1
+    && advisory.vulnerabilities[0]?.package?.ecosystem === 'npm'
+    && advisory.vulnerabilities[0]?.package?.name === 'picomatch'
+    && typeof advisory.vulnerabilities[0]?.vulnerable_version_range === 'string'
+    && advisory.vulnerabilities[0].vulnerable_version_range.replace(/\s/g, '') === '<=4.0.7'
+    && evidence.cve?.cveMetadata?.cveId === picomatchCveId
+    && ['PUBLISHED', 'REJECTED'].includes(evidence.cve?.cveMetadata?.state)
 }
 
 function sourceAdvisories(vulnerabilities, packageName, visited = new Set()) {
@@ -39,7 +66,13 @@ function sourceAdvisories(vulnerabilities, packageName, visited = new Set()) {
   })
 }
 
-export function assessNpmAudit(report, cveRecord) {
+/**
+ * Assess npm findings using independently fetched retraction records.
+ * @param {unknown} report Original npm audit report.
+ * @param {unknown} cveRecord Authoritative deepmerge CVE rejection record.
+ * @param {unknown} [withdrawalEvidence] Authoritative picomatch GitHub and CVE records.
+ */
+export function assessNpmAudit(report, cveRecord, withdrawalEvidence = {}) {
   if (!isRecord(report) || report.auditReportVersion !== 2 || report.error
     || !isRecord(report.vulnerabilities) || !isRecord(report.metadata?.vulnerabilities)) {
     throw new Error('Invalid npm audit report')
@@ -75,9 +108,14 @@ export function assessNpmAudit(report, cveRecord) {
     || !cveRecord.containers.cna.rejectedReasons.some(reason => reason.lang === 'en' && reason.value === rejectedReason))) {
     throw new Error('The exact CVE rejection could not be verified; the advisory remains blocking')
   }
+  const hasWithdrawnAdvisory = allAdvisories.some(matchesWithdrawnPicomatchAdvisory)
+  if (hasWithdrawnAdvisory && !verifiesPicomatchWithdrawal(withdrawalEvidence)) {
+    throw new Error('The exact advisory withdrawal could not be verified; the advisory remains blocking')
+  }
   return {
     rawCounts: report.metadata.vulnerabilities,
-    blocking: allAdvisories.filter(advisory => !matchesRejectedAdvisory(advisory)),
+    blocking: allAdvisories.filter(advisory => !matchesRejectedAdvisory(advisory)
+      && !matchesWithdrawnPicomatchAdvisory(advisory)),
     rejected: hasRejectedAdvisory ? [{
       advisory: rejectedAdvisoryUrl,
       cve: rejectedCveId,
@@ -86,18 +124,42 @@ export function assessNpmAudit(report, cveRecord) {
       packages: [...packageSources.entries()]
         .filter(([, sources]) => sources.every(matchesRejectedAdvisory))
         .map(([packageName]) => packageName).sort()
+    }] : [],
+    withdrawn: hasWithdrawnAdvisory ? [{
+      advisory: picomatchAdvisoryUrl,
+      cve: picomatchCveId,
+      cveState: withdrawalEvidence.cve.cveMetadata.state,
+      cveSource: picomatchCveRecordUrl,
+      source: picomatchAdvisoryRecordUrl,
+      withdrawnAt: picomatchWithdrawalDate,
+      maintainerStatement: picomatchMaintainerStatementUrl,
+      packages: [...packageSources.entries()]
+        .filter(([, sources]) => sources.every(matchesWithdrawnPicomatchAdvisory))
+        .map(([packageName]) => packageName).sort()
     }] : []
   }
 }
 
-export async function readCveRecord(fetchRecord = fetch) {
-  const response = await fetchRecord(cveRecordUrl, {
+async function readRecord(url, label, fetchRecord) {
+  const response = await fetchRecord(url, {
     headers: { Accept: 'application/json' },
     redirect: 'error',
     signal: AbortSignal.timeout(15_000)
   })
-  if (!response.ok) throw new Error(`CVE record request failed: HTTP ${response.status}`)
+  if (!response.ok) throw new Error(`${label} record request failed: HTTP ${response.status}`)
   return response.json()
+}
+
+export function readCveRecord(fetchRecord = fetch) {
+  return readRecord(cveRecordUrl, 'CVE', fetchRecord)
+}
+
+export async function readPicomatchWithdrawal(fetchRecord = fetch) {
+  const [advisory, cve] = await Promise.all([
+    readRecord(picomatchAdvisoryRecordUrl, 'GitHub advisory', fetchRecord),
+    readRecord(picomatchCveRecordUrl, 'CVE', fetchRecord)
+  ])
+  return { advisory, cve }
 }
 
 async function main() {
@@ -116,7 +178,14 @@ async function main() {
     cveRecord = await readCveRecord()
     await writeFile(resolve(outputDirectory, `${rejectedCveId}.json`), JSON.stringify(cveRecord, null, 2))
   }
-  const assessment = { checkedAt: new Date().toISOString(), ...assessNpmAudit(report, cveRecord) }
+  let withdrawalEvidence
+  if (Object.values(report.vulnerabilities || {}).some(entry => Array.isArray(entry?.via)
+    && entry.via.some(source => source?.url === picomatchAdvisoryUrl))) {
+    withdrawalEvidence = await readPicomatchWithdrawal()
+    await writeFile(resolve(outputDirectory, 'GHSA-fc5q-39xc-vjpf.json'), JSON.stringify(withdrawalEvidence.advisory, null, 2))
+    await writeFile(resolve(outputDirectory, `${picomatchCveId}.json`), JSON.stringify(withdrawalEvidence.cve, null, 2))
+  }
+  const assessment = { checkedAt: new Date().toISOString(), ...assessNpmAudit(report, cveRecord, withdrawalEvidence) }
   await writeFile(resolve(outputDirectory, 'assessment.json'), JSON.stringify(assessment, null, 2))
   process.stdout.write(`${JSON.stringify(assessment, null, 2)}\n`)
   process.exitCode = assessment.blocking.length > 0 ? 1 : 0

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ArticleRichText from '../content/detail/ArticleRichText.vue'
+import RichTextContent from '../common/RichTextContent.vue'
 import type { DocumentDetail, DocumentSummary } from '../../features/content/model/documentation'
 
 const props = defineProps<{ document: DocumentDetail; related: DocumentSummary[] }>()
@@ -39,7 +39,7 @@ function scrollToHeading(id: string) { body.value?.querySelector<HTMLElement>(`#
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('documentation.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(document.updatedAt)) }) }}</p>
         <details v-if="headings.length" class="xl:hidden"><summary class="cursor-pointer text-sm font-medium">{{ t('documentation.toc') }}</summary><nav class="mt-3 space-y-2"><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" class="block text-sm text-[var(--md-sys-color-primary)]" @click.prevent="scrollToHeading(heading.id)">{{ heading.title }}</a></nav></details>
       </header>
-      <div ref="body"><ArticleRichText :html="document.bodyHtml" variant="reading" /></div>
+      <div ref="body"><RichTextContent :html="document.bodyHtml" variant="reading" /></div>
     </article>
     <aside v-if="headings.length" data-testid="documentation-outline" class="documentation-sidebar sticky top-0 hidden min-w-0 xl:block"><p class="mb-4 text-sm font-semibold">{{ t('documentation.toc') }}</p><nav class="space-y-3"><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" class="block text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)]" :class="heading.level === 3 ? 'pl-3' : ''" @click.prevent="scrollToHeading(heading.id)">{{ heading.title }}</a></nav></aside>
   </div>

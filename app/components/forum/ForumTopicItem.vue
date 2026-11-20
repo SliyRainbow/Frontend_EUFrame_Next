@@ -1,29 +1,31 @@
 <script setup lang="ts">
-/** 帖子流里的一行：作者头像 + 标题（状态/类型徽章）+ 摘要 + 话题标签 + 统计，右侧可选封面缩略图。 */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import { formatMessageTime } from '../../utils/message-time'
+import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
+import { formatContentDate } from '../../features/content/presentation/content-detail-presentation'
+import { safeImageUrl } from '../../utils/safe-url'
+import { vImageFailure } from '../../utils/image-failure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 
-const props = defineProps<{ topic: ForumTopicSummary }>()
-const { t } = useI18n()
+const props = withDefaults(defineProps<{ topic: ForumTopicSummary; compact?: boolean; showBoard?: boolean }>(), { compact: false, showBoard: true })
+const { t, n } = useI18n()
+const failedCover = ref('')
+const cover = computed(() => safeImageUrl(props.topic.coverImage))
+const activityAt = computed(() => props.topic.lastReplyAt || props.topic.createdAt)
+const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.lastReply' : 'forum.feed.published'))
 
 const badges = computed(() => {
-  const list: Array<{ key: string, label: string, cls: string }> = []
-  if (props.topic.pinnedScope !== 'NONE') {
-    list.push({ key: 'pinned', label: t('forum.badge.pinned'), cls: 'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300' })
+  const list: Array<{ key: string; label: string; icon: string }> = []
+  if (props.topic.pinnedScope !== 'NONE' && !props.compact) {
+    list.push({ key: 'pinned', label: t('forum.badge.pinned'), icon: 'i-lucide-pin' })
   }
-  if (props.topic.featured) {
-    list.push({ key: 'featured', label: t('forum.badge.featured'), cls: 'bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-300' })
-  }
+  if (props.topic.featured) list.push({ key: 'featured', label: t('forum.badge.featured'), icon: 'i-lucide-sparkles' })
   if (props.topic.type === 'QUESTION') {
     list.push(props.topic.solved
-      ? { key: 'solved', label: t('forum.badge.solved'), cls: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-300' }
-      : { key: 'question', label: t('forum.badge.question'), cls: 'bg-violet-100 text-violet-600 dark:bg-violet-900/50 dark:text-violet-300' })
+      ? { key: 'solved', label: t('forum.badge.solved'), icon: 'i-lucide-circle-check' }
+      : { key: 'question', label: t('forum.badge.question'), icon: 'i-lucide-circle-help' })
   }
-  if (props.topic.locked) {
-    list.push({ key: 'locked', label: t('forum.badge.locked'), cls: 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400' })
-  }
+  if (props.topic.locked) list.push({ key: 'locked', label: t('forum.badge.locked'), icon: 'i-lucide-lock-keyhole' })
   return list
 })
 </script>
@@ -32,82 +34,114 @@ const badges = computed(() => {
   <NuxtLink
     :to="`/community/topic/${topic.id}`"
     data-testid="forum-topic-item"
-    class="flex gap-3 rounded-xl px-3 py-3.5 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+    class="forum-topic"
+    :class="{ 'forum-topic--compact': compact, 'forum-topic--without-board': !showBoard }"
   >
-    <img
-      v-if="topic.author.avatarUrl"
-      :src="topic.author.avatarUrl"
-      :alt="topic.author.displayName"
-      class="size-10 shrink-0 rounded-full object-cover"
-      loading="lazy"
-    >
-    <div v-else class="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-      <UIcon name="i-lucide-user" class="size-5" />
-    </div>
+    <span v-if="compact" class="forum-topic__pin" aria-hidden="true">
+      <UIcon name="i-lucide-pin" class="size-4" />
+    </span>
+    <ContentPublisherAvatar v-else :src="topic.author.avatarUrl" class="forum-topic__avatar" />
 
-    <div class="min-w-0 flex-1">
-      <p class="flex items-center gap-1.5">
-        <span
-          v-for="badge in badges"
-          :key="badge.key"
-          :class="['shrink-0 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium', badge.cls]"
-        >{{ badge.label }}</span>
-        <span class="truncate font-medium text-slate-800 dark:text-slate-100">{{ topic.title }}</span>
-      </p>
-      <p v-if="topic.excerpt" class="mt-1 line-clamp-1 text-sm text-slate-500 dark:text-slate-400">
-        {{ topic.excerpt }}
-      </p>
-      <p v-if="topic.labels.length" class="mt-1.5 flex flex-wrap gap-1.5">
-        <span
-          v-for="label in topic.labels"
-          :key="label.id"
-          :class="[
-            'rounded-full px-2 py-0.5 text-[0.6875rem]',
-            label.kind === 'TOPIC'
-              ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
-              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-          ]"
-        >{{ label.kind === 'TOPIC' ? '# ' : '' }}{{ label.name }}</span>
-      </p>
-      <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 dark:text-slate-500">
-        <span class="text-slate-500 dark:text-slate-400">{{ topic.author.displayName }}</span>
-        <span class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{{ topic.boardName }}</span>
-        <!-- 评分只在非 0 时出现：绝大多数新帖没有评分，常驻一个 0 只是噪音 -->
-        <span
-          v-if="topic.scoreTotal"
-          data-testid="forum-topic-score"
-          :class="['inline-flex items-center gap-0.5', topic.scoreTotal > 0 ? 'text-amber-500' : 'text-red-500']"
-        >
-          <UIcon name="i-lucide-award" class="size-3" />
+    <div class="forum-topic__body">
+      <h3 class="forum-topic__title" :title="topic.title">{{ topic.title }}</h3>
+      <div class="forum-topic__activity">
+        <template v-if="!compact">
+          <span class="forum-topic__author">{{ topic.author.displayName }}</span>
+          <span class="forum-topic__time" :title="activityLabel">
+            <UIcon :name="topic.replyCount > 0 ? 'i-lucide-corner-up-left' : 'i-lucide-clock'" class="size-3" aria-hidden="true" />
+            <span class="sr-only">{{ activityLabel }}</span>
+            <time :datetime="activityAt">{{ formatContentDate(activityAt) }}</time>
+          </span>
+        </template>
+        <span v-for="badge in badges" :key="badge.key" class="forum-topic__badge" :class="`forum-topic__badge--${badge.key}`">
+          <UIcon :name="badge.icon" class="size-3" aria-hidden="true" />
+          {{ badge.label }}
+        </span>
+        <span v-if="!compact && topic.scoreTotal" data-testid="forum-topic-score" class="forum-topic__badge" :aria-label="t('forum.score.badge', { score: topic.scoreTotal })">
+          <UIcon name="i-lucide-award" class="size-3" aria-hidden="true" />
           {{ topic.scoreTotal > 0 ? `+${topic.scoreTotal}` : topic.scoreTotal }}
         </span>
-        <span>{{ formatMessageTime(topic.lastReplyAt) }}</span>
-      </p>
+      </div>
     </div>
 
-    <img
-      v-if="topic.coverImage"
-      :src="topic.coverImage"
-      alt=""
-      class="hidden h-[4.5rem] w-28 shrink-0 rounded-lg object-cover sm:block"
-      loading="lazy"
+    <span v-if="!compact && cover" class="forum-topic__cover" aria-hidden="true">
+      <img
+        v-if="failedCover !== cover"
+        :key="cover"
+        v-image-failure="source => { failedCover = source }"
+        :src="cover"
+        alt=""
+        loading="lazy"
+        decoding="async"
+      >
+      <UIcon v-else name="i-lucide-image" class="size-5" />
+    </span>
+
+    <span v-if="showBoard" class="forum-topic__board" :title="topic.labels.map(label => label.name).join(' · ') || undefined">{{ topic.boardName }}</span>
+    <span
+      data-testid="topic-reply-bubble"
+      class="forum-topic__replies"
+      :aria-label="t('forum.stats.replies', { count: n(topic.replyCount) })"
+      :title="t('forum.feed.views', { count: n(topic.viewCount) })"
     >
-
-    <!-- 成熟论坛式的右侧统计列：回复数气泡 + 浏览量 -->
-    <div class="hidden w-14 shrink-0 flex-col items-center justify-center gap-1 sm:flex">
-      <span
-        data-testid="topic-reply-bubble"
-        :class="[
-          'inline-flex min-w-9 items-center justify-center rounded-full px-2 py-1 text-xs font-semibold',
-          topic.replyCount > 0
-            ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
-            : 'bg-slate-100 text-slate-400 dark:bg-slate-800'
-        ]"
-      >{{ topic.replyCount }}</span>
-      <span class="inline-flex items-center gap-0.5 text-[0.6875rem] text-slate-400">
-        <UIcon name="i-lucide-eye" class="size-3" />
-        {{ topic.viewCount }}
-      </span>
-    </div>
+      <UIcon name="i-lucide-message-circle" class="size-4" aria-hidden="true" />
+      {{ n(topic.replyCount) }}
+    </span>
   </NuxtLink>
 </template>
+
+<style scoped>
+.forum-topic {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto 7rem 3.5rem;
+  grid-template-areas: "avatar body cover board replies";
+  align-items: center;
+  gap: 1rem;
+  border-radius: var(--md-sys-shape-medium);
+  padding: 1rem 0.75rem;
+  color: var(--md-sys-color-on-surface);
+  transition: background-color 150ms;
+}
+.forum-topic:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.forum-topic__avatar { grid-area: avatar; width: 2.5rem; height: 2.5rem; align-self: start; }
+.forum-topic__body { grid-area: body; min-width: 0; }
+.forum-topic__title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 1rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.forum-topic__activity { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.25rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; line-height: 1.5; }
+.forum-topic__activity:empty { display: none; }
+.forum-topic__author { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forum-topic__time, .forum-topic__badge { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.forum-topic__badge--pinned, .forum-topic__badge--featured, .forum-topic__badge--solved { color: var(--md-sys-color-primary); }
+.forum-topic__board { grid-area: board; justify-self: end; max-width: 100%; border-radius: var(--md-sys-shape-extra-small); background: var(--md-sys-color-surface-container-high); padding: 0.125rem 0.5rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.forum-topic__cover { grid-area: cover; display: grid; width: 4rem; height: 3rem; place-items: center; overflow: hidden; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface-variant); }
+.forum-topic__cover img { width: 100%; height: 100%; object-fit: cover; }
+.forum-topic__replies { grid-area: replies; display: inline-flex; min-height: 1.5rem; align-items: center; justify-content: end; gap: 0.375rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forum-topic__pin { grid-area: avatar; display: grid; place-items: center; color: var(--md-sys-color-primary); }
+.forum-topic--compact { min-height: 2.75rem; padding-block: 0.625rem; }
+.forum-topic--compact .forum-topic__body { display: flex; align-items: center; gap: 0.75rem; }
+.forum-topic--compact .forum-topic__title { font-size: 0.875rem; }
+.forum-topic--compact .forum-topic__activity { flex-shrink: 0; margin: 0; }
+.forum-topic--compact.forum-topic--without-board { grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem; grid-template-areas: "avatar body replies"; }
+@media (max-width: 639px) {
+  .forum-topic {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-areas: "avatar body body" ". board replies";
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+    padding: 0.875rem 0.5rem;
+  }
+  .forum-topic__avatar { width: 2rem; height: 2rem; }
+  .forum-topic__cover { display: none; }
+  .forum-topic__board { justify-self: start; }
+  .forum-topic__replies { align-self: center; font-size: 0.75rem; }
+  .forum-topic__activity { gap: 0.25rem 0.5rem; }
+  .forum-topic--compact { grid-template-areas: "avatar body replies"; align-items: center; }
+  .forum-topic--compact.forum-topic--without-board { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+  .forum-topic--compact .forum-topic__board, .forum-topic--compact .forum-topic__activity { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forum-topic { transition: none; }
+}
+@media (hover: hover) {
+  .forum-topic:hover { background: var(--md-sys-color-surface-container); }
+}
+</style>

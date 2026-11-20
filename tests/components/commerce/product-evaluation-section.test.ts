@@ -103,6 +103,7 @@ describe('ProductEvaluationSection', () => {
     expect(empty.get('[data-testid="product-evaluations-empty"]').text()).toBe('还没有人评价这件商品')
     // 没有评价就没有平均分可言，不画 0 分
     expect(empty.find('[data-testid="product-evaluations-score"]').exists()).toBe(false)
+    expect(empty.find('[data-testid="product-evaluations-filters"]').exists()).toBe(false)
 
     const filtered = mount(ProductEvaluationSection, {
       props: { evaluations: state({ items: [], filter: 'neutral' }) },

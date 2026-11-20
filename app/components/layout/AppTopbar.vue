@@ -111,6 +111,7 @@ onBeforeUnmount(stopPolling)
       <md-icon-button
         v-if="mode === 'public' && siteSettings.isModuleEnabled('market') && shows('cart')"
         data-testid="topbar-cart"
+        data-cart-animation-target
         type="button"
         class="shrink-0"
         :aria-label="t('topbar.cart')"

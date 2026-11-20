@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import EmptyState from '../../ui/EmptyState.vue'
+import ModalDialog from '../../ui/ModalDialog.vue'
+import { formatFileSize } from '../../../utils/file-size'
 /**
  * 站内通用下载弹窗：把一篇内容的可下载资源按分组列出，用户勾选后逐个下载。
  * 视频/音乐/图集/文学/游戏详情页共用；调用方只负责把清单 open 进来并处理 @download。
@@ -104,13 +107,6 @@ function revealedHref(linkId: string): string {
   return linkHost(url) ? url : ''
 }
 
-function formatBytes(value: number): string {
-  if (!value || value < 0) return ''
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1)
-  return `${(value / 1024 ** index).toFixed(index > 1 ? 1 : 0)} ${units[index]}`
-}
-
 function confirm() {
   if (!selectedCount.value || props.downloading) return
   emit('download', selectedResources.value)
@@ -118,175 +114,156 @@ function confirm() {
 </script>
 
 <template>
-  <Teleport to="body">
-    <!-- 遮罩与 ModalDialog 一致：z-[60]（Nuxt 服务端渲染把 Teleport to="body" 放在 #__nuxt 前面，同为 z-50 时侧栏会压在遮罩上）；
-         用黑色（主题把 slate-950 映射成 on-surface，暗色下会变成一层浅色蒙层） -->
-    <div
-      v-if="open"
-      data-testid="content-download-dialog"
-      class="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      @click.self="emit('close')"
-    >
-      <div class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] shadow-xl">
-        <header class="flex items-center justify-between gap-3 px-5 pt-5">
-          <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('download.dialog.title') }}</h2>
-          <md-text-button
-            v-if="selectable.length"
+  <ModalDialog :open="open" :title="t('download.dialog.title')" data-testid="content-download-dialog" @close="emit('close')">
+    <template v-if="selectable.length" #headerActions>
+      <md-text-button
+        type="button"
+        data-testid="download-toggle-all"
+        class="download-compact shrink-0"
+        @click="toggleAll"
+      >
+        {{ allSelected ? t('download.dialog.selectNone') : t('download.dialog.selectAll') }}
+      </md-text-button>
+    </template>
+
+    <p v-if="allResources.some(resource => resource.ebook)" class="mb-4 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.ebook.notice') }}</p>
+    <EmptyState v-if="!allResources.length && !hasLinks" data-testid="download-empty" compact icon="i-lucide-file-down" :message="t('download.dialog.empty')" />
+
+    <section v-for="group in groups" :key="group.key" :data-testid="`download-group-${group.key}`" class="mb-4 last:mb-0">
+      <h3 class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ group.labelText || t(group.labelKey) }}</h3>
+      <ul class="space-y-1.5">
+        <li v-for="resource in group.resources" :key="resource.key">
+          <button
             type="button"
-            data-testid="download-toggle-all"
-            class="download-compact shrink-0"
-            @click="toggleAll"
+            data-testid="download-resource-row"
+            :aria-pressed="selected.has(resource.key)"
+            :disabled="resource.allowed === false"
+            class="relative flex w-full items-center gap-3 overflow-hidden rounded-[var(--md-sys-shape-large)] px-3 py-2.5 text-left transition-colors"
+            :class="selected.has(resource.key)
+              ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+              : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]'"
+            @click="toggle(resource)"
           >
-            {{ allSelected ? t('download.dialog.selectNone') : t('download.dialog.selectAll') }}
-          </md-text-button>
-        </header>
+            <md-ripple />
+            <span
+              class="grid size-5 shrink-0 place-items-center rounded-md border transition-colors"
+              :class="selected.has(resource.key)
+                ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                : 'border-[var(--md-sys-color-outline)]'"
+            >
+              <UIcon v-if="selected.has(resource.key)" name="i-lucide-check" class="size-3.5" />
+            </span>
+            <UIcon :name="KIND_ICON[resource.kind]" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm" :title="resourceLabel(resource)">{{ resourceLabel(resource) }}</span>
+              <span v-if="resource.policy && (resource.policy !== 'ALLOW' || resource.allowed === false)" class="mt-1 block text-xs opacity-75">{{ t(`download.settings.policies.${resource.policy}`) }}</span>
+              <span v-if="targetText(resource.platform, resource.architecture)" data-testid="download-resource-target" class="mt-0.5 block truncate text-xs opacity-75">
+                {{ targetText(resource.platform, resource.architecture) }}
+              </span>
+            </span>
+            <span v-if="resource.byteSize > 0" class="shrink-0 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatFileSize(resource.byteSize) }}</span>
+          </button>
+        </li>
 
-        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <p v-if="allResources.some(resource => resource.ebook)" class="mb-4 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.ebook.notice') }}</p>
-          <p v-if="!allResources.length && !hasLinks" data-testid="download-empty" class="py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('download.dialog.empty') }}
-          </p>
+        <li
+          v-for="link in group.links ?? []"
+          :key="`link-${link.id}`"
+          :data-testid="`download-link-${link.id}`"
+          class="flex flex-wrap items-center gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5 text-[var(--md-sys-color-on-surface)]"
+        >
+          <UIcon name="i-lucide-cloud-download" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm" :title="link.label">{{ link.label }}</span>
+            <span v-if="linkMeta(link)" class="mt-0.5 block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ linkMeta(link) }}</span>
+          </span>
 
-          <section v-for="group in groups" :key="group.key" :data-testid="`download-group-${group.key}`" class="mb-4 last:mb-0">
-            <h3 class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ group.labelText || t(group.labelKey) }}</h3>
-            <ul class="space-y-1.5">
-              <li v-for="resource in group.resources" :key="resource.key">
-                <button
-                  type="button"
-                  data-testid="download-resource-row"
-                  :aria-pressed="selected.has(resource.key)"
-                  :disabled="resource.allowed === false"
-                  class="relative flex w-full items-center gap-3 overflow-hidden rounded-[var(--md-sys-shape-large)] px-3 py-2.5 text-left transition-colors"
-                  :class="selected.has(resource.key)
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]'"
-                  @click="toggle(resource)"
-                >
-                  <md-ripple />
-                  <span
-                    class="grid size-5 shrink-0 place-items-center rounded-md border transition-colors"
-                    :class="selected.has(resource.key)
-                      ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                      : 'border-[var(--md-sys-color-outline)]'"
-                  >
-                    <UIcon v-if="selected.has(resource.key)" name="i-lucide-check" class="size-3.5" />
-                  </span>
-                  <UIcon :name="KIND_ICON[resource.kind]" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm" :title="resourceLabel(resource)">{{ resourceLabel(resource) }}</span>
-                    <span v-if="resource.policy && (resource.policy !== 'ALLOW' || resource.allowed === false)" class="mt-1 block text-xs opacity-75">{{ t(`download.settings.policies.${resource.policy}`) }}</span>
-                    <span v-if="targetText(resource.platform, resource.architecture)" data-testid="download-resource-target" class="mt-0.5 block truncate text-xs opacity-75">
-                      {{ targetText(resource.platform, resource.architecture) }}
-                    </span>
-                  </span>
-                  <span v-if="formatBytes(resource.byteSize)" class="shrink-0 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatBytes(resource.byteSize) }}</span>
-                </button>
-              </li>
-
-              <li
-                v-for="link in group.links ?? []"
-                :key="`link-${link.id}`"
-                :data-testid="`download-link-${link.id}`"
-                class="flex flex-wrap items-center gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5 text-[var(--md-sys-color-on-surface)]"
+          <!-- 换到的提取码与「打开链接」另起一行，不挤掉链接去向 -->
+          <div v-if="revealed[link.id]" class="flex w-full flex-wrap items-center justify-end gap-2">
+            <span v-if="revealed[link.id]?.extractionCode" :data-testid="`download-link-code-${link.id}`" class="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-3 pr-1 text-xs">
+              <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.links.extractionCode') }}</span>
+              <span class="font-mono font-semibold">{{ revealed[link.id]?.extractionCode }}</span>
+              <md-icon-button
+                :data-testid="`download-link-copy-${link.id}`"
+                type="button"
+                class="download-copy"
+                :aria-label="t('download.links.copyCode')"
+                :title="t('download.links.copyCode')"
+                @click="emit('copy-code', revealed[link.id]?.extractionCode ?? '')"
               >
-                <UIcon name="i-lucide-cloud-download" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm" :title="link.label">{{ link.label }}</span>
-                  <span v-if="linkMeta(link)" class="mt-0.5 block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ linkMeta(link) }}</span>
-                </span>
-
-                <!-- 换到的提取码与「打开链接」另起一行，不挤掉链接去向 -->
-                <div v-if="revealed[link.id]" class="flex w-full flex-wrap items-center justify-end gap-2">
-                  <span v-if="revealed[link.id]?.extractionCode" :data-testid="`download-link-code-${link.id}`" class="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-3 pr-1 text-xs">
-                    <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.links.extractionCode') }}</span>
-                    <span class="font-mono font-semibold">{{ revealed[link.id]?.extractionCode }}</span>
-                    <md-icon-button
-                      :data-testid="`download-link-copy-${link.id}`"
-                      type="button"
-                      class="download-copy"
-                      :aria-label="t('download.links.copyCode')"
-                      :title="t('download.links.copyCode')"
-                      @click="emit('copy-code', revealed[link.id]?.extractionCode ?? '')"
-                    >
-                      <UIcon name="i-lucide-copy" class="size-3.5" />
-                    </md-icon-button>
-                  </span>
-                  <a
-                    v-if="revealedHref(link.id)"
-                    :data-testid="`download-link-open-${link.id}`"
-                    :href="revealedHref(link.id)"
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                    referrerpolicy="no-referrer"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-primary)]"
-                    :title="revealedHref(link.id)"
-                  >
-                    <UIcon name="i-lucide-external-link" class="size-3.5" />
-                    {{ t('download.links.open') }}
-                  </a>
-                </div>
-                <md-filled-tonal-button
-                  v-else
-                  :data-testid="`download-link-reveal-${link.id}`"
-                  type="button"
-                  class="download-compact shrink-0"
-                  :disabled="pendingLinkId !== null || link.downloadPolicy === 'DISABLED'"
-                  :aria-label="t('download.links.revealNamed', { name: link.label })"
-                  @click="emit('reveal-link', link.id)"
-                >
-                  <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
-                  <UIcon slot="icon" :name="pendingLinkId === link.id ? 'i-lucide-loader-circle' : 'i-lucide-link'" class="size-4" :class="{ 'animate-spin': pendingLinkId === link.id }" />
-                  {{ link.downloadPolicy && link.downloadPolicy !== 'ALLOW' ? t(`download.settings.policies.${link.downloadPolicy}`) : t('download.links.reveal') }}
-                </md-filled-tonal-button>
-              </li>
-            </ul>
-
-            <details v-if="group.notes" :data-testid="`download-notes-${group.key}`" class="group mt-2">
-              <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-[var(--md-sys-color-primary)]">
-                <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform group-open:rotate-180" />
-                {{ t('download.dialog.notes') }}
-              </summary>
-              <p class="mt-1.5 whitespace-pre-line break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ group.notes }}</p>
-            </details>
-          </section>
-
-          <p v-if="runsFiles" data-testid="download-notice" class="mt-4 flex items-start gap-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
-            <UIcon name="i-lucide-shield-alert" class="mt-0.5 size-4 shrink-0" />
-            {{ t('download.dialog.notice') }}
-          </p>
-        </div>
-
-        <footer class="flex items-center justify-between gap-2 border-t border-[var(--md-sys-color-outline-variant)] px-5 py-4">
-          <span v-if="allResources.length" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.dialog.selectedCount', { count: selectedCount }) }}</span>
-          <div class="ml-auto flex items-center gap-2">
-            <md-text-button
-              type="button"
-              data-testid="download-cancel"
-              class="download-action"
-              @click="emit('close')"
+                <UIcon name="i-lucide-copy" class="size-3.5" />
+              </md-icon-button>
+            </span>
+            <a
+              v-if="revealedHref(link.id)"
+              :data-testid="`download-link-open-${link.id}`"
+              :href="revealedHref(link.id)"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              referrerpolicy="no-referrer"
+              class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-primary)]"
+              :title="revealedHref(link.id)"
             >
-              {{ allResources.length ? t('download.dialog.cancel') : t('download.dialog.close') }}
-            </md-text-button>
-            <!-- 只有网盘链接时没有可勾选的文件，不给「下载所选」 -->
-            <md-filled-button
-              v-if="allResources.length"
-              type="button"
-              data-testid="download-confirm"
-              class="download-action"
-              :disabled="!selectedCount || downloading"
-              @click="confirm"
-            >
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
-              <UIcon slot="icon" :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4" :class="downloading ? 'animate-spin' : ''" />
-              {{ downloading ? t('download.dialog.downloading') : t('download.dialog.confirm') }}
-            </md-filled-button>
+              <UIcon name="i-lucide-external-link" class="size-3.5" />
+              {{ t('download.links.open') }}
+            </a>
           </div>
-        </footer>
+          <md-filled-tonal-button
+            v-else
+            :data-testid="`download-link-reveal-${link.id}`"
+            type="button"
+            class="download-compact shrink-0"
+            :disabled="pendingLinkId !== null || link.downloadPolicy === 'DISABLED'"
+            :aria-label="t('download.links.revealNamed', { name: link.label })"
+            @click="emit('reveal-link', link.id)"
+          >
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+            <UIcon slot="icon" :name="pendingLinkId === link.id ? 'i-lucide-loader-circle' : 'i-lucide-link'" class="size-4" :class="{ 'animate-spin': pendingLinkId === link.id }" />
+            {{ link.downloadPolicy && link.downloadPolicy !== 'ALLOW' ? t(`download.settings.policies.${link.downloadPolicy}`) : t('download.links.reveal') }}
+          </md-filled-tonal-button>
+        </li>
+      </ul>
+
+      <details v-if="group.notes" :data-testid="`download-notes-${group.key}`" class="group mt-2">
+        <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-[var(--md-sys-color-primary)]">
+          <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform group-open:rotate-180" />
+          {{ t('download.dialog.notes') }}
+        </summary>
+        <p class="mt-1.5 whitespace-pre-line break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ group.notes }}</p>
+      </details>
+    </section>
+
+    <p v-if="runsFiles" data-testid="download-notice" class="mt-4 flex items-start gap-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+      <UIcon name="i-lucide-shield-alert" class="mt-0.5 size-4 shrink-0" />
+      {{ t('download.dialog.notice') }}
+    </p>
+
+    <template #actions>
+      <span v-if="allResources.length" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.dialog.selectedCount', { count: selectedCount }) }}</span>
+      <div class="ml-auto flex items-center gap-2">
+        <md-text-button
+          type="button"
+          data-testid="download-cancel"
+          class="download-action"
+          @click="emit('close')"
+        >
+          {{ allResources.length ? t('download.dialog.cancel') : t('download.dialog.close') }}
+        </md-text-button>
+        <!-- 只有网盘链接时没有可勾选的文件，不给「下载所选」 -->
+        <md-filled-button
+          v-if="allResources.length"
+          type="button"
+          data-testid="download-confirm"
+          class="download-action"
+          :disabled="!selectedCount || downloading"
+          @click="confirm"
+        >
+          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
+          <UIcon slot="icon" :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4" :class="downloading ? 'animate-spin' : ''" />
+          {{ downloading ? t('download.dialog.downloading') : t('download.dialog.confirm') }}
+        </md-filled-button>
       </div>
-    </div>
-  </Teleport>
+    </template>
+  </ModalDialog>
 </template>
 
 <style scoped>

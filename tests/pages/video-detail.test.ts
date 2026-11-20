@@ -89,7 +89,20 @@ const global = {
 }
 
 describe('VideoDetailPage', () => {
+  it('leaves a card-only short summary out of the detail page', async () => {
+    detailState.detail.value.summary = 'A short introduction to the film'
+    detailState.detail.value.description = ''
+    detailState.detail.value.tags = []
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+
+    expect(wrapper.find('[data-testid="video-detail-intro"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('A short introduction to the film')
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
+  })
+
   beforeEach(() => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
     setMockRoute({ params: { id: 'prototype' } })
     detailState.detail.value = createVideoDetailFixture('prototype')
@@ -122,6 +135,8 @@ describe('VideoDetailPage', () => {
     interactionMocks.postComment.mockReset()
     interactionMocks.fetchActionStatus.mockClear()
   })
+
+  afterEach(() => vi.restoreAllMocks())
 
   it('uses the canonical recommendation fetcher instead of overriding it with an empty result', async () => {
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
@@ -297,7 +312,7 @@ describe('VideoDetailPage', () => {
     expect(siteSettings.refresh).toHaveBeenCalled()
   })
 
-  it('holds the skeleton instead of swapping in an error block when load() rejects', async () => {
+  it('shows a retryable error when the detail request fails', async () => {
     detailState.detail.value = createEmptyVideoDetail('99')
     detailState.error.value = new Error('网络断开')
 
@@ -305,9 +320,8 @@ describe('VideoDetailPage', () => {
     const wrapper = mount(VideoDetailPage, { global })
     await Promise.resolve()
 
-    // 取不到数据就停在骨架屏，异常只靠 toast 告知：五类详情页失败时的结构因此完全一致。
-    expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="video-detail-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="load-error-state"]').exists()).toBe(true)
     // 传输层的原始文案任何情况下都不该出现在界面上。
     expect(wrapper.text()).not.toContain('网络断开')
   })

@@ -2,27 +2,27 @@ import type { RouterConfig } from '@nuxt/schema'
 import { useNavigationHistory } from './composables/ui/useNavigationHistory'
 import { setPendingScroll } from './utils/page-scroll-buffer'
 import { resolveRouteLayout } from './utils/route-transition'
+import { applyPendingLayoutScroll } from './utils/layout-scroll'
 
 export default <RouterConfig>{
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
     const layout = resolveRouteLayout(to)
+    // 同页锚点不会重新挂载页面，必须直接滚动当前外壳；跨页仍等新页面入场后处理。
+    if (to.hash) {
+      setPendingScroll({ top: null, calibrate: false, layout })
+      if (to.path === from.path && layout === resolveRouteLayout(from) && typeof document !== 'undefined') {
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        applyPendingLayoutScroll(document, to.hash, reducedMotion ? 'instant' : 'smooth')
+      }
+      return false
+    }
+
     // popstate（前进/后退）：用记录过的 main.scrollTop 还原；列表瀑布流场景需要校准
     if (savedPosition) {
-      if (to.hash) {
-        // pop + hash 的边角情况：onBeforeEnter 里再用 hash 选择器定位
-        setPendingScroll({ top: null, calibrate: false, layout })
-        return false
-      }
       const { consumeScroll } = useNavigationHistory()
       const recorded = consumeScroll(to.fullPath)
       const top = recorded ?? savedPosition.top ?? 0
       setPendingScroll({ top, calibrate: true, layout })
-      return false
-    }
-
-    // 锚点跳转：把 hash 信息留给 onBeforeEnter 处理（它能精确算出 main 内偏移）
-    if (to.hash) {
-      setPendingScroll({ top: null, calibrate: false, layout })
       return false
     }
 

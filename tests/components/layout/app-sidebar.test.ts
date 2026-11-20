@@ -66,8 +66,6 @@ describe('AppSidebar', () => {
     for (const selector of [
       '[data-nav-key="home"]',
       '[data-nav-key="discussions"]',
-      '[data-nav-toggle="discussions"]',
-      '[data-nav-key="forum-bug-report"]',
       '[data-testid="user-menu-trigger"]'
     ]) {
       const control = wrapper.get(selector)

@@ -39,10 +39,10 @@ describe('buildDownloadManifest', () => {
     const [first, second] = groups
     expect(first!.labelText).toBe('1.0 · 2026/07/10')
     expect(first!.notes).toBe('修复存档')
-    // 版本号在组标题上，文件名去掉老站的上传时间前缀
+    // 资源列表使用登记的文件名和平台。
     expect(first!.resources.map(resource => [resource.assetId, resource.labelText, resource.platform, resource.architecture])).toEqual([
       ['a1', '本体', 'WINDOWS', 'X64'],
-      ['a2', 'patch.zip', 'OTHER', 'ANY']
+      ['a2', '20240105145956227-patch.zip', 'OTHER', 'ANY']
     ])
     // 名称已是网盘名时给域名，自定义名称给网盘名
     expect(first!.links).toEqual([
@@ -52,7 +52,7 @@ describe('buildDownloadManifest', () => {
 
     expect(second!.labelText).toBeUndefined()
     expect(second!.links).toBeUndefined()
-    expect(second!.resources[0]).toMatchObject({ labelText: 'Game_MacOS_arm64.dmg', platform: 'MACOS', architecture: 'ARM64' })
+    expect(second!.resources[0]).toMatchObject({ labelText: 'Game_MacOS_arm64.dmg', platform: 'OTHER', architecture: 'ANY' })
     expect(groups[2]!.resources[0]!.assetId).toBe('cov')
   })
 

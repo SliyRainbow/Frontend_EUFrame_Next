@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
-import { resetNuxtImportMocks, setMockRoute, useState } from '#imports'
+import { navigateTo, resetNuxtImportMocks, setMockRoute, useState } from '#imports'
 import CommunityPage from '../../app/pages/community/index.vue'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
 
@@ -47,12 +47,14 @@ function deferred<T>() {
 
 /** 按 URL 分发的 $fetch 桩：帖子流必给，版块目录默认空。 */
 function stubFetch(handlers: {
-  topics: () => Promise<ForumTopicPage>
+  topics: (query: Record<string, string>) => Promise<ForumTopicPage>
   boards?: () => Promise<ForumBoard[]>
 }) {
-  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
+  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options: { query: Record<string, string> }) => {
+    if (url === '/api/forum/highlights') return { code: 200, data: [] }
+    if (url === '/api/forum/subjects') return { code: 200, data: [] }
     if (url === '/api/forum/boards') return { code: 200, data: await (handlers.boards?.() ?? Promise.resolve([])) }
-    if (url === '/api/forum/topics') return { code: 200, data: await handlers.topics() }
+    if (url === '/api/forum/topics') return { code: 200, data: await handlers.topics(options.query) }
     throw new Error(`unexpected fetch: ${url}`)
   })
 }
@@ -63,7 +65,7 @@ function resetBoardState() {
   useState<boolean>('forum-boards-loaded', () => false).value = false
   useState<boolean>('forum-boards-pending', () => false).value = false
   useState<boolean>('forum-boards-following', () => false).value = false
-  useState<string | null>('forum-boards-error', () => null).value = null
+  useState<string | null>('forum-boards-error-key', () => null).value = null
 }
 
 describe('CommunityPage', () => {
@@ -135,30 +137,141 @@ describe('CommunityPage', () => {
     wrapper.unmount()
   })
 
-  it('holds a board-card placeholder while boards resolve on a board landing', async () => {
+  it('holds compact board context while the directory loads', async () => {
     setMockRoute({ path: '/community', query: { board: 'water' } })
     const boardsPending = deferred<ForumBoard[]>()
     stubFetch({ topics: async () => page([topic('1', '灌水帖')]), boards: () => boardsPending.promise })
     const wrapper = mount(CommunityPage, { global })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="forum-board-card-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="forum-board-card"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-board-context-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-board-context"]').exists()).toBe(false)
 
     boardsPending.resolve([board('water', '聊天灌水')])
     await flushPromises()
-    expect(wrapper.find('[data-testid="forum-board-card-skeleton"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="forum-board-card"]').text()).toContain('聊天灌水')
+    expect(wrapper.find('[data-testid="forum-board-context-skeleton"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="forum-board-menu"]').text()).toContain('聊天灌水')
+    expect(wrapper.get('[data-testid="forum-board-context"]').text()).toContain('版块简介')
     wrapper.unmount()
   })
 
-  it('renders neither board card nor placeholder on the all-topics landing', async () => {
+  it('keeps only an accessible title on the all-topics landing', async () => {
     stubFetch({ topics: async () => page([]) })
     const wrapper = mount(CommunityPage, { global })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="forum-board-card-skeleton"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="forum-board-card"]').exists()).toBe(false)
+    expect(wrapper.get('h1').classes()).toContain('sr-only')
+    expect(wrapper.find('[data-testid="forum-board-context-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-board-context"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('uses a single page error and retries failed initial regions without duplicate requests', async () => {
+    let failed = true
+    const gate = deferred<ForumTopicPage>()
+    const topics = vi.fn(async () => {
+      if (failed) throw new Error('offline')
+      return gate.promise
+    })
+    const boards = vi.fn(async () => {
+      if (failed) throw new Error('offline')
+      return [board('water', '聊天灌水')]
+    })
+    stubFetch({ topics, boards })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="forum-skeleton"]').exists()).toBe(false)
+    failed = false
+    await wrapper.get('[data-testid="forum-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="forum-retry"]').attributes()).toHaveProperty('disabled')
+    await wrapper.get('[data-testid="forum-retry"]').trigger('click')
+    expect(topics).toHaveBeenCalledTimes(2)
+    expect(boards).toHaveBeenCalledTimes(2)
+    gate.resolve(page([topic('1', '恢复帖子')]))
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('preserves readable topics when the directory fails and retries only the failed region', async () => {
+    let failed = true
+    const topics = vi.fn(async () => page([topic('1', '可读帖子')]))
+    stubFetch({ topics, boards: async () => {
+      if (failed) throw new Error('directory offline')
+      return [board('water', '聊天灌水')]
+    } })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-page-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-partial-error"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(1)
+    failed = false
+    await wrapper.get('[data-testid="forum-retry"]').trigger('click')
+    await flushPromises()
+    expect(topics).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('preserves topics on pagination failure and retries the same cursor', async () => {
+    let failed = true
+    const queries: Array<Record<string, string>> = []
+    stubFetch({ topics: async query => {
+      queries.push(query)
+      if (!query.cursor) return { ...page([topic('1', '已加载')]), hasMore: true, nextCursor: 'next' }
+      if (failed) throw new Error('next page offline')
+      return page([topic('2', '下一页')])
+    } })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="forum-load-more"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="forum-load-more-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="forum-skeleton"]').exists()).toBe(false)
+    failed = false
+    await wrapper.get('[data-testid="forum-load-more-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(2)
+    expect(queries.map(query => query.cursor)).toEqual([undefined, 'next', 'next'])
+    wrapper.unmount()
+  })
+
+  it('groups solved questions under Questions and preserves the board and sort when filtering', async () => {
+    setMockRoute({ path: '/community', query: { board: 'water', sort: 'hot', filter: 'solved' } })
+    stubFetch({ topics: async () => page([]) })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-filter-key="question"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-filter-key="solved"]').exists()).toBe(false)
+    await wrapper.get('[data-filter-key="featured"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith({ path: '/community', query: { board: 'water', sort: 'hot', filter: 'featured' } })
+    wrapper.unmount()
+  })
+
+  it('keeps notices in a closed disclosure and leaves board-scoped pins in the topic stream', async () => {
+    const pins = [1, 2, 3, 4].map(id => ({ ...topic(String(id), `公告${id}`), pinnedScope: 'GLOBAL' as const }))
+    stubFetch({ topics: async () => page([{ ...topic('5', '版内置顶'), pinnedScope: 'BOARD' }], pins) })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="forum-pinned"]').element.tagName).toBe('DETAILS')
+    expect(wrapper.get('[data-testid="forum-pinned"]').attributes('open')).toBeUndefined()
+    expect(wrapper.get('[data-testid="forum-topic-list"]').text()).toContain('版内置顶')
+    expect(wrapper.get('[data-testid="forum-pinned"]').findAll('[data-testid="forum-topic-item"]')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('renders backend summaries and omits repeated board labels in a board-specific feed', async () => {
+    setMockRoute({ path: '/community', query: { board: 'water' } })
+    stubFetch({ topics: async () => page([topic('1', '内容预览')]), boards: async () => [board('water', '聊天灌水')] })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="forum-topic-excerpt"]').text()).toBe('内容预览 的摘要')
+    expect(wrapper.get('[data-testid="forum-topic-list"]').find('[data-testid="forum-topic-board"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="forum-board-navigation"]').text()).toContain('版块简介')
     wrapper.unmount()
   })
 })

@@ -47,7 +47,7 @@ describe('theme settings', () => {
     expect(settings.home).toEqual({
       hero: { display: 'COMPACT', image: '/api/uploads/h.png', title: null, subtitle: null },
       feeds: { order: [], hidden: [], initial: 'latest' },
-      columns: 4
+      columns: 5
     })
   })
 

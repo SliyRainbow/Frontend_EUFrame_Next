@@ -1,194 +1,289 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
-import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import CarouselPagination from '../common/CarouselPagination.vue'
-import ActionLink from '../../ui/ActionLink.vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { safeImageUrl } from '../../../utils/safe-url'
+import { vImageFailure } from '../../../utils/image-failure'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
+import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
+import CarouselProgress from '../common/CarouselProgress.vue'
+import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
+import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
+import { useElementWidth } from '../../../composables/ui/useElementWidth'
+import { createTransitionInteraction } from '../../../utils/ui-motion'
 
 const props = withDefaults(defineProps<{ items: GameCardData[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
-const activeIndex = ref(0)
-const direction = ref(1)
+const featureId = useId()
 const reducedMotion = useReducedMotion()
+const hovered = ref(false)
+const focused = ref(false)
+const tagsOpen = ref(false)
+const choices = ref<HTMLElement | null>(null)
+const root = ref<HTMLElement | null>(null)
+const width = useElementWidth(root)
+const compact = computed(() => width.value > 0 && width.value < 640)
+const direction = ref<1 | -1>(1)
+const posterGeneration = ref(0)
+const posterInteraction = createTransitionInteraction()
+const pendingFocus = ref('')
+const activeIndex = ref(0)
 const failedCovers = ref(new Set<string>())
-
 const games = computed(() => props.items.slice(0, 6))
 const activeGame = computed(() => games.value[activeIndex.value] ?? null)
+const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && games.value.length > 1, onSwipe: move })
+const { interacting: tapping, handlers: tapHandlers } = useCarouselTap()
 const detailHref = computed(() => '/games/' + encodeURIComponent(activeGame.value?.id ?? ''))
-
-watch(() => games.value.map(item => item.id), (ids, previous) => {
-  const id = previous?.[activeIndex.value]
-  activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
+const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+  intervalMs: 8000,
+  enabled: () => !props.loading && games.value.length > 1 && !reducedMotion.value,
+  paused: () => interacting.value || tapping.value || hovered.value || focused.value || Boolean(pendingFocus.value) || tagsOpen.value,
+  onAdvance: () => move(1)
 })
+
+function onFocusOut(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+}
+
+function onFocusIn(event: FocusEvent) {
+  // 鼠标选择保留原生焦点，仅可见的键盘焦点暂停轮播。
+  focused.value = (event.target as HTMLElement).matches(':focus-visible')
+}
+
+function onControlEnter(event: PointerEvent) {
+  if (event.pointerType === 'mouse') hovered.value = true
+}
+
+function revealChoice(index: number) {
+  const element = choices.value
+  const button = element?.querySelectorAll<HTMLButtonElement>('[data-game-choice]')[index]
+  if (!element?.clientWidth || !button) return
+  const viewport = element.getBoundingClientRect()
+  const bounds = button.getBoundingClientRect()
+  if (bounds.left < viewport.left || bounds.right > viewport.right) {
+    element.scrollTo({ left: button.offsetLeft, behavior: 'instant' })
+  }
+}
+
+function selectGame(index: number, travel?: -1 | 1) {
+  if (!Number.isInteger(index) || index < 0 || index >= games.value.length || props.loading) return
+  const distance = (index - activeIndex.value + games.value.length) % games.value.length
+  if (distance) direction.value = travel ?? (distance <= games.value.length / 2 ? 1 : -1)
+  if (distance && compact.value && !reducedMotion.value) posterGeneration.value++
+  activeIndex.value = index
+  void nextTick(() => revealChoice(index))
+  resetAutoplay()
+}
+
+const mobilePreviews = computed(() => games.value.length > 1 ? [
+  { side: 'previous', index: (activeIndex.value + games.value.length - 1) % games.value.length },
+  { side: 'next', index: (activeIndex.value + 1) % games.value.length }
+].map(item => ({ ...item, game: games.value[item.index]! })) : [])
+
+function move(travel: -1 | 1) {
+  if (games.value.length > 1) selectGame((activeIndex.value + travel + games.value.length) % games.value.length, travel)
+}
+
+function beforePosterLeave(element: Element) {
+  const focusedElement = document.activeElement
+  if (focusedElement instanceof HTMLElement && element.contains(focusedElement) && focusedElement.matches(':focus-visible')) {
+    pendingFocus.value = focusedElement.dataset.testid || 'game-showcase-cover-link'
+  }
+  posterInteraction.suspend(element)
+}
+
+function afterPosterEnter(element: Element) {
+  if (pendingFocus.value && document.activeElement === document.body) {
+    const control = element.querySelector<HTMLElement>(`[data-testid="${pendingFocus.value}"]`)
+    const target = control?.getClientRects().length ? control : element.querySelector<HTMLElement>('[data-testid="game-showcase-cover-link"]')
+    target?.focus({ preventScroll: true })
+  }
+  pendingFocus.value = ''
+}
 
 function hasCover(game: GameCardData): boolean {
   const url = safeImageUrl(game.coverUrl)
   return Boolean(url && !failedCovers.value.has(url))
 }
 
-function markCoverFailed(event: Event) {
-  failedCovers.value.add((event.target as HTMLImageElement).getAttribute('src') ?? '')
+function markCoverFailed(source: string) {
+  failedCovers.value.add(source)
 }
 
-function selectGame(index: number, travel?: -1 | 1) {
-  if (index < 0 || index >= games.value.length) return
-  const distance = (index - activeIndex.value + games.value.length) % games.value.length
-  if (distance) direction.value = travel ?? (distance <= games.value.length / 2 ? 1 : -1)
-  activeIndex.value = index
+async function onKeyDown(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || props.loading || !games.value.length) return
+  const fromChoice = (event.target as Element).closest('[data-game-choice]')
+  const keys = fromChoice ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'] : ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+  if (!keys.includes(event.key)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.key === 'Home') selectGame(0)
+  else if (event.key === 'End') selectGame(games.value.length - 1)
+  else move(event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1)
+  if (fromChoice) {
+    await nextTick()
+    choices.value?.querySelectorAll<HTMLButtonElement>('[data-game-choice]')[activeIndex.value]?.focus({ preventScroll: true })
+  }
 }
 
-function move(travel: -1 | 1) {
-  if (games.value.length > 1) selectGame((activeIndex.value + travel + games.value.length) % games.value.length, travel)
-}
-
+watch(() => activeGame.value?.id, () => { tagsOpen.value = false })
+watch(() => games.value.map(item => item.id), (ids, previous) => {
+  const id = previous?.[activeIndex.value]
+  activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
+  void nextTick(() => revealChoice(activeIndex.value))
+  resetAutoplay()
+})
 </script>
 
 <template>
   <section
-    v-if="loading || activeGame"
-    :data-testid="loading ? 'games-popular-skeleton' : 'game-feature-showcase'"
-    class="game-showcase overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)]"
-    :style="{ '--game-showcase-direction': direction }"
-    :aria-label="t('pages.games.shelves.popular.title')"
-    :aria-roledescription="t('pages.games.shelves.popular.carousel')"
-    :aria-busy="loading"
-    @keydown.left.prevent="move(-1)"
-    @keydown.right.prevent="move(1)"
-  >
-    <div class="game-showcase__layout">
-      <div data-testid="game-showcase-media" class="game-showcase__media group relative overflow-hidden">
-        <div v-if="loading" class="game-showcase__visual ef-shimmer" aria-hidden="true" />
-        <template v-else-if="activeGame">
-          <!-- 保留六张封面以提前加载，进入与离开同时进行，链接保持稳定。 -->
-          <Transition v-for="(game, index) in games" :key="game.id" name="game-cover" :css="!reducedMotion">
-            <div v-show="index === activeIndex" data-testid="game-showcase-visual" :data-active="index === activeIndex" class="game-showcase__visual" aria-hidden="true">
-              <img v-if="hasCover(game)" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined" class="game-showcase__image absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" decoding="async" @error="markCoverFailed">
-              <ContentCoverPlaceholder v-else kind="game" :title="game.title" />
+    v-if="loading || activeGame" ref="root"
+    :data-testid="loading ? 'games-popular-skeleton' : 'game-feature-showcase'" class="game-showcase" :style="{ '--game-showcase-count': loading ? 6 : games.length, '--game-poster-direction': direction }"
+    :aria-label="t('pages.games.shelves.popular.title')" :aria-roledescription="t('pages.games.shelves.popular.carousel')"
+    :aria-busy="loading" @keydown="onKeyDown"
+    @mouseleave="hovered = false" @pointerdown="focused = false; pendingFocus = ''"
+    @focusin="onFocusIn" @focusout="onFocusOut" @keydown.capture="focused = true">
+    <div v-bind="{ ...swipeHandlers, ...tapHandlers }" class="game-showcase__layout ui-carousel-swipe" :class="{ 'is-single': !loading && games.length === 1 }">
+      <Transition name="game-poster" mode="out-in" :css="compact && !loading && !reducedMotion" @before-leave="beforePosterLeave" @after-leave="posterInteraction.restore" @after-enter="afterPosterEnter">
+        <div :key="posterGeneration" class="game-showcase__presentation">
+      <article :id="featureId" data-testid="game-showcase-feature" class="game-showcase__feature" :data-active-id="activeGame?.id" :aria-labelledby="loading ? undefined : featureId + '-title'">
+        <template v-if="loading">
+          <div data-testid="game-showcase-media" class="game-showcase__media" aria-hidden="true"><div class="game-showcase__artwork ef-shimmer" /></div>
+          <div class="game-showcase__overlay" aria-hidden="true">
+            <div class="game-showcase__story">
+              <div class="game-showcase__title ef-shimmer w-64 rounded" />
+              <div class="game-showcase__identity ef-shimmer h-6 w-20 rounded-full" />
+              <div class="game-showcase__tags">
+                <div class="flex gap-1.5"><div v-for="index in 3" :key="index" class="ef-shimmer h-6 w-16 shrink-0 rounded-full" /></div>
+              </div>
+              <div class="game-showcase__summary ef-shimmer w-full rounded" />
+              <div class="game-showcase__footer ui-carousel-action">
+                <div class="game-showcase__action ef-shimmer h-10 w-32" />
+                <div class="game-showcase__details">
+                  <div class="ef-shimmer h-6 w-24 rounded" />
+                  <div class="ef-shimmer h-4 w-32 rounded" />
+                </div>
+              </div>
             </div>
-          </Transition>
-          <NuxtLink :to="detailHref" :aria-label="activeGame.title" data-testid="game-showcase-cover-link" class="game-showcase__cover-link">
-            <span v-if="games.length > 1" class="game-showcase__play text-sm font-medium" aria-hidden="true"><UIcon name="i-lucide-gamepad-2" class="size-4" />{{ t('pages.games.shelves.popular.viewGame') }}</span>
-            <md-ripple />
-          </NuxtLink>
+          </div>
+        </template>
+        <template v-else-if="activeGame">
+          <div data-testid="game-showcase-media" class="game-showcase__media">
+            <Transition v-for="(game, index) in games" :key="game.id" name="game-cover" :css="!reducedMotion">
+              <div v-show="index === activeIndex" class="game-showcase__artwork" aria-hidden="true">
+                <img
+                  v-if="hasCover(game)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined"
+                  class="game-showcase__image" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false"
+                  :loading="index === activeIndex || index === (activeIndex + 1) % games.length ? 'eager' : 'lazy'" decoding="async">
+                <div v-else :data-testid="index === activeIndex ? 'game-showcase-empty-cover' : undefined" class="game-showcase__empty-cover">
+                  <ContentCoverPlaceholder kind="game" :title="game.title" />
+                </div>
+              </div>
+            </Transition>
+            <div data-testid="game-showcase-scrim" class="game-showcase__scrim" aria-hidden="true" />
+            <NuxtLink :to="detailHref" :aria-label="activeGame.title" data-testid="game-showcase-cover-link" class="game-showcase__cover-link" />
+          </div>
+          <div class="game-showcase__overlay">
+            <div class="game-showcase__story" :aria-live="hovered || focused || reducedMotion ? 'polite' : 'off'" aria-atomic="true">
+              <h2 :id="featureId + '-title'" data-testid="game-showcase-title" class="game-showcase__title line-clamp-2 text-lg font-semibold leading-6"><NuxtLink :to="detailHref" data-testid="game-showcase-title-link">{{ activeGame.title }}</NuxtLink></h2>
+              <div v-if="activeGame.engine?.trim()" data-testid="game-showcase-identity" class="game-showcase__identity text-xs">
+                <span data-testid="game-showcase-engine" class="inline-flex min-w-0 max-w-full items-center gap-1" :title="`${t('game.detail.engine')}：${activeGame.engine?.trim()}`">
+                  <UIcon name="i-lucide-cog" class="size-4 shrink-0" aria-hidden="true" />
+                  <span class="sr-only">{{ t('game.detail.engine') }}</span>
+                  <span class="min-w-0 max-w-64 truncate">{{ activeGame.engine?.trim() }}</span>
+                </span>
+              </div>
+              <div v-if="activeGame.tags.length" data-carousel-swipe-ignore class="game-showcase__tags" @keydown.stop @pointerenter="onControlEnter" @pointerleave="hovered = false">
+                <ContentCardTags :key="activeGame.id" :tags="activeGame.tags" @open-change="tagsOpen = $event" />
+              </div>
+              <p v-if="activeGame.editorRecommendation?.trim()" data-testid="game-showcase-summary" class="game-showcase__summary text-xs leading-5">{{ activeGame.editorRecommendation.trim() }}</p>
+              <div class="game-showcase__footer ui-carousel-action">
+                <NuxtLink :to="detailHref" data-testid="game-showcase-link" data-carousel-swipe-ignore class="game-showcase__action text-sm font-semibold" @pointerenter="onControlEnter" @pointerleave="hovered = false">
+                  {{ t('pages.games.shelves.popular.viewGame') }}<UIcon name="i-lucide-arrow-right" class="size-4" /><md-ripple />
+                </NuxtLink>
+                <div class="game-showcase__details">
+                  <div data-testid="game-showcase-meta" class="game-showcase__meta text-xs">
+                    <span class="game-showcase__publisher" :title="t('pages.games.shelves.popular.publisherLabel') + ' · ' + activeGame.author">
+                      <ContentPublisherAvatar :src="activeGame.avatarUrl" loading="eager" />
+                      <span class="truncate">{{ activeGame.author }}</span>
+                    </span>
+                  </div>
+                  <div data-testid="game-showcase-stats" class="game-showcase__stats text-xs">
+                    <span><UIcon name="i-lucide-eye" class="size-3.5" /><strong class="tabular-nums">{{ activeGame.views }}</strong>{{ t('pages.games.shelves.popular.viewsLabel') }}</span>
+                    <span><UIcon name="i-lucide-heart" class="size-3.5" /><span class="tabular-nums">{{ activeGame.likes }}</span>{{ t('pages.games.shelves.popular.likesLabel') }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <div v-if="loading || games.length > 1" class="game-showcase__controls ui-carousel-controls" @pointerenter="onControlEnter" @pointerleave="hovered = false">
+          <div v-if="loading" class="ef-shimmer h-10 w-20 rounded-full" aria-hidden="true" />
+          <CarouselPagination v-else :show-indicators="false" :label="t('pages.games.shelves.popular.otherSelections')">
+            <template #previous>
+              <IconButton data-testid="game-showcase-previous" :label="t('pages.games.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
+            </template>
+            <template #next>
+              <IconButton data-testid="game-showcase-next" :label="t('pages.games.shelves.popular.next')" icon="i-lucide-chevron-right" @click="move(1)" />
+            </template>
+          </CarouselPagination>
+        </div>
+      </article>
+
+      <div data-testid="game-mobile-meta" class="game-showcase__mobile-meta text-xs">
+        <template v-if="loading"><span class="ef-shimmer size-6 shrink-0 rounded-full" /><span class="ef-shimmer h-3 w-20 rounded" /><span class="ef-shimmer ml-auto h-3 w-24 rounded" /></template>
+        <template v-else-if="activeGame">
+          <ContentPublisherAvatar :src="activeGame.avatarUrl" loading="eager" />
+          <span class="min-w-0 truncate">{{ activeGame.author }}</span>
+          <span class="ml-auto inline-flex shrink-0 items-center gap-3 tabular-nums"><span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-3.5" />{{ activeGame.views }}</span><span class="inline-flex items-center gap-1"><UIcon name="i-lucide-heart" class="size-3.5" />{{ activeGame.likes }}</span></span>
         </template>
       </div>
+        </div>
+      </Transition>
+      <template v-if="loading"><div v-for="side in ['previous', 'next']" :key="side" class="game-showcase__mobile-preview ef-shimmer" :class="`is-${side}`" aria-hidden="true" /></template>
+      <template v-else>
+        <button v-for="item in mobilePreviews" :key="item.side" type="button" data-testid="game-mobile-preview" class="game-showcase__mobile-preview" :class="`is-${item.side}`" :aria-label="t('pages.games.shelves.popular.selectGame', { title: item.game.title })" @click="selectGame(item.index)">
+          <Transition name="game-preview-cover" :css="!reducedMotion">
+            <div :key="item.game.id" class="game-showcase__preview-artwork">
+              <img v-if="hasCover(item.game)" v-image-failure="markCoverFailed" :src="safeImageUrl(item.game.coverUrl)" alt="" class="h-full w-full object-cover" loading="lazy">
+              <ContentCoverPlaceholder v-else kind="game" :title="item.game.title" />
+            </div>
+          </Transition>
+          <span class="game-showcase__preview-title line-clamp-2 text-sm font-semibold">{{ item.game.title }}</span>
+        </button>
+      </template>
 
-      <div data-testid="game-showcase-details" class="game-showcase__details">
-        <template v-if="loading">
-          <div class="game-showcase__desktop ef-shimmer h-4 w-1/3 rounded-full" aria-hidden="true" />
-          <div class="game-showcase__story" aria-hidden="true">
-            <div class="ef-shimmer h-14 rounded-[var(--md-sys-shape-large)]" />
-            <div class="game-showcase__desktop ef-shimmer h-12 rounded-[var(--md-sys-shape-large)]" />
-            <div class="ef-shimmer h-6 w-3/4 rounded-full" />
-            <div class="game-showcase__desktop ef-shimmer h-4 w-2/3 rounded-full" />
-          </div>
-          <div class="game-showcase__desktop game-showcase__selections" aria-hidden="true">
-            <div class="ef-shimmer mb-2 h-4 w-24 rounded-full" />
-            <div class="game-showcase__thumbnails"><div v-for="index in 6" :key="index" class="game-showcase__thumbnail ef-shimmer" /></div>
-          </div>
-          <div class="game-showcase__footer" aria-hidden="true"><div class="ef-shimmer h-10 w-28 rounded-full" /><div class="ef-shimmer h-10 w-20 rounded-full" /></div>
-        </template>
-        <template v-else-if="activeGame">
-          <div class="game-showcase__desktop">
-            <div class="flex items-center justify-between gap-3 text-xs">
-              <p class="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--md-sys-color-primary)]"><UIcon name="i-lucide-gamepad-2" class="size-4 shrink-0" /><span class="truncate">{{ t('pages.games.shelves.popular.featuredLabel') }}</span></p>
-              <span data-testid="game-showcase-position" class="shrink-0 tabular-nums text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true">{{ String(activeIndex + 1).padStart(2, '0') }} / {{ String(games.length).padStart(2, '0') }}</span>
+      <div v-if="loading || games.length > 1" class="game-showcase__sidebar" @pointerenter="onControlEnter" @pointerleave="hovered = false">
+        <div ref="choices" data-testid="game-showcase-choices" class="game-showcase__choices" role="group" :aria-label="t('pages.games.shelves.popular.otherSelections')">
+          <template v-if="loading">
+            <div v-for="index in 6" :key="index" data-testid="game-showcase-choice-skeleton" class="game-showcase__choice" aria-hidden="true">
+              <div class="game-showcase__choice-media ef-shimmer" /><div class="ef-shimmer h-8 w-2/3 rounded" />
             </div>
-          </div>
-          <div class="game-showcase__story">
-            <div aria-live="polite" aria-atomic="true">
-              <NuxtLink :to="detailHref" data-testid="game-showcase-title-link" class="game-showcase__title-link">
-                <h3 data-testid="game-showcase-title" class="line-clamp-2 break-words text-lg font-bold leading-snug sm:text-xl"><span :key="activeGame.id" class="game-showcase__text">{{ activeGame.title }}</span></h3>
-              </NuxtLink>
-            </div>
-            <p v-if="activeGame.summary" :key="`summary-${activeGame.id}`" class="game-showcase__desktop game-showcase__text text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"><span class="line-clamp-3 break-words">{{ activeGame.summary }}</span></p>
-            <ContentCardTags v-if="activeGame.tags.length" :key="activeGame.id" :tags="activeGame.tags" />
-            <div :key="`meta-${activeGame.id}`" data-testid="game-showcase-meta" class="game-showcase__meta game-showcase__text flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              <span class="min-w-0 max-w-full truncate font-semibold">{{ activeGame.author }}</span>
-              <span aria-hidden="true">·</span>
-              <span class="truncate">{{ activeGame.engine || activeGame.ago }}</span>
-              <span class="ml-auto inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-3" />{{ activeGame.views }}</span>
-              <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-heart" class="size-3" />{{ activeGame.likes }}</span>
-            </div>
-          </div>
-          <div v-if="games.length > 1" data-testid="game-showcase-selections" class="game-showcase__desktop game-showcase__selections">
-            <p class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.games.shelves.popular.otherSelections') }}</p>
-            <div class="game-showcase__thumbnails">
-              <button v-for="(game, index) in games" :key="game.id" type="button" data-testid="game-showcase-thumbnail" class="game-showcase__thumbnail" :aria-label="t('pages.games.shelves.popular.selectGame', { title: game.title })" :aria-pressed="index === activeIndex" @click="selectGame(index)">
-                <span class="absolute inset-0" aria-hidden="true"><img v-if="hasCover(game)" class="absolute inset-0 h-full w-full object-cover" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" loading="lazy" @error="markCoverFailed"><ContentCoverPlaceholder v-else kind="game" :title="game.title" /></span>
-                <md-ripple />
-              </button>
-            </div>
-          </div>
-          <div class="game-showcase__footer" :class="{ 'has-navigation': games.length > 1 }">
-            <ActionLink :to="detailHref" data-testid="game-showcase-read" class="game-showcase__read" icon="i-lucide-arrow-right">{{ t('pages.games.shelves.popular.viewGame') }}</ActionLink>
-            <CarouselPagination v-if="games.length > 1" data-testid="game-showcase-pagination" class="game-showcase__pagination" :items="games.map(game => ({ id: game.id, label: t('pages.games.shelves.popular.selectGame', { title: game.title }) }))" :active-index="activeIndex" :label="t('pages.games.shelves.popular.otherSelections')" item-test-id="game-showcase-pagination-dot" @select="selectGame" />
-            <div v-if="games.length > 1" class="game-showcase__navigation">
-              <IconButton data-testid="game-showcase-previous" :label="t('pages.games.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
-              <IconButton data-testid="game-showcase-next" :label="t('pages.games.shelves.popular.next')" icon="i-lucide-chevron-right" @click="move(1)" />
-            </div>
-          </div>
-        </template>
+          </template>
+          <button
+            v-for="(game, index) in loading ? [] : games" :key="game.id" type="button" data-testid="game-showcase-choice" data-game-choice
+            class="game-showcase__choice" :class="{ 'is-active': index === activeIndex }" :title="game.title"
+            :aria-label="t('pages.games.shelves.popular.selectGame', { title: game.title })" :aria-pressed="index === activeIndex"
+            :aria-controls="featureId" :tabindex="index === activeIndex ? 0 : -1"
+            @click="selectGame(index)" @focus="selectGame(index)">
+            <CarouselProgress v-if="index === activeIndex" :progress="autoplayProgress" class="game-showcase__choice-progress" />
+            <span class="game-showcase__choice-media">
+              <img v-if="hasCover(game)" v-image-failure="markCoverFailed" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" loading="lazy">
+              <ContentCoverPlaceholder v-else kind="game" :title="game.title" />
+            </span>
+            <span class="game-showcase__choice-title text-xs font-medium">{{ game.title }}</span>
+            <md-ripple />
+          </button>
+        </div>
+
       </div>
     </div>
   </section>
 </template>
 
 <style src="../../../assets/css/game-feature-showcase.css" />
-
-<style scoped>
-.game-showcase__visual,
-.game-showcase__cover-link { position: absolute; inset: 0; border-radius: inherit; }
-.game-showcase__visual { pointer-events: none; }
-.game-showcase__cover-link { z-index: 2; }
-.game-showcase__image { transition: transform 450ms var(--md-motion-emphasized); }
-.game-showcase__title-link { display: block; transition: color 200ms ease; }
-.game-showcase__title-link:hover { color: var(--md-sys-color-primary); }
-.game-showcase__text { animation: game-text-enter 350ms var(--md-motion-emphasized-decelerate); }
-h3 > .game-showcase__text { display: block; }
-.game-showcase__thumbnail { position: relative; overflow: hidden; background: var(--md-sys-color-surface-container-high); cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; transition: outline-color 200ms ease, opacity 200ms ease; }
-.game-showcase__thumbnail[aria-pressed="true"] { outline-color: var(--md-sys-color-primary); }
-.game-showcase__thumbnail[aria-pressed="false"] { opacity: 0.7; }
-.game-showcase__thumbnail:hover { opacity: 1; }
-.game-showcase__play { min-height: 2.5rem; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.game-showcase__play { position: absolute; left: 0.75rem; bottom: 0.75rem; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); transition: background-color 200ms ease, color 200ms ease; }
-.game-showcase__thumbnail:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.game-showcase__cover-link:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: -3px; }
-
-@media (hover: hover) and (pointer: fine) {
-  .game-showcase__media:hover .game-showcase__image,
-  .game-showcase__media:focus-within .game-showcase__image { transform: scale(1.02); }
-  .game-showcase__cover-link:hover .game-showcase__play { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-}
-
-.game-cover-enter-active,
-.game-cover-leave-active { transition: opacity 450ms var(--md-motion-emphasized-decelerate), transform 600ms var(--md-motion-emphasized); }
-.game-cover-enter-active { z-index: 1; }
-.game-cover-enter-from { opacity: 0; transform: translateX(calc(var(--game-showcase-direction) * 1.5rem)) scale(1.025); }
-.game-cover-leave-to { opacity: 0; transform: translateX(calc(var(--game-showcase-direction) * -1rem)) scale(1.01); }
-
-@keyframes game-text-enter {
-  from { opacity: 0.35; transform: translateX(calc(var(--game-showcase-direction, 1) * 0.5rem)); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .game-showcase__image,
-  .game-showcase__title-link,
-  .game-showcase__thumbnail,
-  .game-showcase__play,
-  .game-cover-enter-active,
-  .game-cover-leave-active { transition: none; }
-  .game-showcase__text { animation: none; }
-  .game-showcase__media:hover .game-showcase__image,
-  .game-showcase__media:focus-within .game-showcase__image,
-  .game-cover-enter-from,
-  .game-cover-leave-to { transform: none; }
-}
-
-</style>

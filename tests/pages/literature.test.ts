@@ -85,7 +85,7 @@ describe('LiteraturePage', () => {
     expect(wrapper.find('[data-testid="page-header-title"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="channel-tabs"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="literature-feature-carousel"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="literature-carousel-rank"]')).toHaveLength(6)
+    expect(wrapper.findAll('[data-testid="literature-carousel-choice"]')).toHaveLength(6)
     expect(wrapper.find('[data-testid="literature-reading-track"]').exists()).toBe(false)
     // 非分类态不出现分类专属模块，分类热门数据槽不补拉
     expect(wrapper.find('[data-testid="literature-category-popular-shelf"]').exists()).toBe(false)
@@ -96,7 +96,7 @@ describe('LiteraturePage', () => {
   it('renders the latest feed in the responsive literature grid', () => {
     const wrapper = mount(LiteraturePage, { global })
     expect(wrapper.get('[data-testid="content-discovery-grid"]').classes()).toEqual(
-      expect.arrayContaining(['grid', 'grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3'])
+      expect.arrayContaining(['content-card-grid'])
     )
     expect(wrapper.findAll('[data-testid="content-discovery-grid"] [data-testid="literature-book-card-title"]')).toHaveLength(8)
     wrapper.unmount()
@@ -174,7 +174,7 @@ describe('LiteraturePage', () => {
 
     expect(wrapper.find('[data-testid="literature-editorial"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('该分类下暂无内容')
+    expect(wrapper.text()).toContain('暂时没有匹配的推荐')
     wrapper.unmount()
   })
 })

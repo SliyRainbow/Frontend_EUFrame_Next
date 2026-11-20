@@ -1,5 +1,7 @@
 import { applyPendingLayoutScroll, findPendingLayoutScrollContainer } from '../../app/utils/layout-scroll'
 import { peekPendingScroll, setPendingScroll, takePendingScroll } from '../../app/utils/page-scroll-buffer'
+import routerOptions from '../../app/router.options'
+import type { RouteLocationNormalized } from 'vue-router'
 
 function shell(layout: string, scrollTop = 0) {
   const root = document.createElement('div')
@@ -62,8 +64,39 @@ describe('layout-scoped scroll restoration', () => {
     setPendingScroll({ top: null, calibrate: false, layout: 'admin' })
 
     expect(applyPendingLayoutScroll(document, '#section')).toBe(true)
-    expect(scrollTo).toHaveBeenCalledWith({ top: 160 })
+    expect(scrollTo).toHaveBeenCalledWith({ top: 160, behavior: 'auto' })
     expect(peekPendingScroll()).toBeNull()
+  })
+
+  it('starts a smooth same-page anchor scroll without waiting for a page transition', () => {
+    const mounted = shell('default', 40)
+    const target = document.createElement('section')
+    target.id = 'literature-toc'
+    Object.defineProperty(target, 'offsetTop', { value: 600 })
+    Object.defineProperty(mounted.main, 'offsetTop', { value: 20 })
+    mounted.main.append(target)
+    document.body.append(mounted.root)
+    const scrollTo = vi.fn()
+    mounted.main.scrollTo = scrollTo
+    const from = { path: '/literature/9', hash: '', meta: {} } as RouteLocationNormalized
+    const to = { ...from, hash: '#literature-toc' }
+
+    routerOptions.scrollBehavior!(to, from, null)
+    expect(scrollTo).toHaveBeenCalledWith({ top: 580, behavior: 'smooth' })
+    expect(peekPendingScroll()).toBeNull()
+  })
+
+  it('leaves a cross-page anchor pending until the new page mounts', () => {
+    const mounted = shell('default', 40)
+    document.body.append(mounted.root)
+    const scrollTo = vi.fn()
+    mounted.main.scrollTo = scrollTo
+    const from = { path: '/literature/8', hash: '', meta: {} } as RouteLocationNormalized
+    const to = { ...from, path: '/literature/9', hash: '#literature-toc' }
+
+    routerOptions.scrollBehavior!(to, from, null)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(peekPendingScroll()).toEqual({ top: null, calibrate: false, layout: 'default' })
   })
 })
 

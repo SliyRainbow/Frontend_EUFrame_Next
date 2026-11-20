@@ -11,7 +11,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import {
   PRODUCT_ATTRIBUTE_NAME_MAX_LENGTH,
   PRODUCT_ATTRIBUTE_VALUE_MAX_LENGTH,

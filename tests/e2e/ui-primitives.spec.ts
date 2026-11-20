@@ -67,6 +67,8 @@ test('shared confirmation keeps its theme, focus and pending action at all viewp
         const style = getComputedStyle(element)
         return style.getPropertyValue('--md-filled-button-container-color').trim() === style.getPropertyValue('--md-sys-color-error').trim()
       })).toBe(true)
+      await expect(dialog).toHaveCSS('opacity', '1')
+      await expect(dialog.locator('..')).toHaveCSS('opacity', '1')
       await dialog.screenshot({ path: info.outputPath(`confirm-${width}-${theme}.png`), scale: 'css' })
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)

@@ -13,6 +13,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
 import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
+import ForumSubjectPicker from './ForumSubjectPicker.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -32,10 +33,12 @@ import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/error-message'
+import { forumTitleError, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/forum-topic-writing'
 
 const props = defineProps<{
   /** 编辑既有帖子；缺省为新建。 */
   topicId?: string
+  initialBoard?: string
 }>()
 
 const { t } = useI18n()
@@ -157,7 +160,7 @@ async function loadTopic() {
         pollOptions.value = detail.poll.options.map(option => option.label)
       }
     }
-    if (!board.value) board.value = boards.value[0]?.slug ?? ''
+    if (!board.value) board.value = boards.value.find(item => item.slug === props.initialBoard)?.slug ?? boards.value[0]?.slug ?? ''
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
     if (request.current()) {
@@ -206,8 +209,9 @@ async function onCoverPicked(event: Event) {
 }
 
 function validateForm(): boolean {
-  if (title.value.trim().length < 2) {
-    formError.value = t('forum.editor.titleTooShort')
+  const invalidTitle = forumTitleError(title.value)
+  if (invalidTitle) {
+    formError.value = t(invalidTitle)
     return false
   }
   if (!hasContent.value) {
@@ -373,7 +377,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
                 v-model="title"
                 data-testid="editor-title"
                 type="text"
-                maxlength="120"
+                :maxlength="FORUM_TITLE_MAX_LENGTH"
                 :placeholder="t('forum.editor.titlePlaceholder')"
                 class="h-12 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-4 text-base font-medium outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
               >
@@ -477,17 +481,10 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
               </div>
             </div>
 
-            <label class="forum-field-topic block space-y-1.5">
+            <div class="forum-field-topic block space-y-1.5">
               <span class="text-sm font-medium">{{ t('forum.editor.topicLabel') }}</span>
-              <input
-                v-model="topicName"
-                data-testid="editor-topic"
-                type="text"
-                maxlength="24"
-                :placeholder="t('forum.editor.topicPlaceholder')"
-                :class="inputClass"
-              >
-            </label>
+              <div><ForumSubjectPicker v-model="topicName" :disabled="!canWrite" /></div>
+            </div>
 
             <div class="forum-field-tags space-y-2">
               <label for="forum-editor-tag-input" class="text-sm font-medium">{{ t('forum.editor.tagsLabel') }}</label>

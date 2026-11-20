@@ -7,7 +7,7 @@ import {
 } from '../composables/content/useAudioPlayer'
 import type { MusicDetailDTO, MusicPlayableItem } from '../features/content/model/music-detail'
 import type { MusicLyricsSource } from '../types/music'
-import { safeImageUrl } from '../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../utils/safe-url'
 
 /**
  * 全局音乐播放器运行时（严格客户端单例，参照 message-center.client.ts 的分层）。

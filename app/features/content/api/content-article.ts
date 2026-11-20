@@ -1,6 +1,6 @@
 import type { DownloadPolicy, ContentDownloadsView } from '../model/content-download-settings'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safe-url'
-import { unwrap, type ApiResult } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import type { ArticleTypedContent, ContentArticleDetail, ContentArticleType, GamePackage, MediaSource } from '../model/content-article'
 import { isGameArchitecture, isGamePlatform, type GameArchitecture, type GamePlatform } from '../model/game'
 
@@ -57,6 +57,7 @@ interface ApiGameContent {
   developer: string | null
   engine: string | null
   releaseDate: string | null
+  media?: Array<{ position: number; label: string | null; source: ApiMediaSource }>
   releases: Array<{
     id: ApiId
     versionName: string | null
@@ -102,7 +103,7 @@ export interface ApiContentArticleDetail {
 export interface ContentArticleFetchOptions {
   baseURL?: string
   signal?: AbortSignal
-  fetcher?: <T>(url: string, options?: { baseURL?: string; signal?: AbortSignal; credentials?: 'include' }) => Promise<ApiResult<T>>
+  fetcher?: Fetcher
 }
 
 /**
@@ -239,6 +240,12 @@ function mapGameContent(
 ): Extract<ArticleTypedContent, { kind: 'GAME' }> {
   return {
     kind: 'GAME', developer: content.developer ?? '', engine: content.engine ?? '', releaseDate: content.releaseDate,
+    media: byPosition(content.media ?? []).flatMap(item => {
+      const source = media(item.source)
+      return source && (source.url || complete) && /^(image|video)\//.test(source.mimeType)
+        ? [{ position: item.position, label: item.label ?? '', source }]
+        : []
+    }),
     releases: byPosition(content.releases).map(release => ({
       id: childId(release.id), versionName: release.versionName ?? '', releaseDate: release.releaseDate,
       notes: release.notes ?? '', position: release.position,
@@ -273,12 +280,10 @@ export function mapApiContentArticle(
 }
 
 export async function fetchContentArticle(articleId: string, options: ContentArticleFetchOptions = {}): Promise<ContentArticleDetail> {
-  const fetcher = options.fetcher ?? (globalThis as { $fetch?: ContentArticleFetchOptions['fetcher'] }).$fetch
-  if (!fetcher) throw new Error('Nuxt $fetch is not available')
-  const payload = await unwrap(() => fetcher<ApiContentArticleDetail>(`/api/content/articles/${encodeURIComponent(articleId)}`, {
-    ...(options.baseURL ? { baseURL: options.baseURL } : {}),
-    ...(options.signal ? { signal: options.signal } : {}),
-    credentials: 'include'
-  }), 'api.content.fetchContentArticle')
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const payload = await unwrap(() => fetcher<ApiContentArticleDetail>(
+    `/api/content/articles/${encodeURIComponent(articleId)}`,
+    buildOptions({ apiBase: options.baseURL, signal: options.signal })
+  ), 'api.content.fetchContentArticle', { silent: true })
   return mapApiContentArticle(payload)
 }

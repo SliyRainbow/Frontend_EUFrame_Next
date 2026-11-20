@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
@@ -25,7 +26,7 @@ import {
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
-const { t, locale } = useI18n()
+const { t, locale, n } = useI18n()
 const router = useRouter()
 const config = useRuntimeConfig()
 const feedback = useFeedback()
@@ -52,9 +53,7 @@ const sortOptions = computed(() => [
 const activeType = computed(() => works.type.value ?? '')
 const activeStatus = computed(() => works.status.value ?? '')
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat(locale.value).format(value)
-}
+
 
 function formatDate(value: string): string {
   const parsed = Date.parse(value)
@@ -187,8 +186,8 @@ onMounted(() => { void reload() })
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">{{ formatDate(item.updatedAt) }}</p>
         <div class="flex gap-5 text-xs text-slate-500 dark:text-slate-400 md:contents">
-          <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.views') }} </span>{{ formatNumber(item.views) }}</p>
-          <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.likes') }} </span>{{ formatNumber(item.likes) }}</p>
+          <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.views') }} </span>{{ n(item.views) }}</p>
+          <p class="tabular-nums md:text-right"><span class="md:hidden">{{ t('creator.metrics.likes') }} </span>{{ n(item.likes) }}</p>
         </div>
         <div class="flex items-center gap-1 md:justify-end">
           <button type="button" :data-testid="`creator-work-edit-${item.id}`" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" @click="editWork(item)">
@@ -204,11 +203,7 @@ onMounted(() => { void reload() })
       </article>
     </section>
 
-    <section v-else-if="works.page.value" data-testid="creator-works-empty" class="flex min-h-44 flex-col items-center justify-center gap-2 rounded-md border border-slate-200 bg-white p-5 text-center dark:border-slate-800 dark:bg-slate-900">
-      <UIcon name="i-lucide-files" class="size-6 text-slate-400" />
-      <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ t('creator.works.emptyTitle') }}</h2>
-      <p class="text-xs text-slate-500">{{ t('creator.works.emptyDescription') }}</p>
-    </section>
+    <EmptyState v-else-if="works.page.value" data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
 
     <PaginationBar :current="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="works.pending.value" @change="goToPage" />
 

@@ -558,6 +558,6 @@ describe('MediaAssetPreview', () => {
     expect(wrapper.find('.aspect-video').exists()).toBe(false)
     expect(wrapper.find('[data-icon="i-lucide-file-archive"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Game-Win64.zip')
-    expect(wrapper.text()).toContain('压缩包 · 3 MB')
+    expect(wrapper.text()).toContain('压缩包 · 3.00 MB')
   })
 })

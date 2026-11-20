@@ -7,7 +7,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../../composables/music/useMusicPlayer'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import MusicCoverArt from './MusicCoverArt.vue'
 import MusicLyricsPanel from './MusicLyricsPanel.vue'
 import MusicPlayerControls from './MusicPlayerControls.vue'

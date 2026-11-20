@@ -162,7 +162,7 @@ describe('ContentFeedbackCard', () => {
     await wrapper.get('[data-testid="card-link"]').trigger('auxclick', { button: 1 })
     await wrapper.get('[data-testid="card-link"]').trigger('auxclick', { button: 2 })
     expect(feedback.recordOpen).toHaveBeenCalledTimes(2)
-    expect(feedback.recordOpen).toHaveBeenCalledWith('42', reason)
+    expect(feedback.recordOpen).toHaveBeenCalledWith('42', reason, undefined)
   })
 
   it('holds the menu while a request for this card is on its way', () => {

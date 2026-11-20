@@ -1,7 +1,7 @@
 /**
- * 店铺的运费设置与满减、商品的限时折扣：店主侧表单的校验，以及买家侧展示要用的状态判定。
+ * 店铺的运费设置与满减、商品的商品折扣：店主侧表单的校验，以及买家侧展示要用的状态判定。
  *
- * <p>规则与后端同口径（ShippingPolicy、SpendDiscount、FlashSale 的构造校验）。前端预检只为早点告诉店主哪里不对，
+ * <p>规则与后端同口径（ShippingPolicy、SpendDiscount、ProductDiscount 的构造校验）。前端预检只为早点告诉店主哪里不对，
  * 真正的把关在后端。金额一律是十进制字符串、时间是 ISO-8601；金额比较走精确的十进制，不经浮点。</p>
  *
  * <p>运费、满减、折扣怎么算只在后端（结算报价与下单同一段定价），这里不算任何一张单的钱。</p>
@@ -86,7 +86,7 @@ export function shippingPolicyToForm(policy: ShippingPolicy): ShippingPolicyForm
 }
 
 // ---------------------------------------------------------------------------
-// 满减与限时折扣共用：活动期
+// 满减与商品折扣共用：活动期
 // ---------------------------------------------------------------------------
 
 export type PromotionStatus = 'upcoming' | 'running' | 'ended'
@@ -163,28 +163,31 @@ export function spendDiscountProblem(discount: SpendDiscount, now: Date): SpendD
 }
 
 // ---------------------------------------------------------------------------
-// 限时折扣
+// 商品折扣
 // ---------------------------------------------------------------------------
 
 /**
- * 商品的限时折扣：在 [startsAt, endsAt) 之内，这件商品所有规格的现金价与积分价都乘 rate（0.85 即 8.5 折），
+ * 商品折扣：在 [startsAt, endsAt) 之内（endsAt 为空表示长期），这件商品所有规格的现金价与积分价都乘 rate（0.85 即 8.5 折），
  * 折前价成为划线价。店主编辑商品看到的仍是原价。
  */
-export interface FlashSale {
+export interface ProductDiscount {
   productId: string
+  name: string | null
   rate: string
   startsAt: string
-  endsAt: string
+  endsAt: string | null
 }
 
-/** 店面上此刻生效的限时折扣（价格已按它算好）。 */
-export interface ActiveFlashSale {
+/** 店面上此刻生效的商品折扣（价格已按它算好）。 */
+export interface ActiveProductDiscount {
+  name: string | null
   rate: string
-  endsAt: string
+  endsAt: string | null
 }
 
-/** 限时就该有限：一次最长 31 天，长期降价请直接改价。 */
-export const FLASH_SALE_MAX_DAYS = 31
+/** 有结束时间的活动最长 31 天，长期活动不设结束时间。 */
+export const PRODUCT_DISCOUNT_MAX_DAYS = 31
+export const PRODUCT_DISCOUNT_NAME_MAX_LENGTH = 60
 
 /**
  * 店主按「几折」输入（8.5 即 8.5 折），后端存折扣率（0.85）。
@@ -203,22 +206,26 @@ export function tenthsFromRate(rate: string): string {
   return match[2] && match[2] !== '0' ? `${match[1]}.${match[2]}` : match[1]!
 }
 
-export type FlashSaleProblem = 'rate' | 'window' | 'tooLong' | 'alreadyOver'
+export type ProductDiscountProblem = 'name' | 'rate' | 'window' | 'tooLong' | 'alreadyOver'
 
-export interface FlashSaleForm {
+export interface ProductDiscountForm {
+  name: string
   /** 几折，如 8.5。 */
   tenths: string
   startsAt: string | null
   endsAt: string | null
 }
 
-export function flashSaleProblem(form: FlashSaleForm, now: Date): FlashSaleProblem | null {
+export function productDiscountProblem(form: ProductDiscountForm, now: Date): ProductDiscountProblem | null {
+  if (form.name.trim().length > PRODUCT_DISCOUNT_NAME_MAX_LENGTH) return 'name'
   if (rateFromTenths(form.tenths) === null) return 'rate'
-  if (form.startsAt === null || form.endsAt === null) return 'window'
+  if (form.startsAt === null) return 'window'
   const starts = Date.parse(form.startsAt)
+  if (!Number.isFinite(starts)) return 'window'
+  if (form.endsAt === null) return null
   const ends = Date.parse(form.endsAt)
   if (!Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) return 'window'
-  if (ends - starts > FLASH_SALE_MAX_DAYS * 24 * 60 * 60 * 1000) return 'tooLong'
+  if (ends - starts > PRODUCT_DISCOUNT_MAX_DAYS * 24 * 60 * 60 * 1000) return 'tooLong'
   if (ends <= now.getTime()) return 'alreadyOver'
   return null
 }

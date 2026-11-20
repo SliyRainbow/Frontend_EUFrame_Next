@@ -4,15 +4,19 @@
  * 这一类是真正"业务页面"的文案，跟前端各 page 一一对应，体量最大。
  */
 export default {
-  videoCarousel: { label: '热门视频推荐', carousel: '轮播', featured: '热门视频', watch: '观看视频', selectLabel: '选择推荐视频', select: '切换到 {title}', previous: '上一个推荐视频', next: '下一个推荐视频' },
+  galleryCarousel: { select: '切换到 {title}', previous: '上一个图集', next: '下一个图集' },
+  videoCarousel: { likes: '喜欢 {count}', label: '精选视频', carousel: '轮播', watch: '观看视频', selectLabel: '选择精选视频', select: '切换到 {title}', previous: '上一个精选视频', next: '下一个精选视频' },
   contentDiscovery: {
+    allCategories: '全部分类', browseCatalogue: '浏览完整目录',
+    recommendationEnd: '本批推荐已浏览完，可以换一批或继续浏览完整目录。',
+    emptyRecommendations: '暂时没有匹配的推荐，可以浏览完整目录。',
     shuffle: '换一换', refresh: '刷新',
     recommended: '推荐', loadFailed: '内容加载失败，请重试', empty: '暂无可展示的作品',
     all: '全部', latest: '最新', trending: '热门', ordering: '内容排序', categories: '选择子分类',
     titles: { VIDEO: '探索视频', MUSIC: '探索音乐', LITERATURE: '探索文学', GAME: '探索游戏', GALLERY: '探索图集' },
     descriptions: { VIDEO: '浏览创作者发布的视频与影像作品', MUSIC: '发现喜欢的音乐与专辑', LITERATURE: '发现故事与长短篇作品', GAME: '寻找下一款想玩的游戏', GALLERY: '浏览创作者发布的全部画集与视觉作品' }
   },
-  musicCarousel: { label: '热门音乐推荐', carousel: '轮播', previous: '上一项音乐推荐', next: '下一项音乐推荐', select: '切换到 {title}' },
+  musicCarousel: { listen: '聆听音乐', label: '热门音乐推荐', carousel: '轮播', previous: '上一项音乐推荐', next: '下一项音乐推荐', select: '切换到 {title}' },
   home: {
     heroTitle: 'EUFRAME NEXT',
     heroSubtitle: 'CONNECT TO THE WORLD OF LOVE',
@@ -117,12 +121,25 @@ export default {
       empty: '暂无可展示的内容'
     },
     video:      { title: '视频',     description: '海量影像内容，发现你想看的世界', sections: { featured: '精选推荐', subtext: '编辑精选 · 每日更新' } },
-    gallery:    { title: '图库',     description: '一图胜千言，记录与分享精彩瞬间', shelves: { popular: { title: '精选画廊', subtitle: '社区热度与高赞视觉艺术精选', viewWork: '查看图集', previous: '上一组图集', next: '下一组图集', empty: '暂无精选图集' }, trending: { title: '热门画集', subtitle: '发现近期最受欢迎的插画与图集作品' } }, sections: { allGenres: '全部', explore: '探索图集', exploreSubtext: '浏览创作者发布的全部画集与视觉作品' } },
+    gallery:    { title: '图库',     description: '一图胜千言，记录与分享精彩瞬间', shelves: { popular: { title: '精选画廊', subtitle: '社区热度与高赞视觉艺术精选', viewWork: '欣赏图集', previous: '上一组图集', next: '下一组图集', empty: '暂无精选图集' }, trending: { title: '热门画集', subtitle: '发现近期最受欢迎的插画与图集作品' } }, sections: { allGenres: '全部', explore: '探索图集', exploreSubtext: '浏览创作者发布的全部画集与视觉作品' } },
     music:      { title: '音乐', description: '跨越流派的声音，唤起每一次共鸣', emptyAll: '暂时还没有发布音乐', fallback: { artist: '未知音乐人', single: '单曲', untitled: '未命名曲目' }, collections: { back: '返回音乐首页', navigation: '音乐列表分类', loadFailed: '音乐列表加载失败，请稍后重试', loadMoreFailed: '加载更多音乐失败', retry: '重试', popular: { tab: '热门', title: '热门音乐', description: '社区近期最受关注的音乐', empty: '暂无热门音乐' }, latest: { tab: '最新', title: '最新音乐', description: '刚刚发布的新曲与新作', empty: '暂无最新音乐' } } },
-    games:      { title: '游戏',     description: '发现好玩的游戏，分享你的战绩', shelves: { popular: { title: '热玩精选', subtitle: '近期社区热度较高的游戏作品', ranking: '热门排行', featuredLabel: '本期精选', carousel: '轮播', viewGame: '查看游戏', otherSelections: '其他精选游戏', previous: '上一款游戏', next: '下一款游戏', selectGame: '切换到 {title}', empty: '暂无热门游戏', error: '热门游戏加载失败' } }, sections: { latest: '最新上架', latestSubtext: '最近发布和收录的游戏资源', loadFailed: '游戏列表加载失败，请稍后重试', retry: '重试', empty: '暂无游戏内容' } },
-    literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', covers: '作品封面', carousel: '轮播', viewWork: '查看作品', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
+    games:      { title: '游戏',     description: '发现好玩的游戏，分享你的战绩', shelves: { popular: { title: '热玩精选', subtitle: '近期社区热度较高的游戏作品', ranking: '热门排行', featuredLabel: '编辑精选', viewsLabel: '浏览', likesLabel: '喜欢', publisherLabel: '发布者', engineLabel: '引擎', carousel: '轮播', viewGame: '探索游戏', otherSelections: '其他精选游戏', previous: '上一款游戏', next: '下一款游戏', selectGame: '切换到 {title}', empty: '暂无热门游戏', error: '热门游戏加载失败' } }, sections: { latest: '最新上架', latestSubtext: '最近发布和收录的游戏资源', loadFailed: '游戏列表加载失败，请稍后重试', retry: '重试', empty: '暂无游戏内容' } },
+    literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', covers: '作品封面', carousel: '轮播', viewWork: '阅读作品', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
     community:  { title: '社区讨论', description: '在这里说出你的想法' },
     market: {
+      home: {
+        discovery: '商城导购', arrivals: '最近上架',
+        viewProduct: '看看这件', previous: '上一件上新商品', next: '下一件上新商品',
+        promotions: '正在优惠', promotionHint: '喜欢的周边，趁优惠带回家', promotionsFailed: '活动商品暂时无法加载', originalPrice: '活动前价格',
+        shortcuts: '商城快捷入口', orders: '我的订单', cart: '购物车', browse: '逛逛好物', categories: '商品分类', sort: '排序'
+      },
+      shop: {
+        notFound: '店铺不存在或暂未营业', draftTooLong: '草稿过长，请缩短内容后再插入商品信息',
+        title: '店铺', contact: '客服', visit: '进店', search: '搜索店内商品', searchButton: '搜索',
+        loadFailed: '店铺资料加载失败，店铺可能已暂停营业', contactFailed: '暂时无法联系店铺客服，请稍后重试',
+        serviceTitle: '{name} · 店铺客服', receivedBy: '由 {name} 接待', insertProduct: '插入商品信息',
+        inquiry: '你好，我想咨询商品「{title}」：{url}'
+      },
       title: '周边商城', description: '精选周边好物，喜欢就带回家',
       empty: '这个分类下还没有在售商品',
       filters: {
@@ -151,11 +168,18 @@ export default {
         skuCount: '{count} 种规格'
       },
       detail: {
+        totalPrice: '{count} 件商品合计 {price}，不含运费与结算优惠',
+        gallery: '商品图册',
+        previewImage: '查看大图',
+        noImage: '暂无商品图片',
+        imageLoadFailed: '商品图片加载失败',
+        imagePosition: '{index} / {total} 张商品图',
         skus: '选择规格',
         galleryImage: '商品图 {index}',
         attributes: '商品参数',
         viewGrid: '图片',
         viewList: '列表',
+        skuView: '规格展示方式',
         stock: '库存 {count}',
         unlimitedStock: '现货充足',
         quantity: '数量',
@@ -166,9 +190,29 @@ export default {
         addedToCart: '已加入购物车',
         description: '商品详情'
       },
-      // 限时折扣：价格已是折后价，这里只说「限时几折、还剩多久」
-      flashSale: {
+      pricing: {
+        title: '价格与优惠',
+        activityPrice: '活动价',
+        goodsPrice: '商品合计',
+        applied: '已享',
+        available: '可享',
+        save: '省',
+        saved: '已省',
+        quantityTotal: '{count} 件合计',
+        details: '优惠明细',
+        beforeDiscount: '活动前商品合计',
+        productDiscount: '商品折扣',
+        appliedRule: '全部规格适用，已计入价格，无需领取。',
+        shopDiscount: '店铺满减',
+        shopDiscountRule: '同店商品合并结算，按折后金额选择满足条件的最高一档，仅限现金支付。',
+        checkoutNote: '商品金额按当前规格和数量计算，运费及可用优惠在结算时确认。',
+        offersFailed: '运费与店铺优惠暂时无法加载'
+      },
+      // 商品折扣展示。
+      productDiscount: {
         badge: '限时 {tenths} 折',
+        ongoingBadge: '{tenths} 折',
+        ongoing: '长期有效',
         endsIn: '距结束 {time}',
         endsAt: '{time} 结束',
         ended: '限时折扣已结束，刷新查看最新价格',
@@ -560,8 +604,7 @@ export default {
   },
   recommendations: { title: '更多内容', subtitle: '继续探索社区里的热门作品' },
   detailError: { timeout: '加载超时，请检查网络后重试' },
-  contentMeta: { episodes: '{count} 集', tracks: '{count} 首', images: '{count} 张图片', duration: '总时长 {duration}', version: '版本 {version}', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', moreTags: '查看其余 {count} 个标签', collapseTags: '收起', allTags: '全部标签', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
-  contentFacts: { subtitles: '字幕语言', formats: '格式', resolution: '画面尺寸', album: '专辑', releaseDate: '发行日期', developer: '开发者', engine: '引擎', lyricsTracks: '附歌词曲目', discs: '碟数', downloadFiles: '下载文件', releases: '提供版本' },
+  contentMeta: { introduction: '简介', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', moreTags: '查看其余 {count} 个标签', collapseTags: '收起', allTags: '全部标签', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
   download: {
     settings: {
       title: '资源下载设置', description: '按文件设置下载条件，额外附件也在这里添加。在线播放和阅读遵循各自权限。',
@@ -609,9 +652,10 @@ export default {
   literature: {
     detail: {
       words: '{count} 字', minutes: '约 {count} 分钟',
+      readingGuide: '阅读导读', collapseToc: '收起目录',
       notFound: '文学作品不存在', loadFailed: '文学作品加载失败', retry: '重新加载', emptyBody: '作者暂未发布正文内容。',
       intro: '作品介绍', toc: '目录', chapterCount: '共 {count} 章', chapterWords: '{count} 字', startReading: '开始阅读',
-      latestChapter: '最近更新 {date}', noChapters: '作者还没有发布章节。',
+      latestChapter: '最近更新 {date}', updated: '最近更新', updatedTo: '更新至', latest: '最新章节', noChapters: '暂无在线章节。',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },
       actions: { like: '点赞', favorite: '收藏', comment: '评论', share: '分享' },
@@ -620,7 +664,7 @@ export default {
     reader: {
       backToWork: '返回作品', toc: '目录', closeToc: '关闭目录', previous: '上一章', next: '下一章',
       position: '第 {current} / {total} 章', words: '本章 {count} 字', publishedAt: '发布于 {date}',
-      end: '已经是最新一章', comments: '去作品页评论', notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
+      end: '已经是最新一章', notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
       retry: '重试', pager: '章节翻页'
     }
   },
@@ -628,7 +672,8 @@ export default {
     detail: {
       type: '游戏资源', developer: '开发者', engine: '游戏引擎', views: '浏览', likes: '喜欢', unknown: '暂未提供',
       notFound: '游戏资源不存在', loadFailed: '游戏详情加载失败', retry: '重新加载', emptyBody: '发布者暂未补充游戏介绍。',
-      descriptionTitle: '游戏介绍', infoTitle: '游戏信息', releaseDate: '首发日期', platformsLabel: '支持平台', updatedAt: '最后更新于 {date}',
+      descriptionTitle: '游戏介绍', infoTitle: '游戏信息', releaseDate: '发行日期', platformsLabel: '支持平台', versionsLabel: '版本', updatedAt: '最后更新于 {date}',
+      cover: { title: '游戏封面与资料', viewer: '查看 {title} 的封面', expand: '查看完整封面', loadFailed: '游戏封面加载失败，请重试' },
       packages: { codeCopied: '提取码已复制', copyFailed: '复制失败，请手动复制提取码' },
       platforms: { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', IOS: 'iOS', WEB: 'Web', OTHER: '其他平台' },
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
@@ -637,12 +682,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
+  imageViewer: { zoomIn: '放大图片', resetZoom: '还原缩放', choose: '选择图片' },
   gallery: {
     detail: {
       type: '图集作品', images: '图片', views: '浏览', likes: '喜欢',
       notFound: '图集作品不存在', loadFailed: '图集详情加载失败', retry: '重新加载',
-      emptyImages: '发布者暂未添加可浏览的图片。', emptyBody: '发布者暂未补充作品说明。', descriptionTitle: '作品说明',
+      emptyImagesTitle: '暂无图片', emptyImages: '此图集暂时没有可浏览的图片。', emptyBody: '发布者暂未补充作品说明。', descriptionTitle: '作品说明',
       openImage: '查看第 {number} 张图片', previous: '上一张', next: '下一张', close: '关闭', loadMoreImages: '继续浏览剩余 {remaining} 张',
+      imageCount: '共 {count} 张图片', imageLoading: '正在加载第 {number} 张图片', imageLoadFailed: '图片加载失败', viewAllImages: '查看全部 {count} 张图片',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },
       actions: { like: '点赞', favorite: '收藏', comment: '评论', share: '分享' },
@@ -655,6 +702,7 @@ export default {
     source: { none: '这个作品暂时没有可播放的音频来源。' },
     lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', tooLarge: '歌词超过 256 KiB，无法在播放器中预览。请使用较小的歌词文件。', retry: '重试', backToCurrent: '回到当前歌词' },
     detail: {
+      notFound: '音乐作品不存在',
       loadFailed: '音乐详情加载失败', retry: '重新加载', emptyDescription: '暂无简介',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },
@@ -663,11 +711,12 @@ export default {
   },
   video: {
     detail: {
+      notFound: '视频作品不存在',
       // 加载状态
       loadFailed: '加载失败，请稍后重试',
       retry: '重新加载',
       // 描述与简介
-      emptyDescription: '暂无简介',
+      emptyDescription: '暂无简介', emptySourceTitle: '暂无视频', emptySource: '此作品暂时没有可播放的视频来源。',
       // 推广卡片
       promotionTag: '推广',
       promotionTitle: '加入 EUFrame Pro 创作者计划',

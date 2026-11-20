@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 
 test.use({ locale: 'zh-CN' })
 
@@ -24,7 +25,7 @@ async function enterVideo(page: Page) {
     await page.getByTestId('topbar-mobile-menu').click()
     await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').click()
   }
-  await expect(page.getByTestId('video-hero-link')).toBeVisible()
+  await expect(page.getByTestId('video-hero-cover-link')).toBeVisible()
 }
 
 test('footer opens documentation and the public sidebar has no duplicate entry', async ({ page }, info) => {
@@ -120,21 +121,19 @@ test('hero cover and title open the current video while indicators only change s
   await page.route('**/api/recommendations/related/*?**', route => fulfill(route, []))
   await enterVideo(page)
   const hero = page.getByTestId('video-hero-carousel')
-  const link = page.getByTestId('video-hero-link')
+  const link = page.getByTestId('video-hero-cover-link')
   await expect(link).toHaveAttribute('href', `/video/${ids[0]}`)
   const previous = hero.getByTestId('video-hero-previous')
-  const next = hero.getByTestId('video-hero-next')
   await hero.hover()
-  await expect(previous).toBeVisible()
-  await expect(next).toBeVisible()
-  await next.click()
+  await expectCarouselControls(hero)
+  await selectCarouselItem(page, hero, 1)
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
-  await expect(page.getByTestId('video-hero-indicator-1')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('video-hero-thumbnail-1')).toHaveAttribute('aria-pressed', 'true')
   await expect(page).toHaveURL(/\/video$/)
   await previous.focus()
   await previous.press('Enter')
   await expect(link).toHaveAttribute('href', `/video/${ids[0]}`)
-  await page.getByTestId('video-hero-indicator-1').click()
+  await selectCarouselItem(page, hero, 1)
   await expect(page).toHaveURL(/\/video$/)
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
   await expect(link.getByRole('button')).toHaveCount(0)
@@ -144,13 +143,18 @@ test('hero cover and title open the current video while indicators only change s
   await expect(page.getByTestId('video-detail-title')).toHaveText(titles[1]!)
   await page.goBack()
   await expect(link).toBeVisible()
-  await page.getByTestId('video-hero-indicator-0').click()
+  await selectCarouselItem(page, hero, 0)
   await link.click({ position: { x: 24, y: 24 } })
   await expect(page).toHaveURL(new RegExp(`/video/${ids[0]}$`))
   await page.goBack()
   await expect(link).toBeVisible()
-  await page.getByTestId('video-hero-indicator-1').focus()
-  await page.keyboard.press('Space')
+  if ((await hero.boundingBox())!.width < 640) {
+    await hero.getByTestId('video-hero-next').focus()
+    await page.keyboard.press('Enter')
+  } else {
+    await page.getByTestId('video-hero-thumbnail-1').focus()
+    await page.keyboard.press('Space')
+  }
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
   await link.focus()
   await page.keyboard.press('Enter')
@@ -161,11 +165,14 @@ test('video hero overlaps cover transitions and preserves focus when navigation 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await enterVideo(page)
   const hero = page.getByTestId('video-hero-carousel')
-  const link = hero.getByTestId('video-hero-link')
-  await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
+  const link = hero.getByTestId('video-hero-cover-link')
+  await expect.poll(() => hero.evaluate(element => element.closest('[inert]') === null)).toBe(true)
+  await expect.poll(() => hero.locator('img').evaluateAll(images => images.filter(image => image.getBoundingClientRect().width > 0)
+    .every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
   const originalLink = await link.elementHandle()
   const originalBounds = (await hero.boundingBox())!
   await link.focus()
+  await expect(link).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
   const samples = await hero.evaluate(async element => {
@@ -174,7 +181,7 @@ test('video hero overlaps cover transitions and preserves focus when navigation 
     const incoming = element.querySelector('.video-cover-enter-active')!
     const outgoing = element.querySelector('.video-cover-leave-active')!
     const transitions = element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition
-      && (animation.effect as KeyframeEffect).target?.classList.contains('video-feature-carousel__visual'))
+      && (animation.effect as KeyframeEffect).target?.classList.contains('video-feature-carousel__artwork'))
     if (!incoming || !outgoing || !transitions.length) throw new Error('Missing overlapping cover transitions')
     transitions.forEach(animation => animation.pause())
     const frames = [0, 100, 250, 600].map(time => {
@@ -196,7 +203,7 @@ test('video hero overlaps cover transitions and preserves focus when navigation 
   await page.keyboard.press('ArrowRight')
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
   await expect(link).toBeFocused()
-  await expect.poll(() => hero.locator('.video-feature-carousel__visual').evaluateAll(visuals => visuals.filter(visual => getComputedStyle(visual).display !== 'none').length)).toBe(1)
+  await expect.poll(() => hero.locator('.video-feature-carousel__artwork').evaluateAll(visuals => visuals.filter(visual => getComputedStyle(visual).display !== 'none').length)).toBe(1)
   expect((await hero.boundingBox())!.height).toBeCloseTo(originalBounds.height, 0)
   await hero.screenshot({ path: info.outputPath('video-hero-motion.png'), scale: 'css' })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -204,6 +211,6 @@ test('video hero overlaps cover transitions and preserves focus when navigation 
   await expect(link).toHaveAttribute('href', `/video/${ids[0]}`)
   await expect(hero.locator('.video-feature-carousel__text').first()).toHaveCSS('animation-name', 'none')
   await expect(hero.getByTestId('video-hero-cover')).toHaveCSS('transform', 'none')
-  expect(await hero.locator('.video-feature-carousel__visual').evaluateAll(visuals => visuals
+  expect(await hero.locator('.video-feature-carousel__artwork').evaluateAll(visuals => visuals
     .filter(visual => getComputedStyle(visual).display !== 'none').map(visual => getComputedStyle(visual).opacity))).toEqual(['1'])
 })

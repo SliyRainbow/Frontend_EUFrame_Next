@@ -5,12 +5,12 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  *
  * 展示后端返回的上架状态，暂停经营时只读；整体编辑保留图册、参数和分类等未修改字段。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import ProductCategoryPicker from '../../components/commerce/ProductCategoryPicker.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
-import MerchantFlashSaleDialog from '../../components/merchant/MerchantFlashSaleDialog.vue'
+import MerchantProductDiscountDialog from '../../components/merchant/MerchantProductDiscountDialog.vue'
 import MerchantSuspendedNotice from '../../components/merchant/MerchantSuspendedNotice.vue'
 import ProductMediaEditor from '../../components/merchant/ProductMediaEditor.vue'
 import { useMerchantProducts } from '../../composables/commerce/useMerchantProducts'
@@ -25,6 +25,7 @@ import {
   PRODUCT_COVER_URL_MAX_LENGTH,
   PRODUCT_SUBTITLE_MAX_LENGTH,
   PRODUCT_TITLE_MAX_LENGTH,
+  PRODUCT_DESCRIPTION_MAX_LENGTH,
   SKU_CODE_MAX_LENGTH,
   SKU_IMAGE_URL_MAX_LENGTH,
   SKU_NAME_MAX_LENGTH,
@@ -36,13 +37,15 @@ import {
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
+const ContentRichTextEditor = defineAsyncComponent(() => import('../../components/content/editor/ContentRichTextEditor.vue'))
+
 const { t } = useI18n()
 const shop = useMerchantProducts()
 const merchant = useMerchantWorkspace()
 const { sessionKey } = useAuthSession()
 
-/** 正在设限时折扣的商品；null 即对话框关着。 */
-const flashSaleProduct = ref<{ id: string; title: string } | null>(null)
+/** 正在设商品折扣的商品；null 即对话框关着。 */
+const productDiscountProduct = ref<{ id: string; title: string } | null>(null)
 
 /** null 表示不筛选。顺序即商户的日常动线：先看待办，再看在售。 */
 const STATUS_FILTERS: (ProductStatus | null)[] =
@@ -60,6 +63,7 @@ function valueFromEvent(event: Event): string {
 /** 正在编辑的商品；null 表示新建。 */
 const editingProduct = ref<Product | null>(null)
 const productFormOpen = ref(false)
+const descriptionImagesPending = ref(false)
 const form = ref({
   title: '',
   subtitle: '',
@@ -84,15 +88,18 @@ function emptyForm(): typeof form.value {
   }
 }
 
-const productFormReady = computed(() => Boolean(form.value.title.trim()))
+const productFormReady = computed(() => Boolean(form.value.title.trim()) && !descriptionImagesPending.value
+  && form.value.description.length <= PRODUCT_DESCRIPTION_MAX_LENGTH)
 
 function openCreate() {
+  descriptionImagesPending.value = false
   editingProduct.value = null
   form.value = emptyForm()
   productFormOpen.value = true
 }
 
 function openEdit(product: Product) {
+  descriptionImagesPending.value = false
   editingProduct.value = product
   form.value = {
     ...emptyForm(),
@@ -216,7 +223,7 @@ watch(sessionKey, () => {
   productFormOpen.value = skuFormOpen.value = false
   editingProduct.value = skuOwner.value = null
   editingSku.value = null
-  flashSaleProduct.value = null
+  productDiscountProduct.value = null
   form.value = emptyForm()
   skuForm.value = { skuCode: '', displayName: '', imageUrl: '', priceAmount: '', pricePoints: '',
     originalAmount: '', stockQuantity: '', position: 0 }
@@ -389,10 +396,10 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
 
         <div v-if="!merchant.suspended.value" class="flex flex-wrap justify-end gap-2">
           <md-text-button
-            :data-testid="`merchant-products-flash-sale-${product.id}`"
-            @click="flashSaleProduct = { id: product.id, title: product.title }"
+            :data-testid="`merchant-products-product-discount-${product.id}`"
+            @click="productDiscountProduct = { id: product.id, title: product.title }"
           >
-            {{ t('merchant.products.flashSale') }}
+            {{ t('merchant.products.productDiscount') }}
           </md-text-button>
           <md-text-button
             :data-testid="`merchant-products-edit-${product.id}`"
@@ -430,12 +437,12 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
       @change="shop.changePage"
     />
 
-    <MerchantFlashSaleDialog :product="flashSaleProduct" @close="flashSaleProduct = null" />
+    <MerchantProductDiscountDialog :product="productDiscountProduct" @close="productDiscountProduct = null" />
 
     <!-- 商品表单 -->
     <ModalDialog
       :open="productFormOpen"
-      max-width="34rem"
+      max-width="56rem"
       :title="editingProduct ? t('merchant.products.editTitle') : t('merchant.products.createTitle')"
       data-testid="merchant-products-product-dialog"
       @close="productFormOpen = false"
@@ -460,14 +467,6 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
         <ProductCategoryPicker v-model="form.categoryId" test-id="merchant-products-category" />
         <md-outlined-text-field
           class="w-full"
-          type="textarea"
-          :rows="4"
-          :label="t('merchant.products.fields.description')"
-          :value="form.description"
-          @input="form.description = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
           :label="t('merchant.products.fields.coverUrl')"
           :value="form.coverUrl"
           :maxlength="PRODUCT_COVER_URL_MAX_LENGTH"
@@ -477,6 +476,21 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
           v-model:image-urls="form.imageUrls"
           v-model:attributes="form.attributes"
         />
+        <section class="space-y-2" aria-labelledby="product-description-label">
+          <h3 id="product-description-label" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.products.fields.description') }}</h3>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.products.descriptionHint') }}</p>
+          <ContentRichTextEditor
+            v-if="productFormOpen"
+            v-model="form.description"
+            images="upload"
+            :max-length="PRODUCT_DESCRIPTION_MAX_LENGTH"
+            :disabled="shop.creating.value || shop.busyId.value !== null"
+            test-id="merchant-product-description"
+            @images-pending="descriptionImagesPending = $event"
+          />
+          <p v-if="descriptionImagesPending" role="status" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.products.descriptionUploadPending') }}</p>
+          <p v-if="form.description.length > PRODUCT_DESCRIPTION_MAX_LENGTH" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ t('merchant.products.descriptionTooLong') }}</p>
+        </section>
       </div>
       <template #actions>
         <md-text-button @click="productFormOpen = false">{{ t('common.cancel') }}</md-text-button>

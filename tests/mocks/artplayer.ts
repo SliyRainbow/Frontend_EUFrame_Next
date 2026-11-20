@@ -22,6 +22,7 @@ vi.mock('artplayer', () => {
     notice = { show: '' }
     option: Record<string, unknown>
     plugins: Record<string, unknown>
+    video: HTMLVideoElement
     /** 真播放器也是把元素表挂在这里（网页全屏时 $player 会被挪进 body），见 ArtplayerInstance.template */
     template: { $player: HTMLElement }
     subtitle: { show: boolean, url: string, switch: ReturnType<typeof vi.fn> }
@@ -32,6 +33,10 @@ vi.mock('artplayer', () => {
       remove: (name: string) => void
     }
     switchUrl: ReturnType<typeof vi.fn>
+    private paused = true
+    play = vi.fn(async () => { this.paused = false })
+    pause = vi.fn(() => { this.paused = true })
+    get playing() { return !this.paused }
     private listeners: Map<string, Set<(...args: unknown[]) => void>>
     constructor(options: {
       container?: unknown
@@ -48,6 +53,7 @@ vi.mock('artplayer', () => {
       this.currentTime = 0
       this.listeners = new Map()
       this.plugins = {}
+      this.video = doc.createElement('video') as HTMLVideoElement
       // 真播放器会在容器里建出 <div class="art-video-player">；弹幕插件把发射器插在它里面。
       // 测试要靠这个元素验证游客标记（data-guest）与发射器输入框的状态。
       const $player = doc.createElement('div')

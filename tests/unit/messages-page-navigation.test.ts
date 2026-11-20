@@ -4,7 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import { useMessagesPage } from '../../app/composables/messaging/useMessagesPage'
 
-const api = vi.hoisted(() => ({ profile: vi.fn(), auth: {} as Record<string, unknown>, center: {} as Record<string, unknown> }))
+const api = vi.hoisted(() => ({ profile: vi.fn(), contact: vi.fn(), auth: {} as Record<string, unknown>, center: {} as Record<string, unknown> }))
+vi.mock('../../app/features/commerce/api/shop', () => ({ fetchShopContact: api.contact }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: api.profile }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => api.auth }))
 vi.mock('../../app/composables/messaging/useMessageCenter', () => ({ useMessageCenter: () => api.center }))
@@ -21,9 +22,70 @@ beforeEach(() => {
   api.auth = { sessionKey, currentUser: ref({ id: '10' }), isAuthenticated: ref(true) }
   api.center = { activeOtherUserId, activeMessages: ref([]), conversations: ref([]), initializedUserId: ref('10'),
     closeConversation: vi.fn(() => { activeOtherUserId.value = null }), ensureReady: vi.fn(async () => {}),
-    seedConversation: vi.fn(), openConversation: vi.fn(async (id: string) => { activeOtherUserId.value = id }) }
+    seedConversation: vi.fn(), sendMessage: vi.fn(), openConversation: vi.fn(async (id: string) => { activeOtherUserId.value = id }) }
   api.profile.mockReset()
+  api.contact.mockReset()
   setMockRoute({ path: '/messages', query: { with: '42' } })
+})
+
+const support = {
+  shop: { id: '11', displayName: '测试小铺', avatarUrl: null, summary: null },
+  userId: '42', displayName: '店主', avatarUrl: null,
+  product: { id: '101', title: '纪念立牌', coverUrl: null }
+}
+
+it('resolves shop support from the server and inserts product information only into an explicit draft', async () => {
+  setMockRoute({ path: '/messages', query: { shop: '11', product: '101', with: '99' } })
+  api.contact.mockResolvedValue(support)
+  const wrapper = mount(Harness)
+  await flushPromises()
+  expect(api.contact).toHaveBeenCalledWith('11', '101', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  expect(api.center.seedConversation).toHaveBeenCalledWith('42', '店主', null)
+  expect(activeOtherUserId.value).toBe('42')
+  expect(state.shopContact.value).toEqual(support)
+  expect(state.draft.value).toBe('')
+  await state.selectConversation('42')
+  expect(state.shopContact.value).toEqual(support)
+  state.draft.value = '请问尺寸'
+  state.insertShopProduct()
+  expect(state.draft.value).toContain('请问尺寸')
+  expect(state.draft.value).toContain('纪念立牌')
+  expect(state.draft.value).toContain('/market/101')
+  expect(api.center.sendMessage).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it.each(['session', 'conversation', 'unmount'] as const)('discards a delayed support contact after %s changes', async change => {
+  setMockRoute({ query: { shop: '11', product: '101' } })
+  let resolve!: (value: typeof support) => void
+  api.contact.mockReturnValue(new Promise(done => { resolve = done }))
+  const wrapper = mount(Harness)
+  await flushPromises()
+  if (change === 'session') {
+    setMockRoute({ query: {} })
+    sessionKey.value = 'account-b'
+  } else if (change === 'conversation') await state.selectConversation('99')
+  else wrapper.unmount()
+  resolve(support)
+  await flushPromises()
+  expect(api.center.seedConversation).not.toHaveBeenCalled()
+  expect(state.shopContact.value).toBeNull()
+  wrapper.unmount()
+})
+
+it('recovers a failed support lookup and opens the owner inbox without a self conversation', async () => {
+  setMockRoute({ query: { shop: '11' } })
+  api.contact.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue({ ...support, userId: '10' })
+  const wrapper = mount(Harness)
+  await flushPromises()
+  expect(state.contactError.value).toBeTruthy()
+  expect(state.contactPending.value).toBe(false)
+  await state.retryContact()
+  expect(state.contactError.value).toBeNull()
+  expect(state.contactPending.value).toBe(false)
+  expect(api.center.openConversation).not.toHaveBeenCalled()
+  expect(useRouter().replace).toHaveBeenCalledWith({ path: '/messages' })
+  wrapper.unmount()
 })
 
 it.each(['session', 'conversation', 'unmount'] as const)('discards delayed deep-link profile after %s changes', async (change) => {

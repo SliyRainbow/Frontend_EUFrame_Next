@@ -4,7 +4,7 @@ import { ContentDetailTimeoutError, useContentDetail } from '../../app/composabl
 import { useGalleryDetail } from '../../app/composables/content/useGalleryDetail'
 import { useGameDetail } from '../../app/composables/content/useGameDetail'
 import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../app/features/content/model/gallery-detail'
-import { createEmptyGameDetail, type GameDetailDTO } from '../../app/features/content/model/game-detail'
+import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/game-detail'
 import type { ArticleCommentView } from '../../app/features/content/api/article-detail'
 import type { ContentRecommendationItem } from '../../app/types/content'
 
@@ -282,7 +282,7 @@ describe('useGalleryDetail / useGameDetail 迁移后的包装层', () => {
   it('gallery：重新加载清空旧分区，延迟分区写回详情', async () => {
     const { detail, commentsPending, recommendationsPending, load, loadDeferred } = useGalleryDetail('9', {
       fetcher: () => Promise.resolve(galleryDetail),
-      commentsFetcher: () => Promise.resolve([{ id: 3 } as unknown as ArticleCommentView]),
+      commentsFetcher: () => Promise.resolve({ items: [{ id: 3 } as unknown as ArticleCommentView], nextCursor: null, hasMore: false }),
       recommendationsFetcher: () => Promise.resolve([{ id: 4 } as unknown as ContentRecommendationItem])
     })
 
@@ -299,10 +299,10 @@ describe('useGalleryDetail / useGameDetail 迁移后的包装层', () => {
   })
 
   it('game：只注册评论分区，行为与原实现一致', async () => {
-    const gameDetail: GameDetailDTO = { ...createEmptyGameDetail('5'), title: '游戏' }
+    const gameDetail: GameDetailView = { ...createEmptyGameDetail('5'), title: '游戏' }
     const { detail, commentsPending, load, loadDeferred } = useGameDetail('5', {
       fetcher: () => Promise.resolve(gameDetail),
-      commentsFetcher: () => Promise.resolve([{ id: 1 } as unknown as ArticleCommentView])
+      commentsFetcher: () => Promise.resolve({ items: [{ id: 1 } as unknown as ArticleCommentView], nextCursor: null, hasMore: false })
     })
 
     await load()

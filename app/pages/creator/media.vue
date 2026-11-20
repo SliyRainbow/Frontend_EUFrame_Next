@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
@@ -83,7 +84,7 @@ function date(value: string) { return new Intl.DateTimeFormat(locale.value, { da
       </article>
     </div>
     <p v-if="pending" role="status" class="py-8 text-center text-sm">{{ t('common.loading') }}</p>
-    <p v-else-if="!error && !items.length" data-testid="media-library-empty" class="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.empty') }}</p>
+    <EmptyState v-else-if="!error && !items.length" data-testid="media-library-empty" icon="i-lucide-images" :message="t('creator.mediaLibrary.empty')" />
     <div v-if="nextCursor" class="text-center">
       <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">{{ t('creator.mediaLibrary.loadMore') }}</md-outlined-button>
     </div>

@@ -57,6 +57,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByTestId('editor-submit').click()
   await expect(page).toHaveURL(new RegExp(`/community/topic/${topicId}$`))
   await expect(page.getByTestId('forum-topic-heading').getByRole('heading', { level: 1 })).toHaveText(publishedTitle)
+  await expect(page.getByTestId('forum-topic-cover').getByRole('img')).toHaveAttribute('src', coverUrl!)
   await expect(page.getByTestId('forum-rich-text')).toContainText('编辑后发布的正文。')
 
   const follow = page.getByTestId('forum-board-card').getByTestId('board-follow-button')

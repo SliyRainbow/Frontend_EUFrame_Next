@@ -34,6 +34,9 @@ interface MockArtplayer {
   subtitle: { show: boolean, switch: ReturnType<typeof vi.fn> }
   setting: { find: (name: string) => unknown }
   switchUrl: ReturnType<typeof vi.fn>
+  play: ReturnType<typeof vi.fn<() => Promise<void>>>
+  pause: ReturnType<typeof vi.fn<() => void>>
+  readonly playing: boolean
 }
 
 const lastPlayer = () => (globalThis as Record<string, unknown>).__lastMockArtplayer as MockArtplayer
@@ -122,7 +125,8 @@ describe('VideoPlayerPanel subtitles', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="danmaku-input-bar"]').exists()).toBe(false)
-    expect(lastPlayer().option).toMatchObject({ plugins: [], autoMini: false, autoPlayback: false })
+    expect(lastPlayer().option).toMatchObject({ autoMini: false, autoPlayback: false })
+    expect(lastPlayer().option.plugins).toHaveLength(1)
   })
 
   it('ignores late selections and keeps subtitles off when a pending selection finishes', async () => {
@@ -179,6 +183,8 @@ describe('VideoPlayerPanel subtitles', () => {
     expect(lastPlayer()).toBe(art)
     expect(art.switchUrl).not.toHaveBeenCalled()
     expect(art.currentTime).toBe(23)
+    expect(art.play).not.toHaveBeenCalled()
+    expect(art.pause).not.toHaveBeenCalled()
     expect(vi.mocked(loadSubtitleBlobUrl).mock.calls.length).toBe(subtitleReads + 1)
   })
 
@@ -222,6 +228,7 @@ describe('VideoPlayerPanel subtitles', () => {
     const wrapper = mount(VideoPlayerPanel, { props: { player: player() }, global })
     await flushPromises()
     const art = lastPlayer()
+    await art.play()
     let finishSwitch!: () => void
     art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
       finishSwitch = () => { art.url = url; resolve() }
@@ -236,12 +243,15 @@ describe('VideoPlayerPanel subtitles', () => {
 
     expect(art.url).toBe('/ep2.mp4')
     expect(art.switchUrl.mock.calls.map(call => call[0])).toEqual(['/ep2.mp4'])
+    expect(art.playing).toBe(true)
+    expect(art.play).toHaveBeenCalledTimes(2)
   })
 
   it('restores the requested episode after a superseded source switch completes', async () => {
     const wrapper = mount(VideoPlayerPanel, { props: { player: player() }, global })
     await flushPromises()
     const art = lastPlayer()
+    await art.play()
     let finishSwitch!: () => void
     art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
       finishSwitch = () => { art.url = url; resolve() }
@@ -255,6 +265,25 @@ describe('VideoPlayerPanel subtitles', () => {
 
     expect(art.url).toBe('/ep1.mp4')
     expect(art.switchUrl.mock.calls.map(call => call[0])).toEqual(['/ep2.mp4', '/ep1.mp4'])
+    expect(art.playing).toBe(true)
+    expect(art.play).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes a revoked source while its previous source switch is still loading', async () => {
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player() }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    art.switchUrl.mockImplementationOnce(() => new Promise<void>(() => {}))
+    await wrapper.setProps({ player: player({ sourceUrl: '/pending.mp4' }) })
+    await flushPromises()
+    await wrapper.setProps({ player: player({ sourceUrl: '' }) })
+    await flushPromises()
+
+    expect(wrapper.find('.art-video-player').exists()).toBe(false)
+    await wrapper.setProps({ player: player({ sourceUrl: '/next.mp4' }) })
+    await flushPromises()
+    expect(lastPlayer()).not.toBe(art)
+    expect(wrapper.find('.art-video-player').exists()).toBe(true)
   })
 
   it('explains a preview size limit without preventing video playback', async () => {

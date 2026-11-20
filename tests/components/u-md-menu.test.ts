@@ -8,12 +8,12 @@ const items = [
   { key: 'disabled', label: 'Disabled', disabled: true }
 ]
 
-function mountMenu() {
+function mountMenu(retainTransitions = false) {
   return mount(UMdMenu, {
     attachTo: document.body,
     props: { items, ariaLabel: 'Create work', testId: 'publish-menu' },
     slots: { trigger: '<span>New work</span>' },
-    global: { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
+    global: { stubs: { ...(retainTransitions ? { transition: false } : {}), UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
   })
 }
 
@@ -110,6 +110,36 @@ describe('UMdMenu', () => {
     await nextTick()
     expect(add.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
     add.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('rejects keyboard selections from a disabled menu retained by its leave transition', async () => {
+    const wrapper = mountMenu(true)
+    await wrapper.get('[data-testid="publish-menu"]').trigger('click')
+    await nextTick()
+    const surface = menu()!
+    await wrapper.setProps({ disabled: true })
+    expect(surface.isConnected).toBe(true)
+    expect(surface.hasAttribute('inert')).toBe(true)
+
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await nextTick()
+    expect(wrapper.emitted('select')).toBeUndefined()
+    await vi.waitFor(() => expect(surface.isConnected).toBe(false))
+    wrapper.unmount()
+  })
+
+  it('keeps pointer highlighting and keyboard focus on the same item', async () => {
+    const wrapper = mountMenu()
+    await wrapper.get('[data-testid="publish-menu"]').trigger('click')
+    await nextTick()
+    const menuId = wrapper.get('[data-testid="publish-menu"]').attributes('aria-controls')
+    const item = document.getElementById(menuId)!.querySelector<HTMLElement>('[data-menu-index="1"]')!
+    item.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+    await nextTick()
+    expect(document.activeElement).toBe(item)
     wrapper.unmount()
   })
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
  * 钱包页面：组合资产概览、按会话隔离的流水和充值回执。
@@ -350,12 +351,7 @@ function amountTone(amount: string | number) {
       <div class="p-5">
         <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
         <div v-if="pending && !items.length" class="space-y-3" aria-hidden="true"><div v-for="item in 4" :key="item" class="ef-shimmer h-16 rounded-xl" /></div>
-        <div v-else-if="!items.length" class="flex flex-col items-center justify-center gap-3 py-16">
-          <div class="grid size-32 place-items-center rounded-full bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600">
-            <UIcon name="i-lucide-inbox" class="size-16" />
-          </div>
-          <p class="text-sm text-slate-400">{{ t('account.wallet.history.empty') }}</p>
-        </div>
+        <EmptyState v-else-if="!items.length" icon="i-lucide-wallet" :message="t('account.wallet.history.empty')" />
         <ul v-else data-testid="wallet-records" class="divide-y divide-slate-100 dark:divide-slate-800">
           <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3">
             <div class="min-w-0 flex-1">

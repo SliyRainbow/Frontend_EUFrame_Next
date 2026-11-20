@@ -17,7 +17,7 @@ export default {
     },
     privacy: {
       personalized: '个性化推荐',
-      personalizedHint: '根据你的浏览、点赞、评论、收藏和关注推荐作品。关闭后，首页和分区的「推荐」按相应范围内的热度排序，不再使用你的个人数据。',
+      personalizedHint: '根据你的浏览、点赞、评论、收藏和关注推荐作品。关闭后，首页和分区的「推荐」使用公开内容轮换，不再使用你的个人数据。',
       history: '记录浏览历史',
       historyHint: '关闭后不再记录新的浏览；已有的记录会保留，可以逐条删除或全部清空。'
     },
@@ -74,7 +74,8 @@ export default {
       title: '因为你看过《{subject}》',
       titleGeneric: '和你看过的作品相关',
       trending: '近期热门',
-      fresh: '新发布'
+      fresh: '新发布',
+      discovery: '发现更多作品'
     },
     notInterested: {
       menu: '不感兴趣',

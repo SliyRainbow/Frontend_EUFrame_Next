@@ -1,6 +1,6 @@
 import type { ContentArticleDetail, MediaSource } from '../model/content-article'
 import type { DownloadLink, DownloadResource, MediaDownloadResource, DownloadResourceGroup, DownloadResourceKind, LiteratureExportFormat } from '../model/content-download'
-import { inferGameArchitecture, inferGamePlatform, knownLinkHostName, readablePackageName } from '../model/game'
+import { knownLinkHostName } from '../model/game'
 import { formatContentDate } from './content-detail-presentation'
 
 type DraftResource = Omit<MediaDownloadResource, 'key'>
@@ -16,12 +16,11 @@ function pick(source: MediaSource, kind: DownloadResourceKind, labelKey: string,
   }
 }
 
-/** 作者选的平台与架构原样用；老数据记作「其他 / 不区分」时按文件名推断，与详情页一致 */
 function gamePackage(item: GameRelease['packages'][number]): DraftResource {
   return {
-    ...pick(item.source, 'archive', 'download.resource.archive', item.label.trim() || readablePackageName(item.fileName) || undefined),
-    platform: item.platform !== 'OTHER' ? item.platform : inferGamePlatform(item.fileName),
-    architecture: item.architecture !== 'ANY' ? item.architecture : inferGameArchitecture(item.fileName)
+    ...pick(item.source, 'archive', 'download.resource.archive', item.label.trim() || item.fileName || undefined),
+    platform: item.platform,
+    architecture: item.architecture
   }
 }
 

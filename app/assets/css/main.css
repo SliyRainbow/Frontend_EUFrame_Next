@@ -1,6 +1,10 @@
 @import "tailwindcss";
+/* Keep project UI primitives between Tailwind's base reset and utilities. */
+@layer theme, base, components, app-components, utilities;
 @import "./rich-text-blocks.css";
 @import "./carousel-controls.css";
+@import "./content-card-layout.css";
+@import "./commerce-catalog.css";
 @import "./ui-primitives.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -471,10 +475,9 @@ body {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
 }
-/* 内容卡片（视频/游戏/文学/图集/音乐）的底色、内边距、悬停行为都写在各自组件里，
-   以 VideoCard 为基准统一。这里只保留主题级的圆角令牌——不要再按"卡片出现在哪个页面"
-   追加覆盖：以前首页用 [data-testid="home-feed-card"] > * 强行把各卡片套成视频卡的样子
-   （连 padding 都 !important 清零），同一张卡换个页面就换个样子。 */
+/* Card geometry uses shared theme tokens. Components own their surfaces, spacing,
+   and interaction styles. Integrated layouts use the outer card contour and
+   preserve straight seams between their internal regions. */
 .md3-card,
 [data-testid$="-card"],
 [data-testid$="-card-skeleton"],
@@ -490,9 +493,9 @@ body {
   --md3-card-inset: 12px;
 }
 [data-testid="reading-card"] { --md3-card-inset: 8px; }
-[data-testid$="-card"] [data-testid*="cover"],
-[data-testid$="-card"] [data-testid*="thumb"],
-[data-testid$="-card"] [data-testid*="media"] {
+[data-testid$="-card"] [data-testid*="cover"]:not(:where(.md3-card--integrated *)),
+[data-testid$="-card"] [data-testid*="thumb"]:not(:where(.md3-card--integrated *)),
+[data-testid$="-card"] [data-testid*="media"]:not(:where(.md3-card--integrated *)) {
   border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
 }
 .md3-card-media {

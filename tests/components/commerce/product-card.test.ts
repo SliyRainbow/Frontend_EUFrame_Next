@@ -19,7 +19,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     coverUrl: null,
     imageUrls: [],
     attributes: [],
-    originalAmount: null,
+    originalPoints: null, originalAmount: null,
     skuCount: 1,
     listedAt: '2026-09-20T08:00:00Z',
     merchantId: '11',
@@ -27,7 +27,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     minPriceAmount: '39.90',
     minPricePoints: null,
     soldOut: false,
-    flashSale: null,
+    productDiscount: null,
     skus: [],
     ...overrides
   }
@@ -48,8 +48,8 @@ describe('ProductCard', () => {
     expect(wrapper.get('a').attributes('href')).toBe('/market/42')
   })
 
-  it('shows a cash-only price with a "from" qualifier', () => {
-    const wrapper = mount(ProductCard, { props: { data: product() }, global })
+  it('shows a cash-only price with a "from" qualifier for multiple variants', () => {
+    const wrapper = mount(ProductCard, { props: { data: product({ skuCount: 2 }) }, global })
     const price = wrapper.get('[data-testid="product-card-price"]').text()
 
     expect(price).toContain('¥39.90')
@@ -107,22 +107,22 @@ describe('ProductCard', () => {
     expect(wrapper.get('[data-testid="product-card-meta"]').text()).toContain('未知卖家')
   })
 
-  it('strikes through the original price and shows how deep the discount is', () => {
+  it('shows a reference price without inventing a promotion from it', () => {
     const wrapper = mount(ProductCard, {
-      props: { data: product({ minPriceAmount: '20.00', originalAmount: '40.00' }) }, global
+      props: { data: product({ minPriceAmount: '20.00', originalPoints: null, originalAmount: '40.00' }) }, global
     })
 
     expect(wrapper.get('[data-testid="product-card-original-price"]').text()).toContain('¥40.00')
-    expect(wrapper.get('[data-testid="product-card-discount"]').text()).toBe('5 折')
+    expect(wrapper.find('[data-testid="product-card-product-discount"]').exists()).toBe(false)
   })
 
-  it('keeps the half-tenth on the badge instead of rounding it away', () => {
+  it('keeps the precise discount rate given by the active promotion', () => {
     const wrapper = mount(ProductCard, {
-      props: { data: product({ minPriceAmount: '85.00', originalAmount: '100.00' }) }, global
+      props: { data: product({ minPriceAmount: '85.00', originalPoints: null, originalAmount: '100.00', productDiscount: { name: null, rate: '0.85', endsAt: null } }) }, global
     })
 
     // 8.5 折四舍五入成 9 折就是虚标，差的那半折正是买家在比的
-    expect(wrapper.get('[data-testid="product-card-discount"]').text()).toBe('8.5 折')
+    expect(wrapper.get('[data-testid="product-card-product-discount"]').text()).toContain('8.5 折')
   })
 
   it('draws neither badge nor strikethrough without an original price', () => {
@@ -135,7 +135,7 @@ describe('ProductCard', () => {
   it('does not compare a points price against a cash original', () => {
     const wrapper = mount(ProductCard, {
       props: {
-        data: product({ minPriceAmount: null, minPricePoints: 500, originalAmount: '40.00' })
+        data: product({ minPriceAmount: null, minPricePoints: 500, originalPoints: null, originalAmount: '40.00' })
       },
       global
     })
@@ -147,14 +147,14 @@ describe('ProductCard', () => {
 
   it('marks a running flash sale with its own badge, by the rate the server gave', () => {
     const wrapper = mount(ProductCard, {
-      props: { data: product({ minPriceAmount: '33.92', originalAmount: '39.90', flashSale: { rate: '0.85', endsAt: '2026-10-27T08:00:00Z' } }) },
+      props: { data: product({ minPriceAmount: '33.92', originalPoints: null, originalAmount: '39.90', productDiscount: { name: null, rate: '0.85', endsAt: '2026-10-27T08:00:00Z' } }) },
       global
     })
 
-    expect(wrapper.get('[data-testid="product-card-flash-sale"]').text()).toBe('限时 8.5 折')
+    expect(wrapper.get('[data-testid="product-card-product-discount"]').text()).toContain('限时 8.5 折')
     // 不再叠一个由价钱倒推的普通折扣角标
     expect(wrapper.find('[data-testid="product-card-discount"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="product-card-original-price"]').text()).toBe('¥39.90')
+    expect(wrapper.get('[data-testid="product-card-original-price"] .sr-only').text()).toBe('¥39.90')
   })
 
   it('mentions the number of variants only when there is a choice to make', () => {
@@ -164,5 +164,14 @@ describe('ProductCard', () => {
     // "1 种规格"是废话，占着卡片上本来就紧张的一行
     expect(mount(ProductCard, { props: { data: product({ skuCount: 1 }) }, global })
       .find('[data-testid="product-card-sku-count"]').exists()).toBe(false)
+  })
+
+  it('shows the promotion name and real points reference price below the image', () => {
+    const wrapper = mount(ProductCard, { props: { data: product({ minPriceAmount: null, minPricePoints: 2500, originalPoints: 5000,
+      productDiscount: { name: '消费立减', rate: '0.5', endsAt: null } }) }, global })
+    expect(wrapper.get('[data-testid="product-card-product-discount"]').text()).toContain('消费立减')
+    expect(wrapper.get('[data-testid="product-card-original-price"] .sr-only').text()).toBe('5000 积分')
+    expect(wrapper.find('[data-testid="product-card-from"]').exists()).toBe(false)
+    expect(wrapper.find('[data-price-currency="points"]').exists()).toBe(true)
   })
 })

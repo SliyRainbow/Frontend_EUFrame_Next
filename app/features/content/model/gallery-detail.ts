@@ -1,4 +1,3 @@
-import type { ContentFact } from './content-facts'
 import type { ContentRecommendationItem } from '../../../types/content'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './article-view'
 import { createPlaceholderContentActions } from './article-view'
@@ -12,6 +11,9 @@ export interface GalleryImageView {
   altText: string
   sourceUrl: string
   thumbnailUrl: string
+  /** 展示文件的尺寸；未提供时沿用原图尺寸，null 表示尺寸未知。 */
+  thumbnailWidth?: number | null
+  thumbnailHeight?: number | null
   width: number | null
   height: number | null
 }
@@ -29,7 +31,6 @@ export interface GalleryDetailDTO {
   liked: boolean
   collected: boolean
   tags: string[]
-  facts?: ContentFact[]
   coverUrl: string
   layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'
   images: GalleryImageView[]

@@ -4,7 +4,7 @@
  *
  * 审核展示完整商品信息；整体编辑保留未修改的分类等字段，加载失败不清空原值。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
@@ -12,7 +12,7 @@ import DataTable, { type AdminTableColumn } from '../../../components/admin/Data
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminProductDetailDialog from '../../../components/admin/commerce/AdminProductDetailDialog.vue'
 import AdminProductCategorySelect from '../../../components/admin/commerce/AdminProductCategorySelect.vue'
-import { safeImageUrl } from '../../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../../utils/safe-url'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -65,6 +65,7 @@ const reason = ref('')
 const editing = ref<AdminProduct | null>(null)
 /** categoryId 为空串表示「不分类」。 */
 const editForm = ref({ title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' })
+const ContentRichTextEditor = defineAsyncComponent(() => import('../../../components/content/editor/ContentRichTextEditor.vue'))
 
 /**
  * 编辑表单的分类：全量分类（含停用项，用来认出当前分类已停用）在第一次打开编辑时取，之后复用。
@@ -453,7 +454,7 @@ onMounted(() => { void load() })
     <!-- 管理员修改：权威操作，不改状态、不触发重新审核 -->
     <ModalDialog
       :open="editing !== null"
-      max-width="34rem"
+      max-width="56rem"
       :title="t('admin.products.editTitle')"
       data-testid="admin-products-edit-dialog"
       @close="editing = null"
@@ -478,14 +479,10 @@ onMounted(() => { void load() })
           :maxlength="PRODUCT_SUBTITLE_MAX_LENGTH"
           @input="editForm.subtitle = valueFromEvent($event)"
         />
-        <md-outlined-text-field
-          class="w-full"
-          type="textarea"
-          :rows="4"
-          :label="t('admin.products.fields.description')"
-          :value="editForm.description"
-          @input="editForm.description = valueFromEvent($event)"
-        />
+        <section class="space-y-2">
+          <h3 class="text-sm font-semibold">{{ t('admin.products.fields.description') }}</h3>
+          <ContentRichTextEditor v-if="editing" v-model="editForm.description" :max-length="300000" images="preserve" test-id="admin-product-description" />
+        </section>
         <md-outlined-text-field
           class="w-full"
           :label="t('admin.products.fields.coverUrl')"

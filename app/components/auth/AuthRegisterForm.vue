@@ -11,7 +11,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
 import { requestRegistrationCode } from '../../services/auth/auth-service'
-import { validateEmail, validateRegister, validateVerificationCode } from '../../utils/formValidation'
+import { validateEmail, validateRegister, validateVerificationCode } from '../../features/user/model/account-validation'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 const username = ref('')

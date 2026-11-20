@@ -37,13 +37,13 @@ describe('game detail presentation', () => {
       links: [{ id: 'l1', label: '百度网盘', platform: 'WINDOWS', host: 'pan.baidu.com' }]
     })])
     expect(result.releases[0]!.packages).toEqual([
-      expect.objectContaining({ id: 'p1', assetId: 's1', label: '', platform: 'WINDOWS', architecture: 'X64', fileName: 'MyGame-Win64.zip', byteSize: 1048576 }),
+      expect.objectContaining({ id: 'p1', assetId: 's1', label: '', platform: 'OTHER', architecture: 'ANY', fileName: '20240105145956227-MyGame-Win64.zip', byteSize: 1048576 }),
       expect.objectContaining({ id: 'p2', assetId: 's2', label: '安卓版', platform: 'ANDROID', architecture: 'ARM64', fileName: 'game.apk' })
     ])
     expect(result.actions.map(action => action.key)).toEqual(['like', 'favorite', 'comment', 'share', 'download'])
   })
 
-  it('guesses only from the file name, never from the storage address', () => {
+  it('preserves unspecified platform and architecture for files hosted on a platform-named domain', () => {
     const stored = [{ ...packages[0]!, fileName: '主程序.zip', source: { ...packages[0]!.source, url: 'https://game.blob.core.windows.net/win64/x.zip' } }]
     const [item] = mapContentArticleToGameDetail(article([release({ packages: stored })])).releases[0]!.packages
     expect(item).toMatchObject({ platform: 'OTHER', architecture: 'ANY' })
@@ -84,5 +84,57 @@ describe('game detail presentation', () => {
   it('passes native instructions and disclosures through unchanged', () => {
     const bodyHtml = '<details><summary>Installation</summary><div data-details-body=""><p>Instructions</p></div></details>'
     expect(mapContentArticleToGameDetail({ ...article([release({ packages })]), bodyHtml }).bodyHtml).toBe(bodyHtml)
+  })
+
+  it('uses only the authored cover when legacy promotional images and videos exist', () => {
+    const source = article([release({ packages })])
+    if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
+    source.content.media = [
+      { position: 2, label: 'Trailer', source: { id: 'm2', url: '/api/content/media-assets/302/content', mimeType: 'video/mp4', byteSize: 100, durationMs: 20000, width: 1920, height: 1080 } },
+      { position: 0, label: 'Screenshot', source: { id: 'm1', url: '/api/content/media-assets/301/content', mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }
+    ]
+    expect(mapContentArticleToGameDetail(source).coverUrl).toBe('/cover.jpg')
+  })
+
+  it('shows only the cover without promotional media and leaves the body illustrations in place', () => {
+    // 正文配图常跟着文字说明，不抽进图集
+    const source = article([])
+    source.bodyHtml = '<p>开始界面</p><p><img src="/api/content/media-assets/301/content" alt="Visible"></p><p>可以自己捏马</p>'
+    const result = mapContentArticleToGameDetail(source)
+    expect(result.coverUrl).toBe('/cover.jpg')
+    expect(result.bodyHtml).toBe(source.bodyHtml)
+  })
+
+  it('does not turn promotional media into a cover when the authored cover is absent', () => {
+    const source = article([])
+    if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
+    source.content.media = [{ position: 0, label: '', source: { id: '301', url: '/shot.png', mimeType: 'image/png', byteSize: 10, durationMs: null, width: null, height: null } }]
+    expect(mapContentArticleToGameDetail({ ...source, cover: null }).coverUrl).toBe('')
+  })
+
+  it('preserves the author’s image section even when promotional assets use the same images', () => {
+    const source = article([])
+    if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
+    source.content.media = [301, 302].map((id, position) => ({ position, label: '', source: { id: String(id), url: `/api/content/media-assets/${id}/content`, mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }))
+    source.bodyHtml = '<h2>介绍</h2><p>一款冒险游戏</p><p><img src="/api/content/media-assets/303/content" alt="插图"></p>'
+      + '<h2>图片</h2><p><img src="/api/content/media-assets/301/content"></p><p><img src="/api/content/media-assets/302/content"></p>'
+    const result = mapContentArticleToGameDetail(source)
+    expect(result.coverUrl).toBe('/cover.jpg')
+    expect(result.bodyHtml).toBe(source.bodyHtml)
+  })
+
+  it('preserves a cover repeated in the author’s text', () => {
+    const source = article([])
+    source.cover = { ...source.cover!, id: '301', url: '/api/content/media-assets/301/content' }
+    source.bodyHtml = '<p><img src="/api/content/media-assets/301/content"></p><p>正文</p><p><img src="/api/content/media-assets/306/content"></p>'
+    const result = mapContentArticleToGameDetail(source)
+    expect(result.coverUrl).toBe('/api/content/media-assets/301/content')
+    expect(result.bodyHtml).toBe(source.bodyHtml)
+  })
+
+  it('does not expose an unsafe cover URL', () => {
+    const source = article([])
+    source.cover = { ...source.cover!, url: 'javascript:alert(1)' }
+    expect(mapContentArticleToGameDetail(source).coverUrl).toBe('')
   })
 })

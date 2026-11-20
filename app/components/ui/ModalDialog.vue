@@ -123,6 +123,7 @@ watch(() => props.open, async (open) => {
           <header v-if="header" class="modal-dialog__header">
             <UIcon v-if="icon" :name="icon" class="size-6 text-[var(--md-sys-color-primary)]" />
             <h2 class="modal-dialog__title">{{ title }}</h2>
+            <slot name="headerActions" />
             <IconButton
               v-if="closable"
               class="modal-dialog__close"

@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import EvaluationStars from './EvaluationStars.vue'
 import EvaluationPhotos from './EvaluationPhotos.vue'
-import { safeImageUrl } from '../../composables/ui/useSafeUrl'
+import { safeImageUrl } from '../../utils/safe-url'
 import { formatEvaluationDate } from '../../features/commerce/presentation/evaluation'
 import type { PublicEvaluation } from '../../features/commerce/model/evaluation'
 

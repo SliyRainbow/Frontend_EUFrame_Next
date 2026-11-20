@@ -16,11 +16,12 @@ import type { AudioPlayerController } from '../../../composables/content/useAudi
 import type { MusicPlayableItem } from '../../../features/content/model/music-detail'
 import type { MusicLyricsSource } from '../../../types/music'
 import { selectedOf } from '../../../utils/control-value'
-import { parsePlaybackTime } from '../../../utils/music-time'
+import { parsePlaybackTime } from '../../../utils/playback-time'
 import MusicCoverArt from './MusicCoverArt.vue'
 import MusicLyricsPanel from './MusicLyricsPanel.vue'
 import MusicPlayerControls from './MusicPlayerControls.vue'
 import MusicTrackQueue from './MusicTrackQueue.vue'
+import EmptyState from '../../ui/EmptyState.vue'
 
 const props = withDefaults(defineProps<{
   /** 作品标题：曲目没有名字时用它，也是封面的替代文字 */
@@ -77,7 +78,7 @@ watch(() => props.tracks.length, length => { if (length < 2) queueOpen.value = f
             <p v-if="position" data-testid="music-track-position" class="text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ position }}</p>
             <h2 data-testid="music-current-title" class="line-clamp-2 text-lg font-bold leading-snug sm:text-xl">{{ trackTitle }}</h2>
             <p v-if="subtitle" data-testid="music-track-subtitle" class="mt-0.5 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ subtitle }}</p>
-            <p v-if="!tracks.length" data-testid="music-player-empty" class="mt-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('music.source.none') }}</p>
+            <EmptyState v-if="!tracks.length" data-testid="music-player-empty" compact icon="i-lucide-music-2" :message="t('music.source.none')" />
             <p v-if="failed" data-testid="music-player-error" role="alert" class="mt-2 text-sm text-[var(--md-sys-color-error)]">{{ t('music.player.error') }}</p>
           </div>
           <md-icon-button

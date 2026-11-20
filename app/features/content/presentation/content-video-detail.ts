@@ -1,7 +1,6 @@
-import { contentFacts } from './content-facts'
 import type { ContentArticleDetail, VideoSubtitle } from '../model/content-article'
 import type { VideoDanmakuDTO, VideoDetailDTO, VideoEpisodeDTO, VideoPlayerDTO, VideoPlayerSubtitle } from '../model/video-detail'
-import { buildContentActions, formatContentCount, formatContentDate, formatMediaDuration, mapContentAuthor, totalMediaDuration } from './content-detail-presentation'
+import { buildContentActions, formatContentCount, formatContentDate, formatMediaDuration, mapContentAuthor } from './content-detail-presentation'
 import { buildDownloadManifest } from './content-download-manifest'
 
 /** 播放器自己能解析的字幕格式；TTML 放不了 */
@@ -70,8 +69,9 @@ export function mapContentArticleToVideoDetail(
     likes: formatContentCount(article.stats.likes),
     liked: false,
     collected: false,
-    description: article.bodyHtml || article.summary,
-    tags: [...article.tags], facts: contentFacts(article),
+    summary: article.summary,
+    description: article.bodyHtml,
+    tags: [...article.tags],
     taxonomy: [...article.taxonomy],
     player: {
       provider: 'artplayer',
@@ -84,7 +84,6 @@ export function mapContentArticleToVideoDetail(
     author: mapContentAuthor(article),
     actions: buildContentActions(article, downloadGroups.length > 0),
     episodes,
-    totalDuration: totalMediaDuration(article.content.episodes.map(episode => episode.source)),
     recommendations: [],
     comments: [],
     danmaku,

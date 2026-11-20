@@ -2,7 +2,7 @@
  * 版块目录：同一 Nuxt 应用及会话内共享；关注状态随账号变化重新读取。
  * 关注操作就地更新共享状态，版块卡/发帖表单都能即时反映。
  *
- * immediate: true（论坛页面用）时：
+ * immediate: true 时：
  *   - SSR 期间 onServerPrefetch 预取，版块卡随首帧直出，不再客户端迟到插入；
  *   - 客户端路由跳转由 onMounted 兜底加载，loaded 标志保证水合后与重复调用幂等。
  * 默认 false，交互场景（发帖表单）按需自行调 load。
@@ -13,7 +13,7 @@ import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#import
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../features/forum/api/forum'
-import type { Fetcher } from '../../services/http'
+import { ApiError, type Fetcher } from '../../services/http'
 
 interface BoardLoad { controller: AbortController; promise: Promise<void> }
 const activeLoads = new WeakMap<object, BoardLoad>()
@@ -69,7 +69,8 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
         boards.value = result
         loaded.value = true
       } catch (err) {
-        // Failed reads remain retryable; obsolete sessions cannot update shared state.
+        if (err instanceof ApiError) err.silent = true
+        // 目录失败由页面统一展示；过期会话不得更新共享状态。
         if (current()) errorKey.value = (err as { messageKey?: string } | null)?.messageKey ?? 'api.forum.fetchForumBoards'
       } finally {
         if (activeLoads.get(app) === request) {

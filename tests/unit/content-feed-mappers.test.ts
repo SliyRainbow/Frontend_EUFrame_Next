@@ -26,6 +26,7 @@ describe('content feed mappers', () => {
     expect(card).toMatchObject({
       id: '42',
       title: '后端视频标题',
+      summary: '简介',
       uploader: '作者昵称',
       avatarUrl: 'https://cdn.local/u7.png',
       plays: '1.2万',
@@ -101,7 +102,7 @@ describe('content feed mappers', () => {
     expect(gallery.ratio).toBe('1:1')
   })
 
-  it('forwards real cover dimensions to gallery cards', () => {
+  it('forwards the summary and real cover dimensions to gallery cards', () => {
     const gallery = mapContentToGalleryCard({
       ...baseContent,
       type: 'GALLERY',
@@ -110,6 +111,6 @@ describe('content feed mappers', () => {
       preview: { kind: 'GALLERY', layoutStyle: 'MASONRY', aspectRatio: '4:5' }
     })
 
-    expect(gallery).toMatchObject({ coverWidth: 3541, coverHeight: 5016 })
+    expect(gallery).toMatchObject({ summary: '简介', coverWidth: 3541, coverHeight: 5016 })
   })
 })

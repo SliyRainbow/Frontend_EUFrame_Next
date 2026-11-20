@@ -167,6 +167,9 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
           items: entry.items,
           nextCursor: entry.nextCursor,
           hasMore: entry.hasMore,
+          seed: entry.seed,
+          personalized: entry.personalized,
+          batchId: entry.batchId,
           loaded: true
         }
       }
@@ -221,16 +224,20 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     promise = (async () => {
       try {
         const page = await fetchPage(undefined, controller.signal)
-        if (refreshOptions.preservePagination) {
+        const previousBatch = ensureFingerprint().batchId
+        const changedBatch = page.batchId !== undefined && page.batchId !== previousBatch
+        if (refreshOptions.preservePagination && !changedBatch) {
           const current = ensureFingerprint()
           if (runtime.generation !== generation) return
           const firstPageIds = new Set(page.items.map(item => item.id))
           const retainedTail = current.items.filter(item => !firstPageIds.has(item.id))
-          const hasDeepPages = current.items.length > page.items.length || current.nextCursor !== null
+          const keepCursor = current.hasMore && current.nextCursor !== null
           writeSnapshot({
+            ...snapshotFromPage(page),
             items: [...page.items, ...retainedTail],
-            nextCursor: hasDeepPages ? current.nextCursor : page.nextCursor,
-            hasMore: hasDeepPages ? current.hasMore : page.hasMore,
+            // 已结束的列表可能出现新内容，必须采用新响应的分页状态。
+            nextCursor: keepCursor ? current.nextCursor : page.nextCursor,
+            hasMore: keepCursor || page.hasMore,
             loaded: true
           }, generation)
         } else {
@@ -310,6 +317,11 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         if (runtime.generation !== generation) return
         const current = ensureFingerprint()
         if (runtime.generation !== generation) return
+        if (page.batchId !== undefined && page.batchId !== current.batchId) {
+          writeSnapshot(snapshotFromPage(page), generation)
+          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+          return
+        }
         Object.assign(current, {
           items: mergeUniqueItems(current.items, page.items),
           nextCursor: page.nextCursor,
@@ -321,6 +333,12 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         })
       } catch (error) {
         if (isAbortError(error)) return
+        if (runtime.generation === generation && error instanceof ApiError && (error.code === 400 || error.code === 410)) {
+          // 游标可能在发布或排序窗口切换后失效，从第一页恢复一次，避免反复重试同一旧游标。
+          await softRefresh()
+          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+          return
+        }
         if (runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
         throw error
       } finally {

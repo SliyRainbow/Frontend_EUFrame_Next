@@ -49,6 +49,7 @@ const hasLoadingSlot = !!slots.loading
 const sentinelRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 let cooldown = false
+let cooldownTimer: ReturnType<typeof setTimeout> | undefined
 // "弹药"：只有哨兵从视口"离开过"才允许下一次触发。
 // 防止"触底→加载→新内容把哨兵下推但仍在 rootMargin 200px 内→observer 因布局抖动
 // 重发 callback→再次触发"的死循环。这条规则对齐 B站 / Twitter：用户必须主动再
@@ -67,12 +68,27 @@ let awaitingFinish = false
 // 滚到底能正常触发。这是用户报告"滚回一点再下拉才行"的根因修复。
 let lastIntersecting = false
 
+function requestNextPage() {
+  if (!props.autoLoad || !lastIntersecting || !armed || awaitingFinish || cooldown || props.loadingMore || !props.hasMore) return
+  armed = false
+  awaitingFinish = true
+  cooldown = true
+  cooldownTimer = setTimeout(() => {
+    cooldownTimer = undefined
+    cooldown = false
+    // A deliberate leave/re-entry during the cooldown must not be lost.
+    // `armed` still prevents loading repeatedly while the sentinel stays put.
+    requestNextPage()
+  }, props.cooldownMs)
+  emit('load-more')
+}
+
 function setupObserver() {
   if (typeof window === 'undefined') return
   if (!sentinelRef.value) return
   if (!props.autoLoad) return
   if (typeof IntersectionObserver === 'undefined') return
-  observer?.disconnect()
+  teardownObserver()
   armed = true
   awaitingFinish = false
   lastIntersecting = false
@@ -85,15 +101,7 @@ function setupObserver() {
         if (!awaitingFinish) armed = true
         continue
       }
-      if (!armed) continue
-      if (cooldown) continue
-      if (props.loadingMore) continue
-      if (!props.hasMore) continue
-      armed = false
-      awaitingFinish = true
-      cooldown = true
-      emit('load-more')
-      setTimeout(() => { cooldown = false }, props.cooldownMs)
+      requestNextPage()
     }
   }, {
     rootMargin: `${props.rootMarginPx}px 0px`
@@ -104,6 +112,9 @@ function setupObserver() {
 function teardownObserver() {
   observer?.disconnect()
   observer = null
+  if (cooldownTimer !== undefined) clearTimeout(cooldownTimer)
+  cooldownTimer = undefined
+  cooldown = false
 }
 
 watch(sentinelRef, (el) => {
@@ -129,6 +140,7 @@ watch(() => props.loadingMore, (now, prev) => {
   if (prev && !now) {
     awaitingFinish = false
     if (!lastIntersecting) armed = true
+    requestNextPage()
   }
 })
 
@@ -144,6 +156,11 @@ onBeforeUnmount(teardownObserver)
         aria-hidden="true"
         class="h-px w-full"
       />
+      <div v-if="autoLoad && !loadingMore" class="mt-4 flex justify-center py-2">
+        <button type="button" data-testid="infinite-scroll-load-more" class="ui-action ui-action--tonal" @click="emit('load-more')">
+          {{ t('common.continueLoading') }}
+        </button>
+      </div>
       <!-- 已到自动加载窗口上限：内容仍可达，但要用户显式继续 -->
       <div
         v-if="!autoLoad && !loadingMore"
@@ -182,7 +199,7 @@ onBeforeUnmount(teardownObserver)
       data-testid="infinite-scroll-end"
       class="mt-4 flex justify-center py-2 text-sm text-slate-400 dark:text-slate-500"
     >
-      {{ t('common.noMoreContent') }}
+      <slot name="end">{{ t('common.noMoreContent') }}</slot>
     </div>
   </div>
 </template>

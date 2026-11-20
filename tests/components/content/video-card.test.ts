@@ -46,19 +46,21 @@ describe('VideoCard', () => {
     expect(wrapper.find('[data-testid="video-card-duration"]').exists()).toBe(false)
   })
 
-  it('renders title with line-clamp-2 and font-semibold', () => {
+  it('renders a single-line title with its full text available', () => {
     const wrapper = mount(VideoCard, { props: { data: sample }, global })
     const title = wrapper.get('[data-testid="video-card-title"]')
     expect(title.text()).toContain('视频标题示例')
-    expect(title.classes()).toContain('line-clamp-2')
+    expect(title.classes()).toContain('truncate')
+    expect(title.attributes('title')).toBe(sample.title)
     expect(title.classes()).toContain('font-semibold')
   })
 
-  it('reserves two title lines so meta rows align across cards', () => {
+  it('uses one title line for short titles as well', () => {
     const wrapper = mount(VideoCard, { props: { data: { ...sample, title: '短标题' } }, global })
     const title = wrapper.get('[data-testid="video-card-title"]')
 
-    expect(title.classes()).toContain('h-10')
+    expect(title.classes()).toContain('leading-5')
+    expect(title.classes()).not.toContain('h-10')
   })
 
   it('renders uploader with ellipsis truncation and omits publish date in meta row', () => {
