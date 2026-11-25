@@ -32,6 +32,14 @@ const interacting = ref(false)
 const tagsOpen = ref(false)
 const mosaicAnimations = new Map<HTMLElement, Animation>()
 let selectionRevision = 0
+// 换位时只有变宽/变窄的两张卡会重排内部文案，这一段先把文案隐去，尺寸走完再淡入。
+const turningIds = ref<string[]>([])
+let turningTimer: ReturnType<typeof setTimeout> | null = null
+function markTurning(indexes: number[]) {
+  turningIds.value = indexes.map(index => items.value[index]?.id).filter((id): id is string => Boolean(id))
+  if (turningTimer) clearTimeout(turningTimer)
+  turningTimer = setTimeout(() => { turningIds.value = [] }, 420)
+}
 
 function stopMosaicMotion() {
   for (const animation of mosaicAnimations.values()) animation.cancel()
@@ -60,7 +68,7 @@ watch([compact, reducedMotion, () => props.loading], () => {
   selectionRevision++
   stopMosaicMotion()
 })
-onBeforeUnmount(() => { selectionRevision++; stopMosaicMotion() })
+onBeforeUnmount(() => { selectionRevision++; stopMosaicMotion(); if (turningTimer) clearTimeout(turningTimer) })
 const { interacting: swiping, handlers: { onPointerdown: onSwipePointerDown, onClickCapture: onSwipeClick, ...swipeHandlers } } = useCarouselSwipe({
   enabled: () => !props.loading && items.value.length > 1,
   onSwipe: direction => scroll(direction)
@@ -107,7 +115,7 @@ async function select(index: number) {
   const previous = changed && compact.value && !reducedMotion.value
     ? originalCards().map(element => ({ element, bounds: element.getBoundingClientRect() })) : []
   const revision = changed ? ++selectionRevision : selectionRevision
-  if (changed) { stopMosaicMotion(); tagsOpen.value = false }
+  if (changed) { stopMosaicMotion(); tagsOpen.value = false; markTurning([activeIndex.value, index]) }
   activeIndex.value = index
   resetAutoplay()
   await nextTick()
@@ -277,6 +285,7 @@ watch([items, () => props.loading], async ([current], [previous]) => {
         <GalleryFeatureCard
           v-for="(item, index) in loading ? [] : items" :key="item.id" :data="item"
           data-gallery-original :data-gallery-index="index" :data-gallery-slot="(index - activeIndex + items.length) % items.length"
+          :data-turning="turningIds.includes(item.id) ? 'true' : undefined"
           :active="index === activeIndex" :loading="index === 0 ? 'eager' : 'lazy'" :style="{ '--gallery-order': index }"
           @pointerenter="onCardEnter($event, index)" @tags-open-change="tagsOpen = $event" />
       </div>

@@ -6,7 +6,9 @@
 .gallery-feature__entry { --gallery-corner: var(--md-sys-shape-extra-large); position: relative; display: flex; width: var(--gallery-feature-card-width); min-width: 0; min-height: var(--gallery-feature-height); flex: 0 0 auto; flex-direction: column; justify-content: flex-end; overflow: visible; border-radius: var(--gallery-corner); clip-path: inset(0 round var(--gallery-corner)); background: var(--ef-content-card-media); transition: width var(--gallery-feature-transition) var(--md-motion-emphasized); }
 .gallery-feature__entry.is-active { width: var(--gallery-active-card-width); }
 .gallery-feature__artwork { position: absolute; inset: 0; height: 100%; overflow: hidden; background: var(--ef-content-card-media, var(--md-sys-color-surface-container-high)); }
-.gallery-feature__caption { position: relative; z-index: 2; display: flex; min-width: 0; flex-direction: column; padding: 1rem 0 0; pointer-events: none; }
+.gallery-feature__caption { position: relative; z-index: 2; display: flex; min-width: 0; flex-direction: column; padding: 1rem 0 0; pointer-events: none; opacity: 1; transition: opacity 220ms var(--md-motion-emphasized); }
+/* 换位时变宽/变窄的卡会重排文案：先隐去（不做淡出，否则会看到重排后的样子），宽度走完再淡入 */
+.gallery-feature__entry[data-turning='true'] .gallery-feature__caption { opacity: 0; visibility: hidden; transition: none; animation-play-state: paused; }
 .gallery-feature__meta { display: flex; height: 1.5rem; min-width: 0; align-items: center; justify-content: space-between; gap: 0.5rem; color: inherit; }
 .gallery-feature__controls { display: flex; min-height: 2.5rem; justify-content: center; }
 /* Composite artwork and caption before the rounded clip, including fractional
@@ -87,6 +89,7 @@
   .gallery-feature__entry.is-active .gallery-feature__caption { animation: none; }
   .gallery-feature__entry[data-gallery-original].is-active { animation: none; }
   .gallery-feature-card__image,
+  .gallery-feature__caption,
   .gallery-feature-card__title { transition: none; }
   .gallery-feature-card:hover .gallery-feature-card__image,
   .gallery-feature-card:focus-within .gallery-feature-card__image { transform: none; }

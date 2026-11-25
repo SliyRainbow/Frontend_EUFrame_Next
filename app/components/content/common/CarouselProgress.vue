@@ -16,9 +16,9 @@ const animationStyle = computed(() => ({
 
 <template>
   <span class="carousel-progress" :class="`carousel-progress--${variant}`" :style="animationStyle" :data-running="progress.running" aria-hidden="true">
-    <svg v-if="variant === 'outline'" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <rect class="carousel-progress__track" x="1.5" y="2.5" width="97" height="95" rx="6" ry="10" vector-effect="non-scaling-stroke" />
-      <rect :key="progress.revision" class="carousel-progress__stroke" x="1.5" y="2.5" width="97" height="95" rx="6" ry="10" pathLength="1" vector-effect="non-scaling-stroke" />
+    <svg v-if="variant === 'outline'">
+      <rect class="carousel-progress__track" x="0" y="0" width="100%" height="100%" />
+      <rect :key="progress.revision" class="carousel-progress__stroke" x="0" y="0" width="100%" height="100%" pathLength="1" />
     </svg>
     <span v-else :key="progress.revision" class="carousel-progress__fill" />
   </span>
@@ -31,7 +31,17 @@ const animationStyle = computed(() => ({
 .carousel-progress__fill { position: absolute; inset: 0; background: currentColor; transform-origin: left center; animation-name: carousel-progress-fill; }
 .carousel-progress--outline { z-index: 2; }
 .carousel-progress--outline svg { display: block; width: 100%; height: 100%; }
-.carousel-progress--outline rect { fill: none; stroke: currentColor; stroke-width: 3; }
+/*
+ * 描边走封面自己的边：圆角用 rx 跟宿主同值（不再用 viewBox 拉伸，否则圆角被拉成椭圆、
+ * 与封面边缘错位）；描边画在边界上，外侧一半交给容器的圆角裁掉，可见宽度正好是 stroke-width 的一半。
+ */
+.carousel-progress--outline rect {
+  rx: var(--carousel-progress-radius, 12px);
+  ry: var(--carousel-progress-radius, 12px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+}
 .carousel-progress__track { opacity: 0.28; }
 .carousel-progress__stroke { stroke-dasharray: 1; stroke-linecap: round; animation-name: carousel-progress-stroke; }
 @keyframes carousel-progress-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }

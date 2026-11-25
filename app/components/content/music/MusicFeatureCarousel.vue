@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
 import ActionLink from '../../ui/ActionLink.vue'
@@ -63,6 +63,17 @@ const failedCovers = ref(new Set<string>())
 function markCoverFailed(source: string) {
   failedCovers.value.add(source)
 }
+// 翻页期间封面尺寸在变，里面的标签/简介会跟着重排；这段时间先把内容隐去，落位后再淡入。
+const turning = ref(false)
+let turningTimer: ReturnType<typeof setTimeout> | null = null
+function markTurning() {
+  turning.value = true
+  if (turningTimer) clearTimeout(turningTimer)
+  turningTimer = setTimeout(() => { turning.value = false }, 420)
+}
+onBeforeUnmount(() => {
+  if (turningTimer) clearTimeout(turningTimer)
+})
 const repositioning = ref<Record<string, CoverPosition>>({})
 const wrapGeneration = ref<Record<string, number>>({})
 const items = computed(() => props.items.slice(0, 5))
@@ -91,6 +102,7 @@ function select(index: number) {
   const offsets = { active: 0, previous: -1, next: 1, 'previous-outer': -2, 'next-outer': 2, hidden: 0 }
   const focusedCover = document.activeElement?.closest('[data-testid="music-carousel-slide"]')
   const previous = items.value.map((_, itemIndex) => position(itemIndex))
+  if (index !== activeIndex.value) markTurning()
   activeIndex.value = index
   // 换位前保留原位置：先在原侧淡出，再在另一侧展开，反向切换也一样。
   repositioning.value = Object.fromEntries(items.value.flatMap((item, itemIndex) => (
@@ -135,6 +147,7 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
     :aria-label="t('musicCarousel.label')"
     :aria-roledescription="t('musicCarousel.carousel')"
     :aria-busy="loading"
+    :data-turning="turning ? 'true' : undefined"
     @pointerenter="hovered = $event.pointerType === 'mouse'"
     @pointerleave="hovered = false"
     @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
@@ -309,7 +322,9 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
   border-radius: inherit;
   cursor: pointer;
 }
-.music-feature-carousel__cover-details { position: absolute; z-index: 4; inset: auto 0 0; display: flex; flex-direction: column; padding: 1.5rem 0 1rem; color: var(--md-sys-color-on-surface); pointer-events: none; }
+.music-feature-carousel__cover-details { position: absolute; z-index: 4; inset: auto 0 0; display: flex; flex-direction: column; padding: 1.5rem 0 1rem; color: var(--md-sys-color-on-surface); pointer-events: none; opacity: 1; transition: opacity 220ms var(--md-motion-emphasized); }
+/* 翻页时封面在改尺寸，内部内容会跟着重排：这一瞬间先隐去（不做淡出，否则会看到重排后的样子），落位后再淡入 */
+.music-feature-carousel[data-turning='true'] .music-feature-carousel__cover-details { opacity: 0; visibility: hidden; transition: none; }
 .music-feature-carousel__cover-tags-host { min-width: 0; margin: 0 1rem 0.5rem; pointer-events: auto; }
 .music-feature-carousel__cover-tags-host:empty,
 .music-feature-carousel__cover-tags-skeleton { display: none; }
@@ -463,6 +478,7 @@ p.music-feature-carousel__summary:empty { display: none; }
   .music-feature-carousel__slide,
   .music-feature-carousel__jacket,
   .music-feature-carousel__jacket::after,
+  .music-feature-carousel__cover-details,
   .music-feature-carousel__image { transition: none; }
   .music-feature-carousel__cover-summary { transition: none; }
   .music-feature-carousel__jacket:focus-within,

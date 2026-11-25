@@ -90,6 +90,21 @@ describe('MusicFeatureCarousel', () => {
     expect(wrapper.find('section').exists()).toBe(false)
   })
 
+  it('hides the cover overlay while the covers resize and brings it back afterwards', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
+    try {
+      expect(wrapper.get('section').attributes('data-turning')).toBeUndefined()
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      expect(wrapper.get('section').attributes('data-turning')).toBe('true')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(wrapper.get('section').attributes('data-turning')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('rotates automatically, pauses on hover, resumes and disposes its timer', async () => {
     vi.useFakeTimers()
     const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })

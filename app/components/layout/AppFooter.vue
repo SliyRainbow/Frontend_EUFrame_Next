@@ -44,7 +44,7 @@ const documentLinks = [
     <nav class="app-footer__links" :aria-label="t('footer.navigation')">
       <NuxtLink v-for="link in documentLinks" :key="link.key" :data-testid="`footer-${link.key}`" :to="link.to" class="app-footer__link">{{ t(link.label) }}</NuxtLink>
       <a v-if="contactEmail" :href="`mailto:${contactEmail}`" class="app-footer__link">{{ t('footer.contact') }}</a>
-      <NuxtLink data-testid="footer-documents" :to="documentationRoutes.index" class="app-footer__link app-footer__link--guide">
+      <NuxtLink data-testid="footer-documents" :to="documentationRoutes.index" class="app-footer__link">
         {{ t('documentation.title') }}
       </NuxtLink>
     </nav>
@@ -85,11 +85,6 @@ const documentLinks = [
   text-decoration: none;
   white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease;
-}
-
-.app-footer__link--guide {
-  background: var(--md-sys-color-surface-container);
-  color: var(--md-sys-color-on-surface);
 }
 
 .app-footer__link:hover,
