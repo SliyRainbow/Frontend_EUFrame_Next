@@ -40,8 +40,7 @@ NUXT_PUBLIC_WS_BASE=http://127.0.0.1:8080
 NUXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-- 只在本地跑前端、但要连线上测试接口并读取受保护的 R2 媒体时，参考 [`LOCALHOST.md`](infrastructure/local-development/LOCALHOST.md) 或 [`infrastructure/local-development/README.md`](infrastructure/local-development/README.md)。
-- 生产与预发构建会强制检查上面四个环境变量，漏配直接报错退出。执行 `npm run build` 生成 `.output/` 后，用 `npm start` 启动。
+生产与预发构建会强制检查上面四个环境变量，漏配直接报错退出。执行 `npm run build` 生成 `.output/` 后，用 `npm start` 启动。
 
 ---
 
