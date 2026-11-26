@@ -243,6 +243,7 @@ test('music hides resizing recommendation text while preserving focus and the bl
   await carousel.getByTestId('music-carousel-stage').evaluate(element => element.style.setProperty('--music-carousel-transition', '800ms'))
   const action = carousel.getByTestId('music-carousel-listen')
   await action.focus()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await action.press('ArrowRight')
   await expect(action).toBeFocused()
   await expect(action).toBeVisible()

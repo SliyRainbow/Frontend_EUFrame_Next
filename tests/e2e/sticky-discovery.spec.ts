@@ -243,6 +243,23 @@ test('refresh keeps the viewport still when the first recommendation is already 
   expect(requests.filter(request => !request.recommended)).toHaveLength(1)
 })
 
+async function interruptRefresh(page: Page, before: number, action: 'wheel' | 'latest') {
+  const main = page.getByTestId('app-content')
+  await Promise.all([
+    main.evaluate((el, options) => new Promise<void>(resolve => {
+      function onScroll() {
+        if (el.scrollTop >= options.before - 1 || el.scrollTop <= 100) return
+        el.removeEventListener('scroll', onScroll)
+        if (options.action === 'wheel') el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 120 }))
+        else el.querySelector<HTMLButtonElement>('[data-testid="content-feed-order-latest"]')!.click()
+        resolve()
+      }
+      el.addEventListener('scroll', onScroll)
+    }), { before, action }),
+    page.getByTestId('content-feed-refresh').click()
+  ])
+}
+
 test('user scrolling interrupts the return without replacing the current recommendation batch', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1440, height: 650 })
@@ -250,12 +267,7 @@ test('user scrolling interrupts the return without replacing the current recomme
   await openSection(page, 'video')
   const before = await scrollToLaterRecommendations(page)
   const button = page.getByTestId('content-feed-refresh')
-  await button.click()
-  await page.waitForFunction(start => {
-    const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')!
-    return main.scrollTop < start - 1 && main.scrollTop > 100
-  }, before)
-  await page.getByTestId('app-content').dispatchEvent('wheel', { deltaY: 120 })
+  await interruptRefresh(page, before, 'wheel')
   await expect(button).toHaveAttribute('aria-busy', 'false')
   expect(requests.filter(request => request.recommended)).toHaveLength(1)
   expect(await page.getByTestId('app-content').evaluate(element => element.scrollTop)).toBeGreaterThan(100)
@@ -321,12 +333,7 @@ test('changing order during the return cancels the previous recommendation refre
   await openSection(page, 'video')
   const before = await scrollToLaterRecommendations(page)
   const button = page.getByTestId('content-feed-refresh')
-  await button.click()
-  await page.waitForFunction(start => {
-    const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')!
-    return main.scrollTop < start - 1 && main.scrollTop > 100
-  }, before)
-  await page.getByTestId('content-feed-order-latest').click()
+  await interruptRefresh(page, before, 'latest')
   await expect(page.getByTestId('content-discovery-grid')).toContainText('最新作品')
   await expect(button).toHaveAttribute('aria-busy', 'false')
   expect(requests.filter(request => request.recommended)).toHaveLength(1)

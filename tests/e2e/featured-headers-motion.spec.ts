@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
 import { expectCoverToolbarLayout } from '../fixtures/cover-toolbar'
+import { sampleTransition } from '../fixtures/css-transition'
 
 test.describe('gallery corner compositing', () => {
   test.use({ deviceScaleFactor: 1.25 })
@@ -83,6 +84,7 @@ test('gallery caption visibility follows motion duration and updates immediately
   const cards = hero.getByTestId('gallery-feature-card')
   const link = cards.first().getByTestId('gallery-feature-link')
   await link.focus()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await link.press('ArrowRight')
   const caption = cards.nth(1).locator('.gallery-feature__caption')
   await expect(cards.nth(1).getByTestId('gallery-feature-link')).toBeFocused()
@@ -116,21 +118,9 @@ test('game featured artwork crossfades while the directory retains keyboard sele
   await expect(hero).toBeVisible()
   await expect.poll(() => hero.evaluate(element => element.closest('[inert]') === null)).toBe(true)
   const choices = hero.getByTestId('game-showcase-choice')
+  const readOpacity = await sampleTransition(hero, '.game-showcase__artwork.game-cover-enter-active', 'opacity', [0, 200, 400])
   await choices.nth(1).click()
-  const frames = await hero.evaluate(async element => {
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-    const transitions = element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition && animation.transitionProperty === 'opacity')
-    if (!transitions.length) throw new Error('Missing artwork crossfade')
-    transitions.forEach(animation => animation.pause())
-    const artwork = element.querySelector('[data-testid="game-showcase-cover"]')!.parentElement!
-    const samples = [0, 200, 400].map(time => {
-      transitions.forEach(animation => { animation.currentTime = time })
-      return Number(getComputedStyle(artwork).opacity)
-    })
-    transitions.forEach(animation => animation.finish())
-    return samples
-  })
+  const frames = (await readOpacity()).map(Number)
   expect(frames[0]).toBe(0)
   expect(frames[1]).toBeGreaterThan(0)
   expect(frames[1]).toBeLessThan(1)
@@ -151,7 +141,8 @@ test('game featured artwork crossfades while the directory retains keyboard sele
 })
 
 test('gallery featured strip aligns large covers and visible captions with accessible browsing', async ({ page }, info) => {
-  test.setTimeout(60000)
+  // The desktop case captures skeletons and finished layouts at four widths in both themes.
+  test.slow()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const release = await mockFeatured(page, 'GALLERY')
   await openSection(page, 'gallery')

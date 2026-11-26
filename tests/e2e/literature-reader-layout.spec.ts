@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { sampleTransition } from '../fixtures/css-transition'
 
 test.use({ locale: 'zh-CN' })
 
@@ -192,17 +193,14 @@ test('the directory slides in from the right and respects reduced motion', async
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const toggle = page.getByTestId('literature-chapter-toc-open')
   const toc = page.getByTestId('literature-chapter-toc')
+  const readTransform = await sampleTransition(page.getByTestId('literature-chapter-page'), '.literature-chapter-reader__toc', 'transform', [0, 160, 320])
   await toggle.click()
-  await expect.poll(() => toc.evaluate(element => element.getAnimations().some(animation => (
-    animation instanceof CSSTransition && animation.transitionProperty === 'transform' && animation.playState === 'running'
-  )))).toBe(true)
-  const movement = await toc.evaluate(element => {
-    const animation = element.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'transform')
-    const effect = animation?.effect
-    return effect instanceof KeyframeEffect ? effect.getKeyframes().map(frame => frame.transform) : []
-  })
-  expect(movement[0]).not.toBe('none')
-  expect(movement.at(-1)).toBe('none')
+  const movement = await readTransform()
+  const offsets = await page.evaluate(frames => frames.map(frame => frame === 'none' ? 0 : new DOMMatrix(frame).m41), movement)
+  expect(offsets[0]).toBeGreaterThan(0)
+  expect(offsets[1]).toBeGreaterThan(0)
+  expect(offsets[1]).toBeLessThan(offsets[0]!)
+  expect(offsets[2]).toBeCloseTo(0, 1)
   await expect(toc).toHaveCSS('transform', 'none')
   await page.getByTestId('literature-chapter-toc-close').click()
   await expect(toc).toBeHidden()

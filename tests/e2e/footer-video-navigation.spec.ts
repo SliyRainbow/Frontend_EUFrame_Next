@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
+import { sampleTransition } from '../fixtures/css-transition'
 
 test.use({ locale: 'zh-CN' })
 
@@ -233,24 +234,15 @@ test('video hero overlaps cover transitions and preserves focus when navigation 
   const originalBounds = (await hero.boundingBox())!
   await link.focus()
   await expect(link).toBeFocused()
+  const times = [0, 100, 250, 600]
+  const [readIncoming, readOutgoing] = await Promise.all([
+    sampleTransition(hero, '.video-feature-carousel__artwork.video-cover-enter-active', 'opacity', times),
+    sampleTransition(hero, '.video-feature-carousel__artwork.video-cover-leave-active', 'opacity', times)
+  ])
   await page.keyboard.press('ArrowRight')
+  const [incoming, outgoing] = await Promise.all([readIncoming(), readOutgoing()])
   await expect(link).toHaveAttribute('href', `/video/${ids[1]}`)
-  const samples = await hero.evaluate(async element => {
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-    const incoming = element.querySelector('.video-cover-enter-active')!
-    const outgoing = element.querySelector('.video-cover-leave-active')!
-    const transitions = element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition
-      && (animation.effect as KeyframeEffect).target?.classList.contains('video-feature-carousel__artwork'))
-    if (!incoming || !outgoing || !transitions.length) throw new Error('Missing overlapping cover transitions')
-    transitions.forEach(animation => animation.pause())
-    const frames = [0, 100, 250, 600].map(time => {
-      transitions.forEach(animation => { animation.currentTime = time })
-      return { incoming: Number(getComputedStyle(incoming).opacity), outgoing: Number(getComputedStyle(outgoing).opacity) }
-    })
-    transitions.forEach(animation => animation.finish())
-    return frames
-  })
+  const samples = times.map((_, index) => ({ incoming: Number(incoming[index]), outgoing: Number(outgoing[index]) }))
   expect(samples[0]).toEqual({ incoming: 0, outgoing: 1 })
   expect(samples[1]!.incoming).toBeGreaterThan(0)
   expect(samples[1]!.incoming).toBeLessThan(1)
