@@ -2,7 +2,7 @@
 
 作品详情的评论、推荐使用独立加载和错误状态，基础详情刷新保留已加载区块。仅成员作品对游客显示登录入口；ADULT 分级仍使用通行证引导。评论子回复分批加载，通知可直接定位目标回复；商户经营、购物车及订单等表单工作区自动避让看板娘，防止浮层遮挡操作。
 
-真实用户流程见 `tests/e2e/content-review-regression.spec.ts`、`commerce-lifecycle.spec.ts` 和 `finance-lifecycle.spec.ts`。这些用例由后端 `LiveBrowserSmokeIT` 提供隔离数据，普通前端测试不自行连接生产后端；联合 CI 入口为 `.github/workflows/backend-integration.yml`。
+真实用户流程见 `tests/e2e/content-review-regression.spec.ts`、`commerce-lifecycle.spec.ts` 和 `finance-lifecycle.spec.ts`。推送和 PR 自动运行前端 `quality` 检查。需要联测时，在后端仓库的 Actions → `browser-integration` → `Run workflow` 填写要验证的前端提交，或用本地的前后端源码运行 `LiveBrowserSmokeIT`。两种方式均使用隔离数据。
 
 Nuxt 4 SSR 应用，使用 Vue 3、Pinia、Tailwind CSS、Material Web 和中英文 i18n。
 包括五类作品、论坛、推荐、创作者工作台、账号中心、商城、商户平台及运营后台。
