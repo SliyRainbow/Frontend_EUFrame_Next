@@ -41,6 +41,8 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
     if (path.startsWith('/api/') && path !== '/api/users/me' && response.status() >= 400) errors.push(`${response.status()} ${path}`)
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/forum/highlights', route => fulfill(route, []))
   await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/api/forum/subjects**', route => fulfill(route, []))
   await page.route('**/api/forum/boards', route => fulfill(route, [{ id: '994600', slug: 'general', name: '社区讨论', description: '分享创作与日常。',

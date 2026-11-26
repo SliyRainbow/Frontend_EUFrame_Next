@@ -14,6 +14,21 @@ const product = {
     stockQuantity: 10, position: 0, active: true, acceptsMoney: true, acceptsPoints: false }]
 }
 
+/** Capture the real flight before its 640 ms animation can finish between browser commands. */
+async function pauseNewFlights(page: Page) {
+  await page.evaluate(() => {
+    new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLImageElement && node.hasAttribute('data-cart-flight')) {
+            for (const animation of node.getAnimations()) animation.pause()
+          }
+        }
+      }
+    }).observe(document.body, { childList: true })
+  })
+}
+
 async function setup(page: Page, reducedMotion: 'reduce' | 'no-preference' = 'no-preference') {
   await page.emulateMedia({ reducedMotion })
   await mockAuthenticatedBackground(page)
@@ -68,6 +83,7 @@ async function setup(page: Page, reducedMotion: 'reduce' | 'no-preference' = 'no
 
 test('flies the product to the actual topbar cart only after a successful add', async ({ page }, info) => {
   const state = await setup(page)
+  await pauseNewFlights(page)
   state.delay()
   await page.getByTestId('market-detail-add-cart').click()
   await expect.poll(() => state.requests).toBe(1)
@@ -77,7 +93,6 @@ test('flies the product to the actual topbar cart only after a successful add', 
   await expect(flight).toBeVisible()
   const geometry = await flight.evaluate(element => {
     const animation = element.getAnimations()[0]!
-    animation.pause()
     animation.currentTime = 620
     const box = element.getBoundingClientRect()
     const target = document.querySelector('[data-cart-animation-target]')!.getBoundingClientRect()
@@ -107,10 +122,10 @@ test('reduced motion and failed requests do not create a flying thumbnail', asyn
 
 test('cancels a flight when scrolling or leaving and skips a hidden cart target', async ({ page }) => {
   await setup(page)
+  await pauseNewFlights(page)
   await page.getByTestId('market-detail-add-cart').click()
   const flight = page.locator('[data-cart-flight]')
   await expect(flight).toBeVisible()
-  await flight.evaluate(element => element.getAnimations()[0]!.pause())
   await page.getByTestId('app-content').dispatchEvent('scroll')
   await expect(flight).toHaveCount(0)
   await page.getByTestId('topbar-cart').evaluate(element => { (element as HTMLElement).style.display = 'none' })
@@ -120,7 +135,6 @@ test('cancels a flight when scrolling or leaving and skips a hidden cart target'
   await page.getByTestId('topbar-cart').evaluate(element => { (element as HTMLElement).style.display = '' })
   await page.getByTestId('market-detail-add-cart').click()
   await expect(flight).toBeVisible()
-  await flight.evaluate(element => element.getAnimations()[0]!.pause())
   await page.getByTestId('topbar-cart').click()
   await expect(page).toHaveURL(/\/market\/cart$/)
   await expect(flight).toHaveCount(0)

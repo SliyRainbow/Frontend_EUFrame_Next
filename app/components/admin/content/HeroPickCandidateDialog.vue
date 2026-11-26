@@ -3,6 +3,7 @@
  * 分区精选候选作品检索弹窗：按当前激活的内容分区检索已发布作品并加入 Hero 编排列表。
  */
 import { useI18n } from '#imports'
+import { nextTick, ref } from 'vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import SearchField from '../../ui/SearchField.vue'
@@ -31,6 +32,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const NS = 'admin.heroPicks.picker'
+const candidatesList = ref<HTMLElement | null>(null)
+
+async function selectCandidate(work: AdminContentItem) {
+  emit('select', work)
+  await nextTick()
+  // 添加按钮会被已选标记替换，将焦点留在候选列表，方便继续选择或按 Esc 退出。
+  candidatesList.value?.focus({ preventScroll: true })
+}
 </script>
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
@@ -92,7 +101,7 @@ const NS = 'admin.heroPicks.picker'
       >
         {{ t(`${NS}.empty`) }}
       </div>
-      <ul v-else class="max-h-[26rem] space-y-2 overflow-y-auto pr-1" data-testid="hero-picks-candidate-list">
+      <ul v-else ref="candidatesList" tabindex="-1" class="max-h-[26rem] space-y-2 overflow-y-auto pr-1" data-testid="hero-picks-candidate-list">
         <li
           v-for="work in props.candidates"
           :key="work.id"
@@ -134,7 +143,7 @@ const NS = 'admin.heroPicks.picker'
               type="button"
               :disabled="props.full"
               :data-testid="`hero-picks-select-${work.id}`"
-              @click="emit('select', work)"
+              @click="selectCandidate(work)"
             >
               <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
               {{ t(`${NS}.select`) }}

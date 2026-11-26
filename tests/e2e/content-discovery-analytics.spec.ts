@@ -339,10 +339,18 @@ test('literature reading guide contains a collapsible directory alongside its re
   }
   await expect(page).toHaveURL(url => url.hash === '')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await toggle.click()
-  await expect.poll(() => contents.evaluate(element => element.getAnimations().some(animation => (
-    animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows' && animation.playState === 'running'
-  )))).toBe(true)
+  await Promise.all([
+    contents.evaluate(element => new Promise<void>(resolve => {
+      function onStart(event: Event) {
+        if (event.target === element && (event as TransitionEvent).propertyName === 'grid-template-rows') {
+          element.removeEventListener('transitionstart', onStart)
+          resolve()
+        }
+      }
+      element.addEventListener('transitionstart', onStart)
+    })),
+    toggle.click()
+  ])
   await expect(contents).toHaveCSS('opacity', '1')
   await contents.getByTestId('literature-toc-1').focus()
   await page.keyboard.press('Escape')

@@ -22,8 +22,7 @@ env:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    # Reserve time for prechecks and diagnostics outside the bounded browser step.
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -58,21 +57,35 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+  browser:
+    name: Browser tests (${{ matrix.shard }}/6)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
 
       - name: End-to-end tests
-        timeout-minutes: 20
         run: |
           # Production builds must also work after generated dev files are cleared.
           rm -rf .nuxt
-          npm run test:e2e
+          npm run test:e2e -- --shard=${{ matrix.shard }}/6 --workers=1
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-reports
+          name: playwright-reports-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

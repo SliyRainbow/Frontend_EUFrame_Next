@@ -105,7 +105,7 @@ function stopLoop() {
 }
 
 function syncHitAreas() {
-  if (!renderer || phase.value !== 'ready' || companion.collapsed.value) {
+  if (!renderer || phase.value !== 'ready') {
     characterStyle.value = null
     signStyle.value = null
     return
@@ -121,7 +121,7 @@ function syncHitAreas() {
       }
     : null
 
-  const signHit = renderer.signBounds()
+  const signHit = companion.collapsed.value ? null : renderer.signBounds()
   signStyle.value = signHit && signHit.width > 4 && signHit.height > 4
     ? {
         left: `${signHit.x}px`,
@@ -138,8 +138,7 @@ function syncRendererSize() {
   const width = stageEl.value.clientWidth || stageEl.value.getBoundingClientRect().width
   const height = stageEl.value.clientHeight || stageEl.value.getBoundingClientRect().height
   if (width > 0 && height > 0) {
-    const supersampleDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 2.5))
-    renderer.resize(width, height, supersampleDpr)
+    renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, 2))
   }
 }
 
@@ -494,12 +493,13 @@ onBeforeUnmount(() => {
           class="mascot-dock__canvas"
         />
 
-        <!-- 扒边小猫态：探出侧栏外沿的整块头部区域均为唤出热区，一点即刻跃出完整半身与木牌 -->
+        <!-- 收起态沿可见模型轮廓接收点击，透明区域保留下层页面的交互。 -->
         <button
-          v-if="companion.collapsed.value"
+          v-if="companion.collapsed.value && (characterStyle || phase === 'fallback')"
           type="button"
           data-testid="mascot-recall-button"
           class="mascot-dock__peek-hit"
+          :style="phase === 'ready' ? characterStyle : undefined"
           :aria-label="t('mascot.recall')"
           :title="t('mascot.recall')"
           @pointerenter="setPeekHovered(true)"
@@ -510,7 +510,7 @@ onBeforeUnmount(() => {
         />
 
         <!-- 完整展开态：分离角色互动与手持木牌快捷动作热区 -->
-        <template v-else-if="phase === 'ready'">
+        <template v-else-if="!companion.collapsed.value && phase === 'ready'">
           <button
             v-if="characterStyle"
             type="button"
@@ -737,9 +737,16 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.mascot-dock.is-peeking .mascot-dock__fallback { pointer-events: none; }
+
 .mascot-dock__peek-hit {
   position: absolute;
-  inset: 0 0 24% 34%;
+  /* 静态替代图的脸部热区；动态模型使用渲染器提供的轮廓。 */
+  left: 33%;
+  top: 20%;
+  width: 45%;
+  height: 38%;
+  clip-path: ellipse(50% 48%);
   border: 0;
   background: transparent;
   padding: 0;

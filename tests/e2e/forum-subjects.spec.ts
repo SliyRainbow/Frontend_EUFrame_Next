@@ -77,6 +77,7 @@ test('subjects link to a filtered feed and keep sorting, pagination and quick pu
   await expect(page.getByTestId('forum-subject-picker')).toHaveText('月下闲话')
   await expect(feed.getByTestId('forum-topic-item')).toHaveCount(2)
   state.failPage = true
+  const requestsBeforeSort = queries.length
   await page.getByTestId('forum-sort-menu').click()
   await page.getByTestId('forum-sort-menu-item-newest').click()
   await expect(page).toHaveURL(/subject=11.*sort=newest/)
@@ -86,7 +87,12 @@ test('subjects link to a filtered feed and keep sorting, pagination and quick pu
   state.failPage = false
   await page.getByTestId('forum-load-more-retry').click()
   await expect(feed.getByTestId('forum-topic-item')).toHaveCount(3)
-  expect(queries.filter(query => query.includes('cursor')).every(query => query.includes('subject=11') && query.includes('sort=newest'))).toBe(true)
+  const pagedRequests = queries.slice(requestsBeforeSort).map(query => new URLSearchParams(query)).filter(query => query.has('cursor'))
+  expect(pagedRequests.length).toBeGreaterThanOrEqual(2)
+  for (const request of pagedRequests) {
+    expect(request.get('subject')).toBe('11')
+    expect(request.get('sort')).toBe('newest')
+  }
 
   await page.getByTestId('quick-post-board').click()
   await page.getByTestId('quick-post-board-item-water').click()
@@ -123,6 +129,7 @@ test('subject discovery works on desktop and mobile and preserves the selected s
   await expect(page.getByTestId('forum-subject-context')).toContainText('山谷绘画')
   await expect(page.getByTestId('forum-topic-list').getByTestId('forum-topic-item')).toHaveCount(1)
   await page.getByTestId('forum-subject-reset').click()
+  await expect(page).toHaveURL(url => url.pathname === '/community' && !url.searchParams.has('subject'))
   await page.goBack()
   await expect(page).toHaveURL(/subject=12/)
   await expect(page.getByTestId('forum-subject-context')).toContainText('山谷绘画')

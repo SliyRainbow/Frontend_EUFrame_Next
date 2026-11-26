@@ -99,7 +99,7 @@ test('public profiles use the same five content cards as mixed home and search f
     expect(await feed.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     if (width < 576) {
       await expect.poll(() => feed.locator('[data-masonry-cell]').evaluateAll(nodes =>
-        new Set(nodes.map(node => Math.round(node.getBoundingClientRect().left))).size)).toBe(1)
+        new Set(nodes.map(node => Math.round(node.getBoundingClientRect().left))).size)).toBe(width === 320 ? 1 : 2)
     }
     for (const cardId of ['video-card', 'music-mini-card', 'gallery-card', 'literature-book-card', 'game-card']) {
       const card = feed.getByTestId(cardId)

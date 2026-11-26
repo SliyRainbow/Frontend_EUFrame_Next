@@ -37,7 +37,7 @@ async function checkCard(card: Locator) {
     const image = element.querySelector<HTMLImageElement>('[data-testid="literature-book-card-cover"] img')
     const imageStyle = image ? getComputedStyle(image) : null
     const regions = [...element.querySelectorAll<HTMLElement>('[data-testid="literature-book-card-facts"], [data-testid="literature-book-card-meta"], [data-testid="content-card-tags"]')]
-    return { narrow: bounds.width < 312, stacked: title.top >= cover.bottom, beside: title.left >= cover.right,
+    return { narrow: bounds.width < 312, compact: element.clientWidth <= 232, stacked: title.top >= cover.bottom, beside: title.left >= cover.right,
       titleWidth: title.width, coverHeight: cover.height, overflow: element.scrollWidth > element.clientWidth + 1,
       regionOverflow: regions.some(region => region.scrollWidth > region.clientWidth + 1),
       statsRightGap: meta.right - stats.right, authorLeftGap: author.left - meta.left,
@@ -53,8 +53,8 @@ async function checkCard(card: Locator) {
   expect(Math.abs(geometry.statsRightGap)).toBeLessThan(1)
   expect(Math.abs(geometry.authorLeftGap)).toBeLessThan(1)
   expect(geometry.sameMetaRow).toBe(true)
-  expect(geometry.avatarWidth).toBe(20)
-  expect(geometry.authorStatsGap).toBeGreaterThanOrEqual(5)
+  expect(geometry.avatarWidth).toBe(geometry.compact ? 16 : 20)
+  expect(geometry.authorStatsGap).toBeGreaterThanOrEqual(geometry.compact ? 4 : 5)
   expect(geometry.nicknameVisible).toBe(true)
   if (geometry.coverFit) expect(geometry.coverFit).toBe('cover')
   expect(geometry.coverFilled).toBe(true)

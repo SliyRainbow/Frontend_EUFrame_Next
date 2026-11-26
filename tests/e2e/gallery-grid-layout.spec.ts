@@ -28,7 +28,7 @@ async function checkColumns(grid: Locator, columns: number, cards = false) {
   expect(geometry).toEqual({ overflow: false, columns, imageOnly: true })
 }
 
-test('gallery skeleton, exploration and search use one mobile column and up to five desktop columns', async ({ page }, info) => {
+test('gallery skeleton, exploration and search share responsive columns from narrow to wide screens', async ({ page }, info) => {
   const runtimeErrors: string[] = []
   page.on('pageerror', error => runtimeErrors.push(error.message))
   page.on('console', message => {
@@ -57,7 +57,7 @@ test('gallery skeleton, exploration and search use one mobile column and up to f
     totalElements: items.length, totalPages: 1, number: 0, size: 20, first: true, last: true
   })))
   const mobile = info.project.name.includes('mobile')
-  const sizes = mobile ? [[320, 1], [412, 1]] : [[768, 2], [1024, 2], [1440, 3], [1920, 5]]
+  const sizes = mobile ? [[320, 1], [412, 2]] : [[768, 2], [1024, 2], [1440, 3], [1920, 5]]
   try {
     await page.goto('/auth/login')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')

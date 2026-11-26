@@ -61,6 +61,7 @@ export function useMascotCompanion(hooks: {
   let bubbleTimer: ReturnType<typeof setTimeout> | null = null
   let searchAbort: AbortController | null = null
   let domObserver: MutationObserver | null = null
+  let domFrame = 0
   let scrollEl: HTMLElement | null = null
 
   const miniPlayerVisible = computed(() => Boolean(musicPlayer.meta.value) && musicPlayer.queue.value.length > 0)
@@ -139,7 +140,10 @@ export function useMascotCompanion(hooks: {
       }
       if (collected.size >= 40) break
     }
-    visibleResourceLinks.value = [...collected]
+    const links = [...collected]
+    if (links.length !== visibleResourceLinks.value.length || links.some((link, i) => link !== visibleResourceLinks.value[i])) {
+      visibleResourceLinks.value = links
+    }
   }
 
   function updateScrollProgress() {
@@ -158,6 +162,15 @@ export function useMascotCompanion(hooks: {
       || document.querySelector('dialog[open], md-dialog[open], [role="dialog"][aria-modal="true"], [data-testid="mobile-sidebar-backdrop"], .art-fullscreen-web')
     )
     if (modalObstructed.value) assistantOpen.value = false
+  }
+
+  function scheduleDomSync() {
+    if (domFrame) return
+    domFrame = requestAnimationFrame(() => {
+      domFrame = 0
+      checkModalObstruction()
+      syncScrollAndResources()
+    })
   }
 
   function scrollMainTo(targetSelector?: string) {
@@ -287,8 +300,8 @@ export function useMascotCompanion(hooks: {
 
   watch(() => route.fullPath, () => {
     assistantOpen.value = false
-    setTimeout(syncScrollAndResources, 180)
-  })
+    if (import.meta.client) scheduleDomSync()
+  }, { flush: 'post' })
 
   onMounted(() => {
     try {
@@ -304,10 +317,7 @@ export function useMascotCompanion(hooks: {
     syncScrollAndResources()
     checkModalObstruction()
 
-    domObserver = new MutationObserver(() => {
-      checkModalObstruction()
-      syncScrollAndResources()
-    })
+    domObserver = new MutationObserver(scheduleDomSync)
     domObserver.observe(document.body, {
       childList: true,
       subtree: true,
@@ -321,6 +331,7 @@ export function useMascotCompanion(hooks: {
     if (bubbleTimer) clearTimeout(bubbleTimer)
     searchAbort?.abort()
     domObserver?.disconnect()
+    if (domFrame) cancelAnimationFrame(domFrame)
     scrollEl?.removeEventListener('scroll', updateScrollProgress)
     if (typeof document !== 'undefined') {
       document.removeEventListener('fullscreenchange', checkModalObstruction)

@@ -309,7 +309,9 @@ export class MascotWebGLRenderer {
     const sy = this.cssHeight / this.height
     for (const part of this.characterParts) {
       const target = this.lastGeometry.find(item => item.mesh.id === part.id)
-      if (!target || target.opacity < 0.5) continue
+      if (!target) continue
+      const opacity = PEEK_CONCEALED_MESH_IDS.has(part.id) ? target.opacity * this.signAlpha : target.opacity
+      if (opacity < 0.5) continue
       for (const vertexIdx of part.indices) {
         const projected = projectModelPoint(
           [target.points[vertexIdx * 2]!, target.points[vertexIdx * 2 + 1]!],

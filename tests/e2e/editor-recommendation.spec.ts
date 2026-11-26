@@ -162,7 +162,9 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
   const dialog = page.getByTestId('hero-picks-candidate-dialog')
   await expect(dialog).toBeVisible()
   await dialog.getByTestId(`hero-picks-select-${id}`).click()
+  await expect(dialog.getByTestId('hero-picks-candidate-list')).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 
   const input = page.getByTestId(`hero-pick-recommendation-${id}`).locator('textarea')
   await expect(input).toHaveValue('')

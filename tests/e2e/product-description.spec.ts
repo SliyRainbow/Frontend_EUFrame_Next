@@ -60,11 +60,11 @@ test('canonical text and uploaded library images survive editing and saving', as
   await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
   await page.route('**/api/commerce/merchant/shop', route => fulfill(route, { merchantId: '994502', displayName: '纪念品小铺', status: 'ACTIVE', active: true, canFulfilOrders: true, tierCode: 'STANDARD', summary: null, avatarUrl: null, logoUrl: null }))
   await page.route('**/api/commerce/merchant/products?**', route => fulfill(route, { content: [current], totalElements: 1, totalPages: 1, number: 0, size: 20 }))
-  await page.route('**/api/commerce/merchant/products/994500', route => {
-    if (route.request().method() === 'PUT') {
-      submitted = route.request().postDataJSON()
-      current = { ...current, ...submitted }
-    }
+  await page.route('**/api/commerce/merchant/products/994500', route => fulfill(route, current))
+  await page.route('**/api/commerce/merchant/products/994500/workspace', route => {
+    expect(route.request().method()).toBe('PUT')
+    submitted = route.request().postDataJSON()
+    current = { ...current, ...submitted }
     return fulfill(route, current)
   })
   await page.route('**/api/content/media-assets?**', route => fulfill(route, { items: [{ id: '994501', kind: 'IMAGE', status: 'READY', originalFilename: '商品细节.png', previewable: true, byteSize: 128, width: 800, height: 1800, mimeType: 'image/png', createdAt: '2026-11-20T00:00:00Z' }] }))
@@ -96,9 +96,9 @@ test('canonical text and uploaded library images survive editing and saving', as
     expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await page.screenshot({ path: info.outputPath(`product-editor-${width}.png`), scale: 'css' })
   }
-  await page.getByTestId('merchant-products-product-save').click()
+  await page.getByTestId('merchant-products-save-draft').click()
   await expect.poll(() => submitted).not.toBeNull()
-  expect(submitted).toMatchObject({ imageUrls: [] })
+  expect(submitted).toMatchObject({ imageUrls: [], submit: false })
   expect(submitted).not.toHaveProperty('descriptionFormat')
   expect(String(submitted!.description)).toContain(imageUrl)
   expect(String(submitted!.description)).toContain('&lt;天然材质&gt;')
@@ -116,7 +116,7 @@ test('canonical text and uploaded library images survive editing and saving', as
     return fulfill(route, { sessionId: session.sessionId, status: 'COMPLETED', assetId: '994504', mimeType: 'image/png', byteSize: 3 })
   })
   await page.getByTestId('merchant-product-description-image-input').setInputFiles({ name: 'new-detail.png', mimeType: 'image/png', buffer: Buffer.from('png') })
-  const save = page.getByTestId('merchant-products-product-save')
+  const save = page.getByTestId('merchant-products-save-draft')
   await expect(page.getByTestId('merchant-product-description-image-uploads')).toBeVisible()
   await expect(save.getByRole('button')).toBeDisabled()
   finishUpload()

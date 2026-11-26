@@ -197,9 +197,9 @@ test('failed catalog loads leave the skeleton and can retry without blocking nav
   finally { initial.release() }
   await expect(page.getByTestId('documentation-catalog-skeleton')).toHaveCount(0)
   const failure = page.getByTestId('documentation-load-error')
-  await expect(failure.getByRole('heading')).toHaveText('文档开了个小差')
+  await expect(failure.getByRole('heading')).toHaveText('文档加载失败')
   await expect(page.getByRole('button', { name: '全部文档', exact: true })).toHaveCount(0)
-  const retryButton = failure.getByRole('button', { name: '再试一次', exact: true })
+  const retryButton = failure.getByRole('button', { name: '重试', exact: true })
   await expect(retryButton).toBeVisible()
   await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
   await page.screenshot({ path: info.outputPath('documentation-error.png'), scale: 'css' })

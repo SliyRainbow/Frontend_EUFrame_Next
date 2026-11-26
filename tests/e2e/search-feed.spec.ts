@@ -66,7 +66,7 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   })
   expect(layout.overlaps).toBe(false)
   expect(layout.overflow).toBe(false)
-  expect(layout.columns).toBe(info.project.name.includes('mobile') ? 1 : 3)
+  expect(layout.columns).toBe(info.project.name.includes('mobile') ? 2 : 3)
   expect(await feed.getByTestId('literature-book-card-meta').first().evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: info.outputPath('search-mixed-feed.png') })
 
