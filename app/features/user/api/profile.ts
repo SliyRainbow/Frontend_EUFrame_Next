@@ -115,6 +115,7 @@ export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
 }
 
 export interface UserUpdatePayload {
+  username?: string
   nickname?: string
   avatar?: string
   banner?: string

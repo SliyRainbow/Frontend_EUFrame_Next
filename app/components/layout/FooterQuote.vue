@@ -50,6 +50,15 @@ const fullQuote = computed(() => quote.value ? `${quote.value.text}${quote.value
   white-space: nowrap;
 }
 .footer-quote__source { opacity: 0.75; }
+@media (min-width: 1024px) {
+  .footer-quote {
+    width: auto;
+    max-width: 100%;
+    margin-left: auto;
+    justify-content: flex-end;
+    text-align: end;
+  }
+}
 @media (max-width: 1023px) {
   .footer-quote__content {
     display: -webkit-box;

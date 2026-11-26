@@ -302,20 +302,16 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
             <NuxtLink
               :to="`/admin/commerce/orders/${afterSale.orderId}`"
               data-testid="admin-after-sale-order-link"
-              class="font-medium text-[var(--md-sys-color-primary)] hover:underline"
-            >
-              {{ afterSale.orderNo }}
-            </NuxtLink>
+              class="admin-code-link"
+            >{{ afterSale.orderNo }}<UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-60" /></NuxtLink>
           </dd>
           <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.buyer`) }}</dt>
           <dd>
             <NuxtLink
               :to="`/admin/users/${afterSale.buyerUserId}`"
               data-testid="admin-after-sale-buyer-link"
-              class="text-[var(--md-sys-color-primary)] hover:underline"
-            >
-              {{ t('admin.commerce.userId', { id: afterSale.buyerUserId }) }}
-            </NuxtLink>
+              class="admin-entity-chip"
+            ><UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" />{{ t('admin.commerce.userId', { id: afterSale.buyerUserId }) }}</NuxtLink>
           </dd>
           <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.merchant`) }}</dt>
           <dd>{{ afterSale.merchantName ?? t('admin.commerce.unknownMerchant', { id: afterSale.merchantId }) }}</dd>
@@ -392,10 +388,16 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         <p
           v-if="retryState === 'unknown'"
           data-testid="admin-after-sale-refund-unknown"
-          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
         >
-          {{ t(`${PAGE}.refunds.unknownHint`) }}
-          <NuxtLink to="/admin/commerce/refunds" class="font-semibold underline">{{ t(`${PAGE}.refunds.openDesk`) }}</NuxtLink>
+          <span>{{ t(`${PAGE}.refunds.unknownHint`) }}</span>
+          <NuxtLink
+            to="/admin/commerce/refunds"
+            class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-on-error-container)]/12 px-3 py-1 text-xs font-semibold text-[var(--md-sys-color-on-error-container)] no-underline transition-colors hover:bg-[var(--md-sys-color-on-error-container)]/20"
+          >
+            {{ t(`${PAGE}.refunds.openDesk`) }}
+            <UIcon name="i-lucide-arrow-right" class="size-3.5" />
+          </NuxtLink>
         </p>
         <p
           v-else-if="retryState === 'processing'"

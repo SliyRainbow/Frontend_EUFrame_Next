@@ -23,6 +23,9 @@ export interface MusicPlayerQueueMeta {
   artist: string
   album: string
   coverUrl: string
+  authorId: string
+  authorName: string
+  authorAvatarUrl: string
   lyricsByTrackId: Record<string, MusicLyricsSource>
 }
 
@@ -34,8 +37,12 @@ export interface MusicPlayerRuntime {
   /** 当前曲目对应的歌词源（队列元数据里按曲目 id 查找）。 */
   activeLyrics: ComputedRef<MusicLyricsSource | null>
   /**
+   * 客户端水合完成后恢复本地持久化的音量、静音与循环偏好，避免 SSR 首屏水合属性不一致。
+   */
+  hydratePrefs(): void
+  /**
    * 预装载队列但不打断播放：进入音乐详情页时调用，让面板的播放按钮直接可用。
-   * 同一文章重复调用是无操作；更换文章会暂停当前播放并重置到第一首。
+   * 同一文章重复调用仅刷新展示元数据；更换文章会暂停当前播放并重置到第一首。
    */
   ensureQueue(detail: MusicDetailDTO): void
   /** 装载队列并从指定曲目（缺省第一首）开始播放。 */
@@ -82,6 +89,9 @@ function queueMetaFromDetail(detail: MusicDetailDTO): MusicPlayerQueueMeta {
     artist: detail.artist,
     album: detail.album,
     coverUrl: detail.coverUrl,
+    authorId: detail.author?.id ?? '',
+    authorName: detail.author?.nickname ?? '',
+    authorAvatarUrl: detail.author?.avatarUrl ?? '',
     lyricsByTrackId: detail.lyricsByTrackId
   }
 }
@@ -97,22 +107,49 @@ function absoluteArtworkUrl(coverUrl: string): string | null {
   }
 }
 
-export function createMusicPlayerRuntime(factory: () => AudioAdapter | null = createNativeAudioAdapter): MusicPlayerRuntime {
+export interface CreateMusicPlayerRuntimeOptions {
+  /** 延迟至客户端挂载后再读取 localStorage 偏好，确保 SSR 水合期间与服务端初始值完全一致。 */
+  deferPrefs?: boolean
+}
+
+export function createMusicPlayerRuntime(
+  factory: () => AudioAdapter | null = createNativeAudioAdapter,
+  options: CreateMusicPlayerRuntimeOptions = {}
+): MusicPlayerRuntime {
   const queue = ref<MusicPlayableItem[]>([])
   const meta = ref<MusicPlayerQueueMeta | null>(null)
   const immersiveOpen = ref(false)
   const player = createAudioPlayerController(() => queue.value, factory)
+  let prefsHydrated = false
+  let syncingPrefs = false
+  let dirtyBeforeHydrate = false
 
-  const saved = readPrefs()
-  if (saved) {
-    player.setVolume(saved.volume)
-    player.muted.value = saved.muted
-    // cycleRepeat 会同步 adapter.loop，直接赋值不会；循环切换到目标档位
-    if (saved.repeat !== 'off') {
-      for (let steps = 0; steps < 3 && player.repeat.value !== saved.repeat; steps += 1) player.cycleRepeat()
+  function hydratePrefs() {
+    if (prefsHydrated) return
+    prefsHydrated = true
+    if (dirtyBeforeHydrate) return
+    const saved = readPrefs()
+    if (!saved) return
+    syncingPrefs = true
+    try {
+      player.setVolume(saved.volume)
+      if (player.muted.value !== saved.muted) player.toggleMute()
+      // cycleRepeat 会同步 adapter.loop，直接赋值不会；循环切换到目标档位
+      if (saved.repeat !== 'off') {
+        for (let steps = 0; steps < 3 && player.repeat.value !== saved.repeat; steps += 1) player.cycleRepeat()
+      }
+    } finally {
+      syncingPrefs = false
     }
   }
+
+  if (!options.deferPrefs) {
+    hydratePrefs()
+  }
+
   watch([player.volume, player.muted, player.repeat], () => {
+    if (syncingPrefs) return
+    if (!prefsHydrated) dirtyBeforeHydrate = true
     writePrefs({ volume: player.volume.value, muted: player.muted.value, repeat: player.repeat.value })
   }, { deep: false })
 
@@ -160,7 +197,10 @@ export function createMusicPlayerRuntime(factory: () => AudioAdapter | null = cr
   }
 
   function ensureQueue(detail: MusicDetailDTO) {
-    if (meta.value?.articleId === detail.id && queue.value.length > 0) return
+    if (meta.value?.articleId === detail.id && queue.value.length > 0) {
+      meta.value = queueMetaFromDetail(detail)
+      return
+    }
     player.pause()
     queue.value = [...detail.audioSources]
     meta.value = queueMetaFromDetail(detail)
@@ -188,10 +228,10 @@ export function createMusicPlayerRuntime(factory: () => AudioAdapter | null = cr
     return currentMeta.lyricsByTrackId[player.activeId.value] ?? null
   })
 
-  return { player, queue, meta, immersiveOpen, activeLyrics, ensureQueue, play, stop }
+  return { player, queue, meta, immersiveOpen, activeLyrics, hydratePrefs, ensureQueue, play, stop }
 }
 
-const musicPlayerRuntime = createMusicPlayerRuntime()
+const musicPlayerRuntime = createMusicPlayerRuntime(createNativeAudioAdapter, { deferPrefs: true })
 
 export function useMusicPlayerClientRuntime(): MusicPlayerRuntime {
   return musicPlayerRuntime

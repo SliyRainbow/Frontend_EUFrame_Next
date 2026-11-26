@@ -119,6 +119,9 @@ export const onBeforeRouteLeave = vi.fn((guard: () => unknown) => { routeLeaveGu
 /** Nuxt navigateTo 桩：只记录调用，用例通过 navigateTo.mock.calls 断言跳转目标。 */
 export const navigateTo = vi.fn(async (_to: unknown, _options?: { replace?: boolean }) => undefined as unknown)
 
+/** Nuxt preloadRouteComponents 桩：测试环境不实际拉取异步分包，仅记录预加载意图。 */
+export const preloadRouteComponents = vi.fn(async (_to: unknown) => undefined as unknown)
+
 /**
  * Nuxt useNuxtApp 桩件：仅提供 $i18n / runWithContext 这两个被业务代码消费的字段。
  * 真实运行时还有 hook / vueApp 等，但测试不依赖它们；按需补即可。
@@ -140,6 +143,7 @@ let nuxtApp = {
   payload: nuxtAppPayload,
   static: nuxtAppStatic,
   isHydrating: false,
+  hook: vi.fn((_name: string, _cb: (...args: unknown[]) => unknown) => () => {}),
   runWithContext<T>(fn: () => T): T {
     return fn()
   }
@@ -404,6 +408,7 @@ export function resetNuxtImportMocks() {
   routerState.push.mockReset()
   routerState.replace.mockReset()
   navigateTo.mockClear()
+  preloadRouteComponents.mockClear()
   onBeforeRouteLeave.mockClear()
   routeLeaveGuards.length = 0
   resetToastMocks()
@@ -415,6 +420,8 @@ export function resetNuxtImportMocks() {
   nuxtAppStatic.data = {}
   const feedState = stateStore.get('content-feed-registry')
   if (feedState) feedState.value = { entries: {} }
+  const lightboxState = stateStore.get('image-lightbox')
+  if (lightboxState) lightboxState.value = { open: false, title: '', images: [], index: 0 }
   for (const key of Reflect.ownKeys(nuxtApp)) {
     if (typeof key === 'symbol') delete (nuxtApp as unknown as Record<PropertyKey, unknown>)[key]
   }

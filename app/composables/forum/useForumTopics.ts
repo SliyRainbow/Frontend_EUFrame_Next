@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
+import { AUTO_LOAD_MAX_ITEMS } from '../content/content-feed-runtime'
 import { ApiError, type Fetcher } from '../../services/http'
 import {
   fetchForumTopics,
@@ -39,6 +40,7 @@ export function useForumTopics(
   const tail = shallowRef<TopicTail | null>(null)
   const loadingMore = ref(false)
   const loadMoreError = ref<unknown>(null)
+  const autoLoadCeiling = ref(AUTO_LOAD_MAX_ITEMS)
 
   function query() {
     return { board: board.value ?? undefined, sort: sort.value, filter: filter.value, subject: subject?.value ?? undefined }
@@ -74,6 +76,7 @@ export function useForumTopics(
     cancelPagination()
     previousSnapshot.value = null
     tail.value = null
+    autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
   }, { flush: 'sync' })
 
   watch(data, value => {
@@ -81,6 +84,7 @@ export function useForumTopics(
     previousSnapshot.value = value
     cancelPagination()
     tail.value = null
+    autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
   }, { immediate: true, flush: 'sync' })
 
   const pagination = computed(() => tail.value ?? snapshot.value?.page)
@@ -123,16 +127,23 @@ export function useForumTopics(
     }
   }
 
+  async function continueAutoLoad() {
+    autoLoadCeiling.value += AUTO_LOAD_MAX_ITEMS
+    await loadMore()
+  }
+
   return {
     pinned: computed(() => snapshot.value?.page.pinned ?? []),
     items,
     hasMore: computed(() => pagination.value?.hasMore ?? false),
+    autoLoadExhausted: computed(() => items.value.length >= autoLoadCeiling.value),
     loaded: computed(() => snapshot.value !== null),
     pending,
     loadingMore: computed(() => loadingMore.value),
     loadMoreError: computed(() => loadMoreError.value),
     error,
     refresh,
-    loadMore
+    loadMore,
+    continueAutoLoad
   }
 }

@@ -11,7 +11,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
 import { resolveErrorMessage } from '../../../utils/error-message'
-import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/content-card-layout'
+import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../../features/content/presentation/content-card-layout'
 import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const GAP = 16
+const gap = useContentCardGap()
 const wideColumns = computed(() => props.columns && props.columns >= 3 && props.columns <= 6 ? Math.min(5, props.columns) : 5)
 const columnBreakpoints = computed(() => CONTENT_CARD_COLUMNS.filter(breakpoint => breakpoint.columns <= wideColumns.value))
 
@@ -170,7 +170,7 @@ async function continueMore() {
       <MasonryGrid
         ref="masonryRef"
         :items="masonryItems"
-        :gap="GAP"
+        :gap="gap"
         :column-breakpoints="columnBreakpoints"
         :data-testid="`home-card-waterfall-${channel}`"
         @layout-ready="handleMasonryLayoutReady"

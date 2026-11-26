@@ -31,10 +31,7 @@ const animationStyle = computed(() => ({
 .carousel-progress__fill { position: absolute; inset: 0; background: currentColor; transform-origin: left center; animation-name: carousel-progress-fill; }
 .carousel-progress--outline { z-index: 2; }
 .carousel-progress--outline svg { display: block; width: 100%; height: 100%; }
-/*
- * 描边走封面自己的边：圆角用 rx 跟宿主同值（不再用 viewBox 拉伸，否则圆角被拉成椭圆、
- * 与封面边缘错位）；描边画在边界上，外侧一半交给容器的圆角裁掉，可见宽度正好是 stroke-width 的一半。
- */
+/* Pixel-based radii follow the host corners; clipping the centered stroke leaves a 3px inner border. */
 .carousel-progress--outline rect {
   rx: var(--carousel-progress-radius, 12px);
   ry: var(--carousel-progress-radius, 12px);

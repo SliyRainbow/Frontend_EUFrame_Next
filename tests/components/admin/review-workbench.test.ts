@@ -140,6 +140,6 @@ describe('ReviewWorkbench', () => {
 
   it('shows why a resubmitted work was rejected last time', () => {
     const wrapper = mount(ReviewWorkbench, { props: { detail: detail({ rejectionReason: '缺少字幕' }) }, global })
-    expect(wrapper.text()).toContain('上次的原因：缺少字幕')
+    expect(wrapper.text()).toContain('上次驳回原因：缺少字幕')
   })
 })

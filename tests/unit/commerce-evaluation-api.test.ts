@@ -131,10 +131,11 @@ describe('merchant evaluation api', () => {
 
 describe('evaluation moderation api', () => {
   const moderationWire = {
-    id: 9001, productId: 113, productTitle: '亚克力立牌', orderLineId: null, authorUserId: 7,
+    id: 9001, productId: 113, productTitle: '亚克力立牌', productCoverUrl: '/api/content/media-assets/501/content',
+    orderLineId: null, authorUserId: 7,
     authorName: '夜流', authorAvatar: null, anonymous: true, systemDefault: false, score: 1, content: '差', imageUrls: null,
     skuName: null, createdAt: '2026-09-20T08:00:00Z', replyContent: null, repliedAt: null,
-    hiddenBy: 1, hiddenReason: '人身攻击', hiddenAt: '2026-09-22T08:00:00Z'
+    hiddenBy: 1, hiddenByName: '总编管理', hiddenReason: '人身攻击', hiddenAt: '2026-09-22T08:00:00Z'
   }
 
   it('fetchAdminEvaluations filters by visibility and keeps imported rows without an order line', async () => {
@@ -145,7 +146,38 @@ describe('evaluation moderation api', () => {
     expect(calls[0]?.url).toBe('/api/admin/commerce/evaluations')
     expect(calls[0]?.options.query).toEqual({ visibility: 'hidden', page: 1, size: 20 })
     expect(page.content[0]).toMatchObject({
-      id: '9001', productId: '113', orderLineId: null, authorUserId: '7', hiddenBy: '1', imageUrls: []
+      id: '9001',
+      productId: '113',
+      productCoverUrl: '/api/content/media-assets/501/content',
+      orderLineId: null,
+      authorUserId: '7',
+      hiddenBy: '1',
+      hiddenByName: '总编管理',
+      imageUrls: []
+    })
+  })
+
+  it('fetchAdminEvaluations forwards focus, trimmed keyword, productId and authorUserId', async () => {
+    const { calls, fetcher } = recordingFetcher(pageOf([moderationWire]))
+
+    await fetchAdminEvaluations({
+      visibility: 'all',
+      focus: 'negative',
+      keyword: '  掉漆  ',
+      productId: '113',
+      authorUserId: '7',
+      page: 2,
+      size: 20
+    }, { fetcher })
+
+    expect(calls[0]?.options.query).toEqual({
+      visibility: 'all',
+      focus: 'negative',
+      keyword: '掉漆',
+      productId: '113',
+      authorUserId: '7',
+      page: 2,
+      size: 20
     })
   })
 

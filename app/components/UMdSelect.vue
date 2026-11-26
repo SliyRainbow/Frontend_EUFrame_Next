@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
   error?: string
   disabled?: boolean
   required?: boolean
+  variant?: 'filled' | 'outlined'
   testId?: string
 }>(), {
   label: '',
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<{
   error: '',
   disabled: false,
   required: false,
+  variant: 'filled',
   testId: 'md-select'
 })
 
@@ -209,65 +211,72 @@ watch(() => props.options, () => {
   <div
     ref="rootRef"
     class="md-select"
-    :class="{ 'md-select--open': open, 'md-select--error': error, 'md-select--disabled': disabled }"
+    :class="{
+      'md-select--outlined': variant === 'outlined',
+      'md-select--open': open,
+      'md-select--error': error,
+      'md-select--disabled': disabled
+    }"
     :data-testid="testId"
   >
-    <span v-if="label" :id="labelId" class="md-select__label">
-      {{ label }}<span v-if="required" aria-hidden="true" class="md-select__required"> *</span>
-    </span>
+    <div class="md-select__field">
+      <span v-if="label" :id="labelId" class="md-select__label">
+        {{ label }}<span v-if="required" aria-hidden="true" class="md-select__required"> *</span>
+      </span>
 
-    <button
-      ref="triggerRef"
-      type="button"
-      class="md-select__trigger"
-      role="combobox"
-      aria-haspopup="listbox"
-      :aria-expanded="open"
-      :aria-controls="listboxId"
-      :aria-activedescendant="activeOptionId"
-      :aria-labelledby="label ? labelId : undefined"
-      :aria-label="label || undefined"
-      :aria-describedby="describedBy"
-      :aria-invalid="error ? 'true' : undefined"
-      :aria-required="required ? 'true' : undefined"
-      :disabled="disabled"
-      @click="toggleList"
-      @keydown="handleKeydown"
-    >
-      <span class="md-select__value">{{ selectedOption?.label ?? '' }}</span>
-      <UIcon name="i-lucide-chevron-down" class="md-select__icon" aria-hidden="true" />
-    </button>
-
-    <Transition name="ui-popover" @before-enter="interaction.restore" @before-leave="interaction.suspend" @after-leave="interaction.restore" @leave-cancelled="interaction.restore">
-      <ul
-        v-if="open"
-        :id="listboxId"
-        role="listbox"
-        :inert="disabled"
-        tabindex="-1"
-        class="md-select__listbox"
-        :data-placement="placement"
-        :class="placement === 'top' ? 'md-select__listbox--top' : 'md-select__listbox--bottom'"
-        :style="listStyle"
+      <button
+        ref="triggerRef"
+        type="button"
+        class="md-select__trigger"
+        role="combobox"
+        aria-haspopup="listbox"
+        :aria-expanded="open"
+        :aria-controls="listboxId"
+        :aria-activedescendant="activeOptionId"
         :aria-labelledby="label ? labelId : undefined"
+        :aria-label="label || undefined"
+        :aria-describedby="describedBy"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-required="required ? 'true' : undefined"
+        :disabled="disabled"
+        @click="toggleList"
         @keydown="handleKeydown"
       >
-        <li
-          v-for="(option, index) in options"
-          :id="optionId(index)"
-          :key="option.value"
-          role="option"
-          class="md-select__option"
-          :class="{ 'md-select__option--active': index === activeIndex }"
-          :aria-selected="option.value === modelValue"
-          @pointermove="activeIndex = index"
-          @pointerdown.prevent="choose(index)"
+        <span class="md-select__value">{{ selectedOption?.label ?? '' }}</span>
+        <UIcon name="i-lucide-chevron-down" class="md-select__icon" aria-hidden="true" />
+      </button>
+
+      <Transition name="ui-popover" @before-enter="interaction.restore" @before-leave="interaction.suspend" @after-leave="interaction.restore" @leave-cancelled="interaction.restore">
+        <ul
+          v-if="open"
+          :id="listboxId"
+          role="listbox"
+          :inert="disabled"
+          tabindex="-1"
+          class="md-select__listbox"
+          :data-placement="placement"
+          :class="placement === 'top' ? 'md-select__listbox--top' : 'md-select__listbox--bottom'"
+          :style="listStyle"
+          :aria-labelledby="label ? labelId : undefined"
+          @keydown="handleKeydown"
         >
-          <span>{{ option.label }}</span>
-          <UIcon v-if="option.value === modelValue" name="i-lucide-check" class="md-select__check" aria-hidden="true" />
-        </li>
-      </ul>
-    </Transition>
+          <li
+            v-for="(option, index) in options"
+            :id="optionId(index)"
+            :key="option.value"
+            role="option"
+            class="md-select__option"
+            :class="{ 'md-select__option--active': index === activeIndex }"
+            :aria-selected="option.value === modelValue"
+            @pointermove="activeIndex = index"
+            @pointerdown.prevent="choose(index)"
+          >
+            <span>{{ option.label }}</span>
+            <UIcon v-if="option.value === modelValue" name="i-lucide-check" class="md-select__check" aria-hidden="true" />
+          </li>
+        </ul>
+      </Transition>
+    </div>
 
     <p v-if="error" :id="errorId" role="alert" class="md-select__message md-select__message--error">{{ error }}</p>
     <p v-if="supporting" :id="supportingId" class="md-select__message">{{ supporting }}</p>
@@ -278,7 +287,13 @@ watch(() => props.options, () => {
 .md-select {
   position: relative;
   width: 100%;
+  align-self: start;
   color: var(--md-sys-color-on-surface);
+}
+
+.md-select__field {
+  position: relative;
+  width: 100%;
 }
 
 .md-select__label {
@@ -287,6 +302,33 @@ watch(() => props.options, () => {
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
+}
+
+.md-select--outlined .md-select__label {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  z-index: 1;
+  margin-bottom: 0;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--md-select-notch-bg, var(--md-sys-color-surface-container-lowest));
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+
+.md-select--outlined.md-select--open .md-select__label,
+.md-select--outlined .md-select__field:focus-within .md-select__label {
+  color: var(--md-sys-color-primary);
+}
+
+.md-select--outlined.md-select--error .md-select__label {
+  color: var(--md-sys-color-error);
 }
 
 .md-select__required,
@@ -306,14 +348,26 @@ watch(() => props.options, () => {
   padding: 0 12px;
   color: var(--md-sys-color-on-surface);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), outline-color var(--ui-duration-fast) var(--md-motion-emphasized);
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), border-color var(--ui-duration-fast) var(--md-motion-emphasized), outline-color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+
+.md-select--outlined .md-select__trigger {
+  border: 1px solid var(--md-sys-color-outline);
+  background: transparent;
+  padding: 0 16px;
+  font-size: 1rem;
 }
 
 .md-select__trigger:hover:not(:disabled) {
   background: var(--md-sys-color-surface-container-highest);
+}
+
+.md-select--outlined .md-select__trigger:hover:not(:disabled) {
+  border-color: var(--md-sys-color-on-surface);
+  background: transparent;
 }
 
 .md-select__trigger:focus-visible,
@@ -322,7 +376,19 @@ watch(() => props.options, () => {
   outline-offset: 0;
 }
 
+.md-select--outlined .md-select__trigger:focus-visible,
+.md-select--outlined.md-select--open .md-select__trigger {
+  border-color: var(--md-sys-color-primary);
+  outline: 1px solid var(--md-sys-color-primary);
+  outline-offset: 0;
+}
+
 .md-select--error .md-select__trigger {
+  outline-color: var(--md-sys-color-error);
+}
+
+.md-select--outlined.md-select--error .md-select__trigger {
+  border-color: var(--md-sys-color-error);
   outline-color: var(--md-sys-color-error);
 }
 

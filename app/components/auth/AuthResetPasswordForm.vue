@@ -63,7 +63,9 @@ async function sendCode() {
 async function submitReset() {
   error.value = ''
   const invalid = validateVerificationCode(code.value, t)
-    ?? validatePassword(password.value, t)
+    ?? validatePassword(password.value, t, {
+      passwordMinLength: siteSettings.settings.value.registration.passwordMinLength
+    })
     ?? (password.value === confirmPassword.value ? null : t('auth.errors.passwordMismatch'))
   if (invalid) {
     error.value = invalid

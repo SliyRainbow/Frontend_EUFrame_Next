@@ -53,11 +53,11 @@ export function withdrawalStatusLabel(status: WithdrawalStatus, t: Translate): s
  * 写成 Record<WithdrawalStatus, …>：将来加状态漏了这里编译就会红。
  */
 const WITHDRAWAL_TONES: Record<WithdrawalStatus, string> = {
-  REQUESTED: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+  REQUESTED: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]',
   PROCESSING: 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]',
-  PAID: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  PAID: 'bg-[var(--md-custom-color-success-container)] text-[var(--md-custom-color-on-success-container)]',
   REJECTED: 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]',
-  CANCELLED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+  CANCELLED: 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
 }
 
 export function withdrawalStatusTone(status: WithdrawalStatus): string {

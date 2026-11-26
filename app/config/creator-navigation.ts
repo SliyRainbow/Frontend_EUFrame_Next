@@ -24,12 +24,5 @@ export const creatorNavigationGroups: NavigationGroup[] = [
         }))
       }
     ]
-  },
-  {
-    key: 'creator-site',
-    labelKey: 'creator.nav.groups.site',
-    items: [
-      { key: 'creator-return', to: '/', icon: 'i-lucide-arrow-left', labelKey: 'creator.nav.items.returnHome' }
-    ]
   }
 ]

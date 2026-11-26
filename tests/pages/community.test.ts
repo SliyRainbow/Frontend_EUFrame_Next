@@ -127,7 +127,7 @@ describe('CommunityPage', () => {
     })
     const wrapper = mount(CommunityPage, { global })
     await flushPromises()
-    expect(wrapper.text()).toContain('帖子加载失败')
+    expect(wrapper.text()).toContain('加载失败，请重试')
 
     failing = false
     await wrapper.get('[data-testid="forum-retry"]').trigger('click')
@@ -237,6 +237,28 @@ describe('CommunityPage', () => {
     await flushPromises()
     expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(2)
     expect(queries.map(query => query.cursor)).toEqual([undefined, 'next', 'next'])
+    wrapper.unmount()
+  })
+
+  it('appends inline skeleton cards while lazy-loading the next cursor batch', async () => {
+    const nextBatch = deferred<ForumTopicPage>()
+    stubFetch({
+      topics: async query => query.cursor
+        ? nextBatch.promise
+        : { ...page([topic('1', '首屏帖子')]), hasMore: true, nextCursor: 'next' }
+    })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-feed-sentinel"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="forum-load-more"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="forum-topic-list"]').findAll('[data-testid="forum-topic-item-skeleton"]')).toHaveLength(3)
+
+    nextBatch.resolve(page([topic('2', '追加帖子')]))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="forum-topic-list"]').findAll('[data-testid="forum-topic-item-skeleton"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="forum-topic-item"]')).toHaveLength(2)
     wrapper.unmount()
   })
 

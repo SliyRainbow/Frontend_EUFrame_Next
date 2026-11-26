@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** 图集按图片比例预留加载区域，保留分批浏览与原图预览。 */
-import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
+/** 图集按图片比例预留加载区域，保留分批浏览与原图预览，并对单图加载状态做细粒度隔离。 */
+import { computed, ref, shallowRef, triggerRef, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from '#imports'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
@@ -17,26 +17,45 @@ const props = defineProps<{ images: GalleryImageView[]; layoutStyle: GalleryDeta
 const { t } = useI18n()
 const activeIndex = ref(0)
 const dialogOpen = ref(false)
-const imageStates = ref(new Map<string, GalleryImageLoadState>())
+const imageStates = shallowRef(new Map<string, GalleryImageLoadState>())
 const visibleCount = ref(24)
-const visibleImages = computed(() => props.images.slice(0, props.layoutStyle === 'SLIDESHOW' ? 1 : visibleCount.value).map(image => {
+
+/** 预解析图片固定元数据，避免单张图片加载完成时重复序列化与重建基础描述。 */
+const normalizedImages = computed(() => props.images.map(image => {
   const displayUrl = imageUrl(image, true)
-  const state = imageStates.value.get(displayUrl)
+  const sourceUrl = imageUrl(image, false)
   const registeredWidth = image.thumbnailWidth === undefined ? image.width : image.thumbnailWidth
   const registeredHeight = image.thumbnailHeight === undefined ? image.height : image.thumbnailHeight
-  const width = state?.status === 'loaded' ? state.width : registeredWidth
-  const height = state?.status === 'loaded' ? state.height : registeredHeight
-  const hasDimensions = Number.isFinite(width) && Number.isFinite(height) && (width ?? 0) > 0 && (height ?? 0) > 0
   return {
     ...image,
-    key: JSON.stringify([image.id, displayUrl]),
+    key: `${image.id}::${displayUrl}`,
     displayUrl,
-    status: displayUrl ? state?.status ?? 'loading' : 'failed',
-    width: hasDimensions ? width! : undefined,
-    height: hasDimensions ? height! : undefined,
-    aspectRatio: hasDimensions ? `${width} / ${height}` : '1 / 1'
+    resolvedSourceUrl: sourceUrl,
+    registeredWidth,
+    registeredHeight,
+    lightboxAlt: image.altText || image.title,
+    lightboxCaption: [image.title, image.caption].filter(Boolean).join(' · ')
   }
 }))
+
+const visibleSlice = computed(() => normalizedImages.value.slice(0, props.layoutStyle === 'SLIDESHOW' ? 1 : visibleCount.value))
+
+const visibleImages = computed(() => {
+  const states = imageStates.value
+  return visibleSlice.value.map(image => {
+    const state = states.get(image.displayUrl)
+    const width = state?.status === 'loaded' ? state.width : image.registeredWidth
+    const height = state?.status === 'loaded' ? state.height : image.registeredHeight
+    const hasDimensions = Number.isFinite(width) && Number.isFinite(height) && (width ?? 0) > 0 && (height ?? 0) > 0
+    return {
+      ...image,
+      status: image.displayUrl ? state?.status ?? 'loading' : 'failed',
+      width: hasDimensions ? width! : undefined,
+      height: hasDimensions ? height! : undefined,
+      aspectRatio: hasDimensions ? `${width} / ${height}` : '1 / 1'
+    }
+  })
+})
 const canLoadMore = computed(() => props.layoutStyle !== 'SLIDESHOW' && visibleCount.value < props.images.length)
 
 const layoutClass = computed(() => {
@@ -50,9 +69,9 @@ function imageUrl(image?: GalleryImageView | null, thumbnail = false) {
   return safeImageUrl(thumbnail ? image.thumbnailUrl : image.sourceUrl)
 }
 
-const lightboxImages = computed(() => props.images.map(image => ({
-  id: image.id, src: imageUrl(image), thumbnail: imageUrl(image, true),
-  alt: image.altText || image.title, caption: [image.title, image.caption].filter(Boolean).join(' · ')
+const lightboxImages = computed(() => normalizedImages.value.map(image => ({
+  id: image.id, src: image.resolvedSourceUrl, thumbnail: image.displayUrl,
+  alt: image.lightboxAlt, caption: image.lightboxCaption
 })))
 
 function open(index: number, event: MouseEvent) {
@@ -73,6 +92,7 @@ function markLoaded(image: HTMLImageElement) {
   const current = imageStates.value.get(source)
   if (current?.status === 'loaded' && current.width === width && current.height === height) return
   imageStates.value.set(source, { status: 'loaded', width, height })
+  triggerRef(imageStates)
 }
 
 /** 同步已完成的图片，避免缓存命中或客户端接管前遗漏加载事件。 */
@@ -85,18 +105,22 @@ function imageLoaded(event: Event) {
 }
 
 function markFailed(source: string) {
-  if (imageStates.value.get(source)?.status !== 'failed') imageStates.value.set(source, { status: 'failed' })
+  if (imageStates.value.get(source)?.status === 'failed') return
+  imageStates.value.set(source, { status: 'failed' })
+  triggerRef(imageStates)
 }
 
 function retryImage(source: string) {
-  if (imageStates.value.get(source)?.status === 'failed') imageStates.value.delete(source)
+  if (imageStates.value.get(source)?.status !== 'failed') return
+  imageStates.value.delete(source)
+  triggerRef(imageStates)
 }
 
 function showMore() { visibleCount.value = Math.min(props.images.length, visibleCount.value + 24) }
 
-watch(() => JSON.stringify(props.images.map(image => [image.id, imageUrl(image, true), imageUrl(image)])), () => {
+watch(() => normalizedImages.value.map(image => `${image.key}::${image.resolvedSourceUrl}`).join('\n'), () => {
   visibleCount.value = 24
-  imageStates.value.clear()
+  imageStates.value = new Map()
   activeIndex.value = 0
   dialogOpen.value = false
 })
@@ -104,7 +128,6 @@ watch(() => JSON.stringify(props.images.map(image => [image.id, imageUrl(image, 
 
 <template>
   <section data-testid="gallery-image-collection" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] p-3 sm:p-4">
-    <p v-if="images.length" data-testid="gallery-image-count" class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('gallery.detail.imageCount', { count: images.length }) }}</p>
     <div v-if="images.length" :class="layoutClass" :data-layout="layoutStyle">
       <figure
         v-for="(image, index) in visibleImages"
@@ -112,7 +135,7 @@ watch(() => JSON.stringify(props.images.map(image => [image.id, imageUrl(image, 
         data-testid="gallery-detail-image"
         :aria-busy="image.status === 'loading' || undefined"
         :class="[
-          'group relative mb-3.5 overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)] shadow-xs',
+          'group relative mb-3.5 overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)] shadow-xs [contain:layout_paint]',
           image.status === 'loaded' ? 'cursor-zoom-in transition-shadow duration-300 hover:shadow-md' : '',
           layoutStyle === 'MASONRY' ? 'break-inside-avoid' : ''
         ]"

@@ -7,6 +7,10 @@ export default {
     description: 'Chat, discuss and share feedback with fellow bronies',
     allBoards: 'All',
     compose: 'New topic',
+    policy: {
+      newThreadsClosed: 'New topic creation is temporarily paused. You can still browse existing discussions.',
+      minLevelRequired: 'Reach Lv.{level} to publish new topics.'
+    },
     subject: {
       title: 'Subject', popular: 'Popular subjects', discover: 'Discover subjects', search: 'Search subjects', choose: 'Choose a subject',
       change: 'Change subject: {name}', browse: 'Browse subject: {name}', searchOrCreate: 'Search existing subjects or enter a new name',

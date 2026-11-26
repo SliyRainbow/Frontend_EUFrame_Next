@@ -72,7 +72,7 @@ onMounted(() => { void cart.refresh() })
 
     <LoadErrorState v-else-if="cart.failed.value" data-testid="cart-load-failed" :message="t('pages.cart.loadFailed')" retry-test-id="cart-retry" @retry="cart.refresh" />
 
-    <EmptyState v-else-if="cart.isEmpty.value" :message="t('pages.cart.empty')" />
+    <EmptyState v-else-if="cart.isEmpty.value" plain :message="t('pages.cart.empty')" />
 
     <template v-else>
       <section

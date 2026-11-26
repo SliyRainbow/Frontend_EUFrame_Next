@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
 
           <LoadErrorState v-else-if="catalog.error.value" compact :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
 
-          <EmptyState v-else icon="i-lucide-library" :message="t('creator.mediaAsset.library.empty')" />
+          <EmptyState v-else plain icon="i-lucide-library" :message="t('creator.mediaAsset.library.empty')" />
 
           <div v-if="catalog.items.value.length && catalog.hasMore.value" class="flex justify-center py-5">
             <button type="button" data-testid="media-library-load-more" :disabled="catalog.pending.value" class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--md-sys-color-outline)] px-5 text-sm font-semibold disabled:opacity-50" @click="catalog.loadMore">

@@ -366,14 +366,14 @@ class="font-mono text-xs"
             </ul>
           </section>
 
-          <EmptyState v-if="!growthPending && !dailyTasks.length && !onceTasks.length" icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
+          <EmptyState v-if="!growthPending && !dailyTasks.length && !onceTasks.length" plain icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
         </div>
 
         <div v-else>
           <div v-if="growthPending && !stats" class="py-12 text-center text-sm text-slate-400">
             {{ t('common.loading') }}
           </div>
-          <EmptyState v-else-if="!recentLogs.length" icon="i-lucide-history" :message="t('account.growth.expLog.empty')" />
+          <EmptyState v-else-if="!recentLogs.length" plain icon="i-lucide-history" :message="t('account.growth.expLog.empty')" />
           <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
             <li v-for="(log, idx) in recentLogs" :key="idx" class="flex items-center justify-between gap-3 py-3 text-sm">
               <div class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">{{ log.description }}</div>

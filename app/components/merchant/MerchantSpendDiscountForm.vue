@@ -9,10 +9,12 @@ import LoadErrorState from '../ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import AdminStatusBadge, { type AdminStatusTone } from '../admin/AdminStatusBadge.vue'
 import DateTimeField from '../ui/DateTimeField.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { ApiError } from '../../services/http'
 import {
   cancelSpendDiscount,
   fetchSpendDiscount,
@@ -59,6 +61,11 @@ const preview = computed(() => (problem.value ? null : spendDiscountTiersLabel(d
 const status = computed(() => (current.value
   ? promotionStatus(current.value.startsAt, current.value.endsAt, new Date())
   : null))
+const statusTone = computed<AdminStatusTone>(() => {
+  if (status.value === 'running') return 'success'
+  if (status.value === 'upcoming') return 'info'
+  return 'neutral'
+})
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
@@ -79,8 +86,9 @@ async function load() {
     if (!request.current()) return
     fill(result)
     loaded.value = true
-  } catch {
+  } catch (error) {
     if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
   } finally { request.finish() }
 }
 
@@ -102,7 +110,8 @@ async function save() {
     reads.invalidate()
     fill(result)
     feedback.success(t('merchant.promotions.spendDiscount.saved'))
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 后端的说法由全局错误钩子提示；表单内容留着好改
   } finally {
     if (request.current()) busy.value = false
@@ -120,7 +129,8 @@ async function withdraw() {
     reads.invalidate()
     fill(null)
     feedback.success(t('merchant.promotions.spendDiscount.withdrawn'))
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 全局错误钩子已提示
   } finally {
     if (request.current()) busy.value = false
@@ -139,7 +149,7 @@ onMounted(() => { mounted = true; void load() })
 <template>
   <section
     data-testid="merchant-spend-discount"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-spend-discount-heading"
   >
     <header class="flex flex-wrap items-start justify-between gap-2">
@@ -151,11 +161,12 @@ onMounted(() => { mounted = true; void load() })
           {{ t('merchant.promotions.spendDiscount.hint') }}
         </p>
       </div>
-      <span
+      <AdminStatusBadge
         v-if="status"
         data-testid="merchant-spend-discount-status"
-        class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
-      >{{ t(`merchant.promotions.status.${status}`) }}</span>
+        :tone="statusTone"
+        :label="t(`merchant.promotions.status.${status}`)"
+      />
     </header>
 
     <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.spendDiscount.loadFailed')" retry-test-id="merchant-spend-discount-retry" @retry="load" />

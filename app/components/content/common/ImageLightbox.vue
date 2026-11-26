@@ -1,38 +1,56 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+/**
+ * 通用全屏图片灯箱：承载无损原图缩放平移、多图切换与底部悬浮胶片预览坞。
+ *
+ * 针对多图高清原画场景提供两项性能保障：
+ * 1. 主图带宽优先：图集规模较大时，优先等待当前主图完成加载（或达到短超时上限）后再装载未缓存缩略图；
+ * 2. 横向虚拟窗口：长图集仅挂载可视滚动窗口及缓冲区内的缩略图节点，两侧以精确等宽占位维持滚动条几何比例。
+ */
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue'
 import { useI18n } from '#imports'
+import type { LightboxImageItem } from '../../../composables/ui/useImageLightbox'
+import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import UIcon from '../../UIcon.vue'
 
-interface LightboxImage {
-  id: string
-  src: string
-  alt: string
-  thumbnail?: string
-  caption?: string
-}
+const THUMB_SIZE = 52
+const THUMB_GAP = 8
+const THUMB_STRIDE = THUMB_SIZE + THUMB_GAP
+const VIRTUAL_THRESHOLD = 24
+const VIRTUAL_OVERSCAN = 6
+const LARGE_GALLERY_THRESHOLD = 12
+const ACTIVE_PRIORITY_TIMEOUT_MS = 360
 
-const props = defineProps<{ images: LightboxImage[]; index: number; title: string }>()
+const props = defineProps<{ images: LightboxImageItem[]; index: number; title: string }>()
 const emit = defineEmits<{ close: []; select: [index: number] }>()
 const { t } = useI18n()
+const reducedMotion = useReducedMotion()
 const dialog = ref<HTMLDialogElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
+const strip = ref<HTMLElement | null>(null)
 const active = computed(() => props.images[props.index])
 const multiple = computed(() => props.images.length > 1)
 const showThumbnails = ref(false)
 const scale = ref(1)
 const offset = ref({ x: 0, y: 0 })
 const fingers = new Map<number, { x: number; y: number }>()
+const failed = ref(false)
+const activeReady = ref(false)
+const warmThumbnails = shallowRef(new Set<string>())
+const stripScrollLeft = ref(0)
+const stripViewportWidth = ref(672)
+const pixels = ref<{ width: number; height: number } | null>(null)
+
 let opener: HTMLElement | null = null
+let priorityTimer: ReturnType<typeof setTimeout> | null = null
 let start = { x: 0, y: 0 }
 let origin = { x: 0, y: 0 }
 let pinchDistance = 0
 let pinchScale = 1
 let wasPinched = false
 let suppressClick = false
-const failed = ref(false)
-const pixels = ref<{ width: number; height: number } | null>(null)
-/** Small images can be inspected at up to 2× on opening. Larger images fit the available viewport. */
+
+/** 小尺寸图片最高按 2 倍像素放大检视，大幅原图自适应受控画布高度。 */
 const pictureStyle = computed(() => {
   if (!pixels.value) return undefined
   const { width, height } = pixels.value
@@ -40,10 +58,78 @@ const pictureStyle = computed(() => {
   return { '--preview-width': width * magnification + 'px', '--preview-ratio': width / height }
 })
 
+const allowFilmstripSources = computed(() => props.images.length <= LARGE_GALLERY_THRESHOLD || activeReady.value)
+const stripOverflowing = ref(false)
+
+const virtualWindow = computed(() => {
+  const total = props.images.length
+  if (total <= VIRTUAL_THRESHOLD) {
+    return {
+      start: 0,
+      end: total,
+      leadingSpace: 0,
+      trailingSpace: 0,
+      items: props.images.map((entry, itemIndex) => ({ entry, index: itemIndex }))
+    }
+  }
+  const rawStart = Math.floor(stripScrollLeft.value / THUMB_STRIDE) - VIRTUAL_OVERSCAN
+  const windowSize = Math.max(VIRTUAL_THRESHOLD, Math.ceil(stripViewportWidth.value / THUMB_STRIDE) + VIRTUAL_OVERSCAN * 2)
+  const startIndex = Math.max(0, Math.min(rawStart, total - windowSize))
+  const endIndex = Math.min(total, startIndex + windowSize)
+  const trailingCount = total - endIndex
+  return {
+    start: startIndex,
+    end: endIndex,
+    leadingSpace: startIndex > 0 ? startIndex * THUMB_STRIDE - THUMB_GAP : 0,
+    trailingSpace: trailingCount > 0 ? trailingCount * THUMB_STRIDE - THUMB_GAP : 0,
+    items: props.images.slice(startIndex, endIndex).map((entry, offsetIndex) => ({
+      entry,
+      index: startIndex + offsetIndex
+    }))
+  }
+})
+
+function clearPriorityTimer() {
+  if (priorityTimer !== null) {
+    clearTimeout(priorityTimer)
+    priorityTimer = null
+  }
+}
+
+function schedulePriorityFallback() {
+  clearPriorityTimer()
+  if (!active.value?.src || props.images.length <= LARGE_GALLERY_THRESHOLD) {
+    activeReady.value = true
+    return
+  }
+  priorityTimer = setTimeout(() => {
+    priorityTimer = null
+    activeReady.value = true
+  }, ACTIVE_PRIORITY_TIMEOUT_MS)
+}
+
+function rememberWarmUrl(url?: string) {
+  if (!url || warmThumbnails.value.has(url)) return
+  warmThumbnails.value.add(url)
+  triggerRef(warmThumbnails)
+}
+
+function thumbnailUrl(entry: LightboxImageItem, itemIndex: number): string {
+  const candidate = entry.thumbnail || entry.src
+  if (!candidate) return ''
+  if (itemIndex === props.index || allowFilmstripSources.value || warmThumbnails.value.has(candidate)) {
+    return candidate
+  }
+  return ''
+}
+
 function measureImage() {
   const img = image.value
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
     pixels.value = { width: img.naturalWidth, height: img.naturalHeight }
+    activeReady.value = true
+    clearPriorityTimer()
+    rememberWarmUrl(active.value?.thumbnail || active.value?.src)
   }
 }
 
@@ -70,6 +156,9 @@ function reset() {
   wasPinched = false
   failed.value = false
   pixels.value = null
+  activeReady.value = false
+  schedulePriorityFallback()
+  void nextTick(measureImage)
 }
 
 function distance() {
@@ -124,15 +213,57 @@ function keydown(event: KeyboardEvent) {
 
 function imageFailed() {
   failed.value = true
+  activeReady.value = true
+  clearPriorityTimer()
+}
+
+function syncStripMetrics() {
+  const element = strip.value
+  if (!element) return
+  stripScrollLeft.value = element.scrollLeft
+  if (element.clientWidth > 0) stripViewportWidth.value = element.clientWidth
+  stripOverflowing.value = element.scrollWidth > element.clientWidth + 2
+}
+
+function centerActiveThumbnail(smooth: boolean) {
+  const element = strip.value
+  if (!element) return
+  if (element.clientWidth > 0) stripViewportWidth.value = element.clientWidth
+  const totalWidth = props.images.length * THUMB_STRIDE - THUMB_GAP
+  const maxScroll = Math.max(0, totalWidth - stripViewportWidth.value)
+  stripOverflowing.value = maxScroll > 2
+  const target = Math.max(0, Math.min(maxScroll, props.index * THUMB_STRIDE - (stripViewportWidth.value - THUMB_SIZE) / 2))
+  stripScrollLeft.value = target
+  element.scrollTo?.({ left: target, behavior: smooth && !reducedMotion.value ? 'smooth' : 'auto' })
+}
+
+function onStripWheel(event: WheelEvent) {
+  const element = strip.value
+  if (!element || element.scrollWidth <= element.clientWidth) return
+  if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+    event.preventDefault()
+    element.scrollLeft += event.deltaY
+    stripScrollLeft.value = element.scrollLeft
+  }
 }
 
 watch(() => active.value?.id, reset)
+watch(showThumbnails, openState => {
+  if (openState) void nextTick(() => centerActiveThumbnail(false))
+})
+watch(() => props.index, () => {
+  if (showThumbnails.value) void nextTick(() => centerActiveThumbnail(true))
+})
+
 onMounted(() => {
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   dialog.value?.showModal()
+  schedulePriorityFallback()
   measureImage()
 })
+
 onBeforeUnmount(() => {
+  clearPriorityTimer()
   dialog.value?.close()
   if (opener?.isConnected) opener.focus({ preventScroll: true })
 })
@@ -143,7 +274,12 @@ onBeforeUnmount(() => {
     <div
       ref="stage"
       class="image-lightbox__stage"
-      :class="{ 'is-zoomed': scale > 1 }"
+      :class="{
+        'is-zoomed': scale > 1,
+        'has-caption': Boolean(active?.caption),
+        'has-footer': multiple || Boolean(active?.caption),
+        'has-filmstrip': multiple && showThumbnails
+      }"
       @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerUp"
       @wheel.prevent="zoom(scale + ($event.deltaY < 0 ? 0.25 : -0.25))"
       @click.self="!suppressClick && scale === 1 && emit('close')"
@@ -155,37 +291,78 @@ onBeforeUnmount(() => {
           class="image-lightbox__image"
           :src="active.src"
           :alt="active.alt || title"
+          decoding="async"
           draggable="false"
           :style="{ transform: 'translate(' + offset.x + 'px,' + offset.y + 'px) scale(' + scale + ')' }"
           @dblclick.stop="zoom(scale === 1 ? 2 : 1)" @load="measureImage" @error="imageFailed"
         >
         <span v-else role="status">{{ t('common.loadFailed') }}</span>
         <div class="image-lightbox__tools" :class="{ 'is-attached': !multiple && scale === 1 && !failed }">
-          <button v-if="active?.src && !failed" type="button" :aria-label="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" @click="zoom(scale === 1 ? 2 : 1)">
+          <button v-if="active?.src && !failed" type="button" class="image-lightbox__control" :aria-label="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" @click="zoom(scale === 1 ? 2 : 1)">
             <UIcon :name="scale === 1 ? 'i-lucide-zoom-in' : 'i-lucide-zoom-out'" />
           </button>
-          <button type="button" autofocus :aria-label="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" /></button>
+          <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" /></button>
         </div>
       </div>
     </div>
 
     <template v-if="multiple">
-      <button type="button" class="image-lightbox__step previous" :aria-label="t('gallery.detail.previous')" @click="select(-1)"><UIcon name="i-lucide-chevron-left" /></button>
-      <button type="button" class="image-lightbox__step next" :aria-label="t('gallery.detail.next')" @click="select(1)"><UIcon name="i-lucide-chevron-right" /></button>
+      <button type="button" class="image-lightbox__control image-lightbox__step previous" :aria-label="t('gallery.detail.previous')" @click="select(-1)"><UIcon name="i-lucide-chevron-left" /></button>
+      <button type="button" class="image-lightbox__control image-lightbox__step next" :aria-label="t('gallery.detail.next')" @click="select(1)"><UIcon name="i-lucide-chevron-right" /></button>
     </template>
 
     <div v-if="multiple || active?.caption" class="image-lightbox__footer">
       <p v-if="active?.caption" class="image-lightbox__caption">{{ active.caption }}</p>
-      <button v-if="multiple" type="button" :aria-label="t('imageViewer.choose')" :aria-expanded="showThumbnails" @click="showThumbnails = !showThumbnails">
-        <UIcon name="i-lucide-layout-grid" /><span aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
+      <button
+        v-if="multiple"
+        type="button"
+        data-testid="image-lightbox-toggle"
+        class="image-lightbox__control image-lightbox__toggle"
+        :class="{ 'is-open': showThumbnails }"
+        :aria-label="t('imageViewer.choose')"
+        :aria-expanded="showThumbnails"
+        @click="showThumbnails = !showThumbnails"
+      >
+        <UIcon name="i-lucide-layout-grid" class="size-4 shrink-0" aria-hidden="true" />
+        <span aria-live="polite" class="tabular-nums">{{ index + 1 }} / {{ images.length }}</span>
+        <UIcon name="i-lucide-chevron-up" class="image-lightbox__chevron size-3.5 shrink-0" :class="{ 'is-open': showThumbnails }" aria-hidden="true" />
       </button>
-      <div v-if="multiple && showThumbnails" class="image-lightbox__strip">
-        <button
-          v-for="(entry, i) in images" :key="entry.id" type="button" :aria-pressed="index === i"
-          :aria-label="t('gallery.detail.openImage', { number: i + 1 })" @click="emit('select', i)">
-          <img v-if="entry.thumbnail || entry.src" :src="entry.thumbnail || entry.src" alt="" loading="lazy">
-        </button>
-      </div>
+
+      <Transition name="lightbox-dock">
+        <div v-if="multiple && showThumbnails" data-testid="image-lightbox-dock" class="image-lightbox__dock">
+          <div
+            ref="strip"
+            data-testid="image-lightbox-strip"
+            class="image-lightbox__strip"
+            :class="{ 'is-scrollable': stripOverflowing }"
+            @scroll.passive="syncStripMetrics"
+            @wheel="onStripWheel"
+          >
+            <span v-if="virtualWindow.leadingSpace > 0" class="image-lightbox__spacer" :style="{ flex: `0 0 ${virtualWindow.leadingSpace}px` }" aria-hidden="true" />
+            <button
+              v-for="item in virtualWindow.items"
+              :key="item.entry.id"
+              type="button"
+              class="image-lightbox__thumb"
+              :aria-pressed="index === item.index"
+              :aria-label="t('gallery.detail.openImage', { number: item.index + 1 })"
+              @click="emit('select', item.index)"
+            >
+              <img
+                v-if="thumbnailUrl(item.entry, item.index)"
+                :src="thumbnailUrl(item.entry, item.index)"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                @load="rememberWarmUrl(item.entry.thumbnail || item.entry.src)"
+              >
+              <span v-else class="image-lightbox__thumb-placeholder ef-shimmer" aria-hidden="true" />
+            </button>
+            <span v-if="virtualWindow.trailingSpace > 0" class="image-lightbox__spacer" :style="{ flex: `0 0 ${virtualWindow.trailingSpace}px` }" aria-hidden="true" />
+          </div>
+        </div>
+      </Transition>
     </div>
   </dialog>
 </template>
@@ -206,18 +383,35 @@ onBeforeUnmount(() => {
   background: transparent;
   color: white;
 }
-.image-lightbox::backdrop { background: rgb(9 10 14 / 72%); backdrop-filter: blur(3px); }
+.image-lightbox::backdrop {
+  background: rgb(8 9 13 / 80%);
+  backdrop-filter: blur(8px);
+}
 .image-lightbox__stage {
-  --available-height: calc(100dvh - max(3.5rem, env(safe-area-inset-top)) - max(3.5rem, env(safe-area-inset-bottom)));
+  --bottom-space: max(3.5rem, env(safe-area-inset-bottom));
+  --available-height: calc(100dvh - max(3.5rem, env(safe-area-inset-top)) - var(--bottom-space));
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  padding: max(3.5rem, env(safe-area-inset-top)) 1rem max(3.5rem, env(safe-area-inset-bottom));
+  padding: max(3.5rem, env(safe-area-inset-top)) 1rem var(--bottom-space);
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  transition: padding-bottom 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.image-lightbox__stage.has-footer {
+  --bottom-space: max(4.25rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+}
+.image-lightbox__stage.has-footer.has-caption {
+  --bottom-space: max(6.25rem, calc(env(safe-area-inset-bottom) + 5.5rem));
+}
+.image-lightbox__stage.has-filmstrip {
+  --bottom-space: max(8.75rem, calc(env(safe-area-inset-bottom) + 8rem));
+}
+.image-lightbox__stage.has-filmstrip.has-caption {
+  --bottom-space: max(11rem, calc(env(safe-area-inset-bottom) + 10.25rem));
 }
 .image-lightbox__picture { position: relative; max-width: 100%; max-height: 100%; }
 .image-lightbox__picture.is-measured {
@@ -233,35 +427,168 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   object-fit: contain;
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 35%);
+  box-shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 42%);
   cursor: zoom-in;
 }
 .is-zoomed .image-lightbox__image { cursor: grab; }
 .is-zoomed .image-lightbox__image:active { cursor: grabbing; }
-.image-lightbox button {
+
+.image-lightbox__control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  gap: 0.4375rem;
+  min-width: 2.625rem;
+  min-height: 2.625rem;
+  border: 1px solid rgb(255 255 255 / 14%);
   border-radius: var(--md-sys-shape-full);
-  background: rgb(32 33 38 / 82%);
+  background: rgb(22 23 29 / 74%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
   color: white;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.image-lightbox button:hover { background: rgb(65 66 72 / 94%); }
-.image-lightbox button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
-.image-lightbox__tools { position: fixed; top: max(0.75rem, env(safe-area-inset-top)); right: max(0.75rem, env(safe-area-inset-right)); display: flex; gap: 0.5rem; }
+.image-lightbox__control:hover {
+  background: rgb(44 46 56 / 88%);
+  border-color: rgb(255 255 255 / 24%);
+}
+.image-lightbox__control:focus-visible,
+.image-lightbox__thumb:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.image-lightbox__tools {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  gap: 0.5rem;
+}
 .image-lightbox__tools.is-attached { position: absolute; inset: auto 0 calc(100% + 0.5rem) auto; }
 .image-lightbox__step { position: absolute; top: 50%; transform: translateY(-50%); }
-.previous { left: max(0.5rem, env(safe-area-inset-left)); }
-.next { right: max(0.5rem, env(safe-area-inset-right)); }
-.image-lightbox__footer { position: absolute; inset: auto 0 max(0.5rem, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 1rem; pointer-events: none; }
+.previous { left: max(0.75rem, env(safe-area-inset-left)); }
+.next { right: max(0.75rem, env(safe-area-inset-right)); }
+
+.image-lightbox__footer {
+  position: absolute;
+  inset: auto 0 max(0.75rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  pointer-events: none;
+}
 .image-lightbox__footer > * { pointer-events: auto; }
-.image-lightbox__footer > button, .image-lightbox__caption { padding-inline: 0.875rem; font-size: 0.875rem; }
-.image-lightbox__caption { max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 4px black; }
-.image-lightbox__strip { flex-basis: 100%; display: flex; justify-content: safe center; gap: 0.375rem; padding: 0.4rem; overflow-x: auto; background: rgb(9 10 14 / 75%); }
-.image-lightbox__strip button { flex: 0 0 3rem; height: 3rem; overflow: hidden; border-radius: var(--md-sys-shape-medium); }
-.image-lightbox__strip img { width: 100%; height: 100%; object-fit: cover; }
-.image-lightbox__strip [aria-pressed="true"] { outline: 2px solid white; }
+
+.image-lightbox__caption {
+  max-width: min(86vw, 38rem);
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-full);
+  background: rgb(14 15 20 / 62%);
+  backdrop-filter: blur(12px);
+  padding: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 92%);
+}
+
+.image-lightbox__toggle {
+  min-height: 2.25rem;
+  padding-inline: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.image-lightbox__toggle.is-open {
+  background: rgb(52 55 68 / 88%);
+  border-color: rgb(255 255 255 / 28%);
+}
+.image-lightbox__chevron {
+  opacity: 0.8;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.image-lightbox__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.image-lightbox__dock {
+  width: fit-content;
+  max-width: min(calc(100vw - 1.5rem), 42rem);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 1.25rem;
+  background: rgb(18 19 25 / 78%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 42%);
+  padding: 0.25rem;
+}
+.image-lightbox__strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 0.25rem;
+}
+.image-lightbox__strip.is-scrollable {
+  mask-image: linear-gradient(to right, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent);
+}
+.image-lightbox__strip::-webkit-scrollbar { display: none; }
+.image-lightbox__spacer { display: block; height: 1px; pointer-events: none; }
+
+.image-lightbox__thumb {
+  position: relative;
+  flex: 0 0 3.25rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: rgb(255 255 255 / 8%);
+  opacity: 0.54;
+  cursor: pointer;
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.2, 0, 0, 1), box-shadow 180ms ease;
+}
+.image-lightbox__thumb:hover {
+  opacity: 0.88;
+}
+.image-lightbox__thumb[aria-pressed="true"] {
+  opacity: 1;
+  transform: scale(1.03);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 96%), 0 4px 12px rgb(0 0 0 / 40%);
+}
+.image-lightbox__thumb img,
+.image-lightbox__thumb-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lightbox-dock-enter-active,
+.lightbox-dock-leave-active {
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.lightbox-dock-enter-from,
+.lightbox-dock-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-lightbox__stage,
+  .image-lightbox__control,
+  .image-lightbox__chevron,
+  .image-lightbox__thumb,
+  .lightbox-dock-enter-active,
+  .lightbox-dock-leave-active {
+    transition: none;
+  }
+}
 </style>

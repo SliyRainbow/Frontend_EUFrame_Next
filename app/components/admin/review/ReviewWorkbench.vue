@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * 审核台：左边按读者将来看到的样子放作品本身（播放器或封面、主体内容、正文），右边是作品信息、分集、
- * 作者、检查结果与审核历史，底部是审核结论。
- *
- * 送审的是修订稿时，先列出它相对线上版本改了什么，可以在修订稿与线上版本之间切换对照；
- * 通过即替换线上内容，驳回则线上版本照旧。没有待审内容的作品（已发布、已驳回）也能在这里下架退回或删除。
- * 动作本身（弹原因、调接口、打开下一篇）由页面处理，这里只发出意图。
+ * 稿件审核工作台：直接平铺于管理后台画布，去除外层套壳边框。
+ * 预览态与修订态共享一致的「顶部工具栏卡片 + 左右双栏区块 + 底部吸底决策条」空间骨架。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import AdminStatusBadge, { type AdminStatusTone } from '../AdminStatusBadge.vue'
 import ReviewArticlePreview from './ReviewArticlePreview.vue'
 import ReviewInspector from './ReviewInspector.vue'
 import ReviewModeratorEditor from './ReviewModeratorEditor.vue'
@@ -25,14 +22,14 @@ import type { ModeratorRevisionPayload } from '../../../features/content/api/con
 const props = withDefaults(defineProps<{
   detail: ContentReviewDetail
   busy?: boolean
-  /** 从待审队列打开时，队列里还有几篇（含这一篇） */
+  /** 从待审队列进入时剩余待审篇数（含当前稿件） */
   queueRemaining?: number | null
 }>(), { busy: false, queueRemaining: null })
 
 const emit = defineEmits<{
   close: []
   approve: [note?: string]
-  moderate: [action: ModerationAction, note?: string]
+  moderate: [action: ModerationAction, note?: string, flaggedChapters?: string[]]
   revise: [payload: ModeratorRevisionPayload]
 }>()
 
@@ -40,30 +37,53 @@ const WORKBENCH = 'admin.content.review.workbench'
 const { t } = useI18n()
 const editing = ref(false)
 const note = ref('')
-/** 修订稿送审时对照的是哪一个版本 */
+const flaggedChapters = ref<string[]>([])
+/** 修订稿待审时当前对照查看的版本 */
 const showing = ref<'proposed' | 'current'>('proposed')
-/** 视频放哪一集：分集列表在右栏，播放器在左栏 */
+/** 多集视频当前选中的分集下标 */
 const activeEpisode = ref(0)
 
 const comparing = computed(() => props.detail.pending === 'REVISION' && props.detail.proposed !== null)
 const shownArticle = computed(() => comparing.value && showing.value === 'current' ? props.detail.current : reviewedArticle(props.detail))
-/** 版本变了（审核员修订过、修订稿通过了）就换一个预览实例：按章缓存的正文不能沿用 */
+/** 版本或对照分支切换时重建预览实例，避免章节级缓存串用 */
 const previewKey = computed(() => `${props.detail.id}:${props.detail.version}:${comparing.value ? showing.value : 'current'}`)
 const pendingLabel = computed(() => props.detail.pending ? t(`${WORKBENCH}.pending.${props.detail.pending}`) : t(`${WORKBENCH}.pending.none`))
+const pendingTone = computed<AdminStatusTone>(() => {
+  if (props.detail.pending === 'REVISION') return 'info'
+  if (props.detail.pending === 'SUBMISSION') return 'warning'
+  return 'neutral'
+})
+const statusTone = computed<AdminStatusTone>(() => {
+  if (props.detail.status === 'PUBLISHED') return 'success'
+  if (props.detail.status === 'REJECTED') return 'danger'
+  if (props.detail.status === 'IN_REVIEW') return 'warning'
+  return 'neutral'
+})
 const noteValue = computed(() => note.value.trim() || undefined)
 
-// 换了版本（或切到另一个对照版本）就从第一集放起
-watch(previewKey, () => { activeEpisode.value = 0 })
+watch(previewKey, () => {
+  activeEpisode.value = 0
+  flaggedChapters.value = []
+})
 
 watch(() => [props.detail.id, props.detail.version], () => {
   editing.value = false
   note.value = ''
   showing.value = 'proposed'
+  flaggedChapters.value = []
 })
 
 function onVersionTab(event: Event) {
   const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? 0
   showing.value = index === 0 ? 'proposed' : 'current'
+}
+
+function onReject() {
+  if (flaggedChapters.value.length) {
+    emit('moderate', 'reject', noteValue.value, [...flaggedChapters.value])
+    return
+  }
+  emit('moderate', 'reject', noteValue.value)
 }
 </script>
 
@@ -77,110 +97,258 @@ function onVersionTab(event: Event) {
           <UIcon name="i-lucide-arrow-left" class="size-5" />
         </md-icon-button>
         <div class="min-w-0">
-          <p class="review-eyebrow">
-            {{ t(`${WORKBENCH}.eyebrow`) }} / #{{ detail.id }}
-            <template v-if="queueRemaining"> · {{ t(`${WORKBENCH}.queueRemaining`, { count: queueRemaining }) }}</template>
-          </p>
-          <h2>{{ editing ? t(`${WORKBENCH}.editTitle`) : reviewedArticle(detail).title }}</h2>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <span class="font-semibold text-[var(--md-sys-color-primary)]">{{ t(`${WORKBENCH}.eyebrow`) }}</span>
+            <span class="font-mono">#{{ detail.id }}</span>
+            <span v-if="queueRemaining" class="rounded-full bg-[var(--md-custom-color-warning-container)] px-2 py-0.5 text-[11px] font-semibold text-[var(--md-custom-color-on-warning-container)]">
+              {{ t(`${WORKBENCH}.queueRemaining`, { count: queueRemaining }) }}
+            </span>
+          </div>
+          <h2 class="review-toolbar__title">{{ editing ? `${t(`${WORKBENCH}.editTitle`)} · ${reviewedArticle(detail).title}` : reviewedArticle(detail).title }}</h2>
         </div>
       </div>
+
       <div class="review-toolbar__actions">
-        <div class="review-toolbar__meta">
-          <span :class="['review-state', detail.pending ? 'review-state--pending' : '']" data-testid="review-pending">{{ pendingLabel }}</span>
-          <span>{{ t(`creator.status.${detail.status}`) }}</span>
-          <span>{{ t(`${WORKBENCH}.version`, { version: detail.version }) }}</span>
+        <div class="review-toolbar__badges">
+          <AdminStatusBadge size="sm" :tone="pendingTone" :label="pendingLabel" data-testid="review-pending" />
+          <AdminStatusBadge size="sm" :tone="statusTone" :label="t(`creator.status.${detail.status}`)" />
+          <span class="rounded-full bg-[var(--md-sys-color-surface-container)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${WORKBENCH}.version`, { version: detail.version }) }}
+          </span>
         </div>
-        <template v-if="!editing">
-          <md-text-button v-if="canReviseAsModerator(detail)" data-testid="review-start-editing" :disabled="busy" @click="editing = true">
+
+        <div v-if="!editing" class="review-toolbar__buttons">
+          <md-filled-tonal-button v-if="canReviseAsModerator(detail)" data-testid="review-start-editing" :disabled="busy" @click="editing = true">
             <UIcon slot="icon" name="i-lucide-pencil" />{{ t(`${WORKBENCH}.startEditing`) }}
-          </md-text-button>
-          <md-text-button v-if="canTakeDown(detail)" data-testid="review-take-down" :disabled="busy" @click="emit('moderate', 'takeDown', noteValue)">
+          </md-filled-tonal-button>
+          <md-outlined-button v-if="canTakeDown(detail)" data-testid="review-take-down" :disabled="busy" @click="emit('moderate', 'takeDown', noteValue)">
             <UIcon slot="icon" name="i-lucide-archive-restore" />{{ t(`${WORKBENCH}.takeDown`) }}
-          </md-text-button>
+          </md-outlined-button>
           <md-text-button data-testid="review-delete" class="danger-text" :disabled="busy" @click="emit('moderate', 'delete', noteValue)">
             <UIcon slot="icon" name="i-lucide-trash-2" />{{ t(`${WORKBENCH}.delete`) }}
           </md-text-button>
-        </template>
+        </div>
       </div>
     </header>
 
-    <md-divider />
+    <ReviewModeratorEditor v-if="editing" :detail="detail" :busy="busy" @cancel="editing = false" @save="emit('revise', $event)" />
 
-    <div class="review-layout">
-      <main :class="['review-document', { 'review-document--editing': editing }]">
-        <ReviewModeratorEditor v-if="editing" :detail="detail" :busy="busy" @cancel="editing = false" @save="emit('revise', $event)" />
-        <template v-else>
-          <div v-if="comparing && detail.proposed" class="review-compare">
-            <ReviewRevisionChanges :current="detail.current" :proposed="detail.proposed" />
+    <div v-else class="review-layout">
+      <main class="review-document">
+        <div v-if="comparing && detail.proposed" class="review-compare">
+          <ReviewRevisionChanges :current="detail.current" :proposed="detail.proposed" />
+          <div class="overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-lowest)] px-2">
             <md-tabs :active-tab-index="showing === 'proposed' ? 0 : 1" :aria-label="t(`${WORKBENCH}.versions.label`)" @change="onVersionTab">
               <md-secondary-tab data-testid="review-version-proposed">{{ t(`${WORKBENCH}.versions.proposed`) }}</md-secondary-tab>
               <md-secondary-tab data-testid="review-version-current">{{ t(`${WORKBENCH}.versions.current`) }}</md-secondary-tab>
             </md-tabs>
           </div>
-          <p v-else-if="detail.pending === 'SUBMISSION' && detail.rejectionReason" class="review-notice">
-            {{ t(`${WORKBENCH}.lastRejection`, { reason: detail.rejectionReason }) }}
-          </p>
-          <ReviewArticlePreview
-            :key="previewKey" v-model:episode="activeEpisode" :article="shownArticle"
-            :baseline="comparing && showing === 'proposed' ? detail.current : null"
-          />
-        </template>
+        </div>
+        <div v-else-if="detail.pending === 'SUBMISSION' && detail.rejectionReason" class="review-notice">
+          <UIcon name="i-lucide-history" class="mt-0.5 size-4 shrink-0" />
+          <span>{{ t(`${WORKBENCH}.lastRejection`, { reason: detail.rejectionReason }) }}</span>
+        </div>
+        <ReviewArticlePreview
+          :key="previewKey" v-model:episode="activeEpisode" :article="shownArticle"
+          :baseline="comparing && showing === 'proposed' ? detail.current : null"
+          @flag-chapters="flaggedChapters = $event"
+        />
       </main>
-      <ReviewInspector v-model:note="note" v-model:episode="activeEpisode" :detail="detail" :article="shownArticle" :editing="editing" />
+
+      <ReviewInspector
+        v-model:note="note"
+        v-model:episode="activeEpisode"
+        :detail="detail"
+        :article="shownArticle"
+        :editing="editing"
+      />
     </div>
 
-    <template v-if="!editing && detail.pending">
-      <md-divider />
-      <footer class="review-action-bar" data-testid="review-decision">
-        <p>
-          <strong>{{ t(`${WORKBENCH}.decision.${detail.pending}.heading`) }}</strong>
-          <span>{{ t(`${WORKBENCH}.decision.${detail.pending}.hint`) }}</span>
-        </p>
-        <div>
-          <md-outlined-button class="reject-button" data-testid="review-reject" :disabled="busy" @click="emit('moderate', 'reject', noteValue)">
-            <UIcon slot="icon" name="i-lucide-circle-x" />{{ t(`${WORKBENCH}.decision.reject`) }}
-          </md-outlined-button>
-          <md-filled-button data-testid="review-approve" :disabled="busy" @click="emit('approve', noteValue)">
-            <UIcon slot="icon" name="i-lucide-circle-check" />{{ t(`${WORKBENCH}.decision.approve`) }}
-          </md-filled-button>
+    <footer v-if="!editing && detail.pending" class="review-action-bar" data-testid="review-decision">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+          <UIcon name="i-lucide-shield-check" class="size-4.5" />
+        </span>
+        <div class="min-w-0">
+          <strong class="block text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t(`${WORKBENCH}.decision.${detail.pending}.heading`) }}</strong>
+          <span class="mt-0.5 block text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${WORKBENCH}.decision.${detail.pending}.hint`) }}</span>
         </div>
-      </footer>
-    </template>
+      </div>
+      <div class="review-action-bar__buttons">
+        <md-outlined-button
+          class="reject-button" data-testid="review-reject" :disabled="busy"
+          @click="onReject"
+        >
+          <UIcon slot="icon" name="i-lucide-circle-x" />{{ t(`${WORKBENCH}.decision.reject`) }}
+        </md-outlined-button>
+        <md-filled-button data-testid="review-approve" :disabled="busy" @click="emit('approve', noteValue)">
+          <UIcon slot="icon" name="i-lucide-circle-check" />{{ t(`${WORKBENCH}.decision.approve`) }}
+        </md-filled-button>
+      </div>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.review-workbench { display:flex; height:100%; max-height:100%; flex-direction:column; overflow:hidden; color:var(--md-sys-color-on-surface); background:var(--md-sys-color-surface); }
-.review-toolbar { display:flex; min-height:64px; align-items:center; justify-content:space-between; gap:20px; padding:6px 14px; }
-.review-toolbar__leading,.review-toolbar__actions { display:flex; min-width:0; align-items:center; gap:8px; }
-.review-toolbar h2 { max-width:640px; overflow:hidden; margin:2px 0 0; text-overflow:ellipsis; white-space:nowrap; font-size:18px; font-weight:600; }
-.review-toolbar__meta { display:flex; align-items:center; gap:8px; margin-right:4px; color:var(--md-sys-color-on-surface-variant); font-size:12px; white-space:nowrap; }
-.review-toolbar__meta span + span { padding-left:10px; border-left:1px solid var(--md-sys-color-outline-variant); }
-.review-state { display:inline-flex; align-items:center; gap:6px; font-weight:600; }
-.review-state--pending::before { width:7px; height:7px; border-radius:50%; background:#e18c00; content:''; }
-.review-eyebrow { margin:0; color:var(--md-sys-color-primary); font-size:11px; font-weight:700; letter-spacing:.08em; }
-.danger-text { --md-text-button-label-text-color:var(--md-sys-color-error); --md-text-button-icon-color:var(--md-sys-color-error); --md-text-button-hover-label-text-color:var(--md-sys-color-error); }
-.review-layout { display:grid; min-height:0; flex:1; grid-template-columns:minmax(0,1fr) 360px; overflow:auto; background:var(--md-sys-color-surface-container-low); }
-.review-document { min-width:0; }
-/* 预览时播放器直接放在底色上，白底只给内容卡片；修订表单没有自己的卡片，整栏给白底 */
-.review-document--editing { background:var(--md-sys-color-surface-container-lowest); }
-.review-layout > .review-inspector { border-left:1px solid var(--md-sys-color-outline-variant); }
-.review-compare { display:grid; gap:12px; padding:24px 32px 0; }
-/* 标签条自带 surface 底色，放在左栏的底色上会成一条白带 */
-.review-compare md-tabs { --md-secondary-tab-container-color:transparent; }
-.review-notice { margin:24px 32px 0; padding:12px 16px; border-radius:var(--md-sys-shape-medium,12px); color:var(--md-sys-color-on-tertiary-container); background:var(--md-sys-color-tertiary-container); font-size:13px; }
-.review-action-bar { display:flex; min-height:76px; align-items:center; justify-content:space-between; gap:20px; padding:10px 20px 10px 28px; }
-.review-action-bar p strong,.review-action-bar p span { display:block; }
-.review-action-bar p span { margin-top:3px; color:var(--md-sys-color-on-surface-variant); font-size:12px; }
-.review-action-bar > div { display:flex; gap:10px; }
-.reject-button { --md-outlined-button-label-text-color:var(--md-sys-color-error); --md-outlined-button-outline-color:var(--md-sys-color-error); --md-outlined-button-hover-label-text-color:var(--md-sys-color-error); --md-outlined-button-icon-color:var(--md-sys-color-error); }
-@media (max-width:1100px) { .review-layout { display:block; } .review-layout > .review-inspector { border-top:1px solid var(--md-sys-color-outline-variant); border-left:0; } }
-@media (max-width:700px) {
-  .review-toolbar { align-items:flex-start; flex-direction:column; }
-  .review-toolbar__meta { display:none; }
-  .review-compare { padding:18px 18px 0; }
-  .review-notice { margin:18px 18px 0; }
-  .review-action-bar { align-items:flex-start; flex-direction:column; padding:12px 16px; }
-  .review-action-bar > div { width:100%; justify-content:flex-end; }
+.review-workbench {
+  display: grid;
+  gap: 20px;
+  color: var(--md-sys-color-on-surface);
+}
+
+.review-toolbar {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px 12px 12px;
+  border-radius: var(--md-sys-shape-extra-large, 24px);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.review-toolbar__leading {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-toolbar__title {
+  max-width: 640px;
+  overflow: hidden;
+  margin: 2px 0 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.review-toolbar__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.review-toolbar__badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-toolbar__buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.danger-text {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-icon-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+}
+
+.review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 20px;
+  align-items: start;
+}
+
+.review-document {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.review-compare {
+  display: grid;
+  gap: 12px;
+}
+
+.review-compare md-tabs {
+  --md-secondary-tab-container-color: transparent;
+}
+
+.review-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--md-sys-shape-large, 16px);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-tertiary) 24%, transparent);
+  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-tertiary-container);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.review-action-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 24px;
+  border-radius: var(--md-sys-shape-extra-large, 24px);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-lowest);
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, .12);
+}
+
+.review-action-bar__buttons {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.reject-button {
+  --md-outlined-button-label-text-color: var(--md-sys-color-error);
+  --md-outlined-button-outline-color: var(--md-sys-color-error);
+  --md-outlined-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-outlined-button-icon-color: var(--md-sys-color-error);
+}
+
+@media (max-width: 1120px) {
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .review-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px 16px;
+  }
+  .review-toolbar__actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .review-toolbar__buttons {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .review-action-bar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px 16px;
+  }
+  .review-action-bar__buttons {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 </style>

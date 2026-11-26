@@ -21,6 +21,7 @@ export default {
     admin: {
       adjustAdminUserGrowth: "Adjusting user growth failed",
       aliasContentTag: "Merging the tags failed",
+      approveAdminComment: "Approving the comment failed",
       createAdminForumBoard: "Creating the board failed",
       createAdminForumBoardCategory: "Creating the category failed",
       createAdminTaxonomyDimension: "Creating the category dimension failed",

@@ -120,4 +120,19 @@ describe('music player runtime', () => {
     const second = makeRuntime()
     expect(second.runtime.player.volume.value).toBe(0.35)
   })
+
+  it('defers localStorage preference restoration until hydratePrefs runs to preserve SSR hydration parity', () => {
+    localStorage.setItem('euframe-music-prefs', JSON.stringify({ volume: 0.64, muted: true, repeat: 'one' }))
+    const adapter = new FakeAudioAdapter()
+    const runtime = createMusicPlayerRuntime(() => adapter, { deferPrefs: true })
+
+    expect(runtime.player.volume.value).toBe(1)
+    expect(runtime.player.muted.value).toBe(false)
+    expect(runtime.player.repeat.value).toBe('off')
+
+    runtime.hydratePrefs()
+    expect(runtime.player.volume.value).toBe(0.64)
+    expect(runtime.player.muted.value).toBe(true)
+    expect(runtime.player.repeat.value).toBe('one')
+  })
 })

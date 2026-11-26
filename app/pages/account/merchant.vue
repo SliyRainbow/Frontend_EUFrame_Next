@@ -1,11 +1,9 @@
 <script setup lang="ts">
 /**
- * 商户入驻：提交申请、查看审核结果、撤回待审申请。
+ * 商户入驻：提交申请、查看审核结果、撤回待审申请，或展示已核准商户的入驻凭证档案。
  *
  * AccountShell 由父路由 /account 提供，本页只渲染右侧主区。
- *
- * 为什么入驻在账号中心而不是 /market 下：它是账号能力的开通，
- * 与钱包、成长值同级；开通之后的经营入口才属于商户后台。
+ * 已入驻成功的商户在本页查看自己的登记资料（如同证件照与核准信息），日常经营入口统一放在侧栏用户菜单。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
@@ -20,24 +18,21 @@ definePageMeta({
   middleware: 'auth'
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const merchant = useMerchantApplication()
-// 已经是商户的人到这一页，需要的是「进商户中心」的入口，而不是再看一遍审核结论
 const workspace = useMerchantWorkspace()
+const { currentUser, sessionKey } = useAuthSession()
 
 const shopName = ref('')
 const intendedProducts = ref('')
-const { sessionKey } = useAuthSession()
 watch(sessionKey, () => { shopName.value = ''; intendedProducts.value = '' }, { flush: 'sync' })
 
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 const trimmedShopName = computed(() => shopName.value.trim())
 const trimmedProducts = computed(() => intendedProducts.value.trim())
-// 与后端 ShopProfile 的校验同口径：先裁空白再判空，粘贴带来的首尾空格不该算作已填写。
 const formReady = computed(() => Boolean(trimmedShopName.value) && Boolean(trimmedProducts.value))
 
 const statusKey = computed(() => {
@@ -45,7 +40,6 @@ const statusKey = computed(() => {
   return status ? `account.merchant.status.${status.toLowerCase()}` : ''
 })
 
-/** 审核结论的语气：通过用主色，驳回用错误色，待审用中性色。 */
 const statusTone = computed(() => {
   switch (merchant.status.value) {
     case 'APPROVED':
@@ -55,6 +49,44 @@ const statusTone = computed(() => {
     default:
       return 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]'
   }
+})
+
+const shopStatusTone = computed(() => {
+  switch (workspace.workspace.value?.status) {
+    case 'ACTIVE':
+      return 'bg-[var(--md-custom-color-success-container)] text-[var(--md-custom-color-on-success-container)]'
+    case 'SUSPENDED':
+      return 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]'
+    default:
+      return 'bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]'
+  }
+})
+
+const shopStatusLabel = computed(() => {
+  const current = workspace.workspace.value?.status ?? 'ACTIVE'
+  return t(`account.merchant.credential.shopStatus.${current}`)
+})
+
+const shopPrivilegeLabel = computed(() => {
+  const shop = workspace.workspace.value
+  if (!shop) return ''
+  if (shop.active) return t('account.merchant.credential.privilege.full')
+  if (shop.canFulfilOrders) return t('account.merchant.credential.privilege.fulfilOnly')
+  return t('account.merchant.credential.privilege.closed')
+})
+
+const approvedDateLabel = computed(() => {
+  const iso = merchant.application.value?.reviewedAt
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+})
+
+const ownerDisplay = computed(() => {
+  const name = currentUser.value?.nickname || currentUser.value?.username || '—'
+  const uid = currentUser.value?.id
+  return uid ? `${name} · UID ${uid}` : name
 })
 
 async function handleSubmit() {
@@ -73,7 +105,7 @@ async function handleWithdraw() {
 
 onMounted(() => {
   void merchant.refresh()
-  void workspace.ensureLoaded()
+  void workspace.refresh()
 })
 
 useSeo({
@@ -87,36 +119,93 @@ useSeo({
     <header class="space-y-1.5">
       <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.merchant.title') }}</h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('account.merchant.description') }}
+        {{ workspace.isMerchant.value ? t('account.merchant.credential.subtitle') : t('account.merchant.description') }}
       </p>
     </header>
 
-    <!-- 首屏骨架：与站内其它账号页一致，取不到数据不显示空表单误导用户填写 -->
-    <div v-if="merchant.failed.value" role="alert" class="space-y-3 text-sm">
+    <div v-if="merchant.failed.value && !workspace.isMerchant.value" role="alert" class="space-y-3 text-sm">
       <p>{{ t('common.loadFailed') }}</p>
       <md-text-button data-testid="account-merchant-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
     </div>
-    <div v-else-if="!merchant.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
+    <div v-else-if="!merchant.loaded.value && !workspace.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-extra-large)]" />
       <div class="ef-shimmer h-56 w-full rounded-[var(--md-sys-shape-extra-large)]" />
     </div>
 
     <template v-else>
-      <!-- 已经开店的人：这一页的作用就是把他送进商户中心 -->
-      <div
-        v-if="workspace.isMerchant.value"
-        data-testid="account-merchant-workspace-entry"
-        class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-primary-container)] p-6 text-[var(--md-sys-color-on-primary-container)]"
+      <!-- 已入驻商户：展示证件照式的店铺核准登记资料卡，不提供跳转按钮 -->
+      <article
+        v-if="workspace.isMerchant.value && workspace.workspace.value"
+        data-testid="account-merchant-credential"
+        class="relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-6 text-[var(--md-sys-color-on-surface)]"
       >
-        <div class="flex items-center gap-3">
-          <MerchantAvatar :src="workspace.workspace.value?.avatarUrl" :name="workspace.workspace.value?.displayName" size="md" />
-          <p class="text-base font-semibold">{{ workspace.workspace.value?.displayName }}</p>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--md-sys-color-outline-variant)] pb-4">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-primary)]">
+            <UIcon name="i-lucide-badge-check" class="size-5 shrink-0" />
+            <span>{{ t('account.merchant.credential.badge') }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('account.merchant.credential.serialNo', { id: workspace.workspace.value.merchantId }) }}
+            </span>
+            <span :class="['inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold', shopStatusTone]">
+              {{ shopStatusLabel }}
+            </span>
+          </div>
         </div>
-        <p class="text-sm leading-relaxed opacity-90">{{ t('account.merchant.workspaceHint') }}</p>
-        <md-filled-button data-testid="account-merchant-enter-workspace" href="/merchant">
-          {{ t('account.merchant.enterWorkspace') }}
-        </md-filled-button>
-      </div>
+
+        <div class="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div class="flex shrink-0 flex-col items-center gap-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4 sm:w-36">
+            <MerchantAvatar
+              :src="workspace.workspace.value.avatarUrl"
+              :name="workspace.workspace.value.displayName"
+              size="lg"
+            />
+            <span class="text-center text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('account.merchant.credential.avatarLabel') }}
+            </span>
+          </div>
+
+          <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.shopName') }}</dt>
+              <dd class="mt-0.5 font-semibold text-[var(--md-sys-color-on-surface)]">{{ workspace.workspace.value.displayName }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.owner') }}</dt>
+              <dd class="mt-0.5 font-medium text-[var(--md-sys-color-on-surface)]">{{ ownerDisplay }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.tier') }}</dt>
+              <dd class="mt-0.5 font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]">{{ workspace.workspace.value.tierCode }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.privilege') }}</dt>
+              <dd class="mt-0.5 text-[var(--md-sys-color-on-surface)]">{{ shopPrivilegeLabel }}</dd>
+            </div>
+            <div v-if="approvedDateLabel">
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.approvedAt') }}</dt>
+              <dd class="mt-0.5 tabular-nums text-[var(--md-sys-color-on-surface)]">{{ approvedDateLabel }}</dd>
+            </div>
+            <div class="sm:col-span-2">
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.summary') }}</dt>
+              <dd class="mt-0.5 leading-relaxed text-[var(--md-sys-color-on-surface)]">
+                {{ workspace.workspace.value.summary || t('account.merchant.credential.emptySummary') }}
+              </dd>
+            </div>
+            <div v-if="merchant.application.value?.intendedProducts" class="sm:col-span-2">
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.scope') }}</dt>
+              <dd class="mt-0.5 whitespace-pre-line leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                {{ merchant.application.value.intendedProducts }}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <p class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-3.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('account.merchant.credential.menuHint') }}
+        </p>
+      </article>
 
       <!-- 已有申请：显示结论 -->
       <div
@@ -145,7 +234,7 @@ useSeo({
         </md-outlined-button>
       </div>
 
-      <!-- 可以（重新）提交时才渲染表单：审核中、已通过或已开店时给表单只会让人误交 -->
+      <!-- 可以（重新）提交时才渲染表单 -->
       <form
         v-if="merchant.canSubmit.value && !workspace.isMerchant.value"
         data-testid="account-merchant-form"

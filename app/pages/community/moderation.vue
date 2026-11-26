@@ -106,11 +106,11 @@ onMounted(() => {
         <ForumTopicItemSkeleton v-for="n in 4" :key="n" />
       </div>
 
-      <EmptyState v-else-if="!hasAnyAuthority" :message="t('forum.moderation.queue.noAuthority')" class="py-12" />
+      <EmptyState v-else-if="!hasAnyAuthority" plain :message="t('forum.moderation.queue.noAuthority')" class="py-12" />
 
       <LoadErrorState v-else-if="failed" :message="t('forum.loadFailed')" retry-test-id="forum-queue-retry" @retry="loadPage()" />
 
-      <EmptyState v-else-if="empty" :message="t('forum.moderation.queue.empty')" class="py-12" />
+      <EmptyState v-else-if="empty" plain :message="t('forum.moderation.queue.empty')" class="py-12" />
 
       <template v-else>
         <div class="divide-y divide-slate-50 px-2 dark:divide-slate-800/60">

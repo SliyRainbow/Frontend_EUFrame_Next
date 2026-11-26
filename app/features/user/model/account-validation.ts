@@ -15,13 +15,45 @@ export function validateEmail(value: string, t: Translator): string | null {
   return null
 }
 
+export interface AccountPolicyRules {
+  usernameMinLength?: number
+  passwordMinLength?: number
+}
+
+function resolveUsernameMinLength(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 3
+  return Math.min(20, Math.max(3, Math.trunc(value)))
+}
+
+function resolvePasswordMinLength(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 8
+  return Math.min(32, Math.max(6, Math.trunc(value)))
+}
+
+export function validateUsername(
+  value: string,
+  t: Translator,
+  rules?: AccountPolicyRules
+): string | null {
+  const trimmed = value.trim()
+  const min = resolveUsernameMinLength(rules?.usernameMinLength)
+  if (!/^[A-Za-z0-9_-]+$/.test(trimmed) || trimmed.length < min || trimmed.length > 30) {
+    return t('auth.errors.usernameFormat', { min })
+  }
+  return null
+}
+
 /**
- * 密码强度：长度 8-64 + 同时包含字母和数字。
- * 与后端 AuthService.validatePassword 保持一致。
+ * 密码强度：长度 min–64（默认 8–64）+ 同时包含字母和数字。
+ * 与后端 PasswordPolicy 保持一致。
  */
-export function validatePassword(value: string, t: Translator): string | null {
-  if (!value) return t('auth.errors.passwordTooShort')
-  if (value.length < 8) return t('auth.errors.passwordTooShort')
+export function validatePassword(
+  value: string,
+  t: Translator,
+  rules?: AccountPolicyRules
+): string | null {
+  const min = resolvePasswordMinLength(rules?.passwordMinLength)
+  if (!value || value.length < min) return t('auth.errors.passwordTooShort', { min })
   if (value.length > 64) return t('auth.errors.passwordTooLong')
   let hasLetter = false
   let hasDigit = false
@@ -65,18 +97,23 @@ export interface RegisterFormValues {
   confirmPassword: string
 }
 
-export function validateRegister(v: RegisterFormValues, t: Translator): string | null {
+export function validateRegister(
+  v: RegisterFormValues,
+  t: Translator,
+  rules?: AccountPolicyRules
+): string | null {
   if (!v.username.trim() || !v.email.trim() || !v.password.trim()) {
     return t('auth.errors.registerRequired')
   }
-  if (!/^[A-Za-z0-9_-]{3,30}$/.test(v.username.trim())) return t('auth.errors.usernameFormat')
+  const usernameErr = validateUsername(v.username, t, rules)
+  if (usernameErr) return usernameErr
   if (v.nickname?.trim()) {
     const nicknameErr = validateNickname(v.nickname.trim(), t)
     if (nicknameErr) return nicknameErr
   }
   const emailErr = validateEmail(v.email, t)
   if (emailErr) return emailErr
-  const passwordErr = validatePassword(v.password, t)
+  const passwordErr = validatePassword(v.password, t, rules)
   if (passwordErr) return passwordErr
   if (v.password !== v.confirmPassword) return t('auth.errors.passwordMismatch')
   return null

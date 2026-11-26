@@ -15,6 +15,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { ApiError } from '../../services/http'
 import { fetchReturnAddress, saveReturnAddress } from '../../features/commerce/api/merchant-after-sale'
 import {
   ADDRESS_DETAIL_MAX_LENGTH,
@@ -81,9 +82,10 @@ async function load() {
     form.value = address ? toForm(address) : emptyForm()
     saved.value = address !== null
     loaded.value = true
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示；给一个重试入口，而不是让店主对着一张空表单以为还没设
     if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
   } finally { request.finish() }
 }
 
@@ -98,7 +100,8 @@ async function submit() {
     form.value = toForm(stored)
     saved.value = true
     feedback.success(t('merchant.settings.returnAddress.saved'))
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 后端的说法（电话格式不对之类）由全局错误钩子提示；表单内容留着好改
   } finally {
     if (request.current()) saving.value = false
@@ -121,7 +124,7 @@ onMounted(() => { mounted = true; void load() })
   <section
     id="return-address"
     data-testid="merchant-return-address"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-return-address-heading"
   >
     <header class="space-y-1">
@@ -141,7 +144,7 @@ onMounted(() => { mounted = true; void load() })
       <p
         v-if="!saved"
         data-testid="merchant-return-address-empty"
-        class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] px-4 py-3 text-sm text-[var(--md-custom-color-on-warning-container)]"
       >
         {{ t('merchant.settings.returnAddress.empty') }}
       </p>

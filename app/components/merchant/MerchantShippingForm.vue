@@ -12,6 +12,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { ApiError } from '../../services/http'
 import { fetchShippingPolicy, saveShippingPolicy } from '../../features/commerce/api/merchant-promotion'
 import {
   shippingPolicyFromForm,
@@ -62,9 +63,10 @@ async function load() {
     if (!request.current()) return
     form.value = shippingPolicyToForm(result)
     loaded.value = true
-  } catch {
+  } catch (error) {
     // 全局错误钩子已提示；给重试入口，而不是让店主对着一张全 0 的表单以为是包邮
     if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
   } finally { request.finish() }
 }
 
@@ -78,7 +80,8 @@ async function submit() {
     reads.invalidate()
     form.value = shippingPolicyToForm(result)
     feedback.success(t('merchant.settings.shipping.saved'))
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 后端的说法由全局错误钩子提示；表单内容留着好改
   } finally {
     if (request.current()) saving.value = false
@@ -100,7 +103,7 @@ onMounted(() => { mounted = true; void load() })
   <section
     id="shipping"
     data-testid="merchant-shipping"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-shipping-heading"
   >
     <header class="space-y-1">

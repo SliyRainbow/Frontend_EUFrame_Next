@@ -193,3 +193,71 @@ test('sparse game information stays compact and left aligned instead of stretchi
     }
   }
 })
+
+test('three-field game information distributes evenly across the continuous plaque without leaving a blank right half', async ({ page }, info) => {
+  const detail = article()
+  if (detail.content.kind !== 'GAME') throw new Error('Expected a game fixture')
+  detail.title = '【25.7.21/生/Win/平台】拉娜·内达 Rana Neida'
+  detail.content.releaseDate = null
+  detail.content.developer = 'Bit Assembly'
+  detail.content.engine = 'Godot'
+  detail.content.releases = [{
+    id: '984730', versionName: '', releaseDate: null, notes: '', position: 0, packages: [],
+    links: [{ id: '984731', label: '官方发布页', platform: 'WINDOWS', host: 'example.com', position: 0, url: null, extractionCode: null }]
+  }]
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockGame(page, detail)
+  await openGame(page)
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    for (const width of info.project.name.includes('mobile') ? [412] : [1920, 1440]) {
+      await page.setViewportSize({ width, height: 1000 })
+      const plaque = (await page.getByTestId('game-detail-info').boundingBox())!
+      const frame = (await page.getByTestId('game-detail-cover-frame').boundingBox())!
+      const engine = (await page.getByTestId('game-detail-engine').boundingBox())!
+      expect(plaque.width).toBeCloseTo(frame.width, 0)
+      if (!info.project.name.includes('mobile')) {
+        expect(engine.x + engine.width).toBeGreaterThan(plaque.x + plaque.width * 0.85)
+      }
+      await page.screenshot({ path: info.outputPath(`three-field-plaque-${width}-${theme}.png`), scale: 'css', animations: 'disabled' })
+    }
+  }
+})
+
+test('inline rich-text screenshots in the game introduction open in the shared lightbox', async ({ page }, info) => {
+  const detail = article()
+  detail.bodyHtml = '<p>操作说明：方向键移动，空格跳跃。</p><h3>游戏截图：</h3><p><img src="/api/content/media-assets/988001/content" alt="小呆的白日梦 · 关卡一"></p><p><img src="/api/content/media-assets/988002/content" alt="小呆的白日梦 · 关卡二"></p>'
+  await page.route('**/api/content/media-assets/988001/content', route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==', 'base64')
+  }))
+  await page.route('**/api/content/media-assets/988002/content', route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==', 'base64')
+  }))
+  await mockGame(page, detail)
+  await openGame(page)
+
+  const bodyImages = page.getByTestId('game-description-surface').locator('img')
+  await expect(bodyImages).toHaveCount(2)
+  await expect(bodyImages.first()).toHaveCSS('cursor', 'zoom-in')
+  await bodyImages.first().click()
+
+  const lightbox = page.getByTestId('rich-text-image-lightbox')
+  await expect(lightbox).toBeVisible()
+  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/content/media-assets/988001/content')
+  await expect(lightbox.getByTestId('image-lightbox-toggle')).toContainText('1 / 2')
+
+  await lightbox.getByRole('button', { name: '下一张', exact: true }).click()
+  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/content/media-assets/988002/content')
+  await expect(lightbox.getByTestId('image-lightbox-toggle')).toContainText('2 / 2')
+
+  if (!info.project.name.includes('mobile')) {
+    await lightbox.getByTestId('image-lightbox-toggle').click()
+    await page.screenshot({ path: info.outputPath('rich-text-screenshot-lightbox.png'), scale: 'css', animations: 'disabled' })
+    await page.keyboard.press('Escape')
+  }
+
+  await page.keyboard.press('Escape')
+  await expect(lightbox).toHaveCount(0)
+})

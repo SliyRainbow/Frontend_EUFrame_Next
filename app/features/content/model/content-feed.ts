@@ -3,9 +3,9 @@ import type { ApiResult, FetchOptions } from '../../../services/http'
 export type ContentFeedType = 'video' | 'music' | 'literature' | 'gallery' | 'game'
 /**
  * latest 按发布时间；trending 按随时间衰减的互动热度（首页「推荐」的游客版、各频道的「热门」），
- * 只有它能带 seed 打乱（换一换）。
+ * 只有它能带 seed 打乱（换一换）；curated 用于分区顶部 Hero 板块（编辑精选优先，不足位按热度补齐）。
  */
-export type ContentFeedSort = 'latest' | 'trending'
+export type ContentFeedSort = 'latest' | 'trending' | 'curated'
 
 export type ContentFeedPreview =
   | { kind: 'VIDEO'; durationMs: number | null }

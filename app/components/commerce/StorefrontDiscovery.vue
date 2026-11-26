@@ -6,6 +6,9 @@ import UIcon from '../UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import StorefrontPromotionCard from './StorefrontPromotionCard.vue'
 import CarouselPagination from '../content/common/CarouselPagination.vue'
+import { useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
+import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
+import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import type { StorefrontDiscovery, StorefrontProduct } from '../../features/commerce/model/storefront'
 import { safeImageUrl } from '../../utils/safe-url'
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefront-category'
@@ -15,10 +18,30 @@ const props = defineProps<{ data: StorefrontDiscovery | null }>()
 const data = computed(() => props.data)
 const failedImages = ref(new Set<string>())
 const activeIndex = ref(0)
-watch(data, () => { failedImages.value.clear(); activeIndex.value = 0 })
+const hovered = ref(false)
+const focused = ref(false)
+const direction = ref<-1 | 1>(1)
+const transitioned = ref(false)
+const reducedMotion = useReducedMotion()
 const featured = computed(() => data.value?.arrivals[activeIndex.value] ?? null)
 const slides = computed(() => data.value?.arrivals.map(product => ({ id: product.id, label: product.title })) ?? [])
 const hasContent = computed(() => Boolean(data.value && (data.value.arrivals.length || data.value.promotions.length || data.value.departments.length)))
+const { interacting, handlers: swipeHandlers } = useCarouselSwipe({
+  enabled: () => slides.value.length > 1,
+  onSwipe: move
+})
+const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+  intervalMs: 6000,
+  enabled: () => slides.value.length > 1 && !reducedMotion.value,
+  paused: () => interacting.value || hovered.value || focused.value,
+  onAdvance: () => move(1)
+})
+watch(data, () => {
+  failedImages.value.clear()
+  activeIndex.value = 0
+  transitioned.value = false
+  resetAutoplay()
+})
 const campaignName = computed(() => {
   const names = new Set(data.value?.promotions.map(product => product.productDiscount?.name).filter(Boolean))
   return names.size === 1 ? [...names][0] : t('pages.market.home.promotions')
@@ -28,7 +51,27 @@ function imageUrl(product: StorefrontProduct) {
 }
 function href(product: StorefrontProduct) { return `/market/${encodeURIComponent(product.id)}` }
 function select(index: number) {
-  if (slides.value.length) activeIndex.value = (index + slides.value.length) % slides.value.length
+  const length = slides.value.length
+  if (!length) return
+  const next = ((index % length) + length) % length
+  if (next !== activeIndex.value) {
+    const distance = (next - activeIndex.value + length) % length
+    direction.value = distance <= length / 2 ? 1 : -1
+    transitioned.value = true
+    activeIndex.value = next
+  }
+  resetAutoplay()
+}
+function move(step: -1 | 1) {
+  const length = slides.value.length
+  if (length <= 1) return
+  direction.value = step
+  transitioned.value = true
+  activeIndex.value = (activeIndex.value + step + length) % length
+  resetAutoplay()
+}
+function onFocusOut(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
 }
 </script>
 
@@ -39,22 +82,39 @@ function select(index: number) {
   </div>
   <section v-else-if="hasContent" data-testid="storefront-discovery" class="storefront-discovery" :aria-label="t('pages.market.home.discovery')">
     <div v-if="featured || data.promotions.length" class="storefront-discovery__top" :class="{ 'storefront-discovery__top--single': !featured || !data.promotions.length }">
-      <section v-if="featured" class="storefront-feature" data-testid="storefront-feature" :aria-label="t('pages.market.home.arrivals')">
-        <div class="storefront-feature__copy">
+      <section
+        v-if="featured"
+        v-bind="swipeHandlers"
+        class="storefront-feature ui-carousel-swipe"
+        data-testid="storefront-feature"
+        :style="{ '--storefront-direction': direction }"
+        :aria-label="t('pages.market.home.arrivals')"
+        @pointerenter="hovered = $event.pointerType === 'mouse'"
+        @pointerleave="hovered = false"
+        @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
+        @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
+        @keydown.capture="focused = true"
+        @focusout="onFocusOut"
+        @keydown.left.prevent="move(-1)"
+        @keydown.right.prevent="move(1)"
+      >
+        <div :key="featured.id" class="storefront-feature__copy" :class="{ 'storefront-feature__copy--animated': transitioned }">
           <span class="storefront-feature__eyebrow"><UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />{{ t('pages.market.home.arrivals') }}</span>
           <h2><NuxtLink :to="href(featured)" class="storefront-feature__name" data-testid="storefront-feature-link">{{ featured.title }}</NuxtLink></h2>
           <div class="storefront-feature__price"><ProductPrice :amount="featured.minPriceAmount" :points="featured.minPricePoints" /><span v-if="featured.skuCount > 1" class="text-xs font-normal">{{ t('pages.market.card.from') }}</span></div>
           <NuxtLink :to="href(featured)" class="storefront-feature__visit">{{ t('pages.market.home.viewProduct') }}<UIcon name="i-lucide-arrow-right" class="size-4" aria-hidden="true" /></NuxtLink>
         </div>
         <NuxtLink :to="href(featured)" class="storefront-feature__image" :aria-label="featured.title">
-          <img v-if="imageUrl(featured)" :key="featured.id" :src="imageUrl(featured)" :alt="featured.title" fetchpriority="high" decoding="async" @error="failedImages.add(featured.id)">
-          <UIcon v-else name="i-lucide-package" class="size-12" aria-hidden="true" />
+          <span :key="featured.id" class="storefront-feature__media" :class="{ 'storefront-feature__media--animated': transitioned }">
+            <img v-if="imageUrl(featured)" :src="imageUrl(featured)" :alt="featured.title" fetchpriority="high" decoding="async" @error="failedImages.add(featured.id)">
+            <UIcon v-else name="i-lucide-package" class="size-12" aria-hidden="true" />
+          </span>
         </NuxtLink>
         <div v-if="slides.length > 1" class="storefront-feature__controls">
-          <CarouselPagination :items="slides" :active-index="activeIndex" :label="t('pages.market.home.arrivals')" item-test-id="storefront-feature-page" indexed-test-ids @select="select" />
+          <CarouselPagination :items="slides" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.market.home.arrivals')" item-test-id="storefront-feature-page" indexed-test-ids @select="select" />
           <div class="flex gap-1">
-            <button type="button" data-testid="storefront-feature-previous" :aria-label="t('pages.market.home.previous')" @click="select(activeIndex - 1)"><UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" /></button>
-            <button type="button" data-testid="storefront-feature-next" :aria-label="t('pages.market.home.next')" @click="select(activeIndex + 1)"><UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" /></button>
+            <button type="button" data-testid="storefront-feature-previous" :aria-label="t('pages.market.home.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" /><md-ripple /></button>
+            <button type="button" data-testid="storefront-feature-next" :aria-label="t('pages.market.home.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" /><md-ripple /></button>
           </div>
         </div>
       </section>
@@ -90,15 +150,18 @@ function select(index: number) {
 .storefront-discovery__top--single { grid-template-columns: 1fr; }
 .storefront-feature { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: 1fr auto; gap: .5rem .75rem; min-height: 14rem; overflow: hidden; border-radius: var(--md-sys-shape-large); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .storefront-feature__copy { align-self: center; min-width: 0; padding: 1rem 0 0 1.25rem; }
+.storefront-feature__copy--animated { animation: storefront-feature-copy-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
 .storefront-feature__eyebrow { display: inline-flex; gap: .5rem; align-items: center; font-size: .75rem; font-weight: 500; }
 .storefront-feature__name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: .625rem; font-size: 1.25rem; line-height: 1.4; font-weight: 700; }
 .storefront-feature__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem; margin-top: .5rem; font-size: 1.5rem; font-weight: 700; }
 .storefront-feature__visit { display: inline-flex; align-items: center; gap: .5rem; margin-top: .625rem; font-size: .75rem; font-weight: 600; }
 .storefront-feature__image { position: relative; display: grid; grid-column: 2; grid-row: 1 / -1; place-items: center; min-width: 0; min-height: 0; width: 100%; background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-primary); overflow: hidden; }
+.storefront-feature__media { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; }
+.storefront-feature__media--animated { animation: storefront-feature-media-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
 .storefront-feature__image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .storefront-feature__controls { display: flex; grid-column: 1; justify-content: space-between; align-items: center; min-width: 0; padding: 0 0 .375rem 1rem; }
-.storefront-feature__controls > :first-child { width: 6rem; max-width: 65%; margin: 0; }
-.storefront-feature__controls button { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 50%; }
+.storefront-feature__controls > :first-child { width: calc(var(--carousel-item-count, 3) * 1.75rem + 1.25rem); max-width: calc(100% - 4.5rem); margin: 0; }
+.storefront-feature__controls button { position: relative; display: grid; width: 2rem; height: 2rem; overflow: hidden; place-items: center; border-radius: 50%; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
 .storefront-feature__controls button:hover { background: color-mix(in srgb, var(--md-sys-color-on-primary-container) 10%, transparent); }
 .storefront-offers {
   display: flex; flex-direction: column; min-width: 0; padding: 1rem; border-radius: var(--md-sys-shape-large);
@@ -154,5 +217,18 @@ function select(index: number) {
   .storefront-department :is(.storefront-preview__title, .storefront-preview__price) { display: none; }
   .storefront-discovery__loading-panel { min-height: 10.5rem; }
   .storefront-department--loading { min-height: 6rem; }
+}
+@keyframes storefront-feature-copy-enter {
+  from { opacity: 0; transform: translate3d(calc(var(--storefront-direction, 1) * .75rem), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes storefront-feature-media-enter {
+  from { opacity: .28; transform: scale(1.035) translate3d(calc(var(--storefront-direction, 1) * .5rem), 0, 0); }
+  to { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storefront-feature__copy--animated,
+  .storefront-feature__media--animated { animation: none; }
+  .storefront-feature__controls button { transition: none; }
 }
 </style>

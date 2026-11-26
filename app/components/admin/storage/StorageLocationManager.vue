@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LoadErrorState from '../../ui/LoadErrorState.vue'
+import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -30,12 +31,15 @@ const draft = reactive<SaveStorageLocation>(emptyDraft())
 const loaded = ref(false)
 const loadFailed = ref(false)
 const editVersion = ref(0)
+const baseline = ref('')
+const pendingSwitch = ref<(() => void) | null>(null)
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(() => JSON.stringify([sessionKey.value, editVersion.value]))
 watch(sessionKey, () => {
   adapters.value = []; deliveryModes.value = []; locations.value = []
   loading.value = false; loaded.value = false; loadFailed.value = false
+  pendingSwitch.value = null; baseline.value = ''
   createNew()
 }, { flush: 'sync' })
 
@@ -107,6 +111,36 @@ function deliveryLabel(code: string) {
   return t(`storageAdmin.deliveryModes.${code}`)
 }
 
+function snapshotDraft(): string {
+  return JSON.stringify({
+    locationCode: draft.locationCode,
+    displayName: draft.displayName,
+    providerKind: draft.providerKind,
+    enabled: draft.enabled,
+    defaultUpload: draft.defaultUpload,
+    deliveryMode: draft.deliveryMode,
+    deliveryBaseUrl: usesGateway.value ? draft.deliveryBaseUrl : '',
+    settings: draft.settings,
+    hasSecrets: Object.values(draft.secrets).some(Boolean)
+  })
+}
+
+const isDirty = computed(() => loaded.value && baseline.value !== '' && snapshotDraft() !== baseline.value)
+
+function guardSwitch(next: () => void) {
+  if (isDirty.value) {
+    pendingSwitch.value = next
+    return
+  }
+  next()
+}
+
+function confirmSwitch() {
+  const action = pendingSwitch.value
+  pendingSwitch.value = null
+  action?.()
+}
+
 function edit(location: StorageLocation) {
   changeEditor()
   existing.value = true
@@ -117,6 +151,7 @@ function edit(location: StorageLocation) {
     deliveryBaseUrl: location.deliveryBaseUrl ?? '', settings: { ...location.settings }, secrets: {}
   })
   applyAdapterDefaults(location.providerKind, true)
+  baseline.value = snapshotDraft()
 }
 
 function createNew() {
@@ -126,6 +161,7 @@ function createNew() {
   Object.assign(draft, emptyDraft())
   const first = adapters.value[0]
   if (first) applyAdapterDefaults(first.providerKind)
+  baseline.value = snapshotDraft()
 }
 
 function createFromCurrent() {
@@ -136,6 +172,7 @@ function createFromCurrent() {
   Object.assign(draft, source, {
     locationCode: '', displayName: '', defaultUpload: false, secrets: {}
   })
+  baseline.value = snapshotDraft()
 }
 
 async function load() {
@@ -198,7 +235,7 @@ async function save() {
 }
 
 async function testConnection() {
-  if (!loaded.value || !existing.value || testing.value || saving.value) return
+  if (!loaded.value || !existing.value || isDirty.value || testing.value || saving.value) return
   const request = writes.begin()
   testing.value = true
   try {
@@ -229,6 +266,8 @@ function setSecret(key: string, value: string) {
 }
 
 onMounted(load)
+
+defineExpose({ reload: load, pending: loading })
 </script>
 
 <!-- Material Web components expose native named slots. -->
@@ -242,7 +281,7 @@ onMounted(load)
           <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('storageAdmin.title') }}</h2>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.description') }}</p>
         </div>
-        <md-filled-button class="shrink-0" type="button" :disabled="!loaded" @click="createNew">
+        <md-filled-button class="shrink-0" type="button" :disabled="!loaded" @click="guardSwitch(createNew)">
           <UIcon slot="icon" name="i-lucide-plus" />{{ t('storageAdmin.create') }}
         </md-filled-button>
       </div>
@@ -259,7 +298,7 @@ onMounted(load)
           :class="{ 'storage-location--active': selectedCode === item.locationCode }"
           :aria-selected="selectedCode === item.locationCode"
           :data-location-code="item.locationCode"
-          @click="edit(item)"
+          @click="selectedCode === item.locationCode ? undefined : guardSwitch(() => edit(item))"
         >
           <span slot="headline" class="storage-location__heading">
             <span class="storage-location__name">{{ item.displayName }}</span>
@@ -290,8 +329,11 @@ onMounted(load)
             {{ existing ? t('storageAdmin.edit') : t('storageAdmin.createLocation') }}
           </h2>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.applyNotice') }}</p>
+          <p v-if="existing && isDirty" class="mt-1 text-xs font-medium text-[var(--md-custom-color-on-warning-container)]">
+            {{ t('storageAdmin.saveBeforeTest') }}
+          </p>
         </div>
-        <md-outlined-button type="button" :disabled="!existing || testing" @click="testConnection">
+        <md-outlined-button type="button" :disabled="!existing || testing || isDirty" @click="testConnection">
           <UIcon slot="icon" :name="testing ? 'i-lucide-loader-2' : 'i-lucide-plug-zap'" :class="testing ? 'animate-spin' : ''" />
           {{ testing ? t('storageAdmin.testing') : t('storageAdmin.test') }}
         </md-outlined-button>
@@ -319,6 +361,7 @@ onMounted(load)
         />
         <md-outlined-select
           class="w-full"
+          menu-positioning="fixed"
           data-testid="storage-provider"
           :label="t('storageAdmin.provider')"
           :value="draft.providerKind"
@@ -337,6 +380,7 @@ onMounted(load)
         </md-outlined-select>
         <md-outlined-select
           class="w-full"
+          menu-positioning="fixed"
           data-testid="storage-delivery-mode"
           :label="t('storageAdmin.delivery')"
           :value="draft.deliveryMode"
@@ -433,9 +477,19 @@ onMounted(load)
           {{ saving ? t('storageAdmin.saving') : t('storageAdmin.save') }}
         </md-filled-button>
       </div>
-      <p class="mt-3 text-xs text-amber-600">{{ t('storageAdmin.keyNotice') }}</p>
+      <p class="mt-3 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('storageAdmin.keyNotice') }}</p>
     </form>
   </div>
+
+  <ConfirmDialog
+    :open="Boolean(pendingSwitch)"
+    :title="t('storageAdmin.discardTitle')"
+    :message="t('storageAdmin.discardConfirm')"
+    :confirm-label="t('storageAdmin.discardAction')"
+    tone="danger"
+    @close="pendingSwitch = null"
+    @confirm="confirmSwitch"
+  />
   </div>
 </template>
 

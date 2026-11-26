@@ -1,7 +1,8 @@
 import { effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { resetNuxtAppMock } from '#imports'
+import { resetNuxtAppMock, useState } from '#imports'
 import { ApiError } from '../../app/services/http'
+import { defaultPublicSettings } from '../../app/composables/system/useSiteSettings'
 import { useForumQuickPost } from '../../app/composables/forum/useForumQuickPost'
 import { canPostToForumBoard } from '../../app/features/forum/model/forum-topic-writing'
 import type { ForumBoard, ForumTopicDetail } from '../../app/features/forum/api/forum'
@@ -221,6 +222,30 @@ describe('quick forum publishing', () => {
     expect(api.upload).not.toHaveBeenCalled()
     expect(api.createForumTopic).not.toHaveBeenCalled()
     expect(form.dirty.value).toBe(false)
+  })
+
+  it('blocks regular users when community new threads are closed while allowing board moderators', async () => {
+    const settings = defaultPublicSettings()
+    settings.community.allowNewThreads = false
+    useState('site-settings', defaultPublicSettings).value = settings
+
+    const { form } = setup()
+    expect(form.postingRestrictionReason.value).toContain('暂停发布新帖')
+    expect(await form.submit()).toBeNull()
+    expect(api.createForumTopic).not.toHaveBeenCalled()
+
+    const modForm = scope.run(() => useForumQuickPost({
+      boards: ref([board('general')]),
+      activeBoard: ref('general'),
+      canModerate: () => true
+    }))!
+    modForm.title.value = '版主通知'
+    modForm.text.value = '正常发布'
+    expect(modForm.postingRestrictionReason.value).toBeNull()
+    await modForm.submit()
+    expect(api.createForumTopic).toHaveBeenCalledTimes(1)
+
+    useState('site-settings', defaultPublicSettings).value = defaultPublicSettings()
   })
 })
 

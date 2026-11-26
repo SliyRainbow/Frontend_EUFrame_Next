@@ -95,11 +95,14 @@ function setMode(event: Event) {
   extensionMode.value = mode
 }
 
-function toggle(format: string) {
+function toggle(format: string, event?: Event) {
   const selected = new Set(selectedExtensions.value)
   if (selected.has(format)) selected.delete(format)
   else selected.add(format)
   selectedExtensions.value = supportedFormats.value.filter(item => selected.has(item))
+  if (event?.currentTarget) {
+    (event.currentTarget as EventTarget & { selected?: boolean }).selected = selected.has(format)
+  }
 }
 
 function size(category: AdminUploadCategory): number {
@@ -162,19 +165,15 @@ function report(error: unknown) {
 }
 
 onMounted(() => { void load() })
+
+defineExpose({ reload: load, pending: loading })
 </script>
 
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="upload-policy-editor" class="space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6">
-    <header>
-      <h2 class="flex items-center gap-2 text-base font-bold text-[var(--md-sys-color-on-surface)]">
-        <UIcon name="i-lucide-upload" class="size-5 text-[var(--md-sys-color-primary)]" />
-        {{ t('admin.system.entries.upload-policy.title') }}
-      </h2>
-      <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>
-    </header>
+    <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>
 
     <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loading') }}</p>
     <LoadErrorState v-else-if="loadFailed" compact :message="t('admin.system.upload.loadFailed')" @retry="load" />
@@ -185,6 +184,7 @@ onMounted(() => { void load() })
         <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.system.upload.globalFormats') }}</h3>
         <md-outlined-select
           class="w-full sm:w-64"
+          menu-positioning="fixed"
           data-testid="upload-mode"
           :label="t('admin.system.upload.mode')"
           :value="extensionMode"
@@ -208,7 +208,7 @@ onMounted(() => { void load() })
             :data-testid="'upload-format-' + format"
             :label="format"
             :selected="selectedExtensions.includes(format) || undefined"
-            @click="toggle(format)"
+            @click="toggle(format, $event)"
           />
         </md-chip-set>
         <p v-if="!allowedFormats.length" data-testid="upload-closed" role="alert" class="text-xs text-[var(--md-sys-color-error)]">

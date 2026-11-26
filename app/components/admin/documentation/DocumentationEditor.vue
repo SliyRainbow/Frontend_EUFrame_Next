@@ -15,7 +15,7 @@ const valueOf = (event: Event) => (event.target as HTMLInputElement).value
   <div class="mx-auto max-w-5xl space-y-6" data-testid="documentation-editor" :aria-busy="loading">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold">{{ t(id !== 'new' || savedId ? 'documentation.edit' : 'documentation.new') }}</h1>
-      <NuxtLink to="/admin/content/documents" class="text-sm text-[var(--md-sys-color-primary)]">{{ t('documentation.cancel') }}</NuxtLink>
+      <NuxtLink to="/admin/content/documents" class="admin-action-link">{{ t('documentation.cancel') }}</NuxtLink>
     </header>
     <DocumentationEditorSkeleton v-if="loading" />
     <LoadErrorState v-else-if="failed" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="load()" />
@@ -40,7 +40,10 @@ const valueOf = (event: Event) => (event.target as HTMLInputElement).value
       <p v-if="form.status === 'PUBLISHED'" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('documentation.publishHint') }}</p>
       <div class="flex flex-wrap items-center gap-4">
         <md-filled-button data-testid="document-save" type="submit" :disabled.prop="saving">{{ t(form.status === 'PUBLISHED' ? 'documentation.savePublished' : 'documentation.save') }}</md-filled-button>
-        <NuxtLink v-if="savedId && form.status === 'PUBLISHED'" :to="`/docs/${form.slug}`" class="text-sm text-[var(--md-sys-color-primary)]">{{ t('documentation.publicLink') }}</NuxtLink>
+        <NuxtLink v-if="savedId && form.status === 'PUBLISHED'" :to="`/docs/${form.slug}`" target="_blank" class="admin-action-link">
+          {{ t('documentation.publicLink') }}
+          <UIcon name="i-lucide-arrow-up-right" class="size-4" />
+        </NuxtLink>
       </div>
     </form>
   </div>

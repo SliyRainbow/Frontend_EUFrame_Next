@@ -115,7 +115,7 @@ async function submit() {
   <ModalDialog
     :open="open"
     :title="t('pages.afterSales.request.title')"
-    icon="i-lucide-undo-2"
+    icon="i-lucide-heart-handshake"
     max-width="34rem"
     data-testid="after-sale-request-dialog"
     @close="emit('close')"

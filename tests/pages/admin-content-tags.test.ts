@@ -104,13 +104,13 @@ describe('AdminContentTagsPage', () => {
     expect(wrapper.get('[data-testid="admin-tag-merge-confirm"]').attributes('disabled')).toBeDefined()
 
     await wrapper.get('[data-testid="admin-tag-merge-candidate-20"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-tag-merge-consequence"]').text()).toContain('挂着「搞笑」的 120 部作品会立即改挂「暮光闪闪」')
+    expect(wrapper.get('[data-testid="admin-tag-merge-consequence"]').text()).toContain('带有「搞笑」的 120 部作品将立即替换为「暮光闪闪」')
 
     await wrapper.get('[data-testid="admin-tag-merge-confirm"]').trigger('click')
     await flushPromises()
 
     expect(tagApi.aliasContentTag).toHaveBeenCalledWith('30', '20', expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith({ title: '已把「搞笑」并入「暮光闪闪」，120 部作品改挂完成' })
+    expect(feedback.success).toHaveBeenCalledWith({ title: '已将「搞笑」合并至「暮光闪闪」，共更新 120 部作品' })
     expect(tagApi.fetchAdminContentTags).toHaveBeenCalledTimes(3)
     expect(optionApi.fetchInterestOptions).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-tag-merge-consequence"]').exists()).toBe(false)

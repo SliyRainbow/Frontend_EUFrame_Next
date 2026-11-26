@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { useColorMode, useI18n, useRoute } from '#imports'
+import { documentationRoutes } from '../../config/documentation'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
-import type { LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
+import type { AppShellMode, LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { safeImageUrl } from '../../utils/safe-url'
@@ -11,10 +12,7 @@ import { safeImageUrl } from '../../utils/safe-url'
  * 侧栏。
  *
  * `groups` 决定渲染哪些导航项；不传时回落到全站默认 [navigationGroups](../../config/navigation.ts)。
- * 不同 layout（如 admin）通过传入自己的导航集来复用同一份侧栏外壳，避免另起一套布局。
- *
- * `brandLabelKey` 给品牌区做一层 i18n key 注入：默认显示 `app.name`（站点名），
- * admin layout 改成 `admin.brand` 之类的标签即可。
+ * 不同 layout（如 admin、merchant、creator）通过传入自己的导航集与品牌名复用同一份侧栏外壳。
  */
 const props = defineProps<{
   collapsed: boolean
@@ -22,6 +20,7 @@ const props = defineProps<{
   brandLabelKey?: string
   /** `NavigationItem.badgeKey` → 待办数。侧栏只查表渲染，不关心数字从哪来。 */
   badges?: Record<string, number>
+  mode?: AppShellMode
 }>()
 
 const emit = defineEmits<{
@@ -34,10 +33,7 @@ const colorMode = useColorMode()
 const route = useRoute()
 const { site } = useSiteSettings()
 const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
-// Keep the bundled brand mark as the default so the sidebar never falls back
-// to the browser favicon when public site settings do not provide a logo.
 const brandLogo = computed(() => safeImageUrl(site.value.logoUrl, '/logo.png'))
-// 收展按钮的可读名：折叠时是「展开」，展开时是「收起」，同时用作悬停提示
 const toggleLabel = computed(() => t(props.collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar'))
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
@@ -73,26 +69,48 @@ function sidebarIcon(item: NavigationItem, active: boolean): string {
   return variants ? variants[active ? 'filled' : 'linear'] : item.icon
 }
 
-/** 该项的待办数；没有配 badgeKey、查不到、或为 0 时不显示角标。 */
 function badgeCount(item: NavigationItem): number {
   if (!item.badgeKey) return 0
   return props.badges?.[item.badgeKey] ?? 0
 }
 
-/** 三位数以上收敛成 99+，避免角标把菜单文字挤没。 */
 function badgeLabel(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
-/**
- * 可展开二级菜单。
- *
- * `openKeys` 只由右侧箭头控制，路由变化仅更新选中态。
- * 折叠态侧栏不展开子菜单（只剩图标），父项保持直达链接。
- */
+
 const openKeys = reactive(new Set<string>())
+const WORKSPACE_ROOTS = new Set(['/', '/admin', '/merchant', '/creator'])
 
 function hasChildren(item: NavigationItem): boolean {
   return !!item.children && item.children.length > 0
+}
+
+function cleanPath(to: string): string {
+  return to.split('?')[0] ?? to
+}
+
+function matchesRoutePrefix(targetPath: string): boolean {
+  if (WORKSPACE_ROOTS.has(targetPath)) return route.path === targetPath
+  return route.path === targetPath || route.path.startsWith(`${targetPath}/`)
+}
+
+/** 收集侧栏所有显式登记的路径，避免父前缀（如 `/admin/content`）在兄弟子路由（如 `/admin/content/tags`）上误亮。 */
+const allDeclaredPaths = computed<string[]>(() => {
+  const paths = new Set<string>()
+  for (const group of resolvedGroups.value) {
+    for (const item of group.items) {
+      paths.add(cleanPath(item.to))
+      for (const child of item.children ?? []) paths.add(cleanPath(child.to))
+    }
+  }
+  return [...paths]
+})
+
+function hasMoreSpecificSiblingMatch(targetPath: string): boolean {
+  return allDeclaredPaths.value.some(candidate =>
+    candidate.length > targetPath.length
+    && candidate.startsWith(`${targetPath}/`)
+    && matchesRoutePrefix(candidate))
 }
 
 /**
@@ -100,8 +118,14 @@ function hasChildren(item: NavigationItem): boolean {
  * 子项不一定在父项路径之下：一组设置的父项直达第一项，其余几项与它是平级路径。
  */
 function isParentActive(item: NavigationItem): boolean {
-  if (route.path === item.to || route.path.startsWith(`${item.to}/`)) return true
-  return item.children?.some(child => child.to.split('?')[0] === route.path) ?? false
+  if (item.children?.some(child => cleanPath(child.to) === route.path)) return true
+  const path = cleanPath(item.to)
+  return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path)
+}
+
+function isLeafActive(item: NavigationItem): boolean {
+  const path = cleanPath(item.to)
+  return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path)
 }
 
 function routeQueryValue(key: string): string | undefined {
@@ -110,18 +134,16 @@ function routeQueryValue(key: string): string | undefined {
   return resolved ?? undefined
 }
 
-/** 一级项的文案：用户起的名字（主题里的快捷入口）原样显示，其余走 i18n 键。 */
 function itemLabel(item: NavigationItem): string {
   return item.label ?? t(item.labelKey)
 }
 
-/** 动态子项（子分类）用已解析的 label；静态子项用 i18n 键。 */
 function childLabel(child: NavigationChild): string {
   return child.label ?? (child.labelKey ? t(child.labelKey) : '')
 }
 
 function isChildActive(child: NavigationChild): boolean {
-  const [path] = child.to.split('?')
+  const path = cleanPath(child.to)
   if (route.path !== path) return false
   if (child.absentQuery?.some(key => routeQueryValue(key) !== undefined)) return false
   if (!child.activeQuery) return true
@@ -133,7 +155,6 @@ function toggleItem(item: NavigationItem) {
   else openKeys.add(item.key)
 }
 
-/** 供箭头按钮的 aria-controls 指向对应的子菜单容器。 */
 function submenuId(item: NavigationItem): string {
   return `sidebar-submenu-${item.key}`
 }
@@ -150,6 +171,18 @@ async function changeLocale(value: LocaleCode) {
 function changeTheme(value: ThemeMode) {
   colorMode.preference = value
 }
+
+const showSidebarFooterLinks = computed(() => props.mode !== 'admin')
+const contactEmail = computed(() => site.value.contactEmail?.trim() || '')
+const sidebarLegalLinks = [
+  { key: 'about', to: documentationRoutes.about, labelKey: 'footer.about' },
+  { key: 'privacy', to: documentationRoutes.privacy, labelKey: 'footer.privacy' },
+  { key: 'terms', to: documentationRoutes.terms, labelKey: 'footer.terms' }
+] as const
+const legalPaths = new Set<string>(sidebarLegalLinks.map(link => link.to))
+const isDocumentationActive = computed(() =>
+  (route.path === documentationRoutes.index || route.path.startsWith(`${documentationRoutes.index}/`))
+  && !legalPaths.has(route.path))
 </script>
 
 <template>
@@ -157,18 +190,17 @@ function changeTheme(value: ThemeMode) {
     data-testid="app-sidebar"
     :data-collapsed="String(collapsed)"
     :class="[
-      'relative z-50 flex h-full min-h-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
+      'relative z-50 flex h-full min-h-0 flex-col border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]',
       'overflow-hidden lg:overflow-visible'
     ]"
   >
     <div
       data-testid="sidebar-brand"
       :class="[
-        'sidebar-brand flex h-16 items-center overflow-hidden border-b border-slate-100 dark:border-slate-800',
-        collapsed ? 'sidebar-brand--rail' : 'gap-3 px-4'
+        'sidebar-brand flex h-16 items-center overflow-hidden border-b border-[var(--md-sys-color-outline-variant)]',
+        collapsed ? 'sidebar-brand--rail' : 'gap-2.5 px-4'
       ]"
     >
-      <!-- Retain the logo element while animating its width. -->
       <div
         data-testid="sidebar-logo"
         :data-rail="String(collapsed)"
@@ -185,7 +217,12 @@ function changeTheme(value: ThemeMode) {
         >
       </div>
       <Transition name="sidebar-detail">
-        <div v-if="!collapsed" data-testid="sidebar-brand-name" aria-hidden="true" class="sr-only min-w-0 flex-1 truncate text-lg font-extrabold text-blue-600">
+        <div
+          v-if="!collapsed"
+          data-testid="sidebar-brand-name"
+          aria-hidden="true"
+          class="sr-only min-w-0 flex-1 truncate text-lg font-extrabold text-[var(--md-sys-color-primary)]"
+        >
           {{ brandName }}
         </div>
       </Transition>
@@ -197,7 +234,6 @@ function changeTheme(value: ThemeMode) {
         :aria-label="toggleLabel"
         @click="emit('toggleCollapse')"
       >
-        <!-- Rotate the existing icon to indicate the next action. -->
         <UIcon
           name="i-lucide-chevron-left"
           :class="['sidebar-toggle__icon', collapsed ? 'sidebar-toggle__icon--rail' : '']"
@@ -205,156 +241,220 @@ function changeTheme(value: ThemeMode) {
       </md-filled-icon-button>
     </div>
 
-    <nav class="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
-      <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
-        <!-- Animate group labels without replacing navigation elements. -->
-        <div
-          :aria-hidden="collapsed ? 'true' : undefined"
-          class="sidebar-group-title px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-slate-400"
-          :class="{ 'sidebar-group-title--rail': collapsed }"
-        >
-          {{ t(group.labelKey) }}
-        </div>
-        <template v-for="item in group.items" :key="item.key">
-          <!-- The parent link navigates; its adjacent button controls the submenu. -->
-          <div v-if="hasChildren(item)" class="mb-1.5">
-            <div class="flex items-center gap-1">
-              <NuxtLink
-                :to="item.to"
-                :data-nav-key="item.key"
-                :aria-label="itemLabel(item)"
-                :data-active="isParentActive(item) ? 'true' : 'false'"
-                :class="[
-                  'sidebar-row relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl text-left text-[0.9375rem] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-slate-800',
-                  collapsed ? 'gap-0 px-0' : 'gap-3 px-3',
-                  isParentActive(item)
-                    ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-slate-600 dark:text-slate-300'
-                    : 'text-slate-600 dark:text-slate-300'
-                ]"
-                @click="emit('navigate')"
-              >
-                <md-ripple />
-                <UIcon
-                  data-testid="sidebar-icon"
-                  :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
-                  :name="sidebarIcon(item, isParentActive(item))"
-                  class="size-5 shrink-0"
-                />
-                <span
-                  :aria-hidden="collapsed ? 'true' : undefined"
-                  class="sidebar-label min-w-0 flex-1 truncate"
-                  :class="{ 'sidebar-label--rail': collapsed }"
-                >{{ itemLabel(item) }}</span>
-                <span
-                  v-if="badgeCount(item) > 0"
-                  :data-nav-badge="item.key"
-                  :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
-                  :class="collapsed
-                    ? 'absolute right-2.5 top-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900'
-                    : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white'"
-                >
-                  {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
-                </span>
-              </NuxtLink>
-              <Transition name="sidebar-detail">
-                <button
-                  v-if="!collapsed"
-                  type="button"
-                  :data-nav-toggle="item.key"
-                  :aria-expanded="openKeys.has(item.key)"
-                  :aria-controls="submenuId(item)"
-                  :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
-                  class="relative grid h-11 w-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                  @click="toggleItem(item)"
-                >
-                  <md-ripple />
-                  <UIcon
-                    name="i-lucide-chevron-down"
-                    :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
-                  />
-                </button>
-              </Transition>
-            </div>
-            <Transition name="sidebar-submenu">
-              <div
-                v-show="openKeys.has(item.key) && !collapsed"
-                :id="submenuId(item)"
-                :data-nav-submenu="item.key"
-                class="mt-1 ml-5 space-y-1 pl-2"
-              >
+    <div class="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 py-4">
+      <nav>
+        <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
+          <div
+            :aria-hidden="collapsed ? 'true' : undefined"
+            class="sidebar-group-title px-2 pb-2.5 text-xs font-bold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]"
+            :class="{ 'sidebar-group-title--rail': collapsed }"
+          >
+            {{ t(group.labelKey) }}
+          </div>
+          <template v-for="item in group.items" :key="item.key">
+            <div v-if="hasChildren(item)" class="mb-1.5">
+              <div class="flex items-center gap-1">
                 <NuxtLink
-                  v-for="child in item.children"
-                  :key="child.key"
-                  :to="child.to"
-                  :data-nav-key="child.key"
-                  :aria-label="childLabel(child)"
-                  :data-active="isChildActive(child) ? 'true' : 'false'"
+                  :to="item.to"
+                  :data-nav-key="item.key"
+                  :aria-label="itemLabel(item)"
+                  :data-active="isParentActive(item) ? 'true' : 'false'"
                   :class="[
-                    'relative flex h-9 items-center rounded-md px-3 text-sm text-slate-500 transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)] dark:text-slate-400 dark:hover:bg-slate-800',
-                    isChildActive(child) ? 'bg-[var(--md-sys-color-surface-container-high)] font-semibold text-[var(--md-sys-color-primary)]' : ''
+                    'sidebar-row relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl text-left text-[0.9375rem]',
+                    collapsed ? 'gap-0 px-0' : 'gap-3 px-3',
+                    isParentActive(item)
+                      ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)]'
                   ]"
                   @click="emit('navigate')"
                 >
                   <md-ripple />
-                  <span class="truncate">{{ childLabel(child) }}</span>
+                  <UIcon
+                    data-testid="sidebar-icon"
+                    :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
+                    :name="sidebarIcon(item, isParentActive(item))"
+                    class="size-5 shrink-0"
+                  />
+                  <span
+                    :aria-hidden="collapsed ? 'true' : undefined"
+                    class="sidebar-label min-w-0 flex-1 truncate"
+                    :class="{ 'sidebar-label--rail': collapsed }"
+                  >{{ itemLabel(item) }}</span>
+                  <span
+                    v-if="badgeCount(item) > 0"
+                    :data-nav-badge="item.key"
+                    :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
+                    :class="collapsed
+                      ? 'absolute right-2.5 top-2 size-2 rounded-full bg-[var(--md-sys-color-error)] ring-2 ring-[var(--md-sys-color-surface-container-low)]'
+                      : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-error)] px-1.5 text-[11px] font-bold leading-none text-[var(--md-sys-color-on-error)]'"
+                  >
+                    {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
+                  </span>
                 </NuxtLink>
+                <Transition name="sidebar-detail">
+                  <button
+                    v-if="!collapsed"
+                    type="button"
+                    :data-nav-toggle="item.key"
+                    :aria-expanded="openKeys.has(item.key)"
+                    :aria-controls="submenuId(item)"
+                    :aria-label="t('nav.toggleSubmenu', { name: itemLabel(item) })"
+                    class="relative grid h-11 w-8 shrink-0 place-items-center rounded-xl text-[var(--md-sys-color-on-surface-variant)] transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)]"
+                    @click="toggleItem(item)"
+                  >
+                    <md-ripple />
+                    <UIcon
+                      name="i-lucide-chevron-down"
+                      :class="['size-4 shrink-0 transition-transform duration-200', openKeys.has(item.key) ? 'rotate-180' : '']"
+                    />
+                  </button>
+                </Transition>
               </div>
-            </Transition>
-          </div>
+              <Transition name="sidebar-submenu">
+                <div
+                  v-show="openKeys.has(item.key) && !collapsed"
+                  :id="submenuId(item)"
+                  :data-nav-submenu="item.key"
+                  class="mt-1 ml-5 space-y-1 pl-2"
+                >
+                  <NuxtLink
+                    v-for="child in item.children"
+                    :key="child.key"
+                    :to="child.to"
+                    :data-nav-key="child.key"
+                    :aria-label="childLabel(child)"
+                    :data-active="isChildActive(child) ? 'true' : 'false'"
+                    :class="[
+                      'relative flex h-9 items-center rounded-md px-3 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)]',
+                      isChildActive(child) ? 'bg-[var(--md-sys-color-surface-container-high)] font-semibold text-[var(--md-sys-color-primary)]' : ''
+                    ]"
+                    @click="emit('navigate')"
+                  >
+                    <md-ripple />
+                    <span class="truncate">{{ childLabel(child) }}</span>
+                  </NuxtLink>
+                </div>
+              </Transition>
+            </div>
 
-          <!-- 叶子项 -->
-          <NuxtLink
-            v-else
-            :to="item.to"
-            :data-nav-key="item.key"
-            :aria-label="itemLabel(item)"
-            :class="[
-              'sidebar-row relative mb-1.5 flex h-11 items-center justify-center rounded-xl text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800',
-              collapsed ? 'gap-0 px-0' : 'gap-3 px-3'
-            ]"
-            active-class="bg-[var(--md-sys-color-secondary-container)] font-semibold"
-            @click="emit('navigate')"
-          >
-            <md-ripple />
-            <UIcon
-              data-testid="sidebar-icon"
-              :data-icon-variant="isParentActive(item) ? 'filled' : 'linear'"
-              :name="sidebarIcon(item, isParentActive(item))"
-              class="size-5 shrink-0"
-            />
-            <span
-              :aria-hidden="collapsed ? 'true' : undefined"
-              class="sidebar-label min-w-0 flex-1 truncate"
-              :class="{ 'sidebar-label--rail': collapsed }"
-            >{{ itemLabel(item) }}</span>
-            <!-- 折叠态只剩图标，放不下数字，退化成一个红点表示"这里有待办" -->
-            <span
-              v-if="badgeCount(item) > 0"
-              :data-nav-badge="item.key"
-              :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
-              :class="collapsed
-                ? 'absolute right-2.5 top-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900'
-                : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white'"
+            <!-- 叶子项 -->
+            <NuxtLink
+              v-else
+              :to="item.to"
+              :data-nav-key="item.key"
+              :aria-label="itemLabel(item)"
+              :data-active="isLeafActive(item) ? 'true' : 'false'"
+              :class="[
+                'sidebar-row relative mb-1.5 flex h-11 items-center justify-center rounded-xl text-[0.9375rem]',
+                collapsed ? 'gap-0 px-0' : 'gap-3 px-3',
+                isLeafActive(item)
+                  ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)]'
+              ]"
+              @click="emit('navigate')"
             >
-              {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
-            </span>
-          </NuxtLink>
-        </template>
-      </section>
-    </nav>
+              <md-ripple />
+              <UIcon
+                data-testid="sidebar-icon"
+                :data-icon-variant="isLeafActive(item) ? 'filled' : 'linear'"
+                :name="sidebarIcon(item, isLeafActive(item))"
+                class="size-5 shrink-0"
+              />
+              <span
+                :aria-hidden="collapsed ? 'true' : undefined"
+                class="sidebar-label min-w-0 flex-1 truncate"
+                :class="{ 'sidebar-label--rail': collapsed }"
+              >{{ itemLabel(item) }}</span>
+              <span
+                v-if="badgeCount(item) > 0"
+                :data-nav-badge="item.key"
+                :aria-label="t('admin.nav.pendingCount', { count: badgeCount(item) })"
+                :class="collapsed
+                  ? 'absolute right-2.5 top-2 size-2 rounded-full bg-[var(--md-sys-color-error)] ring-2 ring-[var(--md-sys-color-surface-container-low)]'
+                  : 'grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-error)] px-1.5 text-[11px] font-bold leading-none text-[var(--md-sys-color-on-error)]'"
+              >
+                {{ collapsed ? '' : badgeLabel(badgeCount(item)) }}
+              </span>
+            </NuxtLink>
+          </template>
+        </section>
+      </nav>
+
+      <div
+        v-if="showSidebarFooterLinks"
+        data-testid="sidebar-footer"
+        :aria-label="t('footer.navigation')"
+        class="mt-auto border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)] pt-2.5"
+      >
+        <NuxtLink
+          data-testid="sidebar-docs"
+          :to="documentationRoutes.index"
+          :title="collapsed ? t('documentation.title') : undefined"
+          :aria-label="t('documentation.title')"
+          :class="[
+            'sidebar-row relative flex items-center justify-center rounded-xl text-sm',
+            collapsed ? 'h-10 gap-0 px-0' : 'h-9 gap-2.5 px-2.5',
+            isDocumentationActive
+              ? 'bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]'
+              : 'font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'
+          ]"
+          @click="emit('navigate')"
+        >
+          <md-ripple />
+          <UIcon name="i-lucide-book-open-text" :class="collapsed ? 'size-5 shrink-0' : 'size-4 shrink-0'" />
+          <span
+            :aria-hidden="collapsed ? 'true' : undefined"
+            class="sidebar-label min-w-0 flex-1 truncate"
+            :class="{ 'sidebar-label--rail': collapsed }"
+          >{{ t('documentation.title') }}</span>
+          <UIcon
+            v-if="!collapsed"
+            name="i-lucide-chevron-right"
+            class="size-3.5 shrink-0 opacity-60"
+          />
+        </NuxtLink>
+        <div
+          v-if="!collapsed"
+          data-testid="sidebar-legal-links"
+          class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          <template v-for="(link, index) in sidebarLegalLinks" :key="link.key">
+            <span v-if="index > 0" aria-hidden="true" class="opacity-45">·</span>
+            <NuxtLink
+              :data-testid="`sidebar-${link.key}`"
+              :to="link.to"
+              :class="[
+                'rounded py-0.5 transition-colors hover:text-[var(--md-sys-color-primary)]',
+                route.path === link.to ? 'font-semibold text-[var(--md-sys-color-primary)]' : 'opacity-80 hover:opacity-100'
+              ]"
+              @click="emit('navigate')"
+            >{{ t(link.labelKey) }}</NuxtLink>
+          </template>
+          <template v-if="contactEmail">
+            <span aria-hidden="true" class="opacity-45">·</span>
+            <a
+              data-testid="sidebar-contact"
+              :href="`mailto:${contactEmail}`"
+              class="rounded py-0.5 opacity-80 transition-colors hover:text-[var(--md-sys-color-primary)] hover:opacity-100"
+            >{{ t('footer.contact') }}</a>
+          </template>
+        </div>
+      </div>
+    </div>
 
     <UserMenu
       :collapsed="collapsed"
       :locale="locale as LocaleCode"
       :theme="theme"
+      :mode="mode"
       @change-locale="changeLocale"
       @change-theme="changeTheme"
+      @navigate="emit('navigate')"
     />
   </aside>
 </template>
 
 <style scoped>
-/* Use neutral Material color roles for the sidebar disclosure control. */
 .sidebar-toggle {
   --md-filled-icon-button-container-color: var(--md-sys-color-surface-container-high);
   --md-filled-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
@@ -367,7 +467,6 @@ function changeTheme(value: ThemeMode) {
   flex: none;
 }
 
-/* Preserve the icon node throughout the rotation. */
 .sidebar-toggle__icon {
   transition: transform 300ms var(--md-motion-emphasized);
 }
@@ -382,7 +481,6 @@ function changeTheme(value: ThemeMode) {
   }
 }
 
-/* Match the shell's 300 ms width transition for all collapsing content. */
 .sidebar-brand {
   transition:
     padding 300ms var(--md-motion-emphasized),
@@ -401,7 +499,6 @@ function changeTheme(value: ThemeMode) {
   opacity: 0;
 }
 
-/* Center the 2.5rem control within the collapsed 5.25rem navigation rail. */
 .sidebar-brand--rail {
   gap: 0.25rem;
   padding-left: 0.5rem;
@@ -454,14 +551,9 @@ function changeTheme(value: ThemeMode) {
   }
 }
 
-/* 二级菜单展开时导航区会超出高度、触发滚动条。
-   - scrollbar-gutter: stable 让滚动槽常驻，滚动条出现/消失都不再改变内容宽度，
-     消除"展开子菜单时侧栏文字被向内挤压"的抖动；
-   - 细化 + 半透明滑块，滚动条本身也不再突兀。 */
 .sidebar-scroll {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  /* 与页面主滚动条（[data-testid="app-content"]）同一紫色 token，保持统一。 */
   scrollbar-color: var(--md-sys-color-primary) transparent;
 }
 
@@ -493,8 +585,6 @@ function changeTheme(value: ThemeMode) {
   transform: translateX(-0.25rem);
 }
 
-/* 二级菜单展开/收起：opacity 淡入淡出 + max-height 高度展开。
-   max-height 上限取 480px（可容纳 10+ 个子项），超出会被裁切，因此留足余量。 */
 .sidebar-submenu-enter-active,
 .sidebar-submenu-leave-active {
   overflow: hidden;

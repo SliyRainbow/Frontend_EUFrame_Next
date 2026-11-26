@@ -1,8 +1,10 @@
 <script setup lang="ts">
-/** 正文和评论共用的 HTML 显示边界。纯文本模式使用 Vue 文本插值。 */
+/** 正文和评论共用的 HTML 显示边界。纯文本模式使用 Vue 文本插值，富文本插图委托给全局灯箱预览。 */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import { useImageLightbox } from '../../composables/ui/useImageLightbox'
 import { sanitizeRichText } from '../../features/content/presentation/rich-text-sanitizer'
+import { safeImageUrl } from '../../utils/safe-url'
 import EmptyState from '../ui/EmptyState.vue'
 
 const props = withDefaults(defineProps<{
@@ -12,29 +14,80 @@ const props = withDefaults(defineProps<{
   plain?: boolean
   /** Reading mode adds long-form typography without creating another HTML boundary. */
   variant?: 'default' | 'reading' | 'comment'
+  /** 审核预览场景保留已解锁的权限隐藏块边界并展示门槛徽章。 */
+  revealHiddenRules?: boolean
 }>(), {
   plain: false,
-  variant: 'default'
+  variant: 'default',
+  revealHiddenRules: false
 })
 
 const { t } = useI18n()
+const { openImageLightbox } = useImageLightbox()
 const safeHtml = computed(() => sanitizeRichText(props.html, {
   asPlainText: props.plain,
   renderSmilies: props.variant === 'comment',
-  hiddenLabels: Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)]))
+  hiddenLabels: Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)])),
+  revealHiddenRules: props.revealHiddenRules,
+  hiddenRuleLabels: props.revealHiddenRules
+    ? Object.fromEntries(['signin', 'reply', 'pass'].map(rule => [rule, t(`creator.editor.richText.hiddenRules.${rule}`)]))
+    : undefined
 }))
 const isEmpty = computed(() => !safeHtml.value.trim())
 
-function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
-  if (event instanceof KeyboardEvent && !['Enter', ' '].includes(event.key)) return
+function isPreviewableImage(element: HTMLImageElement, boundary: Element): boolean {
+  if (element.hasAttribute('data-smiley')) return false
+  const link = element.closest('a[href]')
+  if (link && boundary.contains(link)) return false
+  const spoiler = element.closest('[data-spoiler]')
+  if (spoiler && boundary.contains(spoiler) && !spoiler.hasAttribute('data-revealed')) return false
+  const details = element.closest('details')
+  if (details && boundary.contains(details) && !details.open) return false
+  return Boolean(safeImageUrl(element.getAttribute('src') ?? ''))
+}
+
+function toggleSpoiler(event: MouseEvent | KeyboardEvent): boolean {
+  if (event instanceof KeyboardEvent && !['Enter', ' '].includes(event.key)) return false
   const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-spoiler]') : null
-  if (!target || !(event.currentTarget instanceof Element) || !event.currentTarget.contains(target)) return
-  if (target.hasAttribute('data-revealed') && event.target instanceof Element && event.target.closest('a')) return
+  if (!target || !(event.currentTarget instanceof Element) || !event.currentTarget.contains(target)) return false
+  if (target.hasAttribute('data-revealed') && event.target instanceof Element && event.target.closest('a, img:not([data-smiley])')) return false
   // Interactive children must not navigate while the spoiler is concealed.
   event.preventDefault()
   const revealed = target.getAttribute('aria-expanded') !== 'true'
   target.setAttribute('aria-expanded', String(revealed))
   target.toggleAttribute('data-revealed', revealed)
+  return true
+}
+
+function handleRichTextClick(event: MouseEvent) {
+  if (toggleSpoiler(event)) return
+  if (!(event.target instanceof HTMLImageElement) || !(event.currentTarget instanceof HTMLElement)) return
+  const boundary = event.currentTarget.closest('[data-testid="forum-rich-text"]') ?? event.currentTarget
+  if (!isPreviewableImage(event.target, boundary)) return
+
+  const candidates = Array.from(boundary.querySelectorAll('img')).filter(img => isPreviewableImage(img, boundary))
+  const activeIndex = candidates.indexOf(event.target)
+  if (activeIndex < 0) return
+
+  const fallbackTitle = event.target.getAttribute('alt')?.trim()
+    || event.target.getAttribute('title')?.trim()
+    || document.querySelector('main h1, article h1, h1')?.textContent?.trim()
+    || t('imageViewer.preview')
+
+  openImageLightbox({
+    title: fallbackTitle,
+    index: activeIndex,
+    images: candidates.map((img, index) => {
+      const src = img.getAttribute('src') ?? ''
+      const label = img.getAttribute('alt')?.trim() || img.getAttribute('title')?.trim() || ''
+      return {
+        id: `rich-img-${index}-${src}`,
+        src,
+        alt: label || fallbackTitle,
+        caption: label || undefined
+      }
+    })
+  })
 }
 </script>
 
@@ -48,7 +101,7 @@ function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
     v-else
     data-testid="article-rich-text"
     :class="variant === 'comment' ? 'comment-rich' : ['article-rich-text leading-relaxed', { 'article-rich-text--reading': variant === 'reading' }]"
-    @click="toggleSpoiler"
+    @click="handleRichTextClick"
     @keydown="toggleSpoiler"
     v-html="safeHtml"
   />
@@ -123,6 +176,11 @@ function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
   height: auto;
   margin: 0.75rem auto;
   border-radius: 0.5rem;
+  cursor: zoom-in;
+}
+.article-rich-text :deep(a img),
+.article-rich-text :deep([data-spoiler]:not([data-revealed]) img) {
+  cursor: pointer;
 }
 .article-rich-text :deep(code) {
   padding: 0.1em 0.3em;
@@ -167,6 +225,10 @@ function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
   max-width: min(100%, 20rem);
   border-radius: 0.5rem;
   margin: 0.375rem 0;
+  cursor: zoom-in;
+}
+.comment-rich :deep(a img) {
+  cursor: pointer;
 }
 .comment-rich :deep(img[data-smiley]) {
   display: inline-block;
@@ -176,6 +238,7 @@ function toggleSpoiler(event: MouseEvent | KeyboardEvent) {
   margin: -0.25rem 0;
   border-radius: 0;
   vertical-align: text-bottom;
+  cursor: default;
 }
 .comment-rich :deep(img[data-smiley="经典"]) { height: 1.5rem; margin-block: -0.125rem; }
 .comment-rich :deep(pre) { max-width: 100%; overflow-x: auto; }

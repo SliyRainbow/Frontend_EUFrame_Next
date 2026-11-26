@@ -1,0 +1,148 @@
+/**
+ * 公开站点访问策略的纯领域判定：维护模式、游客浏览开关、功能模块开关与论坛游客可见性。
+ *
+ * 与 Nuxt 路由中间件和根组件分离，便于纯函数单测与 SSR/CSR 双端一致复用。
+ */
+import type { PublicSiteSettings } from '../../../types/system'
+
+export type ModuleSettingKey = keyof PublicSiteSettings['modules']
+
+export const MAINTENANCE_ROUTE_PATH = '/maintenance'
+
+const ROUTE_MODULE_PREFIXES: ReadonlyArray<{ prefix: string, module: ModuleSettingKey }> = [
+  { prefix: '/video', module: 'video' },
+  { prefix: '/music', module: 'music' },
+  { prefix: '/gallery', module: 'gallery' },
+  { prefix: '/literature', module: 'literature' },
+  { prefix: '/games', module: 'games' },
+  { prefix: '/community', module: 'community' },
+  { prefix: '/market', module: 'market' },
+  { prefix: '/search', module: 'search' }
+]
+
+const CREATOR_TYPE_MODULE_MAP: Readonly<Record<string, ModuleSettingKey>> = {
+  VIDEO: 'video',
+  MUSIC: 'music',
+  GALLERY: 'gallery',
+  LITERATURE: 'literature',
+  GAME: 'games',
+  FORUM: 'community'
+}
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`)
+}
+
+/** 解析前台路径对应的功能模块键；管理后台、账号中心、登录与文档路径返回 null。 */
+export function resolveRouteModuleKey(path: string): ModuleSettingKey | null {
+  for (const entry of ROUTE_MODULE_PREFIXES) {
+    if (matchesPrefix(path, entry.prefix)) return entry.module
+  }
+  return null
+}
+
+/** 维护模式下仍需放行的认证通道（供管理员登录、刷新或切换账号）。 */
+export function isMaintenanceExemptPath(path: string): boolean {
+  return matchesPrefix(path, '/auth')
+}
+
+/** 关闭全站游客浏览后仍向未登录访客开放的登录与协议文档路径。 */
+export function isGuestExemptPath(path: string): boolean {
+  return matchesPrefix(path, '/auth') || matchesPrefix(path, '/docs')
+}
+
+/** 校验并清洗维护结束后的回跳路径，仅允许站内非维护相对路径，阻断开放重定向。 */
+export function resolveSafeMaintenanceReturnPath(rawRedirect: unknown): string {
+  const candidate = Array.isArray(rawRedirect) ? rawRedirect[0] : rawRedirect
+  if (typeof candidate !== 'string') return '/'
+  const trimmed = candidate.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/'
+  const pathname = trimmed.split(/[?#]/, 1)[0] || '/'
+  if (matchesPrefix(pathname, MAINTENANCE_ROUTE_PATH)) return '/'
+  return trimmed
+}
+
+/** 是否应将当前访问拦截至全站维护状态页。 */
+export function shouldRenderMaintenanceView(input: {
+  path: string
+  settings: PublicSiteSettings
+  isAdministrator: boolean
+}): boolean {
+  if (!input.settings.announcement.maintenanceMode) return false
+  if (input.isAdministrator) return false
+  if (isMaintenanceExemptPath(input.path)) return false
+  // 未登录访问 /admin/** 交给 admin 中间件跳登录页，以便管理员直接完成登录进入后台
+  if (matchesPrefix(input.path, '/admin')) return false
+  return true
+}
+
+export type RoutePolicyDecision =
+  | { action: 'allow' }
+  | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
+
+/** 评估目标路由在当前站点设置与会话身份下是否允许进入或需重定向。 */
+export function evaluateRoutePolicy(input: {
+  path: string
+  fullPath: string
+  redirectQuery?: unknown
+  settings: PublicSiteSettings
+  isAuthenticated: boolean
+  isAdministrator: boolean
+}): RoutePolicyDecision {
+  const { path, fullPath, redirectQuery, settings, isAuthenticated, isAdministrator } = input
+  const onMaintenancePage = matchesPrefix(path, MAINTENANCE_ROUTE_PATH)
+
+  // 维护模式：超级管理员畅行；普通访客统一收敛至独立 /maintenance 路由（避免根组件条件卸载 NuxtPage）
+  if (settings.announcement.maintenanceMode) {
+    if (isAdministrator) {
+      if (onMaintenancePage) {
+        return { action: 'redirect', to: resolveSafeMaintenanceReturnPath(redirectQuery) }
+      }
+      return { action: 'allow' }
+    }
+    if (isMaintenanceExemptPath(path) || onMaintenancePage) {
+      return { action: 'allow' }
+    }
+    if (matchesPrefix(path, '/admin') && !isAuthenticated) {
+      return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+    }
+    return {
+      action: 'redirect',
+      to: fullPath === '/'
+        ? MAINTENANCE_ROUTE_PATH
+        : { path: MAINTENANCE_ROUTE_PATH, query: { redirect: fullPath } }
+    }
+  }
+
+  // 非维护状态下访问 /maintenance 自动回跳原目标页或首页
+  if (onMaintenancePage) {
+    return { action: 'redirect', to: resolveSafeMaintenanceReturnPath(redirectQuery) }
+  }
+
+  // 全站游客浏览开关：未登录访客除认证与协议文档外统一引导登录
+  if (!settings.registration.allowGuestBrowse && !isAuthenticated && !isGuestExemptPath(path)) {
+    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+  }
+
+  // 功能模块开关：已关闭的前台模块重定向回首页（不影响 /admin/**）
+  const moduleKey = resolveRouteModuleKey(path)
+  if (moduleKey && settings.modules[moduleKey] === false) {
+    return { action: 'redirect', to: '/' }
+  }
+
+  // 社区论坛游客可见性开关
+  if (matchesPrefix(path, '/community') && !settings.community.allowGuestView && !isAuthenticated) {
+    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+  }
+
+  return { action: 'allow' }
+}
+
+/** 判断创作中心新建投稿品类在当前模块开关下是否开放。 */
+export function isCreatorPublishTypeEnabled(
+  type: string,
+  modules: PublicSiteSettings['modules']
+): boolean {
+  const key = CREATOR_TYPE_MODULE_MAP[type]
+  return !key || modules[key] !== false
+}

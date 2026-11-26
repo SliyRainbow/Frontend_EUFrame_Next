@@ -54,6 +54,25 @@ describe('unwrap', () => {
     const err = await unwrap(Promise.reject({}) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
     expect((err as ApiError).code).toBe(0)
     expect((err as ApiError).message).toBe('请求失败')
+    expect((err as ApiError).silent).toBe(false)
+  })
+
+  it('marks AbortError rejections (direct or nested under ofetch cause) as silent so cancelled navigations do not toast network errors', async () => {
+    const directAbort = Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })
+    const wrappedAbort = Object.assign(new Error('[GET] "/api/commerce/merchant/settlements/summary": <no response>'), {
+      cause: directAbort
+    })
+
+    const err1 = await unwrap(Promise.reject(directAbort) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
+    const err2 = await unwrap(Promise.reject(wrappedAbort) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
+
+    expect(err1).toBeInstanceOf(ApiError)
+    expect((err1 as ApiError).code).toBe(0)
+    expect((err1 as ApiError).silent).toBe(true)
+
+    expect(err2).toBeInstanceOf(ApiError)
+    expect((err2 as ApiError).code).toBe(0)
+    expect((err2 as ApiError).silent).toBe(true)
   })
 })
 

@@ -8,7 +8,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import MerchantOrdersPage from '../../app/pages/merchant/orders/index.vue'
-import MerchantOrderDetailPage from '../../app/pages/merchant/orders/[id].vue'
+import MerchantOrderDetailPanel from '../../app/components/merchant/MerchantOrderDetailPanel.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import { ApiError } from '../../app/services/http'
 import type { AfterSale } from '../../app/features/commerce/model/after-sale'
@@ -86,6 +86,7 @@ function order(overrides: Partial<Order> = {}): Order {
       skuId: '21',
       productTitle: '亚克力立牌',
       skuName: '标准款',
+      imageUrl: 'https://cdn.example.com/stand-thumb.png',
       unitPriceAmount: '39.90',
       unitPricePoints: null,
       quantity: 1,
@@ -162,6 +163,7 @@ describe('MerchantOrdersPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="merchant-order-42"]').text()).toContain('已退款')
+    expect(wrapper.get('[data-testid="order-line-thumbnail-img"]').attributes('src')).toBe('https://cdn.example.com/stand-thumb.png')
     await wrapper.get('[data-testid="merchant-orders-filter-refunded"]').trigger('click')
     await flushPromises()
     expect(merchantOrderApi.fetchMerchantOrders).toHaveBeenLastCalledWith(
@@ -314,9 +316,49 @@ describe('MerchantOrdersPage', () => {
     // 侧栏的待发货角标要跟着掉
     expect(merchantOrderApi.fetchMerchantOrderSummary).toHaveBeenCalled()
   })
+
+  it('opens a right-side slide-over drawer when viewing an order from the list without leaving the page', async () => {
+    merchantOrderApi.fetchMerchantOrders.mockResolvedValue(page([order()]))
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({
+      order: { order: order(), buyerName: '阿绫' },
+      events: [{ from: null, to: 'PAID', actor: 'BUYER', actorId: '7', note: '已支付', refundProgress: null, createdAt: '2026-09-22T08:05:00Z' }]
+    })
+    afterSaleApi.fetchMerchantOrderAfterSales.mockReset().mockResolvedValue([])
+
+    const wrapper = mount(MerchantOrdersPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="merchant-order-detail-drawer"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="merchant-order-open-42"]').trigger('click')
+    await flushPromises()
+
+    const drawer = wrapper.get('[data-testid="merchant-order-detail-drawer"]')
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(drawer.text()).toContain('EU20260922001')
+    expect(drawer.get('[data-testid="merchant-order-detail-shipment"]').text()).toContain('阿绫')
+
+    await wrapper.get('[data-testid="merchant-order-drawer-close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-order-detail-drawer"]').exists()).toBe(false)
+  })
+
+  it('auto-opens the order drawer when navigated to with ?orderId= deep link', async () => {
+    setMockRoute({ path: '/merchant/orders', query: { orderId: '42' } })
+    merchantOrderApi.fetchMerchantOrders.mockResolvedValue(page([order()]))
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    afterSaleApi.fetchMerchantOrderAfterSales.mockReset().mockResolvedValue([])
+
+    const wrapper = mount(MerchantOrdersPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="merchant-order-detail-drawer"]').exists()).toBe(true)
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+  })
 })
 
-describe('MerchantOrderDetailPage', () => {
+describe('MerchantOrderDetailPanel', () => {
+  const mountDetail = () => mount(MerchantOrderDetailPanel, { props: { orderId: '42' }, global })
+
   beforeEach(() => {
     resetNuxtImportMocks()
     useMerchantWorkspace().reset()
@@ -324,7 +366,6 @@ describe('MerchantOrderDetailPage', () => {
     for (const spy of Object.values(feedback)) spy.mockClear()
     afterSaleApi.fetchMerchantOrderAfterSales.mockReset().mockResolvedValue([])
     merchantOrderApi.fetchMerchantOrderSummary.mockResolvedValue(emptySummary)
-    setMockRoute({ path: '/merchant/orders/42', params: { id: '42' } })
   })
 
   it('shows the receiver snapshot and the audit trail', async () => {
@@ -333,18 +374,18 @@ describe('MerchantOrderDetailPage', () => {
       events: [{ from: null, to: 'PENDING_PAYMENT', actor: 'BUYER', actorId: '7', note: null, refundProgress: null, createdAt: '2026-09-22T08:00:00Z' }]
     })
 
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="merchant-order-detail-shipment"]').text()).toContain('阿绫')
-    expect(wrapper.get('[data-testid="merchant-order-detail-page"]').text()).toContain('EU20260922001')
+    expect(wrapper.get('[data-testid="merchant-order-detail-panel"]').text()).toContain('EU20260922001')
     expect(wrapper.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(true)
   })
 
   it('replaces a failed load with an actionable retry and recovers the order', async () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockRejectedValue(new Error('boom'))
 
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="merchant-order-detail-skeleton"]').exists()).toBe(false)
@@ -353,13 +394,13 @@ describe('MerchantOrderDetailPage', () => {
     await wrapper.get('[data-testid="merchant-order-detail-retry"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="merchant-order-detail-error"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="merchant-order-detail-page"]').text()).toContain('EU20260922001')
+    expect(wrapper.get('[data-testid="merchant-order-detail-panel"]').text()).toContain('EU20260922001')
   })
 
   it('discards a late detail response after logout and aborts its request', async () => {
     let release!: (value: unknown) => void
     merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise(resolve => { release = resolve }))
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     const signal = merchantOrderApi.fetchMerchantOrderDetail.mock.calls[0]![1].signal as AbortSignal
     useAuthSession().invalidateSession()
     expect(signal.aborted).toBe(true)
@@ -373,7 +414,7 @@ describe('MerchantOrderDetailPage', () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
     let release!: (value: Order) => void
     merchantOrderApi.shipMerchantOrder.mockReturnValue(new Promise(resolve => { release = resolve }))
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     await wrapper.get('[data-testid="merchant-order-detail-ship"]').trigger('click')
     await setFieldValue(wrapper, 'merchant-order-detail-carrier', '顺丰')
@@ -389,7 +430,7 @@ describe('MerchantOrderDetailPage', () => {
 
   it('says how the buyer paid, and nothing before the order is paid', async () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     // 合计列的是成交标价；实际用什么付清的单独写明
@@ -398,7 +439,7 @@ describe('MerchantOrderDetailPage', () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({
       order: { order: order({ status: 'PENDING_PAYMENT', paymentMethod: null, paidAt: null }), buyerName: '阿绫' }, events: []
     })
-    const pending = mount(MerchantOrderDetailPage, { global })
+    const pending = mountDetail()
     await flushPromises()
     expect(pending.find('[data-testid="merchant-order-detail-payment-method"]').exists()).toBe(false)
   })
@@ -407,13 +448,13 @@ describe('MerchantOrderDetailPage', () => {
     suspendShop()
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
 
-    const suspended = mount(MerchantOrderDetailPage, { global })
+    const suspended = mountDetail()
     await flushPromises()
     expect(suspended.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(true)
     expect(suspended.find('[data-testid="merchant-suspended-notice"]').exists()).toBe(true)
 
     closeShop()
-    const closed = mount(MerchantOrderDetailPage, { global })
+    const closed = mountDetail()
     await flushPromises()
     expect(closed.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(false)
     expect(closed.get('[data-testid="merchant-suspended-notice"]').attributes('data-restriction')).toBe('closed')
@@ -423,7 +464,7 @@ describe('MerchantOrderDetailPage', () => {
     afterSaleApi.fetchMerchantOrderAfterSales.mockResolvedValue([afterSale()])
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
 
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(afterSaleApi.fetchMerchantOrderAfterSales).toHaveBeenCalledWith('42', expect.anything())
@@ -437,7 +478,7 @@ describe('MerchantOrderDetailPage', () => {
     afterSaleApi.fetchMerchantOrderAfterSales.mockResolvedValue([afterSale({ status: 'REJECTED', resolutionNote: '已打包' })])
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
 
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="merchant-order-detail-ship"]').attributes('disabled')).toBeUndefined()
@@ -448,7 +489,7 @@ describe('MerchantOrderDetailPage', () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({
       order: { order: order({ status: 'PENDING_PAYMENT', paymentMethod: null, paidAt: null }), buyerName: '阿绫' }, events: []
     })
-    mount(MerchantOrderDetailPage, { global })
+    mountDetail()
     await flushPromises()
 
     expect(afterSaleApi.fetchMerchantOrderAfterSales).not.toHaveBeenCalled()
@@ -458,7 +499,7 @@ describe('MerchantOrderDetailPage', () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
     merchantOrderApi.shipMerchantOrder.mockRejectedValue(afterSalePending())
 
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     // 页面打开之后买家才申请的退款：页面这时还以为能发
     afterSaleApi.fetchMerchantOrderAfterSales.mockResolvedValue([afterSale()])
@@ -480,10 +521,10 @@ describe('MerchantOrderDetailPage', () => {
       order: { order: order({ status: 'REFUNDED' }), buyerName: '阿绫' },
       events: [{ from: 'PAID', to: 'REFUNDED', actor: 'SYSTEM', actorId: null, note: null, refundProgress: null, createdAt: '2026-09-23T08:00:00Z' }]
     })
-    const wrapper = mount(MerchantOrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="merchant-order-detail-page"]').text()).toContain('已退款')
+    expect(wrapper.get('[data-testid="merchant-order-detail-panel"]').text()).toContain('已退款')
     expect(wrapper.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(false)
   })
 })

@@ -54,9 +54,9 @@ describe('ReviewLiteraturePreview', () => {
 
     expect(fetchChapter).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="review-chapter-body"]').text()).toContain('改过的正文')
-    expect(wrapper.get('[data-testid="review-chapter-mark-0"]').text()).toBe('改了正文')
-    expect(wrapper.get('[data-testid="review-chapter-mark-1"]').text()).toBe('改了标题')
-    expect(wrapper.get('[data-testid="review-chapter-mark-2"]').text()).toBe('新章节')
+    expect(wrapper.get('[data-testid="review-chapter-mark-0"]').text()).toBe('正文修改')
+    expect(wrapper.get('[data-testid="review-chapter-mark-1"]').text()).toBe('标题修改')
+    expect(wrapper.get('[data-testid="review-chapter-mark-2"]').text()).toBe('新增章节')
     expect(wrapper.find('[data-testid="review-chapter-mark-3"]').exists()).toBe(false)
   })
 
@@ -75,6 +75,59 @@ describe('ReviewLiteraturePreview', () => {
 
   it('says so when the novel has no chapters', () => {
     const wrapper = mount(ReviewLiteraturePreview, { props: { articleId: '5', chapters: [], fetchChapter: loader({}) }, global })
-    expect(wrapper.text()).toContain('这部小说还没有章节')
+    expect(wrapper.text()).toContain('当前作品暂无章节')
+  })
+
+  it('auto-focuses the first changed chapter in a revision, filters changed chapters, diffs online text, and flags chapters', async () => {
+    const fetchChapter = loader({ 2: '<p>原版第二章第一段</p><p>结尾</p>' })
+    const fetchBatch = vi.fn(async (_articleId: string, ids: string[]) => ids.map(id => ({
+      id, title: `第${id}章`, bodyHtml: `<p>批量正文-${id}</p>`, wordCount: 6
+    })))
+
+    const wrapper = mount(ReviewLiteraturePreview, {
+      props: {
+        articleId: '8',
+        chapters: [
+          chapter('1', '第一章 未改'),
+          chapter('2', '第二章 重修', '<p>新版第二章第一段</p><p>结尾</p>'),
+          chapter('', '第三章 新加', '<p>新增第三章正文</p>')
+        ],
+        baseline: [chapter('1', '第一章 未改'), chapter('2', '第二章 重修')],
+        fetchChapter,
+        fetchBatch
+      },
+      global
+    })
+    await flushPromises()
+
+    // 修订稿默认直接聚焦第一个变更章节（第 2 章），无需先拉取未改的第 1 章
+    expect(fetchChapter).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="review-chapter-body"]').text()).toContain('新版第二章第一段')
+
+    // 对比线上改动：拉取第 2 章线上原版并展示段落级差异
+    await wrapper.get('[data-testid="review-chapter-diff-toggle"]').trigger('click')
+    await flushPromises()
+    expect(fetchChapter).toHaveBeenCalledWith('8', '2', expect.any(Object))
+    const diffText = wrapper.get('[data-testid="review-chapter-diff"]').text()
+    expect(diffText).toContain('原版第二章第一段')
+    expect(diffText).toContain('新版第二章第一段')
+
+    // 筛选仅看变更章节
+    await wrapper.get('[data-testid="review-literature-filter-changed"]').trigger('click')
+    expect(wrapper.find('[data-testid="review-chapter-0"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="review-chapter-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="review-chapter-2"]').exists()).toBe(true)
+
+    // 标记问题章节并向父层发出标题列表
+    await wrapper.get('[data-testid="review-chapter-flag-1"]').trigger('click')
+    expect(wrapper.emitted('flagChapters')?.at(-1)?.[0]).toEqual(['第 2 章《第二章 重修》'])
+
+    // 切回全部章节并开启连续流式审阅：只发一次批量请求取回未缓存章节
+    await wrapper.get('[data-testid="review-literature-filter-changed"]').trigger('click')
+    await wrapper.get('[data-testid="review-literature-mode-stream"]').trigger('click')
+    await flushPromises()
+    expect(fetchBatch).toHaveBeenCalledTimes(1)
+    expect(fetchBatch).toHaveBeenCalledWith('8', ['1'], expect.any(Object))
+    expect(wrapper.get('[data-testid="review-literature-stream"]').text()).toContain('批量正文-1')
   })
 })

@@ -190,9 +190,10 @@ function time(iso: string | null): string {
           <NuxtLink
             to="/admin/commerce/withdrawals"
             data-testid="admin-merchant-funds-desk"
-            class="text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
+            class="admin-action-link admin-action-link--sm"
           >
             {{ t(`${PAGE}.funds.openDesk`) }}
+            <UIcon name="i-lucide-arrow-right" class="size-3.5" />
           </NuxtLink>
         </div>
         <div v-if="fundsPending" class="grid min-h-24 place-items-center">

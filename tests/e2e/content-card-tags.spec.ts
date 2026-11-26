@@ -221,7 +221,8 @@ for (const kind of kinds) {
       const before = await media.boundingBox()
       const cols = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length)
       const panelWidth = await grid.evaluate(element => element.clientWidth)
-      expect(cols).toBe(Math.max(1, Math.min(5, Math.floor((panelWidth + 16) / 296))))
+      const expectedCols = panelWidth >= 1464 ? 5 : panelWidth >= 1168 ? 4 : panelWidth >= 872 ? 3 : panelWidth >= 304 ? 2 : 1
+      expect(cols).toBe(expectedCols)
       const measureGridCards = () => grid.evaluate((gridEl, cardTestId) => {
         const gridTop = gridEl.getBoundingClientRect().top
         return [...gridEl.querySelectorAll<HTMLElement>(`[data-testid="${cardTestId}"]`)]
@@ -292,6 +293,11 @@ test('mobile video skeleton and loaded cards both use one column without overflo
   const first = grid.getByTestId('video-card').first()
   await first.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('video-mobile-one-column.png'), scale: 'css' })
+
+  await page.setViewportSize({ width: 390, height: 900 })
+  await expect.poll(() => grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2)
+  expect(await grid.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: info.outputPath('video-mobile-two-columns.png'), scale: 'css' })
 })
 
 test('recommendation feedback covers tag links and only work navigation records an open', async ({ page }) => {

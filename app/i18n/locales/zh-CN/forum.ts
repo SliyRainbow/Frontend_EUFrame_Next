@@ -7,6 +7,10 @@ export default {
     description: '灌水、讨论、反馈，和小马们唠起来',
     allBoards: '全部',
     compose: '发帖',
+    policy: {
+      newThreadsClosed: '社区当前暂停发布新帖，你仍可浏览已有讨论。',
+      minLevelRequired: '账号需达到 Lv.{level} 后方可发布新帖。'
+    },
     subject: {
       title: '话题', popular: '热门话题', discover: '发现话题', search: '搜索话题', choose: '选择话题',
       change: '更换话题：{name}', browse: '浏览话题：{name}', searchOrCreate: '搜索已有话题，或输入新话题名称',

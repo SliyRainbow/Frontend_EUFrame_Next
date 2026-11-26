@@ -48,13 +48,25 @@ export type FakeMusicRuntime = MusicPlayerRuntime & { player: FakeAudioPlayer }
 
 export function fakeMusicRuntime(queue: MusicPlayableItem[] = [musicTrack('a', '当前曲目'), musicTrack('b')], meta: Partial<MusicPlayerQueueMeta> = {}): FakeMusicRuntime {
   const player = fakeAudioPlayer(queue)
-  const queueMeta = ref<MusicPlayerQueueMeta | null>({ articleId: '9', title: '测试作品', artist: '', album: '', coverUrl: '', lyricsByTrackId: {}, ...meta })
+  const queueMeta = ref<MusicPlayerQueueMeta | null>({
+    articleId: '9',
+    title: '测试作品',
+    artist: '',
+    album: '',
+    coverUrl: '',
+    authorId: '42',
+    authorName: '叨叨jess',
+    authorAvatarUrl: '/api/uploads/avatar.png',
+    lyricsByTrackId: {},
+    ...meta
+  })
   return {
     player,
     queue: player.tracks,
     meta: queueMeta,
     immersiveOpen: ref(false),
     activeLyrics: computed(() => queueMeta.value?.lyricsByTrackId[player.activeId.value] ?? null),
+    hydratePrefs: vi.fn(),
     ensureQueue: vi.fn(),
     play: vi.fn(async () => {}),
     stop: vi.fn()

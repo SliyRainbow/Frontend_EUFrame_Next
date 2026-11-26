@@ -94,7 +94,7 @@ function serializeNodes(nodes: RichTextNode[], plainText: boolean, options: Rich
         output.push(`<${tag}>`)
         continue
       }
-      const wrapper = frame.depth < MAX_RENDER_DEPTH ? elementWrapper(element) : null
+      const wrapper = frame.depth < MAX_RENDER_DEPTH ? elementWrapper(element, options) : null
       if (wrapper) {
         output.push(`<${wrapper.tag}${serializeAttributes(wrapper.attributes)}>`)
         closing = `</${wrapper.tag}>`
@@ -123,9 +123,17 @@ interface ElementWrapper {
 }
 
 /** Mentions retain their internal-link contract across repeated sanitization. */
-function elementWrapper(element: RichTextElement): ElementWrapper | null {
+function elementWrapper(element: RichTextElement, options: RichTextSanitizerOptions = {}): ElementWrapper | null {
   const tag = element.name.toLowerCase()
-  if (tag === 'div') return 'data-details-body' in element.attribs ? { tag, attributes: { 'data-details-body': '' } } : null
+  if (tag === 'div') {
+    if ('data-details-body' in element.attribs) return { tag, attributes: { 'data-details-body': '' } }
+    const hideRule = element.attribs['data-hide'] ?? ''
+    if (options.revealHiddenRules && isHiddenContentRule(hideRule)) {
+      const label = options.hiddenRuleLabels?.[hideRule] ?? hideRule
+      return { tag, attributes: { 'data-hide': hideRule, 'data-hide-label': label } }
+    }
+    return null
+  }
   if (tag === 'span' && 'data-spoiler' in element.attribs) return { tag, attributes: { 'data-spoiler': '', tabindex: '0', role: 'button', 'aria-expanded': 'false' } }
   if (tag === 'blockquote') {
     const tone = element.attribs['data-tone'] ?? ''
@@ -253,6 +261,9 @@ export interface RichTextSanitizerOptions {
   /** Expand catalogued smilies in visible text; code and preformatted text stay literal. */
   renderSmilies?: boolean
   hiddenLabels?: Record<string, string>
+  /** Preserve unlocked [data-hide] containers with visible rule badges during moderation review. */
+  revealHiddenRules?: boolean
+  hiddenRuleLabels?: Record<string, string>
 }
 
 export function sanitizeRichText(raw: string | null | undefined, options: RichTextSanitizerOptions = {}): string {

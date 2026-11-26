@@ -1,6 +1,6 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { useContentDetail } from './useContentDetail'
+import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../features/content/model/literature-detail'
 import type { FetchArticleDetailOptions } from '../../features/content/api/article-detail'
 import type { ContentRecommendationItem } from '../../types/content'
@@ -29,13 +29,14 @@ export interface UseLiteratureDetailOptions extends Omit<FetchArticleDetailOptio
 }
 
 export function useLiteratureDetail(id: string | Ref<string>, options: UseLiteratureDetailOptions = {}) {
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } = useContentDetail<LiteratureDetailDTO, FetchArticleDetailOptions>(id, {
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } = useContentDetail<LiteratureDetailDTO, FetchArticleDetailOptions>(id, {
     fetcher: options.fetcher ?? fetchCanonicalLiteratureDetail,
     createEmpty: createEmptyLiteratureDetail,
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
     viewerKey: options.viewerKey,
+    mergeBase: mergeArticleDetailBase,
     mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
     deferredSections: {
       comments: articleCommentsSection<LiteratureDetailDTO>(options.commentPagination, options.commentsFetcher),
@@ -47,6 +48,7 @@ export function useLiteratureDetail(id: string | Ref<string>, options: UseLitera
     }
   })
   return {
+    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection,
     detail, pending, error, loaded, load, loadDeferred,
     commentsPending: deferredPending.comments!,
     recommendationsPending: deferredPending.recommendations!

@@ -8,16 +8,22 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { UserUpdatePayload } from '../../features/user/api/profile'
+import { validateUsername } from '../../features/user/model/account-validation'
 import { resolveErrorMessage } from '../../utils/error-message'
 
 definePageMeta({})
 
 const { t } = useI18n()
 const { profile, pending, update, refresh } = useCurrentUserProfile()
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+
+const allowChangeUsername = computed(() => siteSettings.settings.value.registration.allowChangeUsername)
+const usernameMinLength = computed(() => siteSettings.settings.value.registration.usernameMinLength)
 
 useSeo({
   title: () => t('seo.account.profile'),
@@ -25,6 +31,7 @@ useSeo({
 })
 
 interface Draft {
+  username: string
   nickname: string
   bio: string
   birthday: string
@@ -35,7 +42,7 @@ interface Draft {
 }
 
 const emptyDraft = (): Draft => ({
-  nickname: '', bio: '', birthday: '', qqId: '',
+  username: '', nickname: '', bio: '', birthday: '', qqId: '',
   gender: 'SECRET', race: '', location: ''
 })
 
@@ -46,6 +53,7 @@ const saveSuccess = ref(false)
 
 watch(profile, (p) => {
   if (!p) return
+  draft.username = p.username ?? ''
   draft.nickname = p.nickname ?? ''
   draft.bio = p.bio ?? ''
   draft.birthday = (p.birthday ?? '').slice(0, 10)
@@ -55,16 +63,28 @@ watch(profile, (p) => {
   draft.location = p.location ?? ''
 }, { immediate: true })
 
+const usernameChanged = computed(() => {
+  const p = profile.value
+  if (!p || !allowChangeUsername.value) return false
+  return draft.username.trim() !== (p.username ?? '')
+})
+
 const dirty = computed(() => {
   const p = profile.value
   if (!p) return false
-  return draft.nickname !== (p.nickname ?? '')
+  return usernameChanged.value
+    || draft.nickname !== (p.nickname ?? '')
     || draft.bio !== (p.bio ?? '')
     || draft.birthday !== ((p.birthday ?? '').slice(0, 10))
     || draft.qqId !== (p.qqId ?? '')
     || draft.gender !== (p.gender ?? 'SECRET')
     || draft.race !== (p.race ?? '')
     || draft.location !== (p.location ?? '')
+})
+
+const usernameError = computed(() => {
+  if (!usernameChanged.value) return ''
+  return validateUsername(draft.username, t, { usernameMinLength: usernameMinLength.value }) ?? ''
 })
 
 const nicknameError = computed(() => {
@@ -78,7 +98,9 @@ const bioError = computed(() => {
   return ''
 })
 
-const canSave = computed(() => dirty.value && !saving.value && !nicknameError.value && !bioError.value)
+const canSave = computed(() =>
+  dirty.value && !saving.value && !usernameError.value && !nicknameError.value && !bioError.value
+)
 
 const genderOptions = computed(() => [
   { value: 'MALE',   label: t('account.profile.gender.male') },
@@ -93,6 +115,7 @@ async function onSave() {
   saving.value = true
   const p = profile.value
   const payload: UserUpdatePayload = {}
+  if (usernameChanged.value) payload.username = draft.username.trim()
   if (draft.nickname !== (p.nickname ?? '')) payload.nickname = draft.nickname.trim()
   if (draft.bio !== (p.bio ?? '')) payload.bio = draft.bio
   if (draft.birthday !== ((p.birthday ?? '').slice(0, 10))) payload.birthday = draft.birthday || null
@@ -137,6 +160,29 @@ const selectClass = inputClass + ' appearance-none pr-10'
       </header>
 
       <div class="space-y-4">
+        <!-- 用户名 -->
+        <div v-if="profile?.username !== undefined" :class="fieldRowClass">
+          <label :class="labelClass" for="acc-username">{{ t('account.profile.fields.username') }}</label>
+          <div>
+            <input
+              id="acc-username"
+              v-model="draft.username"
+              data-testid="account-profile-username"
+              type="text"
+              maxlength="30"
+              autocomplete="username"
+              :disabled="!allowChangeUsername"
+              :class="[inputClass, !allowChangeUsername ? 'cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-900 dark:text-slate-500' : '']"
+            >
+            <p v-if="usernameError" class="mt-1 text-xs text-red-500">{{ usernameError }}</p>
+            <p v-else class="mt-1 text-xs text-slate-400">
+              {{ allowChangeUsername
+                ? t('account.profile.fields.usernameHint', { min: usernameMinLength })
+                : t('account.profile.fields.usernameLocked') }}
+            </p>
+          </div>
+        </div>
+
         <!-- 昵称 -->
         <div :class="fieldRowClass">
           <label :class="labelClass" for="acc-nickname">{{ t('account.profile.fields.nickname') }}</label>

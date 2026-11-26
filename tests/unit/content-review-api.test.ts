@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   deleteContentByModerator,
   fetchReviewChapter,
+  fetchReviewChapters,
   fetchReviewDetail,
   fetchReviewQueue,
   reviewContent,
@@ -74,6 +75,19 @@ describe('content review api', () => {
     const fetcher = fetcherReturning({ id: 50, title: '第一章', bodyHtml: '<p>正文</p>', wordCount: 2 })
     await expect(fetchReviewChapter('5', '50', { fetcher })).resolves.toEqual({ id: '50', title: '第一章', bodyHtml: '<p>正文</p>', wordCount: 2 })
     expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/5/chapters/50')
+  })
+
+  it('loads multiple chapters in a single deduplicated batch request', async () => {
+    const fetcher = fetcherReturning([
+      { id: 50, title: '第一章', bodyHtml: '<p>一</p>', wordCount: 1 },
+      { id: 51, title: '第二章', bodyHtml: '<p>二</p>', wordCount: 1 }
+    ])
+    await expect(fetchReviewChapters('5', ['50', '51', '50'], { fetcher })).resolves.toEqual([
+      { id: '50', title: '第一章', bodyHtml: '<p>一</p>', wordCount: 1 },
+      { id: '51', title: '第二章', bodyHtml: '<p>二</p>', wordCount: 1 }
+    ])
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/5/chapters')
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({ query: { ids: '50,51' } })
   })
 
   it('posts every action with the version the reviewer saw', async () => {

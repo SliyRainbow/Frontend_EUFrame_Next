@@ -4,7 +4,7 @@
  * 静态歌词按行显示；没有歌词时写「纯音乐」。歌词文件放在别处时按地址取（有大小与超时限制）。
  * 高度由使用处给；large 是全屏播放用的大字号。
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
 import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/music-lyrics'
@@ -24,6 +24,7 @@ const following = ref(true)
 const scroller = ref<HTMLElement | null>(null)
 const lineElements: HTMLElement[] = []
 let manualTimer: ReturnType<typeof setTimeout> | null = null
+let resizeObserver: ResizeObserver | null = null
 
 const parsed = computed(() => (props.source ? parseMusicLyrics(props.source, props.source.content ?? remoteContent.value) : { mode: 'plain' as const, lines: [] }))
 const activeIndex = computed(() => (parsed.value.mode === 'synced' ? findCurrentLyricIndex(parsed.value.lines, props.currentTime * 1000) : -1))
@@ -32,12 +33,12 @@ function lineRef(element: unknown, index: number) {
   if (element instanceof HTMLElement) lineElements[index] = element
 }
 
-function scrollToCurrent(force = false) {
+function scrollToCurrent(force = false, instant = false) {
   if (activeIndex.value < 0 || (!following.value && !force)) return
   const container = scroller.value
   const line = lineElements[activeIndex.value]
-  if (!container || !line) return
-  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!container || !line || container.clientHeight <= 0) return
+  const reduced = instant || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   container.scrollTo({ top: Math.max(0, line.offsetTop - container.clientHeight / 2 + line.clientHeight / 2), behavior: reduced ? 'auto' : 'smooth' })
 }
 
@@ -59,10 +60,23 @@ function seek(line: MusicLyricLine) {
 watch(() => [props.trackId, props.source], () => {
   lineElements.length = 0
   following.value = true
+  void nextTick(() => scrollToCurrent(true, true))
 }, { immediate: true, deep: true })
+watch(scroller, (element) => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (!element || typeof ResizeObserver === 'undefined') return
+  resizeObserver = new ResizeObserver(() => {
+    if (following.value && element.clientHeight > 0) scrollToCurrent(true, true)
+  })
+  resizeObserver.observe(element)
+})
 watch(activeIndex, () => void nextTick(() => scrollToCurrent()))
+onMounted(() => void nextTick(() => scrollToCurrent(true, true)))
 onBeforeUnmount(() => {
   if (manualTimer) clearTimeout(manualTimer)
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
 </script>
 
@@ -92,11 +106,20 @@ onBeforeUnmount(() => {
           :ref="element => lineRef(element, index)"
           type="button"
           class="music-lyrics__line"
-          :class="{ 'is-active': index === activeIndex }"
+          :class="{
+            'is-active': index === activeIndex,
+            'is-past': activeIndex >= 0 && index < activeIndex,
+            'is-credit': Boolean(line.credit),
+            'is-interlude': Boolean(line.interlude)
+          }"
           :aria-current="index === activeIndex ? 'true' : undefined"
+          :aria-label="line.interlude ? t('music.lyrics.instrumental') : undefined"
           @click="seek(line)"
         >
-          {{ line.text || '…' }}
+          <span v-if="line.interlude" class="music-lyrics__interlude" aria-hidden="true">
+            <i /><i /><i />
+          </span>
+          <template v-else>{{ line.text || '…' }}</template>
         </button>
       </template>
       <template v-else>
@@ -130,28 +153,103 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding-block: 0.5rem;
-  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  padding-block: 1.5rem;
+  padding-inline-end: 0.5rem;
+  mask-image: linear-gradient(to bottom, transparent, #000 13%, #000 85%, transparent);
+}
+.music-lyrics--large .music-lyrics__scroller {
+  padding-block: 4rem;
+  padding-inline-end: 1rem;
 }
 .music-lyrics__scroller::-webkit-scrollbar { display: none; }
 .music-lyrics__line {
   display: block;
-  width: 100%;
-  padding: 0.125rem 0.5rem;
+  width: fit-content;
+  max-width: 94%;
+  margin-block: 0.125rem;
+  padding: 0.25rem 0.5rem;
   border-radius: var(--md-sys-shape-small, 8px);
   color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.56;
   font-size: 0.9375rem;
-  line-height: 1.75rem;
-  min-height: 1.75rem;
+  font-weight: 500;
+  line-height: 1.625rem;
   text-align: start;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  transition: color 0.2s, background-color 0.2s;
+  transform-origin: left center;
+  transition:
+    color 220ms ease,
+    opacity 220ms ease,
+    background-color 180ms ease,
+    transform 260ms var(--md-motion-emphasized);
 }
-button.music-lyrics__line:hover { color: var(--md-sys-color-on-surface); background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
-button.music-lyrics__line:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
-.music-lyrics__line.is-active { color: var(--md-sys-color-primary); font-weight: 700; }
-.music-lyrics--large .music-lyrics__line { min-height: 2.5rem; font-size: 1.25rem; line-height: 2.5rem; padding-inline: 0.75rem; }
+.music-lyrics__line.is-past { opacity: 0.38; }
+.music-lyrics__line.is-credit {
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  letter-spacing: 0.01em;
+  opacity: 0.5;
+}
+button.music-lyrics__line:hover {
+  opacity: 0.92;
+  color: var(--md-sys-color-on-surface);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+}
+button.music-lyrics__line:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+.music-lyrics__line.is-active {
+  opacity: 1;
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+  transform: scale(1.04);
+}
+.music-lyrics__line.is-credit.is-active {
+  opacity: 0.86;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 600;
+  transform: none;
+}
+.music-lyrics__line.is-interlude {
+  padding-block: 0.375rem;
+  transform: none;
+}
+.music-lyrics__interlude {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.music-lyrics__interlude i {
+  display: block;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.65;
+}
+.music-lyrics__line.is-interlude.is-active .music-lyrics__interlude i {
+  opacity: 0.95;
+}
+.music-lyrics--large .music-lyrics__line {
+  margin-block: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--md-sys-shape-medium, 12px);
+  font-size: 1.25rem;
+  line-height: 2rem;
+}
+.music-lyrics--large .music-lyrics__line.is-credit {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.music-lyrics--large .music-lyrics__line.is-active:not(.is-credit):not(.is-interlude) {
+  transform: scale(1.05);
+}
+.music-lyrics--large .music-lyrics__interlude i {
+  width: 0.5rem;
+  height: 0.5rem;
+}
 .music-lyrics__back {
   position: absolute;
   bottom: 0.5rem;

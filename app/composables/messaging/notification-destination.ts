@@ -41,7 +41,7 @@ function orderNotificationDestination(item: NotificationItem): string {
   if (item.type.startsWith('MERCHANT_')) {
     return MERCHANT_AFTER_SALE_EVENTS.has(item.type) && afterSaleId
       ? `/merchant/after-sales/${afterSaleId}`
-      : `/merchant/orders/${orderId}`
+      : `/merchant/orders?orderId=${orderId}`
   }
   return BUYER_AFTER_SALE_EVENTS.has(item.type) && afterSaleId
     ? `/account/after-sales/${afterSaleId}`

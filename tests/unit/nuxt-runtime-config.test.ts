@@ -27,6 +27,7 @@ describe('nuxt runtime configuration', () => {
     const css = await readFile(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8')
 
     expect(nuxtConfig.app?.layoutTransition).toEqual({ name: 'layout', mode: 'out-in' })
+    expect(source).toContain('setupCrossLayoutViewTransition(router, nuxtApp)')
     expect(source).toContain('isCrossLayoutNavigation(to, from)')
     expect(source).toContain('crossingLayout.value ? false : sameLayoutPageTransition')
     expect(source).toContain('createSameLayoutPageTransition')
@@ -114,6 +115,8 @@ describe('nuxt runtime configuration', () => {
     expect(nuxtConfig.modules).toContain('nuxt-security')
     expect(nuxtConfig.security?.nonce).toBe(true)
     expect(scriptSources).toContain("'nonce-{{nonce}}'")
+    expect(scriptSources).toContain("'wasm-unsafe-eval'")
+    expect(scriptSources).not.toContain("'unsafe-eval'")
     expect(scriptSources).not.toContain("'unsafe-inline'")
     expect(nuxtConfig.security?.headers?.permissionsPolicy?.fullscreen).toEqual(['self'])
   })

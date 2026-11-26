@@ -10,6 +10,10 @@
 export default {
   merchant: {
     brand: 'Merchant Center',
+    common: {
+      refresh: 'Refresh',
+      totalCount: '{count} total'
+    },
     // Suspended = cannot trade, but paid orders still ship and refund requests still need answers; closed = read-only
     suspended: 'The platform has suspended this shop: you cannot add or edit products, reply to reviews or change shop details for now. Orders buyers have already paid for must still ship on time, and refund requests still need your answer. Contact the platform if this is unexpected.',
     closed: 'This shop is closed and read-only: you can no longer ship orders or handle refund requests. Open requests are settled automatically by the system when their deadlines pass. Contact the platform if this is unexpected.',
@@ -33,13 +37,31 @@ export default {
     },
     dashboard: {
       title: 'Merchant dashboard',
-      description: 'Only what needs your attention: ship first, then what is in transit, then orders awaiting payment.',
+      description: 'Track order fulfilment, pending refund requests, and live shop settlement balances.',
       todo: {
         paid: 'To ship',
         shipped: 'In transit',
-        pending_payment: 'Awaiting payment'
+        pending_payment: 'Awaiting payment',
+        after_sales: 'Pending refunds'
       },
-      available: 'Available to withdraw'
+      available: 'Available to withdraw',
+      visitShop: 'View storefront',
+      quickActionsTitle: 'Quick actions',
+      charts: {
+        orderStatusTitle: 'Order status breakdown',
+        orderStatusTotal: 'Total orders',
+        fundsTitle: 'Funds breakdown',
+        fundsSubtitle: 'Live settlement and payout ledger balances (¥)',
+        fundsUnavailable: 'Funds summary could not be loaded right now.',
+        settledSummary: '{orders} settled orders · {points} points credited',
+        fundsItems: {
+          available: 'Available',
+          pending: 'Pending',
+          withdrawing: 'Withdrawing',
+          withdrawn: 'Withdrawn',
+          commission: 'Commission'
+        }
+      }
     },
     finance: {
       title: 'Funds',
@@ -183,6 +205,13 @@ export default {
       buyerUnknown: '(account deleted)',
       receiver: 'Ship to',
       tracking: 'Tracking',
+      createdAt: 'Placed',
+      viewDetail: 'View order',
+      itemCount: '{count} items',
+      noShipment: 'No delivery record',
+      freightIncluded: 'Incl. ¥{amount} shipping',
+      pointsFreightIncluded: 'Incl. {points} pts shipping',
+      shipmentMissing: 'Legacy imported order without shipping address snapshot',
       ship: 'Ship',
       status: {
         all: 'All',
@@ -205,6 +234,11 @@ export default {
     },
     orderDetail: {
       title: 'Order detail',
+      drawerSubtitle: 'Review items, shipping address, and activity timeline',
+      closeDrawer: 'Close order detail',
+      openFullPage: 'Open full page',
+      back: 'Back to orders',
+      buyerInfo: 'Buyer & payment',
       lines: 'Items',
       total: 'Total',
       shipment: 'Delivery',
@@ -436,9 +470,21 @@ export default {
       productDiscount: 'Product discount',
       createTitle: 'New product',
       editTitle: 'Edit product',
+      editProduct: 'Edit product',
       edit: 'Edit',
+      viewInMarket: 'View in shop',
       empty: 'No products yet. Create your first one.',
       skus: 'Variants',
+      skuCount: 'Variants ({count})',
+      totalStock: 'Total stock {count}',
+      attrCount: '{count} specs',
+      listColumns: {
+        price: 'Price',
+        stock: 'Stock',
+        multiVariants: '{count} variants',
+        priceRange: '{min} – {max}'
+      },
+      skuInactive: 'Disabled',
       noSku: 'No variants yet. Add one before listing.',
       addSku: 'Add variant',
       addSkuTitle: 'Add variant',
@@ -463,6 +509,87 @@ export default {
         rejected: 'Rejected',
         delisted: 'Unlisted',
         suspended: 'Taken down'
+      },
+      delete: {
+        action: 'Delete',
+        title: 'Delete product permanently',
+        confirmHint: 'Permanently delete “{title}”? The product and its variants cannot be recovered, while completed order snapshots remain intact.',
+        confirm: 'Delete permanently',
+        deleted: 'Product permanently deleted'
+      },
+      quickSku: {
+        action: 'Price / Stock',
+        title: 'Quickly adjust price and stock',
+        hint: 'Updating variant prices or restocking an on-sale product takes effect immediately without triggering content re-review.',
+        saved: 'Variant price and stock updated'
+      },
+      editor: {
+        backToList: 'Back to products',
+        createSubtitle: 'Configure main images, single or multi-variant pricing and stock, then save as a draft or list in one step.',
+        editSubtitle: 'Manage main images, variants, specifications, and rich description in one workspace.',
+        listedReviewNotice: 'Product review is enabled: updating variant prices or stock alone keeps this item on sale, whereas changing the title, images, category, specs, or description submits it for re-review.',
+        sections: {
+          basicAndMedia: 'Basic info & main images',
+          basicAndMediaHint: 'Set the product title, category, and gallery. The first image automatically serves as the cover.',
+          pricingAndSkus: 'Pricing, variants & stock',
+          pricingAndSkusHint: 'Use Single variant for standard items, or switch to Multiple variants to manage styles in one table.',
+          detailsAndSpecs: 'Specifications & rich description',
+          detailsAndSpecsHint: 'Add structured specification rows and rich product details.'
+        },
+        gallery: {
+          title: 'Main images',
+          hint: 'Up to {max} images. Upload from your device or choose from the media library; the first image is used as the cover.',
+          coverBadge: 'Cover',
+          uploadLocal: 'Upload',
+          uploadingCount: 'Uploading ({count})…',
+          pickFromLibrary: 'Media library',
+          setAsCover: 'Set as cover',
+          moveLeft: 'Move earlier',
+          moveRight: 'Move later',
+          remove: 'Remove image',
+          uploadFailed: 'Image upload failed. Check the file format and size and try again.'
+        },
+        skuImage: {
+          add: 'Image',
+          change: 'Change',
+          dialogTitle: 'Set variant image',
+          dialogHint: 'Shown when buyers select this variant; falls back to the main cover image when empty.',
+          uploadLocal: 'Upload image',
+          pickFromLibrary: 'Choose from media library',
+          pickFromGallery: 'Pick from main images',
+          clear: 'Clear variant image'
+        },
+        variants: {
+          singleMode: 'Single variant',
+          singleModeDesc: 'Unified price & stock',
+          multipleMode: 'Multiple variants',
+          multipleModeDesc: 'Price & stock per option',
+          defaultSingleName: 'Default',
+          singleSkuNameLabel: 'Option label (optional)',
+          singleSkuNameHint: 'Defaults to “Default”, or enter a label such as “Standard”.',
+          batchTitle: 'Batch fill',
+          batchPriceAmount: 'Cash price',
+          batchPricePoints: 'Points price',
+          batchStock: 'Stock',
+          batchApply: 'Apply to all',
+          addVariant: 'Add variant row',
+          activeLabel: 'Active',
+          inactiveLabel: 'Paused',
+          duplicateCodeError: 'Duplicate variant code “{code}”. Codes must be unique within a product.',
+          originalAmountError: 'Compare-at price requires a cash price and must not be lower than the cash price.',
+          incompleteHint: 'Enter a title and at least one active variant with a valid price (cash or points) and stock before listing.'
+        },
+        actions: {
+          saveDraft: 'Save draft',
+          saveChanges: 'Save changes',
+          submitListing: 'List now',
+          submitForReview: 'Submit for review',
+          saving: 'Saving…',
+          draftSaved: 'Product draft saved',
+          changesSaved: 'Product changes saved',
+          listedSuccess: 'Product listed for sale',
+          submittedForReview: 'Product submitted for review'
+        }
       },
       media: {
         images: 'Gallery',

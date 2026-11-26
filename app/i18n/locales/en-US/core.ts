@@ -8,6 +8,7 @@ export default {
     tagline: 'CONNECT TO THE WORLD OF LOVE'
   },
   common: {
+    commentRepliesMore: 'Load more replies ({count} remaining)',
     confirm: 'Confirm',
     confirmTitle: 'Confirm action',
     search: 'Search',
@@ -118,7 +119,7 @@ export default {
       socialDivider: 'Or continue with'
     },
     register: {
-      usernamePlaceholder: 'Username (3–30 letters, numbers, _ or -)',
+      usernamePlaceholder: 'Username ({min}–30 letters, numbers, _ or -)',
       nicknamePlaceholder: 'Display name (optional)',
       emailPlaceholder: 'Enter email',
       passwordPlaceholder: 'Enter password',
@@ -153,14 +154,14 @@ export default {
       reset: 'Forgot password'
     },
     errors: {
-      usernameFormat: 'Use 3–30 letters, numbers, underscores or hyphens for your username',
+      usernameFormat: 'Use {min}–30 letters, numbers, underscores or hyphens for your username',
       loginRequired: 'Enter account and password',
       registerRequired: 'Complete account details',
       passwordMismatch: 'Passwords do not match',
       emailRequired: 'Enter email',
       emailFormat: 'Invalid email format',
       nicknameTooLong: 'Nickname is at most 30 characters',
-      passwordTooShort: 'Password needs at least 8 characters',
+      passwordTooShort: 'Password needs at least {min} characters',
       passwordTooLong: 'Password is at most 64 characters',
       passwordWeak: 'Password must contain both letters and digits',
       accountTooLong: 'Account is too long',
@@ -219,6 +220,7 @@ export default {
       collected: 'Saved to favorites',
       uncollected: 'Removed from favorites',
       commentPosted: 'Comment posted',
+      commentPendingReview: 'Comment submitted and awaiting moderation',
       commentFailed: 'Failed to post comment',
       checkInSuccess: 'Checked in · +{exp} EXP +{points} pts',
       passwordChanged: 'Password updated',
@@ -254,5 +256,18 @@ export default {
     submit: 'Submit report',
     cancel: 'Cancel',
     success: 'Report submitted, thank you'
+  },
+  maintenance: {
+    title: 'Under maintenance',
+    defaultNotice: 'SuGuang is helping tidy up the archive and upgrade services. Please check back soon.',
+    signTitle: 'Paused',
+    signSubtitle: 'Back soon',
+    mascotLabel: 'Curator SuGuang',
+    mascotTap: 'Still tuning things up — hang tight!',
+    stillActive: 'Still under maintenance, please check back in a moment',
+    retry: 'Try again',
+    checking: 'Checking…',
+    adminBanner: 'Maintenance mode is active. Only administrators can browse the site',
+    manageLink: 'Manage'
   }
 }

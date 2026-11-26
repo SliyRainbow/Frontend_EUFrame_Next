@@ -1,4 +1,9 @@
-import { createSameLayoutPageTransition, isCrossLayoutNavigation, resolveRouteLayout } from '../../app/utils/route-transition'
+import {
+  createSameLayoutPageTransition,
+  isCrossLayoutNavigation,
+  resolveRouteLayout,
+  setupCrossLayoutViewTransition
+} from '../../app/utils/route-transition'
 
 const gsapMocks = vi.hoisted(() => ({
   killTweensOf: vi.fn(),
@@ -8,8 +13,8 @@ const gsapMocks = vi.hoisted(() => ({
 
 vi.mock('gsap', () => ({ gsap: gsapMocks }))
 
-function route(layout?: string | false, matched = [{}]) {
-  return { meta: { layout }, matched }
+function route(layout?: string | false, matched = [{}], fullPath?: string) {
+  return { meta: { layout } as Record<string, unknown>, matched, fullPath }
 }
 
 describe('route transition coordination', () => {
@@ -29,6 +34,56 @@ describe('route transition coordination', () => {
     expect(isCrossLayoutNavigation(route('admin'), route())).toBe(true)
     expect(isCrossLayoutNavigation(route('admin'), route('admin'))).toBe(false)
     expect(isCrossLayoutNavigation(route('admin'), route(undefined, []))).toBe(false)
+  })
+
+  it('drives native startViewTransition across layouts and waits for page:finish before releasing snapshot', async () => {
+    let beforeResolveGuard: ((to: ReturnType<typeof route>, from: ReturnType<typeof route>) => Promise<void> | void) | undefined
+    let pageFinishHook: (() => void) | undefined
+    let finishViewTransition!: () => void
+    const finished = new Promise<void>((resolve) => {
+      finishViewTransition = resolve
+    })
+    const startViewTransition = vi.fn((update: () => Promise<unknown> | void) => {
+      const updateResult = update()
+      void Promise.resolve(updateResult).then(() => finishViewTransition())
+      return { finished }
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition
+    })
+
+    const dispose = setupCrossLayoutViewTransition(
+      {
+        beforeResolve: (guard) => {
+          beforeResolveGuard = guard
+          return () => { beforeResolveGuard = undefined }
+        }
+      },
+      {
+        hook: (name, cb) => {
+          if (name === 'page:finish') pageFinishHook = cb
+          return () => { pageFinishHook = undefined }
+        }
+      }
+    )
+
+    try {
+      await beforeResolveGuard?.({ ...route(), fullPath: '/video' }, { ...route(), fullPath: '/' })
+      expect(startViewTransition).not.toHaveBeenCalled()
+
+      await beforeResolveGuard?.({ ...route('admin'), fullPath: '/admin' }, { ...route(), fullPath: '/' })
+      expect(startViewTransition).toHaveBeenCalledOnce()
+      expect(document.documentElement.dataset.crossLayoutTransition).toBe('true')
+
+      pageFinishHook?.()
+      await finished
+      await Promise.resolve()
+      expect(document.documentElement.dataset.crossLayoutTransition).toBeUndefined()
+    } finally {
+      dispose()
+      delete (document as { startViewTransition?: unknown }).startViewTransition
+    }
   })
 
   it('keeps the existing GSAP leave and enter animation for same-layout pages', () => {

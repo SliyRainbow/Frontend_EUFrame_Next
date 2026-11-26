@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useColorMode, useI18n } from '#imports'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
+import { useSiteSettings } from '../system/useSiteSettings'
 import { useFeedback } from '../ui/useFeedback'
 import { useSeo } from '../ui/useSeo'
 import { resolveErrorMessage } from '../../utils/error-message'
@@ -31,6 +32,7 @@ export function useAccountSecurityPage() {
   const colorMode = useColorMode()
   const isDark = computed(() => colorMode.value === 'dark')
   const { profile, update } = useCurrentUserProfile()
+  const siteSettings = useSiteSettings()
   const feedback = useFeedback()
 
   useSeo({
@@ -44,8 +46,13 @@ export function useAccountSecurityPage() {
   const errorMsg = ref<string | null>(null)
   const successMsg = ref<string | null>(null)
 
-  // 与注册、找回密码同一套强度规则（后端 PasswordPolicy）：8–64 位，同时有字母和数字
-  const newPasswordError = computed(() => (form.newPassword ? validatePassword(form.newPassword, t) : null))
+  const passwordMinLength = computed(() => siteSettings.settings.value.registration.passwordMinLength)
+  // 与注册、找回密码同一套强度规则（后端 PasswordPolicy）：min–64 位，同时有字母和数字
+  const newPasswordError = computed(() =>
+    form.newPassword
+      ? validatePassword(form.newPassword, t, { passwordMinLength: passwordMinLength.value })
+      : null
+  )
 
   const passwordError = computed(() => {
     if (newPasswordError.value) return newPasswordError.value

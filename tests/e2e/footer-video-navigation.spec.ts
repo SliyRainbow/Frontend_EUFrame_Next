@@ -28,20 +28,36 @@ async function enterVideo(page: Page) {
   await expect(page.getByTestId('video-hero-cover-link')).toBeVisible()
 }
 
+async function activeSidebarFooter(page: Page) {
+  const desktop = page.getByTestId('desktop-sidebar-region')
+  if (await desktop.isVisible()) return desktop.getByTestId('sidebar-footer')
+  const drawer = page.getByTestId('mobile-sidebar-drawer')
+  if ((await drawer.getAttribute('data-open')) !== 'true') {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await expect(drawer).toHaveAttribute('data-open', 'true')
+  }
+  return drawer.getByTestId('sidebar-footer')
+}
+
 test('footer opens documentation and the public sidebar has no duplicate entry', async ({ page }, info) => {
   await page.route('**/api/content/documents/categories', route => fulfill(route, []))
   await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
   await enterVideo(page)
   await expect(page.locator('[data-nav-key="documentation"]')).toHaveCount(0)
   const footer = page.getByTestId('app-footer')
-  const docs = footer.getByRole('link', { name: '用户文档', exact: true })
-  await expect(docs).toHaveAttribute('href', '/docs')
+  await expect(footer.locator('a')).toHaveCount(0)
   await expect(footer).not.toContainText('服务条款')
-  await expect(footer.getByRole('link', { name: '关于我们', exact: true })).toHaveAttribute('href', '/docs/about')
-  await expect(footer.getByRole('link', { name: '隐私政策', exact: true })).toHaveAttribute('href', '/docs/privacy-policy')
-  await expect(footer.getByRole('link', { name: '用户协议', exact: true })).toHaveAttribute('href', '/docs/user-agreement')
+  await expect(footer).not.toContainText('用户文档')
   expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-  await footer.screenshot({ path: info.outputPath('footer-documents.png'), scale: 'css' })
+
+  const sidebarFooter = await activeSidebarFooter(page)
+  const docs = sidebarFooter.getByTestId('sidebar-docs')
+  await expect(docs).toHaveAttribute('href', '/docs')
+  await expect(sidebarFooter.getByRole('link', { name: '关于我们', exact: true })).toHaveAttribute('href', '/docs/about')
+  await expect(sidebarFooter.getByRole('link', { name: '隐私政策', exact: true })).toHaveAttribute('href', '/docs/privacy-policy')
+  await expect(sidebarFooter.getByRole('link', { name: '用户协议', exact: true })).toHaveAttribute('href', '/docs/user-agreement')
+  expect(await sidebarFooter.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await sidebarFooter.screenshot({ path: info.outputPath('sidebar-documents.png'), scale: 'css' })
   await docs.click()
   await expect(page).toHaveURL(/\/docs$/)
   await expect(page.getByTestId('documentation-index')).toBeVisible()
@@ -66,12 +82,19 @@ test('footer shortcuts and authentication notices open readable handbook pages',
 
   const footer = page.getByTestId('app-footer')
   for (const document of documents) {
-    await footer.getByRole('link', { name: document.title, exact: true }).click()
+    const sidebarFooter = await activeSidebarFooter(page)
+    await sidebarFooter.getByRole('link', { name: document.title, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/docs/${document.slug}$`))
     await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText(document.title)
-    await expect(footer.getByRole('link', { name: document.title, exact: true })).toHaveAttribute('aria-current', 'page')
+    const checkedFooter = await activeSidebarFooter(page)
+    await expect(checkedFooter.getByRole('link', { name: document.title, exact: true })).toHaveAttribute('aria-current', 'page')
+    if (info.project.name.includes('mobile')) {
+      await page.getByTestId('mobile-sidebar-drawer').getByTestId('sidebar-toggle').click()
+      await expect(page.getByTestId('mobile-sidebar-drawer')).toHaveAttribute('data-open', 'false')
+    }
   }
-  await footer.getByRole('link', { name: '关于我们', exact: true }).focus()
+  const focusFooter = await activeSidebarFooter(page)
+  await focusFooter.getByRole('link', { name: '关于我们', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/docs\/about$/)
   await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText('关于我们')
@@ -95,12 +118,18 @@ test('footer shortcuts and authentication notices open readable handbook pages',
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /dark/ : /light/)
       expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-      for (const link of await footer.locator('nav a').all()) {
+      const sidebarFooter = await activeSidebarFooter(page)
+      expect(await sidebarFooter.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      for (const link of await sidebarFooter.locator('a').all()) {
         await expect(link).toBeVisible()
         expect(await link.evaluate(element => getComputedStyle(element).textDecorationLine)).toBe('none')
       }
       await page.mouse.move(0, 0)
       await footer.screenshot({ path: info.outputPath(`footer-${width}-${colorScheme}.png`), scale: 'css' })
+      if (info.project.name.includes('mobile')) {
+        await page.getByTestId('mobile-sidebar-drawer').getByTestId('sidebar-toggle').click()
+        await expect(page.getByTestId('mobile-sidebar-drawer')).toHaveAttribute('data-open', 'false')
+      }
     }
   }
 })
@@ -159,6 +188,37 @@ test('hero cover and title open the current video while indicators only change s
   await link.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(new RegExp(`/video/${ids[1]}$`))
+})
+
+test('video progress outline follows thumbnail corners at desktop and narrow widths', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await enterVideo(page)
+  const hero = page.getByTestId('video-hero-carousel')
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 1000 })
+    const thumbnail = hero.getByTestId('video-hero-thumbnail-0')
+    await expect(thumbnail).toBeVisible()
+    const geometry = await thumbnail.evaluate(element => {
+      const svg = element.querySelector('svg')!
+      const rect = element.querySelector<SVGRectElement>('.carousel-progress__stroke')!
+      const host = element.getBoundingClientRect()
+      const outline = rect.getBoundingClientRect()
+      return {
+        viewBox: svg.getAttribute('viewBox'),
+        radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
+        rx: parseFloat(getComputedStyle(rect).rx), ry: parseFloat(getComputedStyle(rect).ry),
+        stroke: parseFloat(getComputedStyle(rect).strokeWidth),
+        widthDifference: Math.abs(host.width - outline.width), heightDifference: Math.abs(host.height - outline.height)
+      }
+    })
+    expect(geometry.viewBox).toBeNull()
+    expect(geometry.rx).toBe(geometry.radius)
+    expect(geometry.ry).toBe(geometry.radius)
+    expect(geometry.stroke).toBe(6)
+    expect(geometry.widthDifference).toBeLessThan(1)
+    expect(geometry.heightDifference).toBeLessThan(1)
+    await thumbnail.screenshot({ path: info.outputPath(`video-progress-outline-${width}.png`), scale: 'css' })
+  }
 })
 
 test('video hero overlaps cover transitions and preserves focus when navigation is reversed', async ({ page }, info) => {

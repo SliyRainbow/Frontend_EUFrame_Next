@@ -10,6 +10,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
@@ -62,6 +63,7 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 /** 正在看的售后；null 即弹层关闭。 */
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
 const requestedId = computed(idFromQuery)
@@ -71,7 +73,7 @@ let mounted = false
 watch(sessionKey, () => {
   rows.value = []
   totalPages.value = totalElements.value = 0
-  pending.value = false
+  pending.value = loadFailed.value = false
   page.value = 1
   if (mounted && isAuthenticated.value && isAdministrator.value) void load(1)
 }, { flush: 'sync' })
@@ -109,6 +111,7 @@ async function load(nextPage = page.value) {
   if (!isAuthenticated.value || !isAdministrator.value) return
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     let target = nextPage
     let result = await fetchPage(target, request.signal)
@@ -124,7 +127,9 @@ async function load(nextPage = page.value) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -188,10 +193,20 @@ onMounted(() => { mounted = true; void load(1) })
       @refresh="load()"
     />
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load()"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="filter === 'ESCALATED' ? t(`${PAGE}.emptyEscalated`) : t(`${PAGE}.empty`)"
       :row-key="row => row.id"
       data-testid="admin-after-sales-table"
@@ -199,16 +214,18 @@ onMounted(() => { mounted = true; void load(1) })
       <template #cell-order="{ row }">
         <NuxtLink
           :to="`/admin/commerce/orders/${(row as AfterSale).orderId}`"
-          class="font-mono text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
-        >
-          {{ (row as AfterSale).orderNo }}
-        </NuxtLink>
+          class="admin-code-link"
+        >{{ (row as AfterSale).orderNo }}<UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-60" /></NuxtLink>
       </template>
 
       <template #cell-merchant="{ row }">
-        <span class="line-clamp-1 text-sm">
-          {{ (row as AfterSale).merchantName ?? t('admin.commerce.unknownMerchant', { id: (row as AfterSale).merchantId }) }}
-        </span>
+        <NuxtLink
+          :to="`/admin/commerce/merchants?id=${(row as AfterSale).merchantId}`"
+          class="admin-entity-chip"
+        >
+          <UIcon name="i-lucide-store" class="size-3.5 shrink-0 opacity-75" />
+          <span class="truncate">{{ (row as AfterSale).merchantName ?? t('admin.commerce.unknownMerchant', { id: (row as AfterSale).merchantId }) }}</span>
+        </NuxtLink>
       </template>
 
       <template #cell-type="{ row }">

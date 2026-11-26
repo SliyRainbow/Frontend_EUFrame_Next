@@ -85,7 +85,7 @@ describe('AdminDecorationDialog', () => {
     const wrapper = mount(AdminDecorationDialog, { props: { open: true, editing: TITLE_ITEM }, global })
 
     expect(wrapper.find('[data-testid="admin-decoration-kind-avatar_frame"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('种类：头衔（建好后不能改）')
+    expect(wrapper.text()).toContain('类型：头衔（创建后不可修改）')
     await type(wrapper, 'admin-decoration-color', '#1B5E20')
     await wrapper.get('[data-testid="admin-decoration-save"]').trigger('click')
     await flushPromises()

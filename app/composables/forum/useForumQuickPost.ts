@@ -1,6 +1,8 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useSiteSettings } from '../system/useSiteSettings'
+import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useFileUpload } from '../ui/useFileUpload'
 import { useRequestScope } from '../ui/useRequestScope'
 import { ApiError } from '../../services/http'
@@ -27,7 +29,9 @@ export function useForumQuickPost(options: {
   canModerate: (slug: string) => boolean
 }) {
   const { t } = useI18n()
-  const { sessionKey, isAuthenticated, currentUser } = useAuthSession()
+  const { sessionKey, isAuthenticated, isBackoffice, currentUser } = useAuthSession()
+  const siteSettings = useSiteSettings()
+  const { profile } = useCurrentUserProfile()
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const identity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value]))
   const requests = useRequestScope(identity)
@@ -53,6 +57,18 @@ export function useForumQuickPost(options: {
   const allowed = (item: ForumBoard) => canPostToForumBoard(item, currentUser.value?.role ?? '', options.canModerate(item.slug))
   const postableBoards = computed(() => options.boards.value.filter(allowed))
   const boardAllowed = computed(() => Boolean(selectedBoard.value && allowed(selectedBoard.value)))
+  const canBypassCommunityPolicy = computed(() =>
+    Boolean(isBackoffice?.value) || Boolean(selectedBoard.value && options.canModerate(selectedBoard.value.slug))
+  )
+  const postingRestrictionReason = computed<string | null>(() => {
+    if (!isAuthenticated.value || canBypassCommunityPolicy.value) return null
+    const policy = siteSettings.community.value
+    if (!policy.allowNewThreads) return t('forum.policy.newThreadsClosed')
+    if (policy.minLevelToPost > 0 && profile.value && profile.value.level < policy.minLevelToPost) {
+      return t('forum.policy.minLevelRequired', { level: policy.minLevelToPost })
+    }
+    return null
+  })
 
   function clear() {
     title.value = ''
@@ -143,6 +159,7 @@ export function useForumQuickPost(options: {
   }
 
   function validationError(): string | null {
+    if (postingRestrictionReason.value) return postingRestrictionReason.value
     if (!selectedBoard.value) return t('forum.quickPost.boardRequired')
     if (!boardAllowed.value) return t('forum.quickPost.boardForbidden')
     const invalidTitle = forumTitleError(title.value)
@@ -183,6 +200,7 @@ export function useForumQuickPost(options: {
 
   return {
     board, type, title, topicName, text, images, cover, error, result, dirty, busy, uploading, submitting,
-    selectedBoard, postableBoards, boardAllowed, accept: uploader.accept, addImages, removeImage, retryImage, submit
+    selectedBoard, postableBoards, boardAllowed, postingRestrictionReason,
+    accept: uploader.accept, addImages, removeImage, retryImage, submit
   }
 }

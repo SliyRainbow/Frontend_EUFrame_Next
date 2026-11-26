@@ -1,6 +1,10 @@
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { EvaluationVisibility, ModerationEvaluation } from '../model/evaluation'
+import type {
+  EvaluationModerationFocus,
+  EvaluationVisibility,
+  ModerationEvaluation
+} from '../model/evaluation'
 import type { EvaluationPage, EvaluationRequestOptions } from './product-evaluation'
 
 /**
@@ -30,18 +34,38 @@ function mapModerationEvaluation(wire: ModerationEvaluationWire): ModerationEval
   }
 }
 
+export interface AdminEvaluationsQuery {
+  visibility?: EvaluationVisibility
+  focus?: EvaluationModerationFocus
+  keyword?: string
+  productId?: string
+  authorUserId?: string
+  page: number
+  size: number
+}
+
 export async function fetchAdminEvaluations(
-  request: { visibility?: EvaluationVisibility, page: number, size: number },
+  request: AdminEvaluationsQuery,
   options: EvaluationRequestOptions = {}
 ): Promise<EvaluationPage<ModerationEvaluation>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
+  const query: Record<string, string | number | undefined> = {
+    visibility: request.visibility,
+    page: request.page,
+    size: request.size
+  }
+  if (request.focus && request.focus !== 'all') query.focus = request.focus
+  if (request.keyword?.trim()) query.keyword = request.keyword.trim()
+  if (request.productId?.trim()) query.productId = normalizeId(request.productId, 'evaluation product id')
+  if (request.authorUserId?.trim()) query.authorUserId = normalizeId(request.authorUserId, 'evaluation author id')
+
   const page = await unwrap(
     () => fetcher<Omit<EvaluationPage<ModerationEvaluation>, 'content'> & { content: ModerationEvaluationWire[] }>(
       BASE_PATH,
       buildOptions({
         apiBase: options.apiBase,
         signal: options.signal,
-        query: { visibility: request.visibility, page: request.page, size: request.size }
+        query
       })),
     'api.commerce.fetchAdminEvaluations'
   )

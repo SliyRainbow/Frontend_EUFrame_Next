@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * 商户平台 · 促销：店铺满减。商品折扣跟着商品走，在「商品」页按商品设置。
+ * 商户平台 · 促销：店铺满减与商品折扣入口。
  *
- * <p>两种促销都由店铺承担，买家在商品页、购物车与结算时看到的就是下单时收的（都在后端按同一段定价算）。
- * 店铺暂停或关闭期间能看不能改。</p>
+ * 两种促销均由店铺承担，买家在商品页、购物车与结算时看到的价格与下单实收一致；店铺暂停或关闭期间只读。
  */
 import { onMounted } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
+import PageHeader from '../../components/content/common/PageHeader.vue'
 import MerchantSpendDiscountForm from '../../components/merchant/MerchantSpendDiscountForm.vue'
 import MerchantSuspendedNotice from '../../components/merchant/MerchantSuspendedNotice.vue'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
@@ -24,12 +24,11 @@ useSeo({ title: () => t('merchant.promotions.title'), robots: 'noindex,nofollow'
 
 <template>
   <section data-testid="merchant-promotions-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.promotions.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('merchant.promotions.description') }}
-      </p>
-    </header>
+    <PageHeader
+      icon="i-lucide-badge-percent"
+      :title="t('merchant.promotions.title')"
+      :description="t('merchant.promotions.description')"
+    />
 
     <MerchantSuspendedNotice />
 
@@ -37,19 +36,30 @@ useSeo({ title: () => t('merchant.promotions.title'), robots: 'noindex,nofollow'
 
     <section
       data-testid="merchant-promotions-product-discount"
-      class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6"
     >
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.promotions.productDiscount.title') }}</h2>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('merchant.promotions.productDiscount.whereToSet') }}
-      </p>
+      <div class="flex min-w-0 items-start gap-3.5">
+        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-primary)]">
+          <UIcon name="i-lucide-percent" class="size-5" />
+        </span>
+        <div class="min-w-0 space-y-1">
+          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('merchant.promotions.productDiscount.title') }}
+          </h2>
+          <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('merchant.promotions.productDiscount.whereToSet') }}
+          </p>
+        </div>
+      </div>
+
       <NuxtLink
         to="/merchant/products"
         data-testid="merchant-promotions-to-products"
-        class="inline-flex items-center gap-1 text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
+        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
       >
-        {{ t('merchant.promotions.productDiscount.goToProducts') }}
-        <UIcon name="i-lucide-chevron-right" class="size-4" />
+        <UIcon name="i-lucide-package" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
+        <span>{{ t('merchant.promotions.productDiscount.goToProducts') }}</span>
+        <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" />
       </NuxtLink>
     </section>
   </section>

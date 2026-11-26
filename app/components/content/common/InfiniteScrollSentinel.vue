@@ -29,12 +29,14 @@ const props = withDefaults(defineProps<{
    * 但内容不能因此不可达，所以把决定权交回用户。
    */
   autoLoad?: boolean
+  loadMoreTestId?: string
 }>(), {
   loadingMore: false,
   rootMarginPx: 200,
   cooldownMs: 800,
   silentLoading: false,
-  autoLoad: true
+  autoLoad: true,
+  loadMoreTestId: 'infinite-scroll-load-more'
 })
 
 const emit = defineEmits<{
@@ -157,7 +159,7 @@ onBeforeUnmount(teardownObserver)
         class="h-px w-full"
       />
       <div v-if="autoLoad && !loadingMore" class="mt-4 flex justify-center py-2">
-        <button type="button" data-testid="infinite-scroll-load-more" class="ui-action ui-action--tonal" @click="emit('load-more')">
+        <button type="button" :data-testid="loadMoreTestId" class="ui-action ui-action--tonal" @click="emit('load-more')">
           {{ t('common.continueLoading') }}
         </button>
       </div>
@@ -165,11 +167,11 @@ onBeforeUnmount(teardownObserver)
       <div
         v-if="!autoLoad && !loadingMore"
         data-testid="infinite-scroll-continue"
-        class="mt-4 flex flex-col items-center gap-1 py-2 text-sm text-slate-400 dark:text-slate-500"
+        class="mt-4 flex flex-col items-center gap-1 py-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
       >
         <button
           type="button"
-          class="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-300"
+          class="font-semibold text-[var(--md-sys-color-primary)]"
           @click="emit('continue')"
         >{{ t('common.continueLoading') }}</button>
         <span class="text-xs">{{ t('common.autoLoadPaused') }}</span>
@@ -188,7 +190,7 @@ onBeforeUnmount(teardownObserver)
       <div
         v-else-if="!silentLoading && loadingMore"
         data-testid="infinite-scroll-loading"
-        class="mt-4 flex items-center justify-center gap-2 py-2 text-sm text-slate-400 dark:text-slate-500"
+        class="mt-4 flex items-center justify-center gap-2 py-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
       >
         <UIcon name="i-lucide-loader-2" class="size-4 animate-spin" />
         <span>{{ t('common.loadingMore') }}</span>
@@ -197,7 +199,7 @@ onBeforeUnmount(teardownObserver)
     <div
       v-else
       data-testid="infinite-scroll-end"
-      class="mt-4 flex justify-center py-2 text-sm text-slate-400 dark:text-slate-500"
+      class="mt-4 flex justify-center py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
     >
       <slot name="end">{{ t('common.noMoreContent') }}</slot>
     </div>

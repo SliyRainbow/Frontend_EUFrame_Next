@@ -9,6 +9,8 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
+import AdminStatusBadge, { type AdminStatusTone } from '../../components/admin/AdminStatusBadge.vue'
+import PageHeader from '../../components/content/common/PageHeader.vue'
 import ShopAvatarField from '../../components/commerce/ShopAvatarField.vue'
 import MerchantReturnAddressForm from '../../components/merchant/MerchantReturnAddressForm.vue'
 import MerchantShippingForm from '../../components/merchant/MerchantShippingForm.vue'
@@ -46,6 +48,12 @@ function valueFromEvent(event: Event): string {
 // 与后端 Merchant 的不变量同口径：裁掉空白再判空，粘贴带来的首尾空格不算已填写
 const formReady = computed(() => Boolean(form.value.displayName.trim()))
 
+function shopStatusTone(status: string | undefined): AdminStatusTone {
+  if (status === 'ACTIVE') return 'success'
+  if (status === 'SUSPENDED') return 'warning'
+  return 'neutral'
+}
+
 /** 载入完成（或保存后）把服务端的值灌进表单，而不是在模板里双向绑 workspace。 */
 watch(() => merchant.workspace.value, (workspace) => {
   form.value = {
@@ -75,12 +83,11 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
 
 <template>
   <section data-testid="merchant-settings-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.settings.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('merchant.settings.description') }}
-      </p>
-    </header>
+    <PageHeader
+      icon="i-lucide-store"
+      :title="t('merchant.settings.title')"
+      :description="t('merchant.settings.description')"
+    />
 
     <MerchantSuspendedNotice />
 
@@ -95,24 +102,31 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       <!-- 只读概览：分级与状态由平台决定，摆在这里是为了让店主知道，而不是让他改 -->
       <dl
         data-testid="merchant-settings-overview"
-        class="grid gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 text-sm sm:grid-cols-2"
+        class="grid gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-sm sm:grid-cols-2"
       >
-        <div>
+        <div class="space-y-1">
           <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.status') }}</dt>
           <dd class="text-[var(--md-sys-color-on-surface)]">
-            {{ t(`merchant.settings.statusValue.${(merchant.workspace.value?.status ?? 'ACTIVE').toLowerCase()}`) }}
+            <AdminStatusBadge
+              :tone="shopStatusTone(merchant.workspace.value?.status)"
+              :label="t(`merchant.settings.statusValue.${(merchant.workspace.value?.status ?? 'ACTIVE').toLowerCase()}`)"
+            />
           </dd>
         </div>
-        <div>
+        <div class="space-y-1">
           <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.tier') }}</dt>
-          <dd class="text-[var(--md-sys-color-on-surface)]">{{ merchant.workspace.value?.tierCode }}</dd>
+          <dd class="text-[var(--md-sys-color-on-surface)]">
+            <span class="inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              {{ merchant.workspace.value?.tierCode }}
+            </span>
+          </dd>
         </div>
       </dl>
 
       <form
         v-if="!merchant.suspended.value"
         data-testid="merchant-settings-form"
-        class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+        class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
         @submit.prevent="handleSubmit"
       >
         <ShopAvatarField

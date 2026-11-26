@@ -23,12 +23,14 @@ const ToolbarStub = defineComponent({
   name: 'AdminListToolbar',
   props: ['tabs', 'activeKey', 'countLabel'],
   emits: ['update:activeKey', 'refresh'],
-  setup(props, { emit }) {
-    return () => h('div', { 'data-testid': 'toolbar', 'data-active': props.activeKey, 'data-count': props.countLabel },
-      (props.tabs as Array<{ key: string, label: string }>).map(tab => h('button', {
+  setup(props, { emit, slots }) {
+    return () => h('div', { 'data-testid': 'toolbar', 'data-active': props.activeKey, 'data-count': props.countLabel }, [
+      ...(props.tabs as Array<{ key: string, label: string }>).map(tab => h('button', {
         'data-tab': tab.key,
         onClick: () => emit('update:activeKey', tab.key)
-      }, tab.label)))
+      }, tab.label)),
+      ...(slots.extra?.() ?? [])
+    ])
   }
 })
 

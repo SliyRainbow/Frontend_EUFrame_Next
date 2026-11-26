@@ -11,6 +11,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import AdminStatusBadge from '../../../components/admin/AdminStatusBadge.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -46,6 +48,7 @@ useSeo({ title: () => t('admin.categories.title'), robots: 'noindex,nofollow' })
 
 const categories = ref<AdminProductCategory[]>([])
 const pending = ref(false)
+const loadFailed = ref(false)
 /** 正在处置的分类 id：只禁用那一行的按钮，不锁整张表。 */
 const busyId = ref<string | null>(null)
 
@@ -63,7 +66,7 @@ const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
-  categories.value = []; rows.value = []; pending.value = false; saving.value = false; busyId.value = null
+  categories.value = []; rows.value = []; pending.value = false; loadFailed.value = false; saving.value = false; busyId.value = null
   editing.value = null; deleting.value = null
   form.value = { slug: '', displayName: '', description: '', parentId: '', position: 0 }
 }, { flush: 'sync' })
@@ -82,11 +85,11 @@ const parentOptions = computed<AdminProductCategory[]>(() =>
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'name', label: t('admin.categories.columns.name') },
-  { key: 'slug', label: t('admin.categories.columns.slug'), width: '10rem' },
+  { key: 'slug', label: t('admin.categories.columns.slug'), width: '11rem' },
   { key: 'parent', label: t('admin.categories.columns.parent'), width: '10rem' },
-  { key: 'position', label: t('admin.categories.columns.position'), width: '5rem' },
-  { key: 'status', label: t('admin.categories.columns.status'), width: '6rem' },
-  { key: 'actions', label: t('admin.categories.columns.actions'), width: '14rem', align: 'right' }
+  { key: 'position', label: t('admin.categories.columns.position'), width: '5.5rem' },
+  { key: 'status', label: t('admin.categories.columns.status'), width: '6.5rem' },
+  { key: 'actions', label: t('admin.categories.columns.actions'), width: '16.5rem', align: 'right' }
 ])
 
 /** slug 的即时反馈：非空且不匹配后端同款 pattern 时立刻亮错误态，而不是等提交后吃 409。 */
@@ -120,13 +123,16 @@ function handleError(error: unknown) {
 async function load() {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     const list = await fetchAdminCategories({ apiBase, signal: request.signal })
     if (!request.current()) return
     categories.value = list
     rows.value = flattenCategoryTree(list)
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -234,7 +240,7 @@ onMounted(() => { void load() })
 <!-- Material Web 组件走原生具名 slot（icon / headline），不是 Vue 的废弃 slot 语法。 -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-categories-page">
+  <div data-testid="admin-categories-page" class="space-y-4">
     <PageHeader
       icon="i-lucide-folder-tree"
       :title="t('admin.categories.title')"
@@ -248,11 +254,20 @@ onMounted(() => { void load() })
       </template>
     </PageHeader>
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load"
+    />
+
     <DataTable
-      class="mt-4"
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t('admin.categories.empty')"
       :row-key="row => row.id"
       data-testid="admin-categories-table"
@@ -283,7 +298,7 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-slug="{ row }">
-        <code class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        <code class="rounded-md bg-[var(--md-sys-color-surface-container-low)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ (row as AdminProductCategoryRow).slug }}
         </code>
       </template>
@@ -295,28 +310,22 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-position="{ row }">
-        <span class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        <span class="font-mono text-sm tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
           {{ (row as AdminProductCategoryRow).position }}
         </span>
       </template>
 
       <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as AdminProductCategoryRow).active
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ (row as AdminProductCategoryRow).active
+        <AdminStatusBadge
+          :tone="(row as AdminProductCategoryRow).active ? 'success' : 'neutral'"
+          :label="(row as AdminProductCategoryRow).active
             ? t('admin.categories.status.active')
-            : t('admin.categories.status.inactive') }}
-        </span>
+            : t('admin.categories.status.inactive')"
+        />
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex flex-wrap justify-end gap-1">
+        <div class="category-row-actions inline-flex items-center justify-end gap-0.5 whitespace-nowrap">
           <md-text-button
             :data-testid="`admin-categories-edit-${(row as AdminProductCategoryRow).id}`"
             :disabled="busyId !== null || undefined"
@@ -333,7 +342,9 @@ onMounted(() => { void load() })
               ? t('admin.categories.deactivate')
               : t('admin.categories.activate') }}
           </md-text-button>
+          <span class="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--md-sys-color-outline-variant)]" aria-hidden="true" />
           <md-text-button
+            class="danger-action"
             :data-testid="`admin-categories-delete-${(row as AdminProductCategoryRow).id}`"
             :disabled="busyId !== null || undefined"
             @click="deleting = row as AdminProductCategoryRow"
@@ -386,6 +397,7 @@ onMounted(() => { void load() })
         />
         <md-outlined-select
           class="w-full"
+          menu-positioning="fixed"
           data-testid="admin-categories-form-parent"
           :label="t('admin.categories.form.parent')"
           :value="form.parentId"
@@ -435,6 +447,7 @@ onMounted(() => { void load() })
       <template #actions>
         <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
+          class="ui-danger-action"
           data-testid="admin-categories-delete-confirm"
           :disabled="busyId !== null || undefined"
           @click="confirmDelete"
@@ -445,3 +458,16 @@ onMounted(() => { void load() })
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.category-row-actions md-text-button {
+  --md-text-button-leading-space: 0.625rem;
+  --md-text-button-trailing-space: 0.625rem;
+}
+
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

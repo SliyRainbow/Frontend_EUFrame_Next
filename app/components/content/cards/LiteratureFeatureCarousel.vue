@@ -139,7 +139,7 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
             </ContentMetricGrid>
 
             <div class="literature-feature__footer">
-              <ActionLink :to="detailHref" class="ui-carousel-action" data-testid="literature-carousel-read" icon="i-lucide-arrow-right">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
+              <ActionLink :to="detailHref" class="ui-carousel-action" data-testid="literature-carousel-read" icon="i-lucide-book-open-text">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
               <div v-if="books.length > 1" class="literature-feature__navigation ui-carousel-controls">
                 <span class="literature-feature__compact-progress" aria-hidden="true"><CarouselProgress :progress="autoplayProgress" /></span>
                 <CarouselPagination :show-indicators="false" :label="t('pages.literature.shelves.popular.covers')">

@@ -4,7 +4,7 @@
  * 举报已独立成跨域举报中心（/admin/reports），不再是本页的一个 tab。
  */
 import { computed, ref, watch } from 'vue'
-import { definePageMeta, useI18n } from '#imports'
+import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminForumTopics from '../../../components/admin/forum/AdminForumTopics.vue'
 import AdminForumHighlights from '../../../components/admin/forum/AdminForumHighlights.vue'
@@ -17,11 +17,12 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const { isAdministrator } = useAuthSession()
 useSeo({ title: () => t('admin.forum.title'), robots: 'noindex,nofollow' })
 
 type ForumAdminTab = 'topics' | 'highlights' | 'boards' | 'categories' | 'applications'
-const activeTab = ref<ForumAdminTab>('topics')
 const allTabs: Array<{ key: ForumAdminTab, labelKey: string, icon: string }> = [
   { key: 'topics', labelKey: 'admin.forum.tabs.topics', icon: 'i-lucide-file-text' },
   { key: 'highlights', labelKey: 'forum.highlight.heading', icon: 'i-lucide-panels-top-left' },
@@ -31,6 +32,14 @@ const allTabs: Array<{ key: ForumAdminTab, labelKey: string, icon: string }> = [
 ]
 
 const tabs = computed(() => allTabs.filter(tab => tab.key !== 'applications' || isAdministrator.value))
+
+function tabFromQuery(): ForumAdminTab {
+  const raw = typeof route.query.tab === 'string' ? route.query.tab : ''
+  const matched = tabs.value.find(item => item.key === raw)
+  return matched ? matched.key : 'topics'
+}
+
+const activeTab = ref<ForumAdminTab>(tabFromQuery())
 const tabIndex = computed(() => Math.max(0, tabs.value.findIndex(tab => tab.key === activeTab.value)))
 watch(isAdministrator, (allowed) => {
   if (!allowed && activeTab.value === 'applications') activeTab.value = 'topics'
@@ -39,7 +48,9 @@ watch(isAdministrator, (allowed) => {
 /** md-tabs 只在 change 事件的 target 上暴露新下标，没有受控 value。 */
 function onTabChange(event: Event) {
   const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? 0
-  activeTab.value = tabs.value[index]?.key ?? 'topics'
+  const next = tabs.value[index]?.key ?? 'topics'
+  activeTab.value = next
+  void router.replace({ query: { ...route.query, tab: next === 'topics' ? undefined : next } })
 }
 
 </script>

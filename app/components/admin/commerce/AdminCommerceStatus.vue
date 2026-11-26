@@ -7,10 +7,11 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import AdminStatusBadge, { type AdminStatusTone } from '../AdminStatusBadge.vue'
 
 export type CommerceStatusKind = 'order' | 'afterSale' | 'refund' | 'payment' | 'merchant'
 
-type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+type Tone = Extract<AdminStatusTone, 'success' | 'warning' | 'danger' | 'info' | 'neutral'>
 
 const props = defineProps<{
   kind: CommerceStatusKind
@@ -44,14 +45,6 @@ const TONES: Record<CommerceStatusKind, Record<string, Tone>> = {
   merchant: { ACTIVE: 'success', SUSPENDED: 'warning', CLOSED: 'neutral' }
 }
 
-const CLASSES: Record<Tone, string> = {
-  success: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-  warning: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  danger: 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]',
-  info: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
-  neutral: 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
-}
-
 const tone = computed<Tone>(() => TONES[props.kind][props.status] ?? 'neutral')
 const label = computed(() => {
   const key = `admin.commerce.${props.kind}Status.${props.status}`
@@ -62,10 +55,5 @@ const label = computed(() => {
 </script>
 
 <template>
-  <span
-    :class="['inline-flex shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold', CLASSES[tone]]"
-    :data-status="status"
-  >
-    {{ label }}
-  </span>
+  <AdminStatusBadge :tone="tone" :label="label" :data-status="status" />
 </template>

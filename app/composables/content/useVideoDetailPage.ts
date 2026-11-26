@@ -20,7 +20,7 @@ import {
   setArticleLike
 } from '../../features/content/api/article-actions'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/content-video-detail'
-import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/article-detail'
 import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
 export function useVideoDetailPage() {
@@ -70,6 +70,7 @@ export function useVideoDetailPage() {
           signal: context.signal
         })
       } catch (err) {
+        if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: '请登录后阅读该作品' })
         if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: '视频资源不存在' })
         // 分级受限要转成带 data.code 的 NuxtError：SSR 序列化只保留 statusCode/message/data，
         // 原始 ApiError 的业务码过不了 hydration，客户端就渲染不出引导界面。
@@ -83,7 +84,7 @@ export function useVideoDetailPage() {
     detail,
     error: clientError,
     loaded,
-    commentsPending,
+    commentsPending, commentsError, recommendationsError, retrySection,
     recommendationsPending,
     loadDeferred
   } = useVideoDetail(articleId, {
@@ -224,6 +225,8 @@ export function useVideoDetailPage() {
     submitting: commentSubmitting,
     loadingMore: commentLoadingMore,
     likingIds: commentLikingIds,
+    expandingIds: commentExpandingIds,
+    expandChildren: expandCommentChildren,
     totalCount: commentTotalCount,
     sort: commentSort,
     submit: handleCommentSubmit,
@@ -231,6 +234,7 @@ export function useVideoDetailPage() {
     changeSort: handleCommentSortChange,
     toggleLike: handleCommentLike
   } = useArticleComments({
+    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
     articleId,
     comments,
     cursor: commentCursor,
@@ -241,9 +245,9 @@ export function useVideoDetailPage() {
     count: commentCount,
     onLoginRequired: () => { void goToAuthPage('login') },
     onCountChange: delta => bumpActionCount('comment', delta),
-    onSubmitSuccess: () => {
-      feedback.success(t('feedback.actions.commentPosted'))
-      void refreshInitialDetail()
+    onSubmitSuccess: ({ pending }) => {
+      feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
+      if (!pending) void refreshInitialDetail()
     },
     onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
     onCommentsClosed: () => siteSettings.refresh()
@@ -330,8 +334,8 @@ export function useVideoDetailPage() {
     commentHasMore,
     commentLoadingMore,
     targetCommentId,
-    commentLikingIds,
-    commentsPending,
+    commentLikingIds, commentExpandingIds, expandCommentChildren,
+    commentsPending, commentsError, recommendationsError, retrySection,
     commentSort,
     handleCommentSubmit,
     handleCommentLike,

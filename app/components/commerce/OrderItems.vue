@@ -8,6 +8,7 @@
 import { useI18n } from '#imports'
 import MerchantAvatar from './MerchantAvatar.vue'
 import OrderAmountSummary from './OrderAmountSummary.vue'
+import OrderLineThumbnail from './OrderLineThumbnail.vue'
 import type { Order } from '../../features/commerce/model/order'
 import { orderLineTotalLabel, orderTotalLabel, priceOptionsLabel } from '../../features/commerce/presentation/order'
 
@@ -28,10 +29,7 @@ const { t } = useI18n()
     </header>
     <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] px-5">
       <li v-for="line in order.lines" :key="line.id" :data-testid="`order-line-${line.id}`" class="flex gap-3 py-5 sm:gap-4">
-        <!-- 订单未保存图片快照，不读取现商品图片冒充历史成交信息。 -->
-        <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] sm:size-14" aria-hidden="true">
-          <UIcon name="i-lucide-package" class="size-6" />
-        </div>
+        <OrderLineThumbnail :src="line.imageUrl" :alt="line.productTitle" size="lg" fallback-icon="i-lucide-package" />
         <div class="min-w-0 flex-1">
           <h3 class="break-words text-sm font-semibold leading-6 text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</h3>
           <p class="mt-1 break-words text-xs text-[var(--md-sys-color-on-surface-variant)]">

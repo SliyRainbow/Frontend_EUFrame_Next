@@ -2,12 +2,13 @@
  * 后台评论管理接口。编辑与管理员可用。
  *
  * 后端契约（euframe-admin AdminCommentController）：
- *   GET  /api/admin/comments?keyword&articleId&userId&status=visible|deleted&page&size  最新的在前
+ *   GET  /api/admin/comments?keyword&articleId&userId&status=visible|pending|deleted&page&size  最新的在前
+ *   POST /api/admin/comments/{id}/approve  审核通过待审评论；返回 { articleId, commentId }
  *   POST /api/admin/comments/{id}/delete   { reason }  删根评论连同回复；返回 { articleId, deletedCount }
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { CommentDeletion, CommentModerationQuery, ModerationComment } from '../model/comment-moderation'
+import type { CommentApproval, CommentDeletion, CommentModerationQuery, ModerationComment } from '../model/comment-moderation'
 
 const BASE_PATH = '/api/admin/comments'
 
@@ -17,11 +18,20 @@ export interface CommentModerationApiOptions {
   signal?: AbortSignal
 }
 
-type ModerationCommentWire = Omit<ModerationComment, 'id' | 'articleId' | 'authorId' | 'parentId' | 'deletedBy'> & {
+type ModerationReplyContextWire = {
+  parentId: ApiId
+  parentAuthorName?: string | null
+  parentExcerpt?: string | null
+  parentDeleted?: boolean
+  replyToAuthorName?: string | null
+}
+
+type ModerationCommentWire = Omit<ModerationComment, 'id' | 'articleId' | 'authorId' | 'parentId' | 'deletedBy' | 'replyContext'> & {
   id: ApiId
   articleId: ApiId
   authorId: ApiId
   parentId: ApiId | null
+  replyContext?: ModerationReplyContextWire | null
   deletedBy: ApiId | null
 }
 
@@ -35,6 +45,15 @@ function mapComment(wire: ModerationCommentWire): ModerationComment {
     authorAvatarUrl: wire.authorAvatarUrl ?? '',
     legacyGuest: wire.legacyGuest === true,
     parentId: wire.parentId == null ? null : normalizeId(wire.parentId, 'comment parent id'),
+    replyContext: wire.replyContext
+      ? {
+          parentId: normalizeId(wire.replyContext.parentId, 'comment reply parent id'),
+          parentAuthorName: wire.replyContext.parentAuthorName ?? '',
+          parentExcerpt: wire.replyContext.parentExcerpt ?? '',
+          parentDeleted: wire.replyContext.parentDeleted === true,
+          replyToAuthorName: wire.replyContext.replyToAuthorName ?? null
+        }
+      : null,
     content: wire.content ?? '',
     deletedBy: wire.deletedBy == null ? null : normalizeId(wire.deletedBy, 'comment deleted by')
   }
@@ -78,4 +97,23 @@ export async function deleteModerationComment(
     'api.admin.deleteAdminComment'
   )
   return { articleId: normalizeId(result.articleId, 'comment article id'), deletedCount: result.deletedCount }
+}
+
+/** 审核通过一条待审评论，使其公开展示并计入作品评论数 */
+export async function approveModerationComment(
+  commentId: ApiId,
+  options: CommentModerationApiOptions = {}
+): Promise<CommentApproval> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<{ articleId: ApiId, commentId: ApiId }>(
+      `${BASE_PATH}/${encodeURIComponent(normalizeId(commentId, 'comment id'))}/approve`,
+      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })
+    ),
+    'api.admin.approveAdminComment'
+  )
+  return {
+    articleId: normalizeId(result.articleId, 'comment article id'),
+    commentId: normalizeId(result.commentId, 'comment id')
+  }
 }

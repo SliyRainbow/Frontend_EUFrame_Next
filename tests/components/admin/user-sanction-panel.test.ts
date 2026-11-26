@@ -74,7 +74,7 @@ describe('UserSanctionPanel', () => {
     const wrapper = mount(UserSanctionPanel, { props: { userId: '9' }, global })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="admin-user-mute-state"]').text()).toBe('当前没有禁言')
+    expect(wrapper.get('[data-testid="admin-user-mute-state"]').text()).toBe('当前未禁言')
     expect(wrapper.get('[data-sanction-id="1"]').text()).toContain('禁言 3 天')
     expect(wrapper.get('[data-sanction-id="1"]').text()).toContain('已解除')
     // 处置记录写明是谁处置的，而不是一串账号 id
@@ -99,7 +99,7 @@ describe('UserSanctionPanel', () => {
     await flushPromises()
 
     const state = wrapper.get('[data-testid="admin-user-mute-state"]').text()
-    expect(state).toContain('禁言中，需要手动解除')
+    expect(state).toContain('永久禁言中，需手动解除')
     expect(state).toContain('原因：骚扰他人')
     expect(wrapper.get('[data-testid="admin-user-mute"]').text()).toBe('重新禁言')
 
@@ -115,8 +115,8 @@ describe('UserSanctionPanel', () => {
     const wrapper = mount(UserSanctionPanel, { props: { userId: '2', blockedReason: 'protectedAccount' }, global })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="admin-user-mute-blocked"]').text()).toBe('管理账号不能在这里禁言')
+    expect(wrapper.get('[data-testid="admin-user-mute-blocked"]').text()).toBe('管理员与审核员账号不可在此禁言')
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.text()).toContain('还没有处置记录')
+    expect(wrapper.text()).toContain('暂无处置记录')
   })
 })

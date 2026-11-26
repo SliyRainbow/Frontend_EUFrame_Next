@@ -44,6 +44,6 @@ export function useForumSubjects(selectedId: Ref<string | null>) {
   const snapshot = computed(() => data.value?.owner === identity.value ? data.value : null)
   return {
     items: computed(() => snapshot.value?.items ?? []), selected: computed(() => snapshot.value?.selected ?? null),
-    unavailable: computed(() => snapshot.value?.unavailable ?? false), pending, error, refresh
+    unavailable: computed(() => snapshot.value?.unavailable ?? false), loaded: computed(() => snapshot.value !== null), pending, error, refresh
   }
 }

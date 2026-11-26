@@ -1,0 +1,16 @@
+name: backend-integration
+
+on:
+  push:
+    branches: [feature, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  user-flows:
+    uses: SliyRainbow/Backend_EUFrame_Next/.github/workflows/browser-integration.yml@main
+    with:
+      frontend_ref: ${{ github.sha }}

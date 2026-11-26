@@ -249,4 +249,30 @@ describe('CheckInPopover', () => {
     expect(todayCell.classes()).toContain('is-checked')
     expect(todayCell.classes()).toEqual(expect.arrayContaining(['bg-blue-600', 'text-white']))
   })
+
+  it('anchors the mobile check-in panel to the full-width topbar and supports touch toggle & outside dismiss', async () => {
+    const wrapper = mount(CheckInPopover, { global, attachTo: document.body })
+    const root = wrapper.get('[data-testid="checkin-root"]')
+    const trigger = wrapper.get('[data-testid="checkin-trigger"]')
+
+    expect(root.classes()).toContain('sm:relative')
+    expect(root.classes()).not.toContain('relative')
+
+    await trigger.trigger('pointerdown', { pointerType: 'touch' })
+    await trigger.trigger('click')
+    const panel = wrapper.get('[data-testid="checkin-calendar"]')
+    expect(panel.classes()).toEqual(expect.arrayContaining(['inset-x-3', 'mx-auto', 'sm:right-0', 'sm:w-72']))
+
+    await trigger.trigger('pointerdown', { pointerType: 'touch' })
+    await trigger.trigger('click')
+    expect(wrapper.find('[data-testid="checkin-calendar"]').exists()).toBe(false)
+
+    await trigger.trigger('click')
+    expect(wrapper.find('[data-testid="checkin-calendar"]').exists()).toBe(true)
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="checkin-calendar"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
 })

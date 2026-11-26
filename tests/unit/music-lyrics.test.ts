@@ -15,6 +15,34 @@ describe('music lyrics utilities', () => {
     expect(parsed.lines.map(line => [line.timeMs, line.text])).toEqual([[1500, 'Line A'], [3000, 'Line A'], [63625, 'Line B']])
   })
 
+  it('parses NetEase JSON credit headers and strips short phrase-end blanks while keeping long interludes', () => {
+    const content = [
+      '{"t":0,"c":[{"tx":"作词: "},{"tx":"AJ Griffiths"}]}',
+      '{"t":1000,"c":[{"tx":"作曲: "},{"tx":"AJ Griffiths"}]}',
+      '[00:12.546]Hello world',
+      '[00:23.468]',
+      '[00:56.124]There is a virus in the afterglow',
+      '[01:27.874]',
+      '[01:28.125]I am just a program',
+      '[05:38.000]'
+    ].join('\n')
+    const parsed = parseMusicLyrics({ format: 'lrc', content })
+    expect(parsed.mode).toBe('synced')
+    expect(parsed.lines.map(line => ({
+      timeMs: line.timeMs,
+      text: line.text,
+      credit: Boolean(line.credit),
+      interlude: Boolean(line.interlude)
+    }))).toEqual([
+      { timeMs: 0, text: '作词: AJ Griffiths', credit: true, interlude: false },
+      { timeMs: 1000, text: '作曲: AJ Griffiths', credit: true, interlude: false },
+      { timeMs: 12546, text: 'Hello world', credit: false, interlude: false },
+      { timeMs: 23468, text: '', credit: false, interlude: true },
+      { timeMs: 56124, text: 'There is a virus in the afterglow', credit: false, interlude: false },
+      { timeMs: 88125, text: 'I am just a program', credit: false, interlude: false }
+    ])
+  })
+
   it('falls back to plain text when LRC has no valid timed lines', () => {
     const parsed = parseMusicLyrics({ format: 'lrc', content: '[ar:Artist]\nJust a line' })
     expect(parsed.mode).toBe('plain')

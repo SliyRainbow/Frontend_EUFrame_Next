@@ -425,9 +425,10 @@ test('mobile actions dock to the visible footer, hide while reading, and return 
   await expect(rail.locator('button')).toHaveCount(6)
   await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
   const railBounds = (await rail.boundingBox())!
-  const footerBounds = (await footer.boundingBox())!
-  expect(Math.abs(railBounds.y + railBounds.height - footerBounds.y)).toBeLessThan(1)
-  expect(footerBounds.y + footerBounds.height).toBeLessThanOrEqual(844)
+  const initialFooterBounds = (await footer.boundingBox())!
+  expect(Math.abs(railBounds.y + railBounds.height - 844)).toBeLessThan(1)
+  // 移动端页脚跟随正文排在页面最底部，首屏不再悬浮遮挡阅读区域
+  expect(initialFooterBounds.y).toBeGreaterThanOrEqual(844)
   expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('mobile-footer-shown.png'), scale: 'css' })
 
@@ -444,8 +445,12 @@ test('mobile actions dock to the visible footer, hide while reading, and return 
   await expect(footer).toBeInViewport()
   await expect.poll(async () => {
     const bounds = (await dock.boundingBox())!
-    return Math.abs(bounds.y + bounds.height - 844)
-  }).toBeLessThan(1)
+    const endFooter = (await footer.boundingBox())!
+    return Math.max(
+      Math.abs(bounds.y + bounds.height - 844),
+      Math.abs(endFooter.y + endFooter.height - bounds.y)
+    )
+  }).toBeLessThan(1.5)
   await page.screenshot({ path: info.outputPath('mobile-footer-page-end.png'), scale: 'css' })
   await page.setViewportSize({ width: 1600, height: 960 })
   await expect(page.getByTestId('footer-actions').getByTestId('article-action-rail')).toHaveCount(0)

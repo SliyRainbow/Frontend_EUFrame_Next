@@ -13,6 +13,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderCard.vue'
+import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
 import { fetchAccountOrders, type AccountOrder } from '../../../features/account/api/account-orders'
 import EmptyState from '../../../components/ui/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
@@ -278,9 +279,21 @@ onMounted(() => {
             </span>
           </header>
 
-          <p class="mt-2 line-clamp-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            {{ linesSummary(item.order) }}
-          </p>
+          <div class="mt-3 flex items-center gap-3">
+            <div v-if="item.order.lines.length" class="flex shrink-0 items-center gap-1.5">
+              <OrderLineThumbnail
+                v-for="line in item.order.lines.slice(0, 3)"
+                :key="line.id"
+                :src="line.imageUrl"
+                :alt="line.productTitle"
+                size="sm"
+                fallback-icon="i-lucide-package"
+              />
+            </div>
+            <p class="min-w-0 line-clamp-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ linesSummary(item.order) }}
+            </p>
+          </div>
 
           <footer class="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ totalLabel(item.order) }}</span>

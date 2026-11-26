@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed } from 'vue'
 import { useRoute } from '#imports'
@@ -59,8 +60,8 @@ const {
   commentHasMore,
   commentLoadingMore,
   targetCommentId,
-  commentLikingIds,
-  commentsPending,
+  commentLikingIds, commentExpandingIds, expandCommentChildren,
+  commentsPending, commentsError, recommendationsError, retrySection,
   commentSort,
   handleCommentSubmit,
   handleCommentLike,
@@ -158,7 +159,9 @@ const reportArticleId = computed(() => {
         </ContentDescription>
 
 
+        <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
         <CommentPanel
+          v-if="!commentsError"
           reportable
           mentionable
           multiline
@@ -169,9 +172,10 @@ const reportArticleId = computed(() => {
           :loading-more="commentLoadingMore"
           :target-comment-id="targetCommentId"
           :liking-ids="commentLikingIds"
-          :loading="showSkeleton || commentsPending"
+          :expanding-ids="commentExpandingIds" :loading="showSkeleton || commentsPending"
           :allow-creation="siteSettings.settings.value.content.allowComments"
           :sort="commentSort"
+          @comment-expand-children="expandCommentChildren"
           @comment-submit="handleCommentSubmit"
           @comment-like="handleCommentLike"
           @load-more="handleLoadMoreComments"
@@ -197,6 +201,7 @@ const reportArticleId = computed(() => {
         <div v-if="hasEpisodes" data-testid="desktop-episode-list" class="hidden lg:block">
           <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
         </div>
+        <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList v-if="hasRecommendations || showSkeleton || recommendationsPending" class="hidden lg:block" :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
         <section v-if="hasPromotion" data-testid="video-detail-promotion" class="relative min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-950 p-6 text-white">
           <img loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover opacity-70" :src="safeImageUrl(detail.promotionImageUrl)" alt="">

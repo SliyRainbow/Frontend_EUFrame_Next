@@ -104,16 +104,27 @@ watch(source, () => {
 <style scoped>
 .game-detail-hero {
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 0.5rem;
   border-radius: var(--ef-card-radius-xl);
-  background: var(--ef-content-card-surface);
+  background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
   container-type: inline-size;
 }
-.game-detail-hero__frame { width: 100%; aspect-ratio: 16 / 9; max-height: min(36rem, 70dvh); }
+.game-detail-hero__frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: min(36rem, 70dvh);
+  border-radius: calc(var(--ef-card-radius-xl) - 0.5rem) calc(var(--ef-card-radius-xl) - 0.5rem) var(--md-sys-shape-medium) var(--md-sys-shape-medium);
+}
+.game-detail-hero__viewer img {
+  transition: transform var(--ui-duration-enter) var(--md-motion-emphasized-decelerate);
+}
 .game-detail-hero__viewer:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
-.game-detail-hero__info { padding: 1rem 1.25rem; border-top: 1px solid var(--md-sys-color-outline-variant); }
-.game-detail-hero__info:only-child { border-top: 0; }
+.game-detail-hero__info { padding-top: 0.5rem; }
+.game-detail-hero__info:only-child { padding-top: 0; }
+.game-detail-hero__info:only-child :deep(.game-info--card) {
+  border-radius: calc(var(--ef-card-radius-xl) - 0.5rem);
+}
 .game-detail-hero__preview {
   display: grid;
   width: 2.5rem;
@@ -133,13 +144,23 @@ watch(source, () => {
 .game-detail-hero__preview:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .game-detail-hero__preview { opacity: 0; }
+  .game-detail-hero__viewer:hover img { transform: scale(1.012); }
   .game-detail-hero__viewer:hover .game-detail-hero__preview,
   .game-detail-hero__viewer:focus-within .game-detail-hero__preview { opacity: 1; }
 }
 @container (max-width: 30rem) {
-  .game-detail-hero__info { padding-inline: 1rem; }
+  .game-detail-hero { padding: 0.375rem; }
+  .game-detail-hero__frame {
+    border-radius: calc(var(--ef-card-radius-xl) - 0.375rem) calc(var(--ef-card-radius-xl) - 0.375rem) var(--md-sys-shape-medium) var(--md-sys-shape-medium);
+  }
+  .game-detail-hero__info { padding-top: 0.375rem; }
+  .game-detail-hero__info:only-child { padding-top: 0; }
+  .game-detail-hero__info:only-child :deep(.game-info--card) {
+    border-radius: calc(var(--ef-card-radius-xl) - 0.375rem);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
+  .game-detail-hero__viewer img,
   .game-detail-hero__preview { transition: none; }
 }
 </style>

@@ -106,7 +106,7 @@ describe('AdminCommerceRefundsPage', () => {
     await flushPromises()
 
     expect(refundApi.fetchAdminRefunds).toHaveBeenCalledWith({ status: 'UNKNOWN', page: 1, size: 20 }, expect.anything())
-    expect(wrapper.get('[data-testid="admin-refunds-banner-unknown"]').text()).toContain('绝不能直接重退')
+    expect(wrapper.get('[data-testid="admin-refunds-banner-unknown"]').text()).toContain('请勿直接重试')
     expect(wrapper.get('[data-testid="admin-refunds-banner-unknown"]').text()).toContain('通道流水号')
 
     const row = wrapper.get('tbody tr')
@@ -128,7 +128,7 @@ describe('AdminCommerceRefundsPage', () => {
 
     await wrapper.get('[data-testid="admin-refunds-resolve-9001"]').trigger('click')
     const warning = wrapper.get('[data-testid="admin-refunds-resolve-warning"]')
-    expect(warning.text()).toContain('先到支付通道后台核对')
+    expect(warning.text()).toContain('支付通道后台核实')
     expect(warning.text()).toContain('2026092222001412345678')
     // 结果不明的两种结论都能记，但都不预选
     expect(wrapper.find('[data-testid="admin-refunds-conclusion-refunded"]').exists()).toBe(true)
@@ -148,7 +148,7 @@ describe('AdminCommerceRefundsPage', () => {
     await flushPromises()
 
     expect(refundApi.resolveRefund).toHaveBeenCalledWith('9001', { refunded: false, note: '通道后台查不到这笔退款' }, expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith('已记为没退：可以到售后里重新发起退款')
+    expect(feedback.success).toHaveBeenCalledWith('已登记为未退款，可前往售后详情重新发起退款')
     expect(refundApi.fetchAdminRefunds).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-refunds-resolve-dialog"]').exists()).toBe(false)
   })
@@ -160,7 +160,7 @@ describe('AdminCommerceRefundsPage', () => {
 
     await wrapper.get('[data-testid="admin-refunds-resolve-9001"]').trigger('click')
     await choose(wrapper, 'refunded')
-    expect(wrapper.get('[data-testid="admin-refunds-resolve-consequence"]').text()).toContain('不能撤销')
+    expect(wrapper.get('[data-testid="admin-refunds-resolve-consequence"]').text()).toContain('不可撤销')
     await typeInto(wrapper, 'admin-refunds-resolve-note', '  通道后台有 09-30 08:00 的退款记录  ')
     await wrapper.get('[data-testid="admin-refunds-resolve-confirm"]').trigger('click')
     await flushPromises()
@@ -186,7 +186,7 @@ describe('AdminCommerceRefundsPage', () => {
 
     await wrapper.get('[data-testid="admin-refunds-resolve-9001"]').trigger('click')
     expect(wrapper.find('[data-testid="admin-refunds-conclusion-notRefunded"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="admin-refunds-conclusion-refunded"]').text()).toBe('已在通道后台手工退掉')
+    expect(wrapper.get('[data-testid="admin-refunds-conclusion-refunded"]').text()).toBe('已在通道后台人工退款')
   })
 
   it('keeps the dialog open when the money was refunded again later', async () => {
@@ -233,13 +233,13 @@ describe('AdminCommerceRefundsPage', () => {
     expect(refundApi.returnUnappliedPayment).not.toHaveBeenCalled()
     const warning = wrapper.get('[data-testid="admin-refunds-return-warning"]').text()
     expect(warning).toContain('自动退回')
-    expect(warning).toContain('核对清楚')
+    expect(warning).toContain('核实该笔款项尚未退回')
 
     await wrapper.get('[data-testid="admin-refunds-return-confirm"]').trigger('click')
     await flushPromises()
 
     expect(refundApi.returnUnappliedPayment).toHaveBeenCalledWith('PAY20260922002', expect.anything())
-    expect(feedback.warning).toHaveBeenCalledWith('退款结果不明，已转到「结果不明」：请到通道后台核对后记下结论。')
+    expect(feedback.warning).toHaveBeenCalledWith('退款结果不明，已转入「结果不明」栏目，请前往支付通道后台核实后登记结果。')
     expect(orderApi.fetchRefundsDue).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-refunds-return-dialog"]').exists()).toBe(false)
   })

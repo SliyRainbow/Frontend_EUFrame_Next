@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref } from 'vue'
-import { useHead, useRoute, useRouter } from '#imports'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, watch } from 'vue'
+import { navigateTo, useHead, useNuxtApp, useRoute, useRouter } from '#imports'
 import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
+import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
 import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
+import { evaluateRoutePolicy } from './features/system/model/site-policy'
 import { applyPendingLayoutScroll } from './utils/layout-scroll'
-import { createSameLayoutPageTransition, isCrossLayoutNavigation } from './utils/route-transition'
+import {
+  animateCrossLayoutContentFallback,
+  createSameLayoutPageTransition,
+  isCrossLayoutNavigation,
+  resolveRouteLayout,
+  setupCrossLayoutViewTransition
+} from './utils/route-transition'
 import { useAuthSession } from './composables/auth/useAuthSession'
 import { useRecommendationCardFeedback } from './composables/recommendation/useRecommendationCardFeedback'
 import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/content-card-feedback-context'
@@ -18,11 +26,32 @@ import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/content-card
  * 跨 layout 等目标 AppShell 挂载后，按 data-layout-scope 只命中新壳的 app-content。
  */
 
+const nuxtApp = useNuxtApp()
 const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
-const { isAuthenticated } = useAuthSession()
+const { isAuthenticated, isAdministrator } = useAuthSession()
 provide(CONTENT_CARD_FEEDBACK, { feedback: useRecommendationCardFeedback(), enabled: isAuthenticated })
+
+if (import.meta.client) {
+  watch(
+    () => [siteSettings.settings.value, isAuthenticated.value, isAdministrator.value, route.fullPath] as const,
+    ([settings, authed, admin]) => {
+      if (!siteSettings.loaded.value) return
+      const decision = evaluateRoutePolicy({
+        path: route.path,
+        fullPath: route.fullPath,
+        redirectQuery: route.query.redirect,
+        settings,
+        isAuthenticated: authed,
+        isAdministrator: admin
+      })
+      if (decision.action === 'redirect') {
+        void navigateTo(decision.to, { replace: true })
+      }
+    }
+  )
+}
 
 // 保留 SSR 首屏的站点设置，同时让根组件 setup 始终保持同步。
 // app.vue 顶层 await 会把整个客户端 hydration 挂在异步 setup 上；在挂载完成前，
@@ -44,6 +73,7 @@ let settingsRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let stopSettingsChanges: (() => void) | null = null
 let stopBeforeNavigation: (() => void) | null = null
 let stopAfterNavigation: (() => void) | null = null
+let stopCrossLayoutTransition: (() => void) | null = null
 let pendingScrollObserver: MutationObserver | null = null
 let pendingScrollTimeout: ReturnType<typeof setTimeout> | null = null
 const crossingLayout = ref(false)
@@ -96,12 +126,24 @@ onMounted(() => {
   window.addEventListener('focus', scheduleSettingsRefresh)
   document.addEventListener('visibilitychange', handleVisibilityRecovery)
 
+  stopCrossLayoutTransition = setupCrossLayoutViewTransition(router, nuxtApp)
+
   stopBeforeNavigation = router.beforeEach((to, from) => {
     crossingLayout.value = isCrossLayoutNavigation(to, from)
     if (crossingLayout.value) stopPendingScrollObserver()
   })
   stopAfterNavigation = router.afterEach((to) => {
-    if (crossingLayout.value) restoreScrollWhenTargetLayoutMounts(to.hash)
+    if (!crossingLayout.value) return
+    const usingNativeViewTransition = typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function'
+    if (resolveRouteLayout(to) === false) {
+      stopPendingScrollObserver()
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      return
+    }
+    restoreScrollWhenTargetLayoutMounts(to.hash)
+    if (!usingNativeViewTransition) {
+      requestAnimationFrame(() => animateCrossLayoutContentFallback(document))
+    }
   })
 })
 
@@ -112,6 +154,7 @@ onBeforeUnmount(() => {
   if (settingsRefreshTimer) clearTimeout(settingsRefreshTimer)
   stopBeforeNavigation?.()
   stopAfterNavigation?.()
+  stopCrossLayoutTransition?.()
   stopPendingScrollObserver()
 })
 
@@ -140,4 +183,6 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
   <MusicImmersiveOverlay />
+  <!-- 富文本与评论插图共用的全局灯箱宿主，复用全站唯一的 ImageLightbox 组件。 -->
+  <ImageLightboxHost />
 </template>

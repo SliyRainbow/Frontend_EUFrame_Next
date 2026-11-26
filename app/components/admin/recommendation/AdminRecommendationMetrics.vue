@@ -132,14 +132,23 @@ watch(scope, () => { metrics.value = null; void load() })
       test-id="admin-recommendation-metrics-toolbar"
       @update:active-key="pickRange"
       @refresh="load"
-    />
-
-    <md-outlined-select data-testid="admin-recommendation-scope" :value="scope" :label="t('admin.recommendationMetrics.scopeLabel')" @change="pickScope">
-      <md-select-option v-for="option in scopeOptions" :key="option.value" :value="option.value">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses native slots. -->
-        <div slot="headline">{{ option.label }}</div>
-      </md-select-option>
-    </md-outlined-select>
+    >
+      <template #extra>
+        <md-outlined-select
+          data-testid="admin-recommendation-scope"
+          class="scope-select"
+          menu-positioning="fixed"
+          :value="scope"
+          :label="t('admin.recommendationMetrics.scopeLabel')"
+          @change="pickScope"
+        >
+          <md-select-option v-for="option in scopeOptions" :key="option.value" :value="option.value">
+            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses native slots. -->
+            <div slot="headline">{{ option.label }}</div>
+          </md-select-option>
+        </md-outlined-select>
+      </template>
+    </AdminListToolbar>
     <div class="grid gap-3 sm:grid-cols-3">
       <StatCard
         data-testid="admin-recommendation-metrics-impressions"
@@ -171,6 +180,7 @@ watch(scope, () => { metrics.value = null; void load() })
         :rows="metrics?.totals ?? []"
         :row-key="row => (row as ReasonMetrics).reason"
         :loading="pending && !metrics"
+        :refreshing="pending && Boolean(metrics)"
         :empty-text="t('admin.recommendationMetrics.empty')"
       >
         <template #cell-reason="{ row }">{{ reasonLabel((row as ReasonMetrics).reason) }}</template>
@@ -187,6 +197,7 @@ watch(scope, () => { metrics.value = null; void load() })
         :rows="dailyRows"
         :row-key="row => `${(row as DailyReasonMetrics).date}:${(row as DailyReasonMetrics).reason}`"
         :loading="pending && !metrics"
+        :refreshing="pending && Boolean(metrics)"
         :empty-text="t('admin.recommendationMetrics.empty')"
       >
         <template #cell-date="{ row }"><span class="tabular-nums">{{ (row as DailyReasonMetrics).date }}</span></template>
@@ -198,3 +209,13 @@ watch(scope, () => { metrics.value = null; void load() })
     </section>
   </div>
 </template>
+
+<style scoped>
+.scope-select {
+  width: 11rem;
+  align-self: center;
+  --md-outlined-field-top-space: 8px;
+  --md-outlined-field-bottom-space: 8px;
+  --md-outlined-select-text-field-container-shape: 10px;
+}
+</style>

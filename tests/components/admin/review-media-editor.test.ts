@@ -55,7 +55,7 @@ describe('ReviewMediaEditor uploads', () => {
     await pick(wrapper, new File(['MZ'], 'tool.exe'))
 
     expect(createTask).not.toHaveBeenCalled()
-    expect(wrapper.get('.upload-message').text()).toBe('不能把「tool.exe」作为附件上传：格式不在上传设置允许的范围内')
+    expect(wrapper.get('.upload-message').text()).toBe('无法上传附件「tool.exe」：当前上传设置不允许该文件格式')
   })
 
   it('checks a replacement against the rules of the media it replaces', async () => {
@@ -67,5 +67,24 @@ describe('ReviewMediaEditor uploads', () => {
 
     expect(createTask).not.toHaveBeenCalled()
     expect(wrapper.get('.upload-message').text()).toBe('「scan.bmp」的格式不支持，这里可以上传 jpg、jpeg、png、gif和webp')
+  })
+
+  it('renders explicit headline slots for every attachment role option and collapses long reference lists', async () => {
+    const manyImages: ReviewMediaItem[] = Array.from({ length: 9 }, (_, index) => ({
+      ...image(),
+      id: String(100 + index),
+      originalFilename: `page-${index + 1}.png`
+    }))
+    const wrapper = mount(ReviewMediaEditor, {
+      props: { media: manyImages, attachments: [], replacements: [] },
+      global: { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
+    })
+
+    const headlines = wrapper.findAll('[data-testid="review-attachment-role-select"] md-select-option [slot="headline"]').map(node => node.text())
+    expect(headlines).toEqual(['普通附件', '来源材料', '下载资源', '宣传材料'])
+
+    expect(wrapper.findAll('.reference-list article')).toHaveLength(6)
+    await wrapper.get('.reference-collapse-toggle').trigger('click')
+    expect(wrapper.findAll('.reference-list article')).toHaveLength(9)
   })
 })

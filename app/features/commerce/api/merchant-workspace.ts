@@ -21,16 +21,18 @@ const BASE_PATH = '/api/commerce/merchant/shop'
  * <p>`canFulfilOrders` 是后来加的字段，按「可能没有」处理：前后端不是原子上线的，
  * 新前端打到旧后端时退回 `active`——旧后端正是按它拒绝发货的，行为与升级前一致。</p>
  */
-type MerchantWorkspaceWire = Omit<MerchantWorkspace, 'merchantId' | 'canFulfilOrders'> & {
+type MerchantWorkspaceWire = Omit<MerchantWorkspace, 'merchantId' | 'canFulfilOrders' | 'requireProductReview'> & {
   merchantId: ApiId
   canFulfilOrders?: boolean | null
+  requireProductReview?: boolean | null
 }
 
 function mapWorkspace(wire: MerchantWorkspaceWire): MerchantWorkspace {
   return {
     ...wire,
     merchantId: normalizeId(wire.merchantId, 'merchant id'),
-    canFulfilOrders: wire.canFulfilOrders ?? wire.active
+    canFulfilOrders: wire.canFulfilOrders ?? wire.active,
+    requireProductReview: wire.requireProductReview === true
   }
 }
 

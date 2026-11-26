@@ -98,7 +98,7 @@ describe('admin system settings section', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
-    await wrapper.findAll('md-outlined-button').find(button => button.text().includes('刷新'))!.trigger('click')
+    await wrapper.get('[data-testid="settings-reload"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('[data-testid="field-smtpHost"]').attributes('disabled')).toBe('false')

@@ -64,12 +64,12 @@ describe('navigationGroups', () => {
 })
 
 describe('creatorNavigationGroups', () => {
-  it('defines the creator workspace and site return navigation', () => {
-    expect(creatorNavigationGroups.map(group => group.key)).toEqual(['creator-workspace', 'creator-site'])
+  it('defines the creator workspace without duplicating the user-menu site return entry', () => {
+    expect(creatorNavigationGroups.map(group => group.key)).toEqual(['creator-workspace'])
     expect(creatorNavigationGroups[0]?.items.map(item => item.to)).toEqual([
       '/creator', '/creator/content', '/creator/topics', '/creator/media', '/creator/data', '/creator/new'
     ])
-    expect(creatorNavigationGroups[1]?.items.map(item => item.to)).toEqual(['/'])
+    expect(creatorNavigationGroups.flatMap(group => group.items.map(item => item.to))).not.toContain('/')
   })
 
   it('uses the explicit creator-home label in both locales', () => {

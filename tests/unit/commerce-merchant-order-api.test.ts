@@ -75,7 +75,7 @@ function page(content: unknown[]) {
 describe('merchant order api', () => {
   it('fetchMerchantOrders normalizes ids and amounts like the buyer side does', async () => {
     const { calls, fetcher } = recordingFetcher(
-      page([{ order: orderWire(), buyerName: '阿绫' }]))
+      page([{ order: orderWire(), buyerName: '阿绫', buyerAvatarUrl: ' /api/content/media-assets/88/content ' }]))
 
     const result = await fetchMerchantOrders({ status: 'PAID', page: 1, size: 20 }, { fetcher })
 
@@ -88,6 +88,7 @@ describe('merchant order api', () => {
     expect(first.order.totalAmount).toBe('39.9')
     expect(first.order.lines[0]?.id).toBe('1001')
     expect(first.buyerName).toBe('阿绫')
+    expect(first.buyerAvatarUrl).toBe('/api/content/media-assets/88/content')
     // 发货信息按原样透传：里面没有 id 也没有金额
     expect(first.order.shipment?.receiverName).toBe('阿绫')
   })

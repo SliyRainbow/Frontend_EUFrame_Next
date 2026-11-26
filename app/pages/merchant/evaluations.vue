@@ -7,6 +7,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
+import PageHeader from '../../components/content/common/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
 import EvaluationItem from '../../components/commerce/EvaluationItem.vue'
@@ -45,6 +46,15 @@ function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
+function selectFilter(filter: EvaluationReplyFilter, event: Event) {
+  if (evaluations.replied.value === filter) {
+    const chip = event.currentTarget as (HTMLElement & { selected?: boolean }) | null
+    if (chip) chip.selected = true
+    return
+  }
+  void evaluations.filterBy(filter)
+}
+
 function startReply(evaluationId: string) {
   replyingId.value = evaluationId
   replyDraft.value = ''
@@ -72,24 +82,28 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
 
 <template>
   <section data-testid="merchant-evaluations-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.evaluations.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('merchant.evaluations.description') }}
-      </p>
-    </header>
+    <PageHeader
+      icon="i-lucide-message-square-text"
+      :title="t('merchant.evaluations.title')"
+      :description="t('merchant.evaluations.description')"
+    />
 
     <MerchantSuspendedNotice />
 
-    <div data-testid="merchant-evaluations-filters" class="flex flex-wrap gap-2">
-      <md-filter-chip
-        v-for="filter in REPLY_FILTERS"
-        :key="filter"
-        :data-testid="`merchant-evaluations-filter-${filter}`"
-        :label="t(`merchant.evaluations.filters.${filter}`)"
-        :selected="evaluations.replied.value === filter || undefined"
-        @click="evaluations.filterBy(filter)"
-      />
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5">
+      <div data-testid="merchant-evaluations-filters" class="flex flex-wrap gap-2">
+        <md-filter-chip
+          v-for="filter in REPLY_FILTERS"
+          :key="filter"
+          :data-testid="`merchant-evaluations-filter-${filter}`"
+          :label="t(`merchant.evaluations.filters.${filter}`)"
+          :selected="evaluations.replied.value === filter || undefined"
+          @click="selectFilter(filter, $event)"
+        />
+      </div>
+      <span v-if="evaluations.loaded.value && !evaluations.failed.value" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('merchant.common.totalCount', { count: evaluations.totalElements.value }) }}
+      </span>
     </div>
 
     <LoadErrorState v-if="evaluations.failed.value" :message="t('common.loadFailed')" retry-test-id="merchant-evaluations-retry" @retry="evaluations.refresh" />
@@ -100,11 +114,12 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
     <EmptyState
       v-else-if="evaluations.evaluations.value.length === 0"
       data-testid="merchant-evaluations-empty"
+      icon="i-lucide-message-square-text"
       :message="t(`merchant.evaluations.empty.${evaluations.replied.value}`)"
     />
 
     <div v-else class="space-y-3">
-      <div class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4">
+      <div class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] px-4">
         <EvaluationItem
           v-for="evaluation in evaluations.evaluations.value"
           :key="evaluation.id"

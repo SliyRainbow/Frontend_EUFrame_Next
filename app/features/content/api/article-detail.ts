@@ -5,6 +5,13 @@ export type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '.
 
 export type ArticleDetailFetcher = Fetcher
 
+export function isArticleLoginRequired(error: unknown): boolean {
+  if (error instanceof ApiError) return error.code === 401
+  if (!error || typeof error !== 'object') return false
+  const candidate = error as { statusCode?: number; code?: number; data?: { code?: number } }
+  return candidate.statusCode === 401 || candidate.code === 401 || candidate.data?.code === 401
+}
+
 export interface FetchArticleDetailOptions {
   apiBase?: string
   authToken?: string

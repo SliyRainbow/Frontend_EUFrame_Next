@@ -26,6 +26,8 @@ export interface OrderLine {
   skuId: string | null
   productTitle: string
   skuName: string
+  /** 下单时刻的商品或规格缩略图快照；历史无图订单为 null。 */
+  imageUrl?: string | null
   unitPriceAmount: string | null
   unitPricePoints: number | null
   quantity: number
@@ -59,6 +61,10 @@ export interface Order {
   id: string
   orderNo: string
   buyerUserId: string
+  /** 买家展示名；平台后台批量下发，买家自查或账号已注销时为 null。 */
+  buyerName?: string | null
+  /** 买家头像地址；平台后台批量下发，未设置或买家自查时为 null。 */
+  buyerAvatarUrl?: string | null
   merchantId: string
   /** 店铺展示名；商户查不到时为 null，展示层兜底（与店面商品同一约定）。 */
   merchantName: string | null

@@ -34,7 +34,13 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
   await expect(footer.getByTestId('footer-quote-text')).toHaveText(first)
   await page.keyboard.press('Space')
   await expect(footer.getByTestId('footer-quote-text')).toHaveText(selected)
-  await footer.getByTestId('footer-documents').click()
+  const desktop = page.getByTestId('desktop-sidebar-region')
+  if (await desktop.isVisible()) {
+    await desktop.getByTestId('sidebar-docs').click()
+  } else {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').getByTestId('sidebar-docs').click()
+  }
   await expect(page).toHaveURL(/\/docs$/)
   await expect(footer.getByTestId('footer-quote-text')).toHaveText(selected)
   const sizes = isMobile ? [412, 320] : [1440, 1024]
@@ -44,12 +50,18 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /dark/ : /light/)
       expect(await footer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-      for (const link of await footer.locator('nav a').all()) await expect(link).toBeVisible()
+      if (width >= 1024) {
+        const footerBox = (await footer.boundingBox())!
+        const copyrightBox = (await footer.getByTestId('footer-copyright').boundingBox())!
+        const quoteBox = (await footer.getByTestId('footer-quote').boundingBox())!
+        expect(copyrightBox.x).toBeLessThan(quoteBox.x)
+        expect(Math.abs((footerBox.x + footerBox.width) - (quoteBox.x + quoteBox.width))).toBeLessThanOrEqual(24)
+      }
       await footer.screenshot({ path: info.outputPath(`footer-quotes-${width}-${colorScheme}.png`), scale: 'css' })
     }
   }
   enabled = false
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(footer.getByTestId('footer-quote')).toHaveCount(0)
-  await expect(footer.getByTestId('footer-documents')).toBeVisible()
+  await expect(footer.getByTestId('footer-copyright')).toBeVisible()
 })

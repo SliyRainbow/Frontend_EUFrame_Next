@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
@@ -58,6 +59,7 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 const busy = ref(false)
 
 /** 记核对结论：哪一笔、记成什么、依据。结论不预选——误点一下就会把没退的钱记成已退。 */
@@ -78,7 +80,7 @@ watch(sessionKey, () => {
   resolutionNote.value = ''
   page.value = 1
   totalPages.value = totalElements.value = 0
-  pending.value = busy.value = false
+  pending.value = loadFailed.value = busy.value = false
 }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => TABS.map((key) => ({ key, label: t(`${PAGE}.tabs.${key}`) })))
@@ -123,6 +125,7 @@ async function load(nextPage = page.value) {
   const current = tab.value
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     let target = nextPage
     let result = await fetchPage(target, request.signal)
@@ -140,7 +143,9 @@ async function load(nextPage = page.value) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -279,7 +284,7 @@ onMounted(() => { void load(1) })
         tab === 'unknown'
           ? 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
           : tab === 'failed'
-            ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+            ? 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]'
             : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]'
       ]"
     >
@@ -290,11 +295,20 @@ onMounted(() => { void load(1) })
       </div>
     </div>
 
+    <LoadErrorState
+      v-if="loadFailed && (tab === 'due' ? !dueRows.length : !refundRows.length)"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load()"
+    />
+
     <DataTable
-      v-if="tab !== 'due'"
+      v-else-if="tab !== 'due'"
       :columns="refundColumns"
       :rows="refundRows"
-      :loading="pending"
+      :loading="pending && !refundRows.length"
+      :refreshing="pending && refundRows.length > 0"
       :empty-text="t(`${PAGE}.empty.${tab}`)"
       :row-key="row => row.id"
       data-testid="admin-refunds-table"
@@ -312,20 +326,19 @@ onMounted(() => { void load(1) })
       </template>
 
       <template #cell-order="{ row }">
-        <div class="min-w-0 space-y-0.5 text-xs">
+        <div class="min-w-0 space-y-1 text-xs">
           <NuxtLink
             :to="`/admin/commerce/orders/${(row as Refund).orderId}`"
             :data-testid="`admin-refunds-order-${(row as Refund).id}`"
-            class="font-mono font-medium text-[var(--md-sys-color-primary)] hover:underline"
-          >
-            {{ (row as Refund).orderNo }}
-          </NuxtLink>
+            class="admin-code-link"
+          >{{ (row as Refund).orderNo }}<UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-60" /></NuxtLink>
           <p v-if="(row as Refund).afterSaleId">
             <NuxtLink
               :to="`/admin/commerce/after-sales?id=${(row as Refund).afterSaleId}`"
-              class="text-[var(--md-sys-color-primary)] hover:underline"
+              class="admin-action-link admin-action-link--sm -ml-2.5"
             >
               {{ t(`${PAGE}.afterSaleLink`) }}
+              <UIcon name="i-lucide-chevron-right" class="size-3.5" />
             </NuxtLink>
           </p>
           <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.unappliedSource`) }}</p>
@@ -373,9 +386,10 @@ onMounted(() => { void load(1) })
               v-if="(row as Refund).afterSaleId"
               :to="`/admin/commerce/after-sales?id=${(row as Refund).afterSaleId}`"
               :data-testid="`admin-refunds-retry-link-${(row as Refund).id}`"
-              class="px-3 text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
+              class="admin-action-link admin-action-link--sm"
             >
               {{ t(`${PAGE}.retryInAfterSale`) }}
+              <UIcon name="i-lucide-chevron-right" class="size-3.5" />
             </NuxtLink>
             <md-text-button
               v-else
@@ -393,7 +407,8 @@ onMounted(() => { void load(1) })
       v-else
       :columns="dueColumns"
       :rows="dueRows"
-      :loading="pending"
+      :loading="pending && !dueRows.length"
+      :refreshing="pending && dueRows.length > 0"
       :empty-text="t(`${PAGE}.empty.due`)"
       :row-key="row => row.payNo"
       data-testid="admin-refunds-due-table"
@@ -405,10 +420,8 @@ onMounted(() => { void load(1) })
       <template #cell-order="{ row }">
         <NuxtLink
           :to="`/admin/commerce/orders/${(row as CashPayment).orderId}`"
-          class="text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
-        >
-          {{ (row as CashPayment).orderNo ?? t(`${PAGE}.due.orderLink`, { id: (row as CashPayment).orderId }) }}
-        </NuxtLink>
+          class="admin-code-link"
+        >{{ (row as CashPayment).orderNo ?? t(`${PAGE}.due.orderLink`, { id: (row as CashPayment).orderId }) }}<UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-60" /></NuxtLink>
       </template>
 
       <template #cell-amount="{ row }">
@@ -553,7 +566,7 @@ onMounted(() => { void load(1) })
       <div v-if="returning" class="space-y-4 text-sm">
         <p
           data-testid="admin-refunds-return-warning"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.due.returnWarning`) }}
         </p>

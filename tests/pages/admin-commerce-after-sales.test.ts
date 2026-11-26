@@ -295,14 +295,14 @@ describe('AdminCommerceAfterSalesPage', () => {
     await flushPromises()
 
     expect(api.upholdAfterSale).toHaveBeenCalledWith('501', null, expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith('已支持买家，退款已发起，结果看退款记录')
+    expect(feedback.success).toHaveBeenCalledWith('已支持买家，已发起退款，请查看退款记录')
   })
 
   it('explains the return path when siding with the buyer on a return-and-refund', async () => {
     const wrapper = await openFromAddressBar(detailOf(afterSale({ type: 'RETURN_AND_REFUND' })))
 
     await wrapper.get('[data-testid="admin-after-sale-uphold"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-after-sale-consequence"]').text()).toContain('买家会收到店铺的退货地址')
+    expect(wrapper.get('[data-testid="admin-after-sale-consequence"]').text()).toContain('向买家发送店铺退货地址')
 
     await wrapper.get('[data-testid="admin-after-sale-back"]').trigger('click')
     expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
@@ -324,7 +324,7 @@ describe('AdminCommerceAfterSalesPage', () => {
     await flushPromises()
 
     expect(api.retryAfterSaleRefund).toHaveBeenCalledWith('501', expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith('已重新发起，钱已原路退回')
+    expect(feedback.success).toHaveBeenCalledWith('已重新发起退款，款项已原路退回')
   })
 
   it('never offers a retry while the latest refund is unknown and points to the refund desk', async () => {
@@ -335,7 +335,7 @@ describe('AdminCommerceAfterSalesPage', () => {
 
     expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
     const hint = wrapper.get('[data-testid="admin-after-sale-refund-unknown"]')
-    expect(hint.text()).toContain('不能直接重退')
+    expect(hint.text()).toContain('请勿直接重试')
     expect(hint.get('a').attributes('href')).toBe('/admin/commerce/refunds')
     expect(wrapper.get('[data-testid="admin-after-sale-refund-9002"]').text()).toContain('2026092222001412345678')
   })

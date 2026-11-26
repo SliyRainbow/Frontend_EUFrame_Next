@@ -7,6 +7,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
+import PageHeader from '../../components/content/common/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import MerchantPayoutAccountForm from '../../components/merchant/MerchantPayoutAccountForm.vue'
 import MerchantSettlementRecord from '../../components/merchant/MerchantSettlementRecord.vue'
@@ -278,10 +279,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
 <template>
   <section data-testid="merchant-finance-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.title`) }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.description`) }}</p>
-    </header>
+    <PageHeader icon="i-lucide-wallet" :title="t(`${PAGE}.title`)" :description="t(`${PAGE}.description`)" />
 
     <!-- 店铺被暂停或关闭：资金不受影响。不用通用的停用提示——它说「只能查看」 -->
     <p
@@ -310,7 +308,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       <section
         data-testid="merchant-finance-overview"
         aria-labelledby="merchant-finance-overview-heading"
-        class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-5"
+        class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
       >
         <h2 id="merchant-finance-overview-heading" class="sr-only">{{ t(`${PAGE}.overview.title`) }}</h2>
         <div class="flex flex-wrap items-end justify-between gap-4">
@@ -385,7 +383,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       <section
         data-testid="merchant-finance-account"
         aria-labelledby="merchant-finance-account-heading"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
       >
         <header class="flex items-start justify-between gap-3">
           <div class="min-w-0 space-y-0.5">
@@ -420,7 +418,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         <p
           v-else
           data-testid="merchant-finance-account-empty"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] px-4 py-3 text-sm text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.account.empty`) }}
         </p>
@@ -456,6 +454,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         <EmptyState
           v-else-if="!withdrawals.items.value.length"
           data-testid="merchant-finance-withdrawals-empty"
+          icon="i-lucide-arrow-up-right"
           :message="t(`${PAGE}.withdrawals.empty`)"
         />
 
@@ -490,11 +489,12 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         <EmptyState
           v-else-if="!settlements.items.value.length"
           data-testid="merchant-finance-settlements-empty"
+          icon="i-lucide-landmark"
           :message="t(`${PAGE}.settlements.empty`)"
         />
 
         <template v-else>
-          <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4">
+          <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] px-4">
             <MerchantSettlementRecord
               v-for="settlement in settlements.items.value"
               :key="settlement.id"

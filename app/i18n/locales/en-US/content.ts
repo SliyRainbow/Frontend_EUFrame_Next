@@ -3,6 +3,7 @@
  * Mirror of [zh-CN/content](../zh-CN/content.ts).
  */
 export default {
+  contentAccess: { membersOnly: 'Sign in to read this work. It is available to registered members.', login: 'Sign in to read' },
   galleryCarousel: { select: 'Switch to {title}', previous: 'Previous gallery', next: 'Next gallery' },
   videoCarousel: { likes: '{count} likes', label: 'Featured videos', carousel: 'carousel', watch: 'Watch video', selectLabel: 'Choose a featured video', select: 'Switch to {title}', previous: 'Previous featured video', next: 'Next featured video' },
   contentDiscovery: {
@@ -673,14 +674,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
-  imageViewer: { zoomIn: 'Zoom in', resetZoom: 'Reset zoom', choose: 'Choose image' },
+  imageViewer: { zoomIn: 'Zoom in', resetZoom: 'Reset zoom', choose: 'Choose image', preview: 'Image preview' },
   gallery: {
     detail: {
       type: 'Gallery work', images: 'Images', views: 'Views', likes: 'Likes',
       notFound: 'This gallery does not exist', loadFailed: 'The gallery could not be loaded', retry: 'Reload',
       emptyImagesTitle: 'No images yet', emptyImages: 'This gallery does not currently have any browsable images.', emptyBody: 'The publisher has not added a description yet.', descriptionTitle: 'About this work',
       openImage: 'Open image {number}', previous: 'Previous image', next: 'Next image', close: 'Close', loadMoreImages: 'Show {remaining} more images',
-      imageCount: 'Images: {count}', imageLoading: 'Loading image {number}', imageLoadFailed: 'Image could not be loaded', viewAllImages: 'View all {count} images',
+      imageLoading: 'Loading image {number}', imageLoadFailed: 'Image could not be loaded', viewAllImages: 'View all {count} images',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },
       actions: { like: 'Like', favorite: 'Save', comment: 'Comment', share: 'Share' },

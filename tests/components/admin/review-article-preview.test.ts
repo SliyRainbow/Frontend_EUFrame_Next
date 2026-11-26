@@ -124,19 +124,76 @@ describe('ReviewArticlePreview', () => {
     expect(wrapper.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
   })
 
-  it('shows the whole cover on top for works that are not played', () => {
+  it('renders game and literature signature stages independently above the body card and shows download policies', () => {
     const wrapper = mount(ReviewArticlePreview, {
-      props: { article: article({ kind: 'GAME', developer: '', engine: '', releaseDate: null, releases: [] }) },
+      props: {
+        article: article({
+          kind: 'GAME',
+          developer: '溯光工作室',
+          engine: 'Godot',
+          releaseDate: '2026-09-01',
+          releases: [{
+            id: 'r1',
+            versionName: 'v1.0.0',
+            releaseDate: '2026-09-01',
+            notes: '首发版',
+            position: 0,
+            packages: [{
+              id: 'p1',
+              label: 'Windows 本体',
+              fileName: 'game.zip',
+              platform: 'WINDOWS',
+              architecture: 'X64',
+              position: 0,
+              source: media('pkg1', '/media/pkg1.zip', 'application/zip')
+            }],
+            links: [{
+              id: 'l1',
+              label: '百度网盘',
+              platform: 'WINDOWS',
+              host: 'pan.baidu.com',
+              position: 0,
+              url: 'https://pan.baidu.com/s/1abc',
+              downloadPolicy: 'REPLY',
+              extractionCode: '8888'
+            }]
+          }]
+        }, {
+          bodyHtml: '<p>介绍</p><div data-hide="signin"><p>隐藏补充说明</p></div>',
+          downloads: {
+            ebookPolicy: 'ALLOW',
+            ebookAllowed: true,
+            resources: [{
+              assetId: 'pkg1',
+              filename: 'game.zip',
+              kind: 'ARCHIVE',
+              byteSize: 1024,
+              policy: 'SIGNIN',
+              allowed: true
+            }]
+          }
+        })
+      },
       global
     })
 
-    expect(wrapper.get('[data-testid="review-cover"] img').attributes('src')).toBe('/cover.jpg')
+    expect(wrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="review-article-title"]').exists()).toBe(false)
-    // 封面在卡片外面，卡片里是游戏文件与正文
+    const stage = wrapper.get('[data-testid="review-article-stage"]')
     const card = wrapper.get('[data-testid="review-article-card"]')
-    expect(card.find('[data-testid="review-cover"]').exists()).toBe(false)
-    expect(card.find('[data-testid="review-game-preview"]').exists()).toBe(true)
-    expect(card.find('[data-testid="review-article-body"]').exists()).toBe(true)
+    expect(stage.find('[data-testid="review-game-preview"]').exists()).toBe(true)
+    expect(card.find('[data-testid="review-game-preview"]').exists()).toBe(false)
+    expect(stage.get('[data-testid="review-game-package-policy-pkg1"]').text()).toContain('登录后下载')
+    expect(stage.get('[data-testid="review-game-link-policy-0"]').text()).toContain('评论后下载')
+    expect(card.get('[data-testid="review-article-body"]').find('[data-hide="signin"]').exists()).toBe(true)
+
+    const novelWrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'LITERATURE', wordCount: 1200, readingMinutes: 3, chapters: [] }) },
+      global
+    })
+    expect(novelWrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
+    expect(novelWrapper.get('[data-testid="review-article-stage"]').find('[data-testid="review-literature-preview"]').exists()).toBe(true)
+    expect(novelWrapper.get('[data-testid="review-article-card"]').find('[data-testid="review-literature-preview"]').exists()).toBe(false)
   })
 
   it('keeps the player off the content card, which only holds the body', async () => {
@@ -150,5 +207,16 @@ describe('ReviewArticlePreview', () => {
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
     expect(card.find('[data-testid="video-player-panel"]').exists()).toBe(false)
     expect(card.get('[data-testid="review-article-body"]').text()).toContain('正文')
+  })
+
+  it('starts gallery previews directly with an independent gallery stage above the body card', () => {
+    const wrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] }) },
+      global
+    })
+
+    expect(wrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="review-article-stage"]').find('[data-testid="gallery-image-collection"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="review-article-card"]').find('[data-testid="gallery-image-collection"]').exists()).toBe(false)
   })
 })

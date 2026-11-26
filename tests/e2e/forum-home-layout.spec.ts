@@ -134,6 +134,12 @@ test('board, sort and question filters survive history navigation and menus supp
   await page.goBack()
   await expect(page).toHaveURL(/filter=question/)
   await expect(page.locator('[data-filter-key="question"]')).toHaveAttribute('aria-pressed', 'true')
+  const filterIndicatorAligned = await page.evaluate(() => {
+    const active = document.querySelector('[data-filter-key="question"]')!.getBoundingClientRect()
+    const indicator = document.querySelector('[data-testid="forum-filter-indicator"]')!.getBoundingClientRect()
+    return Math.abs(active.left - indicator.left) <= 1 && Math.abs(active.width - indicator.width) <= 1
+  })
+  expect(filterIndicatorAligned).toBe(true)
   await page.getByTestId('forum-sort-menu').click()
   await expect(page.getByRole('menu')).toBeVisible()
   const menu = (await page.getByRole('menu').boundingBox())!
@@ -193,7 +199,6 @@ test('one initial failure state retries all regions and preserves topics on a la
   expect(queries).toEqual([null, null])
   release()
   await expect(forum.getByTestId('forum-topic-item')).toHaveCount(1)
-  await page.getByTestId('forum-load-more').click()
   await expect(page.getByTestId('forum-load-more-error')).toBeVisible()
   await expect(forum.getByTestId('forum-topic-item')).toHaveCount(1)
   await expect(forum.getByTestId('forum-skeleton')).toHaveCount(0)

@@ -10,7 +10,7 @@ export type ReviewChangeUnit = 'episode' | 'track' | 'image' | 'release' | 'chap
 
 export type ReviewChange =
   | { kind: 'title', before: string, after: string }
-  | { kind: 'summary' | 'body' | 'cover' }
+  | { kind: 'summary' | 'body' | 'cover' | 'downloads' }
   | { kind: 'rating' | 'visibility', before: string, after: string }
   | { kind: 'tags' | 'taxonomy', added: string[], removed: string[] }
   /** 类型专有的作品信息（专辑信息、图集布局、开发者与引擎等）；fields 为改过的字段名 */
@@ -40,7 +40,17 @@ export function summarizeRevisionChanges(
   if (current.rating !== proposed.rating) changes.push({ kind: 'rating', before: current.rating, after: proposed.rating })
   if (current.visibility !== proposed.visibility) changes.push({ kind: 'visibility', before: current.visibility, after: proposed.visibility })
   if (bodyFingerprint(current.bodyHtml) !== bodyFingerprint(proposed.bodyHtml)) changes.push({ kind: 'body' })
+  if ((current.downloads != null || proposed.downloads != null)
+    && downloadsFingerprint(current) !== downloadsFingerprint(proposed)) {
+    changes.push({ kind: 'downloads' })
+  }
   return [...changes, ...typedChanges(current.content, proposed.content)]
+}
+
+function downloadsFingerprint(article: ContentArticleDetail): string {
+  const ebookPolicy = article.type === 'LITERATURE' ? (article.downloads?.ebookPolicy ?? 'ALLOW') : 'ALLOW'
+  const resources = (article.downloads?.resources ?? []).map(item => `${item.assetId}:${item.policy}`)
+  return fingerprint([ebookPolicy, resources])
 }
 
 function typedChanges(current: ContentArticleDetail['content'], proposed: ContentArticleDetail['content']): ReviewChange[] {
@@ -75,7 +85,7 @@ function typedChanges(current: ContentArticleDetail['content'], proposed: Conten
       ...itemChanges('release', current.releases, proposed.releases, release => release.versionName, release => fingerprint([
         release.versionName, release.releaseDate, release.notes,
         release.packages.map(item => [item.label, item.platform, item.architecture, item.source.id]),
-        release.links.map(link => [link.label, link.platform, link.url, link.extractionCode])
+        release.links.map(link => [link.label, link.platform, link.url, link.extractionCode, link.downloadPolicy ?? 'ALLOW'])
       ]))
     ]
   }

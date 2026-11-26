@@ -22,7 +22,8 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
   test.setTimeout(240_000)
   const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
   const contextOptions = { baseURL, locale: 'zh-CN', viewport: buyer.viewportSize(),
-    isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch) }
+    isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch),
+    userAgent: info.project.use.userAgent, deviceScaleFactor: info.project.use.deviceScaleFactor }
   const sellerContext = await browser.newContext(contextOptions)
   const adminContext = await browser.newContext(contextOptions)
   const seller = await sellerContext.newPage()
@@ -47,25 +48,25 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
     await admin.getByTestId(`admin-merchant-approve-${application.id}`).click()
     await expect(admin.getByTestId(`admin-merchant-approve-${application.id}`)).toHaveCount(0)
     await seller.reload()
-    await seller.getByTestId('account-merchant-enter-workspace').click()
+    await expect(seller.getByTestId('account-merchant-credential')).toBeVisible()
+    if (device === 'mobile') await seller.getByTestId('topbar-mobile-menu').click()
+    const sidebar = seller.getByTestId(device === 'mobile' ? 'mobile-sidebar-drawer' : 'desktop-sidebar-region')
+    await sidebar.getByTestId('user-menu-trigger').click()
+    await seller.getByTestId('user-menu-merchant').click()
     await expect(seller).toHaveURL(/\/merchant$/)
 
     await seller.goto('/merchant/products')
     await seller.getByTestId('merchant-products-create').click()
     const title = `事务验收商品 ${device}`
     await field(seller, 'merchant-products-title', title)
-    const product = await action(seller, 'POST', '/api/commerce/merchant/products',
-      () => seller.getByTestId('merchant-products-product-save').click())
-    await seller.getByTestId(`merchant-products-add-sku-${product.id}`).click()
-    await field(seller, 'merchant-products-sku-name', '标准规格')
-    await field(seller, 'merchant-products-sku-money', '10.00')
-    await field(seller, 'merchant-products-sku-points', '100')
-    await field(seller, 'merchant-products-sku-stock', '5')
-    const stocked = await action(seller, 'PUT', `/api/commerce/merchant/products/${product.id}/skus`,
-      () => seller.getByTestId('merchant-products-sku-save').click())
+    await field(seller, 'product-single-sku-name', '标准规格')
+    await field(seller, 'product-single-price-amount', '10.00')
+    await field(seller, 'product-single-price-points', '100')
+    await field(seller, 'product-single-stock', '5')
+    const product = await action(seller, 'POST', '/api/commerce/merchant/products/workspace',
+      () => seller.getByTestId('merchant-products-submit-listing').click())
+    const stocked = product
     expect(stocked.skus[0].stockQuantity).toBe(5)
-    await action(seller, 'POST', `/api/commerce/merchant/products/${product.id}/submit`,
-      () => seller.getByTestId(`merchant-products-submit-${product.id}`).click())
     await admin.goto('/admin/commerce/products')
     await admin.getByTestId(`admin-products-approve-${product.id}`).click()
     await expect(admin.getByTestId(`admin-products-approve-${product.id}`)).toHaveCount(0)
@@ -101,7 +102,7 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
     const firstOrder = await purchase()
     const forbidden = await admin.request.get(`/api/commerce/orders/${firstOrder}`)
     expect(forbidden.status()).toBe(404)
-    await seller.goto(`/merchant/orders/${firstOrder}`)
+    await seller.goto(`/merchant/orders?orderId=${firstOrder}`)
     await seller.getByTestId('merchant-order-detail-ship').click()
     await field(seller, 'merchant-order-detail-carrier', '测试承运商')
     await field(seller, 'merchant-order-detail-tracking-no', 'TEST202611060001')
@@ -147,8 +148,12 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
       await action(seller, 'PUT', '/api/commerce/merchant/return-address',
         () => seller.getByTestId('merchant-return-address-save').click())
       await seller.goto('/merchant/promotions')
+      await expect(seller.getByTestId('mascot-recall-button')).toHaveCount(0)
       await field(seller, 'merchant-spend-discount-threshold-0', '8.00')
       await field(seller, 'merchant-spend-discount-discount-0', '1.00')
+      await expect(seller.getByTestId('merchant-spend-discount-preview')).toContainText('8')
+      await expect.poll(() => seller.getByTestId('merchant-spend-discount-save')
+        .evaluate(element => !(element as HTMLElement & { disabled: boolean }).disabled)).toBe(true)
       await action(seller, 'PUT', '/api/commerce/merchant/spend-discount',
         () => seller.getByTestId('merchant-spend-discount-save').click())
       await seller.goto('/merchant/products')
@@ -196,7 +201,7 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
       expect(Number(bought.totalAmount)).toBe(9)
       expect(Number(bought.shippingAmount)).toBe(2)
       expect(Number(bought.discountAmount)).toBe(1)
-      await seller.goto(`/merchant/orders/${returnOrder}`)
+      await seller.goto(`/merchant/orders?orderId=${returnOrder}`)
       await seller.getByTestId('merchant-order-detail-ship').click()
       await field(seller, 'merchant-order-detail-carrier', '测试承运商')
       await field(seller, 'merchant-order-detail-tracking-no', 'OUTBOUND-TEST')
@@ -285,7 +290,7 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
 
     await test.step('completed points order waits for settlement without becoming cash income', async () => {
       const pointsOrder = await purchase('points')
-      await seller.goto(`/merchant/orders/${pointsOrder}`)
+      await seller.goto(`/merchant/orders?orderId=${pointsOrder}`)
       await seller.getByTestId('merchant-order-detail-ship').click()
       await field(seller, 'merchant-order-detail-carrier', '积分订单承运商')
       await field(seller, 'merchant-order-detail-tracking-no', 'POINTS-SETTLEMENT')
@@ -322,16 +327,11 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
         await otherSeller.goto('/merchant/products')
         await otherSeller.getByTestId('merchant-products-create').click()
         await field(otherSeller, 'merchant-products-title', `第二店商品 ${device}`)
-        const otherProduct = await action(otherSeller, 'POST', '/api/commerce/merchant/products',
-          () => otherSeller.getByTestId('merchant-products-product-save').click())
-        await otherSeller.getByTestId(`merchant-products-add-sku-${otherProduct.id}`).click()
-        await field(otherSeller, 'merchant-products-sku-name', '积分规格')
-        await field(otherSeller, 'merchant-products-sku-points', '100')
-        await field(otherSeller, 'merchant-products-sku-stock', '2')
-        await action(otherSeller, 'PUT', `/api/commerce/merchant/products/${otherProduct.id}/skus`,
-          () => otherSeller.getByTestId('merchant-products-sku-save').click())
-        await action(otherSeller, 'POST', `/api/commerce/merchant/products/${otherProduct.id}/submit`,
-          () => otherSeller.getByTestId(`merchant-products-submit-${otherProduct.id}`).click())
+        await field(otherSeller, 'product-single-sku-name', '积分规格')
+        await field(otherSeller, 'product-single-price-points', '100')
+        await field(otherSeller, 'product-single-stock', '2')
+        const otherProduct = await action(otherSeller, 'POST', '/api/commerce/merchant/products/workspace',
+          () => otherSeller.getByTestId('merchant-products-submit-listing').click())
         await admin.goto('/admin/commerce/products')
         await admin.getByTestId(`admin-products-approve-${otherProduct.id}`).click()
         await expect(admin.getByTestId(`admin-products-approve-${otherProduct.id}`)).toHaveCount(0)

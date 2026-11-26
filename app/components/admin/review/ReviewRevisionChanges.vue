@@ -1,5 +1,7 @@
 <script setup lang="ts">
-/** 修订稿改了什么：审核员先扫一眼改动清单，再切到修订稿或线上版本细看 */
+/**
+ * 修订稿差异摘要卡片：按字段汇总待审修订稿与当前线上版本的差异项，供审核员快速定位变更点。
+ */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/content-article'
@@ -8,7 +10,6 @@ import { summarizeRevisionChanges, type ReviewChange } from '../../../features/c
 const props = defineProps<{ current: ContentArticleDetail, proposed: ContentArticleDetail }>()
 
 const CHANGES = 'admin.content.review.changes'
-/** 名称太多时只列前几个，其余给个数 */
 const MAX_NAMES = 5
 const { t, locale } = useI18n()
 
@@ -61,9 +62,14 @@ function counted(added: string[], removed: string[], changed: string[]): string[
 
 <template>
   <section data-testid="review-revision-changes" class="revision-changes">
-    <header>
-      <h2>{{ t(`${CHANGES}.heading`) }}</h2>
-      <p>{{ t(`${CHANGES}.hint`) }}</p>
+    <header class="flex items-start gap-2.5">
+      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+        <UIcon name="i-lucide-git-compare-arrows" class="size-4" />
+      </span>
+      <div>
+        <h2>{{ t(`${CHANGES}.heading`) }}</h2>
+        <p>{{ t(`${CHANGES}.hint`) }}</p>
+      </div>
     </header>
     <ul v-if="changes.length">
       <li v-for="(change, index) in changes" :key="`${change.kind}-${index}`" :data-testid="`review-change-${change.kind}`">
@@ -76,12 +82,65 @@ function counted(added: string[], removed: string[], changed: string[]): string[
 </template>
 
 <style scoped>
-.revision-changes { display:grid; gap:12px; padding:20px 24px; border-radius:var(--md-sys-shape-large,16px); background:var(--md-sys-color-surface-container); }
-.revision-changes h2 { font-size:15px; font-weight:650; }
-.revision-changes header p,.revision-changes__none { margin-top:2px; color:var(--md-sys-color-on-surface-variant); font-size:12px; }
-.revision-changes ul { display:grid; gap:8px; }
-.revision-changes li { display:grid; grid-template-columns:7rem minmax(0,1fr); column-gap:12px; font-size:13px; }
-.revision-changes li strong { grid-row:span 3; font-weight:600; }
-.revision-changes li span { grid-column:2; color:var(--md-sys-color-on-surface-variant); overflow-wrap:anywhere; }
-@media (max-width:700px) { .revision-changes li { grid-template-columns:1fr; } .revision-changes li strong,.revision-changes li span { grid-column:1; grid-row:auto; } }
+.revision-changes {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--md-sys-shape-large, 16px);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.revision-changes h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.revision-changes header p,
+.revision-changes__none {
+  margin: 2px 0 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+}
+
+.revision-changes ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.revision-changes li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  font-size: 12.5px;
+}
+
+.revision-changes li strong {
+  grid-row: span 3;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.revision-changes li span {
+  grid-column: 2;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .revision-changes li {
+    grid-template-columns: 1fr;
+  }
+  .revision-changes li strong,
+  .revision-changes li span {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
 </style>

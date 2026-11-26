@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import { isArticleNotFoundError } from '../../../features/content/api/article-detail'
+import { isArticleLoginRequired, isArticleNotFoundError } from '../../../features/content/api/article-detail'
+import { useI18n } from '#imports'
+import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
 
 const props = withDefaults(defineProps<{
   pageTestId: string
@@ -28,6 +30,11 @@ const retryPending = ref(false)
 const failed = computed(() => !props.focusMode && (Boolean(props.loadError) || retryPending.value))
 const focused = computed(() => props.focusMode || failed.value)
 const missing = computed(() => isArticleNotFoundError(props.loadError))
+const loginRequired = computed(() => isArticleLoginRequired(props.loadError))
+const { t } = useI18n()
+const { goToAuthPage } = useAuthNavigation()
+const interactive = ref(false)
+onMounted(() => { interactive.value = true })
 
 async function retryLoad() {
   if (retryPending.value || !props.retry) return
@@ -62,7 +69,12 @@ async function retryLoad() {
           : 'space-y-5'
       ]"
     >
-      <LoadErrorState v-if="failed" :message="missing ? notFoundMessage : failureMessage" :pending="retryPending" :retryable="!missing && Boolean(retry)" @retry="retryLoad" />
+      <LoadErrorState v-if="loginRequired" :title="t('contentAccess.login')" icon="i-lucide-lock-keyhole" :message="t('contentAccess.membersOnly')" :retryable="false">
+        <template #actions>
+          <md-filled-button data-testid="content-member-login" :disabled="!interactive" @click="goToAuthPage('login')">{{ t('contentAccess.login') }}</md-filled-button>
+        </template>
+      </LoadErrorState>
+      <LoadErrorState v-else-if="failed" :message="missing ? notFoundMessage : failureMessage" :pending="retryPending" :retryable="!missing && Boolean(retry)" @retry="retryLoad" />
       <slot v-else />
     </main>
 

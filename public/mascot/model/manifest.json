@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "id": "sg1",
+  "version": "2026.09.27.3",
+  "runtime": "cubism-core",
+  "mocVersion": 5,
+  "bounds": [
+    2441.445,
+    1920.95,
+    5775.555,
+    6319.05
+  ],
+  "surfaces": {
+    "sign": {
+      "drawable": "ArtMeshObjects",
+      "texture": 1,
+      "region": [
+        0,
+        0,
+        0.47,
+        0.255
+      ],
+      "center": [
+        0.248,
+        0.154
+      ],
+      "angle": -0.13,
+      "hitUV": [
+        [
+          0.035,
+          0.12
+        ],
+        [
+          0.436,
+          0.052
+        ],
+        [
+          0.44,
+          0.192
+        ],
+        [
+          0.068,
+          0.238
+        ]
+      ]
+    }
+  },
+  "capabilities": {
+    "parameters": [
+      "ParamAngleX",
+      "ParamAngleY",
+      "ParamAngleZ",
+      "ParamBodyAngleX",
+      "ParamBodyAngleY",
+      "ParamBodyAngleZ",
+      "ParamEyeLOpen",
+      "ParamEyeROpen",
+      "ParamEyeBallX",
+      "ParamEyeBallY",
+      "ParamEyeBallForm",
+      "ParamBrowLY",
+      "ParamBrowRY",
+      "ParamMouthForm",
+      "ParamMouthOpenY",
+      "ParamBreath",
+      "ParamHairFringeLeft",
+      "ParamHairFringeRight",
+      "ParamHairSideLeft",
+      "ParamHairBraidLeft",
+      "ParamHairBraidRight",
+      "ParamHairLowerLeft",
+      "ParamHairLowerRight",
+      "ParamHairTipLeft",
+      "ParamHairTipRight"
+    ],
+    "physicsGroups": 10,
+    "hairPhysicsGroups": 9,
+    "gestures": [
+      "nod",
+      "shake",
+      "greet"
+    ],
+    "speech": "text-rhythm-and-external-envelope"
+  },
+  "files": {
+    "moc": {
+      "path": "sg1.moc3",
+      "bytes": 962944,
+      "sha256": "e815112193979a996d62c649b1da05f73ae2c0d861e4a2909310456c692e7e10"
+    },
+    "motion": {
+      "path": "idle.json",
+      "bytes": 10133,
+      "sha256": "d48d11a13bf93cd78fd8a21d14bbcd81f62754a97a42d63dc6f9af02976484ef"
+    },
+    "physics": {
+      "path": "physics.json",
+      "bytes": 24718,
+      "sha256": "4b2591275b6c540747570b843b6df3c4226ad9c779932440829afbe01c06eb56"
+    },
+    "textures": [
+      {
+        "path": "texture-0.png",
+        "bytes": 161654,
+        "sha256": "9014523e3c58fdaff744fed195c8350f096c9a0ce3049e295d5cfdd7f9bf7755"
+      },
+      {
+        "path": "texture-1.png",
+        "bytes": 368328,
+        "sha256": "cb7a0843945feca181658f23260f3bebd8c0b5ec4c09e0ecff1b4e34cc8ab911"
+      },
+      {
+        "path": "texture-2.png",
+        "bytes": 334514,
+        "sha256": "e6af3062c7ae05895cafe97920594b458cdaf64d99a4855e1e2927c497cd86a5"
+      }
+    ],
+    "texturesLow": [
+      {
+        "path": "texture-low-0.png",
+        "bytes": 74674,
+        "sha256": "a83b05d3975515171055b89d4f7933af7b2c88e73a3f388a8d518e01e237a3b2"
+      },
+      {
+        "path": "texture-low-1.png",
+        "bytes": 169566,
+        "sha256": "f2aa676738c02b2921f4662df65cc0e5a03902a8c768b3a395e7978f85e411c2"
+      },
+      {
+        "path": "texture-low-2.png",
+        "bytes": 154935,
+        "sha256": "062d7c0ed887513561c070d845e2f5e90e6f42c5f03f051f3624dc6954bdc68c"
+      }
+    ],
+    "fallback": {
+      "path": "fallback.png",
+      "bytes": 16838,
+      "sha256": "c576913217454eff8727951429905132d8e3e3f81fa0678c86c75b74d4ed559c"
+    }
+  },
+  "provenance": {
+    "source": "SG1 approved segmented-hair puppet",
+    "exporter": "PSD2Live + Umamo, color CountInfo fix",
+    "profile": "SegmentedHairProfile",
+    "sourceArtChanged": false
+  }
+}

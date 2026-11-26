@@ -37,20 +37,37 @@ describe('MusicFeatureCarousel', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('keeps publisher names and avatars synchronized with the selected music and handles failed avatars', async () => {
-    const wrapper = mount(MusicFeatureCarousel, { props: { items: [{ ...items[0]!, avatarUrl: '/publisher.jpg' }, { ...items[1]!, author: '另一位发布者', avatarUrl: '/other-publisher.jpg' }, items[2]!] }, global })
+  it('keeps publisher names, avatars and engagement metrics synchronized with the selected music and handles failed avatars', async () => {
+    const wrapper = mount(MusicFeatureCarousel, {
+      props: {
+        items: [
+          { ...items[0]!, avatarUrl: '/publisher.jpg', duration: '03:45', views: '1.2万', likes: '328' },
+          { ...items[1]!, author: '另一位发布者', avatarUrl: '/other-publisher.jpg', views: '86', likes: '9' },
+          items[2]!
+        ]
+      },
+      global
+    })
     try {
       const publisher = () => wrapper.get('[data-testid="music-carousel-publisher"]')
       expect(publisher().text()).toBe('发布者')
       expect(publisher().get('img').attributes('src')).toBe('/publisher.jpg')
+      expect(wrapper.get('[data-testid="music-carousel-duration"]').text()).toBe('03:45')
+      expect(wrapper.get('[data-testid="music-carousel-views"]').text()).toBe('1.2万')
+      expect(wrapper.get('[data-testid="music-carousel-likes"]').text()).toBe('328')
       await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
       expect(publisher().text()).toBe('另一位发布者')
       expect(publisher().get('img').attributes('src')).toBe('/other-publisher.jpg')
+      expect(wrapper.find('[data-testid="music-carousel-duration"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="music-carousel-views"]').text()).toBe('86')
+      expect(wrapper.get('[data-testid="music-carousel-likes"]').text()).toBe('9')
       await publisher().get('img').trigger('error')
       expect(publisher().find('[data-testid="content-publisher-avatar-fallback"]').exists()).toBe(true)
       await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
       expect(publisher().text()).toBe('发布者')
       expect(publisher().find('[data-testid="content-publisher-avatar-fallback"]').exists()).toBe(true)
+      expect(wrapper.get('[data-testid="music-carousel-views"]').text()).toBe('1')
+      expect(wrapper.get('[data-testid="music-carousel-likes"]').text()).toBe('0')
     } finally { wrapper.unmount() }
   })
 
@@ -90,17 +107,27 @@ describe('MusicFeatureCarousel', () => {
     expect(wrapper.find('section').exists()).toBe(false)
   })
 
-  it('hides the cover overlay while the covers resize and brings it back afterwards', async () => {
+  it('keeps recommendation text hidden through the latest resize and clears the state when the feed changes', async () => {
     vi.useFakeTimers()
     const wrapper = mount(MusicFeatureCarousel, { props: { items }, global })
     try {
-      expect(wrapper.get('section').attributes('data-turning')).toBeUndefined()
+      const root = wrapper.get('section')
+      expect(root.attributes('data-turning')).toBeUndefined()
       await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
-      expect(wrapper.get('section').attributes('data-turning')).toBe('true')
-      await vi.advanceTimersByTimeAsync(500)
-      expect(wrapper.get('section').attributes('data-turning')).toBeUndefined()
+      expect(root.attributes('data-turning')).toBe('true')
+      await vi.advanceTimersByTimeAsync(300)
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(root.attributes('data-turning')).toBe('true')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(root.attributes('data-turning')).toBeUndefined()
+      await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
+      await wrapper.setProps({ items: [items[0]!] })
+      expect(root.attributes('data-turning')).toBeUndefined()
+      expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 1')
     } finally {
       wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
       vi.useRealTimers()
     }
   })
@@ -162,6 +189,9 @@ describe('MusicFeatureCarousel', () => {
       expect(wrapper.find('[data-testid="music-carousel-pause"]').exists()).toBe(false)
       await wrapper.get('[data-testid="music-carousel-next"]').trigger('click')
       expect(wrapper.get('[data-testid="music-carousel-title"]').text()).toBe('音乐 2')
-    } finally { media.mockRestore() }
+      expect(wrapper.get('section').attributes('data-turning')).toBeUndefined()
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { media.mockRestore(); vi.useRealTimers() }
   })
 })

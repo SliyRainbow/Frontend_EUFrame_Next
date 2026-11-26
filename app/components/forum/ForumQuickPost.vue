@@ -21,8 +21,10 @@ const { isAuthenticated, currentUser } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const { canModerate } = useForumModeration({ immediate: true })
 const form = useForumQuickPost({ boards: toRef(props, 'boards'), activeBoard: toRef(props, 'activeBoard'), activeSubject: toRef(props, 'activeSubject'), canModerate })
-const { board, type, title, topicName, text, cover, images, error, result, busy, dirty, submitting, accept } = form
+const { board, type, title, topicName, text, cover, images, error, result, busy, dirty, submitting, postingRestrictionReason, accept } = form
 const showTextCount = computed(() => text.value.length >= QUICK_POST_TEXT_LIMIT * 0.9)
+const bodyFocused = ref(false)
+const expanded = computed(() => bodyFocused.value || Boolean(title.value.trim() || text.value.trim() || images.value.length))
 const { el: textarea } = useAutoGrowTextarea(text, 300)
 const policy = useUploadPolicy()
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -63,14 +65,15 @@ function pasteImages(event: ClipboardEvent) {
   <section data-testid="forum-quick-post" class="forum-quick-post" :aria-label="t('forum.quickPost.heading')">
     <template v-if="!isAuthenticated">
       <ContentPublisherAvatar class="forum-quick-post__avatar" />
-      <button type="button" class="forum-quick-post__guest-prompt" @click="openAuthDialog('login')">{{ t('forum.feed.composePromptShort') }}</button>
+      <button type="button" class="forum-quick-post__guest-prompt" @click="openAuthDialog('login')">
+        <UIcon name="i-lucide-pen-line" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+        <span class="truncate">{{ t('forum.feed.composePromptShort') }}</span>
+        <md-ripple />
+      </button>
       <md-filled-button data-testid="forum-compose-button" @click="openAuthDialog('login')">{{ t('forum.compose') }}</md-filled-button>
     </template>
     <form v-else class="forum-quick-post__form" @submit.prevent="publish">
-      <header class="forum-quick-post__header">
-        <ContentPublisherAvatar :src="currentUser?.avatarUrl" class="forum-quick-post__avatar" />
-        <h2>{{ t('forum.quickPost.heading') }}</h2>
-      </header>
+      <h2 class="sr-only">{{ t('forum.quickPost.heading') }}</h2>
 
       <div v-if="result" data-testid="quick-post-result" role="status" class="forum-quick-post__result">
         <UIcon :name="result.status === 'PENDING' ? 'i-lucide-clock' : 'i-lucide-circle-check'" class="size-4 shrink-0" aria-hidden="true" />
@@ -78,20 +81,31 @@ function pasteImages(event: ClipboardEvent) {
         <NuxtLink :to="result.status === 'PUBLISHED' ? `/community/topic/${result.id}` : '/creator/topics'">{{ t('forum.quickPost.viewResult') }}</NuxtLink>
       </div>
 
-      <label class="forum-quick-post__title">
-        <span class="sr-only">{{ t('creator.editor.title') }}</span>
-        <input v-model="title" data-testid="quick-post-title" :disabled="submitting" :maxlength="FORUM_TITLE_MAX_LENGTH" :placeholder="t('forum.editor.titlePlaceholder')" autocomplete="off">
-        <span aria-hidden="true">{{ title.length }}/{{ FORUM_TITLE_MAX_LENGTH }}</span>
-      </label>
-      <label class="forum-quick-post__body">
-        <span class="sr-only">{{ t('creator.editor.body') }}</span>
-        <textarea
-          ref="textarea" v-model="text" data-testid="quick-post-body" rows="3" :disabled="submitting" :maxlength="QUICK_POST_TEXT_LIMIT"
-          :placeholder="t('forum.quickPost.bodyPlaceholder')" @paste="pasteImages"
-          @keydown.enter.ctrl.exact.prevent="!$event.isComposing && publish()"
-          @keydown.enter.meta.exact.prevent="!$event.isComposing && publish()"
-        />
-      </label>
+      <div v-if="postingRestrictionReason" data-testid="forum-posting-policy-notice" role="status" class="rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ postingRestrictionReason }}
+      </div>
+
+      <div v-else class="forum-quick-post__composer">
+        <ContentPublisherAvatar :src="currentUser?.avatarUrl" class="forum-quick-post__avatar forum-quick-post__avatar--composer" />
+        <div class="forum-quick-post__well">
+          <label class="forum-quick-post__title">
+            <span class="sr-only">{{ t('creator.editor.title') }}</span>
+            <input v-model="title" data-testid="quick-post-title" :disabled="submitting" :maxlength="FORUM_TITLE_MAX_LENGTH" :placeholder="t('forum.editor.titlePlaceholder')" autocomplete="off">
+            <span aria-hidden="true">{{ title.length }}/{{ FORUM_TITLE_MAX_LENGTH }}</span>
+          </label>
+          <label class="forum-quick-post__body" :class="{ 'forum-quick-post__body--expanded': expanded }">
+            <span class="sr-only">{{ t('creator.editor.body') }}</span>
+            <textarea
+              ref="textarea" v-model="text" data-testid="quick-post-body" rows="2" :disabled="submitting" :maxlength="QUICK_POST_TEXT_LIMIT"
+              :placeholder="t('forum.quickPost.bodyPlaceholder')" @paste="pasteImages"
+              @focus="bodyFocused = true"
+              @blur="bodyFocused = false"
+              @keydown.enter.ctrl.exact.prevent="!$event.isComposing && publish()"
+              @keydown.enter.meta.exact.prevent="!$event.isComposing && publish()"
+            />
+          </label>
+        </div>
+      </div>
 
       <div v-if="images.length" class="forum-quick-post__images" data-testid="quick-post-images">
         <div v-for="image in images" :key="image.id" class="forum-quick-post__image">
@@ -121,18 +135,18 @@ function pasteImages(event: ClipboardEvent) {
           <UMdMenu
             :items="boardItems" :aria-label="t('forum.editor.board')" test-id="quick-post-board"
             :disabled="busy || boardsPending || !form.postableBoards.value.length"
-            trigger-class="min-h-10 max-w-full gap-1.5 rounded-full px-2 text-xs"
+            trigger-class="min-h-9 max-w-full gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 text-xs font-medium transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]"
             class="forum-quick-post__board" @select="board = $event.key"
           >
-            <template #trigger><UIcon name="i-lucide-layout-grid" class="size-4 shrink-0" aria-hidden="true" /><span class="truncate">{{ form.selectedBoard.value?.name || t('forum.editor.board') }}</span><UIcon name="i-lucide-chevron-down" class="size-3 shrink-0" aria-hidden="true" /></template>
+            <template #trigger><UIcon name="i-lucide-layout-grid" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span class="truncate">{{ form.selectedBoard.value?.name || t('forum.editor.board') }}</span><UIcon name="i-lucide-chevron-down" class="size-3 shrink-0" aria-hidden="true" /></template>
           </UMdMenu>
-          <UMdMenu :items="typeItems" :disabled="busy" :aria-label="t('forum.editor.type')" test-id="quick-post-type" trigger-class="min-h-10 gap-1.5 rounded-full px-2 text-xs" @select="type = $event.key === 'QUESTION' ? 'QUESTION' : 'DISCUSSION'">
-            <template #trigger><UIcon :name="type === 'QUESTION' ? 'i-lucide-circle-help' : 'i-lucide-message-square'" class="size-4" aria-hidden="true" /><span>{{ t(type === 'QUESTION' ? 'forum.editor.typeQuestion' : 'forum.editor.typeDiscussion') }}</span></template>
+          <UMdMenu :items="typeItems" :disabled="busy" :aria-label="t('forum.editor.type')" test-id="quick-post-type" trigger-class="min-h-9 gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 text-xs font-medium transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]" @select="type = $event.key === 'QUESTION' ? 'QUESTION' : 'DISCUSSION'">
+            <template #trigger><UIcon :name="type === 'QUESTION' ? 'i-lucide-circle-help' : 'i-lucide-message-square'" class="size-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span>{{ t(type === 'QUESTION' ? 'forum.editor.typeQuestion' : 'forum.editor.typeDiscussion') }}</span></template>
           </UMdMenu>
           <input ref="fileInput" type="file" multiple :accept="accept" data-testid="quick-post-image-input" class="sr-only" :disabled="busy" @change="pickFiles">
           <ForumSubjectPicker v-model="topicName" :disabled="busy" />
           <button type="button" :disabled="busy || images.length >= QUICK_POST_IMAGE_LIMIT" data-testid="quick-post-add-images" :title="policy.hint('siteImage')" class="forum-quick-post__tool" @click="fileInput?.click()">
-            <UIcon name="i-lucide-image" class="size-4" aria-hidden="true" />{{ t('forum.quickPost.images') }}<span v-if="images.length">{{ images.length }}/{{ QUICK_POST_IMAGE_LIMIT }}</span>
+            <UIcon name="i-lucide-image" class="size-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" />{{ t('forum.quickPost.images') }}<span v-if="images.length" class="tabular-nums">{{ images.length }}/{{ QUICK_POST_IMAGE_LIMIT }}</span><md-ripple :disabled="busy || images.length >= QUICK_POST_IMAGE_LIMIT" />
           </button>
         </div>
         <div class="forum-quick-post__submit">
@@ -148,39 +162,51 @@ function pasteImages(event: ClipboardEvent) {
 </template>
 
 <style scoped>
-.forum-quick-post { display: flex; align-items: center; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--md-sys-color-surface-container-low); padding: 1rem 1.25rem; color: var(--md-sys-color-on-surface); }
-.forum-quick-post__avatar { width: 2rem; height: 2rem; }
-.forum-quick-post__guest-prompt { min-width: 0; min-height: 2.75rem; flex: 1; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); padding-inline: 1rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem; text-align: left; }
-.forum-quick-post__form { min-width: 0; width: 100%; }
-.forum-quick-post__header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
-.forum-quick-post__header h2 { font-size: 0.875rem; font-weight: 600; }
-.forum-quick-post__title { display: flex; gap: 0.5rem; align-items: center; border-bottom: 1px solid var(--md-sys-color-outline-variant); padding-block: 0.5rem; }
-.forum-quick-post__title input { min-width: 0; width: 100%; background: transparent; font-size: 0.875rem; font-weight: 500; outline: none; }
+.forum-quick-post { display: flex; align-items: center; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--md-sys-color-surface-container-low); padding: 0.875rem 1.125rem; color: var(--md-sys-color-on-surface); }
+.forum-quick-post__avatar { width: 2.25rem; height: 2.25rem; flex-shrink: 0; }
+.forum-quick-post__avatar--composer { margin-top: 0.25rem; }
+.forum-quick-post__guest-prompt { position: relative; display: inline-flex; min-width: 0; min-height: 2.625rem; flex: 1; align-items: center; gap: 0.625rem; overflow: hidden; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); padding-inline: 1rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem; text-align: left; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-quick-post__guest-prompt:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+.forum-quick-post__form { display: flex; min-width: 0; width: 100%; flex-direction: column; gap: 0.625rem; }
+.forum-quick-post__composer { display: flex; align-items: flex-start; gap: 0.75rem; min-width: 0; }
+.forum-quick-post__well { min-width: 0; flex: 1; }
+.forum-quick-post__title { display: flex; gap: 0.5rem; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent); padding-block: 0.375rem 0.5rem; transition: border-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-quick-post__title:focus-within { border-color: var(--md-sys-color-primary); }
+.forum-quick-post__title input { min-width: 0; width: 100%; background: transparent; font-size: 0.875rem; font-weight: 600; outline: none; }
+.forum-quick-post__title input::placeholder { font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
 .forum-quick-post__title > span:last-child { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .forum-quick-post__body { display: block; }
-.forum-quick-post__body textarea { display: block; width: 100%; min-height: 7rem; resize: vertical; background: transparent; padding-block: 0.75rem; font-size: 0.875rem; line-height: 1.65; outline: none; }
-.forum-quick-post__title:focus-within { border-color: var(--md-sys-color-primary); }
+.forum-quick-post__body textarea { display: block; width: 100%; min-height: 2.875rem; resize: vertical; background: transparent; padding-block: 0.5rem 0.25rem; font-size: 0.875rem; line-height: 1.6; outline: none; transition: min-height var(--ui-duration-standard) var(--md-motion-emphasized); }
+.forum-quick-post__body--expanded textarea { min-height: 5.25rem; }
 .forum-quick-post__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.forum-quick-post__tools { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 0.25rem; }
+.forum-quick-post__tools { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 0.375rem; }
 .forum-quick-post__board { max-width: 13rem; min-width: 0; }
-.forum-quick-post__tool { display: inline-flex; min-height: 2.5rem; align-items: center; gap: 0.375rem; border-radius: var(--md-sys-shape-full); padding-inline: 0.5rem; font-size: 0.75rem; }
+.forum-quick-post__tool { position: relative; display: inline-flex; min-height: 2.25rem; align-items: center; gap: 0.375rem; overflow: hidden; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); padding-inline: 0.75rem; font-size: 0.75rem; font-weight: 500; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-quick-post__tool:hover:not(:disabled) { background: var(--md-sys-color-surface-container-high); }
 .forum-quick-post__submit { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
-.forum-quick-post__images { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+.forum-quick-post__images { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.75rem; }
 .forum-quick-post__image { position: relative; min-width: 0; }
 .forum-quick-post__image > img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--md-sys-shape-small); }
 .forum-quick-post__cover { width: 100%; min-height: 2rem; border-radius: var(--md-sys-shape-small); padding-inline: 0.25rem; font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant); }
 .forum-quick-post__cover[aria-pressed="true"] { color: var(--md-sys-color-primary); font-weight: 600; }
 .forum-quick-post__remove { position: absolute; top: 0.25rem; right: 0.25rem; display: grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-high); }
 .forum-quick-post__upload-state { display: flex; min-height: 5rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-surface-container); padding: 0.5rem; font-size: 0.75rem; overflow-wrap: anywhere; }
-.forum-quick-post__error, .forum-quick-post__image-error { margin-block: 0.5rem; color: var(--md-sys-color-error); font-size: 0.75rem; }
-.forum-quick-post__hint { margin-block: 0.5rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; }
-.forum-quick-post__result { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-secondary-container); padding: 0.75rem; color: var(--md-sys-color-on-secondary-container); font-size: 0.75rem; }
-.forum-quick-post__result a { margin-left: auto; text-decoration: underline; }
+.forum-quick-post__error, .forum-quick-post__image-error { margin: 0; color: var(--md-sys-color-error); font-size: 0.75rem; }
+.forum-quick-post__hint { margin: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; }
+.forum-quick-post__result { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-secondary-container); padding: 0.75rem 0.875rem; color: var(--md-sys-color-on-secondary-container); font-size: 0.75rem; }
+.forum-quick-post__result a { margin-left: auto; font-weight: 600; text-decoration: underline; }
 .forum-quick-post button:disabled { cursor: not-allowed; opacity: 0.5; }
 .forum-quick-post button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 @media (max-width: 639px) {
-  .forum-quick-post { padding: 0.75rem; gap: 0.5rem; }
-  .forum-quick-post__guest-prompt { font-size: 0.75rem; padding-inline: 0.5rem; }
+  .forum-quick-post { padding: 0.75rem; gap: 0.5rem; border-radius: var(--md-sys-shape-large); }
+  .forum-quick-post__avatar--composer { display: none; }
+  .forum-quick-post__guest-prompt { font-size: 0.75rem; padding-inline: 0.75rem; }
   .forum-quick-post__board { max-width: 11rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forum-quick-post__guest-prompt,
+  .forum-quick-post__well,
+  .forum-quick-post__body textarea,
+  .forum-quick-post__tool { transition: none; }
 }
 </style>

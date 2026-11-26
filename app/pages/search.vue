@@ -26,7 +26,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
-const { sessionKey } = useAuthSession()
+const { isAuthenticated, sessionKey } = useAuthSession()
 const search = useSearchResults({ apiBase: useRuntimeConfig().public.apiBase as string | undefined })
 const queryText = (key: string) => {
   const value = route.query[key]
@@ -34,7 +34,21 @@ const queryText = (key: string) => {
 }
 const keyword = computed(() => queryText('q'))
 const tag = computed(() => queryText('tag'))
-const tabs = computed(() => tag.value ? TABS.filter(tab => !['topic', 'user'].includes(tab.key)) : TABS)
+const TAB_MODULE_KEY: Partial<Record<SearchTabKey, string>> = {
+  video: 'video',
+  music: 'music',
+  literature: 'literature',
+  gallery: 'gallery',
+  game: 'games',
+  topic: 'community'
+}
+const tabs = computed(() => TABS.filter((tab) => {
+  if (tag.value && ['topic', 'user'].includes(tab.key)) return false
+  const mod = TAB_MODULE_KEY[tab.key]
+  if (mod && !siteSettings.isModuleEnabled(mod)) return false
+  if (tab.key === 'topic' && !isAuthenticated.value && !siteSettings.community.value.allowGuestView) return false
+  return true
+}))
 const activeTab = computed<SearchTabKey>(() => tabs.value.find(tab => tab.key === queryText('tab'))?.key ?? 'all')
 const currentPage = computed(() => {
   const page = Number(queryText('page') || '1')

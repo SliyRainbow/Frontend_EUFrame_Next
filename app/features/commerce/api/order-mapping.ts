@@ -8,10 +8,11 @@ import type { Order, OrderEvent, OrderLine } from '../model/order'
  * 统一规范化标识符和金额，避免大整数精度丢失及不同入口的金额类型差异。
  */
 
-type OrderLineApiView = Omit<OrderLine, 'id' | 'productId' | 'skuId' | 'unitPriceAmount' | 'lineTotalAmount'> & {
+type OrderLineApiView = Omit<OrderLine, 'id' | 'productId' | 'skuId' | 'imageUrl' | 'unitPriceAmount' | 'lineTotalAmount'> & {
   id: ApiId
   productId: ApiId | null
   skuId: ApiId | null
+  imageUrl?: string | null
   unitPriceAmount: ApiAmount
   lineTotalAmount: ApiAmount
 }
@@ -36,6 +37,8 @@ export function mapOrder(view: OrderApiView): Order {
     ...view,
     id: normalizeId(view.id, 'order id'),
     buyerUserId: normalizeId(view.buyerUserId, 'order buyer id'),
+    buyerName: view.buyerName ?? null,
+    buyerAvatarUrl: view.buyerAvatarUrl ?? null,
     merchantId: normalizeId(view.merchantId, 'order merchant id'),
     totalAmount: normalizeAmount(view.totalAmount) ?? '0',
     shippingAmount: normalizeAmount(view.shippingAmount) ?? '0',
@@ -47,6 +50,7 @@ export function mapOrder(view: OrderApiView): Order {
       id: normalizeId(line.id, 'order line id'),
       productId: line.productId == null ? null : normalizeId(line.productId, 'order line product id'),
       skuId: line.skuId == null ? null : normalizeId(line.skuId, 'order line sku id'),
+      imageUrl: line.imageUrl ?? null,
       unitPriceAmount: normalizeAmount(line.unitPriceAmount),
       lineTotalAmount: normalizeAmount(line.lineTotalAmount) ?? '0'
     }))

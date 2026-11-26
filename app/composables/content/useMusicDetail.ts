@@ -1,6 +1,6 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { useContentDetail } from './useContentDetail'
+import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 import { createEmptyMusicDetail, type MusicDetailDTO } from '../../features/content/model/music-detail'
 import type { FetchArticleDetailOptions } from '../../features/content/api/article-detail'
 import type { ContentRecommendationItem } from '../../types/content'
@@ -29,13 +29,14 @@ export interface UseMusicDetailOptions extends Omit<FetchArticleDetailOptions, '
 }
 
 export function useMusicDetail(id: string | Ref<string>, options: UseMusicDetailOptions = {}) {
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } = useContentDetail<MusicDetailDTO, FetchArticleDetailOptions>(id, {
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } = useContentDetail<MusicDetailDTO, FetchArticleDetailOptions>(id, {
     fetcher: options.fetcher ?? fetchCanonicalMusicDetail,
     createEmpty: createEmptyMusicDetail,
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
     viewerKey: options.viewerKey,
+    mergeBase: mergeArticleDetailBase,
     mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
     deferredSections: {
       comments: articleCommentsSection<MusicDetailDTO>(options.commentPagination, options.commentsFetcher),
@@ -45,5 +46,6 @@ export function useMusicDetail(id: string | Ref<string>, options: UseMusicDetail
       }
     }
   })
-  return { detail, pending, error, loaded, load, loadDeferred, commentsPending: deferredPending.comments!, recommendationsPending: deferredPending.recommendations! }
+  return {
+    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection, detail, pending, error, loaded, load, loadDeferred, commentsPending: deferredPending.comments!, recommendationsPending: deferredPending.recommendations! }
 }

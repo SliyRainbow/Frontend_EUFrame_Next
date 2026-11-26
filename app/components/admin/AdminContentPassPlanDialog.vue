@@ -8,6 +8,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
+import { durationLabel } from '../../features/system-shop/presentation/wallet-price'
 import {
   emptyPassPlanForm,
   passPlanDraftOf,
@@ -47,7 +48,11 @@ watch(() => [props.open, props.editing] as const, ([open, editing]) => {
 const problem = computed(() => passPlanFormProblem(form.value))
 const shownProblem = computed(() => (attempted.value ? problem.value : null))
 
-function chooseDuration(durationDays: string) {
+function chooseDuration(durationDays: string, event?: Event) {
+  if (form.value.durationDays === durationDays) {
+    if (event?.currentTarget) (event.currentTarget as EventTarget & { selected?: boolean }).selected = true
+    return
+  }
   form.value = { ...form.value, durationDays, permanent: false,
     name: t(durationDays === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName') }
 }
@@ -90,7 +95,7 @@ async function save() {
         <div class="space-y-2">
           <p class="text-sm font-medium">{{ t('admin.systemShop.form.durationDays') }}</p>
           <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.systemShop.form.durationDays')">
-            <md-filter-chip v-for="duration in ['30', '15']" :key="duration" :data-testid="`admin-content-pass-plan-duration-${duration}`" :label="`${t(duration === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName')} · ${duration}d`" :selected="form.durationDays === duration || undefined" @click="chooseDuration(duration)" />
+            <md-filter-chip v-for="duration in ['30', '15']" :key="duration" :data-testid="`admin-content-pass-plan-duration-${duration}`" :label="`${t(duration === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName')} · ${durationLabel(Number(duration), t)}`" :selected="form.durationDays === duration || undefined" @click="chooseDuration(duration, $event)" />
           </div>
         </div>
       </template>

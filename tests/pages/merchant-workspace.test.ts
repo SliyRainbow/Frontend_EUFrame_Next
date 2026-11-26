@@ -13,6 +13,7 @@ import MerchantDashboardPage from '../../app/pages/merchant/index.vue'
 import MerchantSettingsPage from '../../app/pages/merchant/settings.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import { useMerchantOrderSummary } from '../../app/composables/commerce/useMerchantOrderSummary'
+import { ApiError } from '../../app/services/http'
 import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
 
 const workspaceApi = vi.hoisted(() => ({ fetchMyShop: vi.fn(), updateShopProfile: vi.fn() }))
@@ -105,6 +106,7 @@ describe('MerchantDashboardPage', () => {
     expect(card.text()).toContain('可提现')
     expect(card.text()).toContain('¥275.00')
     expect(card.attributes('href')).toBe('/merchant/finance')
+    expect(wrapper.get('[data-testid="merchant-dashboard-visit-shop"]').attributes('href')).toBe('/market/shops/11')
   })
 
   it('does not show zero when what can be withdrawn could not be loaded', async () => {
@@ -139,6 +141,48 @@ describe('MerchantDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="merchant-suspended-notice"]').exists()).toBe(true)
+  })
+
+  it('renders order status distribution and funds breakdown charts from live merchant summaries', async () => {
+    const wrapper = mount(MerchantDashboardPage, {
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          MaterialChart: { props: ['kind'], template: '<div :data-chart-kind="kind" />' }
+        }
+      }
+    })
+    await flushPromises()
+
+    const statusChart = wrapper.get('[data-testid="merchant-order-status-chart"]')
+    expect(statusChart.text()).toContain('订单状态分布')
+    expect(statusChart.text()).toContain('15')
+    expect(statusChart.find('[data-chart-kind="distribution"]').exists()).toBe(true)
+
+    const fundsChart = wrapper.get('[data-testid="merchant-funds-chart"]')
+    expect(fundsChart.text()).toContain('店铺资金构成')
+    expect(fundsChart.text()).toContain('已结算 3 单')
+    expect(fundsChart.find('[data-chart-kind="comparison"]').exists()).toBe(true)
+  })
+
+  it('marks an aborted settlement summary fetch as silent when leaving the dashboard mid-request', async () => {
+    const abortedError = new ApiError(0, 'aborted')
+    financeApi.fetchSettlementSummary.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(abortedError), { once: true })
+    }))
+
+    const wrapper = mount(MerchantDashboardPage, {
+      global: {
+        ...global,
+        stubs: { ...global.stubs, MaterialChart: true }
+      }
+    })
+    await flushPromises()
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(abortedError.silent).toBe(true)
   })
 })
 

@@ -20,6 +20,20 @@ export type EvaluationReplyFilter = 'all' | 'replied' | 'unreplied'
 /** 平台处置台的筛选。 */
 export type EvaluationVisibility = 'all' | 'visible' | 'hidden'
 
+/** 平台处置台的重点巡检分档：全部、1–2 星差评、带晒图评价。 */
+export type EvaluationModerationFocus = 'all' | 'negative' | 'with_images'
+
+/** 屏蔽评价时的常用预设理由键。 */
+export const EVALUATION_HIDE_REASON_PRESETS = [
+  'advertising',
+  'abuse',
+  'astroturfing',
+  'inappropriateImage',
+  'offTopic'
+] as const
+
+export type EvaluationHideReasonPreset = typeof EVALUATION_HIDE_REASON_PRESETS[number]
+
 /** 输入上限，与后端 ProductEvaluation / EvaluationImages 的常量及列宽一致。前端限制只是即时反馈。 */
 export const EVALUATION_CONTENT_MAX_LENGTH = 500
 export const EVALUATION_REPLY_MAX_LENGTH = 500
@@ -98,6 +112,7 @@ export interface ModerationEvaluation {
   id: string
   productId: string
   productTitle: string | null
+  productCoverUrl?: string | null
   orderLineId: string | null
   authorUserId: string
   authorName: string | null
@@ -112,6 +127,7 @@ export interface ModerationEvaluation {
   replyContent: string | null
   repliedAt: string | null
   hiddenBy: string | null
+  hiddenByName?: string | null
   hiddenReason: string | null
   hiddenAt: string | null
 }

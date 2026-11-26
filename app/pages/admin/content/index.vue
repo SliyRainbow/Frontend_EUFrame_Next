@@ -1,18 +1,17 @@
 <script setup lang="ts">
 /**
- * 内容审核与管理：待审队列（新投稿与修订稿，先提交的在前）与全部作品；点开一篇进审核台。
- * 从队列里处理完一篇（通过或驳回）自动打开下一篇；?review=作品ID 直接打开那一篇（仪表盘的待办由此进来）。
+ * 内容审核与管理页面：承载待审队列（新投稿与修订稿按提交时间升序）与全量作品检索，
+ * 支持通过 URL 查询参数同步筛选视图（?view=）或直达指定稿件审核台（?review=）。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
+import AdminStatusBadge, { type AdminStatusTone } from '../../../components/admin/AdminStatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ReviewReasonDialog from '../../../components/admin/review/ReviewReasonDialog.vue'
 import ReviewWorkbench from '../../../components/admin/review/ReviewWorkbench.vue'
-import EditorRecommendationDialog from '../../../components/admin/review/EditorRecommendationDialog.vue'
-import IconButton from '../../../components/ui/IconButton.vue'
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
 import { useReviewWorkbench } from '../../../composables/admin/useReviewWorkbench'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -45,11 +44,11 @@ const transitions = useRequestScope(sessionKey)
 
 useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
-/** 正在填原因的处置；note 是审核台上写的内部备注 */
-const moderation = ref<{ action: ModerationAction, note?: string } | null>(null)
-const editorialArticle = ref<{ id: string; title: string } | null>(null)
-watch(sessionKey, () => { moderation.value = null; editorialArticle.value = null }, { flush: 'sync' })
-/** 这一篇是从待审队列打开的：处理完自动打开下一篇 */
+/** 当前处于原因填写弹窗中的处置动作及内部审核备注 */
+const moderation = ref<{ action: ModerationAction, note?: string, initialReason?: string } | null>(null)
+watch(sessionKey, () => { moderation.value = null }, { flush: 'sync' })
+
+/** 标识当前稿件是否由待审队列进入，用于审结后自动流转至下一篇 */
 const openedFromQueue = ref(false)
 const workspaceDirection = ref<'forward' | 'back'>('forward')
 const listScrollTop = ref(0)
@@ -60,22 +59,29 @@ const tabs = computed<AdminToolbarTab[]>(() => ADMIN_CONTENT_VIEWS.map(view => (
 const queueColumns = computed<AdminTableColumn[]>(() => [
   { key: 'title', label: t(`${PAGE}.columns.title`) },
   { key: 'type', label: t(`${PAGE}.columns.type`), width: '6rem' },
-  { key: 'subject', label: t(`${PAGE}.columns.subject`), width: '7rem' },
+  { key: 'subject', label: t(`${PAGE}.columns.subject`), width: '7.5rem' },
   { key: 'author', label: t(`${PAGE}.columns.author`), width: '11rem' },
-  { key: 'submittedAt', label: t(`${PAGE}.columns.submittedAt`), width: '10rem' },
-  { key: 'actions', label: t(`${PAGE}.columns.actions`), align: 'right', width: '7rem' }
+  { key: 'submittedAt', label: t(`${PAGE}.columns.submittedAt`), width: '10.5rem' },
+  { key: 'actions', label: t(`${PAGE}.columns.actions`), align: 'right', width: '7.5rem' }
 ])
 const workColumns = computed<AdminTableColumn[]>(() => [
   { key: 'id', label: t(`${PAGE}.columns.id`), width: '5rem' },
   { key: 'title', label: t(`${PAGE}.columns.title`) },
   { key: 'type', label: t(`${PAGE}.columns.type`), width: '6rem' },
   { key: 'author', label: t(`${PAGE}.columns.author`), width: '11rem' },
-  { key: 'status', label: t(`${PAGE}.columns.status`), width: '9rem' },
-  { key: 'updatedAt', label: t(`${PAGE}.columns.updatedAt`), width: '10rem' },
-  { key: 'actions', label: t(`${PAGE}.columns.actions`), align: 'right', width: '7rem' }
+  { key: 'status', label: t(`${PAGE}.columns.status`), width: '9.5rem' },
+  { key: 'updatedAt', label: t(`${PAGE}.columns.updatedAt`), width: '10.5rem' },
+  { key: 'actions', label: t(`${PAGE}.columns.actions`), align: 'right', width: '6.5rem' }
 ])
 const queueRemaining = computed(() => openedFromQueue.value && list.view.value === 'queue' ? list.totalElements.value : null)
 const moderationSubject = computed(() => desk.detail.value ? reviewedArticle(desk.detail.value).title : '')
+
+function resolveViewQuery(raw: unknown): AdminContentView | null {
+  const candidate = Array.isArray(raw) ? raw[0] : raw
+  return typeof candidate === 'string' && (ADMIN_CONTENT_VIEWS as readonly string[]).includes(candidate)
+    ? (candidate as AdminContentView)
+    : null
+}
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
@@ -85,11 +91,11 @@ function formatDate(value: string | null | undefined): string {
     : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
-function statusTone(status: AdminContentItem['status']): string {
-  if (status === 'PUBLISHED') return 'published'
-  if (status === 'REJECTED') return 'rejected'
-  if (status === 'IN_REVIEW') return 'pending'
-  return 'draft'
+function statusBadgeTone(status: AdminContentItem['status']): AdminStatusTone {
+  if (status === 'PUBLISHED') return 'success'
+  if (status === 'REJECTED') return 'danger'
+  if (status === 'IN_REVIEW') return 'warning'
+  return 'neutral'
 }
 
 function handleError(error: unknown) {
@@ -102,7 +108,9 @@ async function reload() {
 }
 
 function onView(key: string) {
-  list.setView(key as AdminContentView).catch(handleError)
+  const next = key as AdminContentView
+  void router.replace({ query: { ...route.query, view: next === 'queue' ? undefined : next } })
+  list.setView(next).catch(handleError)
 }
 
 function onSearch(keyword: string) {
@@ -145,8 +153,7 @@ async function afterWorkspaceEnter() {
 }
 
 /**
- * 通过、驳回之后：从队列打开的就接着打开队列里的下一篇（队列空了回到列表，列表显示已清空），
- * 否则回到列表。
+ * 审核决策完成后流转：从待审队列进入时自动定位并打开下一篇待审稿件，队列清空则返回列表。
  */
 async function afterDecision(done: ContentReviewDetail) {
   const request = transitions.begin(true)
@@ -174,8 +181,11 @@ async function approve(note?: string) {
   } catch (error) { handleError(error) }
 }
 
-function startModeration(action: ModerationAction, note?: string) {
-  moderation.value = { action, note }
+function startModeration(action: ModerationAction, note?: string, flaggedChapters?: string[]) {
+  const initialReason = action === 'reject' && flaggedChapters?.length
+    ? t(`${PAGE}.review.reasonDialog.flaggedChaptersPrefix`, { chapters: flaggedChapters.join('、') })
+    : ''
+  moderation.value = { action, note, initialReason }
 }
 
 async function confirmModeration(reason: ModerationReason) {
@@ -206,7 +216,18 @@ async function revise(payload: ModeratorRevisionPayload) {
   } catch (error) { handleError(error) }
 }
 
+watch(() => route.query.view, (rawView) => {
+  const next = resolveViewQuery(rawView) ?? 'queue'
+  if (next !== list.view.value) {
+    list.setView(next).catch(handleError)
+  }
+})
+
 onMounted(() => {
+  const initialView = resolveViewQuery(route.query.view)
+  if (initialView && initialView !== list.view.value) {
+    list.view.value = initialView
+  }
   void reload()
   const requested = routeParamId(route.query.review as string | string[] | undefined)
   if (isValidId(requested)) void openReview(requested, false)
@@ -240,28 +261,38 @@ onMounted(() => {
         <DataTable
           v-if="list.view.value === 'queue'" data-testid="admin-review-queue" class="review-list-table" :columns="queueColumns"
           :rows="list.queueItems.value" :loading="list.pending.value && !list.queueItems.value.length"
+          :refreshing="list.pending.value && list.queueItems.value.length > 0"
           :empty-text="t(`${PAGE}.queueEmpty`)" :row-key="row => (row as ReviewQueueItem).id"
         >
           <template #cell-title="{ row }">
-            <div class="flex min-w-[280px] items-center gap-3 py-2">
-              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container-high)]">
+            <div class="flex min-w-[280px] items-center gap-3.5 py-2">
+              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]">
                 <img v-if="(row as ReviewQueueItem).coverUrl" :src="(row as ReviewQueueItem).coverUrl!" alt="" loading="lazy" decoding="async" class="size-full object-cover">
-                <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-5" /></div>
+                <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-4" /></div>
               </div>
-              <p class="line-clamp-2 font-semibold">{{ (row as ReviewQueueItem).title || t(`${PAGE}.untitled`) }}</p>
+              <p class="line-clamp-2 font-semibold text-[var(--md-sys-color-on-surface)]">{{ (row as ReviewQueueItem).title || t(`${PAGE}.untitled`) }}</p>
             </div>
           </template>
-          <template #cell-type="{ row }"><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`creator.types.${(row as ReviewQueueItem).type}.label`) }}</span></template>
+          <template #cell-type="{ row }">
+            <AdminStatusBadge size="sm" tone="neutral" :label="t(`creator.types.${(row as ReviewQueueItem).type}.label`)" />
+          </template>
           <template #cell-subject="{ row }">
-            <span :class="['review-status', (row as ReviewQueueItem).subject === 'REVISION' ? 'review-status--revision' : 'review-status--pending']" :data-testid="`queue-subject-${(row as ReviewQueueItem).id}`">
-              <i />{{ t(`${PAGE}.subject.${(row as ReviewQueueItem).subject}`) }}
-            </span>
+            <AdminStatusBadge
+              size="sm"
+              :tone="(row as ReviewQueueItem).subject === 'REVISION' ? 'info' : 'warning'"
+              :label="t(`${PAGE}.subject.${(row as ReviewQueueItem).subject}`)"
+              :data-testid="`queue-subject-${(row as ReviewQueueItem).id}`"
+            />
           </template>
           <template #cell-author="{ row }">
-            <p class="truncate text-sm font-semibold">{{ (row as ReviewQueueItem).authorNickname || (row as ReviewQueueItem).authorUsername }}</p>
-            <p class="truncate text-xs text-[var(--md-sys-color-primary)]">@{{ (row as ReviewQueueItem).authorUsername }}</p>
+            <NuxtLink :to="`/admin/users/${(row as ReviewQueueItem).authorId}`" class="group inline-flex max-w-full min-w-0 flex-col rounded-xl px-2.5 py-1 -ml-2.5 no-underline transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]">
+              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition-colors group-hover:text-[var(--md-sys-color-primary)]">{{ (row as ReviewQueueItem).authorNickname || (row as ReviewQueueItem).authorUsername }}</p>
+              <p class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">@{{ (row as ReviewQueueItem).authorUsername }}</p>
+            </NuxtLink>
           </template>
-          <template #cell-submittedAt="{ row }">{{ formatDate((row as ReviewQueueItem).submittedAt) }}</template>
+          <template #cell-submittedAt="{ row }">
+            <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatDate((row as ReviewQueueItem).submittedAt) }}</span>
+          </template>
           <template #cell-actions="{ row }">
             <md-text-button trailing-icon :data-testid="`queue-open-${(row as ReviewQueueItem).id}`" @click="openReview((row as ReviewQueueItem).id, true)">
               {{ t(`${PAGE}.actions.review`) }}<UIcon slot="icon" name="i-lucide-chevron-right" />
@@ -272,51 +303,60 @@ onMounted(() => {
         <DataTable
           v-else data-testid="admin-content-works" class="review-list-table" :columns="workColumns"
           :rows="list.workItems.value" :loading="list.pending.value && !list.workItems.value.length"
+          :refreshing="list.pending.value && list.workItems.value.length > 0"
           :empty-text="t('admin.common.empty')" :row-key="row => (row as AdminContentItem).id"
         >
+          <template #cell-id="{ row }">
+            <span class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">#{{ (row as AdminContentItem).id }}</span>
+          </template>
           <template #cell-title="{ row }">
-            <div class="flex min-w-[280px] items-center gap-3 py-2">
-              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container-high)]">
+            <div class="flex min-w-[280px] items-center gap-3.5 py-2">
+              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]">
                 <img v-if="(row as AdminContentItem).coverUrl" :src="(row as AdminContentItem).coverUrl!" alt="" loading="lazy" decoding="async" class="size-full object-cover">
-                <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-5" /></div>
+                <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-4" /></div>
               </div>
               <div class="min-w-0">
-                <p class="line-clamp-1 font-semibold">{{ (row as AdminContentItem).title || t(`${PAGE}.untitled`) }}</p>
+                <p class="line-clamp-1 font-semibold text-[var(--md-sys-color-on-surface)]">{{ (row as AdminContentItem).title || t(`${PAGE}.untitled`) }}</p>
                 <p class="mt-1 line-clamp-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ (row as AdminContentItem).summary || t(`${PAGE}.noSummary`) }}</p>
               </div>
             </div>
           </template>
-          <template #cell-type="{ row }"><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`creator.types.${(row as AdminContentItem).type}.label`) }}</span></template>
+          <template #cell-type="{ row }">
+            <AdminStatusBadge size="sm" tone="neutral" :label="t(`creator.types.${(row as AdminContentItem).type}.label`)" />
+          </template>
           <template #cell-author="{ row }">
-            <p class="truncate text-sm font-semibold">{{ (row as AdminContentItem).authorNickname || (row as AdminContentItem).authorUsername }}</p>
-            <p class="truncate text-xs text-[var(--md-sys-color-primary)]">@{{ (row as AdminContentItem).authorUsername }}</p>
+            <NuxtLink :to="`/admin/users/${(row as AdminContentItem).authorId}`" class="group inline-flex max-w-full min-w-0 flex-col rounded-xl px-2.5 py-1 -ml-2.5 no-underline transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]">
+              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition-colors group-hover:text-[var(--md-sys-color-primary)]">{{ (row as AdminContentItem).authorNickname || (row as AdminContentItem).authorUsername }}</p>
+              <p class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">@{{ (row as AdminContentItem).authorUsername }}</p>
+            </NuxtLink>
           </template>
           <template #cell-status="{ row }">
-            <span :class="['review-status', `review-status--${statusTone((row as AdminContentItem).status)}`]"><i />{{ t(`creator.status.${(row as AdminContentItem).status}`) }}</span>
-            <span v-if="(row as AdminContentItem).revisionStatus" class="mt-1 block text-xs text-[var(--md-sys-color-on-surface-variant)]" :data-testid="`work-revision-${(row as AdminContentItem).id}`">
-              {{ t(`${PAGE}.revisionStatus.${(row as AdminContentItem).revisionStatus}`) }}
-            </span>
+            <div class="flex flex-col items-start gap-1">
+              <AdminStatusBadge size="sm" :tone="statusBadgeTone((row as AdminContentItem).status)" :label="t(`creator.status.${(row as AdminContentItem).status}`)" />
+              <span v-if="(row as AdminContentItem).revisionStatus" class="text-[11px] text-[var(--md-sys-color-on-surface-variant)]" :data-testid="`work-revision-${(row as AdminContentItem).id}`">
+                {{ t(`${PAGE}.revisionStatus.${(row as AdminContentItem).revisionStatus}`) }}
+              </span>
+            </div>
           </template>
-          <template #cell-updatedAt="{ row }">{{ formatDate((row as AdminContentItem).updatedAt) }}</template>
+          <template #cell-updatedAt="{ row }">
+            <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatDate((row as AdminContentItem).updatedAt) }}</span>
+          </template>
           <template #cell-actions="{ row }">
-            <div class="inline-flex items-center">
-            <IconButton :data-testid="`work-recommendation-${(row as AdminContentItem).id}`" :label="t(`${PAGE}.editorRecommendation.title`)" icon="i-lucide-message-square-heart" @click="editorialArticle = { id: (row as AdminContentItem).id, title: (row as AdminContentItem).title }" />
             <md-text-button trailing-icon :data-testid="`work-open-${(row as AdminContentItem).id}`" @click="openReview((row as AdminContentItem).id, false)">
               {{ t(`${PAGE}.actions.open`) }}<UIcon slot="icon" name="i-lucide-chevron-right" />
             </md-text-button>
-            </div>
           </template>
         </DataTable>
 
-        <PaginationBar :current="list.currentPage.value" :total-pages="list.totalPages.value" :total-elements="list.totalElements.value" :disabled="list.pending.value" @change="onPageChange" />
+        <PaginationBar v-if="list.totalPages.value > 1" :current="list.currentPage.value" :total-pages="list.totalPages.value" :total-elements="list.totalElements.value" :disabled="list.pending.value" @change="onPageChange" />
       </div>
 
-      <div v-else key="review-detail" class="review-workspace-pane min-h-[calc(100dvh-8rem)] overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)]">
-        <div v-if="!desk.detail.value" class="grid min-h-[calc(100dvh-8rem)] place-items-center text-[var(--md-sys-color-on-surface-variant)]">
-          <div class="text-center"><md-circular-progress indeterminate /><p class="mt-3">{{ t(`${PAGE}.loadingDetail`) }}</p></div>
+      <div v-else key="review-detail" class="review-workspace-pane pb-8">
+        <div v-if="!desk.detail.value" class="grid min-h-[60dvh] place-items-center rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)]">
+          <div class="text-center"><md-circular-progress indeterminate /><p class="mt-3 text-sm">{{ t(`${PAGE}.loadingDetail`) }}</p></div>
         </div>
         <ReviewWorkbench
-          v-else class="h-[calc(100dvh-8rem)] min-h-[720px] w-full" :detail="desk.detail.value" :busy="desk.busy.value || desk.loading.value"
+          v-else :detail="desk.detail.value" :busy="desk.busy.value || desk.loading.value"
           :queue-remaining="queueRemaining" @close="closeReview" @approve="approve" @moderate="startModeration" @revise="revise"
         />
       </div>
@@ -324,29 +364,22 @@ onMounted(() => {
 
     <ReviewReasonDialog
       :action="moderation?.action ?? null" :subject-title="moderationSubject" :revision="desk.detail.value?.pending === 'REVISION'"
+      :initial-reason="moderation?.initialReason ?? ''"
       :busy="desk.busy.value" @confirm="confirmModeration" @close="moderation = null"
     />
-    <EditorRecommendationDialog :article="editorialArticle" @close="editorialArticle = null" @saved="reload" />
   </section>
 </template>
 
 <style scoped>
-.review-list-table { margin-top:-1px; }
-.review-workspace-pane { transform-origin:center top; will-change:opacity,transform; }
-.review-workspace-forward-enter-active,.review-workspace-back-enter-active { transition:opacity 320ms cubic-bezier(.05,.7,.1,1),transform 320ms cubic-bezier(.05,.7,.1,1); }
-.review-workspace-forward-leave-active,.review-workspace-back-leave-active { transition:opacity 140ms cubic-bezier(.3,0,.8,.15),transform 140ms cubic-bezier(.3,0,.8,.15); }
-.review-workspace-forward-enter-from { opacity:0; transform:translateX(28px) scale(.992); }
-.review-workspace-forward-leave-to { opacity:0; transform:translateX(-14px) scale(.996); }
-.review-workspace-back-enter-from { opacity:0; transform:translateX(-20px) scale(.996); }
-.review-workspace-back-leave-to { opacity:0; transform:translateX(28px) scale(.992); }
-.review-status { display:inline-flex; align-items:center; gap:7px; color:var(--md-sys-color-on-surface-variant); font-size:12px; font-weight:600; white-space:nowrap; }
-.review-status i { width:7px; height:7px; border-radius:50%; background:var(--md-sys-color-outline); }
-.review-status--pending i { background:#e18c00; }
-.review-status--revision i { background:var(--md-sys-color-tertiary); }
-.review-status--published i { background:#2e7d32; }
-.review-status--rejected i { background:var(--md-sys-color-error); }
-:deep(.review-list-table tbody td) { height:76px; }
-@media (prefers-reduced-motion:reduce) {
-  .review-workspace-forward-enter-active,.review-workspace-back-enter-active,.review-workspace-forward-leave-active,.review-workspace-back-leave-active { transition:none; }
+.review-workspace-pane { transform-origin: center top; }
+.review-workspace-forward-enter-active, .review-workspace-back-enter-active { transition: opacity 320ms cubic-bezier(.05, .7, .1, 1), transform 320ms cubic-bezier(.05, .7, .1, 1); }
+.review-workspace-forward-leave-active, .review-workspace-back-leave-active { transition: opacity 140ms cubic-bezier(.3, 0, .8, .15), transform 140ms cubic-bezier(.3, 0, .8, .15); }
+.review-workspace-forward-enter-from { opacity: 0; transform: translateX(28px) scale(.992); }
+.review-workspace-forward-leave-to { opacity: 0; transform: translateX(-14px) scale(.996); }
+.review-workspace-back-enter-from { opacity: 0; transform: translateX(-20px) scale(.996); }
+.review-workspace-back-leave-to { opacity: 0; transform: translateX(28px) scale(.992); }
+:deep(.review-list-table tbody td) { height: 76px; }
+@media (prefers-reduced-motion: reduce) {
+  .review-workspace-forward-enter-active, .review-workspace-back-enter-active, .review-workspace-forward-leave-active, .review-workspace-back-leave-active { transition: none; }
 }
 </style>

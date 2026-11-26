@@ -36,7 +36,8 @@ export default {
     notifications: 'Notifications',
     cart: 'Cart',
     returnHome: 'Back to site',
-    newWork: 'New work'
+    newWork: 'New work',
+    closeAnnouncement: 'Dismiss announcement'
   },
   userMenu: {
     account: 'User menu',
@@ -49,6 +50,10 @@ export default {
     dark: 'Dark',
     system: 'System',
     profile: 'Account settings',
+    adminConsole: 'Admin console',
+    reviewConsole: 'Review console',
+    forumModeration: 'Board moderation',
+    merchantConsole: 'Merchant center',
     customizeTheme: 'Customize theme',
     userHome: 'My profile',
     logout: 'Log out'
@@ -185,6 +190,33 @@ export default {
     openFull: 'Open "{title}" in the full-screen player',
     close: 'Close the full-screen player',
     viewWork: 'View the release',
+    viewAuthor: "View {name}'s profile",
+    coverTab: 'Cover',
+    lyricsTab: 'Lyrics',
+    showLyrics: 'Switch to lyrics view',
     stopAndClose: 'Stop playback and close'
+  },
+  mascot: {
+    region: 'Mascot curator SuGuang',
+    characterLabel: 'Interact with SuGuang',
+    characterHint: 'Tap to say hello',
+    recall: 'Show SuGuang',
+    collapse: 'Hide',
+    collapseHint: 'Tuck to the side',
+    askTitle: 'Ask SuGuang',
+    askOpen: 'Ask SuGuang',
+    askClose: 'Close assistant',
+    askClear: 'Clear chat',
+    askPlaceholder: 'Find a work or ask how the site works…',
+    askSend: 'Send',
+    askIntro: 'I am SuGuang, curator of Equestria Memory. Ask me to find fan works or guide you to submissions, market, and community boards.',
+    searching: 'Searching the archive…',
+    viewAllSearch: 'View all search results',
+    chips: {
+      random: 'Random pick',
+      upload: 'How to submit',
+      market: 'Merch market',
+      feedback: 'Feedback'
+    }
   }
 }

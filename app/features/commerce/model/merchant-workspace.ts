@@ -26,6 +26,8 @@ export interface MerchantWorkspace {
   active: boolean
   /** 店铺是否还能履约：经营中与被暂停的店为 true（已付款的单要发、售后要答复），关闭的店为 false。 */
   canFulfilOrders: boolean
+  /** 当前站点是否启用商品上架及图文修改审核。 */
+  requireProductReview?: boolean
 }
 
 export interface ShopProfileInput {

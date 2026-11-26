@@ -3,6 +3,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
+import AdminStatusBadge from '../../components/admin/AdminStatusBadge.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../components/admin/DataTable.vue'
 import AdminContentPassPlanDialog from '../../components/admin/AdminContentPassPlanDialog.vue'
@@ -22,6 +24,7 @@ useSeo({ title: () => t('admin.contentPassPlans.title'), robots: 'noindex,nofoll
 
 const plans = ref<PassPlan[]>([])
 const pending = ref(false)
+const loadFailed = ref(false)
 const dialogOpen = ref(false)
 const editing = ref<PassPlan | null>(null)
 const deleting = ref<PassPlan | null>(null)
@@ -30,7 +33,7 @@ const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
-  plans.value = []; pending.value = false; deletingBusy.value = false
+  plans.value = []; pending.value = false; loadFailed.value = false; deletingBusy.value = false
   deleting.value = null; editing.value = null; dialogOpen.value = false
 }, { flush: 'sync' })
 
@@ -39,17 +42,18 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'price', label: t('admin.contentPassPlans.columns.price') },
   { key: 'status', label: t('admin.contentPassPlans.columns.status') },
   { key: 'purchases', label: t('admin.contentPassPlans.columns.purchases'), align: 'right' },
-  { key: 'actions', label: '', align: 'right' }
+  { key: 'actions', label: t('admin.users.columns.actions'), align: 'right' }
 ])
 
 async function load() {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchPassPlans({ apiBase, signal: request.signal })
     if (request.current()) plans.value = result
   } catch {
-    // 全局错误钩子已提示
+    if (request.current()) loadFailed.value = true
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -103,7 +107,7 @@ onMounted(() => { void load() })
 <!-- Material Web 组件走原生具名 slot（icon），不是 Vue 的废弃 slot 语法。 -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-content-pass-plans-page">
+  <div data-testid="admin-content-pass-plans-page" class="space-y-4">
     <PageHeader icon="i-lucide-badge-check" :title="t('admin.contentPassPlans.title')" :description="t('admin.contentPassPlans.description')">
       <template #actions>
         <md-filled-button data-testid="admin-content-pass-plans-create" @click="openCreate">
@@ -113,11 +117,20 @@ onMounted(() => { void load() })
       </template>
     </PageHeader>
 
+    <LoadErrorState
+      v-if="loadFailed && !plans.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load"
+    />
+
     <DataTable
-      class="mt-4"
+      v-else
       :columns="columns"
       :rows="plans"
-      :loading="pending"
+      :loading="pending && !plans.length"
+      :refreshing="pending && plans.length > 0"
       :empty-text="t('admin.contentPassPlans.empty')"
       :row-key="row => (row as PassPlan).id"
       data-testid="admin-content-pass-plans-table"
@@ -132,16 +145,10 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as PassPlan).listed
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ (row as PassPlan).listed ? t('admin.contentPassPlans.status.listed') : t('admin.contentPassPlans.status.unlisted') }}
-        </span>
+        <AdminStatusBadge
+          :tone="(row as PassPlan).listed ? 'success' : 'neutral'"
+          :label="(row as PassPlan).listed ? t('admin.contentPassPlans.status.listed') : t('admin.contentPassPlans.status.unlisted')"
+        />
       </template>
 
       <template #cell-purchases="{ row }">
@@ -149,11 +156,12 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex flex-wrap justify-end gap-1">
+        <div class="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
           <md-text-button :data-testid="`admin-content-pass-plans-edit-${(row as PassPlan).id}`" @click="openEdit(row as PassPlan)">
             {{ t('admin.contentPassPlans.edit') }}
           </md-text-button>
           <md-text-button
+            class="danger-action"
             :data-testid="`admin-content-pass-plans-delete-${(row as PassPlan).id}`"
             :disabled="deleteBlocker(row as PassPlan) !== null || undefined"
             :title="deleteBlocker(row as PassPlan) ?? undefined"
@@ -179,10 +187,18 @@ onMounted(() => { void load() })
       </p>
       <template #actions>
         <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="admin-content-pass-plans-delete-confirm" :disabled="deletingBusy || undefined" @click="confirmDelete">
+        <md-filled-button class="ui-danger-action" data-testid="admin-content-pass-plans-delete-confirm" :disabled="deletingBusy || undefined" @click="confirmDelete">
           {{ t('admin.contentPassPlans.delete') }}
         </md-filled-button>
       </template>
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

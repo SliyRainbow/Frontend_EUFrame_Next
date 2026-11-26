@@ -1,4 +1,5 @@
-import { computed, isRef, ref, watch, type Ref } from 'vue'
+import { computed, isRef, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { ApiError } from '../../services/http'
 
 /**
  * 请求迟迟不返回时抛出，让详情页从骨架屏切到错误态而不是无限转圈。
@@ -54,6 +55,8 @@ export interface UseContentDetailOptions<T, O extends object> {
   viewerKey?: Ref<string>
   /** 基础详情落地前的映射（例如清空延迟分区，防止上一篇的分区数据拼回新详情）。 */
   mapLoadedDetail?: (loaded: T) => T
+  /** 同一作品的基础详情更新时保留独立区块，切换作品或会话时不使用。 */
+  mergeBase?: (next: T, current: T) => T
   /** 延迟加载分区注册表；loadDeferred 并行拉取，各自有独立 pending 与失败告警。 */
   deferredSections?: Record<string, ContentDetailDeferredSection<T, unknown, O>>
   /** 单次请求的超时上限，0 或负数表示不限时。缺省 CONTENT_DETAIL_TIMEOUT_MS。 */
@@ -72,16 +75,26 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
   const error = ref<unknown>(null)
   const loaded = ref(Boolean(initialDetail.value))
   const deferredPending: Record<string, Ref<boolean>> = {}
-  for (const key of Object.keys(options.deferredSections ?? {})) deferredPending[key] = ref(false)
+  const deferredErrors: Record<string, Ref<unknown>> = {}
+  const completedSections = new Set<string>()
+  const sectionRequests = new Map<string, Promise<void>>()
+  for (const key of Object.keys(options.deferredSections ?? {})) {
+    deferredPending[key] = ref(false)
+    deferredErrors[key] = ref(null)
+  }
   const timeoutMs = options.timeoutMs ?? CONTENT_DETAIL_TIMEOUT_MS
   let requestGeneration = 0
-  let deferredGeneration = -1
+  let disposed = false
   let activeRequest: Promise<void> | null = null
   let activeRequestId: string | null = null
 
   function resetDeferred() {
-    deferredGeneration = -1
-    for (const key of Object.keys(deferredPending)) deferredPending[key]!.value = false
+    completedSections.clear()
+    sectionRequests.clear()
+    for (const key of Object.keys(deferredPending)) {
+      deferredPending[key]!.value = false
+      deferredErrors[key]!.value = null
+    }
   }
 
   function load() {
@@ -116,37 +129,53 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     return request
   }
 
-  function loadDeferred() {
+  function loadSection(key: string): Promise<void> {
+    const section = options.deferredSections?.[key]
     const requestedId = currentId.value
     const generation = requestGeneration
-    if (!loaded.value || !requestedId || deferredGeneration === generation) return Promise.resolve()
-    deferredGeneration = generation
+    if (disposed || !section || !loaded.value || !requestedId || completedSections.has(key)) return Promise.resolve()
+    const existing = sectionRequests.get(key)
+    if (existing) return existing
+    const current = () => !disposed && generation === requestGeneration && requestedId === currentId.value
+    deferredPending[key]!.value = true
+    deferredErrors[key]!.value = null
+    const request = withTimeout(Promise.resolve().then(() => section.fetcher(requestedId, options.requestOptions)), timeoutMs)
+      .then((result) => {
+        if (!current()) return
+        detail.value = section.apply(detail.value, result)
+        completedSections.add(key)
+      })
+      .catch((failure) => {
+        if (failure instanceof ApiError) failure.silent = true
+        if (current()) deferredErrors[key]!.value = failure
+      })
+      .finally(() => {
+        if (sectionRequests.get(key) === request) {
+          sectionRequests.delete(key)
+          deferredPending[key]!.value = false
+        }
+      })
+    sectionRequests.set(key, request)
+    return request
+  }
 
-    const tasks = Object.entries(options.deferredSections ?? {}).map(([key, section]) => {
-      deferredPending[key]!.value = true
-      return withTimeout(section.fetcher(requestedId, options.requestOptions), timeoutMs)
-        .then((result) => {
-          if (generation === requestGeneration && requestedId === currentId.value) {
-            detail.value = section.apply(detail.value, result)
-          }
-        })
-        .catch((err) => {
-          if (typeof console !== 'undefined') console.warn(`[useContentDetail] ${section.warnLabel ?? key}加载失败：`, err)
-        })
-        .finally(() => {
-          if (generation === requestGeneration && requestedId === currentId.value) {
-            deferredPending[key]!.value = false
-          }
-        })
-    })
-    return Promise.all(tasks).then(() => undefined)
+  function loadDeferred() {
+    return Promise.all(Object.keys(options.deferredSections ?? {}).map(loadSection)).then(() => undefined)
+  }
+
+  function retrySection(key: string) {
+    completedSections.delete(key)
+    return loadSection(key)
   }
 
   watch(initialDetail, (next) => {
     if (!next || String((next as { id?: unknown }).id ?? '') !== currentId.value) return
-    requestGeneration++
-    resetDeferred()
-    detail.value = next
+    const sameArticle = loaded.value && String((detail.value as { id?: unknown }).id ?? '') === currentId.value
+    if (!sameArticle) {
+      requestGeneration++
+      resetDeferred()
+    }
+    detail.value = sameArticle && options.mergeBase ? options.mergeBase(next, detail.value) : next
     error.value = null
     loaded.value = true
     pending.value = false
@@ -178,5 +207,11 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     if (!matches && options.autoLoadOnIdChange !== false) void load()
   })
 
-  return { detail, pending, error, loaded, load, loadDeferred, deferredPending }
+  onScopeDispose(() => { disposed = true; requestGeneration++; resetDeferred() })
+  return { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection }
+}
+
+/** 作品基础响应不包含评论与推荐，刷新正文时保留当前已加载的区块。 */
+export function mergeArticleDetailBase<T extends { comments: unknown; recommendations: unknown }>(next: T, current: T): T {
+  return { ...next, comments: current.comments, recommendations: current.recommendations }
 }

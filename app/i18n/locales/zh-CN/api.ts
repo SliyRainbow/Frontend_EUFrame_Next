@@ -21,6 +21,7 @@ export default {
     admin: {
       adjustAdminUserGrowth: "用户成长调整失败",
       aliasContentTag: "标签合并失败",
+      approveAdminComment: "评论审核通过失败",
       createAdminForumBoard: "版块创建失败",
       createAdminForumBoardCategory: "分类创建失败",
       createAdminTaxonomyDimension: "分类维度创建失败",

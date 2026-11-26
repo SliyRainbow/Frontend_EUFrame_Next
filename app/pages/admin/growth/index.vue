@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '../../../components/ui/EmptyState.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
+import ConfirmDialog from '../../../components/ui/ConfirmDialog.vue'
 /**
  * 成长体系：等级 / 任务 / 签到三组规则。
  *
@@ -56,10 +58,14 @@ const drafts = reactive<{
 const busy = ref(false)
 const tabOrder: Tab[] = ['levels', 'tasks', 'signin']
 const deleteTarget = ref<{ kind: 'level' | 'task', index: number } | null>(null)
+const serverLevels = new Map<number, string>()
+const serverTasks = new Map<number, string>()
+
 const { sessionKey } = useAuthSession()
 const operations = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   drafts.levels = []; drafts.tasks = []; drafts.signIn = []
+  serverLevels.clear(); serverTasks.clear()
   busy.value = false; deleteTarget.value = null
 }, { flush: 'sync' })
 
@@ -102,8 +108,56 @@ function handleError(err: unknown) {
   feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
 }
 
+function syncServerSnapshots() {
+  serverLevels.clear()
+  for (const r of growth.levels.value) {
+    if (r.id != null) serverLevels.set(r.id, JSON.stringify(r))
+  }
+  serverTasks.clear()
+  for (const r of growth.tasks.value) {
+    if (r.id != null) serverTasks.set(r.id, JSON.stringify(r))
+  }
+}
+
+function resetAllDraftsFromServer() {
+  drafts.levels = growth.levels.value.map(rule => ({ ...rule }))
+  drafts.tasks = growth.tasks.value.map(rule => ({ ...rule }))
+  drafts.signIn = growth.signInConfigs.value.map(rule => ({ ...rule }))
+  syncServerSnapshots()
+}
+
+function reconcileGroup<T extends { id?: number }>(
+  currentDrafts: T[],
+  serverList: readonly T[],
+  baselineMap: Map<number, string>,
+  actedIndex?: number
+): T[] {
+  const dirtyById = new Map<number, T>()
+  const unsavedNew: T[] = []
+  currentDrafts.forEach((row, index) => {
+    if (index === actedIndex) return
+    if (row.id == null) {
+      unsavedNew.push({ ...row })
+      return
+    }
+    if (JSON.stringify(row) !== baselineMap.get(row.id)) {
+      dirtyById.set(row.id, { ...row })
+    }
+  })
+  baselineMap.clear()
+  for (const r of serverList) {
+    if (r.id != null) baselineMap.set(r.id, JSON.stringify(r))
+  }
+  const merged = serverList.map(r => (r.id != null && dirtyById.has(r.id) ? dirtyById.get(r.id)! : { ...r }))
+  return [...merged, ...unsavedNew]
+}
+
 async function reload() {
-  await run(growth.loadAll)
+  await run(async () => {
+    const ok = await growth.loadAll()
+    if (ok) resetAllDraftsFromServer()
+    return ok
+  })
 }
 
 async function run(action: () => Promise<boolean>, message?: string) {
@@ -121,8 +175,6 @@ async function run(action: () => Promise<boolean>, message?: string) {
   }
 }
 
-watch(growth.levels, value => { drafts.levels = value.map(rule => ({ ...rule })) })
-watch(growth.tasks, value => { drafts.tasks = value.map(rule => ({ ...rule })) })
 watch(growth.signInConfigs, value => { drafts.signIn = value.map(rule => ({ ...rule })) })
 
 // ============ Levels ============
@@ -132,7 +184,11 @@ function addLevel() {
 async function saveLevel(idx: number) {
   const rule = drafts.levels[idx]
   if (!rule) return
-  await run(() => growth.persistLevel({ ...rule }), 'admin.common.saveSuccess')
+  await run(async () => {
+    const ok = await growth.persistLevel({ ...rule })
+    if (ok) drafts.levels = reconcileGroup(drafts.levels, growth.levels.value, serverLevels, idx)
+    return ok
+  }, 'admin.common.saveSuccess')
 }
 async function deleteLevel(idx: number) {
   const rule = drafts.levels[idx]
@@ -142,7 +198,11 @@ async function deleteLevel(idx: number) {
     return
   }
   const id = rule.id
-  await run(() => growth.removeLevel(id), 'admin.common.deleteSuccess')
+  await run(async () => {
+    const ok = await growth.removeLevel(id)
+    if (ok) drafts.levels = reconcileGroup(drafts.levels, growth.levels.value, serverLevels, idx)
+    return ok
+  }, 'admin.common.deleteSuccess')
 }
 
 // ============ Tasks ============
@@ -161,7 +221,11 @@ function addTask() {
 async function saveTask(idx: number) {
   const rule = drafts.tasks[idx]
   if (!rule) return
-  await run(() => growth.persistTask({ ...rule }), 'admin.common.saveSuccess')
+  await run(async () => {
+    const ok = await growth.persistTask({ ...rule })
+    if (ok) drafts.tasks = reconcileGroup(drafts.tasks, growth.tasks.value, serverTasks, idx)
+    return ok
+  }, 'admin.common.saveSuccess')
 }
 async function deleteTask(idx: number) {
   const rule = drafts.tasks[idx]
@@ -171,7 +235,11 @@ async function deleteTask(idx: number) {
     return
   }
   const id = rule.id
-  await run(() => growth.removeTask(id), 'admin.common.deleteSuccess')
+  await run(async () => {
+    const ok = await growth.removeTask(id)
+    if (ok) drafts.tasks = reconcileGroup(drafts.tasks, growth.tasks.value, serverTasks, idx)
+    return ok
+  }, 'admin.common.deleteSuccess')
 }
 
 // ============ Sign-in ============
@@ -204,17 +272,13 @@ onMounted(() => {
       icon="i-lucide-trending-up"
       :title="t('admin.growth.title')"
       :description="t('admin.growth.subtitle')"
-    >
-      <template #actions>
-        <md-outlined-button type="button" :disabled="busy" @click="reload">
-          <UIcon slot="icon" name="i-lucide-refresh-cw" :class="busy ? 'animate-spin' : ''" />
-          {{ t('admin.common.refresh') }}
-        </md-outlined-button>
-      </template>
-    </PageHeader>
+    />
 
-    <p v-if="growth.error.value" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ t('admin.common.operationFailed') }}</p>
-    <div v-if="growth.loaded.value" class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
+    <div v-if="growth.pending.value && !growth.loaded.value" class="grid min-h-48 place-items-center rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
+      <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
+    </div>
+    <LoadErrorState v-else-if="growth.error.value && !growth.loaded.value" compact :message="t('admin.common.operationFailed')" @retry="reload" />
+    <div v-else-if="growth.loaded.value" class="growth-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
       <md-tabs :active-tab-index="tabOrder.indexOf(activeTab)" @change="onTabChange">
         <md-secondary-tab v-for="tab in tabOrder" :key="tab" :active="activeTab === tab">{{ t(`admin.growth.tabs.${tab}`) }}</md-secondary-tab>
       </md-tabs>
@@ -228,16 +292,16 @@ onMounted(() => {
             {{ t('admin.common.add') }}
           </md-filled-button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+        <div class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+          <table class="growth-table w-full text-sm">
             <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.level') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.minExp') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.name') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.icon') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.levels.privileges') }}</th>
-                <th class="h-9 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.levels.level') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.levels.minExp') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.levels.name') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.levels.icon') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.levels.privileges') }}</th>
+                <th class="h-10 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -249,9 +313,9 @@ onMounted(() => {
                 <td class="px-3 py-2"><md-outlined-text-field class="w-28" type="number" :value="String(row.minExp)" @input="row.minExp = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.name ?? ''" @input="row.name = valueFromEvent($event)" /></td>
                 <td class="px-3 py-2"><md-outlined-text-field class="w-44" :value="row.icon ?? ''" @input="row.icon = valueFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-outlined-text-field class="min-w-56" :value="row.privileges ?? ''" @input="row.privileges = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-full min-w-52" :value="row.privileges ?? ''" @input="row.privileges = valueFromEvent($event)" /></td>
                 <td class="px-3 py-2 text-right">
-                  <div class="inline-flex gap-1">
+                  <div class="inline-flex gap-1 whitespace-nowrap">
                     <md-text-button type="button" :disabled="busy" @click="saveLevel(idx)">{{ t('admin.common.save') }}</md-text-button>
                     <md-text-button class="danger-action" type="button" :disabled="busy" @click="requestDelete('level', idx)">{{ t('admin.common.delete') }}</md-text-button>
                   </div>
@@ -270,41 +334,43 @@ onMounted(() => {
             {{ t('admin.common.add') }}
           </md-filled-button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+        <div class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+          <table class="growth-table w-full text-sm">
             <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.taskCode') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.name') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.expReward') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.pointsReward') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.dailyLimit') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.type') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.tasks.isActive') }}</th>
-                <th class="h-9 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.taskCode') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.name') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.description') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.expReward') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.pointsReward') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.dailyLimit') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.tasks.type') }}</th>
+                <th class="h-10 px-3 text-center font-semibold">{{ t('admin.growth.tasks.isActive') }}</th>
+                <th class="h-10 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!drafts.tasks.length">
-                <td colspan="8"><EmptyState compact :message="t('admin.common.empty')" /></td>
+                <td colspan="9"><EmptyState compact :message="t('admin.common.empty')" /></td>
               </tr>
               <tr v-for="(row, idx) in drafts.tasks" :key="row.id ?? `new-${idx}`" class="border-t border-[var(--md-sys-color-outline-variant)]">
-                <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.taskCode" @input="row.taskCode = valueFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-outlined-text-field class="w-36" :value="row.name ?? ''" @input="row.name = valueFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.expReward)" @input="row.expReward = numberFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.pointsReward)" @input="row.pointsReward = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-32" :value="row.taskCode" @input="row.taskCode = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-32" :value="row.name ?? ''" @input="row.name = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-full min-w-44" :value="row.description ?? ''" @input="row.description = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.expReward)" @input="row.expReward = numberFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.pointsReward)" @input="row.pointsReward = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.dailyLimit)" @input="row.dailyLimit = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2">
-                  <md-outlined-select class="w-32" :value="row.type" @change="row.type = valueFromEvent($event)">
+                  <md-outlined-select class="w-28" menu-positioning="fixed" :value="row.type" @change="row.type = valueFromEvent($event)">
                     <md-select-option value="DAILY"><div slot="headline">{{ t('admin.growth.tasks.typeDaily') }}</div></md-select-option>
                     <md-select-option value="ONCE"><div slot="headline">{{ t('admin.growth.tasks.typeOnce') }}</div></md-select-option>
                   </md-outlined-select>
                 </td>
-                <td class="px-3 py-2">
+                <td class="px-3 py-2 text-center">
                   <md-checkbox :checked="row.isActive" :aria-label="t('admin.growth.tasks.isActive')" @change="row.isActive = checkedFromEvent($event)" />
                 </td>
                 <td class="px-3 py-2 text-right">
-                  <div class="inline-flex gap-1">
+                  <div class="inline-flex gap-1 whitespace-nowrap">
                     <md-text-button type="button" :disabled="busy" @click="saveTask(idx)">{{ t('admin.common.save') }}</md-text-button>
                     <md-text-button class="danger-action" type="button" :disabled="busy" @click="requestDelete('task', idx)">{{ t('admin.common.delete') }}</md-text-button>
                   </div>
@@ -317,7 +383,7 @@ onMounted(() => {
 
       <!-- Sign-in -->
       <div v-else class="space-y-3 p-5">
-        <p class="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+        <p class="rounded-lg bg-[var(--md-custom-color-warning-container)] px-3.5 py-2.5 text-xs text-[var(--md-custom-color-on-warning-container)]">
           {{ t('admin.growth.signin.replaceHint') }}
         </p>
         <div class="flex items-center justify-end gap-2">
@@ -329,16 +395,16 @@ onMounted(() => {
             {{ t('admin.growth.signin.saveAll') }}
           </md-filled-button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+        <div class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+          <table class="growth-table w-full text-sm">
             <thead class="bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.dayNumber') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.rewardPoints') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.rewardExp') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.extraReward') }}</th>
-                <th class="h-9 px-3 text-left font-semibold">{{ t('admin.growth.signin.isCycleEnd') }}</th>
-                <th class="h-9 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.signin.dayNumber') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.signin.rewardPoints') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.signin.rewardExp') }}</th>
+                <th class="h-10 px-3 text-left font-semibold">{{ t('admin.growth.signin.extraReward') }}</th>
+                <th class="h-10 px-3 text-center font-semibold">{{ t('admin.growth.signin.isCycleEnd') }}</th>
+                <th class="h-10 px-3 text-right font-semibold">{{ t('admin.users.columns.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -349,8 +415,8 @@ onMounted(() => {
                 <td class="px-3 py-2"><md-outlined-text-field class="w-20" type="number" :value="String(row.dayNumber)" @input="row.dayNumber = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.rewardPoints ?? 0)" @input="row.rewardPoints = numberFromEvent($event)" /></td>
                 <td class="px-3 py-2"><md-outlined-text-field class="w-24" type="number" :value="String(row.rewardExp ?? 0)" @input="row.rewardExp = numberFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-outlined-text-field class="min-w-56" :value="row.extraReward ?? ''" @input="row.extraReward = valueFromEvent($event)" /></td>
-                <td class="px-3 py-2"><md-checkbox :checked="Boolean(row.isCycleEnd)" :aria-label="t('admin.growth.signin.isCycleEnd')" @change="row.isCycleEnd = checkedFromEvent($event)" /></td>
+                <td class="px-3 py-2"><md-outlined-text-field class="w-full min-w-52" :value="row.extraReward ?? ''" @input="row.extraReward = valueFromEvent($event)" /></td>
+                <td class="px-3 py-2 text-center"><md-checkbox :checked="Boolean(row.isCycleEnd)" :aria-label="t('admin.growth.signin.isCycleEnd')" @change="row.isCycleEnd = checkedFromEvent($event)" /></td>
                 <td class="px-3 py-2 text-right">
                   <md-text-button class="danger-action" type="button" @click="removeSignInDay(idx)">{{ t('admin.common.delete') }}</md-text-button>
                 </td>
@@ -361,17 +427,15 @@ onMounted(() => {
       </div>
     </div>
 
-    <md-dialog v-if="deleteTarget" open aria-label="删除规则" @cancel="closeDeleteDialog">
-      <UIcon slot="icon" name="i-lucide-trash-2" />
-      <span slot="headline">删除规则</span>
-      <p slot="content" class="m-0 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        已保存的规则会立即从系统中删除，此操作无法撤销。
-      </p>
-      <div slot="actions">
-        <md-text-button @click="closeDeleteDialog">取消</md-text-button>
-        <md-filled-button class="ui-danger-action" @click="confirmDelete">确认删除</md-filled-button>
-      </div>
-    </md-dialog>
+    <ConfirmDialog
+      :open="Boolean(deleteTarget)"
+      :title="t('admin.growth.deleteTitle')"
+      :message="t('admin.growth.deleteConfirm')"
+      :confirm-label="t('admin.common.delete')"
+      tone="danger"
+      @close="closeDeleteDialog"
+      @confirm="confirmDelete"
+    />
   </section>
 </template>
 
@@ -381,5 +445,10 @@ onMounted(() => {
   --md-text-button-hover-label-text-color: var(--md-sys-color-error);
   --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
 }
-
+.growth-table {
+  --md-outlined-text-field-top-space: 8px;
+  --md-outlined-text-field-bottom-space: 8px;
+  --md-outlined-select-text-field-top-space: 8px;
+  --md-outlined-select-text-field-bottom-space: 8px;
+}
 </style>

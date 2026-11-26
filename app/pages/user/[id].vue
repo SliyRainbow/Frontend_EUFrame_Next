@@ -38,10 +38,12 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../utils/safe-url'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import { totalFavoriteCount } from '../../features/user/api/profile'
-import { CONTENT_CARD_COLUMNS } from '../../features/content/presentation/content-card-layout'
+import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/content-card-layout'
 import type { UserContentItem } from '../../features/content/api/user-content'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
+
+const contentCardGap = useContentCardGap()
 
 definePageMeta({
   layout: 'default'
@@ -468,7 +470,7 @@ function onMessage() {
 
         <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
         <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4">
-          <EmptyState v-if="socialListPrivate" :message="t(`userHome.privateList.${activeTab}`)" />
+          <EmptyState v-if="socialListPrivate" plain :message="t(`userHome.privateList.${activeTab}`)" />
           <template v-else-if="showTabSkeleton">
             <div v-if="panelKind === 'comments'" class="space-y-3">
               <CommentItemSkeleton v-for="i in 4" :key="i" />
@@ -488,7 +490,7 @@ function onMessage() {
             </div>
           </template>
 
-          <EmptyState v-else-if="showTabEmpty" :message="t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)" />
+          <EmptyState v-else-if="showTabEmpty" plain :message="t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)" />
 
           <template v-else>
             <!--
@@ -499,7 +501,7 @@ function onMessage() {
             <MasonryGrid
               v-if="panelKind === 'content'"
               :items="(activeSlot.items.value as UserContentItem[])"
-              :gap="16"
+              :gap="contentCardGap"
               :column-breakpoints="CONTENT_CARD_COLUMNS"
               data-testid="user-home-content-masonry"
             >

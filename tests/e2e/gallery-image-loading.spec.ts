@@ -80,7 +80,7 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
         await expect(pictures.first().locator('img')).toHaveJSProperty('naturalWidth', 800)
         await expect(pictures.first().getByTestId('gallery-image-skeleton')).toHaveCount(0)
         await expect(page.getByTestId('gallery-image-skeleton')).toHaveCount(7)
-        await expect(page.getByTestId('gallery-image-count')).toHaveText('共 8 张图片')
+        await expect(page.getByTestId('gallery-image-count')).toHaveCount(0)
         await expect(page.getByTestId('gallery-detail-metadata').locator(':scope > *')).toHaveText(['GALLERY', '2026/11/19', '1280', '36'])
         for (const width of widths) {
           await page.setViewportSize({ width, height: 1000 })
@@ -121,13 +121,13 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
   }
 }
 
-test('large galleries show their total before loading more than the first 24 images', async ({ page }) => {
+test('large galleries defer images beyond the first 24 until requested', async ({ page }) => {
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   const { requests } = await openGallery(page, article('MASONRY', 30), { gate, delay: index => index > 0 })
   try {
     await expect(page.getByTestId('gallery-detail-image')).toHaveCount(24)
-    await expect(page.getByTestId('gallery-image-count')).toHaveText('共 30 张图片')
+    await expect(page.getByTestId('gallery-load-more-images')).toHaveText('继续浏览剩余 6 张')
     expect([...requests.keys()].every(index => index < 24)).toBe(true)
     await page.getByTestId('gallery-load-more-images').click()
     await expect(page.getByTestId('gallery-detail-image')).toHaveCount(30)
@@ -158,11 +158,63 @@ test('failed images retry in place while loaded neighbors remain available', asy
 test('slideshow galleries advertise all images and open the complete lightbox', async ({ page }) => {
   await openGallery(page, article('SLIDESHOW', 3))
   await expect(page.getByTestId('gallery-detail-image')).toHaveCount(1)
-  await expect(page.getByTestId('gallery-image-count')).toHaveText('共 3 张图片')
+  await expect(page.getByTestId('gallery-view-all-images')).toHaveText('查看全部 3 张图片')
   await page.getByTestId('gallery-view-all-images').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: '下一张', exact: true }).click()
   await expect(dialog.getByRole('img')).toHaveAttribute('src', '/gallery-loading-image-1.svg')
   await expect(dialog.getByRole('img')).toHaveJSProperty('naturalWidth', 600)
+})
+
+test('lightbox filmstrip dock hugs thumbnail content and keeps tall artworks unobstructed', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openGallery(page, article('GRID', 5))
+  const thirdCard = page.getByTestId('gallery-detail-image').nth(2)
+  await thirdCard.scrollIntoViewIfNeeded()
+  await expect(thirdCard.locator('img')).toHaveJSProperty('naturalWidth', 240)
+  await thirdCard.click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const toggle = dialog.getByTestId('image-lightbox-toggle')
+  await expect(toggle).toContainText('3 / 5')
+  await toggle.click()
+
+  const dock = dialog.getByTestId('image-lightbox-dock')
+  await expect(dock).toBeVisible()
+  const dockBounds = (await dock.boundingBox())!
+  const mainImageBounds = (await dialog.locator('.image-lightbox__image').boundingBox())!
+  const toggleBounds = (await toggle.boundingBox())!
+  expect(dockBounds.width).toBeLessThan(420)
+  expect(mainImageBounds.y + mainImageBounds.height).toBeLessThanOrEqual(toggleBounds.y)
+  await page.screenshot({ path: info.outputPath('lightbox-filmstrip-5-1440.png'), scale: 'css', animations: 'disabled' })
+})
+
+test('lightbox filmstrip virtualizes large galleries and centers the active thumbnail', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openGallery(page, article('SLIDESHOW', 40))
+  await page.getByTestId('gallery-view-all-images').click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByTestId('image-lightbox-toggle').click()
+  const strip = dialog.getByTestId('image-lightbox-strip')
+  await expect(strip).toBeVisible()
+
+  for (let step = 0; step < 18; step++) {
+    await page.keyboard.press('ArrowRight')
+  }
+  await expect(dialog.getByTestId('image-lightbox-toggle')).toContainText('19 / 40')
+  const renderedButtons = await strip.locator('button.image-lightbox__thumb').count()
+  expect(renderedButtons).toBeLessThan(40)
+  const activeThumb = strip.locator('button.image-lightbox__thumb[aria-pressed="true"]')
+  await expect(activeThumb).toBeVisible()
+  const stripBounds = (await strip.boundingBox())!
+  const activeBounds = (await activeThumb.boundingBox())!
+  const stripCenter = stripBounds.x + stripBounds.width / 2
+  const activeCenter = activeBounds.x + activeBounds.width / 2
+  expect(Math.abs(activeCenter - stripCenter)).toBeLessThan(40)
+  await page.screenshot({ path: info.outputPath('lightbox-filmstrip-40-1440.png'), scale: 'css', animations: 'disabled' })
 })

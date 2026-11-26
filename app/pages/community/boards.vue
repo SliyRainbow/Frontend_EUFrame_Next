@@ -41,49 +41,74 @@ function accessBadges(board: ForumBoard): string[] {
       :description="t('forum.boards.directoryDescription')"
     />
 
-    <div v-if="pending && !loaded" class="mt-2 grid gap-2 sm:grid-cols-2" aria-hidden="true">
+    <div v-if="pending && !loaded" class="mt-3 grid gap-3 sm:grid-cols-2" aria-hidden="true">
       <div
         v-for="n in 6"
         :key="n"
-        class="h-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800"
+        class="ef-shimmer h-28 rounded-[var(--md-sys-shape-large)]"
       />
     </div>
 
     <LoadErrorState v-else-if="errorKey && !boards.length" data-testid="forum-directory-error" :message="t(errorKey)" :pending="pending" @retry="load()" />
-    <EmptyState v-else-if="!boards.length" :message="t('forum.empty')" class="py-12" />
+    <EmptyState v-else-if="!boards.length" plain :message="t('forum.empty')" class="py-12" />
 
     <template v-else>
-    <section v-for="group in groups" :key="group.slug || 'uncategorized'" class="mt-4">
-      <h2 class="px-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ group.name || t('forum.boards.uncategorized') }}</h2>
-      <div class="mt-2 grid gap-2 sm:grid-cols-2">
-        <NuxtLink
-          v-for="board in group.boards"
-          :key="board.slug"
-          :to="{ path: '/community', query: { board: board.slug } }"
-          data-testid="forum-directory-board"
-          class="flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-4 transition-colors hover:border-blue-200 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-900 dark:hover:bg-slate-800/60"
-        >
-          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-400">
-            <UIcon :name="board.icon || 'i-lucide-message-square'" class="size-5" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="flex flex-wrap items-center gap-1.5">
-              <span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ board.name }}</span>
-              <span
-                v-for="badge in accessBadges(board)"
-                :key="badge"
-                class="rounded bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300"
-              >{{ badge }}</span>
-            </p>
-            <p class="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{{ board.description }}</p>
-            <p class="mt-1.5 flex gap-3 text-xs text-slate-400">
-              <span>{{ t('forum.stats.topics', { count: board.topicCount }) }}</span>
-              <span>{{ t('forum.stats.replies', { count: board.replyCount }) }}</span>
-            </p>
-          </div>
-        </NuxtLink>
-      </div>
-    </section>
+      <section v-for="group in groups" :key="group.slug || 'uncategorized'" class="mt-6">
+        <h2 class="px-1 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ group.name || t('forum.boards.uncategorized') }}</h2>
+        <div class="mt-2.5 grid gap-3 sm:grid-cols-2">
+          <NuxtLink
+            v-for="board in group.boards"
+            :key="board.slug"
+            :to="{ path: '/community', query: { board: board.slug } }"
+            data-testid="forum-directory-board"
+            class="forum-directory-card"
+          >
+            <span class="forum-directory-card__icon" aria-hidden="true">
+              <UIcon :name="board.icon || 'i-lucide-message-square'" class="size-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-center gap-1.5">
+                <span class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ board.name }}</span>
+                <span
+                  v-for="badge in accessBadges(board)"
+                  :key="badge"
+                  class="forum-directory-card__badge"
+                >{{ badge }}</span>
+              </p>
+              <p v-if="board.description" class="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ board.description }}</p>
+              <p class="mt-2 flex flex-wrap gap-3 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                <span>{{ t('forum.stats.topics', { count: board.topicCount }) }}</span>
+                <span>{{ t('forum.stats.replies', { count: board.replyCount }) }}</span>
+              </p>
+            </div>
+            <UIcon name="i-lucide-chevron-right" class="mt-1 size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
+            <md-ripple />
+          </NuxtLink>
+        </div>
+      </section>
     </template>
   </div>
 </template>
+
+<style scoped>
+.forum-directory-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--md-sys-color-surface-container-low);
+  padding: 1rem 1.125rem;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.forum-directory-card:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.forum-directory-card__icon { display: grid; width: 2.75rem; height: 2.75rem; flex-shrink: 0; place-items: center; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.forum-directory-card__badge { border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-secondary-container); padding: 0.125rem 0.5rem; color: var(--md-sys-color-on-secondary-container); font-size: 0.6875rem; font-weight: 600; }
+@media (hover: hover) {
+  .forum-directory-card:hover { background: var(--md-sys-color-surface-container); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forum-directory-card { transition: none; }
+}
+</style>

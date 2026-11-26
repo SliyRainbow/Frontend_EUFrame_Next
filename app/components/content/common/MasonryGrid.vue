@@ -300,11 +300,14 @@ watch(() => props.items, async () => {
   scheduleRelayout()
 }, { deep: false })
 
-// 列数可以在用着时变（用户主题里改每行几列）：容器宽度没变，ResizeObserver 不会提醒，这里自己重排
-watch(() => props.columnBreakpoints.map(bp => `${bp.minWidth}:${bp.columns}`).join(','), () => {
-  layoutRun++
-  scheduleRelayout()
-})
+// 列数或间距在运行期改变（用户主题列数、视口断点切换间距）时，即使容器宽度未变也立即重排
+watch(
+  () => `${props.gap}|${props.columnBreakpoints.map(bp => `${bp.minWidth}:${bp.columns}`).join(',')}`,
+  () => {
+    layoutRun++
+    scheduleRelayout()
+  }
+)
 
 onBeforeUnmount(() => {
   layoutRun++

@@ -4,7 +4,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MusicImmersiveOverlay from '../../../app/components/content/music/MusicImmersiveOverlay.vue'
-import { fakeMusicRuntime, type FakeMusicRuntime } from '../../fixtures/music-player'
+import { fakeMusicRuntime, setControl, type FakeMusicRuntime } from '../../fixtures/music-player'
 
 const mockState = vi.hoisted(() => ({ runtime: null as FakeMusicRuntime | null }))
 vi.mock('../../../app/composables/music/useMusicPlayer', () => ({ useMusicPlayer: () => mockState.runtime }))
@@ -41,15 +41,25 @@ describe('MusicImmersiveOverlay', () => {
     wrapper.unmount()
   })
 
-  it('shows the lyrics of the playing track beside the cover when it has them', async () => {
+  it('shows the lyrics of the playing track and switches between mobile cover and lyrics views cleanly', async () => {
     const runtime = fakeMusicRuntime(undefined, { lyricsByTrackId: { a: { format: 'lrc', content: '[00:01.00]晨光' } } })
     runtime.immersiveOpen.value = true
     mockState.runtime = runtime
     const wrapper = mount(MusicImmersiveOverlay, { global })
-    expect(wrapper.get('[data-testid="lyrics-stub"]').attributes('data-track')).toBe('a')
+    const overlay = wrapper.get('[data-testid="music-immersive-overlay"]')
+    expect(overlay.get('[data-testid="lyrics-stub"]').attributes('data-track')).toBe('a')
+    // 默认停在第一屏封面态（不带 is-lyrics-pane），点击切换切入第二屏歌词态
+    expect(overlay.find('.music-full__body').classes()).not.toContain('is-lyrics-pane')
+
+    await overlay.get('[data-testid="music-immersive-tab-lyrics"]').trigger('click')
+    expect(overlay.find('.music-full__body').classes()).toContain('is-lyrics-pane')
+
+    await overlay.get('[data-testid="music-immersive-lyrics-header"]').trigger('click')
+    expect(overlay.find('.music-full__body').classes()).not.toContain('is-lyrics-pane')
+    wrapper.unmount()
   })
 
-  it('closes from the button, the Escape key and the link to the release', async () => {
+  it('closes from the button, the Escape key and the publisher profile pill', async () => {
     const runtime = mockState.runtime!
     runtime.immersiveOpen.value = true
     const wrapper = mount(MusicImmersiveOverlay, { global, attachTo: document.body })
@@ -64,9 +74,10 @@ describe('MusicImmersiveOverlay', () => {
 
     runtime.immersiveOpen.value = true
     await wrapper.vm.$nextTick()
-    const link = wrapper.get('[data-testid="music-immersive-detail"]')
-    expect(link.attributes('href')).toBe('/music/9')
-    await link.trigger('click')
+    const author = wrapper.get('[data-testid="music-immersive-author"]')
+    expect(author.attributes('href')).toBe('/user/42')
+    expect(author.text()).toContain('叨叨jess')
+    await author.trigger('click')
     expect(runtime.immersiveOpen.value).toBe(false)
     wrapper.unmount()
   })
@@ -80,5 +91,33 @@ describe('MusicImmersiveOverlay', () => {
     await wrapper.get('[data-testid="music-next"]').trigger('click')
     expect(runtime.player.toggle).toHaveBeenCalled()
     expect(runtime.player.next).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('toggles the album track queue in immersive mode and dismisses it on Escape before closing the overlay', async () => {
+    const runtime = mockState.runtime!
+    runtime.immersiveOpen.value = true
+    const wrapper = mount(MusicImmersiveOverlay, {
+      global: { stubs: { ...global.stubs, Transition: true } },
+      attachTo: document.body
+    })
+
+    expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
+    await setControl(wrapper.get('[data-testid="music-immersive-queue-toggle"]'), 'change', { selected: true })
+    const queue = wrapper.get('[data-testid="music-immersive-queue"]')
+    const items = queue.findAll('md-list-item')
+    expect(items).toHaveLength(2)
+    await items[1]!.trigger('click')
+    expect(runtime.player.selectTrack).toHaveBeenCalledWith('b')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
+    expect(runtime.immersiveOpen.value).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+    expect(runtime.immersiveOpen.value).toBe(false)
+    wrapper.unmount()
   })
 })

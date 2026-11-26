@@ -25,6 +25,8 @@ interface Props {
   columns: AdminTableColumn[]
   rows: TRow[]
   loading?: boolean
+  /** 已有行时翻页 / 筛选重拉状态：保留当前行并在表头下方显示加载条，避免闪白 */
+  refreshing?: boolean
   emptyText: string
   /** 行 key getter；省略时退回到 row.id 或下标。 */
   rowKey?: (row: TRow, index: number) => string | number
@@ -50,7 +52,12 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
 </script>
 
 <template>
-  <div :aria-busy="loading || undefined" class="min-w-0 max-w-full overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+  <div :aria-busy="(loading || refreshing) || undefined" class="relative min-w-0 max-w-full overflow-x-auto rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+    <div
+      v-if="(loading || refreshing) && rows.length > 0"
+      class="ui-table__progress"
+      aria-hidden="true"
+    />
     <table class="w-full text-sm">
       <thead class="bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)]">
         <tr>
@@ -67,7 +74,7 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody :class="[(loading || refreshing) && rows.length > 0 ? 'opacity-65 transition-opacity' : '']">
         <tr v-if="loading && !rows.length">
           <td :colspan="columns.length" class="h-24 text-center text-[var(--md-sys-color-on-surface-variant)]">
             <slot name="loading">
@@ -111,7 +118,28 @@ const alignClass: Record<NonNullable<AdminTableColumn['align']>, string> = {
 
 <style scoped>
 .ui-table__row { transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.ui-table__progress {
+  position: sticky;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent);
+}
+.ui-table__progress::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 38%;
+  background: var(--md-sys-color-primary);
+  animation: ui-table-indeterminate 1.1s infinite ease-in-out;
+}
+@keyframes ui-table-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(360%); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ui-table__row { transition: none; }
+  .ui-table__progress::after { animation: none; width: 100%; opacity: 0.6; }
 }
 </style>

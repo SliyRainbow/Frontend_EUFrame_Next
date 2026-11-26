@@ -1,3 +1,4 @@
+import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import type { ContentType } from '../api/content-taxonomy'
 import type { GalleryCardData } from '../../../types/content'
 
@@ -16,14 +17,38 @@ export function getGalleryCoverAspectRatio(data: Pick<GalleryCardData, 'coverWid
   }
 }
 
-/** 搜索与个人主页按内容面板宽度排列作品卡片，保证横排书卡和统计行有足够空间。 */
+/**
+ * 全站内容卡片响应式列数断点（与 `content-card-layout.css` 严格对齐）：
+ * - 宽屏桌面最多 5 列；
+ * - 主流手机（视口 >= 336px，内容区 >= 304px）统一为 2 列紧凑双列流；
+ * - 320px 级极窄屏 / 分屏自动退回 1 列兜底。
+ */
 export const CONTENT_CARD_COLUMNS = [
   { minWidth: 1464, columns: 5 },
   { minWidth: 1168, columns: 4 },
   { minWidth: 872, columns: 3 },
-  { minWidth: 576, columns: 2 },
+  { minWidth: 304, columns: 2 },
   { minWidth: 0, columns: 1 }
 ]
+
+/** 移动端紧凑双列使用 12px 间距，640px 及以上恢复 16px 标准间距。 */
+export function useContentCardGap(): Readonly<Ref<number>> {
+  const gap = ref(16)
+  let media: MediaQueryList | undefined
+  const sync = () => {
+    gap.value = media?.matches ? 12 : 16
+  }
+  onMounted(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    media = window.matchMedia('(max-width: 639px)')
+    sync()
+    media.addEventListener?.('change', sync)
+  })
+  onBeforeUnmount(() => {
+    media?.removeEventListener?.('change', sync)
+  })
+  return gap
+}
 
 /** 音乐首页、分类、榜单和搜索结果共用封面卡片网格，加载骨架采用相同列数。 */
 export const MUSIC_CARD_GRID_CLASS = 'content-card-grid'

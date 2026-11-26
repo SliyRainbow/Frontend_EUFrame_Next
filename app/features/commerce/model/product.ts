@@ -26,6 +26,7 @@ export const SKU_IMAGE_URL_MAX_LENGTH = 500
 /** 图册与参数的上限，与后端 `ProductMedia` 的常量一致。 */
 export const PRODUCT_MAX_IMAGES = 20
 export const PRODUCT_MAX_ATTRIBUTES = 30
+export const PRODUCT_MAX_SKUS = 50
 export const PRODUCT_ATTRIBUTE_NAME_MAX_LENGTH = 40
 export const PRODUCT_ATTRIBUTE_VALUE_MAX_LENGTH = 200
 
@@ -101,6 +102,11 @@ export function merchantMayList(status: ProductStatus): boolean {
 /** 商户能否编辑：审核中与已被平台下架时不可改。 */
 export function merchantMayEdit(status: ProductStatus): boolean {
   return status !== 'IN_REVIEW' && status !== 'SUSPENDED'
+}
+
+/** 商户能否物理删除商品：仅限草稿、已下架与审核驳回状态；在售须先下架，平台强制下架不可删。 */
+export function merchantMayDelete(status: ProductStatus): boolean {
+  return status === 'DRAFT' || status === 'DELISTED' || status === 'REJECTED'
 }
 
 /** 该状态是否由平台处置产生——这类状态一定带着理由，界面要把理由显著展示出来。 */

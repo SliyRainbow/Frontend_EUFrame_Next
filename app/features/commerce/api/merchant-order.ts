@@ -19,10 +19,11 @@ export interface MerchantOrderRequestOptions {
   signal?: AbortSignal
 }
 
-/** 商户视角的订单：标准订单视图 + 买家展示名（账号被注销时为 null）。 */
+/** 商户视角的订单：标准订单视图 + 买家展示名与头像（账号被注销时为 null）。 */
 export interface MerchantOrder {
   order: Order
   buyerName: string | null
+  buyerAvatarUrl?: string | null
 }
 
 export interface MerchantOrderPage {
@@ -49,10 +50,15 @@ export interface ShipOrderInput {
 
 const BASE_PATH = '/api/commerce/merchant/orders'
 
-type MerchantOrderApiView = { order: OrderApiView; buyerName: string | null }
+type MerchantOrderApiView = { order: OrderApiView; buyerName: string | null; buyerAvatarUrl?: string | null }
 
 function mapMerchantOrder(view: MerchantOrderApiView): MerchantOrder {
-  return { order: mapOrder(view.order), buyerName: view.buyerName }
+  const rawAvatar = typeof view.buyerAvatarUrl === 'string' ? view.buyerAvatarUrl.trim() : ''
+  return {
+    order: mapOrder(view.order),
+    buyerName: view.buyerName,
+    buyerAvatarUrl: rawAvatar || null
+  }
 }
 
 export async function fetchMerchantOrders(

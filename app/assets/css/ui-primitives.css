@@ -7,7 +7,7 @@
   --ui-duration-reduced: 120ms;
 }
 
-@layer app-components {
+@layer components {
 .ui-carousel-swipe { touch-action: pan-y pinch-zoom; }
 .ui-action,
 .ui-icon-button,
@@ -53,7 +53,7 @@
 .ui-carousel-pagination__button[aria-pressed='true'] > span { width: 1.25rem; background: var(--md-sys-color-primary); }
 .ui-carousel-pagination__button[aria-pressed='true'] > span.has-progress { width: 2rem; background: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-surface-container-high)); }
 
-.ui-pagination-bar { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--ef-content-card-surface); padding: 0.75rem 1rem; }
+.ui-pagination-bar { display: flex; min-height: 3.5rem; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--ef-content-card-surface); padding: 0.5rem 1.125rem; }
 .ui-state { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 2.5rem 1.25rem; color: var(--md-sys-color-on-surface-variant); text-align: center; animation: ui-state-enter var(--ui-duration-standard) var(--md-motion-emphasized-decelerate); }
 .ui-state__symbol { display: flex; width: 4rem; height: 4rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-high); }
 .ui-state__body { min-width: 0; max-width: 24rem; overflow-wrap: anywhere; }
@@ -61,7 +61,8 @@
 .ui-state__actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
 .ui-state--compact { flex-direction: row; flex-wrap: wrap; gap: 0.75rem; padding-block: 1rem; }
 .ui-state--compact .ui-state__symbol { width: auto; height: auto; background: transparent; }
-.ui-empty-state:not(.ui-state--compact) { min-height: 14rem; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-extra-large); background: var(--md-sys-color-surface-container-low); }
+.ui-empty-state:not(.ui-state--compact):not(.ui-empty-state--plain) { min-height: 14rem; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-extra-large); background: var(--md-sys-color-surface-container-low); }
+.ui-empty-state--plain:not(.ui-state--compact) { min-height: 14rem; padding-block: 3.5rem; }
 .ui-empty-state:not(.ui-state--compact) .ui-state__symbol { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .ui-empty-state.ui-state--compact .ui-state__symbol { color: var(--md-sys-color-primary); }
 .ui-empty-state.ui-state--compact .ui-state__body { flex: 1 1 0; text-align: start; }
@@ -83,6 +84,101 @@
   --md-outlined-button-hover-label-text-color: var(--md-sys-color-error);
   --md-outlined-button-focus-label-text-color: var(--md-sys-color-error);
   --md-outlined-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+
+/* 管理后台统一交互链接原语：摈弃旧式超链接下划线，以胶囊表面反馈与微动效表达可点击性 */
+[data-layout-scope="admin"] a {
+  text-decoration: none;
+}
+
+.admin-entity-chip {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container);
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.admin-entity-chip:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.admin-code-link {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  margin-inline-start: -0.375rem;
+  padding: 0.125rem 0.375rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.admin-code-link:hover {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-primary);
+}
+
+.admin-shop-link {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--md-sys-shape-full);
+  margin-inline-start: -0.25rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.admin-shop-link:hover {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-primary);
+}
+
+.admin-action-link {
+  display: inline-flex;
+  min-height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: var(--md-sys-shape-full);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.admin-action-link:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 11%, transparent);
+}
+.admin-action-link--sm {
+  min-height: 1.75rem;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
 }
 
 /* Menus and selects share one entrance while their owners control positioning. */

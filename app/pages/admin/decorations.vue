@@ -8,6 +8,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
+import AdminStatusBadge from '../../components/admin/AdminStatusBadge.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../components/admin/DataTable.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
@@ -37,6 +39,7 @@ const items = ref<CatalogItem[]>([])
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 
 const dialogOpen = ref(false)
 const editing = ref<CatalogItem | null>(null)
@@ -47,7 +50,7 @@ const reads = useRequestScope(() => JSON.stringify([sessionKey.value, kind.value
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   items.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
-  pending.value = false; deletingBusy.value = false; deleting.value = null; editing.value = null; dialogOpen.value = false
+  pending.value = false; loadFailed.value = false; deletingBusy.value = false; deleting.value = null; editing.value = null; dialogOpen.value = false
 }, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
@@ -56,12 +59,13 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'price', label: t('admin.decorations.columns.price') },
   { key: 'status', label: t('admin.decorations.columns.status') },
   { key: 'owners', label: t('admin.decorations.columns.owners'), align: 'right' },
-  { key: 'actions', label: '', align: 'right' }
+  { key: 'actions', label: t('admin.users.columns.actions'), align: 'right' }
 ])
 
 async function load() {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchCatalog({ kind: kind.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
     if (!request.current()) return
@@ -69,11 +73,19 @@ async function load() {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch {
-    // 全局错误钩子已提示
+    if (request.current()) loadFailed.value = true
   } finally {
     if (request.current()) pending.value = false
     request.finish()
   }
+}
+
+function selectKind(next: DecorationKind | null, event?: Event) {
+  if (kind.value === next) {
+    if (event?.currentTarget) (event.currentTarget as EventTarget & { selected?: boolean }).selected = true
+    return
+  }
+  kind.value = next
 }
 
 watch(kind, () => {
@@ -133,7 +145,7 @@ onMounted(() => { void load() })
 <!-- Material Web 组件走原生具名 slot（icon），不是 Vue 的废弃 slot 语法。 -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-decorations-page">
+  <div data-testid="admin-decorations-page" class="space-y-4">
     <PageHeader icon="i-lucide-sparkles" :title="t('admin.decorations.title')" :description="t('admin.decorations.description')">
       <template #actions>
         <md-filled-button data-testid="admin-decorations-create" @click="openCreate">
@@ -143,28 +155,39 @@ onMounted(() => { void load() })
       </template>
     </PageHeader>
 
-    <div class="mt-4 flex flex-wrap gap-2">
-      <md-filter-chip
-        data-testid="admin-decorations-kind-all"
-        :label="t('admin.decorations.allKinds')"
-        :selected="kind === null || undefined"
-        @click="kind = null"
-      />
-      <md-filter-chip
-        v-for="value in DECORATION_KINDS"
-        :key="value"
-        :data-testid="`admin-decorations-kind-${value.toLowerCase()}`"
-        :label="kindLabel(value, t)"
-        :selected="kind === value || undefined"
-        @click="kind = value"
-      />
+    <div class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-3">
+      <md-chip-set :aria-label="t('admin.decorations.title')">
+        <md-filter-chip
+          data-testid="admin-decorations-kind-all"
+          :label="t('admin.decorations.allKinds')"
+          :selected="kind === null || undefined"
+          @click="selectKind(null, $event)"
+        />
+        <md-filter-chip
+          v-for="value in DECORATION_KINDS"
+          :key="value"
+          :data-testid="`admin-decorations-kind-${value.toLowerCase()}`"
+          :label="kindLabel(value, t)"
+          :selected="kind === value || undefined"
+          @click="selectKind(value, $event)"
+        />
+      </md-chip-set>
     </div>
 
+    <LoadErrorState
+      v-if="loadFailed && !items.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load"
+    />
+
     <DataTable
-      class="mt-4"
+      v-else
       :columns="columns"
       :rows="items"
-      :loading="pending"
+      :loading="pending && !items.length"
+      :refreshing="pending && items.length > 0"
       :empty-text="t('admin.decorations.empty')"
       :row-key="row => (row as CatalogItem).id"
       data-testid="admin-decorations-table"
@@ -187,16 +210,10 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as CatalogItem).listed
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ (row as CatalogItem).listed ? t('admin.decorations.status.listed') : t('admin.decorations.status.unlisted') }}
-        </span>
+        <AdminStatusBadge
+          :tone="(row as CatalogItem).listed ? 'success' : 'neutral'"
+          :label="(row as CatalogItem).listed ? t('admin.decorations.status.listed') : t('admin.decorations.status.unlisted')"
+        />
       </template>
 
       <template #cell-owners="{ row }">
@@ -204,11 +221,12 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex flex-wrap justify-end gap-1">
+        <div class="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
           <md-text-button :data-testid="`admin-decorations-edit-${(row as CatalogItem).id}`" @click="openEdit(row as CatalogItem)">
             {{ t('admin.decorations.edit') }}
           </md-text-button>
           <md-text-button
+            class="danger-action"
             :data-testid="`admin-decorations-delete-${(row as CatalogItem).id}`"
             :disabled="deleteBlocker(row as CatalogItem) !== null || undefined"
             :title="deleteBlocker(row as CatalogItem) ?? undefined"
@@ -222,7 +240,6 @@ onMounted(() => { void load() })
 
     <PaginationBar
       v-if="totalPages > 1"
-      class="mt-4"
       :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
@@ -244,10 +261,18 @@ onMounted(() => { void load() })
       </p>
       <template #actions>
         <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="admin-decorations-delete-confirm" :disabled="deletingBusy || undefined" @click="confirmDelete">
+        <md-filled-button class="ui-danger-action" data-testid="admin-decorations-delete-confirm" :disabled="deletingBusy || undefined" @click="confirmDelete">
           {{ t('admin.decorations.delete') }}
         </md-filled-button>
       </template>
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

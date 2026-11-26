@@ -188,7 +188,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     // 还在排队的：没有经办人、没有办结时间，不摆空列
     const header = wrapper.get('thead').text()
     expect(header).not.toContain('经办人')
-    expect(header).not.toContain('开始打款 / 办结')
+    expect(header).not.toContain('认领 / 办结时间')
     expect(wrapper.find('[data-testid="admin-withdrawals-start-7001"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-withdrawals-reject-7001"]').exists()).toBe(true)
   })
@@ -225,7 +225,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledWith({ status: 'PAID', page: 2, size: 20 }, expect.anything())
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]!.text()).toContain('开始打款 ')
-    expect(rows[0]!.text()).toContain('打款 ')
+    expect(rows[0]!.text()).toContain('已打款 ')
     // 经办人：自己的标出来
     expect(rows[0]!.get('[data-testid="admin-withdrawals-handler-7001"]').text()).toBe('UID 1（你）')
     expect(rows[0]!.get('[data-testid="admin-withdrawals-handler-7001"]').attributes('href')).toBe('/admin/users/1')
@@ -260,7 +260,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     // 整栏都空了：不再多查一次，地址栏回到第一页
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledTimes(1)
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { status: undefined, page: undefined } })
-    expect(empty.get('[data-testid="admin-withdrawals-table"]').text()).toContain('没有排队等打款的提现')
+    expect(empty.get('[data-testid="admin-withdrawals-table"]').text()).toContain('暂无待打款的提现申请')
   })
 
   it('shows the reason of a rejected withdrawal', async () => {
@@ -271,7 +271,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledWith({ status: 'REJECTED', page: 1, size: 20 }, expect.anything())
     expect(wrapper.get('thead').text()).toContain('驳回原因')
     expect(wrapper.get('[data-testid="admin-withdrawals-reject-reason-7001"]').text()).toBe('户名与实名不符')
-    expect(wrapper.get('tbody tr').text()).toContain('驳回 ')
+    expect(wrapper.get('tbody tr').text()).toContain('已驳回 ')
   })
 
   it('offers continue only on my own claim and nothing on a withdrawal another admin is paying out', async () => {
@@ -303,8 +303,8 @@ describe('AdminCommerceWithdrawalsPage', () => {
     // 二次确认：还没取账户，先说清这一步之后由你负责到底
     expect(withdrawalApi.startWithdrawalPayout).not.toHaveBeenCalled()
     const warning = wrapper.get('[data-testid="admin-withdrawal-payout-warning"]').text()
-    expect(warning).toContain('店主不能再撤回')
-    expect(warning).toContain('只有你能登记打款或驳回')
+    expect(warning).toContain('店主无法撤回')
+    expect(warning).toContain('仅限经办人本人登记打款结果或驳回')
     expect(wrapper.get('[data-testid="admin-withdrawal-payout-dialog"]').text()).not.toContain(ACCOUNT_NO)
 
     await click(wrapper, 'admin-withdrawal-payout-claim')
@@ -403,7 +403,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     await click(wrapper, 'admin-withdrawals-continue-7001')
     await click(wrapper, 'admin-withdrawal-payout-to-paid')
 
-    expect(wrapper.get('[data-testid="admin-withdrawal-payout-consequence"]').text()).toContain('不能撤销')
+    expect(wrapper.get('[data-testid="admin-withdrawal-payout-consequence"]').text()).toContain('不可撤销')
     expect(wrapper.get('[data-testid="admin-withdrawal-payout-reference"]').attributes('maxlength')).toBe('100')
     const submit = () => wrapper.get('[data-testid="admin-withdrawal-payout-submit"]')
     expect(submit().attributes('disabled')).toBeDefined()
@@ -469,9 +469,9 @@ describe('AdminCommerceWithdrawalsPage', () => {
     await click(wrapper, 'admin-withdrawal-payout-to-reject')
 
     const consequence = wrapper.get('[data-testid="admin-withdrawal-payout-consequence"]').text()
-    expect(consequence).toContain('确认钱没有转出去')
-    expect(consequence).toContain('钱回到店铺的可提现')
-    expect(consequence).toContain('原因会给店主看')
+    expect(consequence).toContain('确认尚未向对方实际转账')
+    expect(consequence).toContain('退回店铺可提现余额')
+    expect(consequence).toContain('驳回原因将展示给店主')
     expect(wrapper.get('[data-testid="admin-withdrawal-payout-reason"]').attributes('maxlength')).toBe('300')
 
     // 返回：账户还在，可以接着转账
@@ -486,7 +486,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     await flushPromises()
 
     expect(withdrawalApi.rejectWithdrawal).toHaveBeenCalledWith('7001', '户名与实名不符', expect.anything())
-    expect(feedback.success).toHaveBeenCalledWith('已驳回 WD20261003080000abcd，钱已回到店铺的可提现')
+    expect(feedback.success).toHaveBeenCalledWith('已驳回提现 WD20261003080000abcd，金额已退回店铺可提现余额')
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-withdrawal-payout-dialog"]').exists()).toBe(false)
   })
@@ -498,8 +498,8 @@ describe('AdminCommerceWithdrawalsPage', () => {
     await click(wrapper, 'admin-withdrawals-reject-7001')
 
     const consequence = wrapper.get('[data-testid="admin-withdrawals-reject-consequence"]').text()
-    expect(consequence).toContain('原因会给店主看')
-    expect(consequence).toContain('钱回到店铺的可提现')
+    expect(consequence).toContain('驳回原因将展示给店主')
+    expect(consequence).toContain('退回店铺可提现余额')
     expect(wrapper.get('[data-testid="admin-withdrawals-reject-reason"]').attributes('maxlength')).toBe('300')
     const confirm = () => wrapper.get('[data-testid="admin-withdrawals-reject-confirm"]')
     expect(confirm().attributes('disabled')).toBeDefined()
@@ -512,7 +512,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
 
     expect(withdrawalApi.rejectWithdrawal).toHaveBeenCalledWith('7001', '收款账户已注销', expect.anything())
     expect(withdrawalApi.startWithdrawalPayout).not.toHaveBeenCalled()
-    expect(feedback.success).toHaveBeenCalledWith('已驳回 WD20261003080000abcd，钱已回到店铺的可提现')
+    expect(feedback.success).toHaveBeenCalledWith('已驳回提现 WD20261003080000abcd，金额已退回店铺可提现余额')
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-withdrawals-reject-dialog"]').exists()).toBe(false)
   })
@@ -538,7 +538,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     const wrapper = await mountOn('PROCESSING', [mine()])
 
     await click(wrapper, 'admin-withdrawals-continue-7001')
-    expect(wrapper.get('[data-testid="admin-withdrawal-payout-funds-mismatch"]').text()).toContain('对不上')
+    expect(wrapper.get('[data-testid="admin-withdrawal-payout-funds-mismatch"]').text()).toContain('不一致')
     await click(wrapper, 'admin-withdrawal-payout-close')
 
     const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchMerchantFunds')

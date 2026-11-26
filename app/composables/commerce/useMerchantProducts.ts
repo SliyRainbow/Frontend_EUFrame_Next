@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
-  changeProductSkuActive, createProduct, delistProduct, fetchMyProducts, removeProductSku,
+  changeProductSkuActive, createProduct, deleteMyProduct, delistProduct, fetchMyProducts, removeProductSku,
   saveProductSku, submitProductForListing, updateProduct,
   type ProductListingInput, type ProductPage, type SkuInput
 } from '../../features/commerce/api/merchant-product'
@@ -17,6 +17,7 @@ export interface UseMerchantProductsOptions {
   updater?: (productId: string, input: ProductListingInput, signal?: AbortSignal) => Promise<Product>
   submitter?: (productId: string, signal?: AbortSignal) => Promise<Product>
   delister?: (productId: string, signal?: AbortSignal) => Promise<Product>
+  deleter?: (productId: string, signal?: AbortSignal) => Promise<void>
   skuSaver?: (productId: string, input: SkuInput, signal?: AbortSignal) => Promise<Product>
   skuActivator?: (productId: string, skuId: string, active: boolean, signal?: AbortSignal) => Promise<Product>
   skuRemover?: (productId: string, skuId: string, signal?: AbortSignal) => Promise<Product>
@@ -38,6 +39,8 @@ export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
     ?? ((id, signal) => submitProductForListing(id, requestOptions(signal)))
   const delist: NonNullable<UseMerchantProductsOptions['delister']> = options.delister
     ?? ((id, signal) => delistProduct(id, requestOptions(signal)))
+  const removeProduct: NonNullable<UseMerchantProductsOptions['deleter']> = options.deleter
+    ?? ((id, signal) => deleteMyProduct(id, requestOptions(signal)))
   const saveSku: NonNullable<UseMerchantProductsOptions['skuSaver']> = options.skuSaver
     ?? ((id, input, signal) => saveProductSku(id, input, requestOptions(signal)))
   const setSkuActive: NonNullable<UseMerchantProductsOptions['skuActivator']> = options.skuActivator
@@ -155,9 +158,43 @@ export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
     }, () => { busyId.value = null })
   }
 
+  async function deleteProduct(productId: string): Promise<boolean> {
+    if (busyId.value) return false
+    busyId.value = productId
+    const request = writes.begin()
+    try {
+      if (!request.current()) return false
+      await removeProduct(productId, request.signal)
+      if (!request.current()) return false
+      invalidateOlderRead()
+      const existed = products.value.some(item => item.id === productId)
+      products.value = products.value.filter(item => item.id !== productId)
+      if (existed && totalElements.value > 0) {
+        totalElements.value -= 1
+        totalPages.value = Math.max(0, Math.ceil(totalElements.value / pageSize))
+      }
+      if (products.value.length === 0 && page.value > 1) {
+        page.value -= 1
+        void refresh()
+      } else if (products.value.length === 0 && totalElements.value > 0) {
+        void refresh()
+      }
+      return true
+    } catch (failure) {
+      if (!request.current()) {
+        if (failure instanceof ApiError) failure.silent = true
+        return false
+      }
+      throw failure
+    } finally {
+      if (request.current()) busyId.value = null
+      request.finish()
+    }
+  }
+
   return {
     products, status, page, totalPages, totalElements, pending, loaded, loadFailed, creating, busyId, isEmpty, pageSize,
-    refresh, switchStatus, changePage, createDraft,
+    refresh, switchStatus, changePage, createDraft, deleteProduct,
     editListing: (id: string, input: ProductListingInput) => mutate(id, signal => update(id, input, signal)),
     submitForListing: (id: string) => mutate(id, signal => submit(id, signal)),
     delist: (id: string) => mutate(id, signal => delist(id, signal)),

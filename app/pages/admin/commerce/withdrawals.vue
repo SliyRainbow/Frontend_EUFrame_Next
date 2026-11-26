@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
@@ -72,6 +73,7 @@ const page = ref(pageFromQuery())
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 const busy = ref(false)
 
 const currentAdminId = computed(() => currentUser.value?.id ?? null)
@@ -90,7 +92,7 @@ watch(sessionKey, () => {
   rejectReason.value = ''
   page.value = 1
   totalPages.value = totalElements.value = 0
-  pending.value = busy.value = false
+  pending.value = loadFailed.value = busy.value = false
 }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => STATUSES.map((key) => ({
@@ -146,6 +148,7 @@ async function load(nextPage = page.value) {
   const current = status.value
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     let target = nextPage
     let result = await fetchPage(current, target, request.signal)
@@ -164,7 +167,9 @@ async function load(nextPage = page.value) {
     totalElements.value = result.totalElements
     syncQuery()
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -272,10 +277,20 @@ onMounted(() => { void load() })
       @refresh="load()"
     />
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load()"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t(`${PAGE}.empty.${status}`)"
       :row-key="row => row.id"
       data-testid="admin-withdrawals-table"
@@ -288,10 +303,8 @@ onMounted(() => { void load() })
         <NuxtLink
           :to="`/admin/commerce/merchants?id=${asWithdrawal(row).merchantId}`"
           :data-testid="`admin-withdrawals-merchant-${asWithdrawal(row).id}`"
-          class="line-clamp-1 text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
-        >
-          {{ merchantLabel(asWithdrawal(row)) }}
-        </NuxtLink>
+          class="admin-entity-chip"
+        ><UIcon name="i-lucide-store" class="size-3.5 shrink-0 opacity-75" /><span class="truncate">{{ merchantLabel(asWithdrawal(row)) }}</span></NuxtLink>
       </template>
 
       <template #cell-amount="{ row }">
@@ -330,10 +343,8 @@ onMounted(() => { void load() })
           v-if="asWithdrawal(row).handledBy"
           :to="`/admin/users/${asWithdrawal(row).handledBy}`"
           :data-testid="`admin-withdrawals-handler-${asWithdrawal(row).id}`"
-          class="text-xs text-[var(--md-sys-color-primary)] hover:underline"
-        >
-          {{ handlerLabel(asWithdrawal(row)) }}
-        </NuxtLink>
+          class="admin-entity-chip"
+        ><UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" />{{ handlerLabel(asWithdrawal(row)) }}</NuxtLink>
         <span v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.none') }}</span>
       </template>
 
@@ -428,7 +439,7 @@ onMounted(() => { void load() })
         </dl>
         <p
           data-testid="admin-withdrawals-reject-consequence"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.reject.consequence`) }}
         </p>

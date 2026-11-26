@@ -59,8 +59,9 @@ function onTabChange(event: Event) {
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="admin-list-toolbar" :data-testid="testId">
+  <div :class="['admin-list-toolbar', tabs.length <= 1 && 'admin-list-toolbar--compact']" :data-testid="testId">
     <md-tabs
+      v-if="tabs.length > 1"
       class="admin-list-toolbar__tabs"
       :active-tab-index="activeIndex"
       :aria-label="tabsLabel"
@@ -71,14 +72,20 @@ function onTabChange(event: Event) {
         :key="tab.key"
         :data-testid="`${testId}-tab-${tab.key}`"
         :active="tab.key === activeKey"
+        @click="tab.key !== activeKey && emit('update:activeKey', tab.key)"
       >
         {{ tab.label }}
       </md-secondary-tab>
     </md-tabs>
+    <div v-else class="flex min-w-0 flex-1 items-center px-1 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+      {{ tabs[0]?.label || tabsLabel }}
+    </div>
 
     <div class="admin-list-toolbar__meta">
+      <slot name="extra" />
       <SearchField
         v-if="searchable"
+        class="admin-list-toolbar__search"
         :model-value="searchValue"
         :placeholder="searchPlaceholder || t('admin.common.keywordPlaceholder')"
         :disabled="pending"
@@ -87,15 +94,6 @@ function onTabChange(event: Event) {
         @search="emit('search', $event)"
       />
       <span v-if="countLabel" class="admin-list-toolbar__count">{{ countLabel }}</span>
-      <md-icon-button
-        type="button"
-        :data-testid="`${testId}-refresh`"
-        :aria-label="t('admin.common.refresh')"
-        :disabled="pending"
-        @click="emit('refresh')"
-      >
-        <UIcon name="i-lucide-refresh-cw" :class="['size-5', pending && 'animate-spin']" />
-      </md-icon-button>
     </div>
   </div>
 </template>
@@ -104,44 +102,93 @@ function onTabChange(event: Event) {
 .admin-list-toolbar {
   display: flex;
   min-height: 56px;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  padding: 0 18px;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--md-sys-color-surface-container-low);
 }
 
-/* tabs 与下方表格之间不留空隙：整块就是表格的表头延伸 */
 .admin-list-toolbar__tabs {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  align-self: stretch;
   --md-secondary-tab-container-height: 56px;
   --md-secondary-tab-container-color: transparent;
+  --md-secondary-tab-active-indicator-height: 3px;
+  --md-secondary-tab-active-indicator-shape: 3px 3px 0 0;
+}
+
+.admin-list-toolbar__tabs::part(divider) {
+  display: none;
+}
+
+.admin-list-toolbar__tabs md-secondary-tab {
+  flex: 0 0 auto;
+  padding-inline: 20px;
 }
 
 .admin-list-toolbar__meta {
   display: flex;
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-block: 8px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 12px;
   white-space: nowrap;
 }
 
-.admin-list-toolbar__count {
-  padding-left: 4px;
+.admin-list-toolbar__search {
+  width: clamp(13rem, 20vw, 18rem);
 }
 
-@media (max-width: 700px) {
+.admin-list-toolbar__count {
+  display: inline-flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
   .admin-list-toolbar {
     align-items: stretch;
     flex-direction: column-reverse;
-    gap: 8px;
+    gap: 4px;
+    padding: 10px 12px 0;
   }
+
+  .admin-list-toolbar--compact {
+    padding: 8px 12px;
+  }
+
+  .admin-list-toolbar__tabs {
+    width: 100%;
+  }
+
+  .admin-list-toolbar__tabs md-secondary-tab {
+    flex: 1 0 auto;
+    padding-inline: 14px;
+  }
+
   .admin-list-toolbar__meta {
     justify-content: space-between;
-    padding-bottom: 0;
+    padding-block: 0;
+  }
+
+  .admin-list-toolbar__search {
+    width: 100%;
+    flex: 1 1 auto;
   }
 }
 </style>

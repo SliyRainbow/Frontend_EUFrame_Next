@@ -49,15 +49,51 @@ describe('ReviewInspector', () => {
 
     expect(info.get('[data-testid="review-cover-thumb"] a').attributes('href')).toBe('/cover.jpg')
     expect(info.get('[data-testid="review-article-title"]').text()).toBe('送审作品')
-    expect(info.text()).toContain('作者没有填写简介')
+    expect(info.text()).toContain('未填写作品简介')
     expect(info.text()).toContain('动画')
     expect(info.text()).toContain('#小马')
   })
 
-  it('leaves the cover to the left column for works that are not played', () => {
-    const wrapper = mountInspector(article({ kind: 'GAME', developer: '', engine: '', releaseDate: null, releases: [] }))
+  it('shows the cover thumbnail and type-specific specifications for every content type in the work card', () => {
+    const gameWrapper = mountInspector(article({
+      kind: 'GAME',
+      developer: '溯光工作室',
+      engine: 'Godot 4.3',
+      releaseDate: '2026-09-15',
+      releases: [{
+        id: 'r1',
+        versionName: 'v1.2.0',
+        releaseDate: '2026-09-15',
+        notes: '正式版',
+        position: 0,
+        packages: [{
+          id: 'p1', label: '本体', fileName: 'game.zip', platform: 'WINDOWS', architecture: 'X64', position: 0,
+          source: media('pkg1', '/pkg/1.zip')
+        }],
+        links: []
+      }]
+    }))
 
-    expect(wrapper.find('[data-testid="review-cover-thumb"]').exists()).toBe(false)
+    expect(gameWrapper.get('[data-testid="review-cover-thumb"] a').attributes('href')).toBe('/cover.jpg')
+    const gameSpecs = gameWrapper.get('[data-testid="review-type-specs"]').text()
+    expect(gameSpecs).toContain('Windows')
+    expect(gameSpecs).toContain('溯光工作室')
+    expect(gameSpecs).toContain('Godot 4.3')
+    expect(gameSpecs).toContain('2026-09-15')
+    expect(gameSpecs).toContain('v1.2.0')
+    expect(gameWrapper.text()).toContain('发布账号')
+
+    const novelWrapper = mountInspector(article({
+      kind: 'LITERATURE',
+      wordCount: 3600,
+      readingMinutes: 8,
+      chapters: [{ id: '101', title: '第一章', position: 0, wordCount: 3600, publishedAt: null }]
+    }))
+    expect(novelWrapper.get('[data-testid="review-cover-thumb"]').classes()).toContain('work-cover--book')
+    expect(novelWrapper.get('[data-testid="review-type-specs"]').text()).toContain('1 章')
+    expect(novelWrapper.get('[data-testid="review-type-specs"]').text()).toContain('8')
+
+    expect(mountInspector(article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] })).find('[data-testid="review-cover-thumb"]').exists()).toBe(true)
   })
 
   it('switches episodes with the site episode list and hides it for a single episode', async () => {
@@ -86,5 +122,38 @@ describe('ReviewInspector', () => {
     const plain = mountInspector(article(game))
     expect(plain.find('[data-testid="review-author-avatar"]').exists()).toBe(false)
     expect(plain.get('.author-avatar').text()).toBe('作')
+  })
+
+  it('filters referenced files by role and collapses lists exceeding six items', async () => {
+    const shown = article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] })
+    const wrapper = mount(ReviewInspector, {
+      props: {
+        detail: {
+          ...detail(shown),
+          media: Array.from({ length: 8 }, (_, index) => ({
+            id: String(index + 1),
+            role: index === 0 ? 'COVER' : 'GALLERY_IMAGE',
+            originalFilename: `img-${index + 1}.png`,
+            mediaKind: 'IMAGE',
+            mimeType: 'image/png',
+            byteSize: 1024,
+            sha256: null,
+            status: 'READY',
+            durationMs: null,
+            previewUrl: `/media/${index + 1}`,
+            caption: null,
+            editable: true
+          }))
+        },
+        article: shown,
+        note: '',
+        episode: 0
+      },
+      global
+    })
+
+    expect(wrapper.findAll('.compact-media-list li')).toHaveLength(6)
+    await wrapper.get('.media-collapse-toggle').trigger('click')
+    expect(wrapper.findAll('.compact-media-list li')).toHaveLength(8)
   })
 })

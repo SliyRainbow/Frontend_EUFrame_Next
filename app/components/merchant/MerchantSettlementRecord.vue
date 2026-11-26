@@ -36,7 +36,7 @@ function commissionLine(settlement: Settlement): string {
     <div class="min-w-0 space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <NuxtLink
-          :to="`/merchant/orders/${settlement.orderId}`"
+          :to="`/merchant/orders?orderId=${encodeURIComponent(settlement.orderId)}`"
           :data-testid="`merchant-settlement-order-${settlement.id}`"
           class="break-all font-mono text-sm text-[var(--md-sys-color-primary)] hover:underline"
         >

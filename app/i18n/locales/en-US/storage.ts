@@ -46,6 +46,10 @@ export default {
   "save": "Save settings",
   "keyNotice": "Back up the deployment master key securely. Saved provider credentials cannot be recovered without it.",
   "saved": "Storage location saved. Secret credentials are never displayed.",
-  "testSuccess": "Connection test passed"
+  "testSuccess": "Connection test passed",
+  "saveBeforeTest": "You have unsaved changes: save the settings first before testing the connection.",
+  "discardTitle": "Discard unsaved changes",
+  "discardConfirm": "This storage location has unsaved edits that will be lost if you switch. Continue?",
+  "discardAction": "Discard changes"
 }
 }

@@ -171,4 +171,13 @@ describe('MarketCartPage', () => {
     expect(wrapper.find('[data-testid="cart-load-failed"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cart-item-11"]').exists()).toBe(true)
   })
+
+  it('renders plain empty state without outer bordered container when cart is empty', async () => {
+    cartApi.fetchCart.mockResolvedValue([])
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    const empty = wrapper.get('[data-testid="empty-state"]')
+    expect(empty.classes()).toContain('ui-empty-state--plain')
+  })
 })

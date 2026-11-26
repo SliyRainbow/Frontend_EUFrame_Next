@@ -46,7 +46,6 @@ export function useAdminGrowth() {
   async function loadAll() {
     const request = reads.begin(true)
     pending.value = true
-    loaded.value = false
     error.value = null
     try {
       const [nextLevels, nextTasks, nextSignIn] = await Promise.all([

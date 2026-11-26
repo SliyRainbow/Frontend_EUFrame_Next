@@ -37,6 +37,10 @@ function clear() {
 <style scoped>
 @layer components {
   .ui-search-field { width: 100%; min-width: 0; max-width: 20rem; }
+  .ui-search-field md-icon-button {
+    --md-icon-button-state-layer-height: 32px;
+    --md-icon-button-state-layer-width: 32px;
+  }
   @media (max-width: 700px) { .ui-search-field { max-width: none; } }
 }
 </style>

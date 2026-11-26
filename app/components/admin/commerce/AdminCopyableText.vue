@@ -13,6 +13,8 @@ const props = defineProps<{
   /** 这串号是什么（「通道流水号」），用于按钮的读屏名与复制成功的提示。 */
   label: string
   testId?: string
+  /** 作为卡片主单号展示时放大字号与字重，避免被旁侧徽章压弱。 */
+  prominent?: boolean
 }>()
 
 const { t } = useI18n()
@@ -30,8 +32,11 @@ async function copy() {
 </script>
 
 <template>
-  <span v-if="value" class="inline-flex min-w-0 items-center gap-0.5" :data-testid="testId">
-    <code class="min-w-0 break-all font-mono text-xs text-[var(--md-sys-color-on-surface)]">{{ value }}</code>
+  <span v-if="value" class="inline-flex min-w-0 items-center gap-1" :data-testid="testId">
+    <code
+      class="min-w-0 break-all font-mono text-[var(--md-sys-color-on-surface)]"
+      :class="prominent ? 'text-base font-bold leading-none sm:text-lg' : 'text-xs leading-none'"
+    >{{ value }}</code>
     <md-icon-button
       class="copyable-text__button shrink-0"
       type="button"
@@ -48,10 +53,10 @@ async function copy() {
 
 <style scoped>
 .copyable-text__button {
-  --md-icon-button-icon-size: 16px;
-  --md-icon-button-state-layer-height: 28px;
-  --md-icon-button-state-layer-width: 28px;
-  width: 28px;
-  height: 28px;
+  --md-icon-button-icon-size: 14px;
+  --md-icon-button-state-layer-height: 24px;
+  --md-icon-button-state-layer-width: 24px;
+  width: 24px;
+  height: 24px;
 }
 </style>

@@ -390,7 +390,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           </div>
         </article>
 
-        <!-- 楼中楼首屏只带前几条，剩下的按需拉：200 层的楼不该把整页响应撑爆 -->
+        <!-- 回复按页追加，按钮显示尚未加载的条数。 -->
         <button
           v-if="hiddenChildCount > 0"
           type="button"
@@ -403,7 +403,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             :name="expandingChildren ? 'i-lucide-loader-2' : 'i-lucide-chevron-down'"
             :class="['size-3.5', expandingChildren && 'animate-spin']"
           />
-          {{ t(`${prefix}.commentItem.expandChildren`, { count: hiddenChildCount }) }}
+          {{ t('common.commentRepliesMore', { count: hiddenChildCount }) }}
         </button>
       </div>
     </div>

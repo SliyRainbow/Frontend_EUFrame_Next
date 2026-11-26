@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from '#imports'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n, useRoute } from '#imports'
 import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCheckIn } from '../../composables/user/useCheckIn'
@@ -8,13 +8,16 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import SignInCalendar from '../shared/SignInCalendar.vue'
 
 const { t, tm } = useI18n()
+const route = useRoute()
 const { isAuthenticated } = useAuthSession()
 const { goToAuthPage } = useAuthNavigation()
 const { calendar, pending, signIn, ensureReady } = useCheckIn()
 const feedback = useFeedback()
 
+const rootRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 let closeTimer: ReturnType<typeof setTimeout> | undefined
+let wasOpenBeforePress = false
 
 const monthNames = computed(() => tm('checkIn.monthNames') as string[])
 
@@ -79,12 +82,55 @@ function openCalendar() {
   if (isAuthenticated.value) void ensureReady()
 }
 
+function closeCalendar() {
+  if (closeTimer) clearTimeout(closeTimer)
+  open.value = false
+}
+
 function scheduleCloseCalendar() {
   if (closeTimer) clearTimeout(closeTimer)
   closeTimer = setTimeout(() => {
     open.value = false
   }, 160)
 }
+
+function onTriggerPointerDown(event: PointerEvent) {
+  wasOpenBeforePress = event.pointerType === 'touch' && open.value
+}
+
+function onTriggerClick() {
+  if (wasOpenBeforePress) {
+    wasOpenBeforePress = false
+    closeCalendar()
+    return
+  }
+  openCalendar()
+}
+
+function onDocumentPointerDown(event: PointerEvent) {
+  if (open.value && !rootRef.value?.contains(event.target as Node)) {
+    closeCalendar()
+  }
+}
+
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && open.value) {
+    closeCalendar()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('keydown', onDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  if (closeTimer) clearTimeout(closeTimer)
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onDocumentKeydown)
+})
+
+watch(() => route.fullPath, closeCalendar)
 
 async function onAction() {
   if (buttonState.value === 'guest') {
@@ -105,9 +151,11 @@ async function onAction() {
 </script>
 
 <template>
+  <!-- 移动端取消自身 relative，使弹层相对于整条 app-topbar 水平留边居中定位，避免从屏幕左侧裁切溢出；sm 及以上仍锚定在签到按钮右缘 -->
   <div
+    ref="rootRef"
     data-testid="checkin-root"
-    class="relative"
+    class="sm:relative"
     @mouseenter="openCalendar"
     @mouseleave="scheduleCloseCalendar"
     @focusin="openCalendar"
@@ -117,7 +165,10 @@ async function onAction() {
       data-testid="checkin-trigger"
       type="button"
       :aria-label="t('topbar.checkIn')"
+      :aria-expanded="String(open)"
       class="checkin-trigger min-w-0 shrink-0"
+      @pointerdown="onTriggerPointerDown"
+      @click="onTriggerClick"
     >
       <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
       <UIcon slot="icon" name="i-lucide-calendar-check" class="size-5" />
@@ -128,29 +179,29 @@ async function onAction() {
       <section
         v-if="open"
         data-testid="checkin-calendar"
-        class="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
+        class="checkin-panel absolute inset-x-3 top-[calc(100%+0.5rem)] z-50 mx-auto max-h-[calc(100dvh-5.5rem)] w-auto max-w-80 overflow-y-auto rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] shadow-xl sm:inset-x-auto sm:right-0 sm:top-11 sm:mx-0 sm:w-72"
         :aria-label="t('checkIn.dailyTitle')"
         @mouseenter="openCalendar"
         @mouseleave="scheduleCloseCalendar"
       >
         <header
           data-testid="checkin-header"
-          class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800"
+          class="flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] px-4 py-3 max-[359px]:px-3"
         >
-          <span data-testid="checkin-month" class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <span data-testid="checkin-month" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
             {{ monthLabel }}
           </span>
-          <span v-if="calendar" data-testid="checkin-progress" class="text-xs font-medium text-slate-400">
+          <span v-if="calendar" data-testid="checkin-progress" class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
             {{ progressLabel }}
           </span>
         </header>
 
-        <div class="px-4 pb-1 pt-3">
+        <div class="px-4 pb-1 pt-3 max-[359px]:px-3">
           <SignInCalendar :calendar="calendar" size="sm" />
         </div>
 
-        <footer class="space-y-2 px-4 pb-4 pt-3">
-          <p data-testid="checkin-streak" class="text-center text-xs text-slate-500 dark:text-slate-400">
+        <footer class="space-y-2 px-4 pb-4 pt-3 max-[359px]:px-3">
+          <p data-testid="checkin-streak" class="text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {{ streakLabel }}
           </p>
           <!-- 已可签到 → 主操作（filled）；未登录/加载中/已签到 → 次级与禁用态（tonal） -->
@@ -181,6 +232,14 @@ async function onAction() {
 </template>
 
 <style scoped>
+@media (max-width: 639px) {
+  .checkin-trigger {
+    --md-filled-tonal-button-container-height: 36px;
+    --md-filled-tonal-button-with-leading-icon-leading-space: 12px;
+    --md-filled-tonal-button-with-leading-icon-trailing-space: 14px;
+  }
+}
+
 @media (max-width: 359px) {
   .checkin-trigger {
     --md-filled-tonal-button-leading-space: 10px;

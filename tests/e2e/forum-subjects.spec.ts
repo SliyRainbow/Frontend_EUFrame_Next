@@ -76,11 +76,11 @@ test('subjects link to a filtered feed and keep sorting, pagination and quick pu
   await expect(page.getByTestId('forum-subject-context')).toContainText('3 篇')
   await expect(page.getByTestId('forum-subject-picker')).toHaveText('月下闲话')
   await expect(feed.getByTestId('forum-topic-item')).toHaveCount(2)
+  state.failPage = true
   await page.getByTestId('forum-sort-menu').click()
   await page.getByTestId('forum-sort-menu-item-newest').click()
   await expect(page).toHaveURL(/subject=11.*sort=newest/)
-  state.failPage = true
-  await page.getByTestId('forum-load-more').click()
+  await page.getByTestId('forum-feed-sentinel').scrollIntoViewIfNeeded()
   await expect(page.getByTestId('forum-load-more-error')).toBeVisible()
   await expect(feed.getByTestId('forum-topic-item')).toHaveCount(2)
   state.failPage = false
@@ -132,7 +132,18 @@ test('subject discovery works on desktop and mobile and preserves the selected s
 test('the shared picker searches, changes and clears subjects in quick posts and the full editor', async ({ page }, info) => {
   const { writes } = await openForum(page)
   await page.getByTestId('forum-subject-picker').click()
-  await page.getByTestId('forum-subject-query').fill('山谷')
+  await expect(page.getByTestId('forum-subject-option-11')).toBeVisible()
+  if (!info.project.name.includes('mobile')) {
+    await page.getByTestId('forum-subject-dialog').screenshot({ path: info.outputPath('forum-subject-dialog-light.png'), animations: 'disabled', scale: 'css' })
+  }
+  await page.getByTestId('forum-subject-query').fill('山谷绘画')
+  await expect(page.getByTestId('forum-subject-option-12')).toBeVisible()
+  if (!info.project.name.includes('mobile')) {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.getByTestId('forum-subject-dialog').screenshot({ path: info.outputPath('forum-subject-dialog-selected-dark.png'), animations: 'disabled', scale: 'css' })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.getByTestId('forum-subject-dialog').screenshot({ path: info.outputPath('forum-subject-dialog-selected-light.png'), animations: 'disabled', scale: 'css' })
+  }
   await page.getByTestId('forum-subject-option-12').click()
   await expect(page.getByTestId('forum-subject-picker')).toHaveText('山谷绘画')
   await page.getByTestId('forum-subject-picker').click()

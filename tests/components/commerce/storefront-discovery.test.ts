@@ -44,3 +44,40 @@ it('retains arrivals when no promotions exist and omits empty departments', asyn
   expect(wrapper.find('[data-testid="storefront-department"]').exists()).toBe(false)
   expect(wrapper.find('[data-testid="storefront-feature-next"]').exists()).toBe(false)
 })
+
+it('auto-rotates multiple arrivals, pauses while hovered, and supports arrow keys', async () => {
+  vi.useFakeTimers()
+  try {
+    const data = {
+      arrivals: [
+        product,
+        { ...product, id: '112', title: '挂件', minPricePoints: 1500 },
+        { ...product, id: '113', title: '立牌', minPricePoints: 2000 }
+      ],
+      promotions: [],
+      departments: []
+    }
+    const wrapper = mount(StorefrontDiscovery, { props: { data }, global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="storefront-feature-link"]').text()).toBe('溯光钥匙扣')
+    expect(wrapper.find('.carousel-progress[data-running="true"]').exists()).toBe(true)
+
+    vi.advanceTimersByTime(6000)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="storefront-feature-link"]').text()).toBe('挂件')
+
+    await wrapper.get('[data-testid="storefront-feature"]').trigger('pointerenter', { pointerType: 'mouse' })
+    expect(wrapper.find('.carousel-progress[data-running="false"]').exists()).toBe(true)
+    vi.advanceTimersByTime(6000)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="storefront-feature-link"]').text()).toBe('挂件')
+
+    await wrapper.get('[data-testid="storefront-feature"]').trigger('pointerleave')
+    await wrapper.get('[data-testid="storefront-feature"]').trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.get('[data-testid="storefront-feature-link"]').text()).toBe('立牌')
+
+    wrapper.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
+})

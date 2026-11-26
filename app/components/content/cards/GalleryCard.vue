@@ -113,7 +113,7 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
 </template>
 
 <style scoped>
-.gallery-card { container: gallery-card / inline-size; grid-template-columns: minmax(0, 1fr); }
+.gallery-card { container: gallery-card / inline-size; contain: layout paint; grid-template-columns: minmax(0, 1fr); }
 .gallery-card__media { grid-area: 1 / 1; width: 100%; aspect-ratio: var(--gallery-cover-ratio); min-height: 100%; overflow: hidden; }
 .gallery-card__overlay {
   grid-area: 1 / 1;

@@ -186,6 +186,12 @@ function silentCopy(error: ApiError): ApiError {
   return copy
 }
 
+function isAbortError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const candidate = err as { name?: unknown; cause?: { name?: unknown } | null }
+  return candidate.name === 'AbortError' || candidate.cause?.name === 'AbortError'
+}
+
 async function unwrapOnce<T>(
   promise: Promise<ApiResult<T>>,
   fallbackKey: string,
@@ -207,7 +213,10 @@ async function unwrapOnce<T>(
       ?? (err as { statusCode?: number; status?: number })?.statusCode
       ?? (err as { statusCode?: number; status?: number })?.status
       ?? 0
-    throw failed(new ApiError(code, message, body ?? null, fallbackKey), options)
+    const apiError = new ApiError(code, message, body ?? null, fallbackKey)
+    // 页面卸载、路由切换或筛选重拉经 AbortSignal 主动取消的请求不属于网络故障，不弹全局“网络异常”提示。
+    if (isAbortError(err)) apiError.silent = true
+    throw failed(apiError, options)
   }
   if (result.code !== 200) {
     throw failed(new ApiError(result.code, result.message || fallbackKey, result, fallbackKey), options)

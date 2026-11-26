@@ -1,6 +1,8 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref, type WritableComputedRef } from 'vue'
+import { computed, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type Ref, type WritableComputedRef } from 'vue'
 import {
   fetchArticleComments,
+  fetchArticleCommentReplies,
+  fetchArticleCommentThread,
   postArticleComment,
   setCommentLike,
   type ArticleCommentSort
@@ -54,21 +56,27 @@ export interface UseArticleCommentsOptions {
   count?: MaybeRefOrGetter<number | null | undefined>
   onLoginRequired: () => void
   onCountChange?: (delta: number) => void
-  onSubmitSuccess?: () => void
+  onSubmitSuccess?: (result: { pending: boolean }) => void
   onError?: (error: unknown) => void
   onCommentsClosed?: () => void | Promise<void>
   pageSize?: number
+  targetCommentId?: MaybeRefOrGetter<string>
+  commentsReady?: MaybeRefOrGetter<boolean>
   services?: Partial<ArticleCommentServices>
 }
 
 interface ArticleCommentServices {
   fetchPage: typeof fetchArticleComments
+  fetchReplies: typeof fetchArticleCommentReplies
+  fetchThread: typeof fetchArticleCommentThread
   post: typeof postArticleComment
   setLike: typeof setCommentLike
 }
 
 const DEFAULT_SERVICES: ArticleCommentServices = {
   fetchPage: fetchArticleComments,
+  fetchReplies: fetchArticleCommentReplies,
+  fetchThread: fetchArticleCommentThread,
   post: postArticleComment,
   setLike: setCommentLike
 }
@@ -85,6 +93,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
   const submitting = ref(false)
   const loadingMore = ref(false)
   const likingIds = ref<string[]>([])
+  const expandingIds = ref<string[]>([])
   /** 详情接口内嵌的首屏评论就是最新序，所以默认 latest；切到 hot 时整页重拉。 */
   const sort = ref<ArticleCommentSort>('latest')
   const { sessionKey } = useAuthSession()
@@ -122,9 +131,13 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         mentionUserIds: payload.mentions?.map(mention => mention.id) ?? []
       }, { apiBase: toValue(options.apiBase), signal: request.signal })
       if (!request.current()) return
+      if (comment.pending) {
+        options.onSubmitSuccess?.({ pending: true })
+        return
+      }
       options.comments.value = insertComment(options.comments.value, comment, payload.parentId)
       options.onCountChange?.(1)
-      options.onSubmitSuccess?.()
+      options.onSubmitSuccess?.({ pending: false })
     } catch (error) {
       if (error instanceof ApiError) error.silent = true
       if (!request.current()) return
@@ -149,7 +162,8 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         apiBase: toValue(options.apiBase), signal: request.signal
       })
       if (!request.current()) return
-      options.comments.value = [...options.comments.value, ...page.items]
+      const existing = new Set(options.comments.value.map(comment => comment.id))
+      options.comments.value = [...options.comments.value, ...page.items.filter(comment => !existing.has(comment.id))]
       options.cursor.value = page.nextCursor
       options.hasMore.value = page.hasMore
     } catch (error) {
@@ -231,6 +245,33 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     }
   }
 
+  async function expandChildren({ commentId }: { commentId: string }) {
+    const root = options.comments.value.find(comment => comment.id === commentId)
+    if (!root || expandingIds.value.includes(commentId)) return
+    const request = actions.begin()
+    expandingIds.value = [...expandingIds.value, commentId]
+    try {
+      const result = await services.fetchReplies(toValue(options.articleId), commentId, {
+        apiBase: toValue(options.apiBase), signal: request.signal,
+        cursor: root.childCursor, size: 20
+      })
+      if (!request.current()) return
+      options.comments.value = replaceComment(options.comments.value, commentId, comment => {
+        const children = [...(comment.children ?? [])]
+        const ids = new Set(children.map(child => child.id))
+        for (const child of result.items) if (!ids.has(child.id)) children.push(child)
+        children.sort((left, right) => BigInt(left.id) < BigInt(right.id) ? -1 : BigInt(left.id) > BigInt(right.id) ? 1 : 0)
+        return { ...comment, children, childCursor: result.nextCursor, childCount: result.hasMore ? comment.childCount : children.length }
+      })
+    } catch (error) {
+      if (error instanceof ApiError) error.silent = true
+      if (request.current()) options.onError?.(error)
+    } finally {
+      if (request.current()) expandingIds.value = expandingIds.value.filter(id => id !== commentId)
+      request.finish()
+    }
+  }
+
   function resetPagination() {
     pages.invalidate()
     actions.invalidate()
@@ -239,16 +280,48 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     options.hasMore.value = true
     loadingMore.value = false
     likingIds.value = []
+    expandingIds.value = []
     // 换文章后首屏评论重新来自详情内嵌数据（最新序）
     sort.value = 'latest'
   }
 
   watch(identity, resetPagination, { flush: 'sync' })
 
+  const attemptedTargets = new Set<string>()
+  const mounted = ref(false)
+  onMounted(() => { mounted.value = true })
+  watch(identity, () => attemptedTargets.clear(), { flush: 'sync' })
+  watch([identity, mounted, () => toValue(options.targetCommentId), () => toValue(options.commentsReady), () => options.comments.value], async () => {
+    const target = toValue(options.targetCommentId)
+    if (!mounted.value || !toValue(options.commentsReady) || !target || !/^[1-9][0-9]*$/.test(target)
+      || findComment(options.comments.value, target)) return
+    const key = `${identity.value}:${target}`
+    if (attemptedTargets.has(key)) return
+    attemptedTargets.add(key)
+    const request = actions.begin()
+    try {
+      const root = await services.fetchThread(toValue(options.articleId), target, {
+        apiBase: toValue(options.apiBase), signal: request.signal
+      })
+      if (!request.current()) return
+      const current = options.comments.value.find(comment => comment.id === root.id)
+      if (current) {
+        const children = new Map((current.children ?? []).map(child => [child.id, child]))
+        for (const child of root.children ?? []) children.set(child.id, child)
+        options.comments.value = replaceComment(options.comments.value, root.id, comment => ({ ...comment, children: [...children.values()] }))
+      } else options.comments.value = [root, ...options.comments.value]
+    } catch (error) {
+      if (error instanceof ApiError) error.silent = true
+      if (request.current()) options.onError?.(error)
+    } finally { request.finish() }
+  }, { immediate: true, flush: 'post' })
+
   return {
     submitting,
     loadingMore,
     likingIds,
+    expandingIds,
+    expandChildren,
     totalCount,
     sort,
     submit,
@@ -271,7 +344,7 @@ function insertComment(
 ): ArticleCommentView[] {
   if (!parentId) return [comment, ...roots]
   return roots.map(root => root.id === parentId
-    ? { ...root, children: [...(root.children ?? []), comment] }
+    ? { ...root, children: [...(root.children ?? []), comment], childCount: (root.childCount ?? root.children?.length ?? 0) + 1 }
     : root)
 }
 

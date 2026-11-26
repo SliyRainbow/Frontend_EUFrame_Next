@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
@@ -32,13 +32,28 @@ const interacting = ref(false)
 const tagsOpen = ref(false)
 const mosaicAnimations = new Map<HTMLElement, Animation>()
 let selectionRevision = 0
-// 换位时只有变宽/变窄的两张卡会重排内部文案，这一段先把文案隐去，尺寸走完再淡入。
-const turningIds = ref<string[]>([])
-let turningTimer: ReturnType<typeof setTimeout> | null = null
+const captionTimers = shallowReactive(new Map<string, ReturnType<typeof setTimeout>>())
+
+function clearTurning() {
+  for (const timer of captionTimers.values()) clearTimeout(timer)
+  captionTimers.clear()
+}
+
+function cardTransitionDuration(style: CSSStyleDeclaration) {
+  return parseCssDurationMs(style.getPropertyValue('--gallery-feature-transition'), 400)
+}
+
+/** Each caption returns when its own card finishes resizing, including overlapping selections. */
 function markTurning(indexes: number[]) {
-  turningIds.value = indexes.map(index => items.value[index]?.id).filter((id): id is string => Boolean(id))
-  if (turningTimer) clearTimeout(turningTimer)
-  turningTimer = setTimeout(() => { turningIds.value = [] }, 420)
+  if (reducedMotion.value || !track.value) return
+  const duration = cardTransitionDuration(getComputedStyle(track.value))
+  for (const index of indexes) {
+    const item = items.value[index]
+    if (!item) continue
+    const { id } = item
+    clearTimeout(captionTimers.get(id))
+    captionTimers.set(id, setTimeout(() => captionTimers.delete(id), duration))
+  }
 }
 
 function stopMosaicMotion() {
@@ -49,7 +64,7 @@ function stopMosaicMotion() {
 function animateMosaic(previous: { element: HTMLElement; bounds: DOMRect }[]) {
   if (!compact.value || reducedMotion.value || !track.value) return
   const style = getComputedStyle(track.value)
-  const duration = parseCssDurationMs(style.getPropertyValue('--gallery-feature-transition'), 400)
+  const duration = cardTransitionDuration(style)
   const easing = style.getPropertyValue('--md-motion-emphasized').trim() || 'ease-out'
   for (const { element, bounds } of previous) {
     const next = element.getBoundingClientRect()
@@ -67,8 +82,13 @@ function animateMosaic(previous: { element: HTMLElement; bounds: DOMRect }[]) {
 watch([compact, reducedMotion, () => props.loading], () => {
   selectionRevision++
   stopMosaicMotion()
+  clearTurning()
 })
-onBeforeUnmount(() => { selectionRevision++; stopMosaicMotion(); if (turningTimer) clearTimeout(turningTimer) })
+onBeforeUnmount(() => {
+  selectionRevision++
+  stopMosaicMotion()
+  clearTurning()
+})
 const { interacting: swiping, handlers: { onPointerdown: onSwipePointerDown, onClickCapture: onSwipeClick, ...swipeHandlers } } = useCarouselSwipe({
   enabled: () => !props.loading && items.value.length > 1,
   onSwipe: direction => scroll(direction)
@@ -115,7 +135,11 @@ async function select(index: number) {
   const previous = changed && compact.value && !reducedMotion.value
     ? originalCards().map(element => ({ element, bounds: element.getBoundingClientRect() })) : []
   const revision = changed ? ++selectionRevision : selectionRevision
-  if (changed) { stopMosaicMotion(); tagsOpen.value = false; markTurning([activeIndex.value, index]) }
+  if (changed) {
+    stopMosaicMotion()
+    tagsOpen.value = false
+    markTurning([activeIndex.value, index])
+  }
   activeIndex.value = index
   resetAutoplay()
   await nextTick()
@@ -245,6 +269,7 @@ watch([row, track], ([viewport, rail], _previous, onCleanup) => {
 watch([items, () => props.loading], async ([current], [previous]) => {
   selectionRevision++
   stopMosaicMotion()
+  clearTurning()
   const id = previous?.[activeIndex.value]?.id
   activeIndex.value = Math.max(0, current.findIndex(item => item.id === id))
   resetAutoplay()
@@ -285,7 +310,7 @@ watch([items, () => props.loading], async ([current], [previous]) => {
         <GalleryFeatureCard
           v-for="(item, index) in loading ? [] : items" :key="item.id" :data="item"
           data-gallery-original :data-gallery-index="index" :data-gallery-slot="(index - activeIndex + items.length) % items.length"
-          :data-turning="turningIds.includes(item.id) ? 'true' : undefined"
+          :data-turning="captionTimers.has(item.id) ? 'true' : undefined"
           :active="index === activeIndex" :loading="index === 0 ? 'eager' : 'lazy'" :style="{ '--gallery-order': index }"
           @pointerenter="onCardEnter($event, index)" @tags-open-change="tagsOpen = $event" />
       </div>

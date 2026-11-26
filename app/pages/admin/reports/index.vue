@@ -10,6 +10,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import SmileyText from '../../../components/common/SmileyText.vue'
+import AdminStatusBadge from '../../../components/admin/AdminStatusBadge.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
@@ -32,7 +35,7 @@ import type { ReportTargetType } from '../../../features/moderation/api/reports'
 
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const feedback = useFeedback()
 const reportBadge = useAdminReportBadge()
 useSeo({ title: () => t('admin.reports.title'), robots: 'noindex,nofollow' })
@@ -47,6 +50,7 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 
 /** 处置弹层：目标举报 + 动作 + 备注 */
@@ -78,6 +82,7 @@ watch(sessionKey, () => {
   page.value = 1
   totalPages.value = totalElements.value = 0
   pending.value = false
+  loadFailed.value = false
   handling.value = null
   busyId.value = null
   note.value = ''
@@ -94,8 +99,8 @@ const reviewDeskLink = computed(() => {
   if (!target || target.action !== 'resolve' || target.report.targetMissing || target.report.targetType !== 'ARTICLE') return ''
   return `/admin/content?review=${encodeURIComponent(target.report.targetId)}`
 })
-/** 处置了内容就必须写说明：内容作者会在通知里看到它 */
-const noteRequired = computed(() => actOnTarget.value && targetAction.value !== null)
+/** 处置了内容或顺手禁言作者就必须写说明：内容作者会在通知与禁言提示里看到它 */
+const noteRequired = computed(() => (actOnTarget.value && targetAction.value !== null) || (muteAuthor.value && canMuteAuthor.value))
 
 function runTargetAction(action: TargetAction, report: AdminReportItem, reason: string, signal: AbortSignal): Promise<unknown> {
   switch (action) {
@@ -118,6 +123,7 @@ const columns = computed<AdminTableColumn[]>(() => [
 async function load(nextPage = 1, silent = false) {
   const request = reads.begin(true)
   if (!silent) pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchAdminReports({
       status: status.value,
@@ -131,7 +137,9 @@ async function load(nextPage = 1, silent = false) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -252,7 +260,7 @@ function formatDate(value: string | null): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(date)
+    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
 function muteDurationLabel(days: number | null): string {
@@ -274,9 +282,15 @@ onMounted(() => { void load(1) })
       icon="i-lucide-flag"
       :title="t('admin.reports.title')"
       :description="t('admin.reports.description')"
-    />
+    >
+      <template v-if="totalElements > 0" #actions>
+        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.forum.applications.count', { count: totalElements }) }}
+        </span>
+      </template>
+    </PageHeader>
 
-    <div class="space-y-2">
+    <div class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-3">
       <md-chip-set :aria-label="t('admin.reports.statusFilterLabel')">
         <md-filter-chip
           v-for="filter in STATUS_FILTERS"
@@ -299,10 +313,20 @@ onMounted(() => { void load(1) })
       </md-chip-set>
     </div>
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load(page)"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t('admin.reports.empty')"
       data-testid="admin-reports-table"
     >
@@ -316,7 +340,7 @@ onMounted(() => { void load(1) })
               v-if="(row as AdminReportItem).targetMissing"
               class="truncate text-sm italic text-[var(--md-sys-color-on-surface-variant)]"
             >{{ t('admin.reports.targetMissing') }}</span>
-            <span v-else class="truncate text-sm">{{ (row as AdminReportItem).targetExcerpt }}</span>
+            <span v-else class="truncate text-sm"><SmileyText :text="(row as AdminReportItem).targetExcerpt" /></span>
           </p>
           <p v-if="(row as AdminReportItem).detail" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {{ (row as AdminReportItem).detail }}
@@ -324,22 +348,21 @@ onMounted(() => { void load(1) })
         </div>
       </template>
       <template #cell-reason="{ row }">
-        <span class="text-xs">{{ t(`admin.reports.reasons.${(row as AdminReportItem).reason}`) }}</span>
+        <AdminStatusBadge size="sm" tone="neutral" :label="t(`admin.reports.reasons.${(row as AdminReportItem).reason}`)" />
       </template>
       <template #cell-reporter="{ row }">
-        <span class="truncate text-xs">{{ (row as AdminReportItem).reporterName }}</span>
+        <NuxtLink
+          v-if="(row as AdminReportItem).reporterId"
+          :to="`/admin/users/${(row as AdminReportItem).reporterId}`"
+          class="admin-entity-chip"
+        ><UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" /><span class="truncate">{{ (row as AdminReportItem).reporterName }}</span></NuxtLink>
+        <span v-else class="truncate text-xs">{{ (row as AdminReportItem).reporterName }}</span>
       </template>
       <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as AdminReportItem).status === 'OPEN'
-              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ t(`admin.reports.status.${(row as AdminReportItem).status}`) }}
-        </span>
+        <AdminStatusBadge
+          :tone="(row as AdminReportItem).status === 'OPEN' ? 'warning' : (row as AdminReportItem).status === 'RESOLVED' ? 'success' : 'neutral'"
+          :label="t(`admin.reports.status.${(row as AdminReportItem).status}`)"
+        />
       </template>
       <template #cell-handled="{ row }">
         <div v-if="(row as AdminReportItem).handledByName" class="min-w-0">
@@ -391,6 +414,7 @@ onMounted(() => { void load(1) })
     </DataTable>
 
     <PaginationBar
+      v-if="totalPages > 1"
       :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
@@ -402,13 +426,34 @@ onMounted(() => { void load(1) })
       :open="handling !== null"
       data-testid="admin-report-dialog"
       icon="i-lucide-flag"
+      max-width="34rem"
       :title="t('admin.reports.handleTitle')"
       @close="handling = null"
     >
       <div class="space-y-3">
-        <p class="m-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {{ handling?.report.targetExcerpt || t('admin.reports.targetMissing') }}
-        </p>
+        <div v-if="handling" class="space-y-2 rounded-xl bg-[var(--md-sys-color-surface-container)] p-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <AdminStatusBadge size="sm" tone="neutral" :label="t(`admin.reports.targetType.${handling.report.targetType}`)" />
+            <AdminStatusBadge size="sm" tone="warning" :label="t(`admin.reports.reasons.${handling.report.reason}`)" />
+            <NuxtLink
+              v-if="handling.report.targetAuthorId"
+              :to="`/admin/users/${handling.report.targetAuthorId}`"
+              target="_blank"
+              class="admin-entity-chip ml-auto"
+            >
+              <UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" />
+              <span>{{ handling.report.targetAuthorName || `UID ${handling.report.targetAuthorId}` }}</span>
+              <UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-65" />
+            </NuxtLink>
+          </div>
+          <p class="m-0 max-h-28 overflow-y-auto whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">
+            <SmileyText v-if="handling.report.targetExcerpt" :text="handling.report.targetExcerpt" />
+            <template v-else>{{ t('admin.reports.targetMissing') }}</template>
+          </p>
+          <p v-if="handling.report.detail" class="m-0 border-t border-[var(--md-sys-color-outline-variant)] pt-2 whitespace-pre-line break-words text-[var(--md-sys-color-on-surface-variant)]">
+            {{ handling.report.detail }}
+          </p>
+        </div>
         <!-- 处置被举报的内容：评论、回复、帖子在这里就能处理；作品交给审核台 -->
         <div
           v-if="targetAction"

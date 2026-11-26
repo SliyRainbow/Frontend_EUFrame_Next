@@ -1,0 +1,217 @@
+<script setup lang="ts">
+/**
+ * 商品规格专属图片选择器。
+ *
+ * 支持三种高效配图路径：本地上传、从个人媒体库单选、直接点选当前商品已上传的主图。
+ */
+import { computed, ref, watch } from 'vue'
+import { useI18n } from '#imports'
+import MediaAssetLibraryDialog from '../content/editor/MediaAssetLibraryDialog.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { useFileUpload } from '../../composables/ui/useFileUpload'
+import type { MediaAssetSummary } from '../../features/content/model/media-asset'
+import { mediaAssetContentUrl } from '../../utils/media-asset-url'
+import { resolveErrorMessage } from '../../utils/error-message'
+import { safeImageUrl } from '../../utils/safe-url'
+
+const props = withDefaults(defineProps<{
+  modelValue: string
+  galleryUrls?: readonly string[]
+  disabled?: boolean
+  testId?: string
+}>(), {
+  galleryUrls: () => [],
+  disabled: false,
+  testId: 'sku-image-picker'
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'uploading-change': [uploading: boolean]
+}>()
+
+const { t } = useI18n()
+const { upload, uploading, accept } = useFileUpload()
+
+const dialogOpen = ref(false)
+const libraryOpen = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+const error = ref<string | null>(null)
+const broken = ref(false)
+
+watch(uploading, (val) => {
+  emit('uploading-change', val)
+})
+
+const previewUrl = computed(() => {
+  const safe = safeImageUrl(props.modelValue)
+  return safe && !broken.value ? safe : ''
+})
+
+watch(() => props.modelValue, () => {
+  broken.value = false
+})
+
+const validGalleryUrls = computed(() =>
+  [...new Set(props.galleryUrls.map(url => safeImageUrl(url)).filter(Boolean))]
+)
+
+function openPicker() {
+  if (props.disabled) return
+  error.value = null
+  dialogOpen.value = true
+}
+
+function triggerUpload() {
+  error.value = null
+  fileInput.value?.click()
+}
+
+async function onFilePicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  error.value = null
+  try {
+    const url = await upload(file, { visibility: 'public' })
+    emit('update:modelValue', url)
+    dialogOpen.value = false
+  } catch (err) {
+    error.value = resolveErrorMessage(err, t, 'merchant.products.editor.gallery.uploadFailed')
+  }
+}
+
+function openMediaLibrary() {
+  dialogOpen.value = false
+  libraryOpen.value = true
+}
+
+function onLibraryPicked(asset: MediaAssetSummary) {
+  emit('update:modelValue', mediaAssetContentUrl(asset.id))
+}
+
+function pickGalleryUrl(url: string) {
+  emit('update:modelValue', url)
+  dialogOpen.value = false
+}
+
+function clearImage() {
+  emit('update:modelValue', '')
+  dialogOpen.value = false
+}
+</script>
+
+<template>
+  <div class="inline-flex items-center">
+    <button
+      type="button"
+      :data-testid="testId"
+      :disabled="disabled || undefined"
+      class="group relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors hover:border-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+      :title="modelValue ? t('merchant.products.editor.skuImage.change') : t('merchant.products.editor.skuImage.add')"
+      @click="openPicker"
+    >
+      <img
+        v-if="previewUrl"
+        :src="previewUrl"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        class="size-full object-cover"
+        @error="broken = true"
+      >
+      <span
+        v-else
+        class="flex size-full flex-col items-center justify-center gap-0.5 text-[10px] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)]"
+      >
+        <UIcon name="i-lucide-image-plus" class="size-4" />
+      </span>
+    </button>
+
+    <ModalDialog
+      :open="dialogOpen"
+      max-width="28rem"
+      :title="t('merchant.products.editor.skuImage.dialogTitle')"
+      :data-testid="`${testId}-dialog`"
+      @close="dialogOpen = false"
+    >
+      <div class="space-y-4">
+        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('merchant.products.editor.skuImage.dialogHint') }}
+        </p>
+
+        <div class="flex flex-wrap gap-2">
+          <md-filled-tonal-button
+            type="button"
+            :data-testid="`${testId}-upload`"
+            :disabled="uploading || undefined"
+            @click="triggerUpload"
+          >
+            {{ uploading ? t('common.loading') : t('merchant.products.editor.skuImage.uploadLocal') }}
+          </md-filled-tonal-button>
+          <md-outlined-button
+            type="button"
+            :data-testid="`${testId}-library`"
+            :disabled="uploading || undefined"
+            @click="openMediaLibrary"
+          >
+            {{ t('merchant.products.editor.skuImage.pickFromLibrary') }}
+          </md-outlined-button>
+          <md-text-button
+            v-if="modelValue"
+            type="button"
+            :data-testid="`${testId}-clear`"
+            :disabled="uploading || undefined"
+            @click="clearImage"
+          >
+            {{ t('merchant.products.editor.skuImage.clear') }}
+          </md-text-button>
+        </div>
+
+        <div v-if="validGalleryUrls.length" class="space-y-2 border-t border-[var(--md-sys-color-outline-variant)]/55 pt-3">
+          <p class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('merchant.products.editor.skuImage.pickFromGallery') }}
+          </p>
+          <div class="grid grid-cols-5 gap-2">
+            <button
+              v-for="(url, index) in validGalleryUrls"
+              :key="url"
+              type="button"
+              :data-testid="`${testId}-gallery-${index}`"
+              class="aspect-square cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border transition-colors"
+              :class="modelValue === url
+                ? 'border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/40'
+                : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'"
+              @click="pickGalleryUrl(url)"
+            >
+              <img :src="url" alt="" class="size-full object-cover" loading="lazy">
+            </button>
+          </div>
+        </div>
+
+        <p v-if="error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ error }}</p>
+      </div>
+
+      <template #actions>
+        <md-text-button type="button" @click="dialogOpen = false">{{ t('common.cancel') }}</md-text-button>
+      </template>
+    </ModalDialog>
+
+    <input
+      ref="fileInput"
+      type="file"
+      :accept="accept"
+      class="hidden"
+      :data-testid="`${testId}-file`"
+      @change="onFilePicked"
+    >
+
+    <MediaAssetLibraryDialog
+      v-model:open="libraryOpen"
+      kind="IMAGE"
+      purpose="select"
+      @select="onLibraryPicked"
+    />
+  </div>
+</template>

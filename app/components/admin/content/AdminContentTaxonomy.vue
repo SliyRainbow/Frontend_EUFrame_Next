@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
- * 管理五类作品下的分类维度和词项。
- *
- * 目录包含停用项并按分区展示，停用操作保留已有作品关联。
+ * 管理五类作品下的分类维度和子分类词项：
+ * 顶栏统一承载分区切换与统计汇总，每个分类维度与所属子分类表收纳为独立的一体化卡片，
+ * 并按父子层级顺序缩进展示词项。停用分类保留已有作品关联。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../content/common/PageHeader.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import AdminStatusBadge from '../AdminStatusBadge.vue'
+import EmptyState from '../../ui/EmptyState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -27,20 +29,20 @@ import type {
   TaxonomySelectionMode
 } from '../../../features/content/api/content-taxonomy'
 
+interface FlattenedTermRow {
+  term: ContentTaxonomyTerm
+  depth: number
+  parentLabel: string
+}
+
 const { t } = useI18n()
 const feedback = useFeedback()
 
 const TYPES: ContentType[] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME']
-const DOMAIN_ICONS: Record<ContentType, string> = {
-  VIDEO: 'i-lucide-video',
-  MUSIC: 'i-lucide-music',
-  LITERATURE: 'i-lucide-book-open',
-  GALLERY: 'i-lucide-image',
-  GAME: 'i-lucide-gamepad-2'
-}
 
 const dimensions = ref<ContentTaxonomyDimension[]>([])
 const pending = ref(false)
+const loaded = ref(false)
 const saving = ref(false)
 /** 当前选中的分区，永远是一个具体分区（不存在「全部」态），保证「新增维度」始终可用。 */
 const activeDomain = ref<ContentType>('VIDEO')
@@ -69,17 +71,27 @@ const termForm = reactive({
   active: true,
   position: 0
 })
+
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
-  dimensions.value = []; pending.value = false; saving.value = false
-  editingDimension.value = null; editingTerm.value = null
+  dimensions.value = []
+  pending.value = false
+  loaded.value = false
+  saving.value = false
+  editingDimension.value = null
+  editingTerm.value = null
   Object.assign(dimensionForm, { key: '', nameZh: '', nameEn: '', description: '', selectionMode: 'MULTI', active: true, position: 0 })
   Object.assign(termForm, { key: '', nameZh: '', nameEn: '', description: '', parentId: '', active: true, position: 0 })
 }, { flush: 'sync' })
 
-const activeDomainIndex = computed(() => Math.max(0, TYPES.indexOf(activeDomain.value)))
+const toolbarTabs = computed<AdminToolbarTab[]>(() =>
+  TYPES.map(type => ({
+    key: type,
+    label: t(`admin.taxonomy.types.${type}`)
+  }))
+)
 
 const domainDimensions = computed(() =>
   dimensions.value
@@ -87,25 +99,63 @@ const domainDimensions = computed(() =>
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
 )
 
-const termColumns = computed<AdminTableColumn[]>(() => [
-  { key: 'name', label: t('admin.taxonomy.columns.name') },
-  { key: 'key', label: t('admin.taxonomy.columns.key'), width: '10rem' },
-  { key: 'parent', label: t('admin.taxonomy.columns.parent'), width: '9rem' },
-  { key: 'position', label: t('admin.taxonomy.columns.position'), width: '5rem', align: 'right' },
-  { key: 'status', label: t('admin.taxonomy.columns.status'), width: '6rem' },
-  { key: 'actions', label: t('admin.taxonomy.columns.actions'), align: 'right', width: '6rem' }
-])
+const domainTermTotal = computed(() =>
+  domainDimensions.value.reduce((sum, dimension) => sum + dimension.terms.length, 0)
+)
 
-/** md-tabs 只在 change 事件的 target 上暴露新下标，没有受控 value。 */
-function onDomainChange(event: Event) {
-  const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? 0
-  activeDomain.value = TYPES[index] ?? 'VIDEO'
+const toolbarSummary = computed(() =>
+  t('admin.taxonomy.toolbarSummary', {
+    dimensions: domainDimensions.value.length,
+    terms: domainTermTotal.value
+  })
+)
+
+function onSelectDomain(key: string) {
+  if ((TYPES as readonly string[]).includes(key)) {
+    activeDomain.value = key as ContentType
+  }
 }
 
-/** 子分类的父级显示名：顶级或在同维度里找到父项的中文名。 */
-function parentName(dimension: ContentTaxonomyDimension, term: ContentTaxonomyTerm): string {
-  if (!term.parentId) return t('admin.taxonomy.root')
-  return dimension.terms.find(candidate => candidate.id === term.parentId)?.nameZh ?? t('admin.taxonomy.root')
+/**
+ * 将同一维度下的子分类按「顶层项 → 子项」树序拍平，避免子分类与父分类在表格中脱节。
+ */
+function flattenTerms(dimension: ContentTaxonomyDimension): FlattenedTermRow[] {
+  const sorted = [...dimension.terms].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+  const byId = new Map(sorted.map(item => [item.id, item]))
+  const childrenByParent = new Map<string | null, ContentTaxonomyTerm[]>()
+
+  for (const term of sorted) {
+    const validParent = term.parentId && byId.has(term.parentId) ? term.parentId : null
+    const group = childrenByParent.get(validParent) ?? []
+    group.push(term)
+    childrenByParent.set(validParent, group)
+  }
+
+  const visited = new Set<string>()
+  const result: FlattenedTermRow[] = []
+
+  function walk(parentId: string | null, depth: number) {
+    const group = childrenByParent.get(parentId) ?? []
+    for (const term of group) {
+      if (visited.has(term.id)) continue
+      visited.add(term.id)
+      const parentLabel = parentId ? (byId.get(parentId)?.nameZh ?? t('admin.taxonomy.root')) : t('admin.taxonomy.root')
+      result.push({ term, depth, parentLabel })
+      walk(term.id, Math.min(depth + 1, 4))
+    }
+  }
+
+  walk(null, 0)
+  for (const term of sorted) {
+    if (!visited.has(term.id)) {
+      result.push({
+        term,
+        depth: 0,
+        parentLabel: term.parentId ? (byId.get(term.parentId)?.nameZh ?? t('admin.taxonomy.root')) : t('admin.taxonomy.root')
+      })
+    }
+  }
+  return result
 }
 
 /** 父分类候选=同维度内除自己以外的项；更深的环路由后端 V39 触发器兜住。 */
@@ -118,7 +168,10 @@ async function load() {
   pending.value = true
   try {
     const catalog = await fetchAdminTaxonomy(undefined, { signal: request.signal })
-    if (request.current()) dimensions.value = catalog.dimensions
+    if (request.current()) {
+      dimensions.value = catalog.dimensions
+      loaded.value = true
+    }
   } catch (error) {
     if (request.current()) handleError(error, t('admin.taxonomy.loadFailed'))
   } finally {
@@ -175,7 +228,6 @@ async function saveDimension() {
   saving.value = true
   try {
     if (target === 'create') {
-      // 新建维度落到当前选中的分区。
       await createAdminTaxonomyDimension(activeDomain.value, payload, { signal: request.signal })
       if (!request.current()) return
       feedback.success(t('admin.taxonomy.dimensionCreated'))
@@ -273,135 +325,228 @@ onMounted(() => { void load() })
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-taxonomy-page" class="space-y-4">
+  <section data-testid="admin-taxonomy-page" class="space-y-5 pb-8">
     <PageHeader
       icon="i-lucide-tags"
       :title="t('admin.taxonomy.title')"
       :description="t('admin.taxonomy.description')"
+    >
+      <template #actions>
+        <md-filled-button
+          type="button"
+          :disabled="pending || saving"
+          data-testid="admin-taxonomy-dimension-create"
+          @click="openCreateDimension"
+        >
+          <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
+          {{ t('admin.taxonomy.newDimension') }}
+        </md-filled-button>
+      </template>
+    </PageHeader>
+
+    <AdminListToolbar
+      :tabs="toolbarTabs"
+      :active-key="activeDomain"
+      :tabs-label="t('admin.taxonomy.typeFilter')"
+      :count-label="toolbarSummary"
+      :pending="pending"
+      :searchable="false"
+      test-id="admin-taxonomy"
+      @update:active-key="onSelectDomain"
+      @refresh="load"
     />
 
-    <!-- 分区标签页：与其下分隔线贴合，故自成一块不参与外层 space-y -->
-    <div>
-      <md-tabs
-        data-testid="admin-taxonomy-tabs"
-        :active-tab-index="activeDomainIndex"
-        :aria-label="t('admin.taxonomy.typeFilter')"
-        @change="onDomainChange"
-      >
-        <md-secondary-tab
-          v-for="type in TYPES"
-          :key="type"
-          :data-testid="`admin-taxonomy-tab-${type}`"
-          :active="activeDomain === type"
-        >
-          <UIcon slot="icon" :name="DOMAIN_ICONS[type]" />
-          {{ t(`admin.taxonomy.types.${type}`) }}
-        </md-secondary-tab>
-      </md-tabs>
-      <md-divider />
+    <div v-if="pending && !loaded" class="space-y-4">
+      <div v-for="placeholder in 2" :key="placeholder" class="ef-shimmer h-52 rounded-3xl" />
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('admin.taxonomy.catalogHint') }}
-      </p>
-      <md-filled-button
-        type="button"
-        data-testid="admin-taxonomy-dimension-create"
-        @click="openCreateDimension"
-      >
-        <UIcon slot="icon" name="i-lucide-plus" />
-        {{ t('admin.taxonomy.newDimension') }}
-      </md-filled-button>
-    </div>
-
-    <div v-if="pending" class="flex justify-center py-12">
-      <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
-    </div>
-
-    <p
+    <div
       v-else-if="!domainDimensions.length"
       data-testid="admin-taxonomy-empty"
-      class="rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+      class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-6 py-14 text-center"
     >
-      {{ t('admin.taxonomy.empty') }}
-    </p>
+      <div class="grid size-12 place-items-center rounded-2xl bg-[var(--md-sys-color-primary-container)]/65 text-[var(--md-sys-color-on-primary-container)]">
+        <UIcon name="i-lucide-layers" class="size-6" />
+      </div>
+      <h2 class="mt-4 text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.taxonomy.empty') }}
+      </h2>
+      <p class="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.taxonomy.emptyHint') }}
+      </p>
+      <md-filled-tonal-button
+        type="button"
+        class="mt-5"
+        @click="openCreateDimension"
+      >
+        <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
+        {{ t('admin.taxonomy.newDimension') }}
+      </md-filled-tonal-button>
+    </div>
 
-    <div v-else class="space-y-8">
+    <div v-else class="space-y-5">
       <section
         v-for="dimension in domainDimensions"
         :key="dimension.id"
         data-testid="admin-taxonomy-dimension"
-        class="space-y-2"
+        class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]"
       >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ dimension.nameZh }}</h3>
-              <code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ dimension.key }}</code>
-              <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                {{ dimension.selectionMode === 'SINGLE' ? t('admin.taxonomy.single') : t('admin.taxonomy.multi') }}
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                <span
-                  class="size-1.5 rounded-full"
-                  :class="dimension.active ? 'bg-[var(--md-sys-color-primary)]' : 'bg-[var(--md-sys-color-outline)]'"
-                />
-                {{ dimension.active ? t('admin.taxonomy.active') : t('admin.taxonomy.inactive') }}
-              </span>
+        <!-- 维度一体式头部：标题、英文副标、标识与状态徽章聚合在左，维度编辑与新增子分类对齐在右 -->
+        <header class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-low)]/85 px-5 py-4">
+          <div class="flex min-w-0 items-start gap-3.5">
+            <div
+              class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-primary)]"
+              aria-hidden="true"
+            >
+              <UIcon name="i-lucide-layers" class="size-4" />
             </div>
-            <p v-if="dimension.nameEn || dimension.description" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              <span v-if="dimension.nameEn">{{ dimension.nameEn }}</span>
-              <span v-if="dimension.nameEn && dimension.description"> · </span>
-              <span v-if="dimension.description">{{ dimension.description }}</span>
-            </p>
-          </div>
-          <div class="flex flex-none items-center gap-1">
-            <md-text-button type="button" data-testid="admin-taxonomy-dimension-edit" @click="openEditDimension(dimension)">
-              <UIcon slot="icon" name="i-lucide-pencil" />
-              {{ t('admin.common.edit') }}
-            </md-text-button>
-            <md-outlined-button type="button" data-testid="admin-taxonomy-term-create" @click="openCreateTerm(dimension)">
-              <UIcon slot="icon" name="i-lucide-plus" />
-              {{ t('admin.taxonomy.addTerm') }}
-            </md-outlined-button>
-          </div>
-        </div>
 
-        <DataTable
-          :columns="termColumns"
-          :rows="dimension.terms"
-          :empty-text="t('admin.taxonomy.noTerms')"
-          :data-testid="`admin-taxonomy-terms-${dimension.id}`"
-        >
-          <template #cell-name="{ row }">
-            <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ (row as ContentTaxonomyTerm).nameZh }}</span>
-            <span class="ml-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ (row as ContentTaxonomyTerm).nameEn }}</span>
-          </template>
-          <template #cell-key="{ row }">
-            <code class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ (row as ContentTaxonomyTerm).key }}</code>
-          </template>
-          <template #cell-parent="{ row }">
-            <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ parentName(dimension, row as ContentTaxonomyTerm) }}</span>
-          </template>
-          <template #cell-position="{ row }">
-            <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ (row as ContentTaxonomyTerm).position }}</span>
-          </template>
-          <template #cell-status="{ row }">
-            <span class="inline-flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              <span
-                class="size-1.5 rounded-full"
-                :class="(row as ContentTaxonomyTerm).active ? 'bg-[var(--md-sys-color-primary)]' : 'bg-[var(--md-sys-color-outline)]'"
-              />
-              {{ (row as ContentTaxonomyTerm).active ? t('admin.taxonomy.active') : t('admin.taxonomy.inactive') }}
-            </span>
-          </template>
-          <template #cell-actions="{ row }">
-            <md-text-button type="button" data-testid="admin-taxonomy-term-edit" @click="openEditTerm(dimension, row as ContentTaxonomyTerm)">
-              {{ t('admin.common.edit') }}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+                  {{ dimension.nameZh }}
+                </h3>
+                <span v-if="dimension.nameEn" class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ dimension.nameEn }}
+                </span>
+                <code class="rounded-md border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ dimension.key }}
+                </code>
+                <AdminStatusBadge
+                  size="sm"
+                  tone="info"
+                  :label="dimension.selectionMode === 'SINGLE' ? t('admin.taxonomy.single') : t('admin.taxonomy.multi')"
+                />
+                <AdminStatusBadge
+                  size="sm"
+                  :tone="dimension.active ? 'success' : 'neutral'"
+                  :label="dimension.active ? t('admin.taxonomy.active') : t('admin.taxonomy.inactive')"
+                />
+              </div>
+
+              <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                <span>{{ t('admin.taxonomy.dimensionTermCount', { count: dimension.terms.length }) }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="tabular-nums">{{ t('admin.taxonomy.dimensionPosition', { position: dimension.position }) }}</span>
+                <template v-if="dimension.description">
+                  <span aria-hidden="true">·</span>
+                  <span class="line-clamp-1">{{ dimension.description }}</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-2">
+            <md-text-button
+              type="button"
+              data-testid="admin-taxonomy-dimension-edit"
+              @click="openEditDimension(dimension)"
+            >
+              <UIcon slot="icon" name="i-lucide-pencil" class="size-4" />
+              {{ t('admin.taxonomy.editDimensionAction') }}
             </md-text-button>
-          </template>
-        </DataTable>
+            <md-filled-tonal-button
+              type="button"
+              data-testid="admin-taxonomy-term-create"
+              @click="openCreateTerm(dimension)"
+            >
+              <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
+              {{ t('admin.taxonomy.addTerm') }}
+            </md-filled-tonal-button>
+          </div>
+        </header>
+
+        <!-- 维度内嵌子分类表：与卡片头部共享外框，消除悬浮割裂感 -->
+        <div :data-testid="`admin-taxonomy-terms-${dimension.id}`" class="min-w-0 overflow-x-auto">
+          <div v-if="!dimension.terms.length" class="px-5 py-8">
+            <EmptyState compact :message="t('admin.taxonomy.noTerms')" />
+          </div>
+          <table v-else class="w-full text-sm">
+            <thead class="border-b border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)]">
+              <tr>
+                <th class="h-10 px-5 text-left text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.name') }}
+                </th>
+                <th class="h-10 w-44 px-4 text-left text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.key') }}
+                </th>
+                <th class="h-10 w-40 px-4 text-left text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.parent') }}
+                </th>
+                <th class="h-10 w-24 px-4 text-right text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.position') }}
+                </th>
+                <th class="h-10 w-28 px-4 text-left text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.status') }}
+                </th>
+                <th class="h-10 w-24 px-5 text-right text-xs font-semibold tracking-wide">
+                  {{ t('admin.taxonomy.columns.actions') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--md-sys-color-outline-variant)]/45">
+              <tr
+                v-for="row in flattenTerms(dimension)"
+                :key="row.term.id"
+                class="transition-colors hover:bg-[var(--md-sys-color-surface-container-low)]/65"
+              >
+                <td class="px-5 py-3">
+                  <div
+                    class="flex min-w-0 items-start gap-2"
+                    :style="row.depth > 0 ? { paddingInlineStart: `${row.depth * 1.25}rem` } : undefined"
+                  >
+                    <span
+                      v-if="row.depth > 0"
+                      aria-hidden="true"
+                      class="mt-0.5 select-none font-mono text-xs text-[var(--md-sys-color-outline)]"
+                    >└─</span>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-baseline gap-2">
+                        <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ row.term.nameZh }}</span>
+                        <span v-if="row.term.nameEn" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.term.nameEn }}</span>
+                      </div>
+                      <p v-if="row.term.description" class="mt-0.5 line-clamp-1 text-xs text-[var(--md-sys-color-on-surface-variant)]/85">
+                        {{ row.term.description }}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3">
+                  <code class="rounded-md bg-[var(--md-sys-color-surface-container-low)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ row.term.key }}
+                  </code>
+                </td>
+                <td class="px-4 py-3">
+                  <span
+                    class="text-xs"
+                    :class="row.depth > 0 ? 'font-medium text-[var(--md-sys-color-on-surface)]' : 'text-[var(--md-sys-color-on-surface-variant)]'"
+                  >
+                    {{ row.parentLabel }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ row.term.position }}
+                </td>
+                <td class="px-4 py-3">
+                  <AdminStatusBadge
+                    size="sm"
+                    :tone="row.term.active ? 'success' : 'neutral'"
+                    :label="row.term.active ? t('admin.taxonomy.active') : t('admin.taxonomy.inactive')"
+                  />
+                </td>
+                <td class="px-5 py-2.5 text-right">
+                  <md-text-button
+                    type="button"
+                    data-testid="admin-taxonomy-term-edit"
+                    @click="openEditTerm(dimension, row.term)"
+                  >
+                    {{ t('admin.common.edit') }}
+                  </md-text-button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
 
@@ -456,6 +601,7 @@ onMounted(() => { void load() })
         <div class="grid grid-cols-2 gap-4">
           <md-outlined-select
             class="w-full"
+            menu-positioning="fixed"
             data-testid="admin-taxonomy-dimension-mode"
             :label="t('admin.taxonomy.selectionMode')"
             :value="dimensionForm.selectionMode"
@@ -544,6 +690,7 @@ onMounted(() => { void load() })
           <md-outlined-select
             v-if="editingTerm"
             class="w-full"
+            menu-positioning="fixed"
             data-testid="admin-taxonomy-term-parent"
             :label="t('admin.taxonomy.parent')"
             :value="termForm.parentId"
@@ -586,5 +733,5 @@ onMounted(() => { void load() })
         </md-filled-button>
       </template>
     </ModalDialog>
-  </div>
+  </section>
 </template>

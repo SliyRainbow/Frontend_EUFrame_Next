@@ -4,6 +4,8 @@ import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ContentEditorShell from '../../components/content/editor/ContentEditorShell.vue'
 import ForumTopicEditor from '../../components/forum/ForumTopicEditor.vue'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { isCreatorPublishTypeEnabled } from '../../features/system/model/site-policy'
 import { createSameLayoutPageTransition } from '../../utils/route-transition'
 import { CONTENT_DRAFT_TYPES, createContentDraft, isContentDraftType, type ContentDraftType } from '../../features/content/model/content-draft'
 import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/content-type-icons'
@@ -13,9 +15,13 @@ definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const siteSettings = useSiteSettings()
 const draft = ref<ReturnType<typeof createContentDraft> | null>(null)
 const editorHeading = ref<HTMLElement | null>(null)
-const pickerTypes = [...CONTENT_DRAFT_TYPES, 'FORUM'] as const
+const ALL_PICKER_TYPES = [...CONTENT_DRAFT_TYPES, 'FORUM'] as const
+const pickerTypes = computed(() =>
+  ALL_PICKER_TYPES.filter(type => isCreatorPublishTypeEnabled(type, siteSettings.modules.value))
+)
 const pickerIcon = (type: ContentDraftType | 'FORUM') => type === 'FORUM' ? 'i-lucide-messages-square' : CONTENT_TYPE_ICONS[type]
 
 useSeo({
@@ -24,8 +30,11 @@ useSeo({
   robots: 'noindex,follow'
 })
 
-/** 论坛帖不走 content 草稿模型，仅通过 query 切到独立的发帖表单。 */
-const isForum = computed(() => route.query.type === 'FORUM')
+/** 论坛帖不走 content 草稿模型，仅通过 query 切到独立的发帖表单（编辑已有帖子时即使模块暂停仍可查看草稿）。 */
+const isForum = computed(() =>
+  route.query.type === 'FORUM'
+  && (Boolean(forumTopicId.value) || isCreatorPublishTypeEnabled('FORUM', siteSettings.modules.value))
+)
 /** ?topic=id 进入论坛帖编辑模式（我的帖子/详情页"编辑"入口）。 */
 const forumTopicId = computed(() => {
   const raw = route.query.topic
@@ -43,9 +52,10 @@ function choose(type: ContentDraftType | 'FORUM') {
 }
 
 watch(
-  () => route.query.type,
-  (value) => {
-    const type = isContentDraftType(value) ? value : null
+  () => [route.query.type, siteSettings.modules.value] as const,
+  ([value, modules]) => {
+    const candidate = isContentDraftType(value) ? value : null
+    const type = candidate && isCreatorPublishTypeEnabled(candidate, modules) ? candidate : null
     if (type === draft.value?.type || (!type && !draft.value)) return
     // 新小说自带第一章，标题按界面语言给出
     draft.value = type ? createContentDraft(type, { firstChapterTitle: t('creator.literature.chapters.defaultTitle', { number: 1 }) }) : null

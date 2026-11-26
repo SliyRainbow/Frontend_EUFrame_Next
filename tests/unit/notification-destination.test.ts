@@ -40,8 +40,8 @@ describe('notificationDestination · orders and after-sales', () => {
   }
 
   it('sends shop owners to the merchant order page for paid and completed orders', () => {
-    expect(notificationDestination(orderNotice('MERCHANT_ORDER_PAID'))).toBe('/merchant/orders/9')
-    expect(notificationDestination(orderNotice('MERCHANT_ORDER_COMPLETED'))).toBe('/merchant/orders/9')
+    expect(notificationDestination(orderNotice('MERCHANT_ORDER_PAID'))).toBe('/merchant/orders?orderId=9')
+    expect(notificationDestination(orderNotice('MERCHANT_ORDER_COMPLETED'))).toBe('/merchant/orders?orderId=9')
   })
 
   it('sends shop owners to the after-sale itself when a buyer asks or ships a return', () => {
@@ -65,7 +65,7 @@ describe('notificationDestination · orders and after-sales', () => {
 
   it('falls back to the order when an after-sale notice lacks its id', () => {
     expect(notificationDestination(orderNotice('AFTER_SALE_REJECTED'))).toBe('/account/orders/9')
-    expect(notificationDestination(orderNotice('MERCHANT_AFTER_SALE_REQUESTED'))).toBe('/merchant/orders/9')
+    expect(notificationDestination(orderNotice('MERCHANT_AFTER_SALE_REQUESTED'))).toBe('/merchant/orders?orderId=9')
   })
 
   it('sends shop owners to their finance page when a withdrawal is paid or rejected', () => {
@@ -77,7 +77,7 @@ describe('notificationDestination · orders and after-sales', () => {
 
   it('keeps unknown shop-owner events in the merchant center', () => {
     // 后端约定给店主的都以 MERCHANT_ 开头：将来新加的类型也不该把店主送去买家的页面
-    expect(notificationDestination(orderNotice('MERCHANT_SOMETHING_NEW'))).toBe('/merchant/orders/9')
+    expect(notificationDestination(orderNotice('MERCHANT_SOMETHING_NEW'))).toBe('/merchant/orders?orderId=9')
     expect(notificationDestination(orderNotice('ORDER_SOMETHING_NEW'))).toBe('/account/orders/9')
   })
 })

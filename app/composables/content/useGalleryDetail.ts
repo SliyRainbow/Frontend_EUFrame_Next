@@ -7,7 +7,7 @@ import { fetchContentArticle } from '../../features/content/api/content-article'
 import type { fetchArticleComments } from '../../features/content/api/article-actions'
 import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/content-gallery-detail'
-import { useContentDetail } from './useContentDetail'
+import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 
 async function fetchCanonicalGalleryDetail(id: string, options: FetchArticleDetailOptions = {}) {
   return mapContentArticleToGalleryDetail(await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal }))
@@ -31,7 +31,7 @@ export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDe
   const baseFetcher = options.fetcher ?? fetchCanonicalGalleryDetail
   const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGalleryRecommendations
 
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } =
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } =
     useContentDetail<GalleryDetailDTO, FetchArticleDetailOptions>(id, {
       fetcher: baseFetcher,
       createEmpty: createEmptyGalleryDetail,
@@ -39,6 +39,7 @@ export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDe
       initialDetail: options.initialDetail,
       autoLoadOnIdChange: options.autoLoadOnIdChange,
       viewerKey: options.viewerKey,
+      mergeBase: mergeArticleDetailBase,
       mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
       deferredSections: {
         comments: articleCommentsSection<GalleryDetailDTO>(options.commentPagination, options.commentsFetcher),
@@ -53,6 +54,7 @@ export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDe
     })
 
   return {
+    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection,
     detail,
     pending,
     commentsPending: deferredPending.comments!,

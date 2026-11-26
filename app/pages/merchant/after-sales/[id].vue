@@ -87,8 +87,9 @@ async function load() {
     if (!request.current()) return
     detail.value = result
     loaded.value = true
-  } catch {
+  } catch (error) {
     if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
   } finally { request.finish() }
 }
 
@@ -107,7 +108,10 @@ async function act(action: (signal: AbortSignal) => Promise<unknown>, doneKey: s
     await load()
     if (request.current()) void summary.refresh()
   } catch (error) {
-    if (!request.current()) return
+    if (!request.current()) {
+      if (error instanceof ApiError) error.silent = true
+      return
+    }
     if (isReturnAddressMissingError(error)) {
       // 就地说明并给链接，不再弹一条后端原话的 toast
       if (error instanceof ApiError) error.silent = true
@@ -200,45 +204,50 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
     </div>
 
     <template v-else>
-      <header class="space-y-2">
+      <header class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5">
+        <div class="min-w-0 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.detailTitle') }}</h1>
+            <span
+              data-testid="merchant-after-sale-status"
+              class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              :class="afterSaleStatusTone(afterSale.status)"
+            >
+              {{ afterSaleStatusLabel(afterSale.status, 'merchant', t) }}
+            </span>
+            <span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}
+            </span>
+          </div>
+          <NuxtLink
+            :to="`/merchant/orders?orderId=${encodeURIComponent(afterSale.orderId)}`"
+            data-testid="merchant-after-sale-order"
+            class="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline sm:text-sm"
+          >
+            {{ t('merchant.afterSales.order', { no: afterSale.orderNo }) }}
+            <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" />
+          </NuxtLink>
+        </div>
+
         <NuxtLink
           to="/merchant/after-sales"
           data-testid="merchant-after-sale-back"
-          class="inline-flex items-center gap-1 text-sm text-[var(--md-sys-color-primary)] hover:underline"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
         >
-          <UIcon name="i-lucide-arrow-left" class="size-4" />{{ t('merchant.afterSales.back') }}
-        </NuxtLink>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.detailTitle') }}</h1>
-          <span
-            data-testid="merchant-after-sale-status"
-            class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-            :class="afterSaleStatusTone(afterSale.status)"
-          >
-            {{ afterSaleStatusLabel(afterSale.status, 'merchant', t) }}
-          </span>
-          <span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}
-          </span>
-        </div>
-        <NuxtLink
-          :to="`/merchant/orders/${afterSale.orderId}`"
-          data-testid="merchant-after-sale-order"
-          class="inline-block font-mono text-sm text-[var(--md-sys-color-primary)] hover:underline"
-        >
-          {{ t('merchant.afterSales.order', { no: afterSale.orderNo }) }}
+          <UIcon name="i-lucide-arrow-left" class="size-3.5 shrink-0" />
+          <span>{{ t('merchant.afterSales.back') }}</span>
         </NuxtLink>
       </header>
 
       <MerchantSuspendedNotice />
 
       <!-- 这一步在等谁、期限，以及店主能做的事 -->
-      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
+      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ afterSaleStatusHint(afterSale.status, 'merchant', t) }}</p>
         <p
           v-if="afterSaleDeadlineHint(afterSale, 'merchant', locale, t)"
           data-testid="merchant-after-sale-deadline"
-          class="text-sm text-amber-700 dark:text-amber-300"
+          class="text-sm font-medium text-[var(--md-custom-color-warning)]"
         >
           {{ afterSaleDeadlineHint(afterSale, 'merchant', locale, t) }}
         </p>
@@ -267,20 +276,21 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         <NuxtLink
           to="/merchant/settings#return-address"
           data-testid="merchant-after-sale-go-settings"
-          class="shrink-0 font-semibold underline"
+          class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)]/90 px-3.5 text-xs leading-none font-semibold text-[var(--md-sys-color-on-error-container)] transition-colors hover:bg-[var(--md-sys-color-surface-container-lowest)]"
         >
           {{ t('merchant.afterSales.goToSettings') }}
+          <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" />
         </NuxtLink>
       </div>
 
-      <div v-if="afterSale.resolutionNote" data-testid="merchant-after-sale-resolution" class="space-y-1 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4">
+      <div v-if="afterSale.resolutionNote" data-testid="merchant-after-sale-resolution" class="space-y-1 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ resolutionLabel }}</h2>
         <p class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
       </div>
 
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <!-- 买家要什么、为什么 -->
-        <div data-testid="merchant-after-sale-request" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4">
+        <div data-testid="merchant-after-sale-request" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.buyerReason') }}</h2>
           <p data-testid="merchant-after-sale-reason" class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</p>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -289,7 +299,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         </div>
 
         <!-- 要退多少、退到哪 -->
-        <div data-testid="merchant-after-sale-refund" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4">
+        <div data-testid="merchant-after-sale-refund" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.refundTitle') }}</h2>
           <p data-testid="merchant-after-sale-refund-value" class="text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
             {{ refundValueLabel(afterSaleRefundValue(afterSale), t) }}
@@ -306,7 +316,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       <div
         v-if="afterSale.returnReceiverAddress || afterSale.returnTrackingNo"
         data-testid="merchant-after-sale-return"
-        class="grid gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4 text-sm sm:grid-cols-2"
+        class="grid gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:grid-cols-2 sm:p-5"
       >
         <div v-if="afterSale.returnReceiverAddress" class="space-y-1">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.returnTo.title') }}</h2>

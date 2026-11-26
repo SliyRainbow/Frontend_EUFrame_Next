@@ -1,15 +1,21 @@
+import { getCurrentInstance, onMounted } from 'vue'
 import { createMusicPlayerRuntime, useMusicPlayerClientRuntime, type MusicPlayerRuntime } from '../../runtime/music-player.client'
 
 /**
  * 全局音乐播放器门面。
  *
- * 客户端返回运行时单例（音频跨路由存活）；服务端返回每次调用新建的惰性实例，
- * 避免模块级单例在 SSR 请求间泄漏状态——服务端实例没有 Audio（factory 返回
- * null），渲染出的也是空队列状态，与客户端首屏水合前的空状态一致。
+ * 客户端返回运行时单例（音频跨路由存活），并在组件挂载完成后恢复本地持久化的音量与循环偏好，
+ * 确保 SSR 首屏水合阶段不产生属性不一致警告；服务端每次调用返回隔离的无音频实例。
  */
 export function useMusicPlayer(): MusicPlayerRuntime {
-  if (typeof window !== 'undefined') return useMusicPlayerClientRuntime()
-  return createMusicPlayerRuntime(() => null)
+  if (typeof window !== 'undefined') {
+    const runtime = useMusicPlayerClientRuntime()
+    if (getCurrentInstance()) {
+      onMounted(() => runtime.hydratePrefs())
+    }
+    return runtime
+  }
+  return createMusicPlayerRuntime(() => null, { deferPrefs: true })
 }
 
 export type { MusicPlayerRuntime, MusicPlayerQueueMeta } from '../../runtime/music-player.client'

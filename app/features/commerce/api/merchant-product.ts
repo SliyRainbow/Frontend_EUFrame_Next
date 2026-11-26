@@ -76,6 +76,23 @@ export interface ProductListingInput {
   attributes: ProductAttribute[]
 }
 
+export interface WorkspaceSkuInput {
+  skuId?: string | null
+  skuCode?: string | null
+  displayName: string
+  imageUrl?: string | null
+  priceAmount?: string | null
+  pricePoints?: number | null
+  originalAmount?: string | null
+  stockQuantity?: number | null
+  active: boolean
+}
+
+export interface ProductWorkspaceInput extends ProductListingInput {
+  skus: WorkspaceSkuInput[]
+  submit: boolean
+}
+
 export async function createProduct(
   input: ProductListingInput,
   options: MerchantProductRequestOptions = {}
@@ -101,6 +118,45 @@ export async function updateProduct(
     'api.commerce.updateProduct'
   )
   return mapProduct(wire)
+}
+
+export async function createProductWorkspace(
+  input: ProductWorkspaceInput,
+  options: MerchantProductRequestOptions = {}
+): Promise<Product> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const wire = await unwrap(
+    () => fetcher<ProductWire>(`${BASE_PATH}/workspace`,
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: input, signal: options.signal })),
+    'api.commerce.createProductWorkspace'
+  )
+  return mapProduct(wire)
+}
+
+export async function updateProductWorkspace(
+  productId: string,
+  input: ProductWorkspaceInput,
+  options: MerchantProductRequestOptions = {}
+): Promise<Product> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const wire = await unwrap(
+    () => fetcher<ProductWire>(`${BASE_PATH}/${encodeURIComponent(productId)}/workspace`,
+      buildOptions({ apiBase: options.apiBase, method: 'PUT', body: input, signal: options.signal })),
+    'api.commerce.updateProductWorkspace'
+  )
+  return mapProduct(wire)
+}
+
+export async function deleteMyProduct(
+  productId: string,
+  options: MerchantProductRequestOptions = {}
+): Promise<void> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  await unwrap(
+    () => fetcher<void>(`${BASE_PATH}/${encodeURIComponent(productId)}`,
+      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
+    'api.commerce.deleteMyProduct'
+  )
 }
 
 /** 发起上架。落到待审还是直接在售，由站点的上架审核开关决定，前端不预判。 */

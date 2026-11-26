@@ -56,6 +56,8 @@ export function useMerchantWorkspace(options: UseMerchantWorkspaceOptions = {}) 
    * 工作台还没取到时不收起入口，与 suspended 同口径（守卫取失败时也放行，layout 挂载后会重取；后端仍会把关）。
    */
   const canFulfilOrders = computed(() => workspace.value === null || workspace.value.canFulfilOrders)
+  /** 当前站点是否开启商品上架审核。 */
+  const requireProductReview = computed(() => workspace.value?.requireProductReview === true)
 
   async function saveProfile(input: ShopProfileInput): Promise<boolean> {
     if (saving.value) return false
@@ -85,6 +87,7 @@ export function useMerchantWorkspace(options: UseMerchantWorkspaceOptions = {}) 
     isMerchant,
     suspended,
     canFulfilOrders,
+    requireProductReview,
     refresh,
     ensureLoaded,
     saveProfile,

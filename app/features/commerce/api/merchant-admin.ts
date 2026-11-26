@@ -54,6 +54,7 @@ function mapMerchant(view: AdminMerchantApiView): AdminMerchant {
     ...view,
     id: normalizeId(view.id, 'merchant id'),
     ownerUserId: normalizeId(view.ownerUserId, 'merchant owner id'),
+    ownerAvatarUrl: view.ownerAvatarUrl ?? null,
     commissionRate: normalizeAmount(view.commissionRate)
   }
 }

@@ -35,7 +35,7 @@ describe('gallery detail components', () => {
   it('renders images incrementally and opens the lightbox overlay', async () => {
     const wrapper = mount(GalleryImageCollection, { props: { images: images(30), layoutStyle: 'MASONRY', title: 'Collection' }, global })
     expect(wrapper.findAll('[data-testid="gallery-detail-image"]')).toHaveLength(24)
-    expect(wrapper.get('[data-testid="gallery-image-count"]').text()).toContain('30')
+    expect(wrapper.find('[data-testid="gallery-image-count"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="gallery-image-skeleton"]')).toHaveLength(24)
     expect(wrapper.get('[data-testid="gallery-image-collection"] > div').attributes('data-layout')).toBe('MASONRY')
     await wrapper.get('[data-testid="gallery-load-more-images"]').trigger('click')
@@ -131,7 +131,7 @@ describe('gallery detail components', () => {
   it('makes all slideshow images discoverable without expanding the page into a grid', async () => {
     const wrapper = mount(GalleryImageCollection, { props: { images: images(3), layoutStyle: 'SLIDESHOW', title: 'Collection' }, global })
     expect(wrapper.findAll('[data-testid="gallery-detail-image"]')).toHaveLength(1)
-    expect(wrapper.get('[data-testid="gallery-image-count"]').text()).toContain('3')
+    expect(wrapper.get('[data-testid="gallery-view-all-images"]').text()).toContain('3')
     await wrapper.get('[data-testid="gallery-view-all-images"]').trigger('click')
     const dialog = wrapper.get('dialog')
     await dialog.findAll('button.image-lightbox__step')[1]!.trigger('click')
@@ -152,5 +152,26 @@ describe('gallery detail components', () => {
     const source = readFileSync(resolve(process.cwd(), 'app/components/content/common/ImageLightbox.vue'), 'utf8')
     expect(source).toContain('image-lightbox__stage')
     expect(source).toContain('object-fit: contain')
+  })
+
+  it('windows filmstrip thumbnails and prioritizes the active image on large galleries', async () => {
+    const wrapper = mount(GalleryImageCollection, { props: { images: images(60), layoutStyle: 'GRID', title: 'Large Collection' }, global })
+    const firstImg = wrapper.findAll<HTMLImageElement>('img')[0]!
+    await finishImage(firstImg, 1200, 1600)
+    await wrapper.findAll('[data-testid="gallery-detail-image"]')[0]!.trigger('click')
+
+    const overlay = wrapper.get('dialog')
+    await overlay.get('[data-testid="image-lightbox-toggle"]').trigger('click')
+    const strip = overlay.get('[data-testid="image-lightbox-strip"]')
+    const thumbs = strip.findAll('button.image-lightbox__thumb')
+    expect(thumbs.length).toBeLessThan(60)
+    expect(thumbs.length).toBeGreaterThanOrEqual(24)
+
+    // Before the main lightbox original finishes loading, uncached neighbor thumbnails defer network requests.
+    expect(thumbs[0]!.find('img').exists()).toBe(true)
+    expect(thumbs[1]!.find('img').exists()).toBe(false)
+
+    await finishImage(overlay.get<HTMLImageElement>('.image-lightbox__image'), 2400, 3200)
+    expect(strip.findAll('button.image-lightbox__thumb')[1]!.get('img').attributes('src')).toBe('/thumb-1.jpg')
   })
 })

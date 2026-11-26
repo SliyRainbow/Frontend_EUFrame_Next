@@ -4,6 +4,7 @@
  * 这一类是真正"业务页面"的文案，跟前端各 page 一一对应，体量最大。
  */
 export default {
+  contentAccess: { membersOnly: '这部作品仅向已登录用户开放，请登录后阅读。', login: '登录后阅读' },
   galleryCarousel: { select: '切换到 {title}', previous: '上一个图集', next: '下一个图集' },
   videoCarousel: { likes: '喜欢 {count}', label: '精选视频', carousel: '轮播', watch: '观看视频', selectLabel: '选择精选视频', select: '切换到 {title}', previous: '上一个精选视频', next: '下一个精选视频' },
   contentDiscovery: {
@@ -682,14 +683,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
-  imageViewer: { zoomIn: '放大图片', resetZoom: '还原缩放', choose: '选择图片' },
+  imageViewer: { zoomIn: '放大图片', resetZoom: '还原缩放', choose: '选择图片', preview: '查看图片' },
   gallery: {
     detail: {
       type: '图集作品', images: '图片', views: '浏览', likes: '喜欢',
       notFound: '图集作品不存在', loadFailed: '图集详情加载失败', retry: '重新加载',
       emptyImagesTitle: '暂无图片', emptyImages: '此图集暂时没有可浏览的图片。', emptyBody: '发布者暂未补充作品说明。', descriptionTitle: '作品说明',
       openImage: '查看第 {number} 张图片', previous: '上一张', next: '下一张', close: '关闭', loadMoreImages: '继续浏览剩余 {remaining} 张',
-      imageCount: '共 {count} 张图片', imageLoading: '正在加载第 {number} 张图片', imageLoadFailed: '图片加载失败', viewAllImages: '查看全部 {count} 张图片',
+      imageLoading: '正在加载第 {number} 张图片', imageLoadFailed: '图片加载失败', viewAllImages: '查看全部 {count} 张图片',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },
       actions: { like: '点赞', favorite: '收藏', comment: '评论', share: '分享' },

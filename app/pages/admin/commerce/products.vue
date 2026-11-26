@@ -7,6 +7,7 @@
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
@@ -54,6 +55,7 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 /** 正在处置的商品 id：只禁用那一行的按钮，不锁整张表。 */
 const busyId = ref<string | null>(null)
 
@@ -87,7 +89,7 @@ const writes = useRequestScope(sessionKey)
 const categoryReads = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; busyId.value = null; reasonTarget.value = null; reason.value = ''
+  pending.value = false; loadFailed.value = false; busyId.value = null; reasonTarget.value = null; reason.value = ''
   editing.value = null; deleting.value = null; viewing.value = null
   editForm.value = { title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' }
   categories.value = null; categoriesLoading.value = false; categoriesFailed.value = false; categoryNotice.value = null
@@ -100,10 +102,10 @@ function handleError(error: unknown) {
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'product', label: t('admin.products.columns.product') },
-  { key: 'merchant', label: t('admin.products.columns.merchant'), width: '8rem' },
-  { key: 'skus', label: t('admin.products.columns.skus'), width: '14rem' },
-  { key: 'review', label: t('admin.products.columns.review'), width: '14rem' },
-  { key: 'actions', label: t('admin.products.columns.actions'), width: '18rem', align: 'right' }
+  { key: 'merchant', label: t('admin.products.columns.merchant'), width: '9.5rem' },
+  { key: 'skus', label: t('admin.products.columns.skus'), width: '13rem' },
+  { key: 'review', label: t('admin.products.columns.review'), width: '13.5rem' },
+  { key: 'actions', label: t('admin.products.columns.actions'), width: '21rem', align: 'right' }
 ])
 
 /** Material Web 的输入事件取值；与站内其它表单页一致。 */
@@ -114,6 +116,7 @@ function valueFromEvent(event: Event): string {
 async function load() {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchAdminProducts({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
     if (!request.current()) return
@@ -121,15 +124,20 @@ async function load() {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
   }
 }
 
-function switchStatus(next: ProductStatus) {
-  if (status.value === next) return
+function switchStatus(next: ProductStatus, event?: Event) {
+  if (status.value === next) {
+    if (event?.currentTarget) (event.currentTarget as EventTarget & { selected?: boolean }).selected = true
+    return
+  }
   status.value = next
   page.value = 1
   void load()
@@ -275,30 +283,49 @@ function skuSummary(row: AdminProduct): string {
 onMounted(() => { void load() })
 </script>
 
+<!-- Material Web components expose native named slots. -->
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-products-page">
+  <div data-testid="admin-products-page" class="space-y-4">
     <PageHeader
       icon="i-lucide-package"
       :title="t('admin.products.title')"
       :description="t('admin.products.description')"
-    />
+    >
+      <template v-if="totalElements > 0" #actions>
+        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.afterSales.totalCount', { count: totalElements }) }}
+        </span>
+      </template>
+    </PageHeader>
 
-    <div class="mt-4 flex flex-wrap gap-2">
-      <md-filter-chip
-        v-for="filter in STATUS_FILTERS"
-        :key="filter"
-        :data-testid="`admin-products-filter-${filter.toLowerCase()}`"
-        :label="t(`admin.products.status.${filter.toLowerCase()}`)"
-        :selected="status === filter || undefined"
-        @click="switchStatus(filter)"
-      />
+    <div class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-3">
+      <md-chip-set :aria-label="t('admin.products.title')">
+        <md-filter-chip
+          v-for="filter in STATUS_FILTERS"
+          :key="filter"
+          :data-testid="`admin-products-filter-${filter.toLowerCase()}`"
+          :label="t(`admin.products.status.${filter.toLowerCase()}`)"
+          :selected="status === filter || undefined"
+          @click="switchStatus(filter, $event)"
+        />
+      </md-chip-set>
     </div>
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load"
+    />
+
     <DataTable
-      class="mt-4"
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t('admin.products.empty')"
       :row-key="row => row.id"
     >
@@ -321,9 +348,13 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-merchant="{ row }">
-        <span class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('admin.products.merchantId', { id: row.merchantId }) }}
-        </span>
+        <NuxtLink
+          :to="`/admin/commerce/merchants?id=${row.merchantId}`"
+          class="admin-entity-chip"
+        >
+          <UIcon name="i-lucide-store" class="size-3.5 shrink-0 opacity-75" />
+          <span>{{ t('admin.products.merchantId', { id: row.merchantId }) }}</span>
+        </NuxtLink>
       </template>
 
       <template #cell-skus="{ row }">
@@ -339,7 +370,7 @@ onMounted(() => { void load() })
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex flex-wrap justify-end gap-1">
+        <div class="product-row-actions flex flex-wrap items-center justify-end gap-0.5">
           <md-text-button
             :data-testid="`admin-products-view-${row.id}`"
             :aria-label="t('admin.products.view', { title: row.title })"
@@ -390,6 +421,7 @@ onMounted(() => { void load() })
             {{ t('admin.products.suspend') }}
           </md-text-button>
           <md-text-button
+            class="danger-action"
             :data-testid="`admin-products-delete-${row.id}`"
             :disabled="busyId !== null || undefined"
             @click="deleting = row"
@@ -442,6 +474,7 @@ onMounted(() => { void load() })
       <template #actions>
         <md-text-button @click="reasonTarget = null">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
+          class="ui-danger-action"
           data-testid="admin-products-reason-confirm"
           :disabled="!reason.trim() || busyId !== null || undefined"
           @click="confirmReason"
@@ -543,6 +576,7 @@ onMounted(() => { void load() })
       <template #actions>
         <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
+          class="ui-danger-action"
           data-testid="admin-products-delete-confirm"
           :disabled="busyId !== null || undefined"
           @click="confirmDelete"
@@ -553,3 +587,16 @@ onMounted(() => { void load() })
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.product-row-actions md-text-button {
+  --md-text-button-leading-space: 0.625rem;
+  --md-text-button-trailing-space: 0.625rem;
+}
+
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

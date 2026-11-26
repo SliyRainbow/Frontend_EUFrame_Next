@@ -54,10 +54,10 @@ const LOCK_LABEL_KEYS: Record<string, string> = {
       <div
         v-else
         data-testid="forum-hidden-block"
-        class="my-4 flex items-center gap-2.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 px-4 py-3 text-sm text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+        class="rich-locked-banner"
       >
-        <UIcon name="i-lucide-lock" class="size-4 shrink-0" />
-        {{ t(LOCK_LABEL_KEYS[segment.hideType] ?? 'forum.topic.gate.hiddenSignin') }}
+        <UIcon name="i-lucide-lock" class="size-[1.125rem] shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+        <span>{{ t(LOCK_LABEL_KEYS[segment.hideType] ?? 'forum.topic.gate.hiddenSignin') }}</span>
       </div>
     </template>
   </div>

@@ -118,7 +118,7 @@ describe('HomeFeedPanel', () => {
     expect(recommended.get('[data-testid="home-card-waterfall-stage-recommended"]').classes()).toContain('relative')
   })
 
-  it('uses the shared card width thresholds, caps desktop at five and keeps mobile single-column', () => {
+  it('uses the shared card width thresholds, caps desktop at five, uses two columns on mobile, and falls back to one on ultra-narrow panels', () => {
     const breakpoints = (columns?: number) => JSON.parse(mount(HomeFeedPanel, {
       props: { feed: createFeed({ items: [content(1)], loaded: true }), active: true, channel: 'recommended', columns },
       global
@@ -128,7 +128,7 @@ describe('HomeFeedPanel', () => {
       { minWidth: 1464, columns: 5 },
       { minWidth: 1168, columns: 4 },
       { minWidth: 872, columns: 3 },
-      { minWidth: 576, columns: 2 },
+      { minWidth: 304, columns: 2 },
       { minWidth: 0, columns: 1 }
     ])
     expect(breakpoints(6)).toEqual(breakpoints())

@@ -7,7 +7,7 @@ export default {
     title: '内容权限',
     premiumName: '高级通行证',
     temporaryName: '临时高级通行证',
-    description: '全年龄和青少年作品无需通行证；仅 ADULT 作品需要有效高级通行证。两种套餐权限相同，区别在于有效期，续期会顺延剩余时间。',
+    description: '全年龄和青少年作品无需通行证；仅成人分级作品需要有效高级通行证。两种套餐权限相同，区别在于有效期，续期会顺延剩余时间。',
     loadFailed: '通行证信息加载失败',
     plansTitle: '在售套餐',
     history: { title: '购买记录', link: '在订单与售后中查看购买记录', empty: '暂无购买记录', failed: '购买记录加载失败', redemption: '兑换码兑换' },
@@ -15,7 +15,7 @@ export default {
     ratings: {
       TEEN: { label: '青少年', hint: '可浏览青少年及以下分级的作品' },
       MATURE: { label: '成人指导', hint: '可浏览成人指导及以下分级的作品' },
-      ADULT: { label: '高级通行证', hint: '有效期内可访问 ADULT 作品' }
+      ADULT: { label: '高级通行证', hint: '有效期内可访问成人分级作品' }
     },
     methods: {
       LEGACY_VIP: '老站会员迁移',
@@ -27,7 +27,7 @@ export default {
       active: '生效中',
       expired: '已过期',
       none: '还没有通行证',
-      noneHint: '非 ADULT 作品无需通行证；兑换高级通行证后可访问 ADULT 作品。'
+      noneHint: '非成人分级作品无需通行证；兑换高级通行证后可访问成人分级作品。'
     },
     plan: {
       result: '买下后：{expiry}'

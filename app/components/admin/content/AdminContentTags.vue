@@ -234,15 +234,6 @@ onMounted(() => {
       />
       <div class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
         <span>{{ t('admin.contentTags.total', { count: page.totalElements }) }}</span>
-        <md-icon-button
-          type="button"
-          data-testid="admin-content-tags-refresh"
-          :aria-label="t('admin.common.refresh')"
-          :disabled="pending || undefined"
-          @click="loadTags()"
-        >
-          <UIcon name="i-lucide-refresh-cw" :class="['size-5', pending && 'animate-spin']" />
-        </md-icon-button>
       </div>
     </div>
 

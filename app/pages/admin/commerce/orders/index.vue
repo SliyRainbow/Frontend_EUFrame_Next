@@ -2,19 +2,20 @@
 /**
  * 订单总览：全站订单，新的在前；按状态筛、按店铺看，或拿着买家报的订单号精确查找。
  *
- * 只读——处置随售后与退款核对一起做。订单号是精确查找（至多一张，后端此时不看状态与店铺），
- * 所以查找时把状态与店铺条件一并清掉，界面上的条件与实际查询保持一致。
- *
- * 条件写在地址栏里（status / merchantId / orderNo）：店铺管理里的「订单」就是带着 merchantId 链过来的。
- * 「待退回的款项」不在这里另做一份，入口链到退款核对台的那一栏。
+ * 与商户端订单工作台一致，点选单号或「详情」直接从右侧滑出订单详情抽屉（SideSheet），
+ * 保留列表筛选上下文与滚动位置，并同步 `?orderId=` 到地址栏。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
+import SideSheet from '../../../../components/ui/SideSheet.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../../components/shared/PaginationBar.vue'
 import AdminCommerceStatus from '../../../../components/admin/commerce/AdminCommerceStatus.vue'
+import AdminOrderDetailPanel from '../../../../components/admin/commerce/AdminOrderDetailPanel.vue'
+import BuyerAvatar from '../../../../components/commerce/BuyerAvatar.vue'
 import MerchantAvatar from '../../../../components/commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../../composables/ui/useFeedback'
 import { useSeo } from '../../../../composables/ui/useSeo'
@@ -56,11 +57,13 @@ const filter = ref<Filter>(filterFromQuery())
 const merchantId = ref(isValidId(queryText('merchantId')) ? queryText('merchantId') : '')
 const orderNo = ref(queryText('orderNo'))
 const orderNoInput = ref(orderNo.value)
+const activeOrderId = ref<string | null>(isValidId(queryText('orderId')) ? queryText('orderId') : null)
 const rows = ref<Order[]>([])
 const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 /** 待退回的款项有几笔：入口上标出来，有钱等着退时一眼看得到。 */
 const dueCount = ref(0)
 const { sessionKey } = useAuthSession()
@@ -68,8 +71,14 @@ const reads = useRequestScope(() => JSON.stringify([sessionKey.value, filter.val
 const countReads = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; dueCount.value = 0; orderNo.value = ''; orderNoInput.value = ''
+  pending.value = false; loadFailed.value = false; dueCount.value = 0; orderNo.value = ''; orderNoInput.value = ''
+  activeOrderId.value = null
 }, { flush: 'sync' })
+
+watch(() => route.query?.orderId, () => {
+  const next = queryText('orderId')
+  activeOrderId.value = isValidId(next) ? next : null
+})
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
   key,
@@ -77,13 +86,13 @@ const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
 })))
 
 const columns = computed<AdminTableColumn[]>(() => [
-  { key: 'order', label: t(`${PAGE}.columns.order`), width: '13rem' },
-  { key: 'merchant', label: t(`${PAGE}.columns.merchant`), width: '11rem' },
+  { key: 'order', label: t(`${PAGE}.columns.order`), width: '13.5rem' },
+  { key: 'merchant', label: t(`${PAGE}.columns.merchant`), width: '12rem' },
   { key: 'items', label: t(`${PAGE}.columns.items`) },
-  { key: 'buyer', label: t(`${PAGE}.columns.buyer`), width: '7rem' },
+  { key: 'buyer', label: t(`${PAGE}.columns.buyer`), width: '11.5rem' },
   { key: 'total', label: t(`${PAGE}.columns.total`), width: '9rem', align: 'right' },
   { key: 'status', label: t(`${PAGE}.columns.status`), width: '6.5rem' },
-  { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '5rem', align: 'right' }
+  { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '6.5rem', align: 'right' }
 ])
 
 /** 店铺条件上显示店名：从列表里认出来；列表为空时只有编号。 */
@@ -100,6 +109,7 @@ function handleError(error: unknown) {
 async function load(nextPage = page.value) {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchAdminOrders({
       status: filter.value === 'ALL' ? null : filter.value,
@@ -114,7 +124,9 @@ async function load(nextPage = page.value) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -132,16 +144,39 @@ async function loadDueCount() {
   } finally { request.finish() }
 }
 
-function applyFilters() {
+function syncQuery() {
   void router.replace({
     query: {
       ...route.query,
       status: filter.value === 'ALL' ? undefined : filter.value,
       merchantId: merchantId.value || undefined,
-      orderNo: orderNo.value || undefined
+      orderNo: orderNo.value || undefined,
+      orderId: activeOrderId.value || undefined
     }
   })
+}
+
+function applyFilters() {
+  syncQuery()
   void load(1)
+}
+
+function openOrderDrawer(orderId: string) {
+  activeOrderId.value = orderId
+  syncQuery()
+}
+
+function closeOrderDrawer() {
+  activeOrderId.value = null
+  syncQuery()
+}
+
+function filterByMerchantFromDrawer(nextMerchantId: string) {
+  activeOrderId.value = null
+  orderNo.value = ''
+  orderNoInput.value = ''
+  merchantId.value = nextMerchantId
+  applyFilters()
 }
 
 /** 换状态时订单号查找就不再适用（精确查找不看状态），一并清掉。 */
@@ -249,31 +284,44 @@ onMounted(() => {
       />
     </md-chip-set>
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load()"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="orderNo ? t(`${PAGE}.notFound`, { orderNo }) : t(`${PAGE}.empty`)"
       :row-key="row => row.id"
       data-testid="admin-orders-table"
     >
       <template #cell-order="{ row }">
-        <div class="min-w-0">
+        <div class="min-w-0 space-y-0.5">
           <NuxtLink
             :to="`/admin/commerce/orders/${(row as Order).id}`"
-            class="font-mono text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
-          >
-            {{ (row as Order).orderNo }}
-          </NuxtLink>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ time((row as Order).createdAt) }}</p>
+            :data-testid="`admin-orders-no-${(row as Order).id}`"
+            class="admin-code-link"
+            @click.prevent="openOrderDrawer((row as Order).id)"
+          >{{ (row as Order).orderNo }}<UIcon name="i-lucide-panel-right-open" class="size-3.5 shrink-0 opacity-65" /></NuxtLink>
+          <p class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ time((row as Order).createdAt) }}</p>
         </div>
       </template>
 
       <template #cell-merchant="{ row }">
-        <span class="flex min-w-0 items-center gap-2 text-sm">
+        <NuxtLink
+          :to="`/admin/commerce/merchants?id=${(row as Order).merchantId}`"
+          class="admin-shop-link"
+        >
           <MerchantAvatar :src="(row as Order).merchantAvatarUrl" :name="(row as Order).merchantName" size="sm" />
           <span class="line-clamp-1">{{ (row as Order).merchantName ?? t('admin.commerce.unknownMerchant', { id: (row as Order).merchantId }) }}</span>
-        </span>
+        </NuxtLink>
       </template>
 
       <template #cell-items="{ row }">
@@ -283,14 +331,19 @@ onMounted(() => {
       <template #cell-buyer="{ row }">
         <NuxtLink
           :to="`/admin/users/${(row as Order).buyerUserId}`"
-          class="text-xs text-[var(--md-sys-color-primary)] hover:underline"
+          class="admin-shop-link"
         >
-          {{ t('admin.commerce.userId', { id: (row as Order).buyerUserId }) }}
+          <BuyerAvatar :src="(row as Order).buyerAvatarUrl" :name="(row as Order).buyerName" size="sm" />
+          <div v-if="(row as Order).buyerName" class="min-w-0 leading-tight">
+            <span class="block truncate text-sm font-medium">{{ (row as Order).buyerName }}</span>
+            <span class="block font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">UID {{ (row as Order).buyerUserId }}</span>
+          </div>
+          <span v-else class="font-mono text-xs">{{ t('admin.commerce.userId', { id: (row as Order).buyerUserId }) }}</span>
         </NuxtLink>
       </template>
 
       <template #cell-total="{ row }">
-        <p class="text-sm tabular-nums">{{ totalLabel(row as Order) }}</p>
+        <p class="text-sm font-medium tabular-nums">{{ totalLabel(row as Order) }}</p>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ (row as Order).paymentMethod ? t(`admin.commerce.paymentMethod.${(row as Order).paymentMethod}`) : t(`${PAGE}.unpaid`) }}
         </p>
@@ -301,13 +354,15 @@ onMounted(() => {
       </template>
 
       <template #cell-actions="{ row }">
-        <NuxtLink
-          :to="`/admin/commerce/orders/${(row as Order).id}`"
+        <md-text-button
+          type="button"
+          trailing-icon
           :data-testid="`admin-orders-view-${(row as Order).id}`"
-          class="text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
+          @click="openOrderDrawer((row as Order).id)"
         >
           {{ t(`${PAGE}.view`) }}
-        </NuxtLink>
+          <UIcon slot="icon" name="i-lucide-chevron-right" class="size-4" />
+        </md-text-button>
       </template>
     </DataTable>
 
@@ -319,5 +374,22 @@ onMounted(() => {
       :disabled="pending"
       @change="load($event)"
     />
+
+    <SideSheet
+      :open="activeOrderId !== null"
+      data-testid="admin-order-detail-drawer"
+      icon="i-lucide-receipt-text"
+      :title="t(`${PAGE}.detail.title`)"
+      :close-label="t(`${PAGE}.detail.closeDrawer`)"
+      close-test-id="admin-order-drawer-close"
+      max-width="38rem"
+      @close="closeOrderDrawer"
+    >
+      <AdminOrderDetailPanel
+        v-if="activeOrderId"
+        :order-id="activeOrderId"
+        @filter-merchant="filterByMerchantFromDrawer"
+      />
+    </SideSheet>
   </section>
 </template>

@@ -31,6 +31,14 @@ describe('game information strip', () => {
     expect(wrapper.findAll('dt').map(label => label.text())).toEqual(['开发者', '游戏引擎'])
     expect(wrapper.findAll('dt.sr-only')).toHaveLength(0)
     expect(wrapper.findAll('dd').map(value => value.text())).toEqual(['Studio', 'Godot'])
+    expect(wrapper.classes()).not.toContain('is-balanced')
+  })
+
+  it('activates balanced plaque distribution when three or more card fields are present', () => {
+    const wrapper = mount(GameInfoFacts, {
+      props: { variant: 'card', info: { ...empty, platforms: ['WINDOWS'], developer: 'Bit Assembly', engine: 'Godot' } }, global
+    })
+    expect(wrapper.classes()).toContain('is-balanced')
   })
 
   it('leaves out missing items instead of substituting other information', () => {

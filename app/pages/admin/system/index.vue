@@ -30,11 +30,16 @@ useSeo({ title: () => t('admin.system.title'), robots: 'noindex,nofollow' })
         v-for="entry in visibleEntries"
         :key="entry.id"
         :to="entry.route"
-        class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
+        class="group rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
       >
-        <UIcon :name="entry.icon" class="size-5 text-blue-600 dark:text-blue-400" />
-        <h2 class="mt-3 font-bold text-slate-900 dark:text-slate-100">{{ t(entry.labelKey) }}</h2>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t(entry.descriptionKey) }}</p>
+        <div class="flex items-center justify-between gap-2">
+          <span class="grid size-10 place-items-center rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+            <UIcon :name="entry.icon" class="size-5" />
+          </span>
+          <UIcon name="i-lucide-arrow-up-right" class="size-4 text-[var(--md-sys-color-on-surface-variant)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--md-sys-color-primary)] group-hover:opacity-100" />
+        </div>
+        <h2 class="mt-3.5 font-bold text-[var(--md-sys-color-on-surface)]">{{ t(entry.labelKey) }}</h2>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(entry.descriptionKey) }}</p>
       </NuxtLink>
     </div>
   </section>

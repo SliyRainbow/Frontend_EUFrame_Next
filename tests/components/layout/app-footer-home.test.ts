@@ -22,21 +22,17 @@ describe('AppFooter', () => {
   })
   afterEach(() => { useSiteSettings().settings.value = normalizePublicSettings({}) })
 
-  it('links to the handbook and its frequently read documents', () => {
+  it('renders copyright and registration metadata without duplicating sidebar document links', () => {
+    useSiteSettings().settings.value = normalizePublicSettings({
+      site: { copyright: '© 马国记忆', icpBeian: '粤ICP备00000000号', policeBeian: '粤公网安备00000000号', contactEmail: 'support@example.test' }
+    })
     const wrapper = mount(AppFooter, { global })
 
-    expect(wrapper.text()).toContain('© EUFrameNext')
-    expect(wrapper.get('[data-testid="footer-documents"]').attributes('href')).toBe('/docs')
-    expect(wrapper.get('[data-testid="footer-about"]').attributes('href')).toBe('/docs/about')
-    expect(wrapper.get('[data-testid="footer-privacy"]').attributes('href')).toBe('/docs/privacy-policy')
-    expect(wrapper.get('[data-testid="footer-terms"]').attributes('href')).toBe('/docs/user-agreement')
-    expect(wrapper.get('nav').text()).not.toContain('联系我们')
-  })
-
-  it('retains a working contact link when the site has a contact email', () => {
-    useSiteSettings().settings.value = normalizePublicSettings({ site: { contactEmail: 'support@example.test' } })
-    const wrapper = mount(AppFooter, { global })
-    expect(wrapper.get('a[href="mailto:support@example.test"]').text()).toBe('联系我们')
+    expect(wrapper.get('[data-testid="footer-copyright"]').text()).toBe('© 马国记忆')
+    expect(wrapper.get('[data-testid="footer-icp"]').text()).toBe('粤ICP备00000000号')
+    expect(wrapper.get('[data-testid="footer-police"]').text()).toBe('粤公网安备00000000号')
+    expect(wrapper.find('[data-testid="footer-documents"]').exists()).toBe(false)
+    expect(wrapper.find('nav').exists()).toBe(false)
   })
 
   it('hides an empty or disabled quote library without leaving a placeholder', async () => {

@@ -53,4 +53,26 @@ describe('MusicLyricsPanel', () => {
     await back.trigger('click')
     expect(wrapper.find('[data-testid="music-lyrics-back-current"]').exists()).toBe(false)
   })
+
+  it('renders credit headers and long instrumental interludes cleanly without stray ellipsis clutter', () => {
+    const richLrc = [
+      '{"t":0,"c":[{"tx":"作词: "},{"tx":"AJ Griffiths"}]}',
+      '[00:10.00]Hello world',
+      '[00:15.00]',
+      '[00:35.00]Next verse',
+      '[00:38.00]',
+      '[00:38.50]Immediate follow-up'
+    ].join('\n')
+    const wrapper = mount(MusicLyricsPanel, {
+      props: { trackId: 'a', source: { format: 'lrc', content: richLrc }, currentTime: 18 },
+      global
+    })
+    const buttons = wrapper.findAll('[data-testid="music-lyrics-scroller"] button')
+    expect(buttons).toHaveLength(5)
+    expect(buttons[0]!.classes()).toContain('is-credit')
+    expect(buttons[0]!.text()).toBe('作词: AJ Griffiths')
+    expect(buttons[2]!.classes()).toEqual(expect.arrayContaining(['is-interlude', 'is-active']))
+    expect(buttons[2]!.attributes('aria-label')).toBe('纯音乐，请欣赏')
+    expect(buttons.some(button => button.text() === '…')).toBe(false)
+  })
 })

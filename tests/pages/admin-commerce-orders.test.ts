@@ -126,7 +126,7 @@ describe('AdminCommerceOrdersPage', () => {
 
     const entry = wrapper.get('[data-testid="admin-orders-refunds-due"]')
     expect(api.fetchRefundsDue).toHaveBeenCalledWith({ page: 1, size: 1 }, expect.anything())
-    expect(entry.text()).toContain('待退回的款项（2）')
+    expect(entry.text()).toContain('待退回款项（2）')
 
     await entry.trigger('click')
     expect(navigateTo).toHaveBeenCalledWith({ path: '/admin/commerce/refunds', query: { tab: 'due' } })
@@ -176,6 +176,38 @@ describe('AdminCommerceOrdersPage', () => {
     await flushPromises()
 
     expect(wrapper.get('tbody').text()).toContain('没有订单号为 EU404 的订单')
+  })
+
+  it('shows buyer avatar and nickname when provided and opens the slide-over detail drawer in place', async () => {
+    api.fetchAdminOrders.mockResolvedValue(pageOf([
+      order({ buyerName: '夜流微光', buyerAvatarUrl: 'https://cdn.example.com/buyer.png' })
+    ]))
+    api.fetchAdminOrder.mockResolvedValue({
+      order: order({ buyerName: '夜流微光', buyerAvatarUrl: 'https://cdn.example.com/buyer.png' }),
+      timeline: [],
+      payments: [],
+      afterSales: [],
+      refunds: []
+    })
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+
+    const buyerLink = wrapper.get('tbody tr a[href="/admin/users/7"]')
+    expect(buyerLink.find('[data-testid="buyer-avatar"]').exists()).toBe(true)
+    expect(buyerLink.text()).toContain('夜流微光')
+    expect(buyerLink.text()).toContain('UID 7')
+    expect(wrapper.find('[data-testid="admin-order-detail-drawer"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="admin-orders-view-42"]').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchAdminOrder).toHaveBeenCalledWith('42', expect.anything())
+    expect(useRouter().replace).toHaveBeenLastCalledWith({
+      query: expect.objectContaining({ orderId: '42' })
+    })
+    const drawer = wrapper.get('[data-testid="admin-order-detail-drawer"]')
+    expect(drawer.text()).toContain('EU20260922001')
+    expect(drawer.text()).toContain('夜流微光')
   })
 })
 
@@ -247,18 +279,19 @@ describe('AdminCommerceOrderDetailPage', () => {
     expect(steps[2]!.text()).toContain('系统')
     expect(steps[2]!.text()).toContain('收到了没能入账的付款')
 
-    // 每一笔现金收款都说清状态的意思；没能入账的链到「待退回的款项」
+    // 只有异常待退回的收款才提示原路退回；正常已收款/已关闭不重复渲染冗长口语说明
     const unapplied = wrapper.get('[data-testid="admin-order-detail-payment-PAY20260922002"]')
     expect(unapplied.text()).toContain('待退回')
-    expect(unapplied.text()).toContain('必须原路退回买家')
+    expect(unapplied.text()).toContain('须原路退回买家')
     expect(unapplied.text()).toContain('2026092222009988776655')
     expect(wrapper.get('[data-testid="admin-order-detail-payment-due-PAY20260922002"]').attributes('href')).toBe('/admin/commerce/refunds?tab=due')
-    expect(wrapper.get('[data-testid="admin-order-detail-payment-PAY20260922000"]').text()).toContain('没有收到钱')
+    expect(wrapper.get('[data-testid="admin-order-detail-payment-PAY20260922001"]').text()).not.toContain('结清了这张订单')
+    expect(wrapper.get('[data-testid="admin-order-detail-payment-PAY20260922000"]').text()).toContain('已关闭')
 
     expect(wrapper.get('[data-testid="admin-order-detail-after-sale-501"]').attributes('href')).toBe('/admin/commerce/after-sales?id=501')
     const unknown = wrapper.get('[data-testid="admin-order-detail-refund-9002"]')
     expect(unknown.text()).toContain('结果不明')
-    expect(unknown.text()).toContain('退回没能入账的现金')
+    expect(unknown.text()).toContain('未入账收款退回')
     expect(wrapper.get('[data-testid="admin-order-detail-refund-desk-9002"]').attributes('href')).toBe('/admin/commerce/refunds')
     expect(wrapper.find('[data-testid="admin-order-detail-refund-desk-9001"]').exists()).toBe(false)
   })

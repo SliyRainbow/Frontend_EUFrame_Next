@@ -37,7 +37,8 @@ export default {
     notifications: '通知',
     cart: '购物车',
     returnHome: '返回主站',
-    newWork: '新建作品'
+    newWork: '新建作品',
+    closeAnnouncement: '关闭公告'
   },
   userMenu: {
     account: '用户菜单',
@@ -50,6 +51,10 @@ export default {
     dark: '深色',
     system: '跟随系统',
     profile: '个人中心',
+    adminConsole: '管理后台',
+    reviewConsole: '审核后台',
+    forumModeration: '版务审核',
+    merchantConsole: '商户中心',
     customizeTheme: '自定义主题',
     userHome: '我的主页',
     logout: '退出登录'
@@ -187,6 +192,33 @@ export default {
     openFull: '全屏播放《{title}》',
     close: '收起全屏播放',
     viewWork: '查看作品',
+    viewAuthor: '查看发布者 {name} 的主页',
+    coverTab: '封面',
+    lyricsTab: '歌词',
+    showLyrics: '切换到歌词视图',
     stopAndClose: '停止播放并关闭'
+  },
+  mascot: {
+    region: '馆长看板娘溯光',
+    characterLabel: '与溯光互动',
+    characterHint: '点点我，一起拾起记忆',
+    recall: '唤出溯光',
+    collapse: '收起',
+    collapseHint: '收到边上',
+    askTitle: '问问溯光',
+    askOpen: '问问溯光',
+    askClose: '关闭问答浮窗',
+    askClear: '清空对话',
+    askPlaceholder: '搜作品名，或问问网站怎么用…',
+    askSend: '发送',
+    askIntro: '我是麒麟馆长溯光。想找某份同人作品，或是想了解投稿、商城与版块入口，都可以告诉我。',
+    searching: '正在馆藏里翻找线索…',
+    viewAllSearch: '查看全部搜索结果',
+    chips: {
+      random: '随机拾忆',
+      upload: '如何投稿',
+      market: '周边商城',
+      feedback: '反馈与建议'
+    }
   }
 }

@@ -64,10 +64,34 @@ describe('AppShell', () => {
     const wrapper = mount(AppShell, { props: { mode: 'creator' }, global })
 
     expect(wrapper.find('[data-testid="creator-return-home"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-return-home"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="creator-new-work"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="app-sidebar"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="app-footer"]').exists()).toBe(true)
+  })
+
+  it('mounts MascotCompanion across public, creator, and merchant shells while keeping admin excluded', () => {
+    const mascotGlobal = {
+      ...global,
+      stubs: {
+        ...global.stubs,
+        ClientOnly: { template: '<slot />' },
+        MascotCompanion: { template: '<div data-testid="mascot-companion-stub" />' },
+        MiniPlayerBar: true,
+        ThemeEditorPanel: true
+      }
+    }
+
+    for (const mode of ['public', 'creator', 'merchant'] as const) {
+      const wrapper = mount(AppShell, { props: { mode }, global: mascotGlobal })
+      expect(wrapper.find('[data-testid="mascot-companion-stub"]').exists()).toBe(true)
+      wrapper.unmount()
+    }
+
+    const adminWrapper = mount(AppShell, { props: { mode: 'admin' }, global: mascotGlobal })
+    expect(adminWrapper.find('[data-testid="mascot-companion-stub"]').exists()).toBe(false)
+    adminWrapper.unmount()
   })
 
   it('binds sidebar width to the collapsed state and handles rapid toggles', async () => {
@@ -166,5 +190,58 @@ describe('AppShell', () => {
 
     expect(wrapper.get('[data-testid="mobile-sidebar-drawer"]').attributes('data-open')).toBe('false')
     expect(wrapper.find('[data-testid="mobile-sidebar-backdrop"]').exists()).toBe(false)
+  })
+
+  it('teleports the mobile footer into main content flow and restores it to the dock on desktop resize', async () => {
+    const listeners = new Set<() => void>()
+    let isMobile = true
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      get matches() {
+        return query === '(max-width: 1023px)' ? isMobile : false
+      },
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: (_event: string, cb: () => void) => listeners.add(cb),
+      removeEventListener: (_event: string, cb: () => void) => listeners.delete(cb),
+      dispatchEvent: vi.fn()
+    }))
+
+    try {
+      const wrapper = mount(AppShell, {
+        attachTo: document.body,
+        slots: { default: '<div data-testid="page-slot">Mobile browse</div>' },
+        global: {
+          ...global,
+          stubs: {
+            ...global.stubs,
+            ClientOnly: { template: '<slot />' },
+            MascotCompanion: true,
+            MiniPlayerBar: true,
+            ThemeEditorPanel: true
+          }
+        }
+      })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('[data-testid="mobile-footer-host"] [data-testid="app-footer"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="app-footer-dock"] [data-testid="app-footer"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="app-footer-dock"]').attributes('data-has-actions')).toBe('false')
+      expect(wrapper.find('[data-testid="mobile-sidebar-drawer"] [data-testid="sidebar-docs"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-docs"]').exists()).toBe(true)
+
+      isMobile = false
+      for (const listener of listeners) listener()
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('[data-testid="mobile-footer-host"] [data-testid="app-footer"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="app-footer-dock"] [data-testid="app-footer"]').exists()).toBe(true)
+
+      wrapper.unmount()
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
   })
 })

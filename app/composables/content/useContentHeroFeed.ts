@@ -13,7 +13,7 @@ export function useContentHeroFeed(type: ContentType, size: number) {
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const feed = useContentFeed({
     type: type.toLowerCase() as ContentFeedType,
-    sort: 'trending',
+    sort: 'curated',
     size,
     apiBase,
     cacheKey: `${type.toLowerCase()}-hero`,

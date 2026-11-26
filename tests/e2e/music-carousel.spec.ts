@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem, swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
-import { expectCoverToolbarLayout } from '../fixtures/cover-toolbar'
+import { CONTENT_CARD_COLUMNS } from '../../app/features/content/presentation/content-card-layout'
 
 test.use({ locale: 'zh-CN' })
 const items = Array.from({ length: 12 }, (_, index) => ({
@@ -14,6 +14,7 @@ const items = Array.from({ length: 12 }, (_, index) => ({
   tags: ['音乐', '同人'], preview: { kind: 'MUSIC', artist: '音乐人', album: '专辑', durationMs: null }
 }))
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const expectedColumns = (width: number) => CONTENT_CARD_COLUMNS.find(({ minWidth }) => width >= minWidth)!.columns
 
 async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchParams[] = [], tags?: string[]) {
   await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
@@ -64,7 +65,7 @@ for (const theme of ['light', 'dark'] as const) {
           width: element.clientWidth, columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
           cardWidth: element.firstElementChild!.getBoundingClientRect().width
         }))
-        expect(layout.columns).toBe(Math.max(1, Math.min(5, Math.floor((layout.width + 16) / 296))))
+        expect(layout.columns).toBe(expectedColumns(layout.width))
         loadingWidths.set(width, layout.cardWidth)
       }
     } finally { release() }
@@ -74,6 +75,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(carousel.getByTestId('music-carousel-listen')).toHaveText('聆听音乐')
     const publisher = carousel.getByTestId('music-carousel-publisher')
     await expect(publisher).toContainText('作品发布者')
+    await expect(carousel.getByTestId('music-carousel-views')).toHaveText('113')
+    await expect(carousel.getByTestId('music-carousel-likes')).toHaveText('12')
     await expect.poll(() => publisher.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(48)
     expect((await publisher.getByTestId('content-publisher-avatar').boundingBox())!.width).toBe(24)
     await expect(carousel.getByTestId('music-carousel-slide')).toHaveCount(5)
@@ -83,8 +86,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('music-popular-section')).toHaveCount(0)
     expect(requests.map(query => ({ sort: query.get('sort'), size: query.get('size'), seed: query.get('seed') }))
       .sort((a, b) => a.sort!.localeCompare(b.sort!))).toEqual([
-      { sort: 'recommended', size: '12', seed: null },
-      { sort: 'trending', size: '5', seed: null }
+      { sort: 'curated', size: '5', seed: null },
+      { sort: 'recommended', size: '12', seed: null }
     ])
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1000 })
@@ -104,7 +107,7 @@ for (const theme of ['light', 'dark'] as const) {
             cardOverflow: [...element.children].some(child => child.scrollWidth > child.clientWidth + 1)
           }
         })
-        expect(layout.columns).toBe(Math.max(1, Math.min(5, Math.floor((layout.width + 16) / 296))))
+        expect(layout.columns).toBe(expectedColumns(layout.width))
         expect(layout.firstRow).toBe(layout.columns)
         expect(layout.cardWidth).toBeCloseTo(loadingWidths.get(width)!, 0)
         expect(layout.rowFits).toBe(true)
@@ -123,25 +126,34 @@ for (const theme of ['light', 'dark'] as const) {
       const bounds = await carousel.evaluate(element => {
         const stage = element.querySelector('[data-testid="music-carousel-stage"]')!.getBoundingClientRect()
         const active = element.querySelector('[data-position="active"]')!.getBoundingClientRect()
-        const action = element.querySelector('[data-testid="music-carousel-listen"]')!.getBoundingClientRect()
+        const listenEl = element.querySelector<HTMLElement>('[data-testid="music-carousel-listen"]')!
+        const action = listenEl.getBoundingClientRect()
+        const pagination = element.querySelector('.ui-carousel-pagination')!.getBoundingClientRect()
         const title = element.querySelector('[data-testid="music-carousel-title"]')!
-        return { coverWidth: active.width, coverHeight: active.height, height: element.clientHeight,
-          actionInsideCover: getComputedStyle(element.querySelector('[data-testid="music-carousel-listen"]')!).display === 'none'
+        const mobileControlsClipped = element.getBoundingClientRect().width < 640
+        return {
+          coverWidth: active.width,
+          coverHeight: active.height,
+          height: element.clientHeight,
+          actionInsideCover: getComputedStyle(listenEl).display === 'none'
             || (action.left >= active.left && action.right <= active.right && action.top >= active.top && action.bottom <= active.bottom),
+          paginationCentered: mobileControlsClipped
+            || Math.abs(pagination.left + pagination.width / 2 - stage.left - stage.width / 2) <= 1,
           visibleCovers: [...element.querySelectorAll('[data-testid="music-carousel-slide"]')].filter(slide => {
-            const bounds = slide.getBoundingClientRect()
-            return getComputedStyle(slide).visibility === 'visible' && bounds.right > stage.left && bounds.left < stage.right
+            const slideBounds = slide.getBoundingClientRect()
+            return getComputedStyle(slide).visibility === 'visible' && slideBounds.right > stage.left && slideBounds.left < stage.right
           }).length,
           centered: Math.abs(active.left + active.width / 2 - stage.left - stage.width / 2) < 1,
           overflow: element.scrollWidth > element.clientWidth + 1 || title.scrollWidth > title.clientWidth + 1,
-          titleBelow: title.getBoundingClientRect().top >= active.bottom }
+          titleBelow: title.getBoundingClientRect().top >= active.bottom
+        }
       })
       expect(bounds.coverWidth).toBeCloseTo(bounds.coverHeight, 0)
       expect(bounds.height).toBeLessThan(width >= 1024 ? 700 : 520)
       if (width >= 1440) expect(bounds.coverWidth).toBeGreaterThan(320)
       expect(bounds.visibleCovers).toBe(width >= 1024 ? 5 : 3)
       expect(bounds.centered && bounds.titleBelow).toBe(true)
-      expect(bounds.actionInsideCover).toBe(true)
+      expect(bounds.actionInsideCover && bounds.paginationCentered).toBe(true)
       expect(bounds.overflow).toBe(false)
       await carousel.hover()
       await selectCarouselItem(page, carousel, 1)
@@ -175,7 +187,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('music Hero shows desktop cover tags above the scrim and preserves mobile tag navigation', async ({ page }, info) => {
+test('music Hero centers stage tags below the title and preserves tag navigation across viewports', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mocks(page, Promise.resolve(), [], ['C++ & MLP', '同人音乐', '很长的标签WithoutSpacesForResponsiveWrapping', '专辑', '配乐', '社区'])
   await openMusic(page)
@@ -191,16 +203,11 @@ test('music Hero shows desktop cover tags above the scrim and preserves mobile t
     const more = tags.getByTestId('content-card-tags-more')
     const title = (await hero.getByTestId('music-carousel-title').boundingBox())!
     const row = (await tags.boundingBox())!
-    const publisher = (await hero.getByTestId('music-carousel-publisher').boundingBox())!
-    if (mobile) {
-      expect(row.y).toBeGreaterThanOrEqual(title.y + title.height)
-      expect(row.y + row.height).toBeLessThanOrEqual(publisher.y)
-    } else {
-      await expectCoverToolbarLayout(tags)
-      expect(row.y).toBeLessThan(title.y)
-    }
+    const meta = (await hero.getByTestId('music-carousel-meta').boundingBox())!
+    expect(row.y).toBeGreaterThanOrEqual(title.y + title.height)
+    expect(row.y + row.height).toBeLessThanOrEqual(meta.y + 1)
     expect(row.height).toBeGreaterThanOrEqual(24)
-    await expect(tags).toHaveCSS('justify-content', mobile ? 'center' : 'flex-start')
+    await expect(tags).toHaveCSS('justify-content', 'center')
     expect(await tags.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await tags.locator('a').first().focus()
     await page.keyboard.press('ArrowRight')
@@ -208,16 +215,7 @@ test('music Hero shows desktop cover tags above the scrim and preserves mobile t
     await more.click()
     await expect(tags).toHaveAttribute('data-expanded', 'true')
     await expect(tags.locator('a')).toHaveCount(6)
-    await expectCoverToolbarLayout(tags)
-    if (!mobile) {
-      expect(await tags.evaluate(element => {
-        const cover = (element.closest('.music-feature-carousel__jacket') ?? element.closest('.music-feature-carousel__expanded-tags-host'))!.getBoundingClientRect()
-        return [...element.querySelectorAll('a, button')].every(link => {
-          const bounds = link.getBoundingClientRect()
-          return bounds.left >= cover.left && bounds.right <= cover.right + 1 && bounds.top >= cover.top && bounds.bottom <= cover.bottom + 1
-        })
-      })).toBe(true)
-    }
+    expect(await tags.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await hero.screenshot({ path: info.outputPath(`music-tags-expanded-${width}.png`), animations: 'disabled', scale: 'css' })
     await more.press('Escape')
     await expect(tags).toHaveAttribute('data-expanded', 'false')
@@ -234,7 +232,39 @@ test('music Hero shows desktop cover tags above the scrim and preserves mobile t
   }
 })
 
-test('music cover description lifts the action on hover and keyboard focus', async ({ page }, info) => {
+test('music hides resizing recommendation text while preserving focus and the blur backdrop', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await mocks(page)
+  await openMusic(page)
+  const carousel = page.getByTestId('music-feature-carousel')
+  await expect.poll(() => carousel.evaluate(element => element.closest('[inert]') === null)).toBe(true)
+  await carousel.getByTestId('music-carousel-stage').evaluate(element => element.style.setProperty('--music-carousel-transition', '800ms'))
+  const action = carousel.getByTestId('music-carousel-listen')
+  await action.focus()
+  await action.press('ArrowRight')
+  await expect(action).toBeFocused()
+  await expect(action).toBeVisible()
+  const active = carousel.locator('[data-position="active"]')
+  const text = active.locator('.music-feature-carousel__summary-content')
+  await expect(text).toHaveCSS('visibility', 'hidden')
+  await expect(active.locator('.music-feature-carousel__cover-dock')).toHaveCSS('opacity', '1')
+  await expect(active.locator('.content-cover-scrim')).toHaveCSS('opacity', '1')
+  await page.clock.fastForward(500)
+  await expect(text).toHaveCSS('visibility', 'hidden')
+  await page.clock.fastForward(300)
+  await expect(text).toHaveCSS('visibility', 'visible')
+  await action.press('ArrowLeft')
+  await expect(text).toHaveCSS('visibility', 'hidden')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(text).toHaveCSS('visibility', 'visible')
+  await action.press('ArrowRight')
+  await expect(action).toBeFocused()
+  await expect(text).toHaveCSS('opacity', '1')
+})
+
+test('music cover description rises with continuous backdrop blur and envelops the stationary cover action', async ({ page }, info) => {
   test.skip(info.project.name.includes('mobile'), 'Hover is verified with a mouse device')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -243,36 +273,78 @@ test('music cover description lifts the action on hover and keyboard focus', asy
   const carousel = page.getByTestId('music-feature-carousel')
   await expect(carousel).toBeVisible()
   const active = carousel.locator('[data-position="active"]')
+  const jacket = active.locator('.music-feature-carousel__jacket')
   const overlay = active.getByTestId('music-carousel-cover-summary')
+  const scrim = active.locator('.content-cover-scrim')
+  const summaryContent = active.locator('.music-feature-carousel__summary-content')
   const action = active.getByTestId('music-carousel-listen')
   const actionOffset = () => action.evaluate(element => element.getBoundingClientRect().top - element.closest('.music-feature-carousel__jacket')!.getBoundingClientRect().top)
   await page.mouse.move(0, 0)
-  await expect(overlay).toHaveCSS('opacity', '0')
-  const restingOffset = await actionOffset()
-  expect(await overlay.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m42)).toBeGreaterThan(0)
-  await active.locator('.music-feature-carousel__jacket').hover()
   await expect(overlay).toHaveCSS('opacity', '1')
-  expect(await active.locator('.content-cover-scrim').evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur(')
-  await expect.poll(() => overlay.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m42)).toBe(0)
-  await expect.poll(actionOffset).toBeLessThan(restingOffset - 40)
-  expect((await action.boundingBox())!.y + (await action.boundingBox())!.height).toBeLessThanOrEqual((await overlay.boundingBox())!.y)
-  const scrimBounds = (await active.locator('.content-cover-scrim').boundingBox())!
+  await expect(overlay).toHaveCSS('isolation', 'auto')
+  await expect(summaryContent).toHaveCSS('opacity', '0')
+  const restingOffset = await actionOffset()
+  expect(await scrim.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m42)).toBeGreaterThan(40)
+  await jacket.hover()
+
+  // Verify mid-transition backdrop-filter continuity so the scrim never rises unblurred and snaps darker at the end.
+  const midFlight = await active.evaluate(element => {
+    const scrimEl = element.querySelector<HTMLElement>('.content-cover-scrim')!
+    const summaryEl = element.querySelector<HTMLElement>('[data-testid="music-carousel-cover-summary"]')!
+    const animations = scrimEl.getAnimations()
+    for (const animation of animations) {
+      animation.pause()
+      animation.currentTime = 100
+    }
+    const scrimStyle = getComputedStyle(scrimEl)
+    const summaryStyle = getComputedStyle(summaryEl)
+    const snapshot = {
+      animationCount: animations.length,
+      summaryOpacity: summaryStyle.opacity,
+      summaryIsolation: summaryStyle.isolation,
+      scrimOpacity: scrimStyle.opacity,
+      backdropFilter: scrimStyle.backdropFilter,
+      translateY: new DOMMatrix(scrimStyle.transform).m42,
+      scrimHeight: scrimEl.offsetHeight
+    }
+    for (const animation of animations) animation.play()
+    return snapshot
+  })
+  expect(midFlight.animationCount).toBeGreaterThan(0)
+  expect(midFlight.summaryOpacity).toBe('1')
+  expect(midFlight.summaryIsolation).toBe('auto')
+  expect(midFlight.scrimOpacity).toBe('1')
+  expect(midFlight.backdropFilter).toContain('blur(')
+  expect(midFlight.translateY).toBeGreaterThan(0)
+  expect(midFlight.translateY).toBeLessThan(midFlight.scrimHeight)
+
+  await expect(summaryContent).toHaveCSS('opacity', '1')
+  await expect.poll(() => scrim.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m42)).toBe(0)
+  expect(await actionOffset()).toBeCloseTo(restingOffset, 0)
+  const scrimBounds = (await scrim.boundingBox())!
+  const summaryBounds = (await summaryContent.boundingBox())!
   const actionBounds = (await action.boundingBox())!
-  expect(scrimBounds.y).toBeGreaterThanOrEqual(actionBounds.y + actionBounds.height)
+  expect(summaryBounds.x + summaryBounds.width).toBeLessThanOrEqual(actionBounds.x)
+  expect(Math.abs(summaryBounds.y - actionBounds.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(summaryBounds.height - actionBounds.height)).toBeLessThanOrEqual(1)
+  expect(scrimBounds.y).toBeLessThanOrEqual(summaryBounds.y)
+  expect(scrimBounds.y + scrimBounds.height).toBeGreaterThanOrEqual(actionBounds.y + actionBounds.height)
   await expect(overlay).toHaveText(items[0]!.editorRecommendation)
   await carousel.screenshot({ path: info.outputPath('music-cover-summary-hover.png'), scale: 'css' })
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(page.locator('html')).toHaveClass(/dark/)
   await carousel.screenshot({ path: info.outputPath('music-cover-summary-hover-dark.png'), scale: 'css' })
   await page.mouse.move(0, 0)
-  await expect(overlay).toHaveCSS('opacity', '0')
-  await expect.poll(actionOffset).toBeCloseTo(restingOffset, 0)
+  await expect(summaryContent).toHaveCSS('opacity', '0')
+  expect(await actionOffset()).toBeCloseTo(restingOffset, 0)
   await carousel.getByTestId('music-carousel-cover-link').focus()
-  await expect(overlay).toHaveCSS('opacity', '1')
-  await expect.poll(actionOffset).toBeLessThan(restingOffset - 40)
+  await expect(summaryContent).toHaveCSS('opacity', '1')
+  await expect.poll(() => scrim.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m42)).toBe(0)
+  expect(await actionOffset()).toBeCloseTo(restingOffset, 0)
   await expect(carousel.getByTestId('music-carousel-cover-link')).toHaveAttribute('aria-description', items[0]!.editorRecommendation)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(overlay).toHaveCSS('transition-duration', '0s')
+  await expect(scrim).toHaveCSS('transition-duration', '0s')
+  await expect(summaryContent).toHaveCSS('transition-duration', '0s')
 })
 
 test('music carousel supports touch navigation and independent work links', async ({ page }, info) => {
@@ -380,7 +452,7 @@ test('latest music loads in place, retains cards after a failed page and retries
   const additionalItems = items.slice(0, 3).map((item, index) => ({ ...item, id: String(986000 + index), title: `下一页音乐 ${index + 1}` }))
   await page.route('**/api/content/feed**', async route => {
     const query = new URL(route.request().url()).searchParams
-    if (query.get('sort') === 'trending') return fulfill(route, { items: items.slice(0, 5), nextCursor: null, hasMore: false, size: 5 })
+    if (query.get('sort') === 'curated') return fulfill(route, { items: items.slice(0, 5), nextCursor: null, hasMore: false, size: 5 })
     const cursor = query.get('cursor')
     if (!cursor) return fulfill(route, { items, nextCursor: 'music-next-page', hasMore: true, size: 12 })
     cursors.push(cursor)
@@ -425,10 +497,7 @@ test('large music tag lists expand naturally without clipping the square artwork
   await more.click()
   await expect(tags.locator('a')).toHaveCount(values.length)
   if (!info.project.name.includes('mobile')) {
-    const expanded = hero.getByTestId('music-carousel-expanded-tags-host')
-    await expect(expanded.getByTestId('content-card-tags')).toBeVisible()
-    await expect(expanded.getByTestId('music-carousel-listen')).toBeVisible()
-    await expectCoverToolbarLayout(tags)
+    await expect(hero.getByTestId('music-carousel-listen')).toBeVisible()
   }
   expect(await tags.evaluate(element => {
     const bounds = element.closest('.music-feature-carousel')!.getBoundingClientRect()
@@ -445,19 +514,12 @@ test('large music tag lists expand naturally without clipping the square artwork
     await expect(tags).toHaveAttribute('data-expanded', 'true')
     await expect(tags.locator('a')).toHaveCount(values.length)
     await page.setViewportSize({ width: 1024, height: 1000 })
-    await expect(hero.getByTestId('music-carousel-expanded-tags-host').getByTestId('music-carousel-listen')).toBeVisible()
-    await expectCoverToolbarLayout(tags)
+    await expect(hero.getByTestId('music-carousel-listen')).toBeVisible()
     await expect(tags).toHaveAttribute('data-expanded', 'true')
   }
   await more.press('Escape')
   await expect(tags).toHaveAttribute('data-expanded', 'false')
   await expect(more).toBeFocused()
-  if (!info.project.name.includes('mobile')) {
-    const cover = hero.getByTestId('music-carousel-cover-tags-host')
-    await expect(cover.getByTestId('content-card-tags')).toBeVisible()
-    await expect(cover.getByTestId('music-carousel-listen')).toBeVisible()
-    await expectCoverToolbarLayout(tags)
-  }
 })
 
 test.describe('music corner compositing', () => {
@@ -474,7 +536,7 @@ test.describe('music corner compositing', () => {
     const active = hero.locator('[data-position="active"]')
     await expect.poll(() => active.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
     await hero.getByTestId('music-carousel-cover-link').focus()
-    await expect(active.getByTestId('music-carousel-cover-summary')).toHaveCSS('opacity', '1')
+    await expect(active.locator('.music-feature-carousel__summary-content')).toHaveCSS('opacity', '1')
     const excess = await coverEdgeBrightnessExcess(page, active.locator('.music-feature-carousel__jacket'), info.outputPath('music-rounded-edge.png'))
     expect(excess).toBeLessThanOrEqual(8)
   })

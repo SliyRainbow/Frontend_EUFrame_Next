@@ -160,7 +160,7 @@ onMounted(() => { void load() })
         <md-text-button type="button" data-testid="admin-forum-category-edit" @click="openEdit(row as AdminForumBoardCategory)">
           {{ t('admin.forum.categories.edit') }}
         </md-text-button>
-        <md-text-button type="button" data-testid="admin-forum-category-delete" @click="removing = row as AdminForumBoardCategory">
+        <md-text-button class="danger-action" type="button" data-testid="admin-forum-category-delete" @click="removing = row as AdminForumBoardCategory">
           {{ t('admin.forum.categories.delete') }}
         </md-text-button>
       </template>
@@ -234,6 +234,7 @@ onMounted(() => { void load() })
           {{ t('admin.forum.boards.form.cancel') }}
         </md-text-button>
         <md-filled-button
+          class="ui-danger-action"
           type="button"
           data-testid="admin-forum-category-delete-confirm"
           :disabled="saving"
@@ -245,3 +246,11 @@ onMounted(() => { void load() })
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

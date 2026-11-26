@@ -6,15 +6,21 @@
  * 编辑器里改动时读的是草稿，整站实时跟着变。
  */
 import { computed } from 'vue'
-import { defineNuxtPlugin, useHead } from '#imports'
+import { defineNuxtPlugin, useHead, useRoute } from '#imports'
 import { useUserTheme } from '../composables/theme/useUserTheme'
 import { themeStyle } from '../features/theme/model/theme-style'
+
+function isBackofficePath(path: string): boolean {
+  return path === '/admin' || path.startsWith('/admin/') || path === '/merchant' || path.startsWith('/merchant/')
+}
 
 export default defineNuxtPlugin({
   name: 'user-theme',
   setup() {
+    const route = useRoute()
     const { active } = useUserTheme()
-    const style = computed(() => (active.value ? themeStyle(active.value) : null))
+    // 管理后台与商户工作台使用标准 MD3 表面与排版，避免个人壁纸、花体或超大圆角影响高密度表格与审核阅读。
+    const style = computed(() => (!isBackofficePath(route.path) && active.value ? themeStyle(active.value) : null))
     useHead({
       // data-* 不是布尔属性；false 会被写成字符串，仍会命中背景 CSS。
       // 没有背景时用 null 移除标记，默认主题保持实色底。

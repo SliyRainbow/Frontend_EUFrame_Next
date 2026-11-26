@@ -47,13 +47,24 @@ export function defaultPublicSettings(): PublicSiteSettings {
       allowRegistration: true,
       requireEmailVerification: false,
       allowGuestBrowse: true,
+      allowChangeUsername: true,
+      usernameMinLength: 3,
+      passwordMinLength: 8,
       mailAvailable: false
     },
     content: {
       allowComments: false,
+      commentRequireReview: false,
       allowDanmaku: true,
       requireReviewBeforePublish: true,
       downloadLinkHosts: []
+    },
+    community: {
+      allowNewThreads: true,
+      threadRequireReview: false,
+      allowGuestView: true,
+      dailyPostLimit: 0,
+      minLevelToPost: 0
     },
     oauth: { qqEnabled: false },
     upload: defaultUploadRules(),
@@ -73,6 +84,12 @@ function recordSection(value: unknown): Record<string, unknown> {
     : {}
 }
 
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(parsed)))
+}
+
 /**
  * Normalize every public-settings section independently. This protects both SSR-hydrated
  * state and fresh API payloads from older backends that omit newly-added sections, or
@@ -82,18 +99,37 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
   const defaults = defaultPublicSettings()
   const source = recordSection(value)
   const oauth = recordSection(source.oauth)
+  const registration = recordSection(source.registration)
   const content = recordSection(source.content)
+  const community = recordSection(source.community)
   const quotes = recordSection(source.quotes)
 
   return {
     quotes: { enabled: quotes.enabled === true, entries: normalizeSiteQuotes(quotes.entries) },
     site: { ...defaults.site, ...recordSection(source.site) },
     modules: { ...defaults.modules, ...recordSection(source.modules) },
-    registration: { ...defaults.registration, ...recordSection(source.registration) },
+    registration: {
+      ...defaults.registration,
+      ...registration,
+      allowRegistration: registration.allowRegistration === undefined
+        ? defaults.registration.allowRegistration
+        : registration.allowRegistration !== false,
+      requireEmailVerification: registration.requireEmailVerification === true,
+      allowGuestBrowse: registration.allowGuestBrowse === undefined
+        ? defaults.registration.allowGuestBrowse
+        : registration.allowGuestBrowse !== false,
+      allowChangeUsername: registration.allowChangeUsername === undefined
+        ? defaults.registration.allowChangeUsername
+        : registration.allowChangeUsername !== false,
+      usernameMinLength: clampInt(registration.usernameMinLength, 3, 20, defaults.registration.usernameMinLength),
+      passwordMinLength: clampInt(registration.passwordMinLength, 6, 32, defaults.registration.passwordMinLength),
+      mailAvailable: registration.mailAvailable === true
+    },
     content: {
       allowComments: content.allowComments === undefined
         ? defaults.content.allowComments
         : content.allowComments === true,
+      commentRequireReview: content.commentRequireReview === true,
       allowDanmaku: content.allowDanmaku === undefined
         ? defaults.content.allowDanmaku
         : content.allowDanmaku === true,
@@ -102,6 +138,17 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
       downloadLinkHosts: Array.isArray(content.downloadLinkHosts)
         ? content.downloadLinkHosts.filter((host): host is string => typeof host === 'string' && host.length > 0)
         : defaults.content.downloadLinkHosts
+    },
+    community: {
+      allowNewThreads: community.allowNewThreads === undefined
+        ? defaults.community.allowNewThreads
+        : community.allowNewThreads !== false,
+      threadRequireReview: community.threadRequireReview === true,
+      allowGuestView: community.allowGuestView === undefined
+        ? defaults.community.allowGuestView
+        : community.allowGuestView !== false,
+      dailyPostLimit: clampInt(community.dailyPostLimit, 0, 10000, defaults.community.dailyPostLimit),
+      minLevelToPost: clampInt(community.minLevelToPost, 0, 100, defaults.community.minLevelToPost)
     },
     oauth: { qqEnabled: oauth.qqEnabled === true },
     upload: normalizeUploadRules(source.upload),
@@ -241,6 +288,7 @@ export function useSiteSettings() {
 
   const site = computed(() => settings.value.site)
   const modules = computed(() => settings.value.modules)
+  const community = computed(() => settings.value.community)
   const announcement = computed(() => settings.value.announcement)
 
   /** 某功能模块是否启用（未知 key 默认视为启用，避免误隐藏）。 */
@@ -257,6 +305,7 @@ export function useSiteSettings() {
     invalidated,
     site,
     modules,
+    community,
     announcement,
     load,
     refresh,

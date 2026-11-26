@@ -27,6 +27,7 @@ describe('navigationGroupsForMerchant', () => {
     expect(routes).toContain('/merchant/evaluations')
     expect(routes).toContain('/merchant/finance')
     expect(routes).toContain('/merchant/settings')
+    expect(routes).not.toContain('/')
   })
 
   it('不是商户时一个入口都不给', () => {

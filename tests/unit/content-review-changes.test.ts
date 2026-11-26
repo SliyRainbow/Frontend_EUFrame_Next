@@ -103,4 +103,37 @@ describe('summarizeRevisionChanges', () => {
       { kind: 'items', unit: 'release', added: [], removed: [], changed: ['1.0'] }
     ])
   })
+
+  it('detects changes to download permissions and external game link download policies', () => {
+    const link = {
+      id: '71',
+      label: '网盘',
+      platform: 'WINDOWS' as const,
+      host: 'pan.baidu.com',
+      position: 0,
+      url: 'https://pan.baidu.com/s/1',
+      downloadPolicy: 'ALLOW' as const,
+      extractionCode: '1234'
+    }
+    const release = { id: '11', versionName: '1.0', releaseDate: null, notes: '', position: 0, packages: [], links: [link] }
+    const live = article(
+      { kind: 'GAME', developer: 'EYPA', engine: 'Godot', releaseDate: null, releases: [release] },
+      { downloads: { ebookPolicy: 'ALLOW', ebookAllowed: true, resources: [{ assetId: '10', filename: 'a.zip', kind: 'ARCHIVE', byteSize: 1, policy: 'ALLOW', allowed: true }] } }
+    )
+    const proposed = article(
+      {
+        kind: 'GAME',
+        developer: 'EYPA',
+        engine: 'Godot',
+        releaseDate: null,
+        releases: [{ ...release, links: [{ ...link, downloadPolicy: 'REPLY' }] }]
+      },
+      { downloads: { ebookPolicy: 'ALLOW', ebookAllowed: true, resources: [{ assetId: '10', filename: 'a.zip', kind: 'ARCHIVE', byteSize: 1, policy: 'DISABLED', allowed: false }] } }
+    )
+
+    expect(summarizeRevisionChanges(live, proposed, { termName })).toEqual([
+      { kind: 'downloads' },
+      { kind: 'items', unit: 'release', added: [], removed: [], changed: ['1.0'] }
+    ])
+  })
 })

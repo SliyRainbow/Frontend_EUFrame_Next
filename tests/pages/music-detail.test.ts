@@ -41,6 +41,8 @@ vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: profileFetch }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: setAuthorFollowing }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
+  fetchArticleCommentReplies: vi.fn(),
+  fetchArticleCommentThread: vi.fn(),
   fetchArticleActionStatus: interactions.fetchStatus,
   setArticleLike: interactions.toggleLike,
   setArticleCollected: interactions.toggleCollect,

@@ -170,7 +170,7 @@ describe('MerchantAfterSaleDetailPage', () => {
 
     expect(api.fetchMerchantAfterSale).toHaveBeenCalledWith('5', expect.anything())
     expect(wrapper.get('[data-testid="merchant-after-sale-status"]').text()).toBe('待答复')
-    expect(wrapper.get('[data-testid="merchant-after-sale-order"]').attributes('href')).toBe('/merchant/orders/9')
+    expect(wrapper.get('[data-testid="merchant-after-sale-order"]').attributes('href')).toBe('/merchant/orders?orderId=9')
     expect(wrapper.get('[data-testid="merchant-after-sale-reason"]').text()).toBe('拍错了')
     expect(wrapper.get('[data-testid="merchant-after-sale-refund-value"]').text()).toBe('¥79.80')
     expect(wrapper.get('[data-testid="merchant-after-sale-refund"]').text()).toContain('退回买家的余额')

@@ -92,9 +92,10 @@ function openFullPlayer() {
   gap: 0.25rem;
   padding: 0.375rem 0.5rem 0.375rem 0.25rem;
   border-radius: 9999px 0 0 9999px;
-  background: var(--md-sys-color-surface-container-high);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
-  transition: padding 0.2s;
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 90%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  transition: padding 0.2s var(--md-motion-emphasized);
 }
 .mini-player__tab:hover { padding-left: 0.5rem; }
 .mini-player__tab:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
@@ -122,8 +123,9 @@ function openFullPlayer() {
   overflow: hidden;
   padding: 0.375rem 0.375rem 0.375rem 0.5rem;
   border-radius: 9999px;
-  background: var(--md-sys-color-surface-container-high);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 90%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
 @media (min-width: 640px) {
   .mini-player__card { width: 26rem; }

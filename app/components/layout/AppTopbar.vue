@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useI18n, useRouter } from '#imports'
+import { preloadRouteComponents, useI18n, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
@@ -45,6 +45,10 @@ function openMobileSearch() {
   searchRef.value?.open()
 }
 
+function prefetchRoute(path: string) {
+  void preloadRouteComponents(path).catch(() => {})
+}
+
 function goMessages() {
   void router.push('/messages')
 }
@@ -82,7 +86,7 @@ onBeforeUnmount(stopPolling)
   -->
   <header
     data-testid="app-topbar"
-    class="relative z-[35] flex h-16 items-center gap-3 max-[359px]:gap-1 border-b border-slate-200 bg-white px-4 max-[359px]:px-2 dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-5"
+    class="relative z-[35] flex h-16 items-center gap-3 max-[389px]:gap-1.5 max-[359px]:gap-1 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4 max-[389px]:px-2.5 max-[359px]:px-2 sm:gap-4 sm:px-5"
   >
     <md-icon-button
       data-testid="topbar-mobile-menu"
@@ -95,7 +99,7 @@ onBeforeUnmount(stopPolling)
     </md-icon-button>
     <TopbarSearch v-if="showsSearch" ref="searchRef" :admin="isAdmin" />
 
-    <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+    <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
       <md-icon-button
         v-if="showsSearch"
         data-testid="topbar-mobile-search"
@@ -115,6 +119,8 @@ onBeforeUnmount(stopPolling)
         type="button"
         class="shrink-0"
         :aria-label="t('topbar.cart')"
+        @pointerenter="prefetchRoute('/market/cart')"
+        @focus="prefetchRoute('/market/cart')"
         @click="router.push('/market/cart')"
       >
         <UIcon name="i-lucide-shopping-cart" class="size-5" />
@@ -125,18 +131,29 @@ onBeforeUnmount(stopPolling)
         type="button"
         class="relative inline-flex shrink-0"
         :aria-label="t('topbar.notifications')"
+        @pointerenter="prefetchRoute('/messages')"
+        @focus="prefetchRoute('/messages')"
         @click="goMessages"
       >
         <UIcon name="i-lucide-bell" class="size-5" />
         <span
           v-if="hasUnread"
           data-testid="notification-badge"
-          class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900"
+          class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--md-sys-color-error)] px-1 text-[10px] font-bold leading-none text-[var(--md-sys-color-on-error)] ring-2 ring-[var(--md-sys-color-surface)]"
         >
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>
       </md-icon-button>
-      <md-filled-button v-if="mode === 'public' && shows('upload')" data-testid="upload-button" type="button" :aria-label="t('topbar.upload')" class="shrink-0" @click="goCreator">
+      <md-filled-button
+        v-if="mode === 'public' && shows('upload')"
+        data-testid="upload-button"
+        type="button"
+        :aria-label="t('topbar.upload')"
+        class="shrink-0"
+        @pointerenter="prefetchRoute('/creator')"
+        @focus="prefetchRoute('/creator')"
+        @click="goCreator"
+      >
         <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
         <UIcon slot="icon" name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
@@ -144,3 +161,14 @@ onBeforeUnmount(stopPolling)
     </div>
   </header>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  /* 移动端投稿按钮隐藏文字仅留图标，收齐左右内边距使图标居中并释放顶栏横向空间 */
+  [data-testid="upload-button"] {
+    --md-filled-button-container-height: 36px;
+    --md-filled-button-with-leading-icon-leading-space: 13px;
+    --md-filled-button-with-leading-icon-trailing-space: 13px;
+  }
+}
+</style>

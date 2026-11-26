@@ -58,15 +58,15 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/css/main.css'],
   app: {
-    // layout 使用 out-in，避免两个 h-screen AppShell 同时参与布局。旧壳立即卸载，
-    // 新壳由全局 CSS 做短促进入；同 layout 的页面动画仍由 app.vue 的 GSAP 钩子处理。
+    // layout 使用 out-in，避免两个 h-screen AppShell 同时参与布局。跨 layout 切换由 app.vue 驱动浏览器原生
+    // View Transitions API 实现顶栏/侧栏锚定与主区共享轴动画，不支持的环境回退至全局 CSS 与 GSAP 进入；
+    // 同 layout 的页面动画仍由 app.vue 的 GSAP 钩子处理。
     layoutTransition: {
       name: 'layout',
       mode: 'out-in'
     },
     head: {
-      // 全站标题模板只在此定义；页面用 useSeo 提供标题，避免模板跨路由叠加。
-      // 默认 SEO 在 SSR 输出，页面可覆盖各项 metadata。
+      // 提供初始 SEO 默认值；站点名称加载后由 app.vue 维护动态标题模板。
       titleTemplate: '%s - EUFrame NEXT - 下一代小马同人收录与整理平台',
       // 全局默认 title——给"未传 title"的页面（如未来某个忘了 useSeo 的页面）做兜底。
       // 首页明确用 useSeo 传"首页"作为 title，不走这个兜底。
@@ -118,7 +118,8 @@ export default defineNuxtConfig({
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
         'default-src': ["'self'"],
-        'script-src': ["'self'", "'strict-dynamic'", "'nonce-{{nonce}}'"],
+        // wasm-unsafe-eval 仅供看板娘 Live2D Cubism Core 5 编译 WebAssembly 模块，不开放通用 unsafe-eval
+        'script-src': ["'self'", "'strict-dynamic'", "'nonce-{{nonce}}'", "'wasm-unsafe-eval'"],
         'script-src-attr': ["'none'"],
         'worker-src': ["'self'", 'blob:'],
         'style-src': ["'self'", "'unsafe-inline'"],
@@ -194,8 +195,7 @@ export default defineNuxtConfig({
       rules[prefix] = { proxy: { to: `${target}${prefix}`, fetchOptions: passRedirects } }
       rules[`${prefix}/**`] = { proxy: { to: `${target}${prefix}/**`, fetchOptions: passRedirects } }
     }
-    // 商户经营从账号中心搬进了独立的 /merchant 平台。旧地址多半躺在某些人的收藏夹里，
-    // 留一条 301 比让他们撞 404 强；301 而非 302 是因为这次搬迁是永久的。
+    // 保留旧商户入口与通行证订单入口的永久重定向。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
     rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
     // These pages receive one-use OAuth tickets in their URLs.

@@ -96,24 +96,24 @@ describe('AdminDashboardPage · shop to-dos', () => {
     expect(afterSaleApi.fetchAdminAfterSales).toHaveBeenCalledWith({ status: 'ESCALATED', page: 1, size: 1 }, expect.anything())
     expect(refundApi.fetchAdminRefunds).toHaveBeenCalledWith({ status: 'UNKNOWN', page: 1, size: 1 }, expect.anything())
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledWith({ status: 'REQUESTED', page: 1, size: 1 }, expect.anything())
-    expect(wrapper.get('a[href="/admin/commerce/after-sales"]').text()).toContain('3 件售后等平台裁定')
-    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('没有结果不明的退款')
+    expect(wrapper.get('a[href="/admin/commerce/after-sales"]').text()).toContain('3 件售后待平台裁定')
+    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('暂无结果不明的退款')
     expect(wrapper.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('提现打款')
-    expect(wrapper.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('2 笔提现排队等打款')
+    expect(wrapper.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('2 笔提现申请待打款')
   })
 
   it('says so when no withdrawal is waiting, and falls back to the entry description without an error when the count fails', async () => {
     withdrawalApi.fetchAdminWithdrawals.mockResolvedValue(total(0))
     const clear = mount(DashboardPage, { global })
     await flushPromises()
-    expect(clear.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('没有排队等打款的提现')
+    expect(clear.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('暂无待打款的提现')
 
     const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchAdminWithdrawals')
     withdrawalApi.fetchAdminWithdrawals.mockRejectedValue(failure)
     const failed = mount(DashboardPage, { global })
     await flushPromises()
 
-    expect(failed.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('给店铺人工打款，登记流水号或驳回')
+    expect(failed.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('处理商户提现申请并登记打款流水')
     expect(failure.silent).toBe(true)
     expect(feedback.error).not.toHaveBeenCalled()
   })
@@ -124,7 +124,7 @@ describe('AdminDashboardPage · shop to-dos', () => {
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
 
-    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('核对结果不明、没退成的退款')
+    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('核对结果不明与失败的退款记录')
     expect(failure.silent).toBe(true)
     expect(feedback.error).not.toHaveBeenCalled()
   })

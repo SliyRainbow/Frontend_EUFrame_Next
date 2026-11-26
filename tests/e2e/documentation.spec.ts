@@ -158,8 +158,7 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
     await expect(page.getByTestId('documentation-manager-skeleton')).toBeVisible()
     await expect(manager).toHaveAttribute('aria-busy', 'true')
     await expect(page.getByTestId('documentation-toolbar')).toHaveCount(0)
-    await manager.locator('summary').click()
-    await expect(page.getByTestId('document-category-new').locator('button')).toBeDisabled()
+    await expect(page.getByTestId('document-categories-trigger').locator('button')).toBeDisabled()
     await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
     await page.screenshot({ path: info.outputPath('documentation-manager-loading.png'), scale: 'css' })
   } finally { catalogResponse.release() }
@@ -172,6 +171,7 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   await expect(manager).toContainText('注册与登录')
   await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
   await page.screenshot({ path: info.outputPath('documentation-manager.png'), scale: 'css' })
+  await page.getByTestId('document-categories-trigger').click()
   await page.getByTestId('document-category-new').click()
   await page.getByTestId('document-category-title').locator('input').fill('资源管理')
   await page.getByTestId('document-category-slug').locator('input').fill('resources')

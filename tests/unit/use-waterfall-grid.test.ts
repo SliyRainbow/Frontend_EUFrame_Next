@@ -146,4 +146,27 @@ describe('useWaterfallGrid', () => {
     expect(wrapper.findAll<HTMLElement>('[data-card]').every(c => c.element.style.transform === '')).toBe(true)
     wrapper.unmount()
   })
+
+  it('updates column offsets from incremental child ResizeObserver entries without re-querying computed styles', async () => {
+    const wrapper = mount(Harness)
+    await nextTick()
+    const cards = wrapper.findAll<HTMLElement>('[data-card]')
+    getComputedStyleSpy.mockClear()
+
+    resizeCallback?.([
+      {
+        target: cards[1]!.element,
+        borderBoxSize: [{ blockSize: 200, inlineSize: 200 }] as unknown as ReadonlyArray<ResizeObserverSize>,
+        contentBoxSize: [] as unknown as ReadonlyArray<ResizeObserverSize>,
+        devicePixelContentBoxSize: [] as unknown as ReadonlyArray<ResizeObserverSize>,
+        contentRect: { height: 200 } as DOMRectReadOnly
+      }
+    ], {} as ResizeObserver)
+
+    expect(getComputedStyleSpy).not.toHaveBeenCalled()
+    expect(cards[3]!.element.style.transform).toBe('translateY(-80px)')
+    expect(cards[4]!.element.style.transform).toBe('')
+    expect(cards[5]!.element.style.transform).toBe('translateY(-80px)')
+    wrapper.unmount()
+  })
 })

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import MiniPlayerBar from './MiniPlayerBar.vue'
+import MascotCompanion from '../mascot/MascotCompanion.vue'
 import ThemeEditorPanel from '../theme/ThemeEditorPanel.vue'
 import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
@@ -30,13 +32,27 @@ const props = defineProps<{
 }>()
 
 const shellMode = computed(() => props.mode ?? 'public')
+const route = useRoute()
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
 const contentElement = ref<HTMLElement | null>(null)
 const footerDock = ref<HTMLElement | null>(null)
 const footerActions = ref<HTMLElement | null>(null)
-const { hidden: footerHidden, height: footerHeight, reveal: revealFooter } = provideFooterDock(contentElement, footerDock, footerActions)
+const mobileFooterHost = ref<HTMLElement | null>(null)
+const {
+  mobile: isMobileViewport,
+  hasActions: footerHasActions,
+  hidden: footerHidden,
+  height: footerHeight,
+  reveal: revealFooter
+} = provideFooterDock(contentElement, footerDock, footerActions)
+
+// 私信页在主区内使用 100% 视口高度的会话双栏布局，移动端不在会话窗底部追加静态页脚。
+const isFullViewportMainRoute = computed(() =>
+  route.path === '/messages' || route.path.startsWith('/messages/'))
+const mobileFooterTarget = computed(() =>
+  isMobileViewport.value && !isFullViewportMainRoute.value ? mobileFooterHost.value : null)
 
 // 前台侧栏进站时收不收起，听用户主题的；之后手动开合只在这次浏览里算数，主题改了（编辑时）就跟着改
 const theme = useUserTheme()
@@ -152,6 +168,7 @@ function closeMobileSidebar() {
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         :badges="navigationBadges"
+        :mode="shellMode"
         @toggle-collapse="toggleDesktopSidebar"
       />
     </div>
@@ -174,25 +191,47 @@ function closeMobileSidebar() {
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         :badges="navigationBadges"
+        :mode="shellMode"
         @toggle-collapse="closeMobileSidebar"
         @navigate="closeMobileSidebar"
       />
     </div>
     <div data-testid="app-frame" class="app-frame relative flex h-screen min-w-0 flex-col">
-      <GlobalAnnouncement />
+      <GlobalAnnouncement v-if="shellMode !== 'admin'" />
       <AppTopbar :mode="shellMode" @toggle-mobile-sidebar="toggleMobileSidebar" />
       <main ref="contentElement" data-testid="app-content" class="app-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
         <slot />
+        <div
+          v-if="shellMode !== 'admin' && !isFullViewportMainRoute"
+          ref="mobileFooterHost"
+          data-testid="mobile-footer-host"
+          class="-mx-4 -mb-4 mt-8 sm:-mx-5 sm:-mb-5 lg:hidden"
+        />
       </main>
       <!-- 全局迷你播放条按页脚可见高度避让；音频不随 shell 卸载停止 -->
       <ClientOnly>
+        <MascotCompanion v-if="shellMode !== 'admin'" />
         <MiniPlayerBar />
         <!-- 主题编辑器：常驻外壳，换页不关，改的时候整站实时跟着变 -->
-        <ThemeEditorPanel />
+        <ThemeEditorPanel v-if="shellMode !== 'admin' && shellMode !== 'merchant'" />
       </ClientOnly>
-      <div ref="footerDock" data-testid="app-footer-dock" class="app-footer-dock" :data-hidden="footerHidden" :inert="footerHidden">
+      <div
+        v-if="shellMode !== 'admin'"
+        ref="footerDock"
+        data-testid="app-footer-dock"
+        class="app-footer-dock"
+        :data-has-actions="String(footerHasActions)"
+        :data-hidden="footerHidden"
+        :inert="footerHidden"
+      >
         <div ref="footerActions" data-testid="footer-actions" class="footer-actions lg:hidden" />
-        <AppFooter />
+        <Teleport
+          v-if="!(isMobileViewport && isFullViewportMainRoute)"
+          :to="mobileFooterTarget ?? 'body'"
+          :disabled="!mobileFooterTarget"
+        >
+          <AppFooter :class="{ 'max-lg:hidden': !mobileFooterTarget }" />
+        </Teleport>
       </div>
     </div>
   </div>
@@ -211,18 +250,29 @@ function closeMobileSidebar() {
 @media (max-width: 1023px) {
   .app-shell, .app-frame { height: 100dvh; }
   .app-content {
-    padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
-    scroll-padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+    padding-bottom: calc(var(--footer-dock-height) + 1rem);
+    scroll-padding-bottom: calc(var(--footer-dock-height) + 1rem);
   }
   .app-footer-dock {
     position: absolute;
     inset: auto 0 0;
     z-index: 30;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--md-sys-color-outline-variant);
     transition: transform 180ms ease;
   }
+  .app-footer-dock[data-has-actions="true"] {
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .app-footer-dock[data-has-actions="false"] {
+    pointer-events: none;
+  }
   .app-footer-dock[data-hidden="true"] { transform: translateY(100%); }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .app-content {
+    padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+    scroll-padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

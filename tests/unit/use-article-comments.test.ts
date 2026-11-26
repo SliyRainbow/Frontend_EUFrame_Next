@@ -18,6 +18,23 @@ function comment(id: string, overrides: Partial<ArticleCommentView> = {}): Artic
 }
 
 describe('useArticleComments', () => {
+  it('keeps the server reply cursor when a new reply is appended locally', async () => {
+    const values = ref([comment('1', { children: [comment('2'), comment('3'), comment('4')], childCount: 8, childCursor: '4' })])
+    const fetchReplies = vi.fn(async () => ({ items: [comment('5'), comment('6'), comment('7'), comment('8'), comment('9')],
+      nextCursor: null, hasMore: false }))
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({
+      articleId: '1', comments: computed({ get: () => values.value, set: value => { values.value = value } }),
+      cursor: ref(null), hasMore: ref(false), apiBase: '', isAuthenticated: true, allowCreation: true,
+      onLoginRequired: vi.fn(), services: { post: async () => comment('9'), fetchReplies }
+    }))!
+    await state.submit({ content: 'Reply', parentId: '1' })
+    await state.expandChildren({ commentId: '1' })
+    expect(fetchReplies).toHaveBeenCalledWith('1', '1', expect.objectContaining({ cursor: '4' }))
+    expect(values.value[0]!.children!.map(value => value.id)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9'])
+    expect(values.value[0]!.childCount).toBe(8)
+    scope.stop()
+  })
   it('discards a previous article submission and pagination without resetting a new in-flight submit', async () => {
     const articleId = ref('first')
     const values = ref<ArticleCommentView[]>([])
@@ -82,6 +99,33 @@ describe('useArticleComments', () => {
     expect(values.value[1]?.children?.map(item => item.id)).toEqual(['reply'])
     expect(onCountChange).toHaveBeenCalledTimes(2)
     expect(onSubmitSuccess).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps comments list and public count unchanged when comment enters pending review', async () => {
+    const values = ref<ArticleCommentView[]>([comment('root')])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const onCountChange = vi.fn()
+    const onSubmitSuccess = vi.fn()
+    const post = vi.fn().mockResolvedValue(comment('pending-1', { pending: true }))
+    const state = useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      onCountChange,
+      onSubmitSuccess,
+      services: { post }
+    })
+
+    await state.submit({ content: '等待审核的评论' })
+
+    expect(values.value.map(item => item.id)).toEqual(['root'])
+    expect(onCountChange).not.toHaveBeenCalled()
+    expect(onSubmitSuccess).toHaveBeenCalledWith({ pending: true })
   })
 
   it('forwards picked @ mentions as ids so the backend can notify them', async () => {

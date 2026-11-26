@@ -36,6 +36,8 @@ export interface SettingsField {
   /** 是否有帮助文案（admin.system.help.<section>.<field>） */
   hasHelp?: boolean
   status?: SettingsStatus
+  /** 是否独占双栏整行（例如总开关或长描述项） */
+  wide?: boolean
 }
 
 export interface SettingsSection {
@@ -67,13 +69,12 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'site_quotes',
     icon: 'i-lucide-quote',
     fields: [
-      { key: 'enabled', type: 'boolean', default: false },
+      { key: 'enabled', type: 'boolean', default: false, wide: true },
       { key: 'entries', type: 'quote-list', default: [] }
     ]
   },
   {
     key: 'feature_modules',
-    status: 'presentation',
     icon: 'i-lucide-toggle-right',
     fields: [
       { key: 'video', type: 'boolean', default: true },
@@ -92,20 +93,19 @@ export const systemSettingsSchema: SettingsSection[] = [
     fields: [
       { key: 'allowRegistration', type: 'boolean', default: true },
       { key: 'requireEmailVerification', type: 'boolean', default: false, hasHelp: true },
-      { key: 'allowGuestBrowse', type: 'boolean', default: true, status: 'presentation' },
-      { key: 'allowChangeUsername', type: 'boolean', default: true, status: 'planned' },
+      { key: 'allowGuestBrowse', type: 'boolean', default: true },
+      { key: 'allowChangeUsername', type: 'boolean', default: true },
       {
         key: 'defaultRole',
         type: 'select',
         default: 'USER',
-        status: 'planned',
         options: [
           { value: 'USER', labelKey: 'admin.system.opt.role.USER' },
           { value: 'EDITOR', labelKey: 'admin.system.opt.role.EDITOR' }
         ]
       },
-      { key: 'usernameMinLength', type: 'number', default: 3, status: 'planned' },
-      { key: 'passwordMinLength', type: 'number', default: 6, status: 'planned' },
+      { key: 'usernameMinLength', type: 'number', default: 3 },
+      { key: 'passwordMinLength', type: 'number', default: 8 },
       { key: 'defaultAvatarUrl', type: 'url', default: '' }
     ]
   },
@@ -115,16 +115,16 @@ export const systemSettingsSchema: SettingsSection[] = [
     fields: [
       { key: 'requireReviewBeforePublish', type: 'boolean', default: true },
       { key: 'allowComments', type: 'boolean', default: true },
-      { key: 'commentRequireReview', type: 'boolean', default: false, status: 'planned' },
+      { key: 'commentRequireReview', type: 'boolean', default: false },
       { key: 'allowDanmaku', type: 'boolean', default: true },
-      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true, status: 'planned' }
+      { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true }
     ]
   },
   {
     key: 'download_policy',
     icon: 'i-lucide-download',
     fields: [
-      { key: 'requireLogin', type: 'boolean', default: true, hasHelp: true },
+      { key: 'requireLogin', type: 'boolean', default: true, hasHelp: true, wide: true },
       { key: 'userPerMinute', type: 'number', default: 20 },
       { key: 'userPerHour', type: 'number', default: 200 },
       { key: 'passPerMinute', type: 'number', default: 60 },
@@ -136,7 +136,6 @@ export const systemSettingsSchema: SettingsSection[] = [
   },
   {
     key: 'community_policy',
-    status: 'planned',
     icon: 'i-lucide-message-square',
     fields: [
       { key: 'allowNewThreads', type: 'boolean', default: true },
@@ -164,7 +163,7 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'mall_payment',
     icon: 'i-lucide-credit-card',
     fields: [
-      { key: 'epayEnabled', type: 'boolean', default: false },
+      { key: 'epayEnabled', type: 'boolean', default: false, wide: true },
       { key: 'epayGateway', type: 'url', default: 'https://order.eqmemory.cn', hasHelp: true },
       { key: 'epayPid', type: 'text', default: '' },
       // 密钥只写不读：与邮件密码同一套 sensitive 语义，不经公开接口下发
@@ -176,7 +175,7 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'mail_config',
     icon: 'i-lucide-mail',
     fields: [
-      { key: 'mailEnabled', type: 'boolean', default: false, hasHelp: true },
+      { key: 'mailEnabled', type: 'boolean', default: false, hasHelp: true, wide: true },
       { key: 'smtpHost', type: 'text', default: '' },
       { key: 'smtpPort', type: 'number', default: 465, hasHelp: true },
       {
@@ -203,19 +202,19 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'oauth_config',
     icon: 'i-lucide-log-in',
     fields: [
-      { key: 'qqEnabled', type: 'boolean', default: false },
+      { key: 'qqEnabled', type: 'boolean', default: false, wide: true },
       { key: 'qqAppId', type: 'text', default: '' },
       { key: 'qqAppKey', type: 'password', default: '', sensitive: true },
-      { key: 'qqRedirectUri', type: 'url', default: '' }
+      { key: 'qqRedirectUri', type: 'url', default: '', wide: true }
     ]
   },
   {
     key: 'announcement',
     icon: 'i-lucide-megaphone',
     fields: [
-      { key: 'maintenanceMode', type: 'boolean', default: false, hasHelp: true, status: 'planned' },
-      { key: 'maintenanceNotice', type: 'textarea', default: '', status: 'planned' },
-      { key: 'announcementEnabled', type: 'boolean', default: false },
+      { key: 'maintenanceMode', type: 'boolean', default: false, hasHelp: true, wide: true },
+      { key: 'maintenanceNotice', type: 'textarea', default: '' },
+      { key: 'announcementEnabled', type: 'boolean', default: false, wide: true },
       { key: 'announcementText', type: 'textarea', default: '' },
       {
         key: 'announcementLevel',

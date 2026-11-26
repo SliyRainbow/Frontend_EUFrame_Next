@@ -1,21 +1,26 @@
 /**
- * 商户平台 · 我的商品：分类、图册与参数的编辑往返，以及停用店铺的只读。
+ * 商户平台 · 商品列表与一体化商品发布/编辑工作台测试。
  *
- * 钉住这条最容易悄悄丢数据的路径——分类/图册/参数按整体替换提交，
- * 「只改标题」如果没把现有的带回去，后端会把它们当成"清空"照做。
- * 这类损坏不会报错，只会在买家打开详情页时表现成图没了、按分类筛不出来了
- * （分类就曾因为表单从不提交而每次编辑都被清空）。
+ * 覆盖：
+ * 1. 商品列表页的新建/编辑路由跳转、非在售商品彻底删除确认、快捷改价补货及停用店铺只读；
+ * 2. 一体化工作台对既有分类、主图图册（首图即封面）、参数表、富文本详情与规格标识的无损往返；
+ * 3. 单规格一步上架、多规格批量填充与编码判重、媒体库选图及停用分类兜底规则。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
-import MerchantProductsPage from '../../app/pages/merchant/products.vue'
-import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
-import type { Product } from '../../app/features/commerce/model/product'
+import { navigateTo, resetNuxtImportMocks } from '#imports'
 import ContentRichTextEditor from '../../app/components/content/editor/ContentRichTextEditor.vue'
+import MediaAssetLibraryDialog from '../../app/components/content/editor/MediaAssetLibraryDialog.vue'
+import MerchantProductEditorForm from '../../app/components/merchant/MerchantProductEditorForm.vue'
+import MerchantProductsPage from '../../app/pages/merchant/products/index.vue'
+import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
+import type { ProductWorkspaceInput } from '../../app/features/commerce/api/merchant-product'
+import type { Product } from '../../app/features/commerce/model/product'
 
 const shop = vi.hoisted(() => ({
-  editListing: vi.fn(),
-  createDraft: vi.fn(),
+  deleteProduct: vi.fn(),
+  saveSku: vi.fn(),
+  submitForListing: vi.fn(),
+  delist: vi.fn(),
   products: [] as Product[]
 }))
 
@@ -38,22 +43,28 @@ vi.mock('../../app/composables/commerce/useMerchantProducts', async () => {
       refresh: vi.fn(),
       switchStatus: vi.fn(),
       changePage: vi.fn(),
-      createDraft: shop.createDraft,
-      editListing: shop.editListing,
-      submitForListing: vi.fn(),
-      delist: vi.fn(),
-      saveSku: vi.fn(),
+      createDraft: vi.fn(),
+      editListing: vi.fn(),
+      deleteProduct: shop.deleteProduct,
+      submitForListing: shop.submitForListing,
+      delist: shop.delist,
+      saveSku: shop.saveSku,
       changeSkuActive: vi.fn(),
       removeSku: vi.fn()
     })
   }
 })
 
-// 分类选择用店面的分类接口（只含启用的，两级）
 const storefrontApi = vi.hoisted(() => ({ fetchStorefrontCategories: vi.fn() }))
 vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()),
   ...storefrontApi
+}))
+
+const mediaCatalogApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
+vi.mock('../../app/features/content/api/content-media-assets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/content/api/content-media-assets')>()),
+  ...mediaCatalogApi
 }))
 
 const CATEGORIES = [
@@ -61,8 +72,13 @@ const CATEGORIES = [
   { id: '11', parentId: '1', slug: 'prize', displayName: '景品', description: null }
 ]
 
-// ModalDialog 内容是 Teleport 出去的；打桩后才能在 wrapper 里查到
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    Teleport: true
+  }
+}
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -72,26 +88,31 @@ function product(overrides: Partial<Product> = {}): Product {
     title: '亚克力立牌',
     subtitle: null,
     description: null,
-    coverUrl: 'https://cdn.example.com/cover.png',
+    coverUrl: 'https://cdn.example.com/a.png',
     imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'],
     attributes: [{ name: '材质', value: '亚克力' }],
     status: 'DRAFT',
     reviewNote: null,
     reviewedAt: null,
     listedAt: null,
-    skus: [],
+    skus: [{
+      id: '901',
+      skuCode: 'AC-01',
+      displayName: '默认规格',
+      imageUrl: null,
+      priceAmount: '39.90',
+      pricePoints: null,
+      originalAmount: null,
+      regularPriceAmount: null,
+      regularPricePoints: null,
+      stockQuantity: 25,
+      position: 0,
+      active: true,
+      acceptsMoney: true,
+      acceptsPoints: false
+    }],
     ...overrides
   }
-}
-
-/** 挂页面并点开某件商品的编辑对话框——走真实入口，不去戳组件内部状态。 */
-async function openEditor(target: Product) {
-  shop.products = [target]
-  const wrapper = mount(MerchantProductsPage, { global })
-  await flushPromises()
-  await wrapper.get(`[data-testid="merchant-products-edit-${target.id}"]`).trigger('click')
-  await flushPromises()
-  return wrapper
 }
 
 async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
@@ -100,135 +121,164 @@ async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value
   await field.trigger('input')
 }
 
-describe('merchant products · gallery and specs', () => {
+async function mountEditor(target: Product | null, mode: 'create' | 'edit' = 'edit') {
+  const submitted: ProductWorkspaceInput[] = []
+  const wrapper = mount(MerchantProductEditorForm, {
+    props: {
+      mode,
+      initialProduct: target,
+      onSubmit: (payload: ProductWorkspaceInput) => { submitted.push(payload) }
+    },
+    global
+  })
+  await flushPromises()
+  return { wrapper, submitted }
+}
+
+describe('merchant product workspace · gallery, specs and variants', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    // 商户身份存在共享的 useState 里，不清会让停用用例的店铺状态渗进这里
     useMerchantWorkspace().reset()
-    shop.products = []
-    shop.editListing.mockReset().mockResolvedValue(undefined)
-    shop.createDraft.mockReset().mockResolvedValue(undefined)
     storefrontApi.fetchStorefrontCategories.mockReset().mockResolvedValue(CATEGORIES)
+    mediaCatalogApi.listMediaAssets.mockReset().mockResolvedValue({ items: [], nextCursor: undefined })
   })
 
-  it('carries the existing gallery and specs through an edit that only touches the title', async () => {
-    const wrapper = await openEditor(product())
+  it('carries existing gallery, cover, specs and SKU IDs through a title-only edit', async () => {
+    const { wrapper, submitted } = await mountEditor(product())
 
     await typeInto(wrapper, 'merchant-products-title', '改过的标题')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
 
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]).toEqual(expect.objectContaining({
       title: '改过的标题',
+      coverUrl: 'https://cdn.example.com/a.png',
       imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'],
-      attributes: [{ name: '材质', value: '亚克力' }]
+      attributes: [{ name: '材质', value: '亚克力' }],
+      submit: false,
+      skus: [expect.objectContaining({
+        skuId: '901',
+        skuCode: 'AC-01',
+        displayName: '默认规格',
+        priceAmount: '39.90',
+        stockQuantity: 25,
+        active: true
+      })]
     }))
   })
 
-  it('preserves escaped characters and line breaks in canonical descriptions', async () => {
-    const wrapper = await openEditor(product({ description: '<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>' }))
-    const editor = wrapper.findComponent(ContentRichTextEditor)
-    expect(editor.props('modelValue')).toBe('<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
-      description: '<p>材质 &lt;天然&gt;<br>第二行 &amp; 说明</p>'
-    }))
-  })
+  it('reorders main images and promotes the first image as coverUrl', async () => {
+    const { wrapper, submitted } = await mountEditor(product())
 
-  it('keeps rich descriptions and blocks saving until pending image tasks are resolved', async () => {
-    const html = '<h2>材质</h2><p>说明</p><img src="/api/content/media-assets/42/content">'
-    const wrapper = await openEditor(product({ description: html }))
-    const editor = wrapper.findComponent(ContentRichTextEditor)
-    expect(editor.props('modelValue')).toBe(html)
-    editor.vm.$emit('images-pending', true)
-    await flushPromises()
-    expect(wrapper.get('[data-testid="merchant-products-product-save"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-    expect(shop.editListing).not.toHaveBeenCalled()
-    editor.vm.$emit('images-pending', false)
-    await flushPromises()
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({ description: html }))
-  })
+    await wrapper.get('[data-testid="merchant-product-image-cover-1"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
 
-  it('submits images and specs the merchant just added', async () => {
-    const wrapper = await openEditor(product({ imageUrls: [], attributes: [] }))
-
-    await wrapper.get('[data-testid="merchant-product-image-add"]').trigger('click')
-    await typeInto(wrapper, 'merchant-product-image-url-0', ' https://cdn.example.com/new.png ')
-    await wrapper.get('[data-testid="merchant-product-attribute-add"]').trigger('click')
-    await typeInto(wrapper, 'merchant-product-attribute-name-0', ' 尺寸 ')
-    await typeInto(wrapper, 'merchant-product-attribute-value-0', ' 10cm ')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    // 顺手去掉首尾空格：商户从别处粘贴 URL 很容易带上
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
-      imageUrls: ['https://cdn.example.com/new.png'],
-      attributes: [{ name: '尺寸', value: '10cm' }]
-    }))
-  })
-
-  it('discards abandoned edits when the dialog is reopened', async () => {
-    const target = product()
-    const wrapper = await openEditor(target)
-
-    await wrapper.get('[data-testid="merchant-product-image-remove-0"]').trigger('click')
-    await wrapper.get('[data-testid="merchant-products-edit-31"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    // 取消后重新打开，表单要回到服务端那一份，而不是留着上次没保存的删除
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
-      imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png']
-    }))
-  })
-
-  it('reorders the gallery and submits the new order', async () => {
-    const wrapper = await openEditor(product())
-
-    await wrapper.get('[data-testid="merchant-product-image-down-0"]').trigger('click')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
+    expect(submitted[0]).toEqual(expect.objectContaining({
+      coverUrl: 'https://cdn.example.com/b.png',
       imageUrls: ['https://cdn.example.com/b.png', 'https://cdn.example.com/a.png']
     }))
   })
 
-  it('drops rows the merchant added but never filled in', async () => {
-    const wrapper = await openEditor(product({ imageUrls: [], attributes: [] }))
+  it('adds main images from the media library and drops blank attribute rows', async () => {
+    const { wrapper, submitted } = await mountEditor(product({ coverUrl: null, imageUrls: [], attributes: [] }))
 
-    await wrapper.get('[data-testid="merchant-product-image-add"]').trigger('click')
+    await wrapper.get('[data-testid="product-gallery-library-btn"]').trigger('click')
+    await flushPromises()
+    const library = wrapper.findComponent(MediaAssetLibraryDialog)
+    library.vm.$emit('select-many', [
+      { id: '501', originalFilename: 'cover.png', kind: 'IMAGE', mimeType: 'image/png', byteSize: 1024, width: 800, height: 800, durationMs: null, status: 'READY', createdAt: '2026-11-01T00:00:00Z', previewable: true }
+    ])
+    await flushPromises()
+
     await wrapper.get('[data-testid="merchant-product-attribute-add"]').trigger('click')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    await typeInto(wrapper, 'merchant-product-attribute-name-0', ' 尺寸 ')
+    await typeInto(wrapper, 'merchant-product-attribute-value-0', ' 10cm ')
+    await wrapper.get('[data-testid="merchant-product-attribute-add"]').trigger('click')
 
-    // 空占位行提交上去会被后端以业务错误拒掉，商户只会看到一条摸不着头脑的报错
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
-      imageUrls: [],
-      attributes: []
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
+
+    expect(submitted[0]).toEqual(expect.objectContaining({
+      coverUrl: '/api/content/media-assets/501/content',
+      imageUrls: ['/api/content/media-assets/501/content'],
+      attributes: [{ name: '尺寸', value: '10cm' }]
     }))
   })
 
-  it('starts a new product with an empty gallery rather than the last edited one', async () => {
-    const wrapper = await openEditor(product())
+  it('preserves rich descriptions and blocks submission while image uploads are pending', async () => {
+    const html = '<h2>材质</h2><p>说明</p><img src="/api/content/media-assets/42/content">'
+    const { wrapper, submitted } = await mountEditor(product({ description: html }))
+    const editor = wrapper.findComponent(ContentRichTextEditor)
+    expect(editor.props('modelValue')).toBe(html)
 
-    await wrapper.get('[data-testid="merchant-products-create"]').trigger('click')
+    editor.vm.$emit('images-pending', true)
     await flushPromises()
-    await typeInto(wrapper, 'merchant-products-title', '新商品')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    expect(wrapper.get('[data-testid="merchant-products-save-draft"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="merchant-products-submit-listing"]').attributes('disabled')).toBeDefined()
 
-    expect(shop.createDraft).toHaveBeenCalledWith(expect.objectContaining({
-      imageUrls: [],
-      attributes: []
+    editor.vm.$emit('images-pending', false)
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
+    expect(submitted[0]).toEqual(expect.objectContaining({ description: html }))
+  })
+
+  it('creates and submits a single-variant product for listing in one step', async () => {
+    const { wrapper, submitted } = await mountEditor(null, 'create')
+
+    await typeInto(wrapper, 'merchant-products-title', '马国主题徽章')
+    await typeInto(wrapper, 'product-single-price-points', '600')
+    await typeInto(wrapper, 'product-single-stock', '50')
+    await wrapper.get('[data-testid="merchant-products-submit-listing"]').trigger('click')
+
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]).toEqual(expect.objectContaining({
+      title: '马国主题徽章',
+      submit: true,
+      skus: [expect.objectContaining({
+        skuId: null,
+        displayName: '默认规格',
+        pricePoints: 600,
+        stockQuantity: 50,
+        active: true
+      })]
     }))
+  })
+
+  it('supports multi-variant batch filling and blocks duplicate SKU codes', async () => {
+    const { wrapper, submitted } = await mountEditor(null, 'create')
+
+    await typeInto(wrapper, 'merchant-products-title', '角色套组挂件')
+    await wrapper.get('[data-testid="product-variant-mode-multiple"]').trigger('click')
+    await wrapper.get('[data-testid="product-sku-add-row"]').trigger('click')
+
+    await typeInto(wrapper, 'product-sku-name-0', '紫悦款')
+    await typeInto(wrapper, 'product-sku-name-1', '云宝款')
+
+    await wrapper.get('[data-testid="product-sku-batch-points"]').setValue('1000')
+    await wrapper.get('[data-testid="product-sku-batch-stock"]').setValue('20')
+    await wrapper.get('[data-testid="product-sku-batch-apply"]').trigger('click')
+
+    await wrapper.get('[data-testid="product-sku-code-0"]').setValue('FOE-01')
+    await wrapper.get('[data-testid="product-sku-code-1"]').setValue('FOE-01')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="product-sku-duplicate-code"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="merchant-products-submit-listing"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-testid="product-sku-code-1"]').setValue('FOE-02')
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-products-submit-listing"]').trigger('click')
+
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]?.skus).toHaveLength(2)
+    expect(submitted[0]?.skus[0]).toEqual(expect.objectContaining({ displayName: '紫悦款', skuCode: 'FOE-01', pricePoints: 1000, stockQuantity: 20 }))
+    expect(submitted[0]?.skus[1]).toEqual(expect.objectContaining({ displayName: '云宝款', skuCode: 'FOE-02', pricePoints: 1000, stockQuantity: 20 }))
   })
 })
 
-describe('merchant products · category', () => {
+describe('merchant product workspace · category handling', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     useMerchantWorkspace().reset()
-    shop.products = []
-    shop.editListing.mockReset().mockResolvedValue(undefined)
-    shop.createDraft.mockReset().mockResolvedValue(undefined)
     storefrontApi.fetchStorefrontCategories.mockReset().mockResolvedValue(CATEGORIES)
   })
 
@@ -236,93 +286,99 @@ describe('merchant products · category', () => {
     return wrapper.get('[data-testid="merchant-products-category"] [role="combobox"]')
   }
 
-  it('keeps the current category, gallery and specs through an edit that only touches the title', async () => {
-    const wrapper = await openEditor(product({ categoryId: '11' }))
-
+  it('keeps the current category through edits and warns when a category was retired', async () => {
+    const { wrapper, submitted } = await mountEditor(product({ categoryId: '11' }))
     expect(picker(wrapper).text()).toContain('手办 / 景品')
-    await typeInto(wrapper, 'merchant-products-title', '改过的标题')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
+    expect(submitted[0]?.categoryId).toBe('11')
 
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({
-      title: '改过的标题',
-      categoryId: '11',
-      imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'],
-      attributes: [{ name: '材质', value: '亚克力' }]
-    }))
+    const retired = await mountEditor(product({ categoryId: '99' }))
+    expect(retired.wrapper.get('[data-testid="merchant-products-category-retired"]').text()).toBe('原分类已停用，请重新选择')
+    await retired.wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
+    expect(retired.submitted[0]?.categoryId).toBeNull()
   })
 
-  it('submits the category the merchant picks, or none', async () => {
-    const wrapper = await openEditor(product())
-
-    await picker(wrapper).trigger('click')
-    await wrapper.findAll('[data-testid="merchant-products-category"] [role="option"]')[1]!.trigger('pointerdown')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-    expect(shop.editListing).toHaveBeenLastCalledWith('31', expect.objectContaining({ categoryId: '1' }))
-
-    await wrapper.get('[data-testid="merchant-products-edit-31"]').trigger('click')
-    await flushPromises()
-    await picker(wrapper).trigger('click')
-    await wrapper.findAll('[data-testid="merchant-products-category"] [role="option"]')[0]!.trigger('pointerdown')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-    expect(shop.editListing).toHaveBeenLastCalledWith('31', expect.objectContaining({ categoryId: null }))
-  })
-
-  it('lets a new product start in a category', async () => {
-    const wrapper = await openEditor(product())
-
-    await wrapper.get('[data-testid="merchant-products-create"]').trigger('click')
-    await flushPromises()
-    await typeInto(wrapper, 'merchant-products-title', '新商品')
-    await picker(wrapper).trigger('click')
-    await wrapper.findAll('[data-testid="merchant-products-category"] [role="option"]')[2]!.trigger('pointerdown')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    expect(shop.createDraft).toHaveBeenCalledWith(expect.objectContaining({ title: '新商品', categoryId: '11' }))
-  })
-
-  it('does not write a retired category back, and tells the merchant to pick again', async () => {
-    const wrapper = await openEditor(product({ categoryId: '99' }))
-
-    expect(wrapper.get('[data-testid="merchant-products-category-retired"]').text()).toBe('原分类已停用，请重新选择')
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({ categoryId: null }))
-  })
-
-  it('keeps the current category when the list cannot be loaded', async () => {
+  it('retains the existing category when category loading fails', async () => {
     storefrontApi.fetchStorefrontCategories.mockRejectedValue(new Error('offline'))
-    const wrapper = await openEditor(product({ categoryId: '11' }))
+    const { wrapper, submitted } = await mountEditor(product({ categoryId: '11' }))
 
-    await wrapper.get('[data-testid="merchant-products-product-save"]').trigger('click')
-
-    // 编辑是整体替换：这时送 null 等于悄悄清掉分类
-    expect(shop.editListing).toHaveBeenCalledWith('31', expect.objectContaining({ categoryId: '11' }))
+    await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
+    expect(submitted[0]?.categoryId).toBe('11')
   })
 })
 
-describe('merchant products · suspended shop', () => {
+describe('merchant products list · actions, deletion and suspended shop', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     useMerchantWorkspace().reset()
     shop.products = []
+    shop.deleteProduct.mockReset().mockResolvedValue(true)
+    shop.saveSku.mockReset().mockResolvedValue(product())
   })
 
-  it('leaves a suspended shop a read-only list', async () => {
-    // 工作台由守卫在进页前取好，页面只读这份共享状态
+  it('navigates to dedicated create/edit pages and allows deleting delisted/draft products only', async () => {
+    shop.products = [
+      product({ id: '31', status: 'LISTED' }),
+      product({ id: '32', title: '已下架吧唧', status: 'DELISTED' }),
+      product({ id: '33', title: '违规商品', status: 'SUSPENDED', reviewNote: '违规' })
+    ]
+    const wrapper = mount(MerchantProductsPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-products-create"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/merchant/products/new')
+
+    await wrapper.get('[data-testid="merchant-products-edit-31"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/merchant/products/31/edit')
+
+    // 在售与平台强制下架商品不展示删除按钮；已下架商品支持二次确认彻底删除
+    expect(wrapper.find('[data-testid="merchant-products-delete-31"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="merchant-products-delete-33"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="merchant-products-delete-32"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="merchant-products-delete-32"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="merchant-products-delete-confirm"]').trigger('click')
+    await flushPromises()
+    expect(shop.deleteProduct).toHaveBeenCalledWith('32')
+  })
+
+  it('updates SKU price and stock inline via the quick dialog', async () => {
+    shop.products = [product({ id: '31', status: 'LISTED' })]
+    const wrapper = mount(MerchantProductsPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-products-quick-sku-901"]').trigger('click')
+    await flushPromises()
+    await typeInto(wrapper, 'merchant-quick-sku-amount', '29.90')
+    await typeInto(wrapper, 'merchant-quick-sku-stock', '88')
+    await wrapper.get('[data-testid="merchant-quick-sku-save"]').trigger('click')
+    await flushPromises()
+
+    expect(shop.saveSku).toHaveBeenCalledWith('31', expect.objectContaining({
+      skuId: '901',
+      priceAmount: '29.90',
+      stockQuantity: 88
+    }))
+  })
+
+  it('leaves a suspended shop a read-only list and falls back on broken cover images', async () => {
     useMerchantWorkspace().workspace.value = {
       merchantId: '11', displayName: '夜流的小铺', summary: null, logoUrl: null, avatarUrl: null,
       status: 'SUSPENDED', tierCode: 'STANDARD', active: false, canFulfilOrders: true
     }
-    shop.products = [product()]
+    shop.products = [product({ status: 'LISTED', coverUrl: 'https://cdn.example.com/missing.png' })]
     const wrapper = mount(MerchantProductsPage, { global })
     await flushPromises()
 
-    // 商品照看；建、改、配规格、上架后端都会拒，入口一律收起并说明原因
     expect(wrapper.find('[data-testid="merchant-products-product-31"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="merchant-products-create"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="merchant-products-edit-31"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="merchant-products-add-sku-31"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="merchant-products-submit-31"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="merchant-suspended-notice"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="merchant-products-view-31"]').attributes('href')).toBe('/market/31')
+
+    await wrapper.get('[data-testid="merchant-products-product-31"] img').trigger('error')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-product-cover-placeholder"]').exists()).toBe(true)
   })
 })

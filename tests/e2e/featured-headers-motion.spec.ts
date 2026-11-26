@@ -69,6 +69,43 @@ async function openSection(page: Page, section: 'games' | 'gallery') {
   }
 }
 
+test('gallery caption visibility follows motion duration and updates immediately for reduced motion', async ({ page }, info) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const release = await mockFeatured(page, 'GALLERY')
+  release()
+  await openSection(page, 'gallery')
+  const hero = page.getByTestId('gallery-feature-showcase')
+  await expect.poll(() => hero.evaluate(element => element.closest('[inert]') === null)).toBe(true)
+  const track = hero.getByTestId('gallery-feature-track')
+  await track.evaluate(element => element.style.setProperty('--gallery-feature-transition', '800ms'))
+  const cards = hero.getByTestId('gallery-feature-card')
+  const link = cards.first().getByTestId('gallery-feature-link')
+  await link.focus()
+  await link.press('ArrowRight')
+  const caption = cards.nth(1).locator('.gallery-feature__caption')
+  await expect(cards.nth(1).getByTestId('gallery-feature-link')).toBeFocused()
+  await expect(caption).toHaveCSS('visibility', 'hidden')
+  await page.clock.fastForward(500)
+  await expect(caption).toHaveCSS('visibility', 'hidden')
+  await cards.nth(1).getByTestId('gallery-feature-link').press('ArrowRight')
+  await expect(cards.first()).toHaveAttribute('data-turning', 'true')
+  await page.clock.fastForward(300)
+  await expect(cards.first()).not.toHaveAttribute('data-turning', 'true')
+  await expect(caption).toHaveCSS('visibility', 'hidden')
+  await expect(cards.nth(2).getByTestId('gallery-feature-link')).toBeFocused()
+  await page.clock.fastForward(500)
+  await expect(cards.nth(2).locator('.gallery-feature__caption')).toHaveCSS('visibility', 'visible')
+  await cards.nth(2).getByTestId('gallery-feature-link').press('ArrowLeft')
+  await expect(caption).toHaveCSS('visibility', 'hidden')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(caption).toHaveCSS('visibility', 'visible')
+  await cards.nth(1).getByTestId('gallery-feature-link').press('ArrowRight')
+  await expect(cards.nth(2).locator('.gallery-feature__caption')).toHaveCSS('visibility', 'visible')
+  await expect(cards.nth(2).locator('.gallery-feature__caption')).toHaveCSS('opacity', '1')
+})
+
 test('game featured artwork crossfades while the directory retains keyboard selection', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -180,9 +217,10 @@ test('gallery featured strip aligns large covers and visible captions with acces
       if ((await hero.boundingBox())!.width >= 640) {
         expect(new Set(artworks.map(bounds => Math.round(bounds.height))).size).toBe(1)
         expect(artworks[0]!.width).toBeGreaterThan(artworks[1]!.width * 1.4)
-        const action = (await cards.first().getByTestId('gallery-feature-browse').boundingBox())!
+        const title = (await cards.first().getByTestId('gallery-feature-title').boundingBox())!
         const scrim = (await cards.first().locator('.gallery-feature-card__scrim').boundingBox())!
-        expect(scrim.y).toBeGreaterThanOrEqual(action.y + action.height)
+        expect(scrim.y).toBeGreaterThanOrEqual(bounds.y)
+        expect(scrim.y).toBeLessThanOrEqual(title.y - 32)
         await expect(cards.first().getByTestId('gallery-feature-summary')).toBeVisible()
         await expect(cards.nth(1).getByTestId('gallery-feature-summary')).toBeHidden()
         await expect(cards.first().locator('.gallery-feature-card__scrim')).toHaveCSS('backdrop-filter', 'none')
@@ -360,10 +398,9 @@ test('gallery Hero follows the theme with its original action and independently 
     await more.evaluate(element => element.blur())
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme })
-      const foreground = theme === 'light' ? 'rgb(29, 27, 32)' : 'rgb(230, 224, 233)'
-      await expect(cards.first().getByTestId('gallery-feature-title')).toHaveCSS('color', foreground)
+      await expect(cards.first().getByTestId('gallery-feature-title')).toHaveCSS('color', 'rgb(255, 255, 255)')
       await expect(cards.first().getByTestId('gallery-feature-title')).toHaveCSS('text-shadow', 'none')
-      await expect(cards.first().getByTestId('gallery-feature-summary')).toHaveCSS('color', foreground)
+      await expect(cards.first().getByTestId('gallery-feature-summary')).toHaveCSS('color', 'rgba(255, 255, 255, 0.9)')
       await expect(cards.first().getByTestId('gallery-feature-browse')).toHaveClass(/ui-action--filled/)
       await expect(cards.first().locator('.gallery-feature-card__scrim')).toHaveCSS('backdrop-filter', 'none')
       await hero.screenshot({ path: info.outputPath(`gallery-tags-${width}-${theme}.png`), scale: 'css' })

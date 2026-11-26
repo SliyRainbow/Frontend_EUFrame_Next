@@ -27,7 +27,10 @@ interface ApiCommentView {
   authorGuest?: boolean
   /** 回复的是老站游客：replyToUser 是那位游客的昵称 */
   replyToGuest?: boolean
+  /** 是否进入待人工审核状态 */
+  pending?: boolean
   children: ApiCommentView[]
+  childCount?: number
 }
 
 interface ApiCommentPage {
@@ -62,7 +65,10 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
     ...(comment.authorBanned ? { authorBanned: true, contentMasked: true } : {}),
     ...(comment.authorGuest ? { authorGuest: true } : {}),
     ...(comment.replyToGuest ? { replyToGuest: true } : {}),
-    children: (comment.children ?? []).map(mapComment)
+    ...(comment.pending ? { pending: true } : {}),
+    children: (comment.children ?? []).map(mapComment),
+    childCount: Math.max(0, comment.childCount ?? comment.children?.length ?? 0),
+    childCursor: comment.children?.at(-1)?.id == null ? null : String(comment.children.at(-1)!.id)
   }
 }
 
@@ -127,6 +133,34 @@ export async function fetchArticleComments(
     nextCursor: page?.nextCursor ?? null,
     hasMore: Boolean(page?.hasMore)
   }
+}
+
+/** 定位通知指定的评论；仅返回主评论、回复预览及目标回复。 */
+export async function fetchArticleCommentThread(articleId: string, commentId: string,
+  input: ArticleInteractionOptions = {}): Promise<ArticleCommentView> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const root = mapComment(await unwrap(() => fetcher<ApiCommentView>(
+    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/thread`,
+    requestOptions(input)
+  ), 'api.interaction.comments'))
+  root.childCursor = root.children?.slice(0, 3).at(-1)?.id ?? null
+  return root
+}
+
+/** 按主评论读取有界的回复页，游标为已经展示的最后一条回复 ID。 */
+export async function fetchArticleCommentReplies(
+  articleId: string,
+  rootId: string,
+  input: ArticleInteractionOptions & { cursor?: string | null; size?: number } = {}
+): Promise<{ items: ArticleCommentView[]; nextCursor: string | null; hasMore: boolean }> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
+  if (input.cursor) query.set('cursor', input.cursor)
+  const page = await unwrap(() => fetcher<ApiCommentPage>(
+    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(rootId)}/replies?${query}`,
+    requestOptions(input)
+  ), 'api.interaction.comments')
+  return { items: (page?.items ?? []).map(mapComment), nextCursor: page?.nextCursor ?? null, hasMore: Boolean(page?.hasMore) }
 }
 
 /** content 是富文本（与论坛回复同形态），服务端净化后入库并派生纯文本投影。 */

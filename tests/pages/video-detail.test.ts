@@ -27,6 +27,8 @@ vi.mock('../../app/features/user/api/follow', () => ({
   setFollowing: interactionMocks.setAuthorFollowing
 }))
 vi.mock('../../app/features/content/api/article-actions', () => ({
+  fetchArticleCommentReplies: vi.fn(),
+  fetchArticleCommentThread: vi.fn(),
   fetchArticleComments: interactionMocks.fetchCommentsPage,
   fetchArticleActionStatus: interactionMocks.fetchActionStatus,
   postArticleComment: interactionMocks.postComment,

@@ -1,0 +1,42 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "sg1.moc3",
+    "Textures": [
+      "texture-0.png",
+      "texture-1.png",
+      "texture-2.png"
+    ],
+    "Physics": "physics.json",
+    "Motions": {
+      "Idle": [
+        {
+          "File": "idle.json"
+        }
+      ]
+    }
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ],
+  "HitAreas": [
+    {
+      "Id": "ArtMeshObjects",
+      "Name": "Sign"
+    }
+  ]
+}

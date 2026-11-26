@@ -1,8 +1,15 @@
 import type { NavigationChild, NavigationGroup, NavigationItem } from '../types/layout'
 import { adminSettingsCatalog } from './admin-settings-catalog'
 
-/** 举报中心待处置角标的取数键；layout 用它把计数喂给侧栏。 */
+/** 管理后台侧栏各待办队列的取数键；layout 汇总后统一注入 AppShell。 */
+export const ADMIN_CONTENT_BADGE_KEY = 'admin-content-pending'
+export const ADMIN_COMMENTS_BADGE_KEY = 'admin-comments-pending'
 export const ADMIN_REPORTS_BADGE_KEY = 'admin-reports-open'
+export const ADMIN_MERCHANT_APPLICATIONS_BADGE_KEY = 'admin-merchant-applications-pending'
+export const ADMIN_PRODUCTS_BADGE_KEY = 'admin-products-pending'
+export const ADMIN_AFTER_SALES_BADGE_KEY = 'admin-after-sales-escalated'
+export const ADMIN_REFUNDS_BADGE_KEY = 'admin-refunds-unknown'
+export const ADMIN_WITHDRAWALS_BADGE_KEY = 'admin-withdrawals-requested'
 
 /**
  * 谁能看到这一项。编辑（审核员）管站上的内容：作品审核、评论、分类与标签、论坛、举报、用户、公告、
@@ -59,8 +66,9 @@ export const adminNavigationGroups: AdminNavigationGroup[] = [
     key: 'admin-content',
     labelKey: 'admin.nav.groups.content',
     items: [
-      { key: 'admin-content', to: '/admin/content', icon: 'i-lucide-file-check', labelKey: 'admin.nav.items.content', audience: 'editor' },
-      { key: 'admin-comments', to: '/admin/comments', icon: 'i-lucide-message-square-text', labelKey: 'admin.nav.items.comments', audience: 'editor' },
+      { key: 'admin-content', to: '/admin/content', icon: 'i-lucide-file-check', labelKey: 'admin.nav.items.content', audience: 'editor', badgeKey: ADMIN_CONTENT_BADGE_KEY },
+      { key: 'admin-hero-picks', to: '/admin/content/picks', icon: 'i-lucide-award', labelKey: 'admin.nav.items.heroPicks', audience: 'editor' },
+      { key: 'admin-comments', to: '/admin/comments', icon: 'i-lucide-message-square-text', labelKey: 'admin.nav.items.comments', audience: 'editor', badgeKey: ADMIN_COMMENTS_BADGE_KEY },
       { key: 'admin-documentation', to: '/admin/content/documents', icon: 'i-lucide-book-open-text', labelKey: 'documentation.title', audience: 'editor' },
       {
         key: 'admin-content-catalog',
@@ -109,18 +117,18 @@ export const adminNavigationGroups: AdminNavigationGroup[] = [
     key: 'admin-commerce',
     labelKey: 'admin.nav.groups.commerce',
     items: [
-      { key: 'admin-merchant-applications', to: '/admin/commerce/merchant-applications', icon: 'i-lucide-store', labelKey: 'admin.nav.items.merchantApplications', audience: 'administrator' },
+      { key: 'admin-merchant-applications', to: '/admin/commerce/merchant-applications', icon: 'i-lucide-store', labelKey: 'admin.nav.items.merchantApplications', audience: 'administrator', badgeKey: ADMIN_MERCHANT_APPLICATIONS_BADGE_KEY },
       { key: 'admin-merchants', to: '/admin/commerce/merchants', icon: 'i-lucide-building-2', labelKey: 'admin.nav.items.merchants', audience: 'administrator' },
       // 不随上架审核开关消失：开关关掉后待审队列会空，但强制下架、修改、删除照样要用
-      { key: 'admin-products', to: '/admin/commerce/products', icon: 'i-lucide-package', labelKey: 'admin.nav.items.products', audience: 'administrator' },
+      { key: 'admin-products', to: '/admin/commerce/products', icon: 'i-lucide-package', labelKey: 'admin.nav.items.products', audience: 'administrator', badgeKey: ADMIN_PRODUCTS_BADGE_KEY },
       { key: 'admin-evaluations', to: '/admin/commerce/evaluations', icon: 'i-lucide-star', labelKey: 'admin.nav.items.evaluations', audience: 'editor' },
       { key: 'admin-product-categories', to: '/admin/commerce/categories', icon: 'i-lucide-folder-tree', labelKey: 'admin.nav.items.productCategories', audience: 'administrator' },
       // 订单里有买家的收货信息，售后与退款动的是钱：后端只放行 ADMIN
       { key: 'admin-orders', to: '/admin/commerce/orders', icon: 'i-lucide-receipt-text', labelKey: 'admin.nav.items.orders', audience: 'administrator' },
-      { key: 'admin-after-sales', to: '/admin/commerce/after-sales', icon: 'i-lucide-scale', labelKey: 'admin.nav.items.afterSales', audience: 'administrator' },
-      { key: 'admin-refunds', to: '/admin/commerce/refunds', icon: 'i-lucide-hand-coins', labelKey: 'admin.nav.items.refunds', audience: 'administrator' },
+      { key: 'admin-after-sales', to: '/admin/commerce/after-sales', icon: 'i-lucide-scale', labelKey: 'admin.nav.items.afterSales', audience: 'administrator', badgeKey: ADMIN_AFTER_SALES_BADGE_KEY },
+      { key: 'admin-refunds', to: '/admin/commerce/refunds', icon: 'i-lucide-hand-coins', labelKey: 'admin.nav.items.refunds', audience: 'administrator', badgeKey: ADMIN_REFUNDS_BADGE_KEY },
       // 给店铺人工打款：看的是收款账户明文、动的是店铺的钱，后端只放行 ADMIN
-      { key: 'admin-withdrawals', to: '/admin/commerce/withdrawals', icon: 'i-lucide-banknote', labelKey: 'admin.nav.items.withdrawals', audience: 'administrator' },
+      { key: 'admin-withdrawals', to: '/admin/commerce/withdrawals', icon: 'i-lucide-banknote', labelKey: 'admin.nav.items.withdrawals', audience: 'administrator', badgeKey: ADMIN_WITHDRAWALS_BADGE_KEY },
       settingsItem('admin-commerce-settings', 'i-lucide-shopping-bag', 'admin.nav.items.commerceSettings',
         ['mall-policy', 'mall-payment'])
     ]
@@ -144,10 +152,18 @@ export function navigationGroupsForAdmin(isAdministrator: boolean): AdminNavigat
     .filter(group => group.items.length > 0)
 }
 
-/** 后台搜索的候选页面：一级项与二级项摊平，同一路由只留一条。 */
-export function adminNavigationPages(groups: AdminNavigationGroup[]): Array<{ key: string, to: string, labelKey: string }> {
+/** 后台搜索的候选页面：一级项与二级项摊平，同一路由只留一条并保留对应图标。 */
+export function adminNavigationPages(groups: AdminNavigationGroup[]): Array<{ key: string, to: string, labelKey: string, icon: string }> {
   const pages = groups.flatMap(group => group.items.flatMap(item => item.children?.length
-    ? item.children.filter(child => child.labelKey).map(child => ({ key: child.key, to: child.to, labelKey: child.labelKey! }))
-    : [{ key: item.key, to: item.to, labelKey: item.labelKey }]))
+    ? item.children.filter(child => child.labelKey).map((child) => {
+        const settingId = child.key.startsWith('admin-setting-') ? child.key.slice('admin-setting-'.length) : ''
+        return {
+          key: child.key,
+          to: child.to,
+          labelKey: child.labelKey!,
+          icon: settingsById[settingId]?.icon ?? item.icon
+        }
+      })
+    : [{ key: item.key, to: item.to, labelKey: item.labelKey, icon: item.icon }]))
   return Array.from(new Map(pages.map(page => [page.to, page])).values())
 }

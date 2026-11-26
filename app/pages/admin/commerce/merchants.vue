@@ -7,12 +7,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admin/AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminCommerceStatus from '../../../components/admin/commerce/AdminCommerceStatus.vue'
 import AdminMerchantDetailDialog from '../../../components/admin/commerce/AdminMerchantDetailDialog.vue'
+import AdminUserAvatar from '../../../components/admin/AdminUserAvatar.vue'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
@@ -76,6 +78,7 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 const busy = ref(false)
 
 const tiers = ref<MerchantTier[]>([])
@@ -100,7 +103,7 @@ const tierReads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; busy.value = false; tiers.value = []; tiersFailed.value = false
+  pending.value = false; loadFailed.value = false; busy.value = false; tiers.value = []; tiersFailed.value = false
   acting.value = null; tiering.value = null; viewing.value = null; viewingId.value = null
   reason.value = ''; tierReason.value = ''; tierCode.value = ''; closeAcknowledged.value = false
 }, { flush: 'sync' })
@@ -112,10 +115,10 @@ const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'shop', label: t(`${PAGE}.columns.shop`) },
-  { key: 'owner', label: t(`${PAGE}.columns.owner`), width: '10rem' },
-  { key: 'status', label: t(`${PAGE}.columns.status`), width: '6.5rem' },
+  { key: 'owner', label: t(`${PAGE}.columns.owner`), width: '13.5rem' },
+  { key: 'status', label: t(`${PAGE}.columns.status`), width: '7rem' },
   { key: 'tier', label: t(`${PAGE}.columns.tier`), width: '10rem' },
-  { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '20rem', align: 'right' }
+  { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '22rem', align: 'right' }
 ])
 
 const reasonRequired = computed(() => acting.value !== null && merchantActionRequiresReason(acting.value.action))
@@ -147,6 +150,7 @@ function fetchPage(pageNumber: number, signal: AbortSignal) {
 async function load(nextPage = page.value) {
   const request = reads.begin(true)
   pending.value = true
+  loadFailed.value = false
   try {
     let target = nextPage
     let result = await fetchPage(target, request.signal)
@@ -162,7 +166,9 @@ async function load(nextPage = page.value) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -299,10 +305,20 @@ onMounted(() => {
       @refresh="load()"
     />
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load()"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t(`${PAGE}.empty`)"
       :row-key="row => row.id"
       data-testid="admin-merchants-table"
@@ -324,12 +340,31 @@ onMounted(() => {
         <NuxtLink
           v-if="(row as AdminMerchant).ownerName"
           :to="`/admin/users/${(row as AdminMerchant).ownerUserId}`"
-          class="text-sm text-[var(--md-sys-color-primary)] hover:underline"
+          class="admin-shop-link py-1"
         >
-          {{ (row as AdminMerchant).ownerName }}
+          <AdminUserAvatar
+            :src="(row as AdminMerchant).ownerAvatarUrl"
+            :name="(row as AdminMerchant).ownerName"
+            size="sm"
+          />
+          <div class="min-w-0 leading-tight">
+            <span class="block truncate text-sm font-medium">{{ (row as AdminMerchant).ownerName }}</span>
+            <span class="block font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.commerce.userId', { id: (row as AdminMerchant).ownerUserId }) }}
+            </span>
+          </div>
         </NuxtLink>
-        <span v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.unknownUser') }}</span>
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.userId', { id: (row as AdminMerchant).ownerUserId }) }}</p>
+        <div v-else class="inline-flex min-w-0 max-w-full items-center gap-2 py-1">
+          <AdminUserAvatar :src="null" :name="null" size="sm" muted />
+          <div class="min-w-0 leading-tight">
+            <span class="block truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.commerce.unknownUser') }}
+            </span>
+            <span class="block font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.commerce.userId', { id: (row as AdminMerchant).ownerUserId }) }}
+            </span>
+          </div>
+        </div>
       </template>
 
       <template #cell-status="{ row }">
@@ -342,7 +377,7 @@ onMounted(() => {
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex flex-wrap items-center justify-end gap-0.5">
+        <div class="flex items-center justify-end gap-0.5 whitespace-nowrap">
           <md-text-button
             v-if="merchantCanSuspend((row as AdminMerchant).status)"
             :data-testid="`admin-merchants-suspend-${(row as AdminMerchant).id}`"
@@ -385,9 +420,10 @@ onMounted(() => {
           <NuxtLink
             :to="`/admin/commerce/orders?merchantId=${(row as AdminMerchant).id}`"
             :data-testid="`admin-merchants-orders-${(row as AdminMerchant).id}`"
-            class="px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:underline"
+            class="admin-action-link"
           >
             {{ t(`${PAGE}.orders`) }}
+            <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0" />
           </NuxtLink>
         </div>
       </template>
@@ -479,6 +515,7 @@ onMounted(() => {
         <md-outlined-select
           v-else
           class="w-full"
+          menu-positioning="fixed"
           data-testid="admin-merchants-tier-select"
           :label="t(`${PAGE}.tier.select`)"
           :value="tierCode"

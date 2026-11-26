@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useGameDetail } from '../../composables/content/useGameDetail'
@@ -12,7 +13,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useSeo } from '../../composables/ui/useSeo'
 import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
 import type { GameDetailView } from '../../features/content/model/game-detail'
-import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/article-detail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/article-detail'
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import { mapContentArticleToGameDetail } from '../../features/content/presentation/content-game-detail'
 import {
@@ -70,6 +71,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
     try {
       return await fetchPageBase(id.value, { apiBase: apiBase.value, fetcher: requestFetch, signal: context.signal })
     } catch (error) {
+      if (isArticleLoginRequired(error)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
       if (isArticleNotFoundError(error)) throw createError({ statusCode: 404, message: t('game.detail.notFound') })
       if (isArticleRatingRestrictedError(error)) throw createError(ratingRestrictedErrorPayload(t('ratingGate.title')))
       throw error
@@ -80,7 +82,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
 
 const commentCursor = ref<string | null>(null)
 const commentHasMore = ref(true)
-const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useGameDetail(id, {
+const { detail, loaded, commentsPending, recommendationsPending, commentsError, recommendationsError, retrySection, error: clientError, loadDeferred } = useGameDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
   viewerKey: sessionKey,
@@ -120,6 +122,8 @@ const {
   submitting: commentSubmitting,
   loadingMore: commentLoadingMore,
   likingIds: commentLikingIds,
+  expandingIds: commentExpandingIds,
+  expandChildren: expandCommentChildren,
   totalCount: commentTotalCount,
   sort: commentSort,
   submit: submitComment,
@@ -127,6 +131,7 @@ const {
   changeSort: handleCommentSortChange,
   toggleLike: toggleCommentLike
 } = useArticleComments({
+    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
   comments,
   cursor: commentCursor,
@@ -137,9 +142,9 @@ const {
   count: () => detail.value.commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
-  onSubmitSuccess: () => {
-    feedback.success(t('feedback.actions.commentPosted'))
-    void refreshInitialDetail()
+  onSubmitSuccess: ({ pending }) => {
+    feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
+    if (!pending) void refreshInitialDetail()
   },
   onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
@@ -214,11 +219,13 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
         <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
       </div>
 
-      <CommentPanel v-if="!isRatingRestricted" reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
+      <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
+      <CommentPanel v-if="!isRatingRestricted && !commentsError" reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
         <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
+        <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList
           v-if="detail.recommendations.length || showSkeleton || recommendationsPending"
           :items="detail.recommendations"

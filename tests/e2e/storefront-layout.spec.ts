@@ -120,7 +120,45 @@ test('storefront keeps compact aligned cards, authentic promotion prices and res
   await expect(page.getByTestId('market-category-accessories')).toHaveAttribute('aria-pressed', 'true')
   await page.getByTestId('market-category-all').click()
   await expect(grid.getByTestId('product-card')).toHaveCount(20)
+  const indicatorAligned = await page.evaluate(() => {
+    const active = document.querySelector('[data-testid="market-category-all"]')!.getBoundingClientRect()
+    const indicator = document.querySelector('[data-testid="market-category-indicator"]')!.getBoundingClientRect()
+    return Math.abs(active.left - indicator.left) <= 1 && Math.abs(active.width - indicator.width) <= 1
+  })
+  expect(indicatorAligned).toBe(true)
   expect(errors).toEqual([])
+})
+
+test('storefront rotates arrivals when motion is enabled and renders empty shelves without an outer frame', async ({ page }, info) => {
+  await background(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.route('**/api/commerce/storefront/products?**', route => {
+    const query = new URL(route.request().url()).searchParams
+    const list = query.get('categoryId') === '29'
+      ? []
+      : query.has('categoryId')
+        ? products.filter(product => product.categoryId === query.get('categoryId'))
+        : products
+    return fulfill(route, { content: list, totalElements: list.length, totalPages: 1, number: 0, size: 20 })
+  })
+  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1440, height: 1000 })
+  await openMarket(page)
+  await expect(page.getByTestId('storefront-feature').locator('.carousel-progress[data-running="true"]')).toBeVisible()
+  if (!info.project.name.includes('mobile')) {
+    await page.screenshot({ path: info.outputPath('storefront-discovery-autoplay.png'), scale: 'css' })
+  }
+  await page.getByTestId('market-category-tickets').click()
+  const emptyState = page.getByTestId('empty-state')
+  await expect(emptyState).toBeVisible()
+  await expect(emptyState).toHaveClass(/ui-empty-state--plain/)
+  const unframed = await emptyState.evaluate(element => {
+    const style = getComputedStyle(element)
+    return style.borderTopWidth === '0px' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
+  })
+  expect(unframed).toBe(true)
+  if (!info.project.name.includes('mobile')) {
+    await page.screenshot({ path: info.outputPath('storefront-empty-shelf.png'), scale: 'css', animations: 'disabled' })
+  }
 })
 
 test('an empty promotion feed disappears while the catalogue remains complete', async ({ page }) => {

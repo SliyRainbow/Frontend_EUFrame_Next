@@ -5,6 +5,7 @@
  */
 import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import SmileyText from '../../common/SmileyText.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import {
   COMMENT_DELETE_REASON_MAX_LENGTH,
@@ -57,7 +58,9 @@ function confirm() {
     <div v-if="shown" class="grid min-w-0 gap-4">
       <blockquote class="m-0 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
         <p class="m-0 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ shown.authorName }}</p>
-        <p class="m-0 mt-1 line-clamp-4 whitespace-pre-line break-words text-sm">{{ shown.content }}</p>
+        <p class="m-0 mt-1 line-clamp-4 whitespace-pre-line break-words text-sm leading-6">
+          <SmileyText :text="shown.content" />
+        </p>
       </blockquote>
       <p
         v-if="repliesRemovedWith(shown) > 0" data-testid="comment-delete-replies"

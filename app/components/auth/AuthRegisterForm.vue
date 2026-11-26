@@ -32,6 +32,13 @@ const feedback = useFeedback()
 const cooldown = useResendCooldown()
 
 const needsCode = computed(() => siteSettings.settings.value.registration.requireEmailVerification)
+const policyRules = computed(() => ({
+  usernameMinLength: siteSettings.settings.value.registration.usernameMinLength,
+  passwordMinLength: siteSettings.settings.value.registration.passwordMinLength
+}))
+const usernamePlaceholder = computed(() =>
+  t('auth.register.usernamePlaceholder', { min: policyRules.value.usernameMinLength })
+)
 
 // 倒计时只管刚发过的那个邮箱：改了邮箱可以马上给新地址发
 watch(email, () => cooldown.reset())
@@ -69,7 +76,8 @@ async function submitRegister() {
   const validationError = validateRegister(
     { username: username.value, nickname: nickname.value, email: email.value,
       password: password.value, confirmPassword: confirmPassword.value },
-    t
+    t,
+    policyRules.value
   ) ?? (needsCode.value ? validateVerificationCode(code.value, t) : null)
   if (validationError) {
     error.value = validationError
@@ -98,7 +106,7 @@ async function submitRegister() {
   <form data-testid="auth-register-form" class="space-y-4" @submit.prevent="submitRegister">
     <label class="auth-field-shell flex h-12 items-center gap-3 rounded-[12px] bg-slate-50 px-4 dark:bg-slate-950">
       <UIcon name="i-lucide-at-sign" class="size-5 shrink-0 text-slate-500" />
-      <input v-model="username" data-testid="auth-register-username" type="text" autocomplete="username" maxlength="30" :aria-label="t('auth.register.usernamePlaceholder')" :placeholder="t('auth.register.usernamePlaceholder')" class="auth-field-input h-full min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100">
+      <input v-model="username" data-testid="auth-register-username" type="text" autocomplete="username" maxlength="30" :aria-label="usernamePlaceholder" :placeholder="usernamePlaceholder" class="auth-field-input h-full min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100">
     </label>
     <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
       <span class="grid place-items-center">

@@ -34,7 +34,7 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
   const detail = useAdminUserDetail(userId)
   const feedback = useFeedback()
   const hasValidUserId = computed(() => isValidId(userId.value))
-  const { sessionKey } = useAuthSession()
+  const { sessionKey, isAdministrator } = useAuthSession()
   const identity = computed(() => JSON.stringify([sessionKey.value, userId.value]))
   const reads = useRequestScope(identity)
   const writes = useRequestScope(identity)
@@ -98,7 +98,7 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
     const request = writes.begin()
     const payload: AdminUserUpdatePayload = {
       username: profileForm.username.trim() || undefined,
-      role: profileForm.role,
+      role: isAdministrator.value ? profileForm.role : undefined,
       status: profileForm.status
     }
     const password = profileForm.password.trim()

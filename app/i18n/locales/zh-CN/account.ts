@@ -63,6 +63,33 @@ export default {
       reviewNote: '审核说明：{note}',
       enterWorkspace: '进入商户中心',
       workspaceHint: '上架商品、处理订单与发货都在商户中心完成。',
+      credential: {
+        subtitle: '你的账号已取得平台商户入驻资格，以下为当前登记的店铺档案信息。',
+        badge: '商户入驻凭证',
+        serialNo: '登记编号 #{id}',
+        avatarLabel: '店铺标识',
+        emptySummary: '暂未填写店铺简介',
+        menuHint: '上架商品、处理订单与结算提现，可在左下角用户面板中点击「商户中心」进入工作台。',
+        shopStatus: {
+          ACTIVE: '正常营业',
+          SUSPENDED: '暂停营业',
+          CLOSED: '已关闭'
+        },
+        privilege: {
+          full: '可正常上架与履约经营',
+          fulfilOnly: '仅限已付款订单发货与售后履约',
+          closed: '已停业（历史单据只读）'
+        },
+        fields: {
+          shopName: '店铺名称',
+          owner: '持证店主',
+          tier: '店铺分级',
+          privilege: '经营权限',
+          approvedAt: '核准日期',
+          summary: '店铺简介',
+          scope: '申请登记品类'
+        }
+      },
       status: {
         pending: '审核中',
         pendingHint: '我们会尽快处理，期间你可以撤回申请。',
@@ -135,6 +162,9 @@ export default {
         subtitle: '昵称、签名、生日等基础信息'
       },
       fields: {
+        username: '用户名',
+        usernameHint: '支持 {min}–30 位字母、数字、下划线或短横线',
+        usernameLocked: '管理员当前已关闭自助修改用户名',
         nickname: '昵称',
         bio: '签名',
         bioPlaceholder: '介绍一下自己吧',

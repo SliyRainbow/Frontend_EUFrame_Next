@@ -7,6 +7,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
+import AdminStatusBadge from '../../../components/admin/AdminStatusBadge.vue'
 import StorageLocationManager from '../../../components/admin/storage/StorageLocationManager.vue'
 import UploadPolicyEditor from '../../../components/admin/system/UploadPolicyEditor.vue'
 import MailTestPanel from '../../../components/admin/system/MailTestPanel.vue'
@@ -142,7 +143,10 @@ function handleError(err: unknown) {
   feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
 }
 
+const isCustomEditor = computed(() => activeEntry.value?.id === 'storage' || activeEntry.value?.id === 'upload-policy')
+
 async function reload() {
+  if (isCustomEditor.value) return
   const request = reads.begin(true)
   try {
     await sys.loadAll()
@@ -159,7 +163,19 @@ function resetSection(section: SettingsSection) {
 }
 
 /** 这几组会改公开站点设置，保存后要刷新前台拿到的那一份 */
-const PUBLIC_SECTIONS = new Set(['content_policy', 'download_policy', 'user_policy', 'mail_config', 'site_quotes'])
+const PUBLIC_SECTIONS = new Set([
+  'site_basic',
+  'feature_modules',
+  'content_policy',
+  'community_policy',
+  'mall_policy',
+  'download_policy',
+  'user_policy',
+  'mail_config',
+  'site_quotes',
+  'oauth_config',
+  'announcement'
+])
 
 async function saveSection(section: SettingsSection) {
   const draft = drafts[section.key]
@@ -222,8 +238,14 @@ const sectionReadOnly = computed(() => ['planned', 'presentation'].includes(sect
 // before Vue hydration attaches handlers and fieldset state reaches their shadow inputs.
 const formDisabled = computed(() => sectionReadOnly.value || !sys.loaded.value || sys.pending.value || savingKey.value !== null)
 
+watch(() => activeEntry.value?.id, (id) => {
+  if (id && id !== 'storage' && id !== 'upload-policy' && !sys.loaded.value && !sys.pending.value) {
+    void reload()
+  }
+})
+
 onMounted(() => {
-  void reload()
+  if (!isCustomEditor.value) void reload()
 })
 </script>
 
@@ -232,15 +254,17 @@ onMounted(() => {
 <template>
   <section data-testid="admin-system-page" class="space-y-5">
     <PageHeader
-      icon="i-lucide-settings"
-      :title="t('admin.system.title')"
-      :description="t('admin.system.subtitle')"
+      :icon="activeEntry?.icon ?? 'i-lucide-settings'"
+      :title="activeEntry ? t(activeEntry.labelKey) : t('admin.system.title')"
+      :description="activeEntry ? t(activeEntry.descriptionKey) : t('admin.system.subtitle')"
     >
-      <template #actions>
-        <md-outlined-button type="button" :disabled="sys.pending.value" @click="reload">
-          <UIcon slot="icon" name="i-lucide-refresh-cw" :class="sys.pending.value ? 'animate-spin' : ''" />
-          {{ t('admin.common.refresh') }}
-        </md-outlined-button>
+      <template v-if="isAdministrator" #actions>
+        <NuxtLink to="/admin/system">
+          <md-text-button type="button">
+            <UIcon slot="icon" name="i-lucide-layout-grid" />
+            {{ t('admin.system.allSettings') }}
+          </md-text-button>
+        </NuxtLink>
       </template>
     </PageHeader>
 
@@ -254,34 +278,65 @@ onMounted(() => {
       data-testid="settings-section-panel"
       class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
     >
-      <header class="mb-5">
-        <h2 class="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
-          <UIcon :name="activeSection.icon" class="size-5 text-blue-600 dark:text-blue-400" />
-          {{ activeEntry ? t(activeEntry.labelKey) : '' }}
-          <span data-testid="settings-status" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800">{{ t(`admin.system.status.${sectionStatus}`) }}</span>
-        </h2>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ activeEntry ? t(activeEntry.descriptionKey) : '' }}</p>
-        <p class="mt-1 text-xs text-amber-600 dark:text-amber-300">{{ t(`admin.system.statusHelp.${sectionStatus}`) }}</p>
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] pb-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <AdminStatusBadge
+            data-testid="settings-status"
+            :tone="sectionStatus === 'active' ? 'success' : 'warning'"
+            :label="t(`admin.system.status.${sectionStatus}`)"
+          />
+          <span
+            :class="[
+              'text-xs',
+              sectionStatus === 'active'
+                ? 'text-[var(--md-sys-color-on-surface-variant)]'
+                : 'font-medium text-[var(--md-custom-color-on-warning-container)]'
+            ]"
+          >
+            {{ t(`admin.system.statusHelp.${sectionStatus}`) }}
+          </span>
+        </div>
       </header>
+
+      <div
+        v-if="sys.error.value && !sys.loaded.value"
+        role="alert"
+        class="mb-5 flex items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
+      >
+        <span>{{ t('admin.common.operationFailed') }}</span>
+        <md-text-button type="button" data-testid="settings-reload" :disabled="sys.pending.value" @click="reload">{{ t('admin.common.reload') }}</md-text-button>
+      </div>
 
       <form class="space-y-4" @submit.prevent="!sectionReadOnly && saveSection(activeSection)">
         <fieldset :disabled="formDisabled" class="space-y-5">
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid items-start gap-5 sm:grid-cols-2">
           <div
             v-for="field in activeSection.fields"
             :key="field.key"
-            :class="['space-y-1.5', ['textarea', 'quote-list'].includes(field.type) ? 'sm:col-span-2' : '']"
+            :class="[
+              'relative min-w-0',
+              field.wide || ['textarea', 'quote-list'].includes(field.type) ? 'sm:col-span-2' : ''
+            ]"
           >
             <!-- boolean: 开关行 -->
             <label
               v-if="field.type === 'boolean'"
               class="flex cursor-pointer items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] px-4 py-3"
             >
-              <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
-                {{ fieldLabel(activeSection, field) }}
-                <span v-if="field.hasHelp" class="mt-0.5 block text-xs font-normal text-slate-400">{{ fieldHelp(activeSection, field) }}</span>
+              <span class="min-w-0 text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+                <span class="inline-flex flex-wrap items-center gap-2">
+                  <span>{{ fieldLabel(activeSection, field) }}</span>
+                  <AdminStatusBadge
+                    v-if="field.status"
+                    size="sm"
+                    :tone="field.status === 'active' ? 'success' : 'warning'"
+                    :label="t(`admin.system.status.${field.status}`)"
+                  />
+                </span>
+                <span v-if="field.hasHelp" class="mt-0.5 block text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">{{ fieldHelp(activeSection, field) }}</span>
               </span>
               <md-switch
+                class="shrink-0"
                 :selected="Boolean(drafts[activeSection.key]?.[field.key])"
                 :data-testid="`field-${field.key}`"
                 :disabled="formDisabled || fieldReadOnly(field)"
@@ -291,7 +346,12 @@ onMounted(() => {
 
             <!-- 其它字段 -->
             <template v-else>
-              <div v-if="field.status" class="mb-1 text-right"><span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-1 text-[10px] text-[var(--md-sys-color-on-surface-variant)]">{{ t(`admin.system.status.${field.status}`) }}</span></div>
+              <span
+                v-if="field.status"
+                class="pointer-events-none absolute -top-2.5 right-3 z-10 rounded-full bg-[var(--md-custom-color-warning-container)] px-2 py-0.5 text-[10px] font-semibold text-[var(--md-custom-color-on-warning-container)]"
+              >
+                {{ t(`admin.system.status.${field.status}`) }}
+              </span>
 
               <QuoteLibraryEditor
                 v-if="field.type === 'quote-list'"
@@ -302,6 +362,7 @@ onMounted(() => {
               <md-outlined-select
                 v-else-if="field.type === 'select'"
                 class="w-full"
+                menu-positioning="fixed"
                 :label="fieldLabel(activeSection, field)"
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"

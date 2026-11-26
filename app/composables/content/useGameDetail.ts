@@ -7,7 +7,7 @@ import { fetchContentArticle } from '../../features/content/api/content-article'
 import type { fetchArticleComments } from '../../features/content/api/article-actions'
 import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
 import { mapContentArticleToGameDetail } from '../../features/content/presentation/content-game-detail'
-import { useContentDetail } from './useContentDetail'
+import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 
 async function fetchCanonicalGameDetail(id: string, options: FetchArticleDetailOptions = {}) {
   return mapContentArticleToGameDetail(await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal }))
@@ -32,7 +32,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
   const baseFetcher = options.fetcher ?? fetchCanonicalGameDetail
   const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGameRecommendations
 
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } =
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } =
     useContentDetail<GameDetailView, FetchArticleDetailOptions>(id, {
       fetcher: baseFetcher,
       createEmpty: createEmptyGameDetail,
@@ -40,6 +40,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
       initialDetail: options.initialDetail,
       autoLoadOnIdChange: options.autoLoadOnIdChange,
       viewerKey: options.viewerKey,
+      mergeBase: mergeArticleDetailBase,
       mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
       deferredSections: {
         comments: articleCommentsSection<GameDetailView>(options.commentPagination, options.commentsFetcher),
@@ -54,6 +55,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
     })
 
   return {
+    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection,
     detail,
     pending,
     commentsPending: deferredPending.comments!,

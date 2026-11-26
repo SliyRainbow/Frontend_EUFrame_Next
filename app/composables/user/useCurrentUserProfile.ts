@@ -101,10 +101,10 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
     writeCache(null)
   }
 
-  if (owner.value !== sessionKey.value || (profile.value && profile.value.id !== currentUser.value?.id)) reset()
+  if (owner.value !== sessionKey.value || (profile.value && profile.value.id !== currentUser?.value?.id)) reset()
   if (typeof window !== 'undefined' && profile.value === null) {
     const cached = readCache()
-    if (isAuthenticated.value && cached?.id === currentUser.value?.id) profile.value = cached
+    if (isAuthenticated.value && cached?.id === currentUser?.value?.id) profile.value = cached
     else writeCache(null)
   }
   // Covers account/role replacement and logout even when autoLoad is disabled.

@@ -110,7 +110,7 @@ describe('admin content review page', () => {
     expect(api.reviewContent).toHaveBeenCalledWith('1', 'reject', {
       reasonCode: 'CONTENT_QUALITY', reason: '画面太糊', note: undefined, version: 3
     }, expect.any(Object))
-    expect(feedback.success).toHaveBeenCalledWith('《第一篇》已驳回，原因已发给作者')
+    expect(feedback.success).toHaveBeenCalledWith('《第一篇》已驳回，已通知作者')
     expect(wrapper.find('[data-testid="review-workbench"]').exists()).toBe(false)
     expect(useRouter().replace).toHaveBeenCalledWith({ query: { review: undefined } })
   })
@@ -139,6 +139,15 @@ describe('admin content review page', () => {
     api.fetchReviewQueue.mockResolvedValue(page([]))
     const wrapper = mount(ContentPage, { global })
     await flushPromises()
-    expect(wrapper.text()).toContain('待审队列已清空')
+    expect(wrapper.text()).toContain('当前暂无待审核稿件')
+  })
+
+  it('syncs the initial content view from route query', async () => {
+    setMockRoute({ query: { view: 'all' } })
+    api.fetchAdminContentList.mockResolvedValue(page([]))
+    const wrapper = mount(ContentPage, { global })
+    await flushPromises()
+    expect(api.fetchAdminContentList).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="admin-content-works"]').exists()).toBe(true)
   })
 })

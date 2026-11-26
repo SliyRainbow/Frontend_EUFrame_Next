@@ -263,7 +263,7 @@ describe('AdminCommerceProductsPage · edit keeps the category', () => {
 
     const select = wrapper.get('[data-testid="admin-products-edit-category-select"]')
     expect(select.attributes('value')).toBe('')
-    expect(wrapper.find('[data-testid="admin-products-edit-category-select-none"]').text()).toBe('不分类')
+    expect(wrapper.find('[data-testid="admin-products-edit-category-select-none"]').text()).toBe('未分类')
     expect(wrapper.find('[data-testid="admin-products-edit-category-select-option-1"]').exists()).toBe(true)
     // 子分类在框里显示「上级 / 子分类」
     expect(wrapper.get('[data-testid="admin-products-edit-category-select-option-2"]').attributes('display-text')).toBe('周边 / 立牌')
@@ -297,7 +297,7 @@ describe('AdminCommerceProductsPage · edit keeps the category', () => {
     expect(wrapper.get('[data-testid="admin-products-edit-category-select"]').attributes('value')).toBe('')
     const notice = wrapper.get('[data-testid="admin-products-category-notice"]').text()
     expect(notice).toContain('「徽章」')
-    expect(notice).toContain('不分类')
+    expect(notice).toContain('未分类')
 
     await save(wrapper)
     expect(api.editProductAsAdmin).toHaveBeenCalledWith('1', expect.objectContaining({ categoryId: null }), expect.anything())
@@ -308,7 +308,7 @@ describe('AdminCommerceProductsPage · edit keeps the category', () => {
     const wrapper = await openEdit('3')
 
     expect(wrapper.find('[data-testid="admin-products-edit-category-select"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="admin-products-category-failed"]').text()).toContain('保留商品原来的分类')
+    expect(wrapper.get('[data-testid="admin-products-category-failed"]').text()).toContain('保留商品原有分类')
 
     await save(wrapper)
     expect(api.editProductAsAdmin).toHaveBeenCalledWith('1', expect.objectContaining({ categoryId: '3' }), expect.anything())

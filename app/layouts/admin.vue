@@ -12,23 +12,23 @@
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import AppShell from '../components/layout/AppShell.vue'
-import { ADMIN_REPORTS_BADGE_KEY, navigationGroupsForAdmin } from '../config/admin-navigation'
+import { navigationGroupsForAdmin } from '../config/admin-navigation'
 import { useAuthSession } from '../composables/auth/useAuthSession'
-import { useAdminReportBadge } from '../composables/admin/useAdminReportBadge'
+import { useAdminNavBadges } from '../composables/admin/useAdminNavBadges'
 
 const { isAdministrator } = useAuthSession()
 const visibleNavigationGroups = computed(() => navigationGroupsForAdmin(isAdministrator.value))
+const brandLabelKey = computed(() => (isAdministrator.value ? 'admin.brand' : 'admin.reviewBrand'))
 
-// 举报待处置数只在管理端取；公开端 layout 不碰 admin 接口。
-const reportBadge = useAdminReportBadge()
-const navigationBadges = computed(() => ({ [ADMIN_REPORTS_BADGE_KEY]: reportBadge.openTotal.value }))
+// 待办角标只在管理端按权限取；公开端 layout 不碰 admin 接口。
+const navBadges = useAdminNavBadges()
 
 function refreshOnFocus() {
-  void reportBadge.refreshIfStale()
+  void navBadges.refreshIfStale()
 }
 
 onMounted(() => {
-  void reportBadge.ensureLoaded()
+  void navBadges.ensureLoaded()
   window.addEventListener('focus', refreshOnFocus)
 })
 
@@ -39,8 +39,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshOnFocus))
   <AppShell
     data-layout-scope="admin"
     :navigation-groups="visibleNavigationGroups"
-    :navigation-badges="navigationBadges"
-    brand-label-key="admin.brand"
+    :navigation-badges="navBadges.badges.value"
+    :brand-label-key="brandLabelKey"
     mode="admin"
   >
     <slot />

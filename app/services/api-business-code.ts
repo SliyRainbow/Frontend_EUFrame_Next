@@ -14,7 +14,11 @@ export const ApiBusinessCode = {
   /** 内容分级受限：详情页渲染登录/申请通行证引导页，全局不弹 toast。 */
   RATING_RESTRICTED: 40331,
   /** 全站评论功能已关闭：隐藏评论输入区并说明原因，不按权限不足处理。 */
-  COMMENTS_CLOSED: 40332
+  COMMENTS_CLOSED: 40332,
+  /** 功能模块或内容分区已关闭。 */
+  MODULE_DISABLED: 40333,
+  /** 站点处于全站维护模式（超级管理员豁免）。 */
+  MAINTENANCE_MODE: 50301
 } as const
 
 /**

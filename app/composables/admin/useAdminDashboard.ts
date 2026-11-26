@@ -21,6 +21,7 @@ export function useAdminDashboard() {
   const lastUpdated = ref<string | null>(null)
   const pending = ref(false)
   const error = ref<string | null>(null)
+  const queueFailed = ref(false)
   const { sessionKey } = useAuthSession()
   const reads = useRequestScope(sessionKey)
   watch(sessionKey, () => {
@@ -30,6 +31,7 @@ export function useAdminDashboard() {
     lastUpdated.value = null
     pending.value = false
     error.value = null
+    queueFailed.value = false
   }, { flush: 'sync' })
 
   async function load() {
@@ -47,6 +49,7 @@ export function useAdminDashboard() {
       // 单个增强接口故障不应让整个仪表盘空白。
       if (statsResult.status === 'rejected') throw statsResult.reason
       stats.value = statsResult.value
+      queueFailed.value = pendingResult.status === 'rejected'
       pendingContents.value = pendingResult.status === 'fulfilled' ? (pendingResult.value.content ?? []) : []
       recentUsers.value = usersResult.status === 'fulfilled' ? (usersResult.value.content ?? []) : []
       lastUpdated.value = new Date().toISOString()
@@ -67,6 +70,7 @@ export function useAdminDashboard() {
     lastUpdated: computed(() => lastUpdated.value),
     pending: computed(() => pending.value),
     error: computed(() => error.value),
+    queueFailed: computed(() => queueFailed.value),
     load
   }
 }

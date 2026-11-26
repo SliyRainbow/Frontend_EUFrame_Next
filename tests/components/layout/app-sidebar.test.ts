@@ -326,12 +326,124 @@ describe('AppSidebar', () => {
     expect(badge.classes()).toContain('rounded-full')
     expect(badge.attributes('aria-label')).toContain('7')
   })
+
+  it('does not keep the /admin dashboard root active when viewing a child route like /admin/users', () => {
+    setMockRoute({ path: '/admin/users' })
+    const wrapper = mount(AppSidebar, {
+      props: { collapsed: false, groups: adminNavigationGroups, brandLabelKey: 'admin.brand', mode: 'admin' },
+      global
+    })
+
+    expect(wrapper.get('[data-nav-key="admin-dashboard"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-users"]').attributes('data-active')).toBe('true')
+    // 工作台侧栏顶部统一保持站点原版图形 Logo，标题仅保留给读屏软件
+    expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toContain('sr-only')
+  })
+
+  it('renders unified documentation and policy shortcuts in non-admin sidebars and collapses cleanly to an icon on rail', async () => {
+    setMockRoute({ path: '/docs/submission-guide' })
+    useState<unknown>('site-settings').value = {
+      site: { siteName: 'EUFrame', contactEmail: 'support@example.test' }
+    }
+
+    const adminSidebar = mount(AppSidebar, {
+      props: { collapsed: false, mode: 'admin', groups: adminNavigationGroups },
+      global
+    })
+    expect(adminSidebar.find('[data-testid="sidebar-footer"]').exists()).toBe(false)
+
+    const expanded = mount(AppSidebar, {
+      props: { collapsed: false, mode: 'public' },
+      global
+    })
+    expect(expanded.get('[data-testid="sidebar-docs"]').attributes('href')).toBe('/docs')
+    expect(expanded.get('[data-testid="sidebar-docs"]').classes()).toContain('font-semibold')
+    expect(expanded.get('[data-testid="sidebar-about"]').attributes('href')).toBe('/docs/about')
+    expect(expanded.get('[data-testid="sidebar-privacy"]').attributes('href')).toBe('/docs/privacy-policy')
+    expect(expanded.get('[data-testid="sidebar-terms"]').attributes('href')).toBe('/docs/user-agreement')
+    expect(expanded.get('[data-testid="sidebar-contact"]').attributes('href')).toBe('mailto:support@example.test')
+
+    await expanded.get('[data-testid="sidebar-docs"]').trigger('click')
+    expect(expanded.emitted('navigate')).toHaveLength(1)
+
+    const collapsedRail = mount(AppSidebar, {
+      props: { collapsed: true, mode: 'public' },
+      global
+    })
+    expect(collapsedRail.get('[data-testid="sidebar-docs"]').attributes('aria-label')).toBe('用户文档')
+    expect(collapsedRail.find('[data-testid="sidebar-legal-links"]').exists()).toBe(false)
+  })
 })
 
 describe('UserMenu', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     useAuthSession().logout()
+  })
+
+  it('renders role-based workspace entries (admin, review, merchant, return-home) according to permissions', async () => {
+    const session = useAuthSession() as unknown as {
+      authToken: { value: string | null }
+      currentUser: { value: unknown }
+      sessionKey: { value: string }
+    }
+    session.authToken.value = 'test-token'
+    session.currentUser.value = {
+      id: '1',
+      nickname: 'AdminPony',
+      username: 'adminpony',
+      email: 'admin@example.com',
+      role: 'ADMIN'
+    }
+    useState<string>('merchant-workspace-owner').value = session.sessionKey.value
+    useState<boolean>('merchant-workspace-loaded').value = true
+    useState<unknown>('merchant-workspace').value = {
+      merchantId: '7',
+      displayName: '小马商店',
+      avatarUrl: null,
+      summary: '',
+      tierCode: 'STANDARD',
+      status: 'ACTIVE',
+      active: true,
+      canFulfilOrders: true,
+      version: 1
+    }
+
+    const publicMenu = mount(UserMenu, {
+      props: { collapsed: false, locale: 'zh-CN', theme: 'light', mode: 'public' },
+      global
+    })
+    await publicMenu.get('[data-testid="user-menu-trigger"]').trigger('click')
+    expect(publicMenu.find('[data-testid="user-menu-admin"]').exists()).toBe(true)
+    expect(publicMenu.find('[data-testid="user-menu-review"]').exists()).toBe(false)
+    expect(publicMenu.find('[data-testid="user-menu-merchant"]').exists()).toBe(true)
+    expect(publicMenu.find('[data-testid="user-menu-return-home"]').exists()).toBe(false)
+    expect(publicMenu.find('[data-testid="user-menu-theme"]').exists()).toBe(true)
+
+    const adminMenu = mount(UserMenu, {
+      props: { collapsed: false, locale: 'zh-CN', theme: 'light', mode: 'admin' },
+      global
+    })
+    await adminMenu.get('[data-testid="user-menu-trigger"]').trigger('click')
+    expect(adminMenu.find('[data-testid="user-menu-return-home"]').exists()).toBe(true)
+    expect(adminMenu.find('[data-testid="user-menu-admin"]').exists()).toBe(false)
+    expect(adminMenu.find('[data-testid="user-menu-merchant"]').exists()).toBe(true)
+    expect(adminMenu.find('[data-testid="user-menu-theme"]').exists()).toBe(false)
+
+    session.currentUser.value = {
+      id: '2',
+      nickname: 'EditorPony',
+      username: 'editorpony',
+      email: 'editor@example.com',
+      role: 'EDITOR'
+    }
+    const editorMenu = mount(UserMenu, {
+      props: { collapsed: false, locale: 'zh-CN', theme: 'light', mode: 'public' },
+      global
+    })
+    await editorMenu.get('[data-testid="user-menu-trigger"]').trigger('click')
+    expect(editorMenu.find('[data-testid="user-menu-review"]').exists()).toBe(true)
+    expect(editorMenu.find('[data-testid="user-menu-admin"]').exists()).toBe(false)
   })
 
   it('keeps creator access out of the signed-in account menu', async () => {

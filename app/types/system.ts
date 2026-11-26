@@ -40,16 +40,31 @@ export interface PublicSiteSettings {
     /** 注册前要先收邮件验证码 */
     requireEmailVerification: boolean
     allowGuestBrowse: boolean
+    /** 是否允许用户自行修改用户名 */
+    allowChangeUsername: boolean
+    /** 用户名最小长度（区间 3–20） */
+    usernameMinLength: number
+    /** 密码最小长度（区间 6–32） */
+    passwordMinLength: number
     /** 邮件能发：找回密码、更换邮箱要靠它；没配好时这些入口直接说明暂不可用 */
     mailAvailable: boolean
   }
   content: {
     allowComments: boolean
+    /** 普通用户发表评论是否先进入待审队列 */
+    commentRequireReview: boolean
     allowDanmaku: boolean
     /** 提交是送审还是直接发布：编辑器据此说明按钮的作用 */
     requireReviewBeforePublish: boolean
     /** 游戏网盘链接允许的域名（放行自身及子域名），投稿时就地提示与校验 */
     downloadLinkHosts: string[]
+  }
+  community: {
+    allowNewThreads: boolean
+    threadRequireReview: boolean
+    allowGuestView: boolean
+    dailyPostLimit: number
+    minLevelToPost: number
   }
   oauth: { qqEnabled: boolean }
   /** 后台「上传设置」：上传框据此设置可选文件、提示与预检，真正的拦截在上传接口 */

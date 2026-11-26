@@ -351,7 +351,7 @@ function amountTone(amount: string | number) {
       <div class="p-5">
         <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
         <div v-if="pending && !items.length" class="space-y-3" aria-hidden="true"><div v-for="item in 4" :key="item" class="ef-shimmer h-16 rounded-xl" /></div>
-        <EmptyState v-else-if="!items.length" icon="i-lucide-wallet" :message="t('account.wallet.history.empty')" />
+        <EmptyState v-else-if="!items.length" plain icon="i-lucide-wallet" :message="t('account.wallet.history.empty')" />
         <ul v-else data-testid="wallet-records" class="divide-y divide-slate-100 dark:divide-slate-800">
           <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3">
             <div class="min-w-0 flex-1">

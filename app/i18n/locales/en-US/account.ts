@@ -59,6 +59,33 @@ export default {
       reviewNote: 'Reviewer note: {note}',
       enterWorkspace: 'Open Merchant Center',
       workspaceHint: 'Listing products, handling orders and shipping all happen in the Merchant Center.',
+      credential: {
+        subtitle: 'Your account is an approved platform merchant. Below is your registered shop credential.',
+        badge: 'Merchant Credential',
+        serialNo: 'Shop ID #{id}',
+        avatarLabel: 'Shop mark',
+        emptySummary: 'No shop summary provided yet',
+        menuHint: 'To list products, fulfill orders, or request payouts, open the user menu in the bottom-left sidebar and select "Merchant center".',
+        shopStatus: {
+          ACTIVE: 'Active',
+          SUSPENDED: 'Suspended',
+          CLOSED: 'Closed'
+        },
+        privilege: {
+          full: 'Full listing & order fulfillment',
+          fulfilOnly: 'Order & after-sale fulfillment only',
+          closed: 'Closed (read-only archive)'
+        },
+        fields: {
+          shopName: 'Shop name',
+          owner: 'Registered owner',
+          tier: 'Shop tier',
+          privilege: 'Operating scope',
+          approvedAt: 'Approved date',
+          summary: 'Shop summary',
+          scope: 'Registered categories'
+        }
+      },
       status: {
         pending: 'Under review',
         pendingHint: 'We will get to it shortly. You can withdraw while it is pending.',
@@ -131,6 +158,9 @@ export default {
         subtitle: 'Nickname, signature, birthday and other basic information'
       },
       fields: {
+        username: 'Username',
+        usernameHint: 'Use {min}–30 letters, numbers, underscores or hyphens',
+        usernameLocked: 'Username changes are currently disabled by the administrator',
         nickname: 'Nickname',
         bio: 'Signature',
         bioPlaceholder: 'Tell others about yourself',

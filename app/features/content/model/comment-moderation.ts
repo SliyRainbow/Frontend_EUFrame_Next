@@ -5,13 +5,21 @@
  * 评论作者会在通知里看到删除原因，所以原因必填。删除信息（谁、何时、为什么）留在「已删除」里备查。
  */
 
-/** 后台只分「可见」与「已删除」两种来看 */
-export type CommentModerationStatus = 'visible' | 'deleted'
+/** 后台评论状态筛选：可见、待审核、已删除 */
+export type CommentModerationStatus = 'visible' | 'pending' | 'deleted'
 
 export const COMMENT_DELETE_REASON_MAX_LENGTH = 500
 
 /** 删除原因的快捷填写，选中后仍可改写；作者看到的是最终的文字 */
 export const COMMENT_DELETE_REASON_PRESETS = ['abuse', 'advertising', 'flooding', 'spoiler', 'illegal'] as const
+
+export interface CommentReplyContext {
+  parentId: string
+  parentAuthorName: string
+  parentExcerpt: string
+  parentDeleted: boolean
+  replyToAuthorName: string | null
+}
 
 export interface ModerationComment {
   id: string
@@ -26,6 +34,8 @@ export interface ModerationComment {
   legacyGuest: boolean
   /** 回复所挂的根评论；根评论为 null */
   parentId: string | null
+  /** 二级回复关联的根楼层与被回复人上下文；根评论为 null */
+  replyContext?: CommentReplyContext | null
   /** 根评论下仍可见的回复数 */
   replyCount: number
   content: string
@@ -55,6 +65,11 @@ export interface CommentDeletion {
   articleId: string
   /** 一共删了几条（含随根评论一起删的回复） */
   deletedCount: number
+}
+
+export interface CommentApproval {
+  articleId: string
+  commentId: string
 }
 
 /** 删一条根评论会连带删掉几条回复；回复本身不连带 */

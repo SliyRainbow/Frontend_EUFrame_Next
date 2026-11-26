@@ -27,14 +27,19 @@ function destination(slug: string) {
 <template>
   <nav data-testid="forum-board-navigation" class="forum-boards" :aria-label="t('forum.feed.exploreBoards')">
     <div class="forum-boards__heading">
-      <h2>{{ t('forum.feed.exploreBoards') }}</h2>
+      <h2>
+        <UIcon name="i-lucide-compass" class="size-4 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+        {{ t('forum.feed.exploreBoards') }}
+      </h2>
       <NuxtLink to="/community/boards" :aria-label="t('forum.boards.directory')" :title="t('forum.boards.directory')" class="forum-boards__directory">
         <UIcon name="i-lucide-arrow-up-right" class="size-4" aria-hidden="true" />
+        <md-ripple />
       </NuxtLink>
     </div>
     <NuxtLink :to="destination('')" data-testid="forum-board-all" class="forum-boards__all" :aria-current="!activeBoard ? 'page' : undefined">
-      <UIcon name="i-lucide-messages-square" class="size-4" aria-hidden="true" />
-      {{ t('forum.boards.all') }}
+      <span class="forum-boards__icon"><UIcon name="i-lucide-messages-square" class="size-4" aria-hidden="true" /></span>
+      <span class="font-medium">{{ t('forum.boards.all') }}</span>
+      <md-ripple />
     </NuxtLink>
     <div v-if="loading" aria-hidden="true">
       <div v-for="group in 3" :key="group" class="mt-5">
@@ -61,6 +66,7 @@ function destination(slug: string) {
           <span v-if="board.description" class="forum-boards__description">{{ board.description }}</span>
         </span>
         <span class="forum-boards__count">{{ t('forum.stats.topics', { count: n(board.topicCount) }) }}</span>
+        <md-ripple />
       </NuxtLink>
     </section>
   </nav>
@@ -68,21 +74,29 @@ function destination(slug: string) {
 
 <style scoped>
 .forum-boards { border-radius: var(--md-sys-shape-large); background: var(--md-sys-color-surface-container-low); padding: 1rem; color: var(--md-sys-color-on-surface); }
-.forum-boards__heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; padding-left: 0.5rem; }
-.forum-boards__heading h2 { font-size: 0.875rem; font-weight: 600; }
-.forum-boards__directory { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: var(--md-sys-shape-full); color: var(--md-sys-color-on-surface-variant); }
-.forum-boards__all { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; border-radius: var(--md-sys-shape-small); padding-inline: 0.75rem; font-size: 0.875rem; }
-.forum-boards__group { margin-top: 1rem; }
-.forum-boards__group h3 { margin: 0 0.25rem 0.375rem; padding-inline: 0.25rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; }
-.forum-boards__item { display: flex; min-height: 4.25rem; align-items: center; gap: 0.625rem; border-radius: var(--md-sys-shape-small); padding: 0.5rem; }
-.forum-boards__icon { display: grid; width: 2.25rem; height: 2.25rem; flex-shrink: 0; place-items: center; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.forum-boards__body { display: grid; min-width: 0; flex: 1; gap: 0.25rem; }
+.forum-boards__heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; padding-left: 0.25rem; }
+.forum-boards__heading h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; }
+.forum-boards__directory { position: relative; display: grid; width: 2rem; height: 2rem; overflow: hidden; place-items: center; border-radius: var(--md-sys-shape-full); color: var(--md-sys-color-on-surface-variant); transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-boards__all { position: relative; display: flex; min-height: 2.75rem; align-items: center; gap: 0.625rem; overflow: hidden; border-radius: var(--md-sys-shape-small); padding: 0.375rem 0.5rem; font-size: 0.875rem; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-boards__group { margin-top: 1rem; display: grid; gap: 0.125rem; }
+.forum-boards__group h3 { margin: 0 0.25rem 0.25rem; padding-inline: 0.25rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-weight: 500; }
+.forum-boards__item { position: relative; display: flex; min-height: 4rem; align-items: center; gap: 0.625rem; overflow: hidden; border-radius: var(--md-sys-shape-small); padding: 0.5rem; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-boards__icon { display: grid; width: 2.25rem; height: 2.25rem; flex-shrink: 0; place-items: center; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-boards__body { display: grid; min-width: 0; flex: 1; gap: 0.1875rem; }
 .forum-boards__name { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
 .forum-boards__description { overflow: hidden; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
 .forum-boards__count { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .forum-boards [aria-current="page"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.forum-boards [aria-current="page"] .forum-boards__icon { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.forum-boards [aria-current="page"] .forum-boards__count { color: inherit; }
 .forum-boards a:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 @media (hover: hover) {
-  .forum-boards a:hover { background: var(--md-sys-color-surface-container-high); }
+  .forum-boards a:not([aria-current="page"]):hover { background: var(--md-sys-color-surface-container-high); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forum-boards__directory,
+  .forum-boards__all,
+  .forum-boards__item,
+  .forum-boards__icon { transition: none; }
 }
 </style>

@@ -204,7 +204,7 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
               <p v-if="activeGame.editorRecommendation?.trim()" data-testid="game-showcase-summary" class="game-showcase__summary text-xs leading-5">{{ activeGame.editorRecommendation.trim() }}</p>
               <div class="game-showcase__footer ui-carousel-action">
                 <NuxtLink :to="detailHref" data-testid="game-showcase-link" data-carousel-swipe-ignore class="game-showcase__action text-sm font-semibold" @pointerenter="onControlEnter" @pointerleave="hovered = false">
-                  {{ t('pages.games.shelves.popular.viewGame') }}<UIcon name="i-lucide-arrow-right" class="size-4" /><md-ripple />
+                  {{ t('pages.games.shelves.popular.viewGame') }}<UIcon name="i-lucide-gamepad-2" class="size-4 shrink-0" aria-hidden="true" /><md-ripple />
                 </NuxtLink>
                 <div class="game-showcase__details">
                   <div data-testid="game-showcase-meta" class="game-showcase__meta text-xs">

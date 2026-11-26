@@ -105,15 +105,15 @@ export function formatAfterSaleTime(iso: string | null, locale: string): string 
  * 写成 Record<AfterSaleStatus, …>：将来加状态漏了这里编译就会红。
  */
 const STATUS_TONES: Record<AfterSaleStatus, string> = {
-  REQUESTED: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  ESCALATED: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  AWAITING_RETURN: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  RETURN_SHIPPED: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+  REQUESTED: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]',
+  ESCALATED: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]',
+  AWAITING_RETURN: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]',
+  RETURN_SHIPPED: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]',
   REFUNDING: 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]',
-  REFUNDED: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  REFUNDED: 'bg-[var(--md-custom-color-success-container)] text-[var(--md-custom-color-on-success-container)]',
   REJECTED: 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]',
-  WITHDRAWN: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-  CLOSED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+  WITHDRAWN: 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]',
+  CLOSED: 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
 }
 
 export function afterSaleStatusTone(status: AfterSaleStatus): string {

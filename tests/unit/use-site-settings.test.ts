@@ -35,7 +35,13 @@ describe('public site settings normalization', () => {
     expect(normalized.site).toMatchObject({ siteName: 'Custom', logoUrl: '', contactEmail: '' })
     expect(normalized.modules).toMatchObject({ video: true, music: false, search: true })
     expect(normalized.registration).toEqual(defaultPublicSettings().registration)
-    expect(normalized.content).toEqual({ allowComments: false, allowDanmaku: true, requireReviewBeforePublish: true, downloadLinkHosts: [] })
+    expect(normalized.content).toEqual({
+      allowComments: false,
+      commentRequireReview: false,
+      allowDanmaku: true,
+      requireReviewBeforePublish: true,
+      downloadLinkHosts: []
+    })
     expect(normalized.announcement).toMatchObject({
       maintenanceMode: false,
       announcementText: 'Hello',
@@ -49,7 +55,44 @@ describe('public site settings normalization', () => {
     ['null values', { content: { allowComments: null, allowDanmaku: null } }]
   ])('fails content creation flags closed for %s', (_label, payload) => {
     expect(normalizePublicSettings(payload).content).toEqual({
-      allowComments: false, allowDanmaku: false, requireReviewBeforePublish: true, downloadLinkHosts: []
+      allowComments: false,
+      commentRequireReview: false,
+      allowDanmaku: false,
+      requireReviewBeforePublish: true,
+      downloadLinkHosts: []
+    })
+  })
+
+  it('normalizes registration length bounds and community posting policy safely', () => {
+    const normalized = normalizePublicSettings({
+      registration: {
+        allowGuestBrowse: false,
+        allowChangeUsername: false,
+        usernameMinLength: 99,
+        passwordMinLength: 2
+      },
+      content: { commentRequireReview: true },
+      community: {
+        allowNewThreads: false,
+        threadRequireReview: true,
+        allowGuestView: false,
+        dailyPostLimit: 15,
+        minLevelToPost: 3
+      }
+    })
+    expect(normalized.registration).toMatchObject({
+      allowGuestBrowse: false,
+      allowChangeUsername: false,
+      usernameMinLength: 20,
+      passwordMinLength: 6
+    })
+    expect(normalized.content.commentRequireReview).toBe(true)
+    expect(normalized.community).toEqual({
+      allowNewThreads: false,
+      threadRequireReview: true,
+      allowGuestView: false,
+      dailyPostLimit: 15,
+      minLevelToPost: 3
     })
   })
 

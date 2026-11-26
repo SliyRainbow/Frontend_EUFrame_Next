@@ -5,6 +5,8 @@ import { useSearchSuggestions } from '../../composables/content/useSearch'
 import { fetchSuggestions } from '../../features/search/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
 import { adminNavigationPages, navigationGroupsForAdmin } from '../../config/admin-navigation'
+import { adminSettingsCatalog } from '../../config/admin-settings-catalog'
+import { systemSettingsSchema } from '../../config/system-settings-schema'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 
 const props = defineProps<{
@@ -45,12 +47,17 @@ const placeholder = computed(() => {
   return mallMode.value ? t('topbar.mallSearchPlaceholder') : t('topbar.searchPlaceholder')
 })
 
-/** 统一的下拉条目：内容模式只有 label（回车搜全站）；管理模式带 to（点击/回车跳路由）。 */
+/** 统一的下拉条目：内容模式只有 label（回车搜全站）；管理模式带 to 与真实图标（点击/回车跳路由）。 */
 interface SearchEntry {
   id: string
   label: string
   to?: string
+  icon?: string
+  terms?: string[]
 }
+
+const settingsEntryByRoute = new Map(adminSettingsCatalog.map(entry => [entry.route, entry]))
+const settingsSchemaByKey = new Map(systemSettingsSchema.map(section => [section.key, section]))
 
 /**
  * 联想词的来源按语境分派。
@@ -67,16 +74,38 @@ const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchS
 
 /**
  * 管理端全局入口：侧栏里当前账号进得去的页面（设置项也在其中），与侧栏同一份可见性。
- * 编辑搜不到只给管理员的页面——点进去也只会被守卫送回仪表盘。
+ * 先匹配页面标题与标识；未命中标题时继续索引该设置页的具体字段名与说明，输入 SMTP、易支付、备案等也能直达。
  */
 const adminEntries = computed<SearchEntry[]>(() => {
   if (!props.admin) return []
 
-  const pages = adminNavigationPages(navigationGroupsForAdmin(isAdministrator.value))
-    .map((page) => ({ id: page.key, label: t(page.labelKey), to: page.to }))
+  const pages: SearchEntry[] = adminNavigationPages(navigationGroupsForAdmin(isAdministrator.value))
+    .map((page) => {
+      const settingEntry = settingsEntryByRoute.get(page.to)
+      const schemaSection = settingEntry ? settingsSchemaByKey.get(settingEntry.configKey) : undefined
+      const terms: string[] = []
+      if (settingEntry) terms.push(settingEntry.id, t(settingEntry.descriptionKey))
+      if (schemaSection) {
+        for (const field of schemaSection.fields) {
+          if (settingEntry?.fieldKeys && !settingEntry.fieldKeys.includes(field.key)) continue
+          terms.push(field.key, t(`admin.system.fields.${schemaSection.key}.${field.key}`))
+        }
+      }
+      return { id: page.key, label: t(page.labelKey), to: page.to, icon: page.icon, terms }
+    })
   const kw = keyword.value.trim().toLowerCase()
   if (!kw) return pages
-  return pages.filter((entry) => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
+
+  const direct = pages.filter(entry => entry.label.toLowerCase().includes(kw) || entry.id.toLowerCase().includes(kw))
+  if (direct.length > 0) return direct
+
+  const fieldMatched = pages.filter(entry => entry.terms?.some(term => term.toLowerCase().includes(kw)))
+  if (fieldMatched.length > 0) return fieldMatched
+
+  if (isAdministrator.value && (t('admin.system.title').toLowerCase().includes(kw) || 'system settings'.includes(kw))) {
+    return [{ id: 'admin-system-overview', label: t('admin.system.title'), to: '/admin/system', icon: 'i-lucide-settings' }]
+  }
+  return []
 })
 
 const contentEntries = computed<SearchEntry[]>(() => {
@@ -87,7 +116,7 @@ const contentEntries = computed<SearchEntry[]>(() => {
 })
 
 const items = computed<SearchEntry[]>(() => (props.admin ? adminEntries.value : contentEntries.value))
-
+const showAdminEmpty = computed(() => Boolean(props.admin && isOpen.value && keyword.value.trim() && items.value.length === 0))
 const showPanel = computed(() => isOpen.value && items.value.length > 0)
 const showMobileSuggestions = computed(() => mobileExpanded.value && items.value.length > 0)
 
@@ -251,7 +280,7 @@ defineExpose({ open: openMobile, close: closeMobile })
 <!-- Material Web components expose native named icon slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="topbar-search-wrap" :class="['relative hidden min-w-0 flex-1 sm:block', admin ? 'sm:max-w-5xl' : 'sm:max-w-2xl']">
+  <div data-testid="topbar-search-wrap" :class="['relative hidden min-w-0 flex-1 sm:block', admin ? 'sm:max-w-xl' : 'sm:max-w-2xl']">
     <md-filled-text-field
       v-if="admin"
       ref="inputRef"
@@ -321,10 +350,17 @@ defineExpose({ open: openMobile, close: closeMobile })
         @mouseenter="activeIndex = index"
         @mousedown.prevent="onPick(item)"
       >
-        <UIcon slot="start" name="i-lucide-settings" />
+        <UIcon slot="start" :name="item.icon ?? 'i-lucide-settings'" />
         <span slot="headline">{{ item.label }}</span>
       </md-list-item>
     </md-list>
+    <div
+      v-else-if="showAdminEmpty"
+      data-testid="topbar-search-empty"
+      class="admin-search-results absolute left-0 right-0 top-12 z-40 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+    >
+      {{ t('topbar.adminSearchEmpty') }}
+    </div>
     <ul
       v-else-if="showPanel"
       data-testid="topbar-search-suggestions"
@@ -421,10 +457,17 @@ defineExpose({ open: openMobile, close: closeMobile })
             class="flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
             @mousedown.prevent="onPick(item)"
           >
-            <UIcon :name="admin ? 'i-lucide-settings' : 'i-lucide-search'" class="size-4 shrink-0 text-slate-400" />
+            <UIcon :name="admin ? (item.icon ?? 'i-lucide-settings') : 'i-lucide-search'" class="size-4 shrink-0 text-slate-400" />
             <span class="truncate">{{ item.label }}</span>
           </li>
         </ul>
+        <p
+          v-else-if="admin && keyword.trim()"
+          data-testid="topbar-search-mobile-empty"
+          class="px-4 py-6 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('topbar.adminSearchEmpty') }}
+        </p>
       </div>
     </Transition>
   </Teleport>

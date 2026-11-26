@@ -1,6 +1,6 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { useContentDetail } from './useContentDetail'
+import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 import {
   createEmptyVideoDetail,
   type FetchVideoDetailOptions,
@@ -42,13 +42,14 @@ export interface UseVideoDetailOptions extends Omit<FetchVideoDetailOptions, 'fe
 }
 
 export function useVideoDetail(id: string | Ref<string>, options: UseVideoDetailOptions = {}) {
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending } = useContentDetail<VideoDetailDTO, FetchVideoDetailOptions>(id, {
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } = useContentDetail<VideoDetailDTO, FetchVideoDetailOptions>(id, {
     fetcher: options.fetcher ?? fetchCanonicalVideoDetail,
     createEmpty: createEmptyVideoDetail,
     requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
     initialDetail: options.initialDetail,
     autoLoadOnIdChange: options.autoLoadOnIdChange,
     viewerKey: options.viewerKey,
+    mergeBase: mergeArticleDetailBase,
     mapLoadedDetail: value => ({ ...value, danmaku: [], comments: [], recommendations: [], player: { ...value.player, danmakuCount: 0 } }),
     deferredSections: {
       danmaku: {
@@ -62,5 +63,6 @@ export function useVideoDetail(id: string | Ref<string>, options: UseVideoDetail
       }
     }
   })
-  return { detail, pending, error, loaded, load, loadDeferred, danmakuPending: deferredPending.danmaku!, commentsPending: deferredPending.comments!, recommendationsPending: deferredPending.recommendations! }
+  return {
+    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection, detail, pending, error, loaded, load, loadDeferred, danmakuPending: deferredPending.danmaku!, commentsPending: deferredPending.comments!, recommendationsPending: deferredPending.recommendations! }
 }

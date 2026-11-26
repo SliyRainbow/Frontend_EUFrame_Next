@@ -12,9 +12,11 @@ export function provideFooterDock(
   const mobile = ref(false)
   const hidden = ref(false)
   const height = ref(0)
+  const hasActions = ref(false)
   const route = useRoute()
   let media: MediaQueryList | undefined
   let observer: ResizeObserver | undefined
+  let actionsObserver: MutationObserver | undefined
   let frame = 0
   let anchor = 0
 
@@ -26,6 +28,7 @@ export function provideFooterDock(
   }
 
   function measure() {
+    hasActions.value = Boolean(actions.value && actions.value.childElementCount > 0)
     height.value = dock.value?.offsetHeight ?? 0
   }
 
@@ -63,16 +66,21 @@ export function provideFooterDock(
       observer = new ResizeObserver(measure)
       if (dock.value) observer.observe(dock.value)
     }
+    if (typeof MutationObserver !== 'undefined' && actions.value) {
+      actionsObserver = new MutationObserver(measure)
+      actionsObserver.observe(actions.value, { childList: true })
+    }
   })
   watch(() => route.fullPath, reveal)
   onBeforeUnmount(() => {
     media?.removeEventListener('change', resize)
     content.value?.removeEventListener('scroll', onScroll)
     observer?.disconnect()
+    actionsObserver?.disconnect()
     if (frame) window.cancelAnimationFrame(frame)
   })
 
-  return { hidden, height, reveal }
+  return { mobile, hasActions, hidden, height, reveal }
 }
 
 export function useFooterActionsTarget() {

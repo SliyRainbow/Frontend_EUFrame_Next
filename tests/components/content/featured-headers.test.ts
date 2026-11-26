@@ -40,6 +40,7 @@ it('keeps the selected game and moves keyboard focus through stable work selecto
     expect(wrapper.findAll('[data-testid="game-showcase-choice"]')[0]!.element).toBe(selected.element)
     await wrapper.setProps({ items: [games[0]!] })
     expect(wrapper.get('[data-testid="game-showcase-link"]').attributes('href')).toBe('/games/9007199254740993')
+    expect(wrapper.get('[data-testid="game-showcase-link"] u-icon-stub').attributes('name')).toBe('i-lucide-gamepad-2')
     expect(wrapper.find('[data-testid="game-showcase-next"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="game-showcase-choices"]').exists()).toBe(false)
   } finally { wrapper.unmount() }
@@ -78,6 +79,7 @@ it('supports vertical keyboard browsing and keeps manual controls synchronized',
     expect(wrapper.get(activeCard).attributes('data-active-id')).toBe(games[0]!.id)
     await choices[0]!.trigger('keydown', { key: 'Home' })
     expect(wrapper.get('[data-testid="game-showcase-link"]').attributes('href')).toBe('/games/9007199254740993')
+    expect(wrapper.get('[data-testid="game-showcase-link"] u-icon-stub').attributes('name')).toBe('i-lucide-gamepad-2')
   } finally { wrapper.unmount() }
 })
 
@@ -321,6 +323,53 @@ it('keeps gallery links stable during keyboard browsing and omits the showcase f
   expect(wrapper.findAll('[data-testid="gallery-feature-skeleton-card"]')).toHaveLength(6)
   await wrapper.setProps({ loading: false })
   expect(wrapper.find('section').exists()).toBe(false)
+})
+
+it('restores each gallery caption when its own resize finishes and resets on data replacement', async () => {
+  vi.useFakeTimers()
+  const data: GalleryCardData = { id: 'g1', title: '画集', author: '画师',
+    coverUrl: '/gallery.jpg', ratio: '1:1', tags: [], views: '1', likes: '2', ago: '', thumbHue: 0 }
+  const wrapper = mount(GalleryFeatureShowcase, { props: { items: [data, { ...data, id: 'g2' }, { ...data, id: 'g3' }] }, global })
+  try {
+    const turning = () => wrapper.findAll('[data-turning="true"]')
+    await wrapper.get('[data-testid="gallery-feature-next"]').trigger('click')
+    expect(turning()).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(250)
+    await wrapper.get('[data-testid="gallery-feature-next"]').trigger('click')
+    expect(turning()).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(150)
+    expect(turning().map(card => card.get('[data-testid="gallery-feature-link"]').attributes('href')))
+      .toEqual(['/gallery/g2', '/gallery/g3'])
+    await vi.advanceTimersByTimeAsync(250)
+    expect(turning()).toHaveLength(0)
+    await wrapper.get('[data-testid="gallery-feature-previous"]').trigger('click')
+    await wrapper.setProps({ items: [{ ...data, id: 'replacement' }] })
+    expect(turning()).toHaveLength(0)
+    expect(wrapper.get('[data-testid="gallery-feature-link"]').attributes('href')).toBe('/gallery/replacement')
+  } finally {
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+  }
+})
+
+it('shows gallery captions immediately when reduced motion is enabled', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(window, 'matchMedia').mockReturnValue({
+    matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
+  } as unknown as MediaQueryList)
+  const data: GalleryCardData = { id: 'g1', title: '画集', author: '画师',
+    coverUrl: '/gallery.jpg', ratio: '1:1', tags: [], views: '1', likes: '2', ago: '', thumbHue: 0 }
+  const wrapper = mount(GalleryFeatureShowcase, { props: { items: [data, { ...data, id: 'g2' }] }, global })
+  try {
+    await wrapper.get('[data-testid="gallery-feature-next"]').trigger('click')
+    expect(wrapper.find('[data-turning="true"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="gallery-feature-card"]')[1]!.attributes('data-active')).toBe('true')
+  } finally {
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+  }
 })
 
 it('replaces gallery images that failed before client hydration with neutral placeholders', async () => {

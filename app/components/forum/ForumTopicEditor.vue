@@ -16,6 +16,9 @@ import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
 import ForumSubjectPicker from './ForumSubjectPicker.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
+import { useForumModeration } from '../../composables/forum/useForumModeration'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import {
@@ -46,7 +49,10 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const feedback = useFeedback()
 const { boards, load: loadBoards } = useForumBoards()
-const { sessionKey, isAuthenticated } = useAuthSession()
+const { canModerate } = useForumModeration({ immediate: true })
+const siteSettings = useSiteSettings()
+const { profile } = useCurrentUserProfile()
+const { sessionKey, isAuthenticated, isBackoffice } = useAuthSession()
 const identity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value, props.topicId]))
 const requests = useRequestScope(identity)
 
@@ -81,6 +87,19 @@ const formError = ref<string | null>(null)
 const coverFileInput = ref<HTMLInputElement | null>(null)
 const canWrite = computed(() => isAuthenticated.value && !loadingTopic.value
   && (!editing.value || loadedStatus.value !== null) && !submitting.value && !savingDraft.value && !coverUploading.value)
+const publishingNewOrDraft = computed(() => !editing.value || isDraftTarget.value)
+const canBypassCommunityPolicy = computed(() =>
+  Boolean(isBackoffice?.value) || Boolean(board.value && canModerate(board.value))
+)
+const postingRestrictionReason = computed<string | null>(() => {
+  if (!isAuthenticated.value || !publishingNewOrDraft.value || canBypassCommunityPolicy.value) return null
+  const policy = siteSettings.community.value
+  if (!policy.allowNewThreads) return t('forum.policy.newThreadsClosed')
+  if (policy.minLevelToPost > 0 && profile.value && profile.value.level < policy.minLevelToPost) {
+    return t('forum.policy.minLevelRequired', { level: policy.minLevelToPost })
+  }
+  return null
+})
 
 const hasContent = computed(() => content.value.replace(/<[^>]*>/g, '').trim().length > 0)
 const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
@@ -245,6 +264,10 @@ function buildUpdatePayload(): UpdateForumTopicPayload {
 
 /** 主按钮：新建=发布；草稿编辑=保存并发布；其余编辑=保存修改。 */
 async function submit() {
+  if (postingRestrictionReason.value) {
+    formError.value = postingRestrictionReason.value
+    return
+  }
   if (!canWrite.value || !validateForm()) return
   const request = requests.begin()
   const target = props.topicId
@@ -360,6 +383,15 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
     >
       <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" />
       {{ t('messages.loading') }}
+    </p>
+
+    <p
+      v-if="postingRestrictionReason"
+      data-testid="forum-posting-policy-notice"
+      role="status"
+      class="mb-4 rounded-lg bg-[var(--md-custom-color-warning-container)] px-4 py-3 text-sm text-[var(--md-custom-color-on-warning-container)]"
+    >
+      {{ postingRestrictionReason }}
     </p>
 
     <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">

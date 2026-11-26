@@ -19,8 +19,10 @@ const props = withDefaults(defineProps<{
   subjectTitle?: string
   /** 驳回的是修订稿：提示线上版本不受影响 */
   revision?: boolean
+  /** 审核员在正文审阅中预标记的问题位置（如问题章节），打开驳回框时自动作为原因前缀填入 */
+  initialReason?: string
   busy?: boolean
-}>(), { subjectTitle: '', revision: false, busy: false })
+}>(), { subjectTitle: '', revision: false, initialReason: '', busy: false })
 
 const emit = defineEmits<{ confirm: [reason: ModerationReason], close: [] }>()
 
@@ -37,7 +39,7 @@ watch(() => props.action, (action) => {
   if (!action) return
   shown.value = action
   reasonCode.value = MODERATION_REASON_CODES[action][0] ?? ''
-  reason.value = ''
+  reason.value = props.initialReason || ''
 }, { immediate: true })
 
 function valueFromEvent(event: Event): string {

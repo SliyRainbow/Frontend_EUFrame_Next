@@ -19,6 +19,7 @@ export default {
     loadErrorTitle: '暂时无法加载',
     loadErrorHint: '请稍后重试。',
     commentSort: '评论排序',
+    commentRepliesMore: '加载更多回复（剩余 {count} 条）',
     smilies: {
       picker: '表情',
       preview: '[表情]'
@@ -120,7 +121,7 @@ export default {
       socialDivider: '或通过以下方式'
     },
     register: {
-      usernamePlaceholder: '用户名（3–30 位字母、数字、_ 或 -）',
+      usernamePlaceholder: '用户名（{min}–30 位字母、数字、_ 或 -）',
       nicknamePlaceholder: '昵称（选填，支持中文）',
       emailPlaceholder: '请输入邮箱',
       passwordPlaceholder: '请输入密码',
@@ -155,14 +156,14 @@ export default {
       reset: '忘记密码'
     },
     errors: {
-      usernameFormat: '用户名需为 3–30 位字母、数字、下划线或短横线',
+      usernameFormat: '用户名需为 {min}–30 位字母、数字、下划线或短横线',
       loginRequired: '请输入账号和密码',
       registerRequired: '请填写注册信息',
       passwordMismatch: '两次输入的密码不一致',
       emailRequired: '请输入邮箱',
       emailFormat: '邮箱格式不正确',
       nicknameTooLong: '昵称最多 30 个字符',
-      passwordTooShort: '密码至少 8 位',
+      passwordTooShort: '密码至少 {min} 位',
       passwordTooLong: '密码不超过 64 位',
       passwordWeak: '密码必须同时包含字母和数字',
       accountTooLong: '账号过长',
@@ -225,6 +226,7 @@ export default {
       collected: '已收藏',
       uncollected: '已取消收藏',
       commentPosted: '评论发布成功',
+      commentPendingReview: '评论已提交，审核通过后公开显示',
       commentFailed: '评论发布失败',
       checkInSuccess: '签到成功 +{exp} 经验 +{points} 积分',
       passwordChanged: '密码修改成功',
@@ -260,5 +262,18 @@ export default {
     submit: '提交举报',
     cancel: '取消',
     success: '举报已提交，感谢反馈'
+  },
+  maintenance: {
+    title: '站点正在维护中',
+    defaultNotice: '溯光正在帮忙整理馆藏与升级服务，请稍后再来看看吧。',
+    signTitle: '维护中',
+    signSubtitle: '稍后回来哟',
+    mascotLabel: '馆长溯光',
+    mascotTap: '正在努力检修中，稍等一下下哟～',
+    stillActive: '还没忙完呢，再稍等一会儿吧',
+    retry: '刷新试试',
+    checking: '正在查看…',
+    adminBanner: '全站维护模式已开启，仅管理员可正常浏览与操作',
+    manageLink: '前往设置'
   }
 }

@@ -5,8 +5,11 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import ConfirmDialog from '../../ui/ConfirmDialog.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import AdminStatusBadge, { type AdminStatusTone } from '../AdminStatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -24,7 +27,7 @@ import {
   type AdminForumTopicStatus
 } from '../../../features/forum/api/forum-admin'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const feedback = useFeedback()
 
 const STATUS_FILTERS: Array<AdminForumTopicStatus | ''> = ['', 'PENDING', 'PUBLISHED', 'REJECTED', 'HIDDEN', 'DELETED']
@@ -39,26 +42,29 @@ const page = ref(1)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const pending = ref(false)
+const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 
 /** 驳回弹层状态：目标行 + 原因输入 */
 const rejecting = ref<AdminForumTopicItem | null>(null)
 const rejectReason = ref('')
+const confirmingTopic = ref<{ kind: 'hide' | 'delete'; row: AdminForumTopicItem } | null>(null)
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, keyword.value]))
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
   rows.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
-  pending.value = false; busyId.value = null; rejecting.value = null; rejectReason.value = ''; keyword.value = ''
+  pending.value = false; loadFailed.value = false; busyId.value = null; rejecting.value = null; confirmingTopic.value = null; rejectReason.value = ''; keyword.value = ''
 }, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'id', label: t('admin.forum.topics.columns.id'), width: '5rem' },
   { key: 'title', label: t('admin.forum.topics.columns.title') },
-  { key: 'board', label: t('admin.forum.topics.columns.board'), width: '8rem' },
-  { key: 'author', label: t('admin.forum.topics.columns.author'), width: '9rem' },
+  { key: 'board', label: t('admin.forum.topics.columns.board'), width: '7.5rem' },
+  { key: 'author', label: t('admin.forum.topics.columns.author'), width: '8.5rem' },
   { key: 'status', label: t('admin.forum.topics.columns.status'), width: '6.5rem' },
-  { key: 'stats', label: t('admin.forum.topics.columns.stats'), width: '10rem' },
+  { key: 'stats', label: t('admin.forum.topics.columns.stats'), width: '9.5rem' },
+  { key: 'createdAt', label: t('admin.forum.topics.columns.createdAt'), width: '9.5rem' },
   { key: 'actions', label: t('admin.forum.topics.columns.actions'), align: 'right', width: '13rem' }
 ])
 
@@ -69,6 +75,7 @@ const columns = computed<AdminTableColumn[]>(() => [
 async function load(nextPage = 1, silent = false) {
   const request = reads.begin(true)
   if (!silent) pending.value = true
+  loadFailed.value = false
   try {
     const result = await fetchAdminForumTopics({
       status: status.value || undefined,
@@ -82,7 +89,9 @@ async function load(nextPage = 1, silent = false) {
     totalPages.value = result.totalPages
     totalElements.value = result.totalElements
   } catch (error) {
-    if (request.current()) handleError(error)
+    if (!request.current()) return
+    loadFailed.value = true
+    handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()
@@ -218,11 +227,31 @@ function remove(row: AdminForumTopicItem) {
   })
 }
 
-function statusClass(value: AdminForumTopicStatus): string {
-  if (value === 'PUBLISHED') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-  if (value === 'PENDING') return 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-  if (value === 'REJECTED') return 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-  return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+function requestConfirmTopic(kind: 'hide' | 'delete', row: AdminForumTopicItem) {
+  confirmingTopic.value = { kind, row }
+}
+
+function executeConfirmedTopic() {
+  const target = confirmingTopic.value
+  if (!target) return
+  confirmingTopic.value = null
+  if (target.kind === 'hide') hide(target.row)
+  else remove(target.row)
+}
+
+function statusTone(value: AdminForumTopicStatus): AdminStatusTone {
+  if (value === 'PUBLISHED') return 'success'
+  if (value === 'PENDING') return 'warning'
+  if (value === 'REJECTED') return 'danger'
+  return 'neutral'
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? iso
+    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(d)
 }
 
 function valueFromEvent(event: Event): string {
@@ -254,10 +283,20 @@ defineExpose({ reload: () => load(page.value) })
       @refresh="load(page)"
     />
 
+    <LoadErrorState
+      v-if="loadFailed && !rows.length"
+      compact
+      :message="t('admin.common.operationFailed')"
+      :pending="pending"
+      @retry="load(page)"
+    />
+
     <DataTable
+      v-else
       :columns="columns"
       :rows="rows"
-      :loading="pending"
+      :loading="pending && !rows.length"
+      :refreshing="pending && rows.length > 0"
       :empty-text="t('admin.forum.topics.empty')"
       data-testid="admin-forum-topics-table"
     >
@@ -276,29 +315,53 @@ defineExpose({ reload: () => load(page.value) })
             <UIcon name="i-lucide-image-off" class="size-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
           </span>
           <div class="flex min-w-0 items-center gap-1.5">
-            <UIcon v-if="(row as AdminForumTopicItem).pinnedScope !== 'NONE'" name="i-lucide-pin" class="size-3.5 shrink-0 text-blue-500" />
-            <UIcon v-if="(row as AdminForumTopicItem).featured" name="i-lucide-sparkles" class="size-3.5 shrink-0 text-amber-500" />
-            <UIcon v-if="(row as AdminForumTopicItem).locked" name="i-lucide-lock" class="size-3.5 shrink-0 text-slate-400" />
+            <AdminStatusBadge
+              v-if="(row as AdminForumTopicItem).pinnedScope !== 'NONE'"
+              size="sm"
+              :tone="(row as AdminForumTopicItem).pinnedScope === 'GLOBAL' ? 'primary' : 'info'"
+              :label="t(`admin.forum.topics.pinScopes.${(row as AdminForumTopicItem).pinnedScope}`)"
+            />
+            <UIcon v-if="(row as AdminForumTopicItem).featured" name="i-lucide-sparkles" class="size-3.5 shrink-0 text-[var(--md-custom-color-warning)]" />
+            <UIcon v-if="(row as AdminForumTopicItem).locked" name="i-lucide-lock" class="size-3.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
             <!-- 标题即入口，省掉操作列里单独的"查看"按钮 -->
             <a
               :href="`/community/topic/${(row as AdminForumTopicItem).id}`"
               target="_blank"
               rel="noopener"
-              class="truncate hover:underline"
-            >{{ (row as AdminForumTopicItem).title }}</a>
+              class="group/topic inline-flex min-w-0 items-center gap-1 rounded-lg px-2 py-0.5 -ml-1.5 font-medium text-[var(--md-sys-color-on-surface)] no-underline transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-primary)]"
+            >
+              <span class="truncate">{{ (row as AdminForumTopicItem).title }}</span>
+              <UIcon name="i-lucide-arrow-up-right" class="size-3.5 shrink-0 text-[var(--md-sys-color-outline)] transition-transform group-hover/topic:translate-x-0.5 group-hover/topic:-translate-y-0.5 group-hover/topic:text-[var(--md-sys-color-primary)]" />
+            </a>
           </div>
         </div>
       </template>
       <template #cell-board="{ row }">{{ (row as AdminForumTopicItem).boardName }}</template>
-      <template #cell-author="{ row }">{{ (row as AdminForumTopicItem).authorName }}</template>
+      <template #cell-author="{ row }">
+        <NuxtLink
+          v-if="(row as AdminForumTopicItem).authorId"
+          :to="`/admin/users/${(row as AdminForumTopicItem).authorId}`"
+          class="admin-entity-chip"
+        >
+          <UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" />
+          <span class="truncate">{{ (row as AdminForumTopicItem).authorName }}</span>
+        </NuxtLink>
+        <span v-else>{{ (row as AdminForumTopicItem).authorName }}</span>
+      </template>
       <template #cell-status="{ row }">
-        <span :class="['inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold', statusClass((row as AdminForumTopicItem).status)]">
-          {{ t(`admin.forum.topics.status.${(row as AdminForumTopicItem).status}`) }}
-        </span>
+        <AdminStatusBadge
+          :tone="statusTone((row as AdminForumTopicItem).status)"
+          :label="t(`admin.forum.topics.status.${(row as AdminForumTopicItem).status}`)"
+        />
       </template>
       <template #cell-stats="{ row }">
         <span class="whitespace-nowrap text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('admin.forum.topics.statsCell', { replies: (row as AdminForumTopicItem).replyCount, views: (row as AdminForumTopicItem).viewCount }) }}
+        </span>
+      </template>
+      <template #cell-createdAt="{ row }">
+        <span class="whitespace-nowrap text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ formatDate((row as AdminForumTopicItem).createdAt) }}
         </span>
       </template>
       <template #cell-actions="{ row }">
@@ -314,18 +377,18 @@ defineExpose({ reload: () => load(page.value) })
           <!-- 已发布帖的处置动作全是图标按钮：5 个文字按钮会把表格撑出横向滚动条 -->
           <template v-else-if="(row as AdminForumTopicItem).status === 'PUBLISHED'">
             <md-icon-button type="button" :disabled="busyId !== null" :title="t(`admin.forum.topics.pinScopes.${(row as AdminForumTopicItem).pinnedScope}`)" :aria-label="t('admin.forum.topics.actions.pin')" @click="togglePin(row as AdminForumTopicItem)">
-              <UIcon name="i-lucide-pin" :class="(row as AdminForumTopicItem).pinnedScope !== 'NONE' ? 'text-blue-500' : ''" />
+              <UIcon name="i-lucide-pin" :class="(row as AdminForumTopicItem).pinnedScope === 'GLOBAL' ? 'text-[var(--md-sys-color-primary)]' : (row as AdminForumTopicItem).pinnedScope === 'BOARD' ? 'text-[var(--md-sys-color-tertiary)]' : ''" />
             </md-icon-button>
             <md-icon-button type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.feature')" :aria-label="t('admin.forum.topics.actions.feature')" @click="toggleFeatured(row as AdminForumTopicItem)">
-              <UIcon name="i-lucide-sparkles" :class="(row as AdminForumTopicItem).featured ? 'text-amber-500' : ''" />
+              <UIcon name="i-lucide-sparkles" :class="(row as AdminForumTopicItem).featured ? 'text-[var(--md-custom-color-warning)]' : ''" />
             </md-icon-button>
             <md-icon-button type="button" :disabled="busyId !== null" :title="(row as AdminForumTopicItem).locked ? t('admin.forum.topics.actions.unlock') : t('admin.forum.topics.actions.lock')" :aria-label="t('admin.forum.topics.actions.lock')" @click="toggleLocked(row as AdminForumTopicItem)">
               <UIcon :name="(row as AdminForumTopicItem).locked ? 'i-lucide-lock' : 'i-lucide-lock-open'" />
             </md-icon-button>
-            <md-icon-button class="warning-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.hide')" :aria-label="t('admin.forum.topics.actions.hide')" @click="hide(row as AdminForumTopicItem)">
+            <md-icon-button class="warning-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.hide')" :aria-label="t('admin.forum.topics.actions.hide')" @click="requestConfirmTopic('hide', row as AdminForumTopicItem)">
               <UIcon name="i-lucide-eye-off" />
             </md-icon-button>
-            <md-icon-button class="danger-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.delete')" :aria-label="t('admin.forum.topics.actions.delete')" @click="remove(row as AdminForumTopicItem)">
+            <md-icon-button class="danger-action" type="button" :disabled="busyId !== null" :title="t('admin.forum.topics.actions.delete')" :aria-label="t('admin.forum.topics.actions.delete')" @click="requestConfirmTopic('delete', row as AdminForumTopicItem)">
               <UIcon name="i-lucide-trash-2" />
             </md-icon-button>
           </template>
@@ -333,12 +396,12 @@ defineExpose({ reload: () => load(page.value) })
             <md-text-button class="success-action" type="button" data-testid="admin-forum-restore" :disabled="busyId !== null" @click="restore(row as AdminForumTopicItem)">
               {{ t('admin.forum.topics.actions.restore') }}
             </md-text-button>
-            <md-text-button v-if="(row as AdminForumTopicItem).status === 'HIDDEN'" class="danger-action" type="button" :disabled="busyId !== null" @click="remove(row as AdminForumTopicItem)">
+            <md-text-button v-if="(row as AdminForumTopicItem).status === 'HIDDEN'" class="danger-action" type="button" :disabled="busyId !== null" @click="requestConfirmTopic('delete', row as AdminForumTopicItem)">
               {{ t('admin.forum.topics.actions.delete') }}
             </md-text-button>
           </template>
           <template v-else>
-            <md-text-button class="danger-action" type="button" :disabled="busyId !== null" @click="remove(row as AdminForumTopicItem)">
+            <md-text-button class="danger-action" type="button" :disabled="busyId !== null" @click="requestConfirmTopic('delete', row as AdminForumTopicItem)">
               {{ t('admin.forum.topics.actions.delete') }}
             </md-text-button>
           </template>
@@ -347,11 +410,22 @@ defineExpose({ reload: () => load(page.value) })
     </DataTable>
 
     <PaginationBar
+      v-if="totalPages > 1"
       :current="page"
       :total-pages="totalPages"
       :total-elements="totalElements"
       :disabled="pending"
       @change="load($event)"
+    />
+
+    <ConfirmDialog
+      :open="confirmingTopic !== null"
+      :title="confirmingTopic?.kind === 'hide' ? t('admin.forum.topics.actions.hide') : t('admin.forum.topics.actions.delete')"
+      :message="confirmingTopic?.row.title ?? ''"
+      :confirm-label="confirmingTopic?.kind === 'hide' ? t('admin.forum.topics.actions.hide') : t('admin.forum.topics.actions.delete')"
+      tone="danger"
+      @close="confirmingTopic = null"
+      @confirm="executeConfirmedTopic"
     />
 
     <!-- 驳回原因弹层 -->

@@ -6,6 +6,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import AdminStatusBadge from '../AdminStatusBadge.vue'
 import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -209,31 +210,25 @@ onMounted(() => { void load() })
       <!-- 只显示非默认门槛：全是默认值时列里留空比铺满"公开/登录"更好读 -->
       <template #cell-access="{ row }">
         <div class="flex flex-wrap gap-1">
-          <span
+          <AdminStatusBadge
             v-if="(row as AdminForumBoard).viewAccess !== 'PUBLIC'"
-            class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
-          >
-            {{ t(`admin.forum.boards.viewAccess.${(row as AdminForumBoard).viewAccess}`) }}
-          </span>
-          <span
+            size="sm"
+            tone="warning"
+            :label="t(`admin.forum.boards.viewAccess.${(row as AdminForumBoard).viewAccess}`)"
+          />
+          <AdminStatusBadge
             v-if="(row as AdminForumBoard).postAccess !== 'SIGNIN'"
-            class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-          >
-            {{ t(`admin.forum.boards.postAccess.${(row as AdminForumBoard).postAccess}`) }}
-          </span>
+            size="sm"
+            tone="neutral"
+            :label="t(`admin.forum.boards.postAccess.${(row as AdminForumBoard).postAccess}`)"
+          />
         </div>
       </template>
       <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as AdminForumBoard).status === 'ACTIVE'
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ t(`admin.forum.boards.status.${(row as AdminForumBoard).status}`) }}
-        </span>
+        <AdminStatusBadge
+          :tone="(row as AdminForumBoard).status === 'ACTIVE' ? 'success' : 'neutral'"
+          :label="t(`admin.forum.boards.status.${(row as AdminForumBoard).status}`)"
+        />
       </template>
       <template #cell-stats="{ row }">
         <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -316,6 +311,7 @@ onMounted(() => { void load() })
           <div class="grid grid-cols-2 gap-4">
             <md-outlined-select
               class="w-full"
+              menu-positioning="fixed"
               data-testid="admin-forum-board-category"
               :label="t('admin.forum.boards.form.category')"
               :value="form.categoryId"
@@ -330,6 +326,7 @@ onMounted(() => { void load() })
             </md-outlined-select>
             <md-outlined-select
               class="w-full"
+              menu-positioning="fixed"
               :label="t('admin.forum.boards.form.status')"
               :value="form.status"
               @change="form.status = valueFromEvent($event) === 'HIDDEN' ? 'HIDDEN' : 'ACTIVE'"
@@ -343,6 +340,7 @@ onMounted(() => { void load() })
           <div class="grid grid-cols-2 gap-4">
             <md-outlined-select
               class="w-full"
+              menu-positioning="fixed"
               data-testid="admin-forum-board-view-access"
               :label="t('admin.forum.boards.form.viewAccess')"
               :value="form.viewAccess"
@@ -354,6 +352,7 @@ onMounted(() => { void load() })
             </md-outlined-select>
             <md-outlined-select
               class="w-full"
+              menu-positioning="fixed"
               data-testid="admin-forum-board-post-access"
               :label="t('admin.forum.boards.form.postAccess')"
               :value="form.postAccess"

@@ -109,7 +109,8 @@ describe('AdminCommerceMerchantsPage', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(3)
     expect(rows[0]!.text()).toContain('夜流的小铺')
-    expect(rows[0]!.get('a[href="/admin/users/7"]').text()).toBe('夜流')
+    expect(rows[0]!.get('a[href="/admin/users/7"]').text()).toContain('夜流')
+    expect(rows[0]!.get('a[href="/admin/users/7"]').text()).toContain('UID 7')
     expect(rows[0]!.text()).toContain('经营中')
     expect(rows[0]!.text()).toContain('标准')
     expect(rows[0]!.text()).toContain('抽成 5%')
@@ -138,7 +139,7 @@ describe('AdminCommerceMerchantsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-merchants-suspend-11"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-merchants-action-dialog"]').text()).toContain('已经付了款的订单仍要发货')
+    expect(wrapper.get('[data-testid="admin-merchants-action-dialog"]').text()).toContain('已付款订单仍须正常发货')
     const confirm = () => wrapper.get('[data-testid="admin-merchants-action-confirm"]')
     expect(confirm().attributes('disabled')).toBeDefined()
 
@@ -172,7 +173,7 @@ describe('AdminCommerceMerchantsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-merchants-close-11"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-merchants-close-warning"]').text()).toContain('关店是终态')
+    expect(wrapper.get('[data-testid="admin-merchants-close-warning"]').text()).toContain('关店为终态操作')
     const confirm = () => wrapper.get('[data-testid="admin-merchants-action-confirm"]')
 
     await typeInto(wrapper, 'admin-merchants-reason', '多次售假')

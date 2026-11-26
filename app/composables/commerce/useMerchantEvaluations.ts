@@ -3,6 +3,7 @@ import { useRuntimeConfig } from '#imports'
 import { fetchMerchantEvaluations, replyEvaluation } from '../../features/commerce/api/merchant-evaluation'
 import type { EvaluationPage } from '../../features/commerce/api/product-evaluation'
 import type { EvaluationReplyFilter, PublicEvaluation } from '../../features/commerce/model/evaluation'
+import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 
@@ -66,8 +67,9 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
       totalPages.value = result.totalPages
       totalElements.value = result.totalElements
       loaded.value = true
-    } catch {
+    } catch (failure) {
       if (request.current()) failed.value = true
+      else if (failure instanceof ApiError) failure.silent = true
     } finally {
       if (request.current()) pending.value = false
       request.finish()
@@ -101,6 +103,7 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
       return true
     } catch (failure) {
       if (request.current()) throw failure
+      if (failure instanceof ApiError) failure.silent = true
       return false
     } finally {
       if (request.current()) busyId.value = null

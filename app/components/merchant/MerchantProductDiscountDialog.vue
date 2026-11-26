@@ -11,6 +11,7 @@ import DateTimeField from '../ui/DateTimeField.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { ApiError } from '../../services/http'
 import { cancelProductDiscount, fetchProductDiscount, saveProductDiscount } from '../../features/commerce/api/merchant-promotion'
 import {
   PRODUCT_DISCOUNT_MAX_DAYS,
@@ -89,8 +90,9 @@ async function load(productId: string) {
     if (!request.current()) return
     fill(sale)
     loaded.value = true
-  } catch {
+  } catch (error) {
     if (request.current()) failed.value = true
+    else if (error instanceof ApiError) error.silent = true
   } finally { request.finish() }
 }
 
@@ -123,7 +125,8 @@ async function save() {
     fill(result)
     feedback.success(t('merchant.promotions.productDiscount.saved'))
     emit('close')
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 后端的说法由全局错误钩子提示；对话框留着好改
   } finally {
     if (request.current()) busy.value = false
@@ -143,7 +146,8 @@ async function end() {
     fill(null)
     feedback.success(t('merchant.promotions.productDiscount.ended'))
     emit('close')
-  } catch {
+  } catch (error) {
+    if (!request.current() && error instanceof ApiError) error.silent = true
     // 全局错误钩子已提示
   } finally {
     if (request.current()) busy.value = false

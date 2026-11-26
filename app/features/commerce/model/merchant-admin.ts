@@ -17,6 +17,8 @@ export interface AdminMerchant {
   ownerUserId: string
   /** 店主的展示名；账号已注销时为 null。 */
   ownerName: string | null
+  /** 店主的个人头像；未设置或账号已注销时为 null。 */
+  ownerAvatarUrl?: string | null
   displayName: string
   summary: string | null
   /** 生效的店铺头像（自己设的，否则店主的个人头像）；都没有时为 null。 */

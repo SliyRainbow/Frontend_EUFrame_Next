@@ -191,4 +191,15 @@ describe('sanitizeRichText', () => {
     const once = sanitizeRichText('<p><span data-mention="42">@小马</span></p>')
     expect(sanitizeRichText(once)).toBe(once)
   })
+
+  it('unwraps unlocked data-hide blocks by default, and preserves them with badges when revealHiddenRules is enabled', () => {
+    const source = '<p>公开正文</p><div data-hide="reply"><p>评论后可见补充</p></div>'
+    expect(sanitizeRichText(source)).toBe('<p>公开正文</p><p>评论后可见补充</p>')
+
+    const revealed = sanitizeRichText(source, {
+      revealHiddenRules: true,
+      hiddenRuleLabels: { reply: '评论后可见' }
+    })
+    expect(revealed).toBe('<p>公开正文</p><div data-hide="reply" data-hide-label="评论后可见"><p>评论后可见补充</p></div>')
+  })
 })

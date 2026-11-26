@@ -1,6 +1,6 @@
+/* Declare cascade layer priority before any @import so component primitives always outrank base preflight resets. */
+@layer theme, base, components, utilities;
 @import "tailwindcss";
-/* Keep project UI primitives between Tailwind's base reset and utilities. */
-@layer theme, base, components, app-components, utilities;
 @import "./rich-text-blocks.css";
 @import "./carousel-controls.css";
 @import "./content-card-layout.css";
@@ -98,8 +98,11 @@ md-ripple {
   --color-green-800: var(--md-custom-color-on-success-container);
   --color-green-900: var(--md-custom-color-on-success-container);
   --color-emerald-50: var(--md-custom-color-success-container);
+  --color-emerald-100: var(--md-custom-color-success-container);
   --color-emerald-500: var(--md-custom-color-success);
   --color-emerald-600: var(--md-custom-color-success);
+  --color-emerald-700: var(--md-custom-color-on-success-container);
+  --color-emerald-800: var(--md-custom-color-on-success-container);
 
   --color-amber-50: var(--md-custom-color-warning-container);
   --color-amber-100: var(--md-custom-color-warning-container);
@@ -249,8 +252,12 @@ html {
    the class-based dark theme is active. */
 .dark .dark\:bg-slate-950 { background-color: var(--md-sys-color-surface-container-lowest) !important; }
 .dark .dark\:bg-slate-900 { background-color: var(--md-sys-color-surface-container-low) !important; }
-.dark .dark\:bg-slate-800 { background-color: var(--md-sys-color-surface-container-high) !important; }
+.dark .dark\:bg-slate-800,
+.dark .dark\:bg-slate-800\/50,
+.dark .dark\:bg-slate-800\/60 { background-color: var(--md-sys-color-surface-container-high) !important; }
 .dark .dark\:bg-slate-700 { background-color: var(--md-sys-color-surface-container-highest) !important; }
+.dark .dark\:border-slate-700,
+.dark .dark\:border-slate-800 { border-color: var(--md-sys-color-outline-variant) !important; }
 .dark .dark\:text-slate-100,
 .dark .dark\:text-slate-200 { color: var(--md-sys-color-on-surface) !important; }
 .dark .dark\:text-slate-300,
@@ -260,9 +267,31 @@ html {
 .dark .dark\:bg-blue-950\/40,
 .dark .dark\:bg-blue-950\/50,
 .dark .dark\:bg-blue-950\/60 { background-color: var(--md-sys-color-primary-container) !important; }
+.dark .dark\:text-blue-200 { color: var(--md-sys-color-on-primary-container) !important; }
 .dark .dark\:text-blue-300,
 .dark .dark\:text-blue-400 { color: var(--md-sys-color-primary) !important; }
+.dark .dark\:bg-amber-950,
+.dark .dark\:bg-amber-950\/30,
+.dark .dark\:bg-amber-950\/40 { background-color: var(--md-custom-color-warning-container) !important; }
+.dark .dark\:text-amber-100,
+.dark .dark\:text-amber-200 { color: var(--md-custom-color-on-warning-container) !important; }
+.dark .dark\:text-amber-300,
+.dark .dark\:text-orange-300 { color: var(--md-custom-color-warning) !important; }
+.dark .dark\:bg-emerald-950,
+.dark .dark\:bg-emerald-950\/40,
+.dark .dark\:bg-green-950\/40 { background-color: var(--md-custom-color-success-container) !important; }
+.dark .dark\:text-emerald-200,
+.dark .dark\:text-green-200 { color: var(--md-custom-color-on-success-container) !important; }
+.dark .dark\:text-emerald-300,
+.dark .dark\:text-green-300 { color: var(--md-custom-color-success) !important; }
+.dark .dark\:bg-rose-950\/40,
+.dark .dark\:bg-violet-950\/40 { background-color: var(--md-sys-color-tertiary-container) !important; }
+.dark .dark\:text-rose-200,
+.dark .dark\:text-violet-200 { color: var(--md-sys-color-on-tertiary-container) !important; }
+.dark .dark\:text-rose-300,
+.dark .dark\:text-violet-300 { color: var(--md-sys-color-tertiary) !important; }
 .dark .dark\:bg-red-950\/40 { background-color: var(--md-sys-color-error-container) !important; }
+.dark .dark\:text-red-200 { color: var(--md-sys-color-on-error-container) !important; }
 .dark .dark\:text-red-300 { color: var(--md-sys-color-error) !important; }
 
 /* slate-800/gray-800 在调色板里映射为容器背景色（surface-container-highest），
@@ -341,9 +370,9 @@ body {
 
 /* 用户主题的整站背景（变量由 features/theme/model/theme-style.ts 生成，<html data-site-background> 标记开关）。
    背景画在外壳的 ::before 上（可以单独虚化），页面、顶栏和桌面侧栏让背景透出。
-   手机侧栏、首页栏目栏与卡片使用实底，防止下方内容透过来干扰文字。 */
-:root[data-site-background] [data-testid="app-shell"] { isolation: isolate; }
-:root[data-site-background] [data-testid="app-shell"]::before {
+   管理后台与商户工作台强制保持实色标准表面，不被用户壁纸干扰阅读。 */
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) { isolation: isolate; }
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"])::before {
   content: "";
   position: absolute;
   inset: calc(var(--ef-site-background-blur, 0px) * -2);
@@ -352,13 +381,13 @@ body {
   background: var(--ef-site-background);
   filter: blur(var(--ef-site-background-blur, 0px));
 }
-:root[data-site-background] [data-testid="app-frame"] { background: transparent; }
-:root[data-site-background] [data-testid="app-content"] { background: var(--ef-site-veil); }
-:root[data-site-background] [data-testid="app-topbar"] {
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-frame"] { background: transparent; }
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-content"] { background: var(--ef-site-veil); }
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-topbar"] {
   background: var(--ef-site-veil) !important;
   backdrop-filter: blur(16px);
 }
-:root[data-site-background] [data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"] {
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"] {
   background: var(--ef-site-veil-low) !important;
   backdrop-filter: blur(16px);
 }
@@ -460,7 +489,10 @@ body {
     --md-filled-button-with-leading-icon-trailing-space: 16px;
   }
 }
-[data-testid="notification-badge"] { background: var(--md-sys-color-error) !important; }
+[data-testid="notification-badge"] {
+  background: var(--md-sys-color-error) !important;
+  color: var(--md-sys-color-on-error) !important;
+}
 
 [data-testid="home-hero"] {
   background: var(--md-sys-color-primary-container) !important;
@@ -554,9 +586,56 @@ body {
     border-radius: var(--md-sys-shape-full, 9999px);
     box-sizing: border-box;
   }
+
+  md-outlined-text-field:not([type="textarea"]):not(:defined),
+  md-filled-text-field:not([type="textarea"]):not(.md-search-field):not(:defined),
+  md-outlined-select:not(:defined),
+  md-filled-select:not(:defined) {
+    display: inline-flex;
+    min-height: 48px;
+    box-sizing: border-box;
+    align-self: start;
+  }
 }
 
 @layer components {
+/* 统一单行表单控件高度（48px）并禁止在 Grid/Flex 行内随邻列计数或辅助说明被纵向拉高，
+   保障商户端、审核管理端及弹窗表单中同行控件顶边与框高严格对齐。 */
+md-outlined-text-field:not([type="textarea"]),
+md-filled-text-field:not([type="textarea"]):not(.md-search-field),
+md-outlined-select,
+md-filled-select {
+  align-self: start;
+}
+
+md-outlined-text-field:not([type="textarea"]) {
+  --md-outlined-text-field-container-shape: var(--md-sys-shape-small);
+  --md-outlined-text-field-top-space: 12px;
+  --md-outlined-text-field-bottom-space: 12px;
+}
+
+md-outlined-text-field[type="textarea"] {
+  --md-outlined-text-field-container-shape: var(--md-sys-shape-small);
+}
+
+md-filled-text-field:not([type="textarea"]):not(.md-search-field) {
+  --md-filled-text-field-top-space: 12px;
+  --md-filled-text-field-bottom-space: 12px;
+}
+
+md-outlined-select {
+  min-width: 0;
+  --md-outlined-select-text-field-container-shape: var(--md-sys-shape-small);
+  --md-outlined-field-top-space: 12px;
+  --md-outlined-field-bottom-space: 12px;
+}
+
+md-filled-select {
+  min-width: 0;
+  --md-filled-field-top-space: 12px;
+  --md-filled-field-bottom-space: 12px;
+}
+
 md-filled-button {
   --md-filled-button-container-color: var(--md-sys-color-primary);
   --md-filled-button-label-text-color: var(--md-sys-color-on-primary);
@@ -645,6 +724,104 @@ md-icon-button {
 .layout-leave-to {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* 跨 layout 切换（主站 ↔ 管理后台 / 商户工作台 / 创作中心）启用原生 View Transitions：
+   固定顶栏与桌面侧栏为独立合成层原地平滑交叉溶解，仅让主内容区做 Material You 纵向共享轴过渡，
+   同时屏蔽回退用的 .layout-enter-* 位移以免快照捕获到半透明帧。 */
+html[data-cross-layout-transition="true"] .layout-enter-active,
+html[data-cross-layout-transition="true"] .layout-leave-active {
+  transition: none !important;
+}
+html[data-cross-layout-transition="true"] .layout-enter-from {
+  opacity: 1 !important;
+  transform: none !important;
+}
+html[data-cross-layout-transition="true"] [data-testid="app-topbar"] {
+  view-transition-name: ef-shell-topbar;
+}
+html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"] {
+  view-transition-name: ef-shell-sidebar;
+}
+html[data-cross-layout-transition="true"] [data-testid="app-content"] {
+  view-transition-name: ef-shell-content;
+}
+html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"] [data-testid="user-menu-panel"] {
+  view-transition-name: ef-user-menu-flyout;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-group(ef-shell-topbar) {
+  z-index: 20;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-group(ef-shell-sidebar) {
+  z-index: 30;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-old(ef-shell-topbar),
+::view-transition-new(ef-shell-topbar),
+::view-transition-old(ef-shell-sidebar),
+::view-transition-new(ef-shell-sidebar) {
+  mix-blend-mode: normal;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-group(ef-shell-content) {
+  overflow: clip;
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-image-pair(ef-shell-content) {
+  isolation: isolate;
+}
+::view-transition-old(ef-shell-content) {
+  mix-blend-mode: normal;
+  animation: ef-workspace-out 180ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(ef-shell-content) {
+  mix-blend-mode: normal;
+  animation: ef-workspace-in 280ms cubic-bezier(0.22, 1, 0.36, 1) 165ms both;
+}
+::view-transition-group(ef-user-menu-flyout) {
+  z-index: 40;
+}
+::view-transition-old(ef-user-menu-flyout) {
+  mix-blend-mode: normal;
+  animation: ef-flyout-out 140ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes ef-workspace-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ef-workspace-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ef-flyout-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(4px); }
 }
 
 .page-enter-active,

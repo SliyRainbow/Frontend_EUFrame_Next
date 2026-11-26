@@ -50,6 +50,7 @@ describe('content discovery cards', () => {
     expect(wrapper.get('[data-testid="literature-carousel-frame"]').attributes('href')).toBe('/literature/book-1')
     expect(wrapper.get('[data-testid="literature-carousel-metrics"]').text()).toContain('12,000 words')
     expect(wrapper.get('[data-testid="literature-carousel-read"]').attributes('href')).toBe('/literature/book-1')
+    expect(wrapper.getComponent({ name: 'ActionLink' }).props('icon')).toBe('i-lucide-book-open-text')
     expect(wrapper.get('[data-testid="literature-carousel-choice"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.find('.ui-carousel-pagination__items').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('热门阅读')

@@ -46,6 +46,10 @@ export default {
   "save": "保存配置",
   "keyNotice": "请安全备份部署主密钥；密钥丢失后，已存厂商凭据无法恢复。",
   "saved": "存储位置已保存；敏感凭据不会回显",
-  "testSuccess": "连接测试成功"
+  "testSuccess": "连接测试成功",
+  "saveBeforeTest": "有未保存的修改：连接测试使用的是已保存配置，请先保存再测。",
+  "discardTitle": "放弃未保存的修改",
+  "discardConfirm": "当前存储位置有未保存的修改，切换后这些修改将丢失。确定继续吗？",
+  "discardAction": "放弃修改"
 }
 }

@@ -75,6 +75,49 @@ test('one highlight is static and an empty selection leaves no reserved area', a
   await expect(page.getByTestId('forum-highlights-section')).toHaveCount(0)
 })
 
+test('highlights auto-rotate with live progress when motion is enabled and pause on hover', async ({ page }, info) => {
+  await enter(page)
+  await page.route('**/api/forum/subjects**', route => fulfill(route, [
+    { id: '1', name: '冬日绘画接力', postCount: 42 },
+    { id: '2', name: '小马剧集二刷', postCount: 28 },
+    { id: '3', name: '同人音乐制作', postCount: 19 },
+    { id: '4', name: '马聚见闻录', postCount: 11 }
+  ]))
+  await page.route('**/api/forum/boards', route => fulfill(route, [
+    { id: '1', slug: 'water', name: '聊天灌水', description: '分享日常、创作与小马故事。', icon: 'i-lucide-messages-square', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 128, replyCount: 1024, followCount: 36, followed: false, lastActiveAt: null },
+    { id: '2', slug: 'canon', name: '正剧交流', description: '一起聊聊喜欢的剧集与角色。', icon: 'i-lucide-tv', categorySlug: 'pony', categoryName: '小马交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 64, replyCount: 512, followCount: 24, followed: false, lastActiveAt: null }
+  ]))
+  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, {
+    pinned: [{ id: '1', boardSlug: 'water', boardName: '聊天灌水', type: 'DISCUSSION', status: 'PUBLISHED', solved: false, title: '社区友善交流指南与冬季征集活动说明', excerpt: '', coverImage: '', author: { id: '1', displayName: '站务娘', avatarUrl: '' }, labels: [], pinnedScope: 'GLOBAL', featured: false, locked: false, viewCount: 2400, replyCount: 32, favoriteCount: 12, scoreTotal: 0, createdAt: '2026-11-18T08:00:00Z', lastReplyAt: '2026-11-20T08:00:00Z' }],
+    items: [
+      { id: '300', boardSlug: 'water', boardName: '聊天灌水', type: 'DISCUSSION', status: 'PUBLISHED', solved: false, title: '把这个冬天的灵感，画成一场小马的雪夜冒险', excerpt: '整理了最近两周的草稿与配色笔记，欢迎大家一起交流光影画法！', coverImage: '/forum-highlight-landscape.svg', author: { id: '9', displayName: '云端旅行家', avatarUrl: '' }, labels: [{ id: '1', kind: 'TOPIC', name: '冬日绘画接力' }, { id: '2', kind: 'TAG', name: '插画' }], pinnedScope: 'NONE', featured: true, locked: false, viewCount: 1280, replyCount: 46, favoriteCount: 18, scoreTotal: 12, createdAt: '2026-11-18T08:00:00Z', lastReplyAt: '2026-11-20T08:00:00Z' },
+      { id: '301', boardSlug: 'canon', boardName: '正剧交流', type: 'QUESTION', status: 'PUBLISHED', solved: true, title: '想找几集适合安利新朋友入坑的剧集，大家有什么首推？', excerpt: '最好是节奏轻松、角色魅力突出又不太依赖长主线背景的单集。', coverImage: '', author: { id: '10', displayName: '星光读者', avatarUrl: '' }, labels: [{ id: '2', kind: 'TOPIC', name: '小马剧集二刷' }], pinnedScope: 'NONE', featured: false, locked: false, viewCount: 640, replyCount: 19, favoriteCount: 6, scoreTotal: 0, createdAt: '2026-11-19T08:00:00Z', lastReplyAt: '2026-11-20T09:00:00Z' }
+    ],
+    hasMore: false,
+    nextCursor: null
+  }))
+  await page.goto('/auth/login')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
+  else {
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').locator('a[href="/community"]').first().click()
+  }
+  await expect(page.getByTestId('community-page')).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const carousel = page.getByTestId('forum-highlights')
+  await expect(carousel.locator('.carousel-progress[data-running="true"]')).toBeVisible()
+  if (!info.project.name.includes('mobile')) {
+    await page.setViewportSize({ width: 1440, height: 1080 })
+    await page.screenshot({ path: info.outputPath('forum-community-showcase-light.png'), scale: 'css' })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.screenshot({ path: info.outputPath('forum-community-showcase-dark.png'), animations: 'disabled', scale: 'css' })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await carousel.hover()
+    await expect(carousel.locator('.carousel-progress[data-running="false"]')).toBeVisible()
+  }
+})
+
 test('editors select, reorder and schedule topics while conflicts preserve unsaved edits', async ({ page }, info) => {
   await mockAuthenticatedBackground(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })

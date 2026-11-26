@@ -4,7 +4,7 @@
  *
  * 首屏由 SSR 提供，后续分页使用共享列表交互；商品搜索复用顶栏入口，可见性由后端控制。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
@@ -15,6 +15,7 @@ import StorefrontDiscovery from './StorefrontDiscovery.vue'
 import { useStorefront } from '../../composables/commerce/useStorefront'
 import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useStorefrontDiscovery'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
+import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { childCategories, rootCategories, type StorefrontSort } from '../../features/commerce/model/storefront'
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefront-category'
 
@@ -98,6 +99,89 @@ const priceSortLabel = computed(() => {
   return t('pages.market.sort.price') + arrow
 })
 
+interface PillIndicatorRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const reducedMotion = useReducedMotion()
+const categoriesRef = ref<HTMLElement | null>(null)
+const sortRef = ref<HTMLElement | null>(null)
+const categoryIndicator = ref<PillIndicatorRect | null>(null)
+const categoryIndicatorAnimated = ref(false)
+const sortIndicator = ref<PillIndicatorRect | null>(null)
+const sortIndicatorAnimated = ref(false)
+const shelfTransitioned = ref(false)
+const shelfMotionKey = computed(() => `${categoryId.value ?? 'all'}:${sort.value}:${keyword.value ?? ''}`)
+
+function measurePill(container: HTMLElement | null, selector: string): PillIndicatorRect | null {
+  const active = container?.querySelector<HTMLElement>(selector)
+  if (!container || !active || active.offsetWidth <= 0 || active.offsetHeight <= 0) return null
+  return { x: active.offsetLeft, y: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight }
+}
+
+function pillIndicatorStyle(rect: PillIndicatorRect | null): Record<string, string> | undefined {
+  if (!rect) return undefined
+  return {
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`
+  }
+}
+
+function syncCategoryIndicator(animate = false) {
+  const next = measurePill(categoriesRef.value, '.storefront-category--selected')
+  categoryIndicatorAnimated.value = animate && categoryIndicator.value !== null && next !== null && !reducedMotion.value
+  categoryIndicator.value = next
+  const container = categoriesRef.value
+  if (animate && container && next && container.scrollWidth > container.clientWidth + 1) {
+    const targetLeft = Math.max(0, next.x - (container.clientWidth - next.width) / 2)
+    container.scrollTo?.({ left: targetLeft, behavior: reducedMotion.value ? 'auto' : 'smooth' })
+  }
+}
+
+function syncSortIndicator(animate = false) {
+  const next = measurePill(sortRef.value, 'button[aria-pressed="true"]')
+  sortIndicatorAnimated.value = animate && sortIndicator.value !== null && next !== null && !reducedMotion.value
+  sortIndicator.value = next
+}
+
+let resizeObserver: ResizeObserver | undefined
+function observeIndicatorContainers() {
+  if (!resizeObserver) return
+  resizeObserver.disconnect()
+  if (categoriesRef.value) resizeObserver.observe(categoriesRef.value)
+  if (sortRef.value) resizeObserver.observe(sortRef.value)
+}
+
+onMounted(() => {
+  syncCategoryIndicator(false)
+  syncSortIndicator(false)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      syncCategoryIndicator(false)
+      syncSortIndicator(false)
+    })
+    observeIndicatorContainers()
+  }
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
+watch([categoriesRef, sortRef], () => {
+  observeIndicatorContainers()
+  syncCategoryIndicator(false)
+  syncSortIndicator(false)
+})
+watch([selectedRootId, () => storefront.categories.value.length], () => {
+  void nextTick(() => syncCategoryIndicator(true))
+})
+watch([sort, priceSortLabel], () => {
+  void nextTick(() => syncSortIndicator(true))
+})
+watch(shelfMotionKey, () => { shelfTransitioned.value = true })
+
 </script>
 
 <template>
@@ -141,10 +225,20 @@ const priceSortLabel = computed(() => {
         <!-- 根分类一排；选中某根后它的子分类在下方出现第二排 -->
         <div
           v-if="rootCategories(storefront.categories.value).length"
+          ref="categoriesRef"
           data-testid="market-categories"
           class="storefront-categories"
+          :class="{ 'has-indicator': categoryIndicator !== null }"
           :aria-label="t('pages.market.home.categories')"
         >
+          <span
+            v-if="categoryIndicator"
+            data-testid="market-category-indicator"
+            aria-hidden="true"
+            class="storefront-categories__indicator"
+            :class="{ 'storefront-categories__indicator--animated': categoryIndicatorAnimated }"
+            :style="pillIndicatorStyle(categoryIndicator)"
+          />
           <button
             type="button"
             data-testid="market-category-all"
@@ -152,7 +246,7 @@ const priceSortLabel = computed(() => {
             :class="{ 'storefront-category--selected': categoryId === null }"
             :aria-pressed="categoryId === null"
             @click="applyQuery({ category: null })"
-          ><UIcon name="i-lucide-layout-grid" class="size-4 shrink-0" aria-hidden="true" />{{ t('pages.market.filters.all') }}</button>
+          ><UIcon name="i-lucide-layout-grid" class="size-4 shrink-0" aria-hidden="true" />{{ t('pages.market.filters.all') }}<md-ripple /></button>
           <button
             v-for="category in rootCategories(storefront.categories.value)"
             :key="category.id"
@@ -162,13 +256,14 @@ const priceSortLabel = computed(() => {
             :class="{ 'storefront-category--selected': selectedRootId === category.id }"
             :aria-pressed="selectedRootId === category.id"
             @click="applyQuery({ category: category.id })"
-          ><UIcon :name="storefrontCategoryIcon(category.slug)" class="size-4 shrink-0" aria-hidden="true" />{{ category.displayName }}</button>
+          ><UIcon :name="storefrontCategoryIcon(category.slug)" class="size-4 shrink-0" aria-hidden="true" />{{ category.displayName }}<md-ripple /></button>
         </div>
 
         <div
           v-if="subcategories.length"
+          :key="selectedRootId ?? 'root'"
           data-testid="market-subcategories"
-          class="mt-2 flex flex-wrap gap-2"
+          class="storefront-subcategories mt-2 flex flex-wrap gap-2"
         >
           <!-- 该根下的"全部"：点它就是选中根本身（后端会自动带上启用中的子分类） -->
           <md-filter-chip
@@ -199,19 +294,33 @@ const priceSortLabel = computed(() => {
               {{ t('pages.market.resultCount', { count: storefront.totalElements.value }) }}
             </span>
           </div>
-          <div class="storefront-sort" role="group" :aria-label="t('pages.market.home.sort')">
+          <div
+            ref="sortRef"
+            class="storefront-sort"
+            :class="{ 'has-indicator': sortIndicator !== null }"
+            role="group"
+            :aria-label="t('pages.market.home.sort')"
+          >
+            <span
+              v-if="sortIndicator"
+              data-testid="market-sort-indicator"
+              aria-hidden="true"
+              class="storefront-sort__indicator"
+              :class="{ 'storefront-sort__indicator--animated': sortIndicatorAnimated }"
+              :style="pillIndicatorStyle(sortIndicator)"
+            />
             <button
               type="button"
               data-testid="market-sort-latest"
               :aria-pressed="sort === 'latest'"
               @click="applyQuery({ sort: null })"
-            >{{ t('pages.market.sort.latest') }}</button>
+            >{{ t('pages.market.sort.latest') }}<md-ripple /></button>
             <button
               type="button"
               data-testid="market-sort-price"
               :aria-pressed="sort !== 'latest'"
               @click="togglePriceSort"
-            >{{ priceSortLabel }}</button>
+            >{{ priceSortLabel }}<md-ripple /></button>
           </div>
         </div>
 
@@ -230,6 +339,8 @@ const priceSortLabel = computed(() => {
 
           <EmptyState
             v-else-if="storefront.isEmpty.value"
+            :key="shelfMotionKey"
+            plain
             :message="keyword ? t('pages.market.search.empty', { keyword }) : t('pages.market.empty')"
           />
 
@@ -239,8 +350,10 @@ const priceSortLabel = computed(() => {
               货架感全无。列数比内容页多一档也是同理——买东西是扫视，不是逐条阅读。
             -->
             <div
+              :key="shelfMotionKey"
               data-testid="market-grid"
               class="product-grid"
+              :class="{ 'product-grid--animated': shelfTransitioned }"
             >
               <ProductCard v-for="product in storefront.items.value" :key="product.id" :data="product" />
               <!-- 追加页的骨架与真实卡片同在一个网格里，续得上，不会出现整片空缝 -->
@@ -271,13 +384,38 @@ const priceSortLabel = computed(() => {
 <style scoped>
 .storefront-catalog { container: product-catalog / inline-size; }
 .storefront-catalog__content { display: flex; flex-direction: column; gap: 1rem; }
-.storefront-categories { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding-bottom: 1rem; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
-.storefront-category { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: .5rem .875rem; border-radius: var(--md-sys-shape-small); color: var(--md-sys-color-on-surface-variant); font-size: .875rem; white-space: nowrap; }
-.storefront-category:hover { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-primary); }
-.storefront-category--selected { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.storefront-categories { position: relative; isolation: isolate; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding-bottom: 1rem; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.storefront-categories__indicator,
+.storefront-sort__indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-secondary-container); will-change: transform, width, height; }
+.storefront-categories__indicator--animated,
+.storefront-sort__indicator--animated { transition: transform var(--ui-duration-enter) var(--md-motion-emphasized), width var(--ui-duration-enter) var(--md-motion-emphasized), height var(--ui-duration-standard) var(--md-motion-emphasized); }
+.storefront-category { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; overflow: hidden; padding: .5rem 1rem; border-radius: var(--md-sys-shape-full); color: var(--md-sys-color-on-surface-variant); font-size: .875rem; white-space: nowrap; cursor: pointer; transition: color var(--ui-duration-fast) var(--md-motion-emphasized), background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.storefront-category:not(.storefront-category--selected):hover { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-primary); }
+.storefront-categories:not(.has-indicator) .storefront-category--selected { background: var(--md-sys-color-secondary-container); }
+.storefront-category--selected { color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
 .storefront-category:focus-visible, .storefront-sort button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.storefront-sort { display: flex; gap: .25rem; padding: .25rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-low); font-size: .75rem; }
-.storefront-sort button { padding: .375rem .875rem; border-radius: var(--md-sys-shape-full); color: var(--md-sys-color-on-surface-variant); }
-.storefront-sort button[aria-pressed='true'] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.storefront-subcategories { animation: storefront-subcategories-enter var(--ui-duration-standard) var(--md-motion-emphasized-decelerate); }
+.storefront-sort { position: relative; isolation: isolate; display: flex; gap: .25rem; padding: .25rem; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-low); font-size: .75rem; }
+.storefront-sort button { position: relative; z-index: 1; overflow: hidden; padding: .375rem .875rem; border-radius: var(--md-sys-shape-full); color: var(--md-sys-color-on-surface-variant); cursor: pointer; transition: color var(--ui-duration-fast) var(--md-motion-emphasized), background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.storefront-sort button[aria-pressed='false']:hover { color: var(--md-sys-color-on-surface); }
+.storefront-sort:not(.has-indicator) button[aria-pressed='true'] { background: var(--md-sys-color-secondary-container); }
+.storefront-sort button[aria-pressed='true'] { color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.product-grid--animated { animation: storefront-shelf-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
+@keyframes storefront-subcategories-enter {
+  from { opacity: 0; transform: translate3d(0, -.25rem, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes storefront-shelf-enter {
+  from { opacity: 0; transform: translate3d(0, .5rem, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
 @container product-catalog (max-width: 40rem) { .storefront-categories { flex-wrap: nowrap; overflow-x: auto; padding: .25rem .125rem .75rem; } .storefront-category { flex: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .storefront-categories__indicator--animated,
+  .storefront-sort__indicator--animated,
+  .storefront-category,
+  .storefront-sort button { transition: none; }
+  .storefront-subcategories,
+  .product-grid--animated { animation: none; }
+}
 </style>

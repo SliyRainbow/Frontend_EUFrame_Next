@@ -34,7 +34,7 @@ export const merchantNavigationGroups: NavigationGroup[] = [
       {
         key: 'merchant-after-sales',
         to: '/merchant/after-sales',
-        icon: 'i-lucide-undo-2',
+        icon: 'i-lucide-heart-handshake',
         labelKey: 'merchant.nav.items.afterSales',
         badgeKey: MERCHANT_AFTER_SALE_BADGE_KEY
       },
@@ -49,8 +49,7 @@ export const merchantNavigationGroups: NavigationGroup[] = [
     items: [
       // 资金排在店铺设置前面：结算到手的钱要来这里提，比改店名常用
       { key: 'merchant-finance', to: '/merchant/finance', icon: 'i-lucide-wallet', labelKey: 'merchant.nav.items.finance' },
-      { key: 'merchant-settings', to: '/merchant/settings', icon: 'i-lucide-store', labelKey: 'merchant.nav.items.settings' },
-      { key: 'merchant-return', to: '/', icon: 'i-lucide-arrow-left', labelKey: 'merchant.nav.items.returnHome' }
+      { key: 'merchant-settings', to: '/merchant/settings', icon: 'i-lucide-store', labelKey: 'merchant.nav.items.settings' }
     ]
   }
 ]

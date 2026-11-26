@@ -101,13 +101,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-1.5">
+  <div class="self-start space-y-1.5">
     <UMdSelect
       :model-value="selectValue"
       :options="options"
       :label="t('merchant.products.fields.category')"
       :supporting="supporting"
       :disabled="disabled || loading || failed"
+      variant="outlined"
       :test-id="testId"
       @update:model-value="choose"
     />

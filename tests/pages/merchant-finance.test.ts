@@ -460,7 +460,7 @@ describe('MerchantFinancePage', () => {
     // 余额单：成交额、抽成比例与抽成、所得；订单号链到订单详情
     const order = wrapper.get('[data-testid="merchant-settlement-order-31"]')
     expect(order.text()).toBe('202610010001')
-    expect(order.attributes('href')).toBe('/merchant/orders/9')
+    expect(order.attributes('href')).toBe('/merchant/orders?orderId=9')
     expect(wrapper.get('[data-testid="merchant-settlement-31"]').text()).toContain('余额')
     const breakdown = wrapper.get('[data-testid="merchant-settlement-breakdown-31"]').text()
     expect(breakdown).toContain('成交额 ¥100.00')

@@ -1,5 +1,6 @@
 import { watch } from 'vue'
 import { useNuxtApp, useState } from '#imports'
+import { ApiError } from '../../services/http'
 import { useAuthSession } from './useAuthSession'
 
 interface ResourceLoad { controller: AbortController; promise: Promise<void> }
@@ -55,7 +56,8 @@ export function useSessionResource<T>(key: string, initial: () => T, loader: (si
       try {
         const result = await loader(request.controller.signal)
         if (current()) { value.value = result; loaded.value = true }
-      } catch {
+      } catch (error) {
+        if (error instanceof ApiError) error.silent = true
         // Transient failures retain the current account's previous value; callers may retry.
         if (current()) loaded.value = false
       } finally {

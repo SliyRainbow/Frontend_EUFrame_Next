@@ -247,8 +247,8 @@ describe('storage origins plugin', () => {
     const csp = await renderPage(nitroApp)
     expect(csp).toMatch(/connect-src 'self' blob: \S+ \S+ https:\/\/file\.eqmemory\.cn;/)
     expect(csp).not.toMatch(/connect-src[^;]* https:[ ;]/)
-    // 每个页面仍有自己的 nonce
-    expect(csp).toMatch(/script-src 'self' 'strict-dynamic' 'nonce-[^']+';/)
+    // 每个页面仍有自己的 nonce（Live2D Cubism WebAssembly 同时需要 'wasm-unsafe-eval'）
+    expect(csp).toMatch(/script-src 'self' 'strict-dynamic' 'nonce-[^']+'(?: 'wasm-unsafe-eval')?;/)
   })
 
   it('picks up storage changed in the admin within a refresh interval', async () => {

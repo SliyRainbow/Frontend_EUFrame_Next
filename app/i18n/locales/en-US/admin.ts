@@ -4,6 +4,7 @@
 export default {
   admin: {
     brand: 'Admin Center',
+    reviewBrand: 'Review Center',
     nav: {
       groups: {
         overview: 'Overview',
@@ -17,6 +18,7 @@ export default {
         dashboard: 'Dashboard',
         users: 'Users',
         content: 'Content review',
+        heroPicks: 'Channel picks',
         comments: 'Comments',
         catalog: 'Categories & tags',
         taxonomy: 'Content taxonomy',
@@ -66,22 +68,22 @@ export default {
     },
     contentPassPlans: {
       title: 'Content pass plans',
-      description: 'Manage the 30-day and 15-day premium pass plans and their points prices. Both plans provide the same access; sold records keep their original facts.',
+      description: 'Configure durations, pricing and availability for premium content pass plans',
       create: 'New plan',
       createTitle: 'New plan',
       editTitle: 'Edit plan',
-      created: 'Created',
-      updated: 'Saved',
+      created: 'Plan created',
+      updated: 'Plan saved',
       deleted: 'Deleted “{name}”',
       edit: 'Edit',
       delete: 'Delete',
       deleteTitle: 'Delete plan',
-      deleteConfirm: 'Delete “{name}”? This cannot be undone.',
+      deleteConfirm: 'Delete plan “{name}”? This cannot be undone.',
       deleteBlocked: {
-        sold: 'It has been sold; it can only be unlisted',
-        listed: 'Unlist it before deleting'
+        sold: 'Purchases exist; unlist instead of deleting',
+        listed: 'Unlist before deleting'
       },
-      empty: 'No plans yet',
+      empty: 'No pass plans yet',
       columns: {
         name: 'Plan',
         rating: 'Rating',
@@ -100,25 +102,25 @@ export default {
     },
     decorations: {
       title: 'Decoration shop',
-      description: 'Avatar frames and titles sold by the platform: listing, pricing and availability. Users pay from their wallet with points or balance; no shop is involved.',
+      description: 'Manage platform avatar frames and user titles, pricing and availability',
       create: 'New decoration',
       createTitle: 'New decoration',
       editTitle: 'Edit decoration',
-      created: 'Created',
-      updated: 'Saved',
+      created: 'Decoration created',
+      updated: 'Decoration saved',
       deleted: 'Deleted “{name}”',
       edit: 'Edit',
       delete: 'Delete',
       deleteTitle: 'Delete decoration',
-      deleteConfirm: 'Delete “{name}”? This cannot be undone.',
+      deleteConfirm: 'Delete decoration “{name}”? This cannot be undone.',
       deleteBlocked: {
-        owned: 'Someone has bought it; it can only be unlisted',
-        listed: 'Unlist it before deleting'
+        owned: 'Owned by users; unlist instead of deleting',
+        listed: 'Unlist before deleting'
       },
       allKinds: 'All',
       empty: 'No decorations yet',
       columns: {
-        preview: 'Look',
+        preview: 'Preview',
         name: 'Name',
         price: 'Price',
         status: 'Status',
@@ -129,12 +131,12 @@ export default {
         unlisted: 'Unlisted'
       },
       form: {
-        kind: 'Kind',
-        kindFixed: 'Kind: {kind} (fixed once created)',
+        kind: 'Type',
+        kindFixed: 'Type: {kind} (immutable after creation)',
         image: 'Frame image',
-        imageHint: 'A square transparent image (PNG or WebP). The avatar takes the middle 74%; draw the frame around it.',
+        imageHint: 'Square transparent PNG or WebP. The avatar occupies the center 74%, with the frame drawn around the outer ring.',
         uploadImage: 'Upload image',
-        changeImage: 'Replace',
+        changeImage: 'Replace image',
         uploading: 'Uploading…',
         uploadFailed: 'Image upload failed',
         titleText: 'Title text',
@@ -143,7 +145,7 @@ export default {
       },
       errors: {
         title: 'Enter a title of at most {max} characters',
-        color: 'Use the #rrggbb format',
+        color: 'Enter a color in #RRGGBB format',
         image: 'Upload the frame image'
       }
     },
@@ -202,8 +204,8 @@ export default {
         pinned: { NONE: 'Unpinned', BOARD: 'Pinned in board', GLOBAL: 'Pinned site-wide' },
         featuredOn: 'Marked as featured',
         featuredOff: 'Featured mark removed',
-        lockedOn: 'Locked — replies are closed',
-        lockedOff: 'Unlocked — replies are open',
+        lockedOn: 'Topic locked; new replies disabled',
+        lockedOff: 'Topic unlocked; replies reopened',
         hideSuccess: 'Hidden',
         restoreSuccess: 'Restored',
         deleteSuccess: 'Moved to recycle bin',
@@ -254,7 +256,7 @@ export default {
         edit: 'Edit',
         delete: 'Delete',
         deleteTitle: 'Delete category',
-        deleteHint: 'Delete category "{name}"? Its {count} board(s) become uncategorised — the boards themselves are kept.',
+        deleteHint: 'Delete category "{name}"? Its {count} board(s) will become uncategorised; the boards themselves are kept.',
         form: {
           createTitle: 'New category',
           editTitle: 'Edit category',
@@ -323,8 +325,7 @@ export default {
     },
     products: {
       title: 'Product moderation',
-      // States plainly that the toggle does not gate these powers — operators come here after turning review off
-      description: 'Review submitted products, and edit, take down or delete listed ones at any time. Turning listing review off does not affect these powers.',
+      description: 'Review submitted products, and edit, take down or delete listed items',
       empty: 'No products in this queue',
       approve: 'Approve',
       reject: 'Reject',
@@ -411,21 +412,48 @@ export default {
     evaluations: {
       title: 'Reviews',
       // States the platform can only hide: operators looking for "delete" learn why it is missing
-      description: 'Browse product reviews across the site and hide the ones that break the rules. The platform can hide reviews but never delete or edit what buyers wrote.',
+      description: 'Inspect product reviews across the site, filter low-score or photo reviews, and hide rule-breaking entries. The platform can only hide reviews, never delete or alter buyer text.',
+      tabsLabel: 'Filter reviews by visibility',
+      totalCount: '{count} in total',
+      searchPlaceholder: 'Search review text or merchant reply…',
+      focusLabel: 'Inspection focus',
+      focus: { all: 'All reviews', negative: '1–2★ negative', with_images: 'With photos' },
+      filters: {
+        label: 'Filters',
+        product: 'Product: {name}',
+        user: 'Buyer: {name}',
+        remove: 'Remove this filter'
+      },
+      onlyThisBuyer: 'Only reviews by this buyer',
+      onlyThisProduct: 'Only reviews on this product',
       empty: 'No reviews match this filter',
       visibility: { all: 'All', visible: 'Public', hidden: 'Hidden' },
-      columns: { evaluation: 'Review', product: 'Product', status: 'Status', actions: 'Actions' },
+      columns: { evaluation: 'Review', author: 'Buyer', product: 'Product', status: 'Status & trail', actions: 'Actions' },
       authorUnknown: '(account deleted)',
-      anonymous: 'Anonymous',
+      anonymous: 'Publicly anonymous',
       imported: 'Imported',
-      systemDefault: 'System default',
-      productId: 'Product {id}',
+      systemDefault: 'Auto-positive',
+      systemDefaultPlaceholder: 'Buyer did not write a review before the deadline; recorded as auto-positive',
+      noContent: 'Star rating only, no written comment',
+      merchantReplyLabel: 'Shop reply',
+      photoCount: 'Includes {count} buyer photo(s)',
+      productId: 'Product #{id}',
       hiddenBy: 'By UID {uid} · {date}',
+      hiddenByActor: 'Hidden by {actor} on {date}',
       hide: 'Hide',
       unhide: 'Unhide',
       hideTitle: 'Hide review',
-      hideHint: 'Hidden reviews disappear from the product page and stop counting toward the rating. The author sees this reason on their order, so make it clear.',
+      hideHint: 'Hidden reviews leave the product page right away and stop counting toward its rating. The buyer sees this reason on their order.',
+      presetsLabel: 'Common reasons',
+      presets: {
+        advertising: 'Advertising, external contact details or off-site solicitation',
+        abuse: 'Personal attacks, harassment or abusive language',
+        astroturfing: 'Coordinated review manipulation or fake transaction',
+        inappropriateImage: 'Photos contain prohibited, graphic or infringing content',
+        offTopic: 'Unrelated spam or meaningless flooding'
+      },
       reason: 'Reason',
+      reasonHint: 'Required, up to 200 characters; visible to the buyer on their order',
       hidden: 'Review hidden',
       unhidden: 'Review restored and public again'
     },
@@ -544,7 +572,7 @@ export default {
         merchant: 'Shop',
         type: 'Type',
         status: 'Status',
-        value: 'To refund',
+        value: 'Refund amount',
         createdAt: 'Requested',
         dueAt: 'Due',
         actions: 'Actions'
@@ -553,13 +581,13 @@ export default {
         title: 'After-sales · order {orderNo}',
         loadingTitle: 'After-sales details',
         loadFailed: 'The details could not be loaded. Close and try again.',
-        escalatedHint: 'The buyer disagreed with the shop’s rejection and asked the platform to step in. Read the buyer’s reason and the shop’s rejection before deciding: siding with the buyer is the same as the shop approving; denying closes the request.'
+        escalatedHint: 'The buyer disputed the shop’s rejection and requested platform review. Verify both sides before deciding: siding with the buyer proceeds with the refund or return flow; denying closes the request.'
       },
       fields: {
         order: 'Order',
         buyer: 'Buyer',
         merchant: 'Shop',
-        value: 'To refund',
+        value: 'Refund amount',
         refundTo: 'back via {method}',
         createdAt: 'Requested',
         dueAt: 'Current deadline',
@@ -843,9 +871,9 @@ export default {
       },
       payout: {
         title: 'Payout · {withdrawalNo}',
-        warningTitle: 'Once you reveal the full account, this withdrawal is yours to finish',
-        warning: 'It moves to “Paying out”: the owner can no longer cancel it, and only you can record the payment or reject it — only you know whether the money went out. Closing the window midway is fine; continue later from “Paying out”.',
-        claim: 'Reveal account and start',
+        warningTitle: 'Claim and view full payout account',
+        warning: 'Confirming moves this withdrawal to “Paying out”: the shop owner can no longer cancel it, and only you can record the transfer reference or reject it. Closing this dialog keeps your claim active under “Paying out”.',
+        claim: 'Claim and view account',
         loading: 'Fetching the payout account',
         claimedHint: 'You are paying out this withdrawal: the owner cannot cancel it, and only you can record the payment or reject it. Closing the window changes nothing; continue later from “Paying out”.',
         fields: {
@@ -883,7 +911,7 @@ export default {
     },
     orders: {
       title: 'Orders',
-      description: 'Every order on the site, newest first. Filter by status, look at one shop, or find an exact order number.',
+      description: 'View marketplace orders, delivery progress, payments and after-sales records',
       filterLabel: 'Filter orders by status',
       filters: { all: 'All' },
       totalCount: '{count} in total',
@@ -910,6 +938,9 @@ export default {
       },
       detail: {
         title: 'Order details',
+        drawerSubtitle: 'Inspect items, delivery, cash payments, after-sales, and refund history',
+        closeDrawer: 'Close order details',
+        buyerUnknown: '(Deleted account)',
         back: 'Back to orders',
         missing: 'This order could not be found',
         orderNo: 'Order number',
@@ -928,14 +959,16 @@ export default {
           receiver: 'Recipient',
           address: 'Address',
           tracking: 'Tracking',
+          shippedLabel: 'Shipped',
           shippedAt: 'shipped {time}',
           notShipped: 'Not shipped yet',
           note: 'Shipping note',
           confirmedAt: 'Receipt confirmed',
-          none: 'This order has no delivery details (placed before delivery details existed)'
+          none: 'No delivery details recorded (legacy order)'
         },
         payments: {
           title: 'Cash payments',
+          paidLabel: 'Arrived',
           paidAt: 'arrived {time}',
           toDue: 'Go to “To return”',
           empty: 'No cash payment was ever started for this order'
@@ -963,10 +996,10 @@ export default {
       title: 'Comments',
       description: 'Comments on every work, newest first. Deleting one needs a reason, which its author sees in a notification.',
       tabsLabel: 'Comment status',
-      tabs: { visible: 'Visible', deleted: 'Deleted' },
+      tabs: { visible: 'Visible', pending: 'Pending', deleted: 'Deleted' },
       totalCount: '{count} in total',
       searchPlaceholder: 'Search comment text',
-      columns: { comment: 'Comment', article: 'Work', deletion: 'Deletion', actions: 'Actions' },
+      columns: { comment: 'Comment', author: 'Author', article: 'Work', createdAt: 'Posted', deletion: 'Deletion', actions: 'Actions' },
       filters: {
         label: 'Filters',
         article: 'Work: {name}',
@@ -977,14 +1010,21 @@ export default {
       onlyThisArticle: 'Only comments on this work',
       legacyGuest: 'Legacy guest',
       reply: 'Reply',
+      parentFloor: 'Root comment',
+      parentFallback: 'Replying to comment #{id}',
+      parentDeleted: 'Original comment deleted',
+      replyToUser: 'Replying to {name}',
       replies: '{count} replies',
       likes: '{count} likes',
       untitled: '(Untitled)',
       deletedBy: 'Deleted by {name} on {time}',
+      legacyDeleted: 'Archived legacy deletion (no moderation record)',
       unknownModerator: 'a closed account',
+      approve: 'Approve',
+      approved: 'Comment approved and published',
       delete: 'Delete',
       deleted: 'Deleted {count} comment(s)',
-      empty: { visible: 'No comments match', deleted: 'No deleted comments' },
+      empty: { visible: 'No comments match', pending: 'No comments awaiting review', deleted: 'No deleted comments' },
       deleteDialog: {
         title: 'Delete comment',
         withReplies: 'This is a top-level comment; its {count} replies will be deleted with it.',
@@ -1134,8 +1174,8 @@ export default {
         emptyHint: 'There are no submissions waiting for review'
       },
       health: {
-        title: 'Content governance',
-        subtitle: 'Live snapshot from actual content states',
+        title: 'Content status breakdown',
+        subtitle: 'Distribution across content states',
         attention: 'Needs attention',
         normal: 'Operating normally',
         publishedRate: 'Publish rate',
@@ -1173,6 +1213,7 @@ export default {
     users: {
       title: 'Users',
       subtitle: 'Search, adjust roles / status, modify balance and points',
+      totalCount: '{count} users',
       columns: {
         id: 'ID',
         nickname: 'Nickname',
@@ -1194,10 +1235,20 @@ export default {
         title: 'User detail',
         backToList: 'Back to list',
         viewComments: 'View their comments',
+        viewPublicProfile: 'Public profile',
         sectionProfile: 'Account info',
         systemAccount: 'This is a system placeholder account (such as the one that keeps guest comments from the old site). It does not belong to a person, cannot sign in and cannot be edited.',
-        sectionWallet: 'Wallet adjust',
-        sectionGrowth: 'Growth adjust'
+        sectionWallet: 'Wallet overwrite',
+        sectionWalletHint: 'Note: values entered here overwrite the account balance / points directly. Use Growth adjust to add or deduct deltas.',
+        sectionGrowth: 'Growth & delta adjust',
+        sectionGrowthHint: 'Add or deduct points or experience by +/- delta and recalculate level automatically.'
+      },
+      confirm: {
+        profileTitle: 'Confirm high-impact account change',
+        banMessage: 'Ban account "{name}"? The user will lose sign-in and interaction access.',
+        promoteAdminMessage: 'Promote "{name}" to Administrator (ADMIN)? Administrators hold full site configuration and financial authority.',
+        walletTitle: 'Confirm wallet overwrite',
+        walletMessage: 'This directly overwrites the wallet values: balance {oldBalance} → {newBalance}, points {oldPoints} → {newPoints}. Proceed?'
       },
       form: {
         username: 'Username',
@@ -1212,6 +1263,53 @@ export default {
         adjustType: 'Adjust type',
         adjustTypePoints: 'Points',
         adjustTypeExperience: 'Experience'
+      }
+    },
+    heroPicks: {
+      title: 'Channel picks',
+      description: 'Select standout works for each channel’s top Hero showcase, arrange their display order, and write editorial blurbs without altering the author’s summary.',
+      channelTabsLabel: 'Select content channel',
+      addWork: 'Add featured work',
+      slotSummary: '{picked}/{max} picked · {slots} Hero slots',
+      ruleHint: 'The {channel} Hero showcase displays the first {slots} visible curated works in order; any remaining slots are automatically backfilled from trending works in that channel.',
+      emptyTitle: 'No editorial picks for {channel} yet',
+      emptyDescription: 'The Hero showcase is currently filled automatically from top {slots} trending works. Add works below to curate specific titles and editorial blurbs.',
+      primarySlot: 'Hero #{position}',
+      reserveSlot: 'Queue #{position}',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      remove: 'Remove',
+      authorSummaryPrefix: 'Author summary: ',
+      unavailableBadge: 'Unavailable',
+      unavailableHint: 'This work is no longer public, was taken down, or its author account is restricted; the public Hero will skip it automatically.',
+      recommendationLabel: 'Editorial recommendation',
+      recommendationPlaceholder: 'Write why editors recommend this work for the channel Hero showcase (falls back to author summary if left blank)',
+      recommendationHint: 'Stored independently of the author summary and cleared when removed',
+      unsavedHint: 'You have unsaved ordering or recommendation changes',
+      upToDateHint: 'All changes saved (revision v{version})',
+      resetChanges: 'Discard changes',
+      save: 'Save channel picks',
+      saving: 'Saving…',
+      saved: 'Channel picks saved',
+      loadFailed: 'Could not load channel picks',
+      saveFailed: 'Could not save channel picks',
+      searchFailed: 'Could not search published works',
+      conflictHint: 'Another editor updated this channel’s picks. Reload the latest version before saving.',
+      reloadLatest: 'Reload latest version',
+      picker: {
+        title: 'Add a {channel} pick',
+        description: 'Searches published works in this channel. Up to {max} picks can be queued per channel.',
+        searchPlaceholder: 'Search by work title…',
+        searchAction: 'Search',
+        fullHint: 'This channel already has the maximum of {max} picks. Remove an item first to add another.',
+        empty: 'No published works matched your search',
+        select: 'Select',
+        alreadyPicked: 'Selected'
+      },
+      discardDialog: {
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved channel pick changes. Switching channels or reloading now will discard them.',
+        confirm: 'Discard & continue'
       }
     },
     content: {
@@ -1230,12 +1328,6 @@ export default {
       actions: { review: 'Review', open: 'Open' },
       untitled: 'Untitled submission',
       noSummary: 'No summary provided',
-      editorRecommendation: {
-        title: 'Editorial recommendation', label: 'Recommendation',
-        hint: 'Shown on the featured cover at the top of its section. Clear it to hide the text; the author’s summary stays unchanged.',
-        saved: 'Editorial recommendation saved', loadFailed: 'Could not load the recommendation', saveFailed: 'Could not save the recommendation',
-        reload: 'Reload the latest version'
-      },
       queueEmpty: 'The review queue is clear. Nothing is waiting for review.',
       loadingDetail: 'Loading the review desk…',
       feedback: {
@@ -1253,6 +1345,7 @@ export default {
           category: 'Reason category',
           reason: 'Reason for the author',
           reasonPlaceholder: 'Point out the problem, where it is, and how to fix it',
+          flaggedChaptersPrefix: 'Chapters needing changes: {chapters}\nDetails: ',
           cancel: 'Cancel',
           reject: { title: 'Reject submission', hint: 'Reject "{title}": the work goes back to the author, who receives the reason in a notification.', confirm: 'Reject' },
           rejectRevision: { hint: 'Reject the revision of "{title}": the live version stays as it is; the author receives the reason and can resubmit.' },
@@ -1297,7 +1390,7 @@ export default {
           added: '{count} added',
           removed: '{count} removed',
           modified: '{count} changed',
-          title: 'Title', summary: 'Summary', body: 'Body', cover: 'Cover', tags: 'Tags', taxonomy: 'Categories',
+          title: 'Title', summary: 'Summary', body: 'Body', cover: 'Cover', tags: 'Tags', taxonomy: 'Categories', downloads: 'Download permissions',
           rating: 'Rating', visibility: 'Visibility', details: 'Work details',
           fields: { albumTitle: 'Album title', albumArtist: 'Album artist', releaseDate: 'Release date', layoutStyle: 'Layout', developer: 'Developer', engine: 'Engine' },
           units: { episode: 'Episodes', track: 'Tracks', image: 'Gallery images', release: 'Game releases', chapter: 'Chapters' }
@@ -1315,10 +1408,31 @@ export default {
           music: { empty: 'No tracks.' },
           game: {
             developer: 'Developer', engine: 'Engine', releaseDate: 'Release date', empty: 'No releases.', unnamedRelease: 'Unnamed release',
+            releasesHeading: 'Releases & download resources',
+            releasesSummary: '{releases} releases · {packages} packages · {links} external links',
+            releaseResourceCount: '{packages} files · {links} links',
+            extraDownloads: 'Additional downloadable files',
+            showcaseHeading: 'Game showcase media ({count})',
             download: 'Download', extractionCode: 'Extraction code: {code}', noCode: 'No extraction code', noResources: 'This release has no resources.'
           },
           literature: {
             empty: 'This novel has no chapters yet.', toc: 'Contents', chapterNumber: 'Chapter {number}', words: '{count} words',
+            overview: '{chapters} chapters · {words} words',
+            changedCount: '{count} changed',
+            flaggedCount: '{count} flagged',
+            onlyChanged: 'Changed only ({count})',
+            showToc: 'Show contents ({count})',
+            hideToc: 'Hide contents',
+            flagIssue: 'Flag issue',
+            flagged: 'Flagged',
+            loadMoreChapters: 'Load next {count} chapters ({remaining} remaining)',
+            modes: { single: 'Single chapter', stream: 'Continuous stream' },
+            diff: {
+              toggle: 'Compare with live',
+              removed: 'Live text',
+              added: 'Revised text',
+              expandUnchanged: 'Show {count} unchanged paragraphs'
+            },
             loading: 'Loading the chapter…', loadFailed: 'The chapter could not be loaded', retry: 'Retry', emptyBody: 'This chapter has no text.',
             previous: 'Previous chapter', next: 'Next chapter',
             marks: { added: 'New', rewritten: 'Text changed', renamed: 'Renamed' }
@@ -1329,7 +1443,35 @@ export default {
             eyebrow: 'Work', cover: 'Cover (open the original)', coverEmpty: 'No cover set',
             coverUnavailable: 'Cover file #{id} is unavailable', summaryEmpty: 'No summary provided'
           },
-          author: { eyebrow: 'Author', submissions: 'Works', rejected: 'Rejected' },
+          specs: {
+            unset: 'Not specified',
+            platforms: 'Platforms',
+            developer: 'Developer',
+            engine: 'Engine',
+            releaseDate: 'First release',
+            releaseCount: 'Releases',
+            releaseCountValue: '{count} releases',
+            versions: 'Versions',
+            chapters: 'Chapters',
+            chapterCountValue: '{count} chapters',
+            wordCount: 'Total words',
+            wordCountValue: '{count} words',
+            readingTime: 'Reading time',
+            readingMinutesValue: '~{minutes} min',
+            ebookPolicy: 'Ebook download',
+            albumTitle: 'Album',
+            albumArtist: 'Album artist',
+            musicReleaseDate: 'Release date',
+            tracks: 'Tracks',
+            trackCountValue: '{count} tracks',
+            images: 'Images',
+            imageCountValue: '{count} images',
+            layoutStyle: 'Layout',
+            layouts: { MASONRY: 'Masonry', GRID: 'Grid', SLIDESHOW: 'Slideshow' },
+            episodes: 'Episodes',
+            episodeCountValue: '{count} episodes'
+          },
+          author: { eyebrow: 'Author', publisherEyebrow: 'Publisher account', submissions: 'Works', rejected: 'Rejected' },
           basics: {
             eyebrow: 'Properties', type: 'Type', status: 'Status', visibility: 'Visibility', rating: 'Rating',
             createdAt: 'Created', updatedAt: 'Updated', publishedAt: 'Published', rejectionReason: 'Rejection reason: {reason}'
@@ -1347,7 +1489,10 @@ export default {
             unknownTitle: 'Needs manual confirmation',
             unknownDescription: 'Check code returned by the server: {code}'
           },
-          media: { eyebrow: 'Referenced files', hint: 'Every file the work references, including body images and attachments. Click a name to open it.', empty: 'No referenced files.', fallback: 'Asset #{id}' },
+          media: {
+            eyebrow: 'Referenced files', hint: 'Every file the work references, including body images and attachments. Click a name to open it.', empty: 'No referenced files.', fallback: 'Asset #{id}',
+            allRoles: 'All', expandAll: 'Show all {count} files', collapse: 'Show fewer'
+          },
           roles: {
             COVER: 'Cover', GALLERY_IMAGE: 'Gallery image', GALLERY_THUMBNAIL: 'Gallery thumbnail', VIDEO: 'Video', POSTER: 'Poster',
             SUBTITLE: 'Subtitle', AUDIO: 'Audio', TRACK_COVER: 'Track cover', LYRICS: 'Lyrics file', GAME_PACKAGE: 'Game file',
@@ -1364,18 +1509,57 @@ export default {
         moderatorEditor: {
           info: {
             eyebrow: 'Moderator revision', heading: 'Basics', hint: 'You are correcting the live content. The author and type cannot change; every revision is recorded in the review history.',
-            title: 'Title', summary: 'Summary', tags: 'Tags', tagsHint: 'Separate tags with commas, up to 30', tagsLabel: 'Tags'
+            title: 'Title', rating: 'Content rating', ratingHint: 'Controls reader rating access', visibility: 'Visibility', summary: 'Summary', tags: 'Tags', tagsHint: 'Separate tags with commas, up to 30', tagsLabel: 'Tags'
           },
           cover: {
             eyebrow: 'Cover', heading: 'Choose a cover', selectedAlt: 'Selected cover', empty: 'No cover', groupLabel: 'Cover',
-            none: 'No cover', imageFallback: 'Image #{id}', noImages: 'This work has no image that can be used as a cover.'
+            none: 'No cover', imageFallback: 'Image #{id}', noImages: 'This work has no image that can be used as a cover.',
+            candidateCount: '{count} candidate images'
+          },
+          downloads: {
+            heading: 'Download resources & access policies',
+            hint: 'Configure download requirements per file or external link (allow / disable / sign-in / comment / pass), or attach extra downloadable files.'
           },
           media: { eyebrow: 'Files', heading: 'Attachments and references', hint: 'Add attachments or replace referenced files with new uploads' },
-          body: { eyebrow: 'Body', heading: 'Body' },
+          game: {
+            developer: 'Developer',
+            engine: 'Engine',
+            releaseDate: 'Release date (YYYY-MM-DD)',
+            releaseDateInvalid: 'Use the YYYY-MM-DD format'
+          },
+          music: {
+            albumTitle: 'Album title',
+            albumArtist: 'Album artist',
+            releaseDate: 'Release date (YYYY-MM-DD)'
+          },
+          gallery: {
+            layoutStyle: 'Layout style'
+          },
+          chapters: {
+            heading: 'Chapter content revision',
+            hint: 'Select a chapter to fix its title or text; only modified chapters are updated on save.',
+            selectLabel: 'Chapter to revise',
+            chapterTitle: 'Chapter title',
+            loading: 'Loading chapter content…',
+            loadFailed: 'Could not load chapter content',
+            modifiedBadge: 'Modified',
+            dirtyCount: '{count} modified'
+          },
+          body: { eyebrow: 'Body', heading: 'Body', literatureHeading: 'Introduction' },
           note: 'Revision note',
           noteHint: 'Only the review team can see it: what changed and why',
           cancel: 'Cancel',
           save: 'Save revision'
+        },
+        downloadEditor: {
+          batchLabel: 'Batch download policy',
+          batchApply: 'Apply to all resources',
+          ebookHint: 'Controls reader access when exporting EPUB / TXT / MOBI ebooks',
+          linksHeading: 'External download links',
+          filesHeading: 'Site resources & attached downloads',
+          expandAll: 'Show all {count} download files',
+          collapse: 'Show fewer',
+          empty: 'No downloadable files configured yet. Use the button above to attach one.'
         },
         // Attachment editing and media replacement inside a moderator revision.
         mediaEditor: {
@@ -1386,14 +1570,18 @@ export default {
             add: 'Add attachment',
             replace: 'Replace attachment',
             remove: 'Remove {name}',
-            empty: 'No editable attachment. Existing primary media is not removed here.'
+            empty: 'No editable attachment. Existing primary media is not removed here.',
+            expandAll: 'Show all {count} attachments',
+            collapse: 'Show fewer'
           },
           references: {
             heading: 'Media references',
             hint: 'Replace video, audio, image, subtitle, lyric or game package files; the new file must match the original kind.',
             undo: 'Undo',
             replace: 'Replace file',
-            empty: 'This submission has no replaceable media reference.'
+            empty: 'This submission has no replaceable media reference.',
+            expandAll: 'Show all {count} media references',
+            collapse: 'Show fewer'
           },
           assetFallback: 'Asset #{id}',
           willReplace: 'Will be replaced by asset #{id}',
@@ -1491,16 +1679,20 @@ export default {
     },
     taxonomy: {
       title: 'Content taxonomy',
-      description: 'Maintain subcategory catalogs for videos, music, literature, galleries and games',
+      description: 'Maintain classification dimensions and subcategory catalogs across videos, music, literature, galleries and games. Deactivating a term keeps existing work assignments intact.',
       typeFilter: 'Content domain',
       allTypes: 'All domains',
       catalogHint: 'The catalog is managed here. Deactivating a term preserves existing article assignments.',
+      toolbarSummary: '{dimensions} dimensions · {terms} terms',
+      dimensionTermCount: '{count} terms',
+      dimensionPosition: 'Order {position}',
       selectTypeFirst: 'Select a content domain first',
       loadFailed: 'Could not load the taxonomy catalog',
       saveFailed: 'Could not save the taxonomy catalog',
       newDimension: 'New taxonomy dimension',
       newDimensionHint: 'A dimension represents one independent classification angle, such as genre, format or length.',
       editDimension: 'Edit dimension',
+      editDimensionAction: 'Edit dimension',
       editTerm: 'Edit term',
       key: 'Key',
       nameZh: 'Chinese name',
@@ -1514,12 +1706,13 @@ export default {
       inactive: 'Inactive',
       terms: 'Terms',
       addTerm: 'New term',
-      noTerms: 'This dimension has no terms yet',
+      noTerms: 'This dimension has no terms yet. Use “New term” in the card header to add one.',
       parent: 'Parent term',
       root: 'Top level',
       childTerm: 'Child term',
-      empty: 'No taxonomy dimensions',
-      columns: { name: 'Name', key: 'Key', parent: 'Parent', position: 'Order', status: 'Status', actions: 'Actions' },
+      empty: 'No taxonomy dimensions in this channel yet',
+      emptyHint: 'Each dimension defines one filtering angle (such as genre, format or length). Create a dimension to start building the catalog.',
+      columns: { name: 'Term name', key: 'Key', parent: 'Parent', position: 'Order', status: 'Status', actions: 'Actions' },
       dimensionCreated: 'Dimension created',
       dimensionSaved: 'Dimension saved',
       termCreated: 'Term created',
@@ -1561,19 +1754,22 @@ export default {
         isCycleEnd: 'Cycle end',
         saveAll: 'Save full cycle',
         replaceHint: 'Backend replaces the entire set on save.'
-      }
+      },
+      deleteTitle: 'Delete rule',
+      deleteConfirm: 'Saved rules are deleted immediately from the system and cannot be undone.'
     },
     system: {
       title: 'System settings',
       subtitle: 'Manage site info, feature modules, user and content policies in one place',
+      allSettings: 'All settings',
       reset: 'Reset',
       entries: {
         'user-policy': { title: 'User policy', desc: 'Registration, verification and default account rules' },
-        'content-policy': { title: 'Content policy', desc: 'Publishing review, comments, danmaku and content ratings' },
+        'content-policy': { title: 'Content policy', desc: 'Publishing review, comments and danmaku toggles' },
         'download-policy': { title: 'Download policy', desc: 'Login requirement and tiered rate limits (standard / pass)' },
         'upload-policy': { title: 'Upload settings', desc: 'Global extension allowlist or blocklist and size limits by media category' },
         'community-policy': { title: 'Community policy', desc: 'Posting, review and browsing permissions' },
-        'mall-policy': { title: 'Mall policy', desc: 'Currency, points exchange and transaction rules' },
+        'mall-policy': { title: 'Mall policy', desc: 'Mall switch, listing review, points payment and minimum withdrawal' },
         'mall-payment': { title: 'Mall payment', desc: 'Epay cash channel gateway and merchant credentials' },
         'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
         'site-quotes': { title: 'Footer quotes', desc: 'Manage local quotes and optional sources; an empty library stays hidden' },
@@ -1586,7 +1782,7 @@ export default {
       },
       quotes: {
         add: 'Add quote', count: '{count} / {max} quotes', text: 'Quote {number}', source: 'Source (optional)',
-        remove: 'Remove quote {number}', empty: 'Your library is empty. Add a thought to share.',
+        remove: 'Remove quote {number}', empty: 'No footer quotes configured yet. Use the button above to add one.',
         invalid: 'Use unique, non-empty quotes: at most 200 characters per quote, 80 per source, and 200 quotes.'
       },
       sensitivePlaceholder: 'Hidden for security; leave blank to keep unchanged',
@@ -1635,10 +1831,10 @@ export default {
         site_basic: { title: 'Site basics', desc: 'Site name, logo, ICP filing and copyright' },
         feature_modules: { title: 'Feature modules', desc: 'Toggle content modules; disabled ones are hidden from the public nav' },
         user_policy: { title: 'Users & signup', desc: 'Registration switch, verification and default account policy' },
-        content_policy: { title: 'Content & review', desc: 'Publish review, comments, danmaku and upload limits' },
+        content_policy: { title: 'Content & review', desc: 'Publishing review, comments and danmaku toggles' },
         download_policy: { title: 'Download policy', desc: 'Login requirement and rate limits for standard and pass users' },
         community_policy: { title: 'Community forum', desc: 'Posting, review and browsing permissions' },
-        mall_policy: { title: 'Community mall', desc: 'Currency, points exchange and trade policy' },
+        mall_policy: { title: 'Community mall', desc: 'Mall switch, listing review, points payment and minimum withdrawal' },
         mall_payment: { title: 'Mall payment', desc: 'Epay (cash) channel configuration' },
         storage_config: { title: 'Upload & storage', desc: 'Storage backend, CDN and object-storage credentials' },
         mail_config: { title: 'Mail service', desc: 'SMTP config (for verification codes / notifications)' },
@@ -1756,7 +1952,7 @@ export default {
       help: {
         site_basic: { keywords: 'Separate multiple keywords with commas' },
         content_policy: {
-          sensitiveWords: 'Matched words are blocked / replaced; comma-separated'
+          sensitiveWords: 'Blocks submissions containing matched terms across works, comments, forum posts, danmaku, product reviews, and account names; separate with newlines, commas, or semicolons'
         },
         download_policy: {
           requireLogin: 'When off, guests can download too (not recommended); rate limits are the core guard against hotlinking and scraping',
@@ -1779,7 +1975,7 @@ export default {
           s3Endpoint: 'Supports Cloudflare R2, MinIO, and S3-compatible OSS/COS endpoints.',
           workerGatewayBaseUrl: 'For example https://bucket.eqmemory.cn, without an object path.'
         },
-        announcement: { maintenanceMode: 'When on, only admins can access (needs backend enforcement)' },
+        announcement: { maintenanceMode: 'When enabled, only administrators can access the site; visitors and regular members see the maintenance page' },
         user_policy: {
           requireEmailVerification: 'New users must enter a code sent to their email before registering. Turn on and test mail delivery first; while this is on, nobody can register if mail stops working.'
         },

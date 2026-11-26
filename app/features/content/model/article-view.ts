@@ -26,6 +26,8 @@ export interface ArticleCommentView {
   highlighted?: boolean
   /** 论坛楼中楼总数（文章评论不使用）；大于 children.length 时渲染"展开全部"入口 */
   childCount?: number
+  /** 服务端已加载的回复分页锚点；本地新增回复不推进它。 */
+  childCursor?: string | null
   /**
    * 服务端净化后的富文本（论坛回复与文章评论共用）。
    * 存在时优先按富文本渲染，content 仍是纯文本兜底（纯文本老评论只有 content）。
@@ -42,11 +44,12 @@ export interface ArticleCommentView {
   authorGuest?: boolean
   /** 回复的是老站游客：replyToUser 是那位游客的昵称，同样没有主页可去 */
   replyToGuest?: boolean
-  /**
-   * 封禁作者的评论/楼层对当前读者屏蔽：楼层照留，正文换成屏蔽提示，不再提供点赞、回复等操作。
+  /** 封禁作者的评论/楼层对当前读者屏蔽：楼层照留，正文换成屏蔽提示，不再提供点赞、回复等操作。
    * 论坛的版主与管理员照常看原文（只有 authorBanned）；作品评论没有这种特权视角，两者总是一起出现。
    */
   contentMasked?: boolean
+  /** 发表后处于待人工审核状态（公开评论列表暂不展示） */
+  pending?: boolean
 }
 
 export interface ArticleAuthorView {

@@ -9,6 +9,10 @@
 export default {
   merchant: {
     brand: '商户中心',
+    common: {
+      refresh: '刷新',
+      totalCount: '共 {count} 条'
+    },
     // 暂停 = 不能经营，但已付款的单照样要发、售后照样要答复；关闭 = 全部只读
     suspended: '店铺已被平台暂停：暂时不能上新、修改商品、回复评价或修改店铺资料。买家已付款的订单仍要按时发货，售后申请也要照常答复。如有疑问请联系平台。',
     closed: '店铺已关闭，后台只能查看，不能再发货或处理售后。还没处理完的售后到期后会由系统按规则自动处理。如有疑问请联系平台。',
@@ -32,13 +36,31 @@ export default {
     },
     dashboard: {
       title: '商户工作台',
-      description: '这里只放需要你处理的事：先发货，再看在途，最后才是等待付款的单。',
+      description: '实时掌握订单履约进度、售后待办与店铺结算资金概况。',
       todo: {
         paid: '待发货',
         shipped: '运送中',
-        pending_payment: '待买家付款'
+        pending_payment: '待买家付款',
+        after_sales: '待处理售后'
       },
-      available: '可提现'
+      available: '可提现',
+      visitShop: '查看店铺页',
+      quickActionsTitle: '常用经营入口',
+      charts: {
+        orderStatusTitle: '订单状态分布',
+        orderStatusTotal: '全部订单',
+        fundsTitle: '店铺资金构成',
+        fundsSubtitle: '实时结算与提现账本金额分布（元）',
+        fundsUnavailable: '资金概况暂未加载，可前往资金页查看明细。',
+        settledSummary: '已结算 {orders} 单 · 累计入账 {points} 积分',
+        fundsItems: {
+          available: '可提现',
+          pending: '待结算',
+          withdrawing: '提现中',
+          withdrawn: '已提现',
+          commission: '累计抽成'
+        }
+      }
     },
     finance: {
       title: '资金',
@@ -182,6 +204,13 @@ export default {
       buyerUnknown: '（账号已注销）',
       receiver: '收货人',
       tracking: '物流',
+      createdAt: '下单于',
+      viewDetail: '订单详情',
+      itemCount: '共 {count} 件',
+      noShipment: '暂无收货与物流记录',
+      freightIncluded: '含运费 ¥{amount}',
+      pointsFreightIncluded: '含运费 {points} 积分',
+      shipmentMissing: '历史迁移订单缺少收货地址快照，暂不支持线上登记发货',
       ship: '发货',
       status: {
         all: '全部',
@@ -204,6 +233,11 @@ export default {
     },
     orderDetail: {
       title: '订单详情',
+      drawerSubtitle: '核对成交明细、收货信息与状态轨迹',
+      closeDrawer: '关闭订单详情',
+      openFullPage: '独立页面查看',
+      back: '返回订单列表',
+      buyerInfo: '买家与支付',
       lines: '商品明细',
       total: '合计',
       shipment: '收货与物流',
@@ -435,9 +469,21 @@ export default {
       productDiscount: '商品折扣',
       createTitle: '新建商品',
       editTitle: '编辑商品',
+      editProduct: '编辑商品',
       edit: '编辑',
+      viewInMarket: '店面预览',
       empty: '这里还没有商品，先建一个吧。',
       skus: '规格',
+      skuCount: '商品规格（{count}）',
+      totalStock: '总库存 {count}',
+      attrCount: '参数 {count} 项',
+      listColumns: {
+        price: '售价',
+        stock: '库存',
+        multiVariants: '共 {count} 款规格',
+        priceRange: '{min} ~ {max}'
+      },
+      skuInactive: '已停用',
       noSku: '还没有规格，添加一条后才能上架。',
       addSku: '添加规格',
       addSkuTitle: '添加规格',
@@ -462,6 +508,87 @@ export default {
         rejected: '已驳回',
         delisted: '已下架',
         suspended: '已被平台下架'
+      },
+      delete: {
+        action: '删除',
+        title: '彻底删除商品',
+        confirmHint: '确定要彻底删除「{title}」吗？删除后商品与规格无法恢复，已完成的历史订单快照不受影响。',
+        confirm: '确认删除',
+        deleted: '商品已彻底删除'
+      },
+      quickSku: {
+        action: '改价/库存',
+        title: '快捷调整价格与库存',
+        hint: '在售商品直接调整规格价格或补货不会触发图文重审，保存后即时生效。',
+        saved: '规格价格与库存已更新'
+      },
+      editor: {
+        backToList: '返回商品列表',
+        createSubtitle: '填写商品图文、设置单规格或多规格定价库存，可保存草稿或一步直接上架。',
+        editSubtitle: '统一维护商品主图、规格库存、参数表与图文详情。',
+        listedReviewNotice: '当前站点已开启商品审核：仅调整规格价格与库存将保持在售状态；若修改标题、主图、分类、参数或图文详情，保存后将重新进入待审队列。',
+        sections: {
+          basicAndMedia: '基础信息与商品主图',
+          basicAndMediaHint: '设置商品标题、分类与展示主图，第 1 张主图自动作为商品列表封面。',
+          pricingAndSkus: '价格、规格与库存',
+          pricingAndSkusHint: '无款式区分的周边直接用「单规格」即可；多款式商品切换至「多规格」在一张表内统一配置。',
+          detailsAndSpecs: '商品参数与图文详情',
+          detailsAndSpecsHint: '补充材质、尺寸等结构化参数及富文本详情说明。'
+        },
+        gallery: {
+          title: '商品主图',
+          hint: '最多 {max} 张，支持本地多选上传或从媒体库选择。首张主图将作为商品卡片封面展示。',
+          coverBadge: '封面主图',
+          uploadLocal: '本地上传',
+          uploadingCount: '上传中 ({count})…',
+          pickFromLibrary: '从媒体库选择',
+          setAsCover: '设为封面',
+          moveLeft: '前移',
+          moveRight: '后移',
+          remove: '移除图片',
+          uploadFailed: '图片上传失败，请检查文件格式与大小后重试'
+        },
+        skuImage: {
+          add: '配图',
+          change: '换图',
+          dialogTitle: '设置规格图片',
+          dialogHint: '买家切换该款式时优先展示此图；留空则默认展示商品封面主图。',
+          uploadLocal: '本地上传新图',
+          pickFromLibrary: '从媒体库选择',
+          pickFromGallery: '直接选用商品主图',
+          clear: '清除规格图'
+        },
+        variants: {
+          singleMode: '单规格',
+          singleModeDesc: '统一售价与库存',
+          multipleMode: '多规格',
+          multipleModeDesc: '多款式/尺寸独立定价',
+          defaultSingleName: '默认规格',
+          singleSkuNameLabel: '规格显示名（选填）',
+          singleSkuNameHint: '默认显示为「默认规格」，也可自定义如「标准装」「单枚」。',
+          batchTitle: '批量填充',
+          batchPriceAmount: '批量现金价',
+          batchPricePoints: '批量积分价',
+          batchStock: '批量库存',
+          batchApply: '应用到全部款式',
+          addVariant: '添加款式规格',
+          activeLabel: '可售',
+          inactiveLabel: '停售',
+          duplicateCodeError: '规格编码「{code}」重复，同一商品下各规格编码须唯一。',
+          originalAmountError: '划线原价须填写现金价且不能低于现金售价。',
+          incompleteHint: '上架前请填写商品标题，并确保至少有一条可售规格已填妥价格（现金价或积分价）与库存。'
+        },
+        actions: {
+          saveDraft: '保存草稿',
+          saveChanges: '保存修改',
+          submitListing: '立即上架',
+          submitForReview: '提交上架审核',
+          saving: '正在保存…',
+          draftSaved: '商品草稿已保存',
+          changesSaved: '商品修改已保存',
+          listedSuccess: '商品已成功上架',
+          submittedForReview: '商品已提交上架审核'
+        }
       },
       media: {
         images: '商品图册',

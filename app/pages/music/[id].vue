@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useMusicDetail } from '../../composables/content/useMusicDetail'
@@ -14,7 +15,7 @@ import { useContentAuthorActions } from '../../composables/content/useContentAut
 import { useSeo } from '../../composables/ui/useSeo'
 import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
 import type { MusicDetailDTO } from '../../features/content/model/music-detail'
-import { isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type FetchArticleDetailOptions, type ArticleDetailFetcher } from '../../features/content/api/article-detail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type FetchArticleDetailOptions, type ArticleDetailFetcher } from '../../features/content/api/article-detail'
 import { fetchContentArticle } from '../../features/content/api/content-article'
 import {
   fetchArticleActionStatus,
@@ -73,6 +74,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
         signal: context.signal
       })
     } catch (err) {
+      if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
       if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: '音乐资源不存在' })
       if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload('music.detail.ratingRestricted'))
       throw err
@@ -80,7 +82,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
   },
   { dedupe: 'cancel' }
 )
-const { detail, loaded, commentsPending, recommendationsPending, error: clientError, loadDeferred } = useMusicDetail(id, {
+const { detail, loaded, commentsPending, recommendationsPending, commentsError, recommendationsError, retrySection, error: clientError, loadDeferred } = useMusicDetail(id, {
   apiBase: apiBase.value,
   initialDetail,
   viewerKey: sessionKey,
@@ -122,6 +124,15 @@ function ensurePageQueue() {
   if (!loaded.value || !detail.value.audioSources.length) return
   musicRuntime.ensureQueue(detail.value)
 }
+
+watch(
+  () => [detail.value.author.id, detail.value.author.nickname, detail.value.author.avatarUrl],
+  () => {
+    if (loaded.value && musicRuntime.meta.value?.articleId === detail.value.id) {
+      musicRuntime.ensureQueue(detail.value)
+    }
+  }
+)
 
 /** 全屏播放这部作品：全站播放器放着别的作品时先换成这部（不自动开始放） */
 function openFullPlayer() {
@@ -177,6 +188,8 @@ const {
   submitting: commentSubmitting,
   loadingMore: commentLoadingMore,
   likingIds: commentLikingIds,
+  expandingIds: commentExpandingIds,
+  expandChildren: expandCommentChildren,
   totalCount: commentTotalCount,
   sort: commentSort,
   submit: submitComment,
@@ -184,6 +197,7 @@ const {
   changeSort: handleCommentSortChange,
   toggleLike: handleCommentLike
 } = useArticleComments({
+    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
   comments,
   cursor: commentCursor,
@@ -194,9 +208,9 @@ const {
   count: commentCount,
   onLoginRequired: () => { void goToAuthPage('login') },
   onCountChange: delta => bumpActionCount('comment', delta),
-  onSubmitSuccess: () => {
-    feedback.success(t('feedback.actions.commentPosted'))
-    void refreshInitialDetail()
+  onSubmitSuccess: ({ pending }) => {
+    feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
+    if (!pending) void refreshInitialDetail()
   },
   onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
   onCommentsClosed: () => siteSettings.refresh()
@@ -283,7 +297,9 @@ const contentDownload = useContentDownload()
           <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="music-detail-taxonomy" :terms="detail.taxonomy" section-path="/music" />
           <ContentTagList v-if="detail.tags.length" :tags="detail.tags" />
         </ContentDescription>
+        <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
         <CommentPanel
+          v-if="!commentsError"
           reportable
           mentionable
           multiline
@@ -292,12 +308,12 @@ const contentDownload = useContentDownload()
           :submitting="commentSubmitting"
           :has-more="commentHasMore"
           :loading-more="commentLoadingMore"
-          :liking-ids="commentLikingIds"
-          :total-count="commentTotalCount"
+          :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :total-count="commentTotalCount"
           :target-comment-id="targetCommentId"
           :loading="showSkeleton || commentsPending"
           :allow-creation="siteSettings.settings.value.content.allowComments"
           :sort="commentSort"
+          @comment-expand-children="expandCommentChildren"
           @comment-submit="submitComment"
           @comment-like="handleCommentLike"
           @load-more="loadMoreComments"
@@ -320,6 +336,7 @@ const contentDownload = useContentDownload()
           @view-user-center="handleViewUserCenter"
           @view-author="handleViewAuthor"
         />
+        <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
       </template>
     </ContentDetailLayout>
