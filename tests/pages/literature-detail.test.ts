@@ -86,6 +86,7 @@ async function mountPage() {
 
 describe('LiteratureDetailPage', () => {
   beforeEach(() => {
+    window.localStorage.clear()
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
     ;(globalThis as { $fetch?: unknown }).$fetch = pageFetch
@@ -178,6 +179,19 @@ describe('LiteratureDetailPage', () => {
     const latest = wrapper.get('[data-testid="literature-latest-chapter"]')
     expect(latest.attributes('href')).toBe('/literature/9/chapters/4')
     expect(latest.text()).toContain('第4章')
+  })
+
+  it('resumes from the last read chapter when local reading progress exists beyond chapter 1', async () => {
+    window.localStorage.setItem('euframe_literature_reading_progress_v1', JSON.stringify({
+      9: { chapterId: '4', updatedAt: 1000 }
+    }))
+    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2' })
+    const wrapper = await mountPage()
+
+    const start = wrapper.get('[data-testid="literature-start-reading"]')
+    expect(start.attributes('href')).toBe('/literature/9/chapters/4')
+    expect(start.text()).toContain('继续阅读 · 第 2 章')
+    expect(wrapper.get('[data-testid="literature-toc-4"]').attributes('aria-current')).toBe('page')
   })
 
   it('keeps an introduction visible without inventing a reading destination when no chapter is published', async () => {

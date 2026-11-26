@@ -190,8 +190,9 @@ function handleRichTextClick(event: MouseEvent) {
 }
 .article-rich-text--reading {
   color: var(--md-sys-color-on-surface);
-  font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
-  line-height: 1.95;
+  font-family: var(--reader-font-family, inherit);
+  font-size: var(--reader-font-size, clamp(1rem, 0.96rem + 0.2vw, 1.125rem));
+  line-height: var(--reader-line-height, 1.95);
 }
 .article-rich-text--reading :deep(p) {
   margin: 0 0 1.35em;

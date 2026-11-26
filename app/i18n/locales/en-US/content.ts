@@ -646,7 +646,8 @@ export default {
       words: '{count} words', minutes: 'About {count} min',
       readingGuide: 'Reading guide', collapseToc: 'Hide contents',
       notFound: 'This literary work does not exist', loadFailed: 'The literary work could not be loaded', retry: 'Reload', emptyBody: 'The author has not published the main text yet.',
-      intro: 'About this work', toc: 'Contents', chapterCount: '{count} chapters', chapterWords: '{count} words', startReading: 'Start reading',
+      intro: 'About this work', toc: 'Contents', chapterCount: '{count} chapters', chapterWords: '{count} words',
+      startReading: 'Start reading', continueReading: 'Continue · Ch. {chapter}',
       latestChapter: 'Updated {date}', updated: 'Last updated', updatedTo: 'Updated to', latest: 'Latest chapter', noChapters: 'No online chapters are available.',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },
@@ -654,10 +655,22 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     },
     reader: {
-      backToWork: 'Back to the work', toc: 'Contents', closeToc: 'Close contents', previous: 'Previous chapter', next: 'Next chapter',
+      backToWork: 'Back to the work', toc: 'Contents', closeToc: 'Close contents', sortAsc: 'Oldest first', sortDesc: 'Latest first', previous: 'Previous chapter', next: 'Next chapter',
       position: 'Chapter {current} of {total}', words: '{count} words in this chapter', publishedAt: 'Published {date}',
-      end: 'This is the latest chapter', notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
-      retry: 'Try again', pager: 'Chapter navigation'
+      end: 'This is the latest chapter',
+      notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
+      retry: 'Try again', pager: 'Chapter navigation',
+      settings: {
+        trigger: 'Reading settings', title: 'Reading appearance', reset: 'Reset',
+        fontFamily: 'Typeface',
+        fonts: { sans: 'Sans', serif: 'Serif' },
+        fontSize: 'Size',
+        sizes: { sm: 'S', md: 'M', lg: 'L', xl: 'XL' },
+        lineSpacing: 'Line height',
+        spacings: { compact: 'Compact', normal: 'Default', relaxed: 'Relaxed' },
+        pageWidth: 'Column width',
+        widths: { compact: 'Narrow', standard: 'Standard', wide: 'Wide' }
+      }
     }
   },
   game: {

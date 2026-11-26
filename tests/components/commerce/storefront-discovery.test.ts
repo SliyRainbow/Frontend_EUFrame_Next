@@ -28,6 +28,16 @@ it('shows named offers and switches the arrival product without inventing prices
   expect(wrapper.get('[data-testid="storefront-department-link"]').attributes('href')).toBe('/market?category=10')
 })
 
+it('shows the centered sold-out emblem instead of the discount badge when a promoted item sells out', async () => {
+  const soldOutOffer = { ...product, id: '119', soldOut: true }
+  const wrapper = mount(StorefrontDiscovery, { props: { data: { ...empty, promotions: [soldOutOffer] } }, global })
+  await flushPromises()
+  const card = wrapper.get('[data-testid="storefront-promotion-product"]')
+  expect(card.classes()).toContain('storefront-promotion--sold-out')
+  expect(card.get('[data-testid="storefront-promotion-sold-out"]').text()).toContain('已售罄')
+  expect(card.find('[data-testid="storefront-promotion-discount"]').exists()).toBe(false)
+})
+
 it('renders loading and empty data without owning a separate failure state', async () => {
   const wrapper = mount(StorefrontDiscovery, { props: { data: null }, global })
   expect(wrapper.find('[data-testid="storefront-discovery-skeleton"]').exists()).toBe(true)

@@ -52,7 +52,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
   return { workRequests: () => workRequests }
 }
 
-test('reader centers its full width when closed, gives way to the desktop directory and overlays it on mobile', async ({ page, context }, info) => {
+test('reader uses a generous PC measure and opens an anchored content-layer popover on desktop or bottom sheet on mobile', async ({ page, context }, info) => {
   test.setTimeout(60000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -66,12 +66,13 @@ test('reader centers its full width when closed, gives way to the desktop direct
   const toggle = page.getByTestId('literature-chapter-toc-open')
   const toolbar = page.getByTestId('literature-chapter-toolbar')
   const back = page.getByTestId('literature-chapter-work-link')
+  const topbar = page.getByTestId('app-topbar')
+
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 })
       await reader.evaluate(element => { element.closest('[data-testid="app-content"]')!.scrollTop = 400 })
-      const wide = await reader.evaluate(element => element.clientWidth >= 1152)
       await expect(toggle).toBeInViewport()
       await expect(back).toBeInViewport()
       const returnBounds = (await back.boundingBox())!
@@ -79,6 +80,7 @@ test('reader centers its full width when closed, gives way to the desktop direct
       expect(Math.abs(returnBounds.y + returnBounds.height / 2 - toggleBounds.y - toggleBounds.height / 2)).toBeLessThan(1)
       expect(toggleBounds.x).toBeGreaterThanOrEqual(returnBounds.x + returnBounds.width)
       await expect(toc).toBeHidden()
+
       const readingPosition = () => surface.evaluate(element => {
         const bounds = element.getBoundingClientRect()
         const scroller = element.closest('[data-testid="app-content"]')!
@@ -88,27 +90,26 @@ test('reader centers its full width when closed, gives way to the desktop direct
       const readerBounds = (await reader.boundingBox())!
       expect(Math.abs(before.left + before.width / 2 - readerBounds.x - readerBounds.width / 2)).toBeLessThan(1)
       expect(before.width).toBeCloseTo(Math.min(readerBounds.width, 1024), 0)
+
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await expect(toc).toBeVisible()
       await expect(toc.locator('..')).toHaveCSS('opacity', '1')
-      if (wide) {
-        const opened = await readingPosition()
-        expect(opened.width).toBeLessThan(before.width)
-        expect(opened.left).toBeLessThan(before.left)
-        expect(opened.left).toBeCloseTo(readerBounds.x, 0)
-        expect(opened.scrollTop).toBeGreaterThan(0)
-        expect((await toc.boundingBox())!.x).toBeGreaterThanOrEqual((await surface.boundingBox())!.x + (await surface.boundingBox())!.width)
-        expect(await surface.getByTestId('article-rich-text').evaluate(element => element.clientWidth)).toBeGreaterThan(688)
+
+      expect(await readingPosition()).toEqual(before)
+      const panelBounds = (await toc.boundingBox())!
+      const topbarBounds = (await topbar.boundingBox())!
+      expect(panelBounds.y).toBeGreaterThanOrEqual(topbarBounds.y + topbarBounds.height)
+
+      if (width >= 640) {
+        expect(Math.abs((panelBounds.x + panelBounds.width) - (toggleBounds.x + toggleBounds.width))).toBeLessThanOrEqual(4)
+        expect(panelBounds.y).toBeGreaterThan(toggleBounds.y + toggleBounds.height)
       } else {
-        expect(await readingPosition()).toEqual(before)
-        const panelBounds = (await toc.boundingBox())!
-        const contentBounds = (await surface.boundingBox())!
-        expect(panelBounds.x).toBeLessThan(contentBounds.x + contentBounds.width)
-        expect(panelBounds.x + panelBounds.width).toBeGreaterThan(contentBounds.x)
-        expect(panelBounds.y).toBeLessThan(contentBounds.y + contentBounds.height)
-        expect(panelBounds.y + panelBounds.height).toBeGreaterThan(contentBounds.y)
+        expect(Math.abs(panelBounds.x)).toBeLessThanOrEqual(2)
+        expect(Math.abs(panelBounds.width - width)).toBeLessThanOrEqual(2)
+        expect(Math.abs(panelBounds.y + panelBounds.height - 1000)).toBeLessThanOrEqual(2)
       }
+
       await expect(page.getByTestId('literature-toc-48')).toHaveAttribute('aria-current', 'page')
       await expect.poll(() => list.evaluate(element => {
         const current = element.querySelector('[aria-current="page"]')!.getBoundingClientRect()
@@ -121,20 +122,17 @@ test('reader centers its full width when closed, gives way to the desktop direct
       expect(await toc.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       await page.screenshot({ path: info.outputPath(`reader-${width}-${theme}.png`), scale: 'css', animations: 'disabled' })
+
       await page.getByTestId('literature-toc-48').focus()
       await page.keyboard.press('Escape')
       await expect(toc).toBeHidden()
       await expect(toggle).toBeFocused()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      const restored = await readingPosition()
-      if (wide) {
-        expect(restored.left).toBeCloseTo(before.left, 0)
-        expect(restored.width).toBeCloseTo(before.width, 0)
-        expect(restored.scrollTop).toBeGreaterThan(0)
-      } else expect(restored).toEqual(before)
+      expect(await readingPosition()).toEqual(before)
       await page.screenshot({ path: info.outputPath(`reader-${width}-${theme}-closed.png`), scale: 'css', animations: 'disabled' })
     }
   }
+
   await reader.evaluate(element => {
     const scroller = element.closest('[data-testid="app-content"]')!
     scroller.scrollTop = scroller.scrollHeight
@@ -148,12 +146,15 @@ test('reader centers its full width when closed, gives way to the desktop direct
   await toggle.click()
   await expect(toc).toBeVisible()
   expect(await endPosition()).toEqual(atEnd)
-  await page.getByTestId('literature-chapter-toc-close').click()
+  await page.keyboard.press('Escape')
   await expect(toc).toBeHidden()
+  await expect(toggle).toBeFocused()
   expect(await endPosition()).toEqual(atEnd)
+
   await toggle.click()
   await toolbar.click({ position: { x: 1, y: 1 } })
   await expect(toc).toBeHidden()
+
   await toggle.click()
   await page.getByTestId('literature-toc-49').click()
   await expect(page).toHaveURL(/\/literature\/1678\/chapters\/49$/)
@@ -167,7 +168,8 @@ test('reader centers its full width when closed, gives way to the desktop direct
 })
 
 test('a single chapter still opens its directory and closes it when the current chapter is selected', async ({ page, context }, info) => {
-  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 320 : 1024, height: 900 })
+  const isMobile = info.project.name.includes('mobile')
+  await page.setViewportSize({ width: isMobile ? 320 : 1024, height: 900 })
   await openReader(page, context, 1, 1)
   const toggle = page.getByTestId('literature-chapter-toc-open')
   const toc = page.getByTestId('literature-chapter-toc')
@@ -179,7 +181,11 @@ test('a single chapter still opens its directory and closes it when the current 
   await expect(toc).toBeHidden()
   await expect(toggle).toBeFocused()
   await toggle.click()
-  await page.getByTestId('literature-chapter-toc-close').click()
+  if (isMobile) {
+    await page.getByTestId('literature-chapter-toc-close').click()
+  } else {
+    await page.keyboard.press('Escape')
+  }
   await expect(toggle).toBeFocused()
   await expect(toc).toBeHidden()
   await expect(page.getByTestId('literature-chapter-previous')).toHaveCount(0)
@@ -187,26 +193,62 @@ test('a single chapter still opens its directory and closes it when the current 
   await expect(page.getByTestId('literature-chapter-end')).toBeVisible()
 })
 
-test('the directory slides in from the right and respects reduced motion', async ({ page, context }, info) => {
-  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1920, height: 1000 })
+test('the directory drops down on desktop, slides up from the bottom on mobile and respects reduced motion', async ({ page, context }, info) => {
+  const isMobile = info.project.name.includes('mobile')
+  await page.setViewportSize({ width: isMobile ? 412 : 1920, height: 1000 })
   await openReader(page, context, 60, 48)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const toggle = page.getByTestId('literature-chapter-toc-open')
   const toc = page.getByTestId('literature-chapter-toc')
-  const readTransform = await sampleTransition(page.getByTestId('literature-chapter-page'), '.literature-chapter-reader__toc', 'transform', [0, 160, 320])
+  const readTransform = await sampleTransition(page.getByTestId('literature-chapter-page'), '.literature-chapter-reader__toc', 'transform', [0, 110, 260])
   await toggle.click()
   const movement = await readTransform()
-  const offsets = await page.evaluate(frames => frames.map(frame => frame === 'none' ? 0 : new DOMMatrix(frame).m41), movement)
-  expect(offsets[0]).toBeGreaterThan(0)
-  expect(offsets[1]).toBeGreaterThan(0)
-  expect(offsets[1]).toBeLessThan(offsets[0]!)
+  const offsets = await page.evaluate(frames => frames.map(frame => frame === 'none' ? 0 : new DOMMatrix(frame).m42), movement)
+  if (isMobile) {
+    expect(offsets[0]).toBeGreaterThan(0)
+    expect(offsets[1]).toBeLessThan(offsets[0]!)
+  } else {
+    expect(offsets[0]).toBeLessThan(0)
+    expect(offsets[1]).toBeGreaterThan(offsets[0]!)
+  }
   expect(offsets[2]).toBeCloseTo(0, 1)
   await expect(toc).toHaveCSS('transform', 'none')
-  await page.getByTestId('literature-chapter-toc-close').click()
+  await toggle.click()
   await expect(toc).toBeHidden()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await toggle.click()
   await expect(toc).toBeVisible()
   await expect(toc).toHaveCSS('transform', 'none')
   expect(await toc.evaluate(element => element.getAnimations().some(animation => animation instanceof CSSTransition && animation.transitionProperty === 'transform'))).toBe(false)
+})
+
+test('reader settings customize typeface, size, line spacing and column width', async ({ page, context }, info) => {
+  const isMobile = info.project.name.includes('mobile')
+  await page.setViewportSize({ width: isMobile ? 412 : 1920, height: 960 })
+  await openReader(page, context, 12, 3)
+  const settingsBtn = page.getByTestId('literature-chapter-settings-open')
+  const settingsPanel = page.getByTestId('literature-chapter-settings')
+  const surface = page.getByTestId('literature-chapter-surface')
+
+  await page.screenshot({ path: info.outputPath('reader-default-top.png'), scale: 'css', animations: 'disabled' })
+  await settingsBtn.click()
+  await expect(settingsPanel).toBeVisible()
+  await page.getByTestId('literature-reader-font-serif').click()
+  await page.getByTestId('literature-reader-size-lg').click()
+  await page.getByTestId('literature-reader-spacing-relaxed').click()
+  if (!isMobile) {
+    await page.getByTestId('literature-reader-width-wide').click()
+    expect((await surface.boundingBox())!.width).toBeCloseTo(1216, 0)
+  }
+  await page.screenshot({ path: info.outputPath('reader-serif-settings.png'), scale: 'css', animations: 'disabled' })
+
+  await page.keyboard.press('Escape')
+  await expect(settingsPanel).toBeHidden()
+  await surface.evaluate(element => {
+    const scroller = element.closest('[data-testid="app-content"]')!
+    scroller.scrollTop = scroller.scrollHeight
+  })
+  await expect(page.getByTestId('literature-chapter-next')).toContainText(title(4))
+  await expect(page.getByTestId('literature-chapter-previous')).toContainText(title(2))
+  await page.screenshot({ path: info.outputPath('reader-pager-cards.png'), scale: 'css', animations: 'disabled' })
 })

@@ -86,10 +86,17 @@ describe('ProductCard', () => {
     expect(wrapper.get('[data-testid="product-card-price"]').text()).toContain('暂无报价')
   })
 
-  it('marks sold-out products on the cover instead of hiding them', () => {
-    const wrapper = mount(ProductCard, { props: { data: product({ soldOut: true }) }, global })
-    // 说清楚比让人点进去才发现好
-    expect(wrapper.get('[data-testid="product-card-sold-out"]').text()).toContain('已售罄')
+  it('marks sold-out products on the cover with an emblem and mutes the card state', () => {
+    const wrapper = mount(ProductCard, {
+      props: { data: product({ soldOut: true, productDiscount: { name: '消费立减', rate: '0.85', endsAt: null } }) },
+      global
+    })
+    // 说清楚比让人点进去才发现好，且售罄时不再叠活动条以免误导可买
+    const soldOut = wrapper.get('[data-testid="product-card-sold-out"]')
+    expect(soldOut.text()).toContain('已售罄')
+    expect(soldOut.find('[name="i-lucide-package-x"]').exists()).toBe(true)
+    expect(wrapper.classes()).toContain('product-card--sold-out')
+    expect(wrapper.find('[data-testid="product-card-product-discount"]').exists()).toBe(false)
   })
 
   it('falls back to a placeholder when there is no cover', () => {

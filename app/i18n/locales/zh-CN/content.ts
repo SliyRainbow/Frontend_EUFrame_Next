@@ -655,7 +655,8 @@ export default {
       words: '{count} 字', minutes: '约 {count} 分钟',
       readingGuide: '阅读导读', collapseToc: '收起目录',
       notFound: '文学作品不存在', loadFailed: '文学作品加载失败', retry: '重新加载', emptyBody: '作者暂未发布正文内容。',
-      intro: '作品介绍', toc: '目录', chapterCount: '共 {count} 章', chapterWords: '{count} 字', startReading: '开始阅读',
+      intro: '作品介绍', toc: '目录', chapterCount: '共 {count} 章', chapterWords: '{count} 字',
+      startReading: '开始阅读', continueReading: '继续阅读 · 第 {chapter} 章',
       latestChapter: '最近更新 {date}', updated: '最近更新', updatedTo: '更新至', latest: '最新章节', noChapters: '暂无在线章节。',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },
@@ -663,10 +664,22 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     },
     reader: {
-      backToWork: '返回作品', toc: '目录', closeToc: '关闭目录', previous: '上一章', next: '下一章',
+      backToWork: '返回作品', toc: '目录', closeToc: '关闭目录', sortAsc: '正序', sortDesc: '倒序', previous: '上一章', next: '下一章',
       position: '第 {current} / {total} 章', words: '本章 {count} 字', publishedAt: '发布于 {date}',
-      end: '已经是最新一章', notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
-      retry: '重试', pager: '章节翻页'
+      end: '已经是最新一章',
+      notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
+      retry: '重试', pager: '章节翻页',
+      settings: {
+        trigger: '阅读设置', title: '阅读排版', reset: '恢复默认',
+        fontFamily: '字体',
+        fonts: { sans: '黑体', serif: '宋体' },
+        fontSize: '字号',
+        sizes: { sm: '小', md: '标准', lg: '偏大', xl: '大号' },
+        lineSpacing: '行距',
+        spacings: { compact: '紧凑', normal: '适中', relaxed: '舒展' },
+        pageWidth: '版心宽度',
+        widths: { compact: '窄版', standard: '标准', wide: '宽屏' }
+      }
     }
   },
   game: {

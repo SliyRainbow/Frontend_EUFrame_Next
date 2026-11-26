@@ -5,3 +5,34 @@
 @container (min-width: 74rem) { .product-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @container (min-width: 90rem) { .product-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @container (min-width: 108rem) { .product-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+/* 售罄封面遮罩与居中圆章：商品卡与导购活动卡共用，兼顾浅底棚拍图与暗色调插画的对比度。 */
+.product-sold-out {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: .5rem;
+  background: rgb(0 0 0 / .24);
+  pointer-events: none;
+}
+.product-sold-out__badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .1875rem;
+  width: clamp(3.75rem, 38%, 4.5rem);
+  aspect-ratio: 1;
+  border-radius: var(--md-sys-shape-full);
+  background: rgb(18 18 22 / .66);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  text-align: center;
+}
+.product-sold-out__icon { width: 1.1875rem; height: 1.1875rem; flex-shrink: 0; opacity: .96; }
+.product-sold-out__label { font-size: .75rem; line-height: 1.15; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+.product-sold-out--compact .product-sold-out__badge { width: clamp(3.125rem, 52%, 3.75rem); gap: .125rem; }
+.product-sold-out--compact .product-sold-out__icon { width: 1rem; height: 1rem; }
+.product-sold-out--compact .product-sold-out__label { font-size: .6875rem; }

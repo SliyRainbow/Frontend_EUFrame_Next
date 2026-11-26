@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
 /**
- * 小说的单章阅读页：正文、上一章 / 下一章、目录。评论、点赞等互动都在作品页。
+ * 小说的单章阅读页：轻简开放式版心、阅读排版偏好、上一章 / 下一章、目录。
+ * 评论、点赞等互动都在作品页。
  *
- * 作品（页头与目录）和章节（正文与前后章）分开取、并行取：翻章时作品不变，本次访问里取过就沿用。
- * 首屏在服务端取好；章节不存在时服务端直接回 404，分级不够时显示分级提示。
+ * 目录交互严格归属内容层，不遮盖全站顶栏与侧栏：
+ * - 桌面与平板（>= 640px）：从顶栏「目录」按钮正下方展开双列浮层卡片；
+ * - 窄屏手机（< 640px）：从内容区底部上滑出半屏 Bottom Sheet。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import RichTextContent from '../../../../components/common/RichTextContent.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
+import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
 import IconButton from '../../../../components/ui/IconButton.vue'
 import { useAuthSession } from '../../../../composables/auth/useAuthSession'
+import {
+  useLiteratureReaderPreferences,
+  useLiteratureReadingProgress
+} from '../../../../composables/content/useLiteratureReaderPreferences'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
 import { useViewHistoryRecording } from '../../../../composables/recommendation/useViewHistoryRecording'
@@ -38,16 +45,50 @@ const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetc
 const articleId = computed(() => routeParamId(route.params.id))
 const chapterId = computed(() => routeParamId(route.params.chapterId))
 const workPath = computed(() => `/literature/${articleId.value}`)
+
+const {
+  preferences,
+  isDefault: isDefaultPreferences,
+  typographyVars,
+  updatePreferences,
+  resetPreferences
+} = useLiteratureReaderPreferences()
+const { saveProgress } = useLiteratureReadingProgress()
+
 const tocOpen = ref(false)
+const tocReversed = ref(false)
+const settingsOpen = ref(false)
 const tocToggle = ref<HTMLButtonElement | null>(null)
 const tocPanel = ref<HTMLElement | null>(null)
 const tocBody = ref<HTMLElement | null>(null)
+const settingsToggle = ref<HTMLButtonElement | null>(null)
+const settingsLayer = ref<HTMLElement | null>(null)
+const readerRoot = ref<HTMLElement | null>(null)
+const isScrolled = ref(false)
 const reducedMotion = useReducedMotion()
+
+function toggleToc() {
+  const next = !tocOpen.value
+  if (next) settingsOpen.value = false
+  tocOpen.value = next
+}
 
 function closeToc() {
   if (!tocOpen.value) return
   tocOpen.value = false
   tocToggle.value?.focus({ preventScroll: true })
+}
+
+function toggleSettings() {
+  const next = !settingsOpen.value
+  if (next) tocOpen.value = false
+  settingsOpen.value = next
+}
+
+function closeSettings() {
+  if (!settingsOpen.value) return
+  settingsOpen.value = false
+  settingsToggle.value?.focus({ preventScroll: true })
 }
 
 function selectChapter(id: string) {
@@ -59,7 +100,21 @@ watch(tocOpen, (open, _previous, onCleanup) => {
   if (!open || typeof document === 'undefined') return
   const dismissOutside = (event: PointerEvent) => {
     const target = event.target
-    if (target instanceof Node && !tocPanel.value?.contains(target) && !tocToggle.value?.contains(target)) tocOpen.value = false
+    if (target instanceof Node && !tocPanel.value?.contains(target) && !tocToggle.value?.contains(target)) {
+      tocOpen.value = false
+    }
+  }
+  document.addEventListener('pointerdown', dismissOutside, true)
+  onCleanup(() => document.removeEventListener('pointerdown', dismissOutside, true))
+})
+
+watch(settingsOpen, (open, _previous, onCleanup) => {
+  if (!open || typeof document === 'undefined') return
+  const dismissOutside = (event: PointerEvent) => {
+    const target = event.target
+    if (target instanceof Node && !settingsLayer.value?.contains(target) && !settingsToggle.value?.contains(target)) {
+      settingsOpen.value = false
+    }
   }
   document.addEventListener('pointerdown', dismissOutside, true)
   onCleanup(() => document.removeEventListener('pointerdown', dismissOutside, true))
@@ -75,7 +130,7 @@ function revealCurrentChapter() {
     body.scrollTop += offset - (body.clientHeight - current.offsetHeight) / 2
   }
 }
-watch([tocOpen, tocBody, chapterId], async () => {
+watch([tocOpen, tocBody, chapterId, tocReversed], async () => {
   await nextTick()
   revealCurrentChapter()
 }, { flush: 'post' })
@@ -84,6 +139,22 @@ watch(tocBody, (body, _previous, onCleanup) => {
   const observer = new ResizeObserver(revealCurrentChapter)
   observer.observe(body)
   onCleanup(() => observer.disconnect())
+})
+
+let cleanupScrollListener: (() => void) | null = null
+onMounted(() => {
+  if (typeof window === 'undefined') return
+  const scroller = readerRoot.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+  const updateScrolled = () => {
+    isScrolled.value = (scroller ? scroller.scrollTop : window.scrollY) > 6
+  }
+  const target = scroller ?? window
+  target.addEventListener('scroll', updateScrolled, { passive: true })
+  cleanupScrollListener = () => target.removeEventListener('scroll', updateScrolled)
+  updateScrolled()
+})
+onBeforeUnmount(() => {
+  cleanupScrollListener?.()
 })
 
 function notFoundError() {
@@ -143,9 +214,30 @@ const chapterNumber = computed(() => ready.value ? ready.value.work.chapters.fin
 const formattedWords = computed(() => new Intl.NumberFormat(locale.value).format(ready.value?.chapter.wordCount ?? 0))
 const previousPath = computed(() => ready.value?.chapter.previousChapterId ? `${workPath.value}/chapters/${ready.value.chapter.previousChapterId}` : '')
 const nextPath = computed(() => ready.value?.chapter.nextChapterId ? `${workPath.value}/chapters/${ready.value.chapter.nextChapterId}` : '')
+const previousChapterTitle = computed(() => {
+  const prevId = ready.value?.chapter.previousChapterId
+  return prevId ? ready.value?.work.chapters.find(item => item.id === prevId)?.title ?? '' : ''
+})
+const nextChapterTitle = computed(() => {
+  const nextId = ready.value?.chapter.nextChapterId
+  return nextId ? ready.value?.work.chapters.find(item => item.id === nextId)?.title ?? '' : ''
+})
 
 useViewHistoryRecording(() => ready.value ? articleId.value : null)
-watch(chapterId, () => { tocOpen.value = false })
+
+watch(
+  () => ready.value ? [articleId.value, ready.value.chapter.id] as const : null,
+  (current) => {
+    if (!current || import.meta.server) return
+    saveProgress(current[0], current[1])
+  },
+  { immediate: true }
+)
+
+watch(chapterId, () => {
+  tocOpen.value = false
+  settingsOpen.value = false
+})
 
 useSeo({
   title: () => ready.value ? `${ready.value.chapter.title} - ${ready.value.work.title}` : t('pages.literature.title'),
@@ -160,114 +252,466 @@ function retry() {
 </script>
 
 <template>
-  <div data-testid="literature-chapter-page" class="literature-chapter-reader mx-auto w-full max-w-7xl pb-28 lg:pb-10" :class="{ 'is-toc-open': tocOpen }">
+  <div
+    ref="readerRoot"
+    data-testid="literature-chapter-page"
+    :style="typographyVars"
+    class="literature-chapter-reader mx-auto w-full max-w-[78rem] pb-28 lg:pb-14"
+    :class="{ 'is-toc-open': tocOpen, 'is-scrolled': isScrolled }"
+  >
     <ContentRatingGate v-if="isRatingRestricted" />
 
     <template v-else-if="ready">
-      <div data-testid="literature-chapter-toolbar" class="sticky -top-4 z-20 mb-4 bg-[var(--md-sys-color-surface)] sm:-top-5">
-        <nav class="flex items-center gap-2 py-2">
-          <NuxtLink :to="workPath" data-testid="literature-chapter-work-link" class="inline-flex h-10 min-w-0 items-center gap-2 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]">
+      <div
+        data-testid="literature-chapter-toolbar"
+        class="literature-chapter-toolbar sticky -top-4 z-20 mb-2 sm:-top-5"
+      >
+        <nav class="literature-chapter-reader__bar mx-auto flex w-full items-center gap-1.5 py-2 sm:gap-2">
+          <NuxtLink
+            :to="workPath"
+            data-testid="literature-chapter-work-link"
+            :title="ready.work.title"
+            class="inline-flex h-10 min-w-0 items-center gap-2 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+          >
             <UIcon name="i-lucide-arrow-left" class="size-4 shrink-0" />
             <span class="truncate">{{ ready.work.title }}</span>
           </NuxtLink>
-          <button ref="tocToggle" type="button" data-testid="literature-chapter-toc-open" :aria-expanded="tocOpen" aria-controls="literature-chapter-toc-panel" class="ui-action ui-action--tonal ml-auto" @click="tocOpen = !tocOpen" @keydown.esc.stop.prevent="closeToc">
-            {{ t('literature.reader.toc') }}
-            <UIcon :name="tocOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'" class="size-4 shrink-0" aria-hidden="true" />
-            <md-ripple />
-          </button>
+
+          <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              ref="settingsToggle"
+              type="button"
+              data-testid="literature-chapter-settings-open"
+              :aria-label="t('literature.reader.settings.trigger')"
+              :title="t('literature.reader.settings.trigger')"
+              :aria-expanded="settingsOpen"
+              aria-controls="literature-chapter-settings-panel"
+              class="relative inline-flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-semibold tracking-tight transition-colors"
+              :class="settingsOpen
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'"
+              @click="toggleSettings"
+              @keydown.esc.stop.prevent="closeSettings"
+            >
+              <span aria-hidden="true">Aa</span>
+              <md-ripple />
+            </button>
+
+            <button
+              ref="tocToggle"
+              type="button"
+              data-testid="literature-chapter-toc-open"
+              :aria-expanded="tocOpen"
+              aria-controls="literature-chapter-toc-panel"
+              class="ui-action ui-action--tonal"
+              @click="toggleToc"
+              @keydown.esc.stop.prevent="closeToc"
+            >
+              {{ t('literature.reader.toc') }}
+              <UIcon :name="tocOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'" class="size-4 shrink-0" aria-hidden="true" />
+              <md-ripple />
+            </button>
+          </div>
         </nav>
 
-        <Transition name="reader-toc" :duration="reducedMotion ? UI_TRANSITION_MS.reduced : UI_TRANSITION_MS.dialog">
-          <div v-show="tocOpen" class="literature-chapter-reader__drawer-layer">
-            <aside id="literature-chapter-toc-panel" ref="tocPanel" data-testid="literature-chapter-toc" :inert="!tocOpen" :aria-hidden="!tocOpen" aria-labelledby="literature-chapter-toc-title" class="literature-chapter-reader__toc rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]" @keydown.esc.stop.prevent="closeToc">
-              <header class="flex shrink-0 items-center gap-2 p-4">
-                <UIcon name="i-lucide-list" class="size-5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-                <h2 id="literature-chapter-toc-title" class="text-sm font-semibold">{{ t('literature.reader.toc') }}</h2>
-                <span class="ml-auto text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('literature.detail.chapterCount', { count: ready.work.chapters.length }) }}</span>
-                <IconButton data-testid="literature-chapter-toc-close" :label="t('literature.reader.closeToc')" icon="i-lucide-x" variant="standard" @click="closeToc" />
+        <Transition name="reader-popover" :duration="reducedMotion ? UI_TRANSITION_MS.reduced : 160">
+          <div
+            v-show="settingsOpen"
+            ref="settingsLayer"
+            :inert="!settingsOpen"
+            :aria-hidden="!settingsOpen"
+            class="literature-chapter-reader__settings-layer mx-auto w-full"
+          >
+            <LiteratureReaderSettings
+              :preferences="preferences"
+              :is-default="isDefaultPreferences"
+              @update="updatePreferences"
+              @reset="resetPreferences"
+              @close="closeSettings"
+            />
+          </div>
+        </Transition>
+
+        <Transition name="reader-toc" :duration="reducedMotion ? UI_TRANSITION_MS.reduced : 220">
+          <div v-show="tocOpen" class="literature-chapter-reader__toc-layer mx-auto w-full">
+            <div class="literature-chapter-reader__mobile-scrim" aria-hidden="true" />
+            <aside
+              id="literature-chapter-toc-panel"
+              ref="tocPanel"
+              data-testid="literature-chapter-toc"
+              :inert="!tocOpen"
+              :aria-hidden="!tocOpen"
+              aria-labelledby="literature-chapter-toc-title"
+              class="literature-chapter-reader__toc"
+              @keydown.esc.stop.prevent="closeToc"
+            >
+              <div class="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+                <span class="h-1 w-9 rounded-full bg-[var(--md-sys-color-outline-variant)] opacity-70" />
+              </div>
+
+              <header class="flex shrink-0 items-center gap-2 border-b border-[color-mix(in_srgb,var(--md-sys-color-outline-variant)_42%,transparent)] px-4 py-3 sm:px-5 sm:py-3.5">
+                <h2 id="literature-chapter-toc-title" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  {{ t('literature.reader.toc') }}
+                </h2>
+                <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('literature.detail.chapterCount', { count: ready.work.chapters.length }) }}
+                </span>
+
+                <button
+                  v-if="ready.work.chapters.length > 1"
+                  type="button"
+                  data-testid="literature-chapter-toc-order"
+                  class="ml-auto inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                  @click="tocReversed = !tocReversed"
+                >
+                  <UIcon :name="tocReversed ? 'i-lucide-arrow-up-narrow-wide' : 'i-lucide-arrow-down-narrow-wide'" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ t(tocReversed ? 'literature.reader.sortDesc' : 'literature.reader.sortAsc') }}</span>
+                </button>
+
+                <IconButton
+                  data-testid="literature-chapter-toc-close"
+                  class="sm:hidden"
+                  :class="{ 'ml-auto': ready.work.chapters.length <= 1 }"
+                  :label="t('literature.reader.closeToc')"
+                  icon="i-lucide-x"
+                  variant="standard"
+                  @click="closeToc"
+                />
               </header>
-              <nav ref="tocBody" data-testid="literature-chapter-toc-list" :aria-label="t('literature.reader.toc')" class="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:thin]">
-                <LiteratureTableOfContents :article-id="ready.work.id" :chapters="ready.work.chapters" :current-chapter-id="ready.chapter.id" :show-word-count="false" @select="selectChapter" />
+
+              <nav
+                ref="tocBody"
+                data-testid="literature-chapter-toc-list"
+                :aria-label="t('literature.reader.toc')"
+                class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3 [scrollbar-width:thin]"
+              >
+                <LiteratureTableOfContents
+                  :article-id="ready.work.id"
+                  :chapters="ready.work.chapters"
+                  :current-chapter-id="ready.chapter.id"
+                  :reversed="tocReversed"
+                  :show-word-count="false"
+                  @select="selectChapter"
+                />
               </nav>
             </aside>
           </div>
         </Transition>
       </div>
 
-      <div class="literature-chapter-reader__layout">
-        <div class="literature-chapter-reader__main mx-auto w-full min-w-0 max-w-5xl">
-          <article data-testid="literature-chapter-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] px-5 py-8 sm:px-10 sm:py-12">
-            <header class="mb-8 text-center">
-              <p v-if="chapterNumber" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('literature.reader.position', { current: chapterNumber, total: ready.work.chapters.length }) }}</p>
-              <h1 data-testid="literature-chapter-title" class="mt-2 text-2xl font-bold leading-tight sm:text-3xl">{{ ready.chapter.title }}</h1>
-              <p class="mt-3 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                {{ t('literature.reader.words', { count: formattedWords }) }}
-                <template v-if="ready.chapter.publishedAt"> · {{ t('literature.reader.publishedAt', { date: ready.chapter.publishedAt }) }}</template>
-              </p>
-            </header>
-            <RichTextContent :html="ready.chapter.bodyHtml" variant="reading" />
-          </article>
+      <div class="literature-chapter-reader__main mx-auto w-full min-w-0">
+        <article
+          data-testid="literature-chapter-surface"
+          class="literature-chapter-surface px-1 py-6 sm:px-4 sm:py-9"
+        >
+          <header class="mb-8 text-center sm:mb-10">
+            <h1
+              data-testid="literature-chapter-title"
+              class="literature-chapter-header__title text-balance text-2xl font-bold leading-snug tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl sm:leading-[1.35]"
+            >
+              {{ ready.chapter.title }}
+            </h1>
 
-          <nav data-testid="literature-chapter-pager" :aria-label="t('literature.reader.pager')" class="mt-6 grid grid-cols-2 gap-3">
-            <NuxtLink v-if="previousPath" :to="previousPath" data-testid="literature-chapter-previous" class="pager-link">
+            <p class="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              <template v-if="chapterNumber">
+                <span>{{ t('literature.reader.position', { current: chapterNumber, total: ready.work.chapters.length }) }}</span>
+                <span aria-hidden="true">·</span>
+              </template>
+              <span>{{ t('literature.detail.chapterWords', { count: formattedWords }) }}</span>
+              <template v-if="ready.chapter.publishedAt">
+                <span aria-hidden="true">·</span>
+                <span>{{ ready.chapter.publishedAt }}</span>
+              </template>
+            </p>
+          </header>
+
+          <RichTextContent :html="ready.chapter.bodyHtml" variant="reading" />
+        </article>
+
+        <nav
+          data-testid="literature-chapter-pager"
+          :aria-label="t('literature.reader.pager')"
+          class="mt-6 grid grid-cols-1 gap-3 px-1 sm:grid-cols-2 sm:px-4"
+        >
+          <NuxtLink
+            v-if="previousPath"
+            :to="previousPath"
+            data-testid="literature-chapter-previous"
+            class="chapter-pager-card"
+          >
+            <span class="chapter-pager-card__eyebrow">
               <UIcon name="i-lucide-chevron-left" class="size-4 shrink-0" />
               {{ t('literature.reader.previous') }}
-            </NuxtLink>
-            <span v-else aria-hidden="true" />
-            <NuxtLink v-if="nextPath" :to="nextPath" data-testid="literature-chapter-next" class="pager-link justify-end">
+            </span>
+            <span v-if="previousChapterTitle" class="chapter-pager-card__title">{{ previousChapterTitle }}</span>
+          </NuxtLink>
+          <span v-else-if="nextPath" class="hidden sm:block" aria-hidden="true" />
+
+          <NuxtLink
+            v-if="nextPath"
+            :to="nextPath"
+            data-testid="literature-chapter-next"
+            class="chapter-pager-card chapter-pager-card--next"
+          >
+            <span class="chapter-pager-card__eyebrow">
               {{ t('literature.reader.next') }}
               <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0" />
-            </NuxtLink>
-            <span v-else data-testid="literature-chapter-end" class="flex min-h-12 items-center justify-end px-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('literature.reader.end') }}</span>
-          </nav>
-        </div>
+            </span>
+            <span v-if="nextChapterTitle" class="chapter-pager-card__title">{{ nextChapterTitle }}</span>
+          </NuxtLink>
+          <span
+            v-else
+            data-testid="literature-chapter-end"
+            class="flex min-h-12 items-center px-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+            :class="previousPath ? 'sm:justify-end' : 'justify-center sm:col-span-2'"
+          >
+            {{ t('literature.reader.end') }}
+          </span>
+        </nav>
       </div>
     </template>
 
-    <LoadErrorState v-else data-testid="literature-chapter-error" :title="notFound ? t('literature.reader.notFound') : t('literature.reader.loadFailed')" message="" :retryable="!notFound" :retry-label="t('literature.reader.retry')" @retry="retry">
+    <LoadErrorState
+      v-else
+      data-testid="literature-chapter-error"
+      :title="notFound ? t('literature.reader.notFound') : t('literature.reader.loadFailed')"
+      message=""
+      :retryable="!notFound"
+      :retry-label="t('literature.reader.retry')"
+      @retry="retry"
+    >
       <template #actions>
-        <NuxtLink :to="workPath" class="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">{{ t('literature.reader.backToWork') }}</NuxtLink>
+        <NuxtLink :to="workPath" class="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">
+          {{ t('literature.reader.backToWork') }}
+        </NuxtLink>
       </template>
     </LoadErrorState>
   </div>
 </template>
 
 <style scoped>
-.literature-chapter-reader { container: literature-reader / inline-size; }
-.literature-chapter-reader__layout { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) 0px; transition: grid-template-columns var(--ui-duration-exit) var(--md-motion-emphasized-accelerate); }
-.literature-chapter-reader__drawer-layer { position: absolute; inset-inline: 0; top: calc(100% + 1rem); display: flex; height: max(8rem, calc(100dvh - 18rem)); justify-content: flex-end; overflow: hidden; pointer-events: none; }
-.literature-chapter-reader__toc { display: flex; width: 100%; min-width: 0; max-height: 100%; align-self: flex-start; flex-direction: column; overflow: hidden; pointer-events: auto; }
-@container literature-reader (min-width: 32rem) {
-  .literature-chapter-reader__toc { width: 22rem; }
+.literature-chapter-reader__bar,
+.literature-chapter-reader__settings-layer,
+.literature-chapter-reader__main {
+  max-width: var(--reader-max-width, 64rem);
+  transition: max-width var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
-@container literature-reader (min-width: 72rem) {
-  .literature-chapter-reader.is-toc-open .literature-chapter-reader__layout { grid-template-columns: minmax(0, 1fr) 19.5rem; transition-duration: var(--ui-duration-enter); transition-timing-function: var(--md-motion-emphasized-decelerate); }
-  .literature-chapter-reader__drawer-layer { height: max(8rem, calc(100dvh - 16rem)); }
-  .literature-chapter-reader__toc { width: 18rem; }
+
+.literature-chapter-reader__bar {
+  border-bottom: 1px solid transparent;
+  transition:
+    max-width var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    border-color var(--ui-duration-fast, 160ms) ease;
 }
-.reader-toc-enter-active { transition: opacity var(--ui-duration-standard) var(--md-motion-emphasized-decelerate); }
-.reader-toc-leave-active { transition: opacity var(--ui-duration-exit) var(--md-motion-emphasized-accelerate); }
-.reader-toc-enter-active .literature-chapter-reader__toc { transition: transform var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
-.reader-toc-leave-active .literature-chapter-reader__toc { transition: transform var(--ui-duration-exit) var(--md-motion-emphasized-accelerate); }
+
+.literature-chapter-reader.is-scrolled .literature-chapter-reader__bar {
+  border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 38%, transparent);
+}
+
+/* 毛玻璃画在伪元素上，避免父级 backdrop-filter 捕获手机端的 fixed 底部抽屉 */
+.literature-chapter-toolbar {
+  position: sticky;
+}
+
+.literature-chapter-toolbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--md-sys-color-surface) 90%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 -4px 0 2px var(--md-sys-color-surface),
+    -2px 0 0 0 var(--md-sys-color-surface),
+    2px 0 0 0 var(--md-sys-color-surface);
+}
+
+.literature-chapter-reader__settings-layer {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.literature-chapter-reader__settings-layer > * {
+  pointer-events: auto;
+}
+
+/* 手机端（< 640px）：在顶栏以下区域弹出半屏 Bottom Sheet，不遮盖全站顶栏 */
+.literature-chapter-reader__toc-layer {
+  position: fixed;
+  inset: 72px 0 0 0;
+  z-index: 35;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.literature-chapter-reader__mobile-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(15 23 42 / 0.22);
+  pointer-events: none;
+}
+
+.literature-chapter-reader__toc {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  max-height: min(72dvh, 34rem);
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  background: var(--md-sys-color-surface-container-low);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -14px 36px -12px rgb(15 23 42 / 0.18);
+  pointer-events: auto;
+}
+
+/* 平板与桌面端（>= 640px）：与 Aa 同层级的锚定下拉卡片，无黑幕、不侵入顶栏与侧栏 */
+@media (min-width: 640px) {
+  .literature-chapter-reader__toc-layer {
+    position: absolute;
+    inset: auto 0 auto 0;
+    top: calc(100% + 0.5rem);
+    z-index: 30;
+    max-width: var(--reader-max-width, 64rem);
+    align-items: flex-start;
+  }
+  .literature-chapter-reader__mobile-scrim {
+    display: none;
+  }
+  .literature-chapter-reader__toc {
+    width: min(100%, 24rem);
+    max-height: min(30rem, calc(100dvh - 11rem));
+    border-radius: var(--md-sys-shape-extra-large);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent);
+    padding-bottom: 0;
+    transform-origin: top right;
+    box-shadow:
+      0 4px 12px -4px rgb(15 23 42 / 0.06),
+      0 20px 44px -16px rgb(15 23 42 / 0.16);
+  }
+}
+
+@media (min-width: 1024px) {
+  .literature-chapter-reader__toc {
+    width: min(100%, 36rem);
+  }
+}
+
+.literature-chapter-header__title {
+  font-family: var(--reader-font-family, inherit);
+}
+
+/* 章末同色阶轻巧翻页块 */
+.chapter-pager-card {
+  display: flex;
+  min-height: 3.75rem;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--md-sys-color-surface-container-low);
+  padding: 0.75rem 1rem;
+  transition: background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+.chapter-pager-card:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+@media (min-width: 640px) {
+  .chapter-pager-card--next {
+    align-items: flex-end;
+    text-align: right;
+  }
+}
+
+.chapter-pager-card__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.chapter-pager-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.reader-popover-enter-active {
+  transition:
+    opacity var(--ui-duration-fast, 160ms) var(--md-motion-emphasized-decelerate),
+    transform var(--ui-duration-fast, 160ms) var(--md-motion-emphasized-decelerate);
+}
+.reader-popover-leave-active {
+  transition:
+    opacity var(--ui-duration-fast, 160ms) var(--md-motion-emphasized-accelerate),
+    transform var(--ui-duration-fast, 160ms) var(--md-motion-emphasized-accelerate);
+}
+.reader-popover-enter-from,
+.reader-popover-leave-to {
+  opacity: 0;
+  transform: translateY(-0.375rem);
+}
+
+.reader-toc-enter-active { transition: opacity 180ms var(--md-motion-emphasized-decelerate); }
+.reader-toc-leave-active { transition: opacity 140ms var(--md-motion-emphasized-accelerate); }
+.reader-toc-enter-active .literature-chapter-reader__toc { transition: transform 220ms var(--md-motion-emphasized-decelerate); }
+.reader-toc-leave-active .literature-chapter-reader__toc { transition: transform 160ms var(--md-motion-emphasized-accelerate); }
 .reader-toc-enter-from, .reader-toc-leave-to { opacity: 0; }
-.reader-toc-enter-from .literature-chapter-reader__toc, .reader-toc-leave-to .literature-chapter-reader__toc { transform: translateX(100%); }
+.reader-toc-enter-from .literature-chapter-reader__toc,
+.reader-toc-leave-to .literature-chapter-reader__toc {
+  transform: translateY(100%);
+}
+
+@media (min-width: 640px) {
+  .reader-toc-enter-from .literature-chapter-reader__toc,
+  .reader-toc-leave-to .literature-chapter-reader__toc {
+    transform: translateY(-0.5rem) scale(0.985);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .literature-chapter-reader__layout { transition: none; }
+  .literature-chapter-reader__bar,
+  .literature-chapter-reader__settings-layer,
+  .literature-chapter-reader__main {
+    transition: none;
+  }
+  .reader-popover-enter-active, .reader-popover-leave-active { transition: opacity var(--ui-duration-reduced) linear; }
+  .reader-popover-enter-from, .reader-popover-leave-to { transform: none; }
   .reader-toc-enter-active, .reader-toc-leave-active { transition: opacity var(--ui-duration-reduced) linear; }
   .reader-toc-enter-active .literature-chapter-reader__toc, .reader-toc-leave-active .literature-chapter-reader__toc { transition: none; }
   .reader-toc-enter-from .literature-chapter-reader__toc, .reader-toc-leave-to .literature-chapter-reader__toc { transform: none; }
 }
-.pager-link {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  background: var(--md-sys-color-surface-container-low);
-  padding: 0 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface);
+</style>
+
+<style>
+.dark .literature-chapter-reader__mobile-scrim {
+  background: rgb(0 0 0 / 0.45);
 }
-.pager-link:hover { background: var(--md-sys-color-surface-container-high); }
+@media (min-width: 640px) {
+  .dark .literature-chapter-reader__toc {
+    box-shadow: 0 22px 48px -16px rgb(0 0 0 / 0.58);
+  }
+}
 </style>

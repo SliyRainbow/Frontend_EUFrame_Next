@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import type { LiteratureDetailDTO } from '../../../features/content/model/literature-detail'
+import { useLiteratureReadingProgress } from '../../../composables/content/useLiteratureReaderPreferences'
 import ContentCoverBanner from './ContentCoverBanner.vue'
 import ContentMetricGrid from '../common/ContentMetricGrid.vue'
 import ActionLink from '../../ui/ActionLink.vue'
@@ -12,7 +13,9 @@ const props = withDefaults(defineProps<{ work: ReadingWork; showCover?: boolean;
 const emit = defineEmits<{ 'cover-error': [] }>()
 const { t, locale } = useI18n()
 const route = useRoute()
+const { savedChapterId } = useLiteratureReadingProgress()
 const contentsOpen = ref(false)
+const tocReversed = ref(false)
 const contentsToggle = ref<HTMLButtonElement | null>(null)
 
 function closeContents() {
@@ -30,10 +33,30 @@ watch(() => props.work.id, () => {
   contentsOpen.value = false
   openContentsFromHash()
 })
+
 const firstChapterPath = computed(() => {
   const first = props.work.chapters[0]
   return first ? `/literature/${props.work.id}/chapters/${first.id}` : ''
 })
+
+const resumedChapter = computed(() => {
+  const targetId = savedChapterId(props.work.id)
+  if (!targetId) return null
+  const index = props.work.chapters.findIndex(item => item.id === targetId)
+  // 第 1 章本身就是「开始阅读」的默认落点，仅在读到后续章节时切换为「继续阅读」
+  if (index <= 0) return null
+  return {
+    chapter: props.work.chapters[index]!,
+    number: index + 1,
+    path: `/literature/${props.work.id}/chapters/${targetId}`
+  }
+})
+
+const primaryReadingPath = computed(() => resumedChapter.value?.path ?? firstChapterPath.value)
+const primaryReadingLabel = computed(() => resumedChapter.value
+  ? t('literature.detail.continueReading', { chapter: resumedChapter.value.number })
+  : t('literature.detail.startReading'))
+
 const latestChapter = computed(() => props.work.chapters.at(-1))
 const metrics = computed(() => [
   { key: 'words', icon: 'i-lucide-file-text', label: t('pages.literature.metrics.words'), value: t('literature.detail.words', { count: new Intl.NumberFormat(locale.value).format(props.work.wordCount) }) },
@@ -71,10 +94,10 @@ const metrics = computed(() => [
           </div>
         </template>
       </ContentMetricGrid>
-      <nav v-if="loading || firstChapterPath" class="literature-reading-guide__actions" :aria-label="t('literature.detail.readingGuide')">
+      <nav v-if="loading || primaryReadingPath" class="literature-reading-guide__actions" :aria-label="t('literature.detail.readingGuide')">
         <template v-if="loading"><div class="ef-shimmer h-10 w-28 rounded-full" /><div class="ef-shimmer h-10 w-20 rounded-full" /></template>
         <template v-else>
-          <ActionLink data-testid="literature-start-reading" :to="firstChapterPath" icon="i-lucide-book-open-text">{{ t('literature.detail.startReading') }}</ActionLink>
+          <ActionLink data-testid="literature-start-reading" :to="primaryReadingPath" icon="i-lucide-book-open-text">{{ primaryReadingLabel }}</ActionLink>
           <button ref="contentsToggle" type="button" data-testid="literature-browse-contents" :aria-expanded="contentsOpen" aria-controls="literature-toc" class="ui-action ui-action--tonal" @click="contentsOpen = !contentsOpen" @keydown.esc.stop.prevent="closeContents">
             {{ contentsOpen ? t('literature.detail.collapseToc') : t('literature.detail.toc') }}
             <UIcon :name="contentsOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'" class="size-4 shrink-0" aria-hidden="true" />
@@ -86,9 +109,27 @@ const metrics = computed(() => [
     <section v-if="!loading && work.chapters.length" id="literature-toc" data-testid="literature-toc-section" aria-labelledby="literature-guide-toc-title" :aria-hidden="!contentsOpen" :inert="!contentsOpen" class="literature-reading-contents scroll-mt-24" :class="{ 'is-open': contentsOpen }" @keydown.esc.stop.prevent="closeContents">
       <div class="literature-reading-contents__body">
         <div class="mt-4 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
-          <h2 id="literature-guide-toc-title" class="mb-3 text-sm font-semibold">{{ t('literature.detail.toc') }}</h2>
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 id="literature-guide-toc-title" class="text-sm font-semibold">{{ t('literature.detail.toc') }}</h2>
+            <button
+              v-if="work.chapters.length > 1"
+              type="button"
+              data-testid="literature-guide-toc-order"
+              class="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+              @click="tocReversed = !tocReversed"
+            >
+              <UIcon :name="tocReversed ? 'i-lucide-arrow-up-narrow-wide' : 'i-lucide-arrow-down-narrow-wide'" class="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{{ t(tocReversed ? 'literature.reader.sortDesc' : 'literature.reader.sortAsc') }}</span>
+            </button>
+          </div>
           <div data-testid="literature-guide-toc-list" class="max-h-80 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-            <LiteratureTableOfContents :article-id="work.id" :chapters="work.chapters" :show-word-count="false" />
+            <LiteratureTableOfContents
+              :article-id="work.id"
+              :chapters="work.chapters"
+              :current-chapter-id="resumedChapter?.chapter.id ?? ''"
+              :reversed="tocReversed"
+              :show-word-count="false"
+            />
           </div>
         </div>
       </div>
