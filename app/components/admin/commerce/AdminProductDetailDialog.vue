@@ -89,7 +89,7 @@ function stockLabel(sku: ProductSku): string {
 
       <div class="grid gap-6 md:grid-cols-[18rem_minmax(0,1fr)]">
         <div class="space-y-2">
-          <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
+          <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)]">
             <a
               v-if="mainImage"
               data-testid="admin-product-detail-main-image"
@@ -118,7 +118,7 @@ function stockLabel(sku: ProductSku): string {
               rel="noopener noreferrer"
               :data-testid="`admin-product-detail-image-${index + 1}`"
               :aria-label="t('admin.products.detail.openImage', { index: index + 2 })"
-              class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] transition hover:border-[var(--md-sys-color-primary)]"
+              class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] transition "
             >
               <img decoding="async" :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="markFailed(image)">
             </a>

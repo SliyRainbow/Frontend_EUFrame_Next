@@ -45,7 +45,7 @@ async function bind() {
 }
 </script>
 <template>
-  <section class="mx-auto max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <section class="mx-auto max-w-md rounded-[var(--md-sys-shape-extra-large)] bg-white p-6 dark:bg-slate-900">
     <h1 class="text-xl font-bold">{{ t('auth.qqBind.title') }}</h1>
     <p class="mt-2 text-sm text-slate-500">{{ t('auth.qqBind.subtitle') }}</p>
     <form class="mt-5 space-y-3" @submit.prevent="bind">

@@ -149,7 +149,7 @@ onMounted(() => { mounted = true; void load() })
 <template>
   <section
     data-testid="merchant-spend-discount"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-spend-discount-heading"
   >
     <header class="flex flex-wrap items-start justify-between gap-2">

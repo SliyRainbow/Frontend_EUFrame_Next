@@ -29,7 +29,7 @@ const PAGE = 'merchant.finance'
 <template>
   <article
     :data-testid="`merchant-withdrawal-${withdrawal.id}`"
-    class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4"
+    class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex min-w-0 flex-wrap items-center gap-2">

@@ -79,7 +79,7 @@ onMounted(() => { void cart.refresh() })
         v-for="group in cart.groups.value"
         :key="group.merchantId || 'unavailable'"
         :data-testid="`cart-group-${group.merchantId || 'unavailable'}`"
-        class="mt-4 overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]"
+        class="mt-4 overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)]"
       >
         <header class="flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2.5">
           <!-- 失效商品没有店可归：留一个中性的图标，不画头像 -->
@@ -171,7 +171,7 @@ onMounted(() => { void cart.refresh() })
       <!-- 结算栏：吸底，滚动长购物车时始终可及 -->
       <div
         data-testid="cart-footer"
-        class="sticky bottom-4 mt-4 flex flex-wrap items-center gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 shadow-sm"
+        class="sticky bottom-4 mt-4 flex flex-wrap items-center gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 shadow-sm"
       >
         <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
           <md-checkbox

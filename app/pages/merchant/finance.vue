@@ -308,7 +308,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       <section
         data-testid="merchant-finance-overview"
         aria-labelledby="merchant-finance-overview-heading"
-        class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
+        class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5"
       >
         <h2 id="merchant-finance-overview-heading" class="sr-only">{{ t(`${PAGE}.overview.title`) }}</h2>
         <div class="flex flex-wrap items-end justify-between gap-4">
@@ -383,7 +383,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       <section
         data-testid="merchant-finance-account"
         aria-labelledby="merchant-finance-account-heading"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5"
       >
         <header class="flex items-start justify-between gap-3">
           <div class="min-w-0 space-y-0.5">
@@ -494,7 +494,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         />
 
         <template v-else>
-          <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] px-4">
+          <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] px-4">
             <MerchantSettlementRecord
               v-for="settlement in settlements.items.value"
               :key="settlement.id"

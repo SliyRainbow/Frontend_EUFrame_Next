@@ -102,7 +102,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       <!-- 只读概览：分级与状态由平台决定，摆在这里是为了让店主知道，而不是让他改 -->
       <dl
         data-testid="merchant-settings-overview"
-        class="grid gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-sm sm:grid-cols-2"
+        class="grid gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-sm sm:grid-cols-2"
       >
         <div class="space-y-1">
           <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.status') }}</dt>
@@ -126,7 +126,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       <form
         v-if="!merchant.suspended.value"
         data-testid="merchant-settings-form"
-        class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
+        class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-6"
         @submit.prevent="handleSubmit"
       >
         <ShopAvatarField

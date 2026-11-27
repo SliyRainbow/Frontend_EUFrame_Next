@@ -68,7 +68,7 @@ useSeo({
 
     <section
       data-testid="account-interests-declared"
-      class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-4 sm:px-5"
+      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
     >
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.declared') }}</h2>
@@ -101,7 +101,7 @@ useSeo({
 
     <section
       data-testid="account-interests-inferred"
-      class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-4 sm:px-5"
+      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
     >
       <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.inferred') }}</h2>
       <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.interests.inferredHint') }}</p>

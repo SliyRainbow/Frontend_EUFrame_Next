@@ -63,7 +63,7 @@ onMounted(() => { void reload() })
     <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-data-error" :message="t('creator.data.loadFailed')" @retry="reload" />
 
     <template v-else-if="dashboard">
-      <section data-testid="creator-data-totals" class="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 lg:grid-cols-4">
+      <section data-testid="creator-data-totals" class="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-slate-200 dark:bg-slate-800 lg:grid-cols-4">
         <div v-for="metric in metrics" :key="metric.key" class="bg-white p-4 dark:bg-slate-900">
           <div class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"><UIcon :name="metric.icon" :class="['size-4', metric.tone]" />{{ metric.label }}</div>
           <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ n(metric.value) }}</p>
@@ -75,7 +75,7 @@ onMounted(() => { void reload() })
       <div class="grid gap-5 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
         <CreatorInteractionChart :totals="dashboard.totals" />
 
-        <section data-testid="creator-data-top" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <section data-testid="creator-data-top" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
           <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.data.top.title') }}</h2>
             <p class="mt-0.5 text-xs text-slate-500">{{ t('creator.data.top.description') }}</p>

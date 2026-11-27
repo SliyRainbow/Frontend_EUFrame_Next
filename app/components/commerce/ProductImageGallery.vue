@@ -113,7 +113,7 @@ watch(displayImage, () => { previewIndex.value = null })
             'relative size-14 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-small)] border bg-[var(--md-sys-color-surface-container-low)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]',
             displayImage === image
               ? 'border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]'
-              : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
+              : 'border-[var(--md-sys-color-outline-variant)] '
           ]"
           @click="selectedImage = image"
         >

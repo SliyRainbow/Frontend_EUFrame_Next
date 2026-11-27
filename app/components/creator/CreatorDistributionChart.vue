@@ -19,7 +19,7 @@ const percentage = (value: number) => percent.value.format(total.value ? value /
 </script>
 
 <template>
-  <section class="min-w-0 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-4">
+  <section class="min-w-0 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4">
     <h2 class="text-sm font-semibold">{{ title }}</h2>
     <div class="mt-3 flex flex-wrap items-center justify-center gap-4">
       <div class="relative size-40 shrink-0">

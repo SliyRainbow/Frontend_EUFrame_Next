@@ -14,7 +14,7 @@ const { t } = useI18n()
       </div>
       <div class="space-y-2">
         <div class="ef-shimmer h-5 w-20 rounded-full" />
-        <div class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)]">
+        <div class="overflow-hidden rounded-lg">
           <div class="grid grid-cols-7 gap-2 border-b border-[var(--md-sys-color-outline-variant)] p-2 sm:flex sm:flex-wrap">
             <div v-for="item in 18" :key="item" class="ef-shimmer size-8 rounded" />
           </div>

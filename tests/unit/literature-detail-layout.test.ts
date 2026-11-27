@@ -22,7 +22,8 @@ describe('literature detail recommendation layout', () => {
 
   it('puts the text in the same white block as the video and music descriptions, tags at its end', () => {
     const surface = literaturePage.match(/<section\b[^>]*data-testid="literature-intro" class="([^"]+)"/)?.[1] ?? ''
-    expect(surface.split(' ')).toEqual(expect.arrayContaining(['border', 'border-slate-100', 'bg-white', 'dark:bg-slate-900']))
+    expect(surface.split(' ')).toEqual(expect.arrayContaining(['bg-white', 'dark:bg-slate-900']))
+    expect(surface.split(' ').filter(token => token === 'border' || token.startsWith('border-'))).toEqual([])
     expect(surface).not.toContain('md-sys-color-surface')
     const start = literaturePage.indexOf('data-testid="literature-intro"')
     const description = literaturePage.slice(start, literaturePage.indexOf('</section>', start))

@@ -252,7 +252,7 @@ function time(iso: string | null): string {
             v-for="event in events"
             :key="event.id"
             :data-testid="`admin-merchants-event-${event.id}`"
-            class="rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] p-3"
+            class="rounded-[var(--md-sys-shape-medium)] p-3"
           >
             <p class="font-medium text-[var(--md-sys-color-on-surface)]">
               {{ t(`admin.commerce.merchantAction.${event.action}`) }}

@@ -178,7 +178,7 @@ async function submit() {
             v-for="(url, index) in imageUrls"
             :key="url"
             :data-testid="`order-evaluation-photo-${index}`"
-            class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]"
+            class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]"
           >
             <img v-if="safeImageUrl(url)" loading="lazy" decoding="async" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
             <button
@@ -196,7 +196,7 @@ async function submit() {
             type="button"
             data-testid="order-evaluation-add-photo"
             :disabled="uploading || undefined"
-            class="grid size-20 place-items-center rounded-[var(--md-sys-shape-small)] border border-dashed border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:opacity-60"
+            class="grid size-20 place-items-center rounded-[var(--md-sys-shape-small)] border border-dashed border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface-variant)] transition hover:text-[var(--md-sys-color-primary)] disabled:opacity-60"
             :aria-label="t('pages.orders.evaluation.addPhoto')"
             @click="fileInput?.click()"
           >

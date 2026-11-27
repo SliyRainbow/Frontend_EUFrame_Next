@@ -458,7 +458,7 @@ onMounted(() => { void load(1) })
         <div
           v-if="targetAction"
           data-testid="admin-report-target-action"
-          class="rounded-xl border border-[var(--md-sys-color-outline-variant)] p-3"
+          class="rounded-xl p-3"
         >
           <label class="flex items-center gap-2 text-sm">
             <md-checkbox
@@ -495,7 +495,7 @@ onMounted(() => { void load(1) })
         <div
           v-if="canMuteAuthor"
           data-testid="admin-report-mute"
-          class="rounded-xl border border-[var(--md-sys-color-outline-variant)] p-3"
+          class="rounded-xl p-3"
         >
           <label class="flex items-center gap-2 text-sm">
             <md-checkbox

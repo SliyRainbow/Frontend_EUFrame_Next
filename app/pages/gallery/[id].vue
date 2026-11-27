@@ -202,7 +202,7 @@ const contentDownload = useContentDownload()
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
         <!-- 图集作品说明与标签卡片 -->
-        <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 text-base text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+        <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 text-base text-slate-600 dark:bg-slate-900 dark:text-slate-300">
           <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">{{ t('gallery.detail.descriptionTitle') }}</h2>
           <RichTextContent v-if="detail.bodyHtml" :html="detail.bodyHtml" variant="reading">
             <template #empty>{{ t('gallery.detail.emptyBody') }}</template>

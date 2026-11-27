@@ -263,7 +263,7 @@ function amountTone(amount: string | number) {
       v-if="pendingRechargePayNo"
       data-testid="account-wallet-recharge-status"
       role="status"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] p-4"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
     >
       <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t(rechargeSyncFailed ? 'account.wallet.recharge.syncFailed' : 'account.wallet.recharge.pending') }}
@@ -279,7 +279,7 @@ function amountTone(amount: string | number) {
     <!-- 顶部两张操作卡 -->
     <div class="grid gap-4 sm:grid-cols-2">
       <!-- 余额卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.balance') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">¥ {{ balanceDisplay }}</div>
@@ -304,7 +304,7 @@ function amountTone(amount: string | number) {
       </article>
 
       <!-- 积分卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.points') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -324,7 +324,7 @@ function amountTone(amount: string | number) {
     </div>
 
     <!-- 余额记录包含充值状态，积分记录按需加载。 -->
-    <section ref="historySection" class="scroll-mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <section ref="historySection" class="scroll-mt-5 rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"

@@ -63,7 +63,7 @@ function submit() {
     @close="emit('close')"
   >
     <div v-if="shown" class="grid min-w-0 gap-4">
-      <blockquote class="m-0 space-y-1.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
+      <blockquote class="m-0 space-y-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <span class="font-semibold text-[var(--md-sys-color-on-surface)]">
             {{ shown.authorName ?? t(`${NS}.authorUnknown`) }}

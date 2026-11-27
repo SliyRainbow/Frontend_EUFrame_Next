@@ -179,7 +179,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
     <div
       v-else-if="!detail || !order"
       data-testid="admin-order-detail-missing"
-      class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+      class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
     >
       {{ t(`${PAGE}.missing`) }}
     </div>
@@ -188,7 +188,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <!-- 概要卡片：顶部单号 + 状态 + 实付金额，下方统一左右对齐键值列表 -->
       <section
         data-testid="admin-order-detail-summary"
-        class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
+        class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex min-w-0 items-center gap-2">
@@ -269,7 +269,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <section
         v-if="detail.afterSales.length"
         data-testid="admin-order-detail-after-sales"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-heart-handshake" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -307,7 +307,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <!-- 商品明细：成交快照 -->
       <section
         data-testid="admin-order-detail-lines"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-shopping-bag" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -338,7 +338,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <!-- 收货与物流：与概要和金额拆分完全对齐的左标签/右值列表 -->
       <section
         data-testid="admin-order-detail-shipment"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-map-pin" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -390,7 +390,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <section
         v-if="detail.payments.length"
         data-testid="admin-order-detail-payments"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-wallet-cards" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -401,7 +401,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
             v-for="payment in detail.payments"
             :key="payment.payNo"
             :data-testid="`admin-order-detail-payment-${payment.payNo}`"
-            class="space-y-2 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]/50 p-3 text-xs"
+            class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]/50 p-3 text-xs"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -444,7 +444,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       <section
         v-if="detail.refunds.length"
         data-testid="admin-order-detail-refunds"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-undo-2" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -455,7 +455,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
             v-for="refund in detail.refunds"
             :key="refund.id"
             :data-testid="`admin-order-detail-refund-${refund.id}`"
-            class="space-y-1.5 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]/50 p-3 text-xs"
+            class="space-y-1.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]/50 p-3 text-xs"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
@@ -490,7 +490,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
       </section>
 
       <!-- 状态变迁轨迹 -->
-      <section class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+      <section class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-history" class="size-4 text-[var(--md-sys-color-primary)]" />
           {{ t(`${PAGE}.timeline`) }}

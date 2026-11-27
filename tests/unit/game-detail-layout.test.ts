@@ -25,7 +25,8 @@ describe('game detail recommendation layout', () => {
 
   it('wraps the introduction in the same white block as the video and music pages', () => {
     const surface = gamePage.match(/<article\b[^>]*data-testid="game-description-surface" class="([^"]+)"/)?.[1] ?? ''
-    expect(surface.split(' ')).toEqual(expect.arrayContaining(['border', 'border-slate-100', 'bg-white', 'p-5', 'dark:bg-slate-900']))
+    expect(surface.split(' ')).toEqual(expect.arrayContaining(['bg-white', 'p-5', 'dark:bg-slate-900']))
+    expect(surface.split(' ').filter(token => token === 'border' || token.startsWith('border-'))).toEqual([])
   })
 
   it('opens with the shared detail header and keeps categories and tags at the end of the introduction, like the other detail pages', () => {

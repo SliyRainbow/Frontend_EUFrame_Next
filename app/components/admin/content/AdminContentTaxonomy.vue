@@ -389,7 +389,7 @@ onMounted(() => { void load() })
         v-for="dimension in domainDimensions"
         :key="dimension.id"
         data-testid="admin-taxonomy-dimension"
-        class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]"
+        class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)]"
       >
         <!-- 维度一体式头部：标题、英文副标、标识与状态徽章聚合在左，维度编辑与新增子分类对齐在右 -->
         <header class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-low)]/85 px-5 py-4">

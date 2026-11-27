@@ -84,7 +84,7 @@ async function openNotification(item: NotificationItem) {
     <div
       v-if="!isAuthenticated"
       data-testid="messages-guest"
-      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900"
+      class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] bg-white p-8 text-center dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
       <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>
@@ -101,7 +101,7 @@ async function openNotification(item: NotificationItem) {
     <div
       v-else
       data-testid="messages-shell"
-      class="mt-3 grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[18rem_minmax(0,1fr)]"
+      class="mt-3 grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden rounded-2xl bg-white dark:bg-slate-900 md:grid-cols-[18rem_minmax(0,1fr)]"
     >
       <aside
         data-testid="messages-sidebar"

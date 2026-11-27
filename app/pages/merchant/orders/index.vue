@@ -223,7 +223,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
         v-for="item in orders.orders.value"
         :key="item.order.id"
         :data-testid="`merchant-order-${item.order.id}`"
-        class="overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface-container-lowest)] transition-colors hover:border-[var(--md-sys-color-outline)]/65"
+        class="overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] transition-colors "
       >
         <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--md-sys-color-outline-variant)]/45 bg-[var(--md-sys-color-surface-container-low)]/70 px-4 py-2.5 sm:px-5">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
@@ -360,7 +360,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
             <button
               type="button"
               :data-testid="`merchant-order-open-${item.order.id}`"
-              class="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+              class="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
               @click="openOrderDrawer(item.order.id)"
             >
               {{ t('merchant.orders.viewDetail') }}

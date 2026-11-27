@@ -147,7 +147,7 @@ watch(() => route.query.type, (rawType) => {
 
     <div
       data-testid="hero-picks-rule-banner"
-      class="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+      class="flex flex-wrap items-center gap-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-xs text-[var(--md-sys-color-on-surface-variant)]"
     >
       <UIcon name="i-lucide-sparkles" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" />
       <p class="min-w-0 flex-1 leading-relaxed">
@@ -223,7 +223,7 @@ watch(() => route.query.type, (rawType) => {
         v-for="(item, index) in state.items.value"
         :key="item.articleId"
         :data-testid="`hero-pick-item-${item.articleId}`"
-        class="rounded-3xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)] p-4 transition-colors sm:p-5"
+        class="rounded-3xl bg-[var(--md-sys-color-surface-container-low)] p-4 transition-colors sm:p-5"
       >
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div class="flex items-center justify-between gap-2 lg:w-28 lg:shrink-0 lg:flex-col lg:items-start">
@@ -254,7 +254,7 @@ watch(() => route.query.type, (rawType) => {
 
           <div class="min-w-0 flex-1 space-y-3.5">
             <div class="flex flex-wrap items-start gap-3.5">
-              <div class="h-18 w-32 shrink-0 overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container)]">
+              <div class="h-18 w-32 shrink-0 overflow-hidden rounded-2xl bg-[var(--md-sys-color-surface-container)]">
                 <img v-if="item.coverUrl" :src="item.coverUrl" alt="" loading="lazy" decoding="async" class="size-full object-cover">
                 <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]">
                   <UIcon name="i-lucide-image-off" class="size-5" />
@@ -336,7 +336,7 @@ watch(() => route.query.type, (rawType) => {
     <div
       v-if="state.loaded.value && (state.items.value.length > 0 || state.dirty.value)"
       data-testid="hero-picks-footer"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container)] px-4 py-3"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] px-4 py-3"
     >
       <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ state.dirty.value ? t(`${NS}.unsavedHint`) : t(`${NS}.upToDateHint`, { version: state.version.value }) }}

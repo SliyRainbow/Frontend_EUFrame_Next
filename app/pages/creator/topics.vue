@@ -225,7 +225,7 @@ onMounted(() => { void load() })
     <section
       v-else-if="items.length"
       data-testid="creator-topics-list"
-      class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+      class="overflow-hidden rounded-md bg-white dark:bg-slate-900"
     >
       <article
         v-for="topic in items"
@@ -301,7 +301,7 @@ onMounted(() => { void load() })
     <section
       v-else-if="empty"
       data-testid="creator-topics-empty"
-      class="flex min-h-44 flex-col items-center justify-center gap-2 rounded-md border border-slate-200 bg-white p-5 text-center dark:border-slate-800 dark:bg-slate-900"
+      class="flex min-h-44 flex-col items-center justify-center gap-2 rounded-md bg-white p-5 text-center dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-square-dashed" class="size-6 text-slate-400" />
       <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('forum.manage.empty') }}</p>

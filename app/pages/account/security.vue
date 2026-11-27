@@ -50,7 +50,7 @@ const {
     <article
       data-testid="account-security-hero"
       :class="[
-        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-gradient-to-br p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
+        'relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-gradient-to-br p-6 dark:bg-slate-900 dark:text-slate-100 sm:p-10',
         heroBgClass
       ]"
     >
@@ -140,7 +140,7 @@ const {
     </article>
 
     <!-- 账号设置 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.settings.title') }}</h2>
 
       <ul class="mt-4 space-y-3">
@@ -232,7 +232,7 @@ const {
     </article>
 
     <!-- 社交账号绑定 -->
-    <article class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900 sm:p-6">
       <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.security.social.title') }}</h2>
 
       <ul class="mt-4 space-y-3">

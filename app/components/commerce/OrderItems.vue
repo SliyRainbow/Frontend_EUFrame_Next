@@ -17,7 +17,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]" aria-labelledby="order-items-heading">
+  <section class="overflow-hidden rounded-2xl bg-[var(--md-sys-color-surface)]" aria-labelledby="order-items-heading">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-5 py-4">
       <h2 id="order-items-heading" class="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
         <MerchantAvatar :src="order.merchantAvatarUrl" :name="order.merchantName" size="sm" />

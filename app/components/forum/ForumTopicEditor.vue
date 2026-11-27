@@ -591,7 +591,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
         </div>
 
         <!-- 投票：发布后不可修改，编辑非草稿时整块隐藏 -->
-        <div v-if="!structureLocked" class="rounded-lg border border-[var(--md-sys-color-outline-variant)] p-3 sm:p-4">
+        <div v-if="!structureLocked" class="rounded-lg p-3 sm:p-4">
           <label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
             <input v-model="pollEnabled" type="checkbox" data-testid="editor-poll-toggle" class="size-4 accent-[var(--md-sys-color-primary)]">
             {{ t('forum.editor.pollLabel') }}

@@ -112,7 +112,7 @@ function closeCategoriesModal() {
       data-testid="documentation-manager-skeleton"
       role="status"
       :aria-label="t('documentation.loading')"
-      class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4"
+      class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)] px-4"
     >
       <ul class="divide-y divide-[var(--md-sys-color-outline-variant)]" aria-hidden="true">
         <li v-for="item in 8" :key="item" class="flex items-center justify-between gap-4 py-3.5">
@@ -272,7 +272,7 @@ function closeCategoriesModal() {
         </p>
         <ul
           v-else
-          class="max-h-80 divide-y divide-[var(--md-sys-color-outline-variant)] overflow-y-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]"
+          class="max-h-80 divide-y divide-[var(--md-sys-color-outline-variant)] overflow-y-auto rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]"
         >
           <li
             v-for="category in categories"

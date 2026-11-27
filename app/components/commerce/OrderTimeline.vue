@@ -8,7 +8,7 @@ const { t, locale } = useI18n()
 </script>
 
 <template>
-  <section class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5" aria-labelledby="order-timeline-heading">
+  <section class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5" aria-labelledby="order-timeline-heading">
     <h2 id="order-timeline-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.events') }}</h2>
     <ol v-if="events.length" class="mt-5">
       <li v-for="(event, index) in events" :key="index" data-testid="order-event" class="relative ml-1 border-l border-[var(--md-sys-color-outline-variant)] pb-5 pl-5 last:border-transparent last:pb-0">

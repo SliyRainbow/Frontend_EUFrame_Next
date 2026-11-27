@@ -120,7 +120,7 @@ function onRowUploadChange(uploading: boolean) {
         class="flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border p-3.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
         :class="variantMode === 'SINGLE'
           ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/30'
-          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-outline)]'"
+          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] '"
         @click="emit('update:variantMode', 'SINGLE')"
       >
         <span
@@ -150,7 +150,7 @@ function onRowUploadChange(uploading: boolean) {
         class="flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border p-3.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
         :class="variantMode === 'MULTIPLE'
           ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/30'
-          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-outline)]'"
+          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] '"
         @click="emit('update:variantMode', 'MULTIPLE')"
       >
         <span
@@ -296,7 +296,7 @@ function onRowUploadChange(uploading: boolean) {
           v-for="(row, index) in multiSkus"
           :key="row.localKey"
           :data-testid="`product-sku-row-${index}`"
-          class="rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 transition-opacity"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 transition-opacity"
           :class="{ 'opacity-65': !row.active }"
         >
           <div class="flex flex-wrap items-start gap-3">

@@ -45,7 +45,7 @@ function visibleNote(event: AfterSaleEvent): string | null {
 <template>
   <section
     data-testid="after-sale-timeline"
-    class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+    class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
     aria-labelledby="after-sale-timeline-heading"
   >
     <h2 id="after-sale-timeline-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">

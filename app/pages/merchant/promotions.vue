@@ -36,7 +36,7 @@ useSeo({ title: () => t('merchant.promotions.title'), robots: 'noindex,nofollow'
 
     <section
       data-testid="merchant-promotions-product-discount"
-      class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6"
     >
       <div class="flex min-w-0 items-start gap-3.5">
         <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-primary)]">
@@ -55,7 +55,7 @@ useSeo({ title: () => t('merchant.promotions.title'), robots: 'noindex,nofollow'
       <NuxtLink
         to="/merchant/products"
         data-testid="merchant-promotions-to-products"
-        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
       >
         <UIcon name="i-lucide-package" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
         <span>{{ t('merchant.promotions.productDiscount.goToProducts') }}</span>

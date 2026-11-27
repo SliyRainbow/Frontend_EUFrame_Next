@@ -62,7 +62,7 @@ useSeo({
       </p>
     </header>
 
-    <section class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-4 sm:px-5">
+    <section class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5">
       <RecommendationPrivacySwitch
         privacy-key="personalizedEnabled"
         :setting="privacy.setting.value"
@@ -84,7 +84,7 @@ useSeo({
     <nav
       data-testid="account-recommendation-entries"
       :aria-label="t('recommendation.settings.title')"
-      class="divide-y divide-[var(--md-sys-color-outline-variant)] overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]"
+      class="divide-y divide-[var(--md-sys-color-outline-variant)] overflow-hidden rounded-[var(--md-sys-shape-large)]"
     >
       <NuxtLink
         v-for="entry in ENTRIES"

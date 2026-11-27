@@ -202,7 +202,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
         <GameDetailHero :url="detail.coverUrl" :title="detail.title" :info="gameInfo" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <!-- 与视频、音乐详情页同一种白色区块，分类与标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
-        <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <h2 class="sr-only">{{ t('game.detail.descriptionTitle') }}</h2>
           <RichTextContent :html="detail.bodyHtml" variant="reading">
             <template #empty>{{ t('game.detail.emptyBody') }}</template>
@@ -216,7 +216,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
         <ContentDetailHeader loading test-id-prefix="game-detail" :type="detail.type" />
         <GameDetailHero loading :title="detail.title" />
         <AuthorCompactBar :author="detail.author" i18n-prefix="game.detail" loading />
-        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
+        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />

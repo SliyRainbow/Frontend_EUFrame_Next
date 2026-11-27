@@ -204,11 +204,11 @@ const contentDownload = useContentDownload({ identity: id })
         />
         <LiteratureReadingGuide v-if="showCover || detail.chapters.length" :work="detail" :show-cover="showCover" @cover-error="coverFailed = true" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
-        <section v-if="hasIntro || detail.tags.length" id="literature-intro" data-testid="literature-intro" class="scroll-mt-24 space-y-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <section v-if="hasIntro || detail.tags.length" id="literature-intro" data-testid="literature-intro" class="scroll-mt-24 space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <RichTextContent v-if="hasIntro" :html="detail.bodyHtml" variant="reading" />
           <ContentTagList v-if="detail.tags.length" data-testid="literature-detail-tags" :tags="detail.tags" />
         </section>
-        <section v-if="!detail.chapters.length" id="literature-toc" data-testid="literature-toc-section" class="min-w-0 scroll-mt-24 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <section v-if="!detail.chapters.length" id="literature-toc" data-testid="literature-toc-section" class="min-w-0 scroll-mt-24 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <h2 class="mb-4 text-base font-semibold">{{ t('literature.detail.toc') }}</h2>
           <EmptyState compact icon="i-lucide-book-open" :message="t('literature.detail.noChapters')" />
         </section>
@@ -218,7 +218,7 @@ const contentDownload = useContentDownload({ identity: id })
         <ContentDetailHeader loading test-id-prefix="literature-detail" :type="detail.type" />
         <LiteratureReadingGuide :work="detail" loading />
         <AuthorCompactBar :author="detail.author" i18n-prefix="literature.detail" loading />
-        <div class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div class="ef-shimmer h-5 w-16 rounded" /><div class="ef-shimmer h-11 w-full rounded-lg" /></div>
+        <div class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900"><div class="ef-shimmer h-5 w-16 rounded" /><div class="ef-shimmer h-11 w-full rounded-lg" /></div>
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />

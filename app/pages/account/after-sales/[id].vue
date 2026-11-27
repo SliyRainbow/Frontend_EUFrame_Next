@@ -225,7 +225,7 @@ onMounted(() => { void load() })
     </div>
 
     <template v-if="detail && afterSale">
-      <header class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
+      <header class="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
         <div class="flex items-start gap-4">
           <div
             class="grid size-12 shrink-0 place-items-center rounded-2xl"
@@ -267,7 +267,7 @@ onMounted(() => { void load() })
       <section
         v-if="afterSale.resolutionNote"
         data-testid="after-sale-detail-resolution"
-        class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
       >
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ resolutionLabel }}</h2>
         <p class="mt-2 whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
@@ -277,7 +277,7 @@ onMounted(() => { void load() })
       <section
         v-if="buyerCanShipReturn(afterSale)"
         data-testid="after-sale-detail-ship-return"
-        class="space-y-4 rounded-2xl border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface)] p-5"
+        class="space-y-4 rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
       >
         <div v-if="afterSale.returnReceiverAddress" data-testid="after-sale-detail-return-address" class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -340,7 +340,7 @@ onMounted(() => { void load() })
       <section
         v-if="afterSale.returnTrackingNo"
         data-testid="after-sale-detail-return-shipment"
-        class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
       >
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnShipment.title') }}</h2>
         <dl class="mt-3 space-y-1.5 text-sm">
@@ -366,7 +366,7 @@ onMounted(() => { void load() })
       <div class="grid items-start gap-4 sm:grid-cols-2">
         <section
           data-testid="after-sale-detail-refund"
-          class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+          class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
           aria-labelledby="after-sale-refund-heading"
         >
           <h2 id="after-sale-refund-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.refund.title') }}</h2>
@@ -384,7 +384,7 @@ onMounted(() => { void load() })
 
         <section
           data-testid="after-sale-detail-info"
-          class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+          class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
           aria-labelledby="after-sale-info-heading"
         >
           <h2 id="after-sale-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.info.title') }}</h2>

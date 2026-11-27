@@ -45,7 +45,7 @@ useSeo({
     />
 
     <NotInterestedLists
-      class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-4 sm:px-5"
+      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
       :tags="lists.tags.value"
       :authors="lists.authors.value"
       :articles="lists.articles.value"

@@ -108,7 +108,7 @@ function clearImage() {
       type="button"
       :data-testid="testId"
       :disabled="disabled || undefined"
-      class="group relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors hover:border-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+      class="group relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors disabled:pointer-events-none disabled:opacity-45"
       :title="modelValue ? t('merchant.products.editor.skuImage.change') : t('merchant.products.editor.skuImage.add')"
       @click="openPicker"
     >
@@ -182,7 +182,7 @@ function clearImage() {
               class="aspect-square cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border transition-colors"
               :class="modelValue === url
                 ? 'border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/40'
-                : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'"
+                : 'border-[var(--md-sys-color-outline-variant)] '"
               @click="pickGalleryUrl(url)"
             >
               <img :src="url" alt="" class="size-full object-cover" loading="lazy">

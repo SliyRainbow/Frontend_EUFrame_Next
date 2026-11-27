@@ -410,7 +410,7 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section v-if="!restricted" data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <section v-if="!restricted" data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900">
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
           <button
             v-for="tab in tabs"
@@ -532,7 +532,7 @@ function onMessage() {
               <li
                 v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
                 :key="c.id"
-                class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
               >
                 <div data-testid="user-comment-item" class="relative flex gap-3">
                   <NuxtLink
@@ -568,7 +568,7 @@ function onMessage() {
               <button
                 type="button"
                 data-testid="user-home-load-more"
-                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 :disabled="activeSlot.pending.value"
                 @click="loadMoreActive"
               >

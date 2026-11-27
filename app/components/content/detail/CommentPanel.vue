@@ -315,7 +315,7 @@ watch(
 </script>
 
 <template>
-  <section id="comments" data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <section id="comments" data-testid="comment-panel" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-6 dark:bg-slate-900">
     <div data-testid="comment-header" class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
         {{ t(`${prefix}.comments.title`) }}
@@ -478,7 +478,7 @@ watch(
     <section
       v-if="highlightedComments?.length"
       data-testid="comment-highlighted"
-      class="mb-5 rounded-xl border border-amber-200/70 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20"
+      class="mb-5 rounded-xl border-amber-200/70 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20"
     >
       <p class="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">
         <UIcon name="i-lucide-sparkles" class="size-4" />

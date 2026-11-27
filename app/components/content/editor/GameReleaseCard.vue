@@ -115,7 +115,7 @@ function value(event: Event): string {
 </script>
 
 <template>
-  <article :data-testid="`game-release-${index}`" class="min-w-0 space-y-5 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+  <article :data-testid="`game-release-${index}`" class="min-w-0 space-y-5 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
     <header class="flex min-h-10 items-center justify-between gap-3">
       <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold">
         <span class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-secondary-container)] tabular-nums">{{ t('creator.game.releaseNumber', { number: index + 1 }) }}</span>

@@ -47,7 +47,7 @@ function selectWidth(pageWidth: ReaderPageWidth) {
     id="literature-chapter-settings-panel"
     data-testid="literature-chapter-settings"
     aria-labelledby="literature-chapter-settings-title"
-    class="reader-settings-panel w-full max-w-[19.5rem] rounded-[var(--md-sys-shape-extra-large)] border border-[color-mix(in_srgb,var(--md-sys-color-outline-variant)_58%,transparent)] bg-[var(--md-sys-color-surface-container-low)] p-4 shadow-xl shadow-black/8 dark:shadow-black/40"
+    class="reader-settings-panel w-full max-w-[19.5rem] rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 shadow-xl shadow-black/8 dark:shadow-black/40"
     @keydown.esc.stop.prevent="emit('close')"
   >
     <header class="mb-3 flex min-h-7 items-center justify-between gap-2">

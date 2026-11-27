@@ -132,7 +132,7 @@ function submitAndList() {
     </div>
 
     <!-- 第一部分：基础信息与商品主图 -->
-    <section class="space-y-5 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
+    <section class="space-y-5 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
       <header class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)]/45 pb-3.5">
         <div>
           <h2 class="flex items-center gap-2 text-base font-bold text-[var(--md-sys-color-on-surface)]">
@@ -183,7 +183,7 @@ function submitAndList() {
     </section>
 
     <!-- 第二部分：价格、规格与库存 -->
-    <section class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
+    <section class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
       <header class="border-b border-[var(--md-sys-color-outline-variant)]/45 pb-3.5">
         <h2 class="flex items-center gap-2 text-base font-bold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-tags" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -210,7 +210,7 @@ function submitAndList() {
     </section>
 
     <!-- 第三部分：商品参数与图文详情 -->
-    <section class="space-y-5 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
+    <section class="space-y-5 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 sm:p-6">
       <header class="border-b border-[var(--md-sys-color-outline-variant)]/45 pb-3.5">
         <h2 class="flex items-center gap-2 text-base font-bold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-file-text" class="size-4 text-[var(--md-sys-color-primary)]" />

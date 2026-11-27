@@ -205,7 +205,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
         <div
           v-if="keyword"
           data-testid="market-keyword-banner"
-          class="mt-4 flex flex-wrap items-center gap-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-sm"
+          class="mt-4 flex flex-wrap items-center gap-2 rounded-[var(--md-sys-shape-large)] px-3 py-2 text-sm"
         >
           <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
           <span class="min-w-0 text-[var(--md-sys-color-on-surface)]">
