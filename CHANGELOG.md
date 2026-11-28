@@ -23,6 +23,9 @@
 
 ### 贡献鸣谢
 
+按编写日期，@JessDaodao 在 11 月 11 日起有 6 个提交。按本期实际合入主线的时间核对，还包括 1 个跨日期提交。感谢以下 7 项贡献。
+
+- **11 月 10 日编写，11 月 13 日合入**　优化作品详情的作者区和下载弹窗、侧栏、签到菜单及论坛控件样式，给可操作入口补充点击反馈。[提交 ad92de1](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/ad92de1f68774e77b0ba57e5609a4054b19cf188) · [合并 a317bd7](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/a317bd76b0969477598fa9797ccfd678a2e532be)
 - 11 月 13 日　调整视频、音乐、图库、游戏和小说分区的精选展示与轮播布局，并将侧栏父项跳转和子菜单展开分开操作。 [提交 90209f3](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/90209f39445e8489b78457f08b2adba1735a8a76)
 - 11 月 13 日　统一菜单、选择器、提示消息和后台控件的交互样式，整理过渡时长并适配「减少动态效果」。 [提交 fa3db32](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/fa3db32aa8f34f2cef4710499d41f677322d1ca5)
 - 11 月 13 日　为列表与正文图片接入懒加载、异步解码和淡入展示，并补充图片加载行为测试。 [提交 2be973f](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/2be973f24799174b1bf5f53edb4c805c674d2ff2)
@@ -30,7 +33,7 @@
 - 11 月 25 日　优化图库与音乐轮播换位时的文案过渡、视频等轮播的封面进度描边，并统一页脚文档入口样式。 [提交 c0f038f](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/c0f038f896f2e6020ea20590302003522de8a67e)
 - 11 月 27 日　清理账号、作品、商城、商户与后台页面的装饰性描边，更新游戏及小说详情面板的布局测试。 [提交 e247fdf](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/e247fdf1602a735f4a8caa29086609cbc8f604ab)
 
-前两项随 [11 月 13 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/6ae78f053061b2ea7d51338a7fcbd2fe9314852d) 进入主线。图片加载和播放器两项随 [11 月 21 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/11be9ed99cf15e56020e00205bb209ac58302cf4) 进入主线。11 月 25 日的提交列在主线第一父历史中，本次合入余下的描边整理。
+11 月 13 日编写的分区轮播与共用控件两项随 [11 月 13 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/6ae78f053061b2ea7d51338a7fcbd2fe9314852d) 进入主线。图片加载和播放器两项随 [11 月 21 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/11be9ed99cf15e56020e00205bb209ac58302cf4) 进入主线。11 月 25 日的提交列在主线第一父历史中，本次合入余下的描边整理。
 
 ## 1.1.0 — 2026-11-09
 
