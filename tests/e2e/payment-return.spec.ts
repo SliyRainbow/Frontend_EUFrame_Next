@@ -165,7 +165,8 @@ for (const theme of ['dark', 'light']) {
 }
 
 
-test('the buyer chooses WeChat on the site before posting the signed recharge form', async ({ page }, info) => {
+test('the buyer chooses WeChat on the site before posting the signed recharge form', async ({ page, context, baseURL, isMobile }, info) => {
+  await context.addCookies([{ name: 'euframe_color_mode_v2', value: isMobile ? 'light' : 'dark', url: baseURL! }])
   // This suite mocks the backend, including its configured payment origin. Keep the fixture CSP exact.
   await page.route(url => ['/account/wallet', '/auth/login'].includes(url.pathname), async route => {
     if (route.request().resourceType() !== 'document') { await route.fallback(); return }
@@ -179,6 +180,9 @@ test('the buyer chooses WeChat on the site before posting the signed recharge fo
 
   await page.route('**/api/v1/me/wallet/records?**', route => route.fulfill({ json: { data: {
     content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true
+  } } }))
+  await page.route('**/api/v1/system/settings', route => route.fulfill({ json: { data: {
+    recharge: { presetAmounts: ['10', '20', '50', '80', '100', '500'], notice: '请核对充值金额。\n到账后可在余额记录中查看。' }
   } } }))
   await page.route('**/api/v1/commerce/payments/channels', route => route.fulfill({ json: { data: ['ALIPAY', 'WECHAT'] } }))
   await page.route('**/api/v1/commerce/payments/recharges', async route => {
@@ -195,7 +199,23 @@ test('the buyer chooses WeChat on the site before posting the signed recharge fo
   })
   await loginAndReturn(page, '/account/wallet')
   await page.getByTestId('account-wallet-recharge').click()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const dialog = page.getByTestId('account-wallet-recharge-dialog')
+  const preset = dialog.getByRole('button', { name: /^¥\s*80$/ })
+  await preset.click()
+  await expect(preset).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.locator('aside')).toContainText('请核对充值金额。')
+  await expect(page.getByTestId('account-wallet-recharge-confirm')).toContainText('80.00')
+  await expect(page.getByText('欢迎回来', { exact: true })).toBeHidden({ timeout: 12000 })
+  for (const width of isMobile ? [360, 390] : [1366, 800]) {
+    await page.setViewportSize({ width, height: 820 })
+    await page.mouse.move(0, 0)
+    await expect(dialog).toBeInViewport()
+    expect(await dialog.evaluate(card => card.scrollWidth <= card.clientWidth + 1)).toBe(true)
+    await dialog.screenshot({ path: info.outputPath(`recharge-dialog-${width}.png`) })
+  }
   await page.getByTestId('account-wallet-recharge-amount').locator('input').fill('0.10')
+  await expect(preset).toHaveAttribute('aria-pressed', 'false')
   await page.getByTestId('payment-channel-wechat').check()
   await expect(page.getByTestId('payment-channel-alipay')).not.toBeChecked()
   await page.screenshot({ path: info.outputPath('payment-channel-selection.png'), fullPage: true })

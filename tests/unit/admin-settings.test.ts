@@ -63,7 +63,7 @@ describe('admin settings catalog', () => {
     expect(payment.configKey).toBe('mall_payment')
     expect(payment.route).toBe('/admin/system/mall-payment')
     const fields = fieldsForAdminSettingsEntry(payment)
-    expect(fields.map((field) => field.key)).toEqual(['epayEnabled', 'epayAlipayEnabled', 'epayWechatEnabled', 'epayGateway', 'epayPid', 'epayMerchantPrivateKey', 'epayPlatformPublicKey'])
+    expect(fields.map((field) => field.key)).toEqual(['epayEnabled', 'epayAlipayEnabled', 'epayWechatEnabled', 'rechargePresetAmounts', 'rechargeNotice', 'epayGateway', 'epayPid', 'epayMerchantPrivateKey', 'epayPlatformPublicKey'])
     // 商户密钥只写不读：与邮件密码同一套 sensitive 语义
     expect(fields.find((field) => field.key === 'epayMerchantPrivateKey')?.sensitive).toBe(true)
   })

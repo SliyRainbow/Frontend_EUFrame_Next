@@ -1757,7 +1757,7 @@ export default {
         'upload-policy': { title: '上传设置', desc: '全局后缀白名单、黑名单与各类文件大小' },
         'community-policy': { title: '社区策略', desc: '社区发帖、审核与浏览权限' },
         'mall-policy': { title: '商城策略', desc: '商城总开关、上架审核、积分支付与最低提现额' },
-        'mall-payment': { title: '商城支付', desc: '易支付现金通道的网关与商户凭据' },
+        'mall-payment': { title: '商城支付', desc: '充值面额、付款提醒与易支付渠道' },
         'site-basics': { title: '站点基础', desc: '站点名称、品牌、备案与版权信息' },
         'site-quotes': { title: '底栏一言', desc: '维护站内句库，在页脚展示句子与可选出处；空句库自动隐藏' },
         'feature-modules': { title: '功能模块', desc: '控制公开站点的内容模块入口' },
@@ -1894,6 +1894,7 @@ export default {
         mall_payment: {
           epayEnabled: '启用现金支付（易支付）',
           epayAlipayEnabled: '启用支付宝', epayWechatEnabled: '启用微信支付',
+          rechargePresetAmounts: '预设充值金额（元）', rechargeNotice: '充值提醒',
           epayGateway: '易支付网关地址',
           epayPid: '商户号（PID）',
           epayMerchantPrivateKey: '商户 RSA 私钥',
@@ -1955,6 +1956,7 @@ export default {
         },
         mall_payment: {
           epayAlipayEnabled: '仅开启商户平台已开通的渠道；用户会在本站选择后进入对应付款页面。', epayWechatEnabled: '仅开启商户平台已开通的渠道；用户会在本站选择后进入对应付款页面。',
+          rechargePresetAmounts: '按展示顺序填写，用逗号分隔。最多 12 项，金额须在 0.01 至 50000 元之间，最多两位小数且不能重复。留空仅显示自定义金额。', rechargeNotice: '支持多行纯文本，最多 500 字；留空隐藏提醒。',
           epayGateway: '易支付兼容接口的网关地址（不含末尾斜杠），同步回跳与异步通知地址由后端自动拼接。',
           epayMerchantPrivateKey: '用于 SHA256WithRSA 请求签名，支持 PEM 或 Base64，至少 2048 位。加密保存，留空保留原值。',
           epayPlatformPublicKey: '填写支付平台公钥，用于验证支付通知和接口响应；不是商户公钥。',

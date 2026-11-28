@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { submitPaymentForm } from '../../features/commerce/api/payment-submit'
-import PaymentChannelPicker from '../../components/commerce/PaymentChannelPicker.vue'
+import WalletRechargeDialog from '../../components/commerce/WalletRechargeDialog.vue'
 import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
 
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -11,7 +11,6 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
-import ModalDialog from '../../components/ui/ModalDialog.vue'
 import WalletRechargeReceipt from '../../components/commerce/WalletRechargeReceipt.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
@@ -24,7 +23,7 @@ import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { ApiError } from '../../services/http'
 import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/wallet-recharge'
-import { isZeroAmount, formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
+import { formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
 import { rechargePayNoFromReturn } from '../../features/commerce/model/recharge-return'
 
 definePageMeta({
@@ -73,8 +72,6 @@ function showComingSoon() {
 // ---------------------------------------------------------------------------
 
 const rechargeOpen = ref(false)
-const rechargeAmount = ref('')
-const rechargeChannel = ref<OnlinePaymentChannel | null>(null)
 const rechargeSubmitting = ref(false)
 const pendingRechargePayNo = ref<string | null>(null)
 const rechargeSyncing = ref(false)
@@ -103,6 +100,7 @@ onScopeDispose(() => {
 })
 
 watch(sessionKey, () => {
+  rechargeOpen.value = false
   rechargeSubmitting.value = false
   rechargeController?.abort()
   rechargeController = null
@@ -125,23 +123,12 @@ watch(sessionKey, () => {
   })
 }, { flush: 'sync' })
 
-/** 金额校验：大于 0、最多两位小数（分是最小单位，厘没人付得出来）。 */
-const rechargeAmountValid = computed(() => {
-  const value = rechargeAmount.value.trim()
-  return /^\d+(\.\d{1,2})?$/.test(value) && !isZeroAmount(value)
-})
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-async function confirmRecharge() {
-  if (!isAuthenticated.value || !rechargeAmountValid.value || !rechargeChannel.value || rechargeSubmitting.value) return
+async function confirmRecharge(amount: string, channel: OnlinePaymentChannel) {
+  if (!isAuthenticated.value || rechargeSubmitting.value) return
   const request = rechargeRequests.begin(true)
   rechargeSubmitting.value = true
   try {
-    const created = await createWalletRecharge(rechargeAmount.value.trim(), rechargeChannel.value!, { apiBase, signal: request.signal })
+    const created = await createWalletRecharge(amount, channel, { apiBase, signal: request.signal })
     if (!request.current()) return
     // The browser POSTs signed fields unchanged using native form encoding.
     submitPaymentForm(created.payment)
@@ -389,35 +376,8 @@ function amountTone(amount: string | number) {
       {{ toastMessage }}
     </div>
 
-    <!-- 充值对话框：金额校验通过后创建充值单并跳易支付 -->
-    <ModalDialog
-      :open="rechargeOpen"
-      :title="t('account.wallet.recharge.title')"
-      data-testid="account-wallet-recharge-dialog"
-      @close="rechargeOpen = false"
-    >
-      <md-outlined-text-field
-        class="w-full"
-        data-testid="account-wallet-recharge-amount"
-        type="number"
-        step="0.01"
-        min="0.01"
-        :label="t('account.wallet.recharge.amount')"
-        :supporting-text="t('account.wallet.recharge.amountHint')"
-        :value="rechargeAmount"
-        @input="rechargeAmount = valueFromEvent($event)"
-      />
-      <PaymentChannelPicker v-if="rechargeOpen" v-model="rechargeChannel" :disabled="rechargeSubmitting" class="mt-4" />
-      <template #actions>
-        <md-text-button @click="rechargeOpen = false">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          data-testid="account-wallet-recharge-confirm"
-          :disabled="!rechargeAmountValid || !rechargeChannel || rechargeSubmitting || undefined"
-          @click="confirmRecharge"
-        >
-          {{ t('account.wallet.recharge.confirm') }}
-        </md-filled-button>
-      </template>
-    </ModalDialog>
+    <WalletRechargeDialog
+      :open="rechargeOpen" :busy="rechargeSubmitting" @close="rechargeOpen = false" @confirm="confirmRecharge"
+    />
   </section>
 </template>

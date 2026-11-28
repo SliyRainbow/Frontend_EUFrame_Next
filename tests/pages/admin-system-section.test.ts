@@ -88,6 +88,32 @@ describe('admin system settings section', () => {
     site.refresh.mockResolvedValue(undefined)
   })
 
+  it('round-trips ordered recharge presets, a multiline notice and an explicitly empty list', async () => {
+    setMockRoute({ params: { section: 'mall-payment' }, path: '/admin/system/mall-payment' })
+    api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'mall_payment', configValue: {
+      rechargePresetAmounts: ['80', '0.01'], rechargeNotice: 'test'
+    } }])
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    expect(fieldValue(wrapper, 'field-rechargePresetAmounts')).toBe('80, 0.01')
+    await typeInto(wrapper, 'field-rechargePresetAmounts', '1，1.00')
+    await wrapper.get('form').trigger('submit')
+    expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
+    await typeInto(wrapper, 'field-rechargePresetAmounts', '0.01，20, 80')
+    await typeInto(wrapper, 'field-rechargeNotice', 'First line\nSecond line')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saveAdminSystemConfig.mock.calls[0]?.[0].configValue).toMatchObject({
+      rechargePresetAmounts: ['0.01', '20', '80'], rechargeNotice: 'First line\nSecond line'
+    })
+    expect(site.broadcast).toHaveBeenCalledOnce()
+    await typeInto(wrapper, 'field-rechargePresetAmounts', '')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saveAdminSystemConfig.mock.calls[1]?.[0].configValue.rechargePresetAmounts).toEqual([])
+    wrapper.unmount()
+  })
+
   it('blocks saving defaults after a failed load, then enables saving after retry', async () => {
     api.fetchAllAdminSystemConfigs.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mount(Host, { global })

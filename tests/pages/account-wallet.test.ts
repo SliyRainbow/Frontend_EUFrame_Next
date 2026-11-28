@@ -12,6 +12,11 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
 vi.mock('../../app/features/commerce/api/payment-submit', () => ({ submitPaymentForm: vi.fn() }))
 
+const rechargeSettings = ref({ recharge: { presetAmounts: ['80', '0.01'], notice: 'First line\n<em>Second line</em>' } })
+vi.mock('../../app/composables/system/useSiteSettings', () => ({
+  useSiteSettings: () => ({ settings: rechargeSettings, ensureLoaded: vi.fn() })
+}))
+
 const walletApi = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
 vi.mock('../../app/features/user/api/wallet', () => walletApi)
 
@@ -63,6 +68,28 @@ describe('AccountWalletPage', () => {
     profileState.refresh.mockReset().mockResolvedValue(null)
     for (const spy of Object.values(feedback)) spy.mockClear()
     setMockRoute({ path: '/account/wallet', query: {} })
+  })
+
+  it('shows administrator-defined shortcuts and plain text, then charges only the buyer-selected amount', async () => {
+    const wrapper = mount(WalletPage, { global })
+    await wrapper.get('[data-testid="account-wallet-recharge"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[data-testid="account-wallet-recharge-dialog"]')
+    const buttons = dialog.findAll('button[aria-pressed]')
+    expect(buttons.map(button => button.text())).toEqual(['¥80', '¥0.01'])
+    expect(dialog.get('aside p').text()).toBe('First line\n<em>Second line</em>')
+    expect(dialog.find('aside em').exists()).toBe(false)
+    await buttons[0]!.trigger('click')
+    expect(buttons[0]!.attributes('aria-pressed')).toBe('true')
+    await setAmount(wrapper, '50000.01')
+    expect(dialog.get('[data-testid="account-wallet-recharge-confirm"]').attributes('disabled')).toBeDefined()
+    await buttons[1]!.trigger('click')
+    await dialog.get('[data-testid="payment-channel-wechat"]').trigger('change')
+    rechargeApi.createWalletRecharge.mockResolvedValueOnce({ payment: paymentForm() })
+    await dialog.get('[data-testid="account-wallet-recharge-confirm"]').trigger('click')
+    await flushPromises()
+    expect(rechargeApi.createWalletRecharge).toHaveBeenCalledWith('0.01', 'WECHAT', expect.anything())
+    wrapper.unmount()
   })
 
   it('opens points directly and reuses loaded records when the route switches assets', async () => {

@@ -11,6 +11,7 @@
  */
 import { computed } from 'vue'
 import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
+import { isRechargeAmount } from '../../features/commerce/model/recharge-settings'
 import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../features/system/api/site-settings'
 import { toErrorMessage } from '../../utils/error-message'
@@ -20,6 +21,7 @@ import { normalizeSiteQuotes } from '../../features/system/model/site-quotes'
 export function defaultPublicSettings(): PublicSiteSettings {
   return {
     quotes: { enabled: false, entries: [] },
+    recharge: { presetAmounts: [], notice: '' },
     site: {
       siteName: 'EUFrame',
       siteUrl: '',
@@ -103,8 +105,15 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
   const content = recordSection(source.content)
   const community = recordSection(source.community)
   const quotes = recordSection(source.quotes)
+  const recharge = recordSection(source.recharge)
 
   return {
+    recharge: {
+      presetAmounts: Array.isArray(recharge.presetAmounts)
+        ? recharge.presetAmounts.filter((amount): amount is string => typeof amount === 'string' && isRechargeAmount(amount))
+        : [],
+      notice: typeof recharge.notice === 'string' ? recharge.notice : ''
+    },
     quotes: { enabled: quotes.enabled === true, entries: normalizeSiteQuotes(quotes.entries) },
     site: { ...defaults.site, ...recordSection(source.site) },
     modules: { ...defaults.modules, ...recordSection(source.modules) },

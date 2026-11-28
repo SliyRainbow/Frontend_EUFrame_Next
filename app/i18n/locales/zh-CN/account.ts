@@ -326,8 +326,11 @@ export default {
       recharge: {
         record: '余额充值',
         title: '充值余额',
+        presets: '快捷金额',
         amount: '充值金额（元）',
-        amountHint: '0.01 起，最多两位小数',
+        amountHint: '0.01 至 50000 元，最多两位小数',
+        notice: '充值提醒',
+        payAmount: '支付 ¥{amount}',
         confirm: '去支付',
         success: '充值成功，余额已更新',
         received: '充值成功',

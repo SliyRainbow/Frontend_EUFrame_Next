@@ -322,8 +322,11 @@ export default {
       recharge: {
         record: 'Balance top-up',
         title: 'Top up balance',
-        amount: 'Amount',
-        amountHint: 'From 0.01, up to two decimals',
+        presets: 'Quick amounts',
+        amount: 'Amount (CNY)',
+        amountHint: '0.01–50,000 CNY, up to two decimal places',
+        notice: 'Top-up notice',
+        payAmount: 'Pay ¥{amount}',
         confirm: 'Go to payment',
         success: 'Top-up successful. Your balance has been updated',
         received: 'Top-up successful',

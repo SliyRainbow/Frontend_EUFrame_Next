@@ -12,6 +12,7 @@ import StorageLocationManager from '../../../components/admin/storage/StorageLoc
 import UploadPolicyEditor from '../../../components/admin/system/UploadPolicyEditor.vue'
 import MailTestPanel from '../../../components/admin/system/MailTestPanel.vue'
 import QuoteLibraryEditor from '../../../components/admin/system/QuoteLibraryEditor.vue'
+import { parseRechargePresets } from '../../../features/commerce/model/recharge-settings'
 import { normalizeSiteQuotes, validSiteQuotes, type SiteQuote } from '../../../features/system/model/site-quotes'
 import { canEditAdminSetting, fieldsForAdminSettingsEntry, resolveAdminSettingsEntry, type AdminSettingsEntry } from '../../../config/admin-settings-catalog'
 import { systemSettingsSchema, type SettingsField, type SettingsSection } from '../../../config/system-settings-schema'
@@ -114,7 +115,9 @@ function buildDraft(section: SettingsSection): Record<string, FieldValue> {
       draft[field.key] = fieldDefault(field)
       continue
     }
-    if (field.type === 'quote-list') {
+    if (field.key === 'rechargePresetAmounts' && Array.isArray(raw)) {
+      draft[field.key] = raw.join(', ')
+    } else if (field.type === 'quote-list') {
       draft[field.key] = normalizeSiteQuotes(raw)
     } else if (field.type === 'number') {
       const n = Number(raw)
@@ -169,6 +172,7 @@ const PUBLIC_SECTIONS = new Set([
   'content_policy',
   'community_policy',
   'mall_policy',
+  'mall_payment',
   'download_policy',
   'user_policy',
   'mail_config',
@@ -184,8 +188,16 @@ async function saveSection(section: SettingsSection) {
     feedback.error(t('admin.system.quotes.invalid'))
     return
   }
+  const visibleValue: Record<string, unknown> = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
+  if (section.key === 'mall_payment') {
+    const amounts = parseRechargePresets(String(draft.rechargePresetAmounts ?? ''))
+    if (!amounts || String(draft.rechargeNotice ?? '').length > 500) {
+      feedback.error(t(!amounts ? 'admin.system.help.mall_payment.rechargePresetAmounts' : 'admin.system.help.mall_payment.rechargeNotice'))
+      return
+    }
+    visibleValue.rechargePresetAmounts = amounts
+  }
   const request = writes.begin()
-  const visibleValue = Object.fromEntries(section.fields.map(field => [field.key, draft[field.key]]))
   const secretFields = section.fields.filter(field => field.sensitive).map(field => field.key)
   savingKey.value = section.key
   try {

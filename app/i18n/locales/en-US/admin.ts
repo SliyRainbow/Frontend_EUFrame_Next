@@ -1770,7 +1770,7 @@ export default {
         'upload-policy': { title: 'Upload settings', desc: 'Global extension allowlist or blocklist and size limits by media category' },
         'community-policy': { title: 'Community policy', desc: 'Posting, review and browsing permissions' },
         'mall-policy': { title: 'Mall policy', desc: 'Mall switch, listing review, points payment and minimum withdrawal' },
-        'mall-payment': { title: 'Mall payment', desc: 'Epay cash channel gateway and merchant credentials' },
+        'mall-payment': { title: 'Mall payment', desc: 'Top-up amounts, payment notices and Epay channels' },
         'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
         'site-quotes': { title: 'Footer quotes', desc: 'Manage local quotes and optional sources; an empty library stays hidden' },
         'feature-modules': { title: 'Feature modules', desc: 'Control public content module entry points' },
@@ -1907,6 +1907,7 @@ export default {
         mall_payment: {
           epayEnabled: 'Enable cash payment (epay)',
           epayAlipayEnabled: 'Enable Alipay', epayWechatEnabled: 'Enable WeChat Pay',
+          rechargePresetAmounts: 'Preset top-up amounts (CNY)', rechargeNotice: 'Top-up notice',
           epayGateway: 'Epay gateway URL',
           epayPid: 'Merchant ID (PID)',
           epayMerchantPrivateKey: 'Merchant RSA private key',
@@ -1969,6 +1970,7 @@ export default {
         },
         mall_payment: {
           epayAlipayEnabled: 'Enable only channels activated for your merchant account. Buyers select a channel on this site.', epayWechatEnabled: 'Enable only channels activated for your merchant account. Buyers select a channel on this site.',
+          rechargePresetAmounts: 'Enter up to 12 distinct amounts in display order, separated by commas. Use 0.01–50000 CNY and up to two decimal places. Leave blank for custom amounts only.', rechargeNotice: 'Plain text, up to 500 characters. New lines are preserved. Leave blank to hide the notice.',
           epayGateway: 'The epay-compatible gateway URL without a trailing slash; return and notify URLs are built from it by the backend.',
           epayMerchantPrivateKey: 'Signs SHA256WithRSA requests. PEM or Base64, at least 2048 bits. Stored encrypted; leave blank to keep.',
           epayPlatformPublicKey: 'Use the payment platform public key to verify notifications and responses, not the merchant public key.',

@@ -166,6 +166,8 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'epayEnabled', type: 'boolean', default: false, wide: true },
       { key: 'epayAlipayEnabled', type: 'boolean', default: false, hasHelp: true },
       { key: 'epayWechatEnabled', type: 'boolean', default: false, hasHelp: true },
+      { key: 'rechargePresetAmounts', type: 'text', default: '10, 20, 50, 100, 200, 500', hasHelp: true, wide: true },
+      { key: 'rechargeNotice', type: 'textarea', default: '', hasHelp: true, wide: true },
       { key: 'epayGateway', type: 'url', default: 'https://order.eqmemory.cn', hasHelp: true },
       { key: 'epayPid', type: 'text', default: '' },
       // 密钥只写不读：与邮件密码同一套 sensitive 语义，不经公开接口下发
