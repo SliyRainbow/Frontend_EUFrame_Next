@@ -171,7 +171,7 @@ function react(entry: FollowingEntry) {
       <button
         type="button"
         data-testid="following-signin-link"
-        class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:border-blue-200 hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
+        class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
         @click="openAuthDialog('login')"
       >{{ t('feed.following.signIn.action') }}</button>
     </div>

@@ -58,7 +58,7 @@ function toggle(event: Event, key: string) {
 </script>
 
 <template>
-  <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]">
+  <ul class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-medium)]">
     <li
       v-for="(entry, index) in ordered"
       :key="entry.key"

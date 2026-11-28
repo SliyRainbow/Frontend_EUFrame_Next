@@ -254,12 +254,12 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
         v-for="product in shop.products.value"
         :key="product.id"
         :data-testid="`merchant-products-product-${product.id}`"
-        class="overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/65 bg-[var(--md-sys-color-surface-container-lowest)] transition-colors hover:border-[var(--md-sys-color-outline)]/65"
+        class="overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)]"
       >
         <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem_auto] lg:items-center">
           <!-- 商品主图与基础信息 -->
           <div class="flex min-w-0 items-center gap-3.5">
-            <div class="relative size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container)]">
+            <div class="relative size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)]">
               <img
                 v-if="hasValidCover(product)"
                 loading="lazy"
@@ -379,7 +379,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
               type="button"
               :data-testid="`merchant-products-quick-sku-${product.skus[0].id}`"
               :disabled="!merchantMayEdit(product.status) || shop.busyId.value !== null || undefined"
-              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
               @click="quickSkuTarget = { product, sku: product.skus[0] }"
             >
               <UIcon name="i-lucide-sliders-horizontal" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
@@ -389,7 +389,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
             <button
               type="button"
               :data-testid="`merchant-products-product-discount-${product.id}`"
-              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
               @click="productDiscountProduct = { id: product.id, title: product.title }"
             >
               <UIcon name="i-lucide-percent" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
@@ -400,7 +400,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
               type="button"
               :data-testid="`merchant-products-edit-${product.id}`"
               :disabled="!merchantMayEdit(product.status) || shop.busyId.value !== null || undefined"
-              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
               @click="navigateTo(`/merchant/products/${encodeURIComponent(product.id)}/edit`)"
             >
               <UIcon name="i-lucide-pencil" class="size-3.5 shrink-0" />
@@ -430,7 +430,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
               type="button"
               :data-testid="`merchant-products-delete-${product.id}`"
               :disabled="shop.busyId.value !== null || undefined"
-              class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-xs leading-none font-medium text-[var(--md-sys-color-error)] transition-colors hover:border-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]/35 disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-xs leading-none font-medium text-[var(--md-sys-color-error)] transition-colors hover:bg-[var(--md-sys-color-error-container)]/35 disabled:pointer-events-none disabled:opacity-45"
               @click="deletingProduct = product"
             >
               <UIcon name="i-lucide-trash-2" class="size-3.5 shrink-0" />
@@ -454,7 +454,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
           class="border-t border-[var(--md-sys-color-outline-variant)]/45 bg-[var(--md-sys-color-surface-container-low)]/50 px-4 py-3 sm:px-5"
         >
           <ul
-            class="divide-y divide-[var(--md-sys-color-outline-variant)]/40 overflow-hidden rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]/50 bg-[var(--md-sys-color-surface-container-lowest)]"
+            class="divide-y divide-[var(--md-sys-color-outline-variant)]/40 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-lowest)]"
           >
             <li
               v-for="sku in product.skus"

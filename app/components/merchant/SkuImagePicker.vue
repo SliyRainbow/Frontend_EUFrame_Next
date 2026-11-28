@@ -179,6 +179,8 @@ function clearImage() {
               :key="url"
               type="button"
               :data-testid="`${testId}-gallery-${index}`"
+              :aria-label="t('merchant.products.editor.skuImage.selectGalleryImage', { index: index + 1 })"
+              :aria-pressed="modelValue === url"
               class="aspect-square cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border transition-colors"
               :class="modelValue === url
                 ? 'border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/40'

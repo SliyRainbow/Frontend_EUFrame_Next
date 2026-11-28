@@ -103,7 +103,7 @@ onMounted(() => { mounted = true; void load() })
   <section
     id="shipping"
     data-testid="merchant-shipping"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-shipping-heading"
   >
     <header class="space-y-1">

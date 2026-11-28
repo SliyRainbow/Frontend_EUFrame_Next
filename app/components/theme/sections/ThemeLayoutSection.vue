@@ -113,7 +113,7 @@ function toggleTopbar(event: Event, action: TopbarAction) {
         v-for="(shortcut, index) in sidebar.shortcuts"
         :key="index"
         :data-testid="`theme-shortcut-${index}`"
-        class="space-y-2 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] p-3"
+        class="space-y-2 rounded-[var(--md-sys-shape-medium)] p-3"
       >
         <div class="flex items-center gap-2">
           <UIcon :name="shortcutIcon(shortcut.icon)" class="size-5 shrink-0 text-[var(--md-sys-color-primary)]" />

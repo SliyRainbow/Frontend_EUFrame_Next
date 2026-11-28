@@ -115,7 +115,7 @@ useSeo({
 
 <template>
   <section data-testid="merchant-dashboard-page" class="space-y-5">
-    <header class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)] p-5">
+    <header class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5">
       <div class="flex min-w-0 items-center gap-4">
         <MerchantAvatar
           v-if="merchant.workspace.value"
@@ -150,7 +150,7 @@ useSeo({
         <NuxtLink
           :to="`/market/shops/${merchant.workspace.value.merchantId}`"
           data-testid="merchant-dashboard-visit-shop"
-          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
         >
           <UIcon name="i-lucide-external-link" class="size-3.5" />
           {{ t('merchant.dashboard.visitShop') }}
@@ -245,7 +245,7 @@ useSeo({
           :key="link.to"
           :data-testid="link.testId"
           :to="link.to"
-          class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-sm font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+          class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-sm font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
         >
           <UIcon :name="link.icon" class="size-4 text-[var(--md-sys-color-primary)]" />
           {{ t(link.labelKey) }}

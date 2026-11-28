@@ -47,7 +47,7 @@ defineExpose({
 </script>
 
 <template>
-  <section data-testid="video-player-panel" class="video-player-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+  <section data-testid="video-player-panel" class="video-player-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
     <div data-testid="artplayer-container" class="relative isolate aspect-video w-full overflow-hidden bg-slate-950 text-white" :style="maxHeight ? { maxHeight } : undefined">
       <div ref="artplayerHost" data-testid="artplayer-host" class="absolute inset-0 h-full w-full" :class="playerState === 'ready' ? '' : 'pointer-events-none opacity-0'" />
       <LoadErrorState

@@ -12,7 +12,7 @@
       <div class="ef-shimmer h-8 w-3/4 rounded-lg" />
       <div class="ef-shimmer h-4 w-1/2 rounded-full" />
     </div>
-    <section class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
       <div class="space-y-3">
         <div class="ef-shimmer h-4 w-full rounded-full" />
         <div class="ef-shimmer h-4 w-11/12 rounded-full" />

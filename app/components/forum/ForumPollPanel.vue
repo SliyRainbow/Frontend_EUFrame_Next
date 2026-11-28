@@ -39,7 +39,7 @@ function percent(count: number): number {
 <template>
   <section
     data-testid="forum-poll-panel"
-    class="mt-5 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40"
+    class="mt-5 rounded-2xl bg-slate-50/60 p-4 dark:bg-slate-800/40"
   >
     <p class="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
       <UIcon name="i-lucide-bar-chart-3" class="size-4 text-blue-600" />
@@ -84,11 +84,12 @@ function percent(count: number): number {
         :key="option.id"
         type="button"
         data-testid="poll-option"
+        :aria-pressed="selected.includes(option.id)"
         :class="[
           'relative flex w-full items-center gap-2 overflow-hidden rounded-xl border px-3 py-2.5 text-left text-sm transition-colors',
           selected.includes(option.id)
             ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-            : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
         ]"
         @click="toggleOption(option.id)"
       >

@@ -16,7 +16,7 @@ const { t } = useI18n()
 <template>
   <section
     data-testid="forum-board-card"
-    class="rounded-2xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+    class="rounded-2xl bg-white p-4 dark:bg-slate-900"
   >
     <div class="flex items-start gap-3">
       <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-400">

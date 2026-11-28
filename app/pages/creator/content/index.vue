@@ -135,7 +135,7 @@ onMounted(() => { void reload() })
       </div>
     </header>
 
-    <section data-testid="creator-works-filters" class="grid gap-3 rounded-md border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-3">
+    <section data-testid="creator-works-filters" class="grid gap-3 rounded-md bg-white p-3 dark:bg-slate-900 sm:grid-cols-3">
       <UMdSelect
         :model-value="activeType"
         :options="typeOptions"
@@ -168,7 +168,7 @@ onMounted(() => { void reload() })
 
     <LoadErrorState v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" :message="t('creator.works.loadFailed')" @retry="reload" />
 
-    <section v-else-if="works.items.value.length" data-testid="creator-works-list" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <section v-else-if="works.items.value.length" data-testid="creator-works-list" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
       <div class="hidden grid-cols-[minmax(14rem,1fr)_10rem_9rem_6rem_6rem_12rem] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400 md:grid">
         <span>{{ t('creator.works.columns.work') }}</span><span>{{ t('creator.works.columns.status') }}</span><span>{{ t('creator.works.columns.updated') }}</span><span class="text-right">{{ t('creator.metrics.views') }}</span><span class="text-right">{{ t('creator.metrics.likes') }}</span><span class="text-right">{{ t('creator.works.columns.action') }}</span>
       </div>

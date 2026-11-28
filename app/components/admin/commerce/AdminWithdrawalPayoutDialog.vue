@@ -278,7 +278,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         </p>
         <dl
           data-testid="admin-withdrawal-payout-details"
-          class="grid gap-x-4 gap-y-2 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)] p-3 sm:grid-cols-[6rem_minmax(0,1fr)]"
+          class="grid gap-x-4 gap-y-2 rounded-[var(--md-sys-shape-medium)] p-3 sm:grid-cols-[6rem_minmax(0,1fr)]"
         >
           <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.amount`) }}</dt>
           <dd data-testid="admin-withdrawal-payout-amount" class="text-lg font-semibold tabular-nums">{{ money(payout.withdrawal.amount) }}</dd>

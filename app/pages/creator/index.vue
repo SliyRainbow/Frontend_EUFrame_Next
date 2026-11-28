@@ -110,7 +110,7 @@ onMounted(() => { void reload() })
 
       <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <main class="min-w-0 space-y-5">
-          <section data-testid="creator-recent-items" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <section data-testid="creator-recent-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.recent.title') }}</h2>
               <button type="button" class="text-xs font-semibold text-blue-600 dark:text-blue-300" @click="router.push('/creator/content')">{{ t('creator.dashboard.viewAll') }}</button>
@@ -128,7 +128,7 @@ onMounted(() => { void reload() })
             </div>
           </section>
 
-          <section data-testid="creator-top-items" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <section data-testid="creator-top-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.top.title') }}</h2>
             </div>
@@ -150,7 +150,7 @@ onMounted(() => { void reload() })
         </main>
 
         <aside class="min-w-0 space-y-5">
-          <section data-testid="creator-pending-items" class="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <section data-testid="creator-pending-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.pending.title') }}</h2>
             </div>

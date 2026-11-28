@@ -107,7 +107,7 @@ const fundChartItems = computed<ChartDatum[]>(() =>
   <div data-testid="merchant-overview-charts" class="grid gap-4 xl:grid-cols-2">
     <section
       data-testid="merchant-order-status-chart"
-      class="min-w-0 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
+      class="min-w-0 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5"
     >
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
@@ -164,7 +164,7 @@ const fundChartItems = computed<ChartDatum[]>(() =>
 
     <section
       data-testid="merchant-funds-chart"
-      class="min-w-0 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-5"
+      class="min-w-0 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5"
     >
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">

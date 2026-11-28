@@ -101,7 +101,7 @@ onMounted(() => {
       :description="t('forum.moderation.queue.description')"
     />
 
-    <section class="mt-2 rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <section class="mt-2 rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900">
       <div v-if="pending" class="p-1" aria-hidden="true">
         <ForumTopicItemSkeleton v-for="n in 4" :key="n" />
       </div>

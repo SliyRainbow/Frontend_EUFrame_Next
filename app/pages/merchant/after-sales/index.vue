@@ -174,7 +174,7 @@ useSeo({ title: () => t('merchant.afterSales.title'), robots: 'noindex,nofollow'
         v-for="afterSale in afterSales"
         :key="afterSale.id"
         :data-testid="`merchant-after-sale-${afterSale.id}`"
-        class="space-y-2.5 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
+        class="space-y-2.5 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">

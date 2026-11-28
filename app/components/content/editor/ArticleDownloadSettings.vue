@@ -46,7 +46,7 @@ function remove(assetId: string) {
 </script>
 
 <template>
-  <details data-testid="article-download-settings" class="download-settings rounded-lg border border-[var(--md-sys-color-outline-variant)]">
+  <details data-testid="article-download-settings" class="download-settings rounded-lg">
     <summary data-testid="download-settings-toggle" class="flex cursor-pointer list-none items-center gap-3 rounded-lg p-4 focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)]">
       <UIcon name="i-lucide-download" class="size-5 shrink-0 text-[var(--md-sys-color-primary)]" />
       <h2 class="min-w-0 flex-1 text-base font-semibold">{{ t('download.settings.title') }}</h2>
@@ -73,7 +73,7 @@ function remove(assetId: string) {
           <UMdSelect class="download-policy" :model-value="resource.policy" :options="options" :label="t('download.settings.permissionFor', { name: resource.filename || t('download.settings.unnamed', { id: resource.assetId }) })" @update:model-value="update(resource.assetId, $event)" />
         </div>
       </div>
-      <div v-if="adding" class="grid items-start gap-4 rounded-lg border border-[var(--md-sys-color-outline-variant)] p-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+      <div v-if="adding" class="grid items-start gap-4 rounded-lg p-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
         <UMdSelect v-model="attachmentKind" :options="kindOptions" :label="t('download.settings.fileType')" />
         <MediaAssetField model-value="" :kind="attachmentKind" layout="row" :label="t('download.settings.attachment')" test-id="download-attachment" @asset-picked="picked" />
       </div>

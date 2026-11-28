@@ -18,7 +18,7 @@ const { goToAuthPage } = useAuthNavigation()
 <template>
   <div
     data-testid="content-rating-gate"
-    class="flex w-full max-w-2xl flex-col items-center gap-5 rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-6 py-14 text-center text-[var(--md-sys-color-on-surface)] sm:px-10 sm:py-16"
+    class="flex w-full max-w-2xl flex-col items-center gap-5 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] px-6 py-14 text-center text-[var(--md-sys-color-on-surface)] sm:px-10 sm:py-16"
   >
     <div class="flex size-14 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
       <UIcon name="i-lucide-shield-alert" class="size-7" />

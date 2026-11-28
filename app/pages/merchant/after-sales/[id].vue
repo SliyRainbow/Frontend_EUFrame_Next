@@ -232,7 +232,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         <NuxtLink
           to="/merchant/after-sales"
           data-testid="merchant-after-sale-back"
-          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
         >
           <UIcon name="i-lucide-arrow-left" class="size-3.5 shrink-0" />
           <span>{{ t('merchant.afterSales.back') }}</span>
@@ -242,7 +242,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       <MerchantSuspendedNotice />
 
       <!-- 这一步在等谁、期限，以及店主能做的事 -->
-      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ afterSaleStatusHint(afterSale.status, 'merchant', t) }}</p>
         <p
           v-if="afterSaleDeadlineHint(afterSale, 'merchant', locale, t)"
@@ -283,14 +283,14 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         </NuxtLink>
       </div>
 
-      <div v-if="afterSale.resolutionNote" data-testid="merchant-after-sale-resolution" class="space-y-1 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+      <div v-if="afterSale.resolutionNote" data-testid="merchant-after-sale-resolution" class="space-y-1 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ resolutionLabel }}</h2>
         <p class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
       </div>
 
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <!-- 买家要什么、为什么 -->
-        <div data-testid="merchant-after-sale-request" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+        <div data-testid="merchant-after-sale-request" class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.buyerReason') }}</h2>
           <p data-testid="merchant-after-sale-reason" class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</p>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -299,7 +299,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         </div>
 
         <!-- 要退多少、退到哪 -->
-        <div data-testid="merchant-after-sale-refund" class="space-y-2 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+        <div data-testid="merchant-after-sale-refund" class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.refundTitle') }}</h2>
           <p data-testid="merchant-after-sale-refund-value" class="text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
             {{ refundValueLabel(afterSaleRefundValue(afterSale), t) }}
@@ -316,7 +316,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       <div
         v-if="afterSale.returnReceiverAddress || afterSale.returnTrackingNo"
         data-testid="merchant-after-sale-return"
-        class="grid gap-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:grid-cols-2 sm:p-5"
+        class="grid gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:grid-cols-2 sm:p-5"
       >
         <div v-if="afterSale.returnReceiverAddress" class="space-y-1">
           <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.returnTo.title') }}</h2>

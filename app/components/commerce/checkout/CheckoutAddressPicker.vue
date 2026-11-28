@@ -35,7 +35,7 @@ function choose(addressId: string) {
 <template>
   <section
     data-testid="checkout-address"
-    class="overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]"
+    class="overflow-hidden rounded-[var(--md-sys-shape-large)]"
   >
     <header class="flex items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2">
       <span class="inline-flex items-center gap-2 text-sm font-medium text-[var(--md-sys-color-on-surface)]">

@@ -119,7 +119,7 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
     />
 
     <div v-else class="space-y-3">
-      <div class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] px-4">
+      <div class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] px-4">
         <EvaluationItem
           v-for="evaluation in evaluations.evaluations.value"
           :key="evaluation.id"

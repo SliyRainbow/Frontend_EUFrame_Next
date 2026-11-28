@@ -71,7 +71,7 @@ onMounted(() => { void sync() })
     />
 
     <section
-      class="mt-6 flex flex-col items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-6 py-10 text-center"
+      class="mt-6 flex flex-col items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface)] px-6 py-10 text-center"
     >
       <template v-if="resultState === 'success'">
         <UIcon name="i-lucide-check-circle-2" class="size-12 text-[var(--md-sys-color-primary)]" />

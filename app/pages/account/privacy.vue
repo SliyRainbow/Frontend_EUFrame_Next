@@ -20,7 +20,7 @@ function toggle(key: PrivacySwitchKey, event: Event) {
 </script>
 
 <template>
-  <section data-testid="account-privacy" class="@container rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+  <section data-testid="account-privacy" class="@container rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
     <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.tabs.privacy') }}</h2>
     <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.privacy.description') }}</p>
 

@@ -106,9 +106,9 @@ async function selectCandidate(work: AdminContentItem) {
           v-for="work in props.candidates"
           :key="work.id"
           :data-testid="`hero-picks-candidate-row-${work.id}`"
-          class="flex items-center gap-3.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-3 transition-colors hover:border-[var(--md-sys-color-outline)]/60"
+          class="flex items-center gap-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-3"
         >
-          <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/50 bg-[var(--md-sys-color-surface-container)]">
+          <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container)]">
             <img v-if="work.coverUrl" :src="work.coverUrl" alt="" loading="lazy" decoding="async" class="size-full object-cover">
             <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]">
               <UIcon name="i-lucide-image-off" class="size-4" />

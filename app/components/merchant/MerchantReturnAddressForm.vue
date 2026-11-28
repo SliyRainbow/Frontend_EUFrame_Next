@@ -124,7 +124,7 @@ onMounted(() => { mounted = true; void load() })
   <section
     id="return-address"
     data-testid="merchant-return-address"
-    class="space-y-4 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-6"
+    class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-6"
     aria-labelledby="merchant-return-address-heading"
   >
     <header class="space-y-1">

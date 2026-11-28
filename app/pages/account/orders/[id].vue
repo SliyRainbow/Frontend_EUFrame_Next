@@ -387,7 +387,7 @@ onMounted(() => {
     </div>
 
     <template v-if="order">
-      <header class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
+      <header class="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
         <div class="flex items-start gap-4">
           <div class="grid size-12 shrink-0 place-items-center rounded-2xl" :class="closedOrder ? 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]' : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'">
             <UIcon :name="statusIcon" class="size-6" />
@@ -481,7 +481,7 @@ onMounted(() => {
       <section
         v-if="shownAfterSale || canRequestAfterSale || afterSaleLimitReached"
         data-testid="order-detail-after-sale"
-        class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
         aria-labelledby="order-after-sale-heading"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -536,7 +536,7 @@ onMounted(() => {
       <section
         v-if="order.shipment"
         data-testid="order-detail-shipment"
-        class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
+        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
       >
         <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.shipment.title') }}</h2>
         <dl class="mt-3 space-y-2 text-sm">
@@ -567,7 +567,7 @@ onMounted(() => {
       </section>
 
       <div class="grid items-start gap-4 sm:grid-cols-2">
-        <section class="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5" aria-labelledby="order-info-heading">
+        <section class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5" aria-labelledby="order-info-heading">
           <h2 id="order-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.orderInfo') }}</h2>
           <dl class="mt-5 space-y-4 text-sm">
             <div>

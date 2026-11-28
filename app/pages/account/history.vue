@@ -74,7 +74,7 @@ useSeo({
       </md-outlined-button>
     </header>
 
-    <div class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-3.5 sm:px-5">
+    <div class="rounded-[var(--md-sys-shape-large)] px-4 py-3.5 sm:px-5">
       <RecommendationPrivacySwitch
         privacy-key="historyEnabled"
         :setting="privacy.setting.value"

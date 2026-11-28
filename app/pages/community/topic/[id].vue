@@ -615,7 +615,7 @@ const typeBadge = computed(() => {
         </md-filled-button>
       </div>
 
-      <section v-else data-testid="forum-topic-body" class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section v-else data-testid="forum-topic-body" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
         <ForumRichText :html="topic.contentHtml" variant="reading" />
         <ForumPollPanel
           v-if="topic.poll"
@@ -674,7 +674,7 @@ const typeBadge = computed(() => {
           <section
             v-if="related.length"
             data-testid="forum-related"
-            class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+            class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
           >
             <h2 class="px-2 pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('forum.topic.related') }}</h2>
             <div class="mt-1.5">

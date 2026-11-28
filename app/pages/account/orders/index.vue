@@ -259,7 +259,7 @@ onMounted(() => {
         <article
           v-else
           :data-testid="`orders-card-${item.order.id}`"
-          class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4"
+          class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)] p-4"
         >
           <header class="flex flex-wrap items-center gap-2 text-sm">
             <span class="font-medium text-[var(--md-sys-color-on-surface)]">

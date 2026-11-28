@@ -556,6 +556,7 @@ export default {
           dialogHint: 'Shown when buyers select this variant; falls back to the main cover image when empty.',
           uploadLocal: 'Upload image',
           pickFromLibrary: 'Choose from media library',
+          selectGalleryImage: 'Use product image {index} as the variant image',
           pickFromGallery: 'Pick from main images',
           clear: 'Clear variant image'
         },

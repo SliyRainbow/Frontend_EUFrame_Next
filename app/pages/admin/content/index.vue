@@ -266,7 +266,7 @@ onMounted(() => {
         >
           <template #cell-title="{ row }">
             <div class="flex min-w-[280px] items-center gap-3.5 py-2">
-              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]">
+              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container-low)]">
                 <img v-if="(row as ReviewQueueItem).coverUrl" :src="(row as ReviewQueueItem).coverUrl!" alt="" loading="lazy" decoding="async" class="size-full object-cover">
                 <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-4" /></div>
               </div>
@@ -311,7 +311,7 @@ onMounted(() => {
           </template>
           <template #cell-title="{ row }">
             <div class="flex min-w-[280px] items-center gap-3.5 py-2">
-              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)]">
+              <div class="h-14 w-24 shrink-0 overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container-low)]">
                 <img v-if="(row as AdminContentItem).coverUrl" :src="(row as AdminContentItem).coverUrl!" alt="" loading="lazy" decoding="async" class="size-full object-cover">
                 <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-outline)]"><UIcon name="i-lucide-image-off" class="size-4" /></div>
               </div>

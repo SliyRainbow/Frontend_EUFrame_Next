@@ -60,7 +60,7 @@ function onAvatarClick() {
 <template>
   <article
     data-testid="profile-hero"
-    class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] shadow-xs dark:border-slate-800"
+    class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] shadow-xs"
   >
     <!-- Banner 横幅（移动端保底 h-36 ~ aspect-[16/7]，桌面端宽幅 16:4） -->
     <section

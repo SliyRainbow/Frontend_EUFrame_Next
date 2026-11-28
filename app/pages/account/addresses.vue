@@ -181,7 +181,7 @@ useSeo({
         v-for="address in addresses"
         :key="address.id"
         :data-testid="`account-address-${address.id}`"
-        class="flex flex-wrap items-start justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] p-4"
+        class="flex flex-wrap items-start justify-between gap-3 rounded-[var(--md-sys-shape-large)] p-4"
       >
         <div class="space-y-1 text-sm">
           <p class="flex flex-wrap items-center gap-2 font-semibold text-[var(--md-sys-color-on-surface)]">

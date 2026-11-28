@@ -164,7 +164,7 @@ function markBroken(url: string) {
           type="button"
           data-testid="product-gallery-upload-btn"
           :disabled="!canAddMore || undefined"
-          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
           @click="triggerLocalUpload"
         >
           <UIcon name="i-lucide-upload" class="size-3.5" />
@@ -174,7 +174,7 @@ function markBroken(url: string) {
           type="button"
           data-testid="product-gallery-library-btn"
           :disabled="!canAddMore || undefined"
-          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
           @click="openLibrary"
         >
           <UIcon name="i-lucide-images" class="size-3.5" />
@@ -277,7 +277,7 @@ function markBroken(url: string) {
         v-if="canAddMore"
         type="button"
         data-testid="merchant-product-image-add-tile"
-        class="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--md-sys-shape-medium)] border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]/60 p-3 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)]/20 hover:text-[var(--md-sys-color-primary)]"
+        class="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--md-sys-shape-medium)] border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]/60 p-3 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-primary-container)]/20 hover:text-[var(--md-sys-color-primary)]"
         @click="triggerLocalUpload"
       >
         <span

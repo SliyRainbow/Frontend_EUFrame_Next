@@ -27,7 +27,7 @@ const hasAvatarImage = computed(() => Boolean(avatarUrl.value && !avatarFailed.v
   <NuxtLink
     :to="`/user/${encodeURIComponent(data.id)}`"
     data-testid="user-card"
-    class="group flex h-full min-w-0 items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] border border-slate-200 bg-white p-3 outline-none transition-colors duration-200 hover:border-blue-200 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800 dark:focus-visible:ring-offset-slate-950"
+    class="group flex h-full min-w-0 items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
   >
     <div data-testid="user-card-avatar" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
       <img

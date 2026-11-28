@@ -16,7 +16,7 @@ const number = computed(() => new Intl.NumberFormat(locale.value))
 </script>
 
 <template>
-  <section data-testid="creator-interaction-chart" class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-4">
+  <section data-testid="creator-interaction-chart" class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4">
     <h2 class="text-sm font-semibold">{{ t('creator.data.charts.interactions') }}</h2>
     <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.data.charts.cumulative') }}</p>
     <div class="mt-2 h-56"><MaterialChart kind="comparison" :items="rows" :label="t('creator.data.charts.interactions')" /></div>

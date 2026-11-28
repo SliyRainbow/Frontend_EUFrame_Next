@@ -533,7 +533,7 @@ onMounted(() => { void load() })
       <template #cell-product="{ row }">
         <div class="evaluation-entity-cell flex min-w-0 items-center justify-between gap-1.5 py-1">
           <div class="flex min-w-0 flex-1 items-center gap-2.5">
-            <div class="size-11 shrink-0 overflow-hidden rounded-xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)]">
+            <div class="size-11 shrink-0 overflow-hidden rounded-xl bg-[var(--md-sys-color-surface-container-low)]">
               <img
                 v-if="productCover(row as ModerationEvaluation)"
                 :src="productCover(row as ModerationEvaluation)"

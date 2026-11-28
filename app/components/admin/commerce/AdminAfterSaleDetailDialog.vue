@@ -413,7 +413,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         >
           {{ t(`${PAGE}.refunds.failedHint`) }}
         </p>
-        <ul v-if="detail?.refunds.length" class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]">
+        <ul v-if="detail?.refunds.length" class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-medium)]">
           <li
             v-for="refund in detail.refunds"
             :key="refund.id"

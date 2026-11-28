@@ -37,7 +37,7 @@ function remove(index: number) {
 <template>
   <section
     data-testid="admin-interest-options"
-    class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] px-4 py-4 sm:px-5"
+    class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.contentTags.options.title') }}</h2>

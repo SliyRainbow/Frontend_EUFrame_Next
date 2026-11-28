@@ -137,7 +137,7 @@ useSeo({
       <article
         v-if="workspace.isMerchant.value && workspace.workspace.value"
         data-testid="account-merchant-credential"
-        class="relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-6 text-[var(--md-sys-color-on-surface)]"
+        class="relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6 text-[var(--md-sys-color-on-surface)]"
       >
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--md-sys-color-outline-variant)] pb-4">
           <div class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-primary)]">
@@ -211,7 +211,7 @@ useSeo({
       <div
         v-else-if="merchant.application.value"
         data-testid="account-merchant-status"
-        class="rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] p-6"
+        class="rounded-[var(--md-sys-shape-extra-large)] p-6"
         :class="statusTone"
       >
         <div class="flex flex-wrap items-center gap-3">

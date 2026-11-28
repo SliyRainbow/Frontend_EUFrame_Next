@@ -55,7 +55,7 @@ const layoutNotes = computed(() => {
 </script>
 
 <template>
-  <div data-testid="theme-summary" class="overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--ef-content-card-surface)]">
+  <div data-testid="theme-summary" class="overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--ef-content-card-surface)]">
     <div data-testid="theme-summary-backdrop" class="flex h-28 items-end gap-3 p-4" :style="{ background: backdrop }">
       <div
         v-for="mode in (['light', 'dark'] as const)"

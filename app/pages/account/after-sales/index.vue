@@ -103,7 +103,7 @@ onMounted(() => { void load() })
         v-for="afterSale in afterSales"
         :key="afterSale.id"
         :data-testid="`after-sales-card-${afterSale.id}`"
-        class="relative rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4 transition hover:border-[var(--md-sys-color-primary)]"
+        class="relative rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)] p-4 transition-colors hover:bg-[var(--md-sys-color-surface-container-low)]"
       >
         <!-- 整卡可点：盖住整张卡片的链接（真标签，见 ContentRecommendationCard），不必把卡片内容包进链接里 -->
         <NuxtLink

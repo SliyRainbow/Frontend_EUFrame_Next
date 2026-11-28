@@ -188,7 +188,7 @@ onMounted(() => { void load() })
 
     <template v-else-if="order">
       <div
-        class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4"
       >
         <div class="min-w-0 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
@@ -238,7 +238,7 @@ onMounted(() => { void load() })
       <div
         v-if="afterSales.length"
         data-testid="merchant-order-detail-after-sales"
-        class="space-y-2.5 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
+        class="space-y-2.5 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-heart-handshake" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -259,7 +259,7 @@ onMounted(() => { void load() })
             <time class="text-xs text-[var(--md-sys-color-on-surface-variant)]" :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time>
             <NuxtLink
               :to="`/merchant/after-sales/${afterSale.id}`"
-              class="ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)]"
+              class="ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 text-xs leading-none font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
             >
               {{ t('merchant.orderDetail.viewAfterSale') }}
               <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0" />
@@ -269,7 +269,7 @@ onMounted(() => { void load() })
       </div>
 
       <!-- 成交明细 -->
-      <div class="space-y-3.5 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+      <div class="space-y-3.5 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-shopping-bag" class="size-4 text-[var(--md-sys-color-primary)]" />
           {{ t('merchant.orderDetail.lines') }}
@@ -326,7 +326,7 @@ onMounted(() => { void load() })
       <div
         v-if="order.shipment"
         data-testid="merchant-order-detail-shipment"
-        class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
+        class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:p-5"
       >
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-map-pin" class="size-4 text-[var(--md-sys-color-primary)]" />
@@ -373,7 +373,7 @@ onMounted(() => { void load() })
       </div>
 
       <!-- 状态轨迹 -->
-      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
+      <div class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
         <h3 class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
           <UIcon name="i-lucide-history" class="size-4 text-[var(--md-sys-color-primary)]" />
           {{ t('merchant.orderDetail.timeline') }}

@@ -555,6 +555,7 @@ export default {
           dialogHint: '买家切换该款式时优先展示此图；留空则默认展示商品封面主图。',
           uploadLocal: '本地上传新图',
           pickFromLibrary: '从媒体库选择',
+          selectGalleryImage: '选用第 {index} 张商品主图作为规格图',
           pickFromGallery: '直接选用商品主图',
           clear: '清除规格图'
         },

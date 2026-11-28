@@ -123,7 +123,7 @@ function blockerMessage(blocker: CheckoutBlocker): string {
           v-for="group in checkout.groups.value"
           :key="group.merchantId"
           :data-testid="`checkout-group-${group.merchantId}`"
-          class="overflow-hidden rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)]"
+          class="overflow-hidden rounded-[var(--md-sys-shape-large)]"
         >
           <header class="flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2 text-sm font-medium text-[var(--md-sys-color-on-surface)]">
             <MerchantAvatar :src="group.merchantAvatarUrl" :name="group.merchantName" size="sm" />

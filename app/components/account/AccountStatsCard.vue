@@ -57,7 +57,7 @@ function cells(p: UserProfileVO | null): StatCell[] {
 <template>
   <article
     data-testid="account-stats"
-    class="rounded-[var(--md-sys-shape-extra-large)] border border-slate-100 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-900"
+    class="rounded-[var(--md-sys-shape-extra-large)] bg-white px-4 py-4 dark:bg-slate-900"
   >
     <!-- 五项一行：等宽 grid，不用管换行对齐的问题 -->
     <div class="grid grid-cols-5">

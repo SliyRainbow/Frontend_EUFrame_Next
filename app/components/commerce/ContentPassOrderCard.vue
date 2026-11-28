@@ -8,7 +8,7 @@ const { t, locale } = useI18n()
 </script>
 
 <template>
-  <article :data-testid="`orders-pass-${order.id}`" class="rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4">
+  <article :data-testid="`orders-pass-${order.id}`" class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)] p-4">
     <header class="flex flex-wrap items-center gap-2 text-sm">
       <span class="break-all font-medium">{{ t('pages.orders.orderNo', { no: order.purchaseNo }) }}</span>
       <span class="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('pages.orders.status.fulfilled') }}</span>

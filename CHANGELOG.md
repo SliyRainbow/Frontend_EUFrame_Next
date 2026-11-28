@@ -1,5 +1,37 @@
 # 更新记录
 
+## EUFrame Next v0.0.26.1129
+
+本期涵盖 11 月 11 日起进入主线的改动。感谢 @JessDaodao 持续维护前端交互与视觉样式。
+
+### 新增
+
+- 增加账号隐私设置、开发者应用登记、分区精选编排、论坛话题发现与快速发帖。
+- 商城新增独立店铺、商品折扣和店铺客服。订单付款及钱包充值可在本站选择支付宝或微信；管理员可配置快捷充值面额和付款提醒。
+- 小说阅读器支持调整字体、字号、行距与宽屏版心；新增站内看板娘「溯光」及作品与常用入口检索。
+
+### 优化
+
+- 统一个人主页和分区内容卡片、推荐反馈及错误重试，改善轮播、图片加载、播放器和移动端布局。
+- 精简面板外框，保留上传区域、交互控件、选中状态和键盘焦点的边界。规格图选择器提供带序号的图片名称及当前选中状态。
+- 网站与官方 App 共用版本化业务资源，分别使用网站会话和原生凭据。播放和下载按文件申请授权，云端资源直达存储或网关。
+
+### 修复
+
+- 修复多店铺现金结算的后续付款流程、可续期会话被提前清理，以及音视频读取授权失败后的恢复。
+- 修复前后端自动化测试中的环境语言差异，以及推荐、字幕、店铺客服测试与实际接口的差异。
+
+### 贡献鸣谢
+
+- 11 月 13 日　调整视频、音乐、图库、游戏和小说分区的精选展示与轮播布局，并将侧栏父项跳转和子菜单展开分开操作。 [提交 90209f3](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/90209f39445e8489b78457f08b2adba1735a8a76)
+- 11 月 13 日　统一菜单、选择器、提示消息和后台控件的交互样式，整理过渡时长并适配「减少动态效果」。 [提交 fa3db32](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/fa3db32aa8f34f2cef4710499d41f677322d1ca5)
+- 11 月 13 日　为列表与正文图片接入懒加载、异步解码和淡入展示，并补充图片加载行为测试。 [提交 2be973f](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/2be973f24799174b1bf5f53edb4c805c674d2ff2)
+- 11 月 13 日　优化音乐播放队列的展开与收起，以及底部迷你播放器在紧凑和展开状态之间的切换。 [提交 93c8e98](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/93c8e98b2d8f352b59d45f66fcbcabd870b8088e)
+- 11 月 25 日　优化图库与音乐轮播换位时的文案过渡、视频等轮播的封面进度描边，并统一页脚文档入口样式。 [提交 c0f038f](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/c0f038f896f2e6020ea20590302003522de8a67e)
+- 11 月 27 日　清理账号、作品、商城、商户与后台页面的装饰性描边，更新游戏及小说详情面板的布局测试。 [提交 e247fdf](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/e247fdf1602a735f4a8caa29086609cbc8f604ab)
+
+前两项随 [11 月 13 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/6ae78f053061b2ea7d51338a7fcbd2fe9314852d) 进入主线。图片加载和播放器两项随 [11 月 21 日整合](https://github.com/SliyRainbow/Frontend_EUFrame_Next/commit/11be9ed99cf15e56020e00205bb209ac58302cf4) 进入主线。11 月 25 日的提交列在主线第一父历史中，本次合入余下的描边整理。
+
 ## 1.1.0 — 2026-11-09
 
 - 新增官方用户文档与后台维护；页脚提供关于我们、隐私政策、用户协议及用户文档入口。

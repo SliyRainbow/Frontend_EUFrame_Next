@@ -58,7 +58,7 @@ function onKeydown(event: KeyboardEvent) {
       type="button"
       :data-testid="`evaluation-photo-${index}`"
       :aria-label="t('pages.market.evaluations.photoOf', { index: index + 1, total: photos.length })"
-      class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition hover:border-[var(--md-sys-color-primary)]"
+      class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors hover:border-[var(--md-sys-color-primary)]"
       @click="openViewer(index, $event)"
     >
       <img decoding="async" :src="url" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" @error="markFailed(url)">

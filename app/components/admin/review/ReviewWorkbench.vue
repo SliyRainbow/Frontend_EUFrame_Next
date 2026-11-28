@@ -137,7 +137,7 @@ function onReject() {
       <main class="review-document">
         <div v-if="comparing && detail.proposed" class="review-compare">
           <ReviewRevisionChanges :current="detail.current" :proposed="detail.proposed" />
-          <div class="overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-lowest)] px-2">
+          <div class="overflow-hidden rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] px-2">
             <md-tabs :active-tab-index="showing === 'proposed' ? 0 : 1" :aria-label="t(`${WORKBENCH}.versions.label`)" @change="onVersionTab">
               <md-secondary-tab data-testid="review-version-proposed">{{ t(`${WORKBENCH}.versions.proposed`) }}</md-secondary-tab>
               <md-secondary-tab data-testid="review-version-current">{{ t(`${WORKBENCH}.versions.current`) }}</md-secondary-tab>

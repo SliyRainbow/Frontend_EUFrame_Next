@@ -10,7 +10,7 @@ const { t, locale } = useI18n()
 </script>
 
 <template>
-  <section data-testid="account-wallet-recharge-success" role="status" aria-live="polite" class="relative overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
+  <section data-testid="account-wallet-recharge-success" role="status" aria-live="polite" class="relative overflow-hidden rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
     <md-icon-button class="absolute right-2 top-2" :aria-label="t('common.close')" data-testid="recharge-receipt-dismiss" @click="$emit('dismiss')">
       <UIcon name="i-lucide-x" class="size-4" />
     </md-icon-button>
