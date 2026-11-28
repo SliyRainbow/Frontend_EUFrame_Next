@@ -1,7 +1,9 @@
+import { httpFailure } from '../fixtures/api-problem'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useMessageCenter } from '../../app/composables/messaging/useMessageCenter'
 import type {
+  ConversationReadReceipt,
   MessageSocketClient,
   MessageSocketSendPayload,
   MessageSocketSubscriptionHandle
@@ -16,7 +18,7 @@ import type { ApiId } from '../../app/utils/id'
 interface FakeSocket extends MessageSocketClient {
   emitMessage(msg: unknown): void
   emitRead(messageId: ApiId): void
-  emitReadBulk(messageIds: ApiId[]): void
+  emitReadBulk(receipt: ConversationReadReceipt): void
   /** 模拟一次 STOMP 重连：重新触发 onReady handlers */
   fireReady(): void
   sent: MessageSocketSendPayload[]
@@ -26,7 +28,7 @@ interface FakeSocket extends MessageSocketClient {
 function createFakeSocket(): FakeSocket {
   let messageHandler: ((msg: ChatMessageDTO) => void) | null = null
   let readHandler: ((id: string) => void) | null = null
-  let readBulkHandler: ((ids: string[]) => void) | null = null
+  let readBulkHandler: ((receipt: ConversationReadReceipt) => void) | null = null
   const readyHandlers = new Set<() => void>()
   const sent: MessageSocketSendPayload[] = []
   const acks: string[] = []
@@ -68,7 +70,7 @@ function createFakeSocket(): FakeSocket {
     ack(id) { acks.push(String(id)) },
     emitMessage(msg) { messageHandler?.(msg as ChatMessageDTO) },
     emitRead(id) { readHandler?.(String(id)) },
-    emitReadBulk(ids) { readBulkHandler?.(ids.map(String)) },
+    emitReadBulk(receipt) { readBulkHandler?.(receipt) },
     fireReady() {
       for (const h of Array.from(readyHandlers)) {
         try { h() } catch (_e) { /* ignore */ }
@@ -132,7 +134,7 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
     for (const key of Object.keys(routes)) {
       if (url.startsWith(key)) return routes[key] as never
     }
-    return { code: 200, data: undefined } as never
+    return { data: undefined } as never
   }) as unknown as MessageFetcher
 }
 
@@ -142,14 +144,14 @@ describe('useMessageCenter', () => {
     let finish!: (result: unknown) => void
     const history = new Promise(resolve => { finish = resolve })
     const fetcher = vi.fn(async (url: string) => {
-      if (url === '/api/messages/history') return history
-      if (url === '/api/messages/conversations') return { code: 200, data: [makeConversation({ otherUserId: '7' })] }
-      return { code: 200, data: { updated: 0 } }
+      if (url === '/api/v1/messages/history') return history
+      if (url === '/api/v1/messages/conversations') return { data: [makeConversation({ otherUserId: '7' })] }
+      return { data: { updated: 0 } }
     }) as unknown as MessageFetcher
     const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
     const opening = center.openConversation('7')
     await center.loadConversations()
-    finish({ code: 200, data: { list: [makeMessage({ id: '9007199254740993' })], hasMore: false } })
+    finish({ data: { list: [makeMessage({ id: '9007199254740993' })], hasMore: false } })
     await opening
     expect(center.activeMessages.value.map(message => message.id)).toEqual(['9007199254740993'])
     expect(center.activePending.value).toBe(false)
@@ -159,8 +161,8 @@ describe('useMessageCenter', () => {
   it('can retry a failed history request for the same conversation', async () => {
     setSession('tok')
     const fetcher = vi.fn().mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ code: 200, data: { list: [makeMessage()], hasMore: false } })
-      .mockResolvedValue({ code: 200, data: { updated: 0 } })
+      .mockResolvedValueOnce({ data: { list: [makeMessage()], hasMore: false } })
+      .mockResolvedValue({ data: { updated: 0 } })
     const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
     await center.openConversation('7')
     expect(center.activeError.value).toBeTruthy()
@@ -173,10 +175,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     let historyCalls = 0
     const fetcher = vi.fn(async (url: string) => {
-      if (url !== '/api/messages/history') return { code: 200, data: { updated: 0 } }
+      if (url !== '/api/v1/messages/history') return { data: { updated: 0 } }
       historyCalls += 1
       if (historyCalls === 2) throw new Error('offline')
-      return { code: 200, data: { list: historyCalls === 1
+      return { data: { list: historyCalls === 1
         ? [makeMessage({ id: '10' }), makeMessage({ id: '11' })]
         : [makeMessage({ id: '9' }), makeMessage({ id: '10' })], hasMore: historyCalls === 1 } }
     })
@@ -187,7 +189,7 @@ describe('useMessageCenter', () => {
     expect(center.activeHasMore.value).toBe(true)
     center.activeMessages.value.push(makeMessage({ id: '12' }))
     await center.loadEarlierMessages()
-    const reads = fetcher.mock.calls.filter(([url]) => url === '/api/messages/history') as unknown as [string, { query: Record<string, unknown> }][]
+    const reads = fetcher.mock.calls.filter(([url]) => url === '/api/v1/messages/history') as unknown as [string, { query: Record<string, unknown> }][]
     expect(reads[1]![1].query.beforeId).toBe('10')
     expect(reads[2]![1].query.beforeId).toBe('10')
     expect(center.activeMessages.value.map(message => message.id)).toEqual(['9', '10', '11', '12'])
@@ -201,14 +203,14 @@ describe('useMessageCenter', () => {
     const old = new Promise(resolve => { finish = resolve })
     let calls = 0
     const fetcher = vi.fn(async (url: string) => {
-      if (url !== '/api/messages/history') return { code: 200, data: { updated: 0 } }
-      return ++calls === 1 ? { code: 200, data: { list: [makeMessage({ id: '10' })], hasMore: true } } : old
+      if (url !== '/api/v1/messages/history') return { data: { updated: 0 } }
+      return ++calls === 1 ? { data: { list: [makeMessage({ id: '10' })], hasMore: true } } : old
     }) as unknown as MessageFetcher
     const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
     await center.openConversation('7')
     const earlier = center.loadEarlierMessages()
     center.closeConversation()
-    finish({ code: 200, data: { list: [makeMessage({ id: '9' })], hasMore: false } })
+    finish({ data: { list: [makeMessage({ id: '9' })], hasMore: false } })
     await earlier
     expect(center.activeMessages.value).toEqual([])
     expect(center.activeLoadingMore.value).toBe(false)
@@ -217,8 +219,8 @@ describe('useMessageCenter', () => {
   it('loads conversations beyond the first 100 without dropping the existing page', async () => {
     setSession('tok')
     const first = Array.from({ length: 100 }, (_, i) => makeConversation({ otherUserId: String(i + 100) }))
-    const fetcher = vi.fn().mockResolvedValueOnce({ code: 200, data: first })
-      .mockResolvedValueOnce({ code: 200, data: [makeConversation({ otherUserId: '999' })] })
+    const fetcher = vi.fn().mockResolvedValueOnce({ data: first })
+      .mockResolvedValueOnce({ data: [makeConversation({ otherUserId: '999' })] })
     const center = useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
     await center.loadConversations()
     expect(center.hasMoreConversations.value).toBe(true)
@@ -252,8 +254,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ unreadCount: 2 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 2 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ unreadCount: 2 })] },
+      '/api/v1/messages/unread': { data: { total: 2 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
 
@@ -269,8 +271,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation()] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation()] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const first = useMessageCenter({ clientOverride: socket, fetcher })
     const second = useMessageCenter()
@@ -278,8 +280,8 @@ describe('useMessageCenter', () => {
     await Promise.all([first.ensureReady(), second.ensureReady()])
 
     const urls = (fetcher as unknown as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0])
-    expect(urls.filter(url => url === '/api/messages/conversations')).toHaveLength(1)
-    expect(urls.filter(url => url === '/api/messages/unread-total')).toHaveLength(1)
+    expect(urls.filter(url => url === '/api/v1/messages/conversations')).toHaveLength(1)
+    expect(urls.filter(url => url === '/api/v1/messages/unread')).toHaveLength(1)
     expect(first.conversations.value).toBe(second.conversations.value)
     expect(first.initializedUserId.value).toBe('10')
   })
@@ -290,13 +292,13 @@ describe('useMessageCenter', () => {
     let resolveOld!: (value: unknown) => void
     const oldConversations = new Promise(resolve => { resolveOld = resolve })
     const fetcher = vi.fn(async (url: string) => {
-      if (url === '/api/messages/conversations' && (useAuthSession().currentUser.value?.id === '10')) {
+      if (url === '/api/v1/messages/conversations' && (useAuthSession().currentUser.value?.id === '10')) {
         return oldConversations as never
       }
-      if (url === '/api/messages/conversations') {
-        return { code: 200, data: [makeConversation({ otherUserId: 22, otherUserName: 'new-account' })] } as never
+      if (url === '/api/v1/messages/conversations') {
+        return { data: [makeConversation({ otherUserId: 22, otherUserName: 'new-account' })] } as never
       }
-      return { code: 200, data: { total: 0 } } as never
+      return { data: { total: 0 } } as never
     }) as unknown as MessageFetcher
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     const oldReady = center.ensureReady()
@@ -304,7 +306,7 @@ describe('useMessageCenter', () => {
     setSession('tok-b', '20')
     center.clearMessageCenter()
     await center.ensureReady()
-    resolveOld({ code: 200, data: [makeConversation({ otherUserId: 11, otherUserName: 'old-account' })] })
+    resolveOld({ data: [makeConversation({ otherUserId: 11, otherUserName: 'old-account' })] })
     await oldReady
 
     expect(center.initializedUserId.value).toBe('20')
@@ -315,8 +317,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, unreadCount: 0 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7, unreadCount: 0 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
 
@@ -334,10 +336,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -355,10 +357,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, unreadCount: 3 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 3 } },
-      '/api/messages/history': { code: 200, data: { list: [makeMessage({ id: 1 })], page: 0, size: 30, total: 1, hasMore: false } },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 3 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7, unreadCount: 3 })] },
+      '/api/v1/messages/unread': { data: { total: 3 } },
+      '/api/v1/messages/history': { data: { list: [makeMessage({ id: 1 })], page: 0, size: 30, total: 1, hasMore: false } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 3 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -377,30 +379,26 @@ describe('useMessageCenter', () => {
     const socket = createFakeSocket()
     let historyCalls = 0
     const fetcher: typeof fetcherForRoutes extends (...args: infer A) => infer R ? R : never = (async (url: string) => {
-      if (url === '/api/messages/conversations') {
-        return { code: 200, data: [makeConversation({ otherUserId: 7 })], message: '' }
+      if (url === '/api/v1/messages/conversations') {
+        return { data: [makeConversation({ otherUserId: 7 })] }
       }
-      if (url === '/api/messages/unread-total') {
-        return { code: 200, data: { total: 0 }, message: '' }
+      if (url === '/api/v1/messages/unread') {
+        return { data: { total: 0 } }
       }
-      if (url === '/api/messages/history') {
+      if (url === '/api/v1/messages/history') {
         historyCalls += 1
-        return {
-          code: 200,
-          data: {
+        return { data: {
             list: [
               makeMessage({ id: 1, content: 'a' }),
               makeMessage({ id: 2, content: 'b' })
             ],
             page: 0, size: 30, total: 2, hasMore: false
-          },
-          message: ''
-        }
+          } }
       }
-      if (url === '/api/messages/conversations/7/read') {
-        return { code: 200, data: { updated: 0 }, message: '' }
+      if (url === '/api/v1/messages/conversations/7/read') {
+        return { data: { updated: 0 } }
       }
-      return { code: 404, data: null, message: 'not stubbed: ' + url }
+      return Promise.reject(httpFailure(404, "api.not_found", 'not stubbed: ' + url))
     }) as never
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -422,13 +420,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': {
-        code: 200,
-        data: { list: [makeMessage({ id: 555, senderId: 10, receiverId: 7, status: 1 })], page: 0, size: 30, total: 1, hasMore: false }
-      },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [makeMessage({ id: 555, senderId: 10, receiverId: 7, status: 1 })], page: 0, size: 30, total: 1, hasMore: false } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -439,24 +434,21 @@ describe('useMessageCenter', () => {
     expect(center.activeMessages.value[0]?.status).toBe(2)
   })
 
-  it('upgrades all my-side messages to READ when /user/exchange/amq.direct/read-bulk pushes their ids (bug #1 regression)', async () => {
+  it('upgrades all my-side messages to READ when /user/exchange/amq.direct/read-bulk pushes a read watermark', async () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': {
-        code: 200,
-        data: {
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: {
           list: [
             makeMessage({ id: 101, senderId: 10, receiverId: 7, status: 1 }),
             makeMessage({ id: 102, senderId: 10, receiverId: 7, status: 1 }),
             makeMessage({ id: 103, senderId: 10, receiverId: 7, status: 1 })
           ],
           page: 0, size: 30, total: 3, hasMore: false
-        }
-      },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+        } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -465,7 +457,7 @@ describe('useMessageCenter', () => {
     expect(center.activeMessages.value.every((m) => m.status === 1)).toBe(true)
 
     // 模拟对方在他那一端打开窗口 → 后端 markConversationAsRead → 推送 read-bulk
-    socket.emitReadBulk([101, 102, 103])
+    socket.emitReadBulk({ readerId: '7', readThroughId: '103' })
 
     expect(center.activeMessages.value.map((m) => m.status)).toEqual([2, 2, 2])
   })
@@ -474,10 +466,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -517,10 +509,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
-      '/api/messages/conversations/7/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -537,8 +529,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -567,8 +559,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation()] },
-      '/api/messages/unread-total': { code: 200, data: { total: 5 } }
+      '/api/v1/messages/conversations': { data: [makeConversation()] },
+      '/api/v1/messages/unread': { data: { total: 5 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -584,8 +576,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -607,8 +599,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [makeConversation({ otherUserId: 7, otherUserName: 'Bob', unreadCount: 3 })] },
-      '/api/messages/unread-total': { code: 200, data: { total: 3 } }
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7, otherUserName: 'Bob', unreadCount: 3 })] },
+      '/api/v1/messages/unread': { data: { total: 3 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -625,8 +617,8 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -647,10 +639,10 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
-      '/api/messages/conversations/1/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/1/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()

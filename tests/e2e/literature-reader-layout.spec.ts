@@ -1,10 +1,11 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import { sampleTransition } from '../fixtures/css-transition'
 
 test.use({ locale: 'zh-CN' })
 
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const profile = { id: '42', username: 'novel-reader', nickname: '阅读测试用户', role: 'USER', level: 1, experience: 0 }
 const date = '2026-11-17T00:00:00Z'
 const title = (id: number) => `第 ${id} 章：长夜尽头的来信，与远方的朋友重逢`
@@ -14,7 +15,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
   await mockAuthenticatedBackground(context)
   const chapters = Array.from({ length: count }, (_, index) => ({ id: String(index + 1), position: index, title: title(index + 1), wordCount: 1800, publishedAt: date }))
   let workRequests = 0
-  await page.route('**/api/content/articles/1678', route => {
+  await page.route('**/api/v1/content/articles/1678', route => {
     workRequests++
     return fulfill(route, {
       id: '1678', authorId: '42', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
@@ -24,7 +25,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
       content: { kind: 'LITERATURE', wordCount: count * 1800, readingMinutes: count * 4, chapters }
     })
   })
-  await page.route('**/api/content/articles/1678/chapters/*', route => {
+  await page.route('**/api/v1/content/articles/1678/chapters/*', route => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-1))
     return fulfill(route, {
       ...chapters[id - 1], articleId: '1678', updatedAt: date,
@@ -32,13 +33,13 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
       previousChapterId: id > 1 ? String(id - 1) : null, nextChapterId: id < count ? String(id + 1) : null
     })
   })
-  await context.route('**/api/content/documents/resolve?**', route => fulfill(route, null))
-  await context.route('**/api/view-history/**', route => fulfill(route, { recorded: true }))
-  await context.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await context.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/content/documents/resolve?**', route => fulfill(route, null))
+  await context.route('**/api/v1/me/history/**', route => fulfill(route, { recorded: true }))
+  await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   let signedIn = false
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)

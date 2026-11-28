@@ -6,10 +6,10 @@ import type { ContentTagRef } from '../../content/model/content-tag'
  * 后台维护兴趣引导的选项（编辑及以上）：新用户第一次进首页时从里面挑几个感兴趣的。
  * 运营级小数据，整份读写，列表顺序就是展示顺序。
  *
- *   GET /api/admin/recommendation/interest-options              -> [{ tagId, name }]
- *   PUT /api/admin/recommendation/interest-options { tagIds }   -> 同上（存规范标签，同义词自动换掉、去重）
+ *   GET /api/v1/admin/recommendation/interests              -> [{ tagId, name }]
+ *   PUT /api/v1/admin/recommendation/interests { tagIds }   -> 同上（存规范标签，同义词自动换掉、去重）
  */
-const PATH = '/api/admin/recommendation/interest-options'
+const PATH = '/api/v1/admin/recommendation/interests'
 
 /** 与服务端 ManageInterestOptionsUseCase.MAX_OPTIONS 一致。 */
 export const MAX_INTEREST_OPTIONS = 60

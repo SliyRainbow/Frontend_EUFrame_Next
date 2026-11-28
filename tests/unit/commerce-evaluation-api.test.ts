@@ -23,7 +23,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -57,7 +57,7 @@ describe('storefront evaluation api', () => {
 
     const summary = await fetchEvaluationSummary('113', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/storefront/products/113/evaluation-summary')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/storefront/products/113/evaluations/summary')
     expect(summary.countByScore).toEqual({ 1: 1, 2: 0, 3: 0, 4: 0, 5: 2 })
     expect(summary.averageScore).toBe(3.7)
     expect(summary.systemDefaults).toBe(1)
@@ -68,7 +68,7 @@ describe('storefront evaluation api', () => {
 
     const page = await fetchProductEvaluations('113', { filter: 'negative', page: 2, size: 10 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/storefront/products/113/evaluations')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/storefront/products/113/evaluations')
     expect(calls[0]?.options.query).toEqual({ filter: 'negative', page: 2, size: 10 })
     expect(page.content[0]).toMatchObject({ id: '9001', productId: '113', imageUrls: [] })
     expect(page.content[0]?.author?.userId).toBe('7')
@@ -86,7 +86,7 @@ describe('buyer evaluation api', () => {
 
     const list = await fetchMyOrderEvaluations('42', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/orders/42/evaluations')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/orders/42/evaluations')
     expect(list[0]).toMatchObject({ id: '1', orderLineId: '1001', hidden: true, hiddenReason: '广告' })
   })
 
@@ -99,7 +99,7 @@ describe('buyer evaluation api', () => {
 
     const created = await submitEvaluation('42', '1001', input, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/orders/42/lines/1001/evaluation')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/orders/42/lines/1001/evaluation')
     expect(calls[0]?.options.method).toBe('POST')
     expect(calls[0]?.options.body).toEqual(input)
     expect(created.orderLineId).toBe('1001')
@@ -112,7 +112,7 @@ describe('merchant evaluation api', () => {
 
     const page = await fetchMerchantEvaluations({ replied: 'unreplied', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/evaluations')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/evaluations')
     expect(calls[0]?.options.query).toEqual({ replied: 'unreplied', page: 1, size: 20 })
     expect(page.content[0]).toMatchObject({ id: '9001', productTitle: '亚克力立牌' })
   })
@@ -122,7 +122,7 @@ describe('merchant evaluation api', () => {
 
     const updated = await replyEvaluation('9001', '已补发', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/evaluations/9001/reply')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/evaluations/9001/reply')
     expect(calls[0]?.options.method).toBe('POST')
     expect(calls[0]?.options.body).toEqual({ content: '已补发' })
     expect(updated.reply?.content).toBe('已补发')
@@ -131,7 +131,7 @@ describe('merchant evaluation api', () => {
 
 describe('evaluation moderation api', () => {
   const moderationWire = {
-    id: 9001, productId: 113, productTitle: '亚克力立牌', productCoverUrl: '/api/content/media-assets/501/content',
+    id: 9001, productId: 113, productTitle: '亚克力立牌', productCoverUrl: '/api/v1/media/501/content',
     orderLineId: null, authorUserId: 7,
     authorName: '夜流', authorAvatar: null, anonymous: true, systemDefault: false, score: 1, content: '差', imageUrls: null,
     skuName: null, createdAt: '2026-09-20T08:00:00Z', replyContent: null, repliedAt: null,
@@ -143,12 +143,12 @@ describe('evaluation moderation api', () => {
 
     const page = await fetchAdminEvaluations({ visibility: 'hidden', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/admin/commerce/evaluations')
+    expect(calls[0]?.url).toBe('/api/v1/admin/commerce/evaluations')
     expect(calls[0]?.options.query).toEqual({ visibility: 'hidden', page: 1, size: 20 })
     expect(page.content[0]).toMatchObject({
       id: '9001',
       productId: '113',
-      productCoverUrl: '/api/content/media-assets/501/content',
+      productCoverUrl: '/api/v1/media/501/content',
       orderLineId: null,
       authorUserId: '7',
       hiddenBy: '1',
@@ -184,12 +184,12 @@ describe('evaluation moderation api', () => {
   it('hideEvaluation posts the reason; unhideEvaluation posts nothing', async () => {
     const hide = recordingFetcher(moderationWire)
     await hideEvaluation('9001', '人身攻击', { fetcher: hide.fetcher })
-    expect(hide.calls[0]?.url).toBe('/api/admin/commerce/evaluations/9001/hide')
+    expect(hide.calls[0]?.url).toBe('/api/v1/admin/commerce/evaluations/9001/hide')
     expect(hide.calls[0]?.options.body).toEqual({ reason: '人身攻击' })
 
     const unhide = recordingFetcher({ ...moderationWire, hiddenBy: null, hiddenReason: null, hiddenAt: null })
     const restored = await unhideEvaluation('9001', { fetcher: unhide.fetcher })
-    expect(unhide.calls[0]?.url).toBe('/api/admin/commerce/evaluations/9001/unhide')
+    expect(unhide.calls[0]?.url).toBe('/api/v1/admin/commerce/evaluations/9001/unhide')
     expect(unhide.calls[0]?.options.method).toBe('POST')
     expect(unhide.calls[0]?.options.body).toBeUndefined()
     expect(restored.hiddenBy).toBeNull()

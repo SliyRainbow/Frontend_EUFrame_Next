@@ -1,9 +1,10 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
-const imageUrl = '/api/content/media-assets/994501/content'
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
+const imageUrl = '/api/v1/media/994501/content'
 const title = '亚克力纪念立牌'
 const html = `<h2>工艺与尺寸</h2><p>双面印刷，<strong>轻拿轻放</strong>。</p><img src="${imageUrl}" width="800" height="1800" alt="细节展示"><ul><li>附带展示底座</li><li>避免尖锐物品刮擦</li></ul>`
 const product = (description: string) => ({ id: '994500', merchantId: '994502', merchantName: '纪念品小铺', merchantAvatarUrl: null,
@@ -13,19 +14,19 @@ const product = (description: string) => ({ id: '994500', merchantId: '994502', 
 async function background(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/commerce/storefront/categories', route => fulfill(route, []))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
   await page.route(`**${imageUrl}`, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1800"><rect width="800" height="1800" fill="#b5c3cc"/><circle cx="400" cy="450" r="220" fill="#e6cba2"/><path d="M80 1200L400 750L720 1200Z" fill="#796b9a"/><text x="230" y="1500" font-size="64" fill="#293647">DETAILS</text></svg>' }))
 }
 
 test('product detail renders long images and semantic text in the left reading column', async ({ page }, info) => {
   await background(page)
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/commerce/storefront/products/994500', route => fulfill(route, product(html)))
-  await page.route('**/api/commerce/storefront/products/994500/evaluation-summary', route => fulfill(route, { total: 0, averageScore: null, positive: 0, neutral: 0, negative: 0, withImages: 0, systemDefaults: 0, countByScore: {} }))
-  await page.route('**/api/commerce/storefront/products/994500/evaluations?**', route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 }))
-  await page.route('**/api/commerce/storefront/shops/*/offers', route => fulfill(route, { shipping: { feeAmount: '0', feePoints: 0 }, spendDiscount: null }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/commerce/storefront/products/994500', route => fulfill(route, product(html)))
+  await page.route('**/api/v1/commerce/storefront/products/994500/evaluations/summary', route => fulfill(route, { total: 0, averageScore: null, positive: 0, neutral: 0, negative: 0, withImages: 0, systemDefaults: 0, countByScore: {} }))
+  await page.route('**/api/v1/commerce/storefront/products/994500/evaluations?**', route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 }))
+  await page.route('**/api/v1/commerce/storefront/shops/*/offers', route => fulfill(route, { shipping: { feeAmount: '0', feePoints: 0 }, spendDiscount: null }))
   await page.goto('/market/994500')
   const description = page.getByTestId('market-detail-description')
   await expect(description.getByRole('heading', { name: '工艺与尺寸' })).toBeVisible()
@@ -54,22 +55,22 @@ test('canonical text and uploaded library images survive editing and saving', as
   let current = product('<p>第一行 &lt;天然材质&gt;<br>第二行 &amp; 说明</p>')
   let submitted: Record<string, unknown> | null = null
   const account = { id: '994503', username: 'product-author', nickname: '商户', role: 'USER', permissions: [] }
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/users/me/theme', route => fulfill(route, null))
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/commerce/merchant/shop', route => fulfill(route, { merchantId: '994502', displayName: '纪念品小铺', status: 'ACTIVE', active: true, canFulfilOrders: true, tierCode: 'STANDARD', summary: null, avatarUrl: null, logoUrl: null }))
-  await page.route('**/api/commerce/merchant/products?**', route => fulfill(route, { content: [current], totalElements: 1, totalPages: 1, number: 0, size: 20 }))
-  await page.route('**/api/commerce/merchant/products/994500', route => fulfill(route, current))
-  await page.route('**/api/commerce/merchant/products/994500/workspace', route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/theme', route => fulfill(route, null))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/commerce/merchant/shop', route => fulfill(route, { merchantId: '994502', displayName: '纪念品小铺', status: 'ACTIVE', active: true, canFulfilOrders: true, tierCode: 'STANDARD', summary: null, avatarUrl: null, logoUrl: null }))
+  await page.route('**/api/v1/commerce/merchant/products?**', route => fulfill(route, { content: [current], totalElements: 1, totalPages: 1, number: 0, size: 20 }))
+  await page.route('**/api/v1/commerce/merchant/products/994500', route => fulfill(route, current))
+  await page.route('**/api/v1/commerce/merchant/products/994500/workspace', route => {
     expect(route.request().method()).toBe('PUT')
     submitted = route.request().postDataJSON()
     current = { ...current, ...submitted }
     return fulfill(route, current)
   })
-  await page.route('**/api/content/media-assets?**', route => fulfill(route, { items: [{ id: '994501', kind: 'IMAGE', status: 'READY', originalFilename: '商品细节.png', previewable: true, byteSize: 128, width: 800, height: 1800, mimeType: 'image/png', createdAt: '2026-11-20T00:00:00Z' }] }))
-  await page.route('**/api/content/media-assets/994501/access-url', route => fulfill(route, { url: imageUrl, expiresAt: null }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/media?**', route => fulfill(route, { items: [{ id: '994501', kind: 'IMAGE', status: 'READY', originalFilename: '商品细节.png', previewable: true, byteSize: 128, width: 800, height: 1800, mimeType: 'image/png', createdAt: '2026-11-20T00:00:00Z' }] }))
+  await page.route('**/api/v1/media/994501/grants', route => fulfill(route, { url: imageUrl, expiresAt: null }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { token: '', user: account })
@@ -108,10 +109,10 @@ test('canonical text and uploaded library images survive editing and saving', as
   const uploadGate = new Promise<void>(resolve => { finishUpload = resolve })
   const session = { sessionId: 'product-description-upload', strategy: 'PROXY_MULTIPART', uploadMethod: 'PUT', partSize: 1048576,
     totalParts: 1, maxConcurrency: 1, expiresAt: '2099-01-01T00:00:00Z', expectedSize: 3, status: 'CREATED', replayed: false }
-  await page.route('**/api/content/media-upload-sessions', route => fulfill(route, session))
-  await page.route('**/api/content/media-upload-sessions/product-description-upload/parts', route => fulfill(route, []))
-  await page.route('**/api/content/media-upload-sessions/product-description-upload/parts/1', route => fulfill(route, { partNumber: 1, byteSize: 3, etag: 'fixture' }))
-  await page.route('**/api/content/media-upload-sessions/product-description-upload/complete', async route => {
+  await page.route('**/api/v1/media/uploads', route => fulfill(route, session))
+  await page.route('**/api/v1/media/uploads/product-description-upload/parts', route => fulfill(route, []))
+  await page.route('**/api/v1/media/uploads/product-description-upload/parts/1', route => fulfill(route, { partNumber: 1, byteSize: 3, etag: 'fixture' }))
+  await page.route('**/api/v1/media/uploads/product-description-upload/complete', async route => {
     await uploadGate
     return fulfill(route, { sessionId: session.sessionId, status: 'COMPLETED', assetId: '994504', mimeType: 'image/png', byteSize: 3 })
   })
@@ -120,8 +121,8 @@ test('canonical text and uploaded library images survive editing and saving', as
   await expect(page.getByTestId('merchant-product-description-image-uploads')).toBeVisible()
   await expect(save.getByRole('button')).toBeDisabled()
   finishUpload()
-  await expect(editor.locator('img[src="/api/content/media-assets/994504/content"]')).toHaveCount(1)
+  await expect(editor.locator('img[src="/api/v1/media/994504/content"]')).toHaveCount(1)
   await expect(save.getByRole('button')).toBeEnabled()
   await save.click()
-  await expect.poll(() => String(submitted?.description)).toContain('/api/content/media-assets/994504/content')
+  await expect.poll(() => String(submitted?.description)).toContain('/api/v1/media/994504/content')
 })

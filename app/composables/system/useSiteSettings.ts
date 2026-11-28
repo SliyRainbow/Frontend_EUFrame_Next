@@ -1,7 +1,7 @@
 /**
  * 公开站点设置组合式。
  *
- * 把后端 GET /api/system/settings 的结果缓存进 useState，供全站消费：
+ * 把后端 GET /api/v1/system/settings 的结果缓存进 useState，供全站消费：
  *   - 功能模块开关 → 前台导航显隐（见 AppShell）
  *   - 站点基础信息 → 页脚版权 / 备案、文档标题
  *   - 公告 / 维护提示

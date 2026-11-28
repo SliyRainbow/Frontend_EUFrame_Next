@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchCurrentSession, loginWithPassword, registerAccount } from '../../app/services/auth/auth-service'
 import { registerHttpErrorHook } from '../../app/services/http'
@@ -20,8 +21,8 @@ function guestNotices() {
 }
 
 describe('browser auth service contract', () => {
-  it.each([401, 40101, 40102])('treats an explicit %s response from /me as an absent session', async (code) => {
-    const fetcher = vi.fn().mockResolvedValue({ code, data: null })
+  it.each(['api.authentication_required', 'auth.access_expired', 'auth.refresh_rejected'])('treats an explicit %s response from /me as an absent session', async (code) => {
+    const fetcher = vi.fn().mockRejectedValue({ statusCode: 401, data: apiProblem(401, code) })
     await expect(fetchCurrentSession({ fetcher })).resolves.toBeNull()
   })
 
@@ -29,7 +30,7 @@ describe('browser auth service contract', () => {
     // 后端对没登录的请求回 401 + 标准信封（ApiAuthenticationEntryPoint）
     const feedback = guestNotices()
     const fetcher = vi.fn().mockRejectedValue({
-      statusCode: 401, data: { code: 401, message: '请先登录', messageKey: 'api.authentication_required', data: null }
+      statusCode: 401, data: apiProblem(401, 'api.authentication_required', '请先登录')
     })
 
     await expect(fetchCurrentSession({ fetcher })).resolves.toBeNull()
@@ -40,8 +41,8 @@ describe('browser auth service contract', () => {
 
   it('does not mistake a 403 for a missing session', async () => {
     // 403 是「登录了但无权」，不是没登录：不能悄悄当成游客
-    const fetcher = vi.fn().mockRejectedValue({ statusCode: 403, data: { code: 403, data: null } })
-    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ code: 403 })
+    const fetcher = vi.fn().mockRejectedValue({ statusCode: 403, data: apiProblem(403, "api.forbidden") })
+    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ status: 403 })
   })
 
   it('checks the session without ever interrupting with a notice', async () => {
@@ -49,7 +50,7 @@ describe('browser auth service contract', () => {
     const feedback = guestNotices()
     const fetcher = vi.fn().mockRejectedValue({ statusCode: 503, message: 'unavailable' })
 
-    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ code: 503 })
+    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ status: 503 })
     await flushErrorHooks()
     expect(feedback.error).not.toHaveBeenCalled()
     expect(feedback.warning).not.toHaveBeenCalled()
@@ -57,10 +58,10 @@ describe('browser auth service contract', () => {
 
   it.each([0, 500, 503])('preserves infrastructure failure %s for the caller to distinguish from expiry', async (statusCode) => {
     const fetcher = vi.fn().mockRejectedValue({ statusCode, message: 'unavailable' })
-    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ code: statusCode })
+    await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ status: statusCode })
   })
   it('accepts a login response without a token', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data: userData })
+    const fetcher = vi.fn().mockResolvedValue({ data: userData })
     const session = await loginWithPassword({ account: 'demo', password: 'password1' }, { fetcher })
 
     expect(session).toEqual({
@@ -71,8 +72,8 @@ describe('browser auth service contract', () => {
 
   it('registers then logs in without reading a response token', async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce({ code: 200, data: { ...userData, email: 'demo@example.com', role: 'USER' } })
-      .mockResolvedValueOnce({ code: 200, data: userData })
+      .mockResolvedValueOnce({ data: { ...userData, email: 'demo@example.com', role: 'USER' } })
+      .mockResolvedValueOnce({ data: userData })
 
     const session = await registerAccount({ username: 'demo', email: 'demo@example.com', password: 'password1' }, { fetcher })
 

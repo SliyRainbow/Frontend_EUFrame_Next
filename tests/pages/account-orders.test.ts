@@ -1,3 +1,6 @@
+import { submitPaymentForm } from '../../app/features/commerce/api/payment-submit'
+import { paymentForm } from '../fixtures/payment-form'
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 订单中心（列表 + 详情）。
  *
@@ -17,7 +20,9 @@ import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale } from '../../app/features/commerce/model/after-sale'
 import type { Order, OrderLine } from '../../app/features/commerce/model/order'
+vi.mock('../../app/features/commerce/api/payment-submit', () => ({ submitPaymentForm: vi.fn() }))
 
+vi.mock('../../app/features/commerce/api/payment-channels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
 const orderApi = vi.hoisted(() => ({
   checkoutOrders: vi.fn(),
   fetchOrders: vi.fn(),
@@ -41,8 +46,7 @@ vi.mock('../../app/features/commerce/api/order', async (importOriginal) => ({
 
 /** 后端核实到买家在早先打开的支付页付过款、当场结清后的回应。 */
 function alreadyPaid(): ApiError {
-  return new ApiError(409, '订单已支付，请勿重复付款',
-    { code: 409, message: '订单已支付，请勿重复付款', messageKey: 'commerce.order.already_paid', data: null })
+  return new ApiError(409, '订单已支付，请勿重复付款', 'commerce.order.already_paid', apiProblem(409, 'commerce.order.already_paid', '订单已支付，请勿重复付款'))
 }
 
 // 完成的订单才会问评价；默认一条都没评过
@@ -210,7 +214,7 @@ describe('AccountOrdersPage', () => {
     await flushPromises()
     await wrapper.get('[data-testid="orders-pay-42"]').trigger('click')
     useAuthSession().invalidateSession()
-    finish({ order: order({ status: 'PAID' }), payUrl: null })
+    finish({ order: order({ status: 'PAID' }), payment: null })
     await flushPromises()
     expect(wrapper.findAll('article')).toHaveLength(0)
     expect(feedback.success).not.toHaveBeenCalled()
@@ -220,7 +224,7 @@ describe('AccountOrdersPage', () => {
   })
 
   it('pays a pending points order and reloads', async () => {
-    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payUrl: null })
+    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payment: null })
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
 
@@ -247,34 +251,36 @@ describe('AccountOrdersPage', () => {
     await flushPromises()
 
     // 后端的话照说（请勿重复付款），同时把这张单重拉成已付款
-    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ messageKey: 'commerce.order.already_paid' }))
+    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ code: 'commerce.order.already_paid' }))
     expect(orderApi.fetchOrders).toHaveBeenCalledTimes(2)
     expect(wrapper.get('[data-testid="orders-status-43"]').text()).toBe('待发货')
     expect(wrapper.find('[data-testid="orders-pay-balance-43"]').exists()).toBe(false)
   })
 
-  it('redirects to the epay payUrl when paying a cash order', async () => {
+  it('submits the signed epay form when paying a cash order', async () => {
     orderApi.payOrder.mockResolvedValue({
       order: threeOrders()[1]!,
-      payUrl: 'https://order.eqmemory.cn/submit.php?out_trade_no=EU20260920002&sign=xyz'
+      payment: paymentForm()
     })
-    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const submitSpy = vi.mocked(submitPaymentForm)
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
 
     await wrapper.get('[data-testid="orders-pay-cash-43"]').trigger('click')
     await flushPromises()
+    await wrapper.get('[data-testid="payment-channel-confirm"]').trigger('click')
+    await flushPromises()
 
     expect(orderApi.payOrder).toHaveBeenCalledWith('43', 'CASH', expect.anything())
-    expect(assignSpy).toHaveBeenCalledWith('https://order.eqmemory.cn/submit.php?out_trade_no=EU20260920002&sign=xyz')
+    expect(submitSpy).toHaveBeenCalledWith(paymentForm())
     // 跳去网关前不重拉列表：页面马上要离开
     expect(orderApi.fetchOrders).toHaveBeenCalledTimes(1)
-    assignSpy.mockRestore()
+    submitSpy.mockReset()
   })
 
   it('pays a cash order with the balance when it covers the total', async () => {
     profileState.profile.value = { balance: '100.00' }
-    orderApi.payOrder.mockResolvedValue({ order: threeOrders()[1]!, payUrl: null })
+    orderApi.payOrder.mockResolvedValue({ order: threeOrders()[1]!, payment: null })
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
 
@@ -352,7 +358,7 @@ describe('AccountOrderDetailPage', () => {
   })
 
   it('pays from the detail page and reloads the detail', async () => {
-    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payUrl: null })
+    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payment: null })
     const wrapper = mount(OrderDetailPage, { global })
     await flushPromises()
 
@@ -386,7 +392,7 @@ describe('AccountOrderDetailPage', () => {
       }),
       events: []
     })
-    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payUrl: null })
+    orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payment: null })
     const wrapper = mount(OrderDetailPage, { global })
     await flushPromises()
 
@@ -416,7 +422,7 @@ describe('AccountOrderDetailPage', () => {
     await flushPromises()
 
     // 后端的话照说（请勿重复付款），页面随即显示已付款，而不是停在待支付等买家再付一次
-    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ messageKey: 'commerce.order.already_paid' }))
+    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ code: 'commerce.order.already_paid' }))
     expect(orderApi.fetchOrderDetail).toHaveBeenCalledTimes(2)
     expect(wrapper.get('[data-testid="order-detail-status"]').text()).toBe('待发货')
     expect(wrapper.get('[data-testid="order-detail-payment-method"]').text()).toBe('在线支付')
@@ -727,8 +733,7 @@ describe('AccountOrderDetailPage · after-sales', () => {
   })
 
   it('reloads the order when the server says it already has an open request', async () => {
-    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(409, '这张订单已有进行中的售后',
-      { code: 409, message: '这张订单已有进行中的售后', messageKey: 'commerce.after_sale.already_open', data: null }))
+    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(409, '这张订单已有进行中的售后', 'commerce.after_sale.already_open', apiProblem(409, 'commerce.after_sale.already_open', '这张订单已有进行中的售后')))
     const wrapper = await mountWith(paid())
 
     await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')

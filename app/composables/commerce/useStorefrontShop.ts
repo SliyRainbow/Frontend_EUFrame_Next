@@ -13,7 +13,7 @@ export function useStorefrontShop(merchantId: Ref<string>) {
         return await fetchStorefrontShop(merchantId.value, { apiBase: config.public.apiBase, signal: context.signal })
       } catch (reason) {
         if (reason instanceof ApiError) reason.silent = true
-        throw createError({ statusCode: reason instanceof ApiError ? reason.code : 503, statusMessage: 'Shop unavailable' })
+        throw createError({ statusCode: reason instanceof ApiError ? reason.status : 503, statusMessage: 'Shop unavailable' })
       }
     }, { default: () => null }
   )

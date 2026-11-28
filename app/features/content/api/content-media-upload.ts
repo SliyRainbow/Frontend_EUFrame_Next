@@ -37,7 +37,7 @@ function request<T>(
 }
 
 function sessionPath(sessionId: string): string {
-  return `/api/content/media-upload-sessions/${encodeURIComponent(sessionId)}`
+  return `/api/v1/media/uploads/${encodeURIComponent(sessionId)}`
 }
 
 export function createMediaUploadSession(
@@ -46,7 +46,7 @@ export function createMediaUploadSession(
   options: MediaUploadApiOptions = {}
 ): Promise<UploadSession> {
   return request(
-    '/api/content/media-upload-sessions',
+    '/api/v1/media/uploads',
     'api.content.createMediaUploadSession',
     options,
     'POST',

@@ -18,7 +18,10 @@ import contentPass from './en-US/content-pass'
 import theme from './en-US/theme'
 import documentation from './en-US/documentation'
 
+import developer from './en-US/developer'
+
 export default {
+  ...developer,
   ...core,
   ...layout,
   ...account,

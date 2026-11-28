@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeThemeSettings, type ThemeSettings } from '../model/theme-settings'
 
 /**
@@ -31,7 +31,7 @@ export interface ActiveThemeApiView {
   settings: unknown
 }
 
-const PATH = '/api/users/me/theme'
+const PATH = '/api/v1/me/theme'
 
 /** 资料里正在用的主题 → 设置；没有为 null。 */
 export function mapActiveTheme(view: ActiveThemeApiView | null | undefined): ThemeSettings | null {
@@ -69,9 +69,5 @@ export async function saveMyTheme(
 
 /** 删掉自己的主题，回到站点默认的样子。 */
 export async function resetMyTheme(options: ThemeRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(PATH, buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
-    'api.theme.reset'
-  )
+  await requestNoContent(PATH, { ...options, method: 'DELETE' }, 'api.theme.reset')
 }

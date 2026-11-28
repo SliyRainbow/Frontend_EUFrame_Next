@@ -26,7 +26,7 @@ export interface MerchantReviewRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/admin/commerce/merchant-applications'
+const BASE_PATH = '/api/v1/admin/commerce/merchants/applications'
 
 export async function fetchMerchantApplications(
   params: { status: MerchantApplicationStatus; page: number; size: number },

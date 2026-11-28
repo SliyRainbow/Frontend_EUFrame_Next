@@ -62,7 +62,7 @@ describe('summarizeRevisionChanges', () => {
     const resaved = { ...live, bodyHtml: '<h2>资源</h2><p>下载 字幕&amp;说明</p>' }
     expect(summarizeRevisionChanges(live, resaved, { termName })).toEqual([])
 
-    const newImage = { ...live, bodyHtml: '<h2>资源</h2><p>下载 字幕&amp;说明</p><p><img src="/api/content/media-assets/9/content"></p>' }
+    const newImage = { ...live, bodyHtml: '<h2>资源</h2><p>下载 字幕&amp;说明</p><p><img src="/api/v1/media/9/content"></p>' }
     const newText = { ...live, bodyHtml: '<h2>资源</h2><p>下载字幕与说明</p>' }
     expect(summarizeRevisionChanges(live, newImage, { termName })).toEqual([{ kind: 'body' }])
     expect(summarizeRevisionChanges(live, newText, { termName })).toEqual([{ kind: 'body' }])

@@ -8,10 +8,10 @@ describe('admin dashboard', () => {
       totalUsers: 3424, totalContents: 1001, pendingReviews: 12,
       publishedContents: 800, rejectedContents: 64, draftContents: 100, archivedContents: 25
     }
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data })
+    const fetcher = vi.fn().mockResolvedValue({ data })
 
     await expect(fetchAdminDashboardStats({ apiBase: '/backend', fetcher })).resolves.toEqual(data)
-    expect(fetcher).toHaveBeenCalledWith('/api/admin/dashboard/stats', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/admin/dashboard/stats', expect.objectContaining({
       baseURL: '/backend', credentials: 'include'
     }))
   })

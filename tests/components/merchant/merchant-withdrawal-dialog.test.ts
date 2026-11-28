@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 申请提现对话框。
  *
@@ -62,7 +63,7 @@ function submitButton(wrapper: VueWrapper) {
 }
 
 function serverError(code: number, messageKey: string, message: string) {
-  return new ApiError(code, message, { code, message, messageKey, data: null })
+  return new ApiError(code, message, messageKey, apiProblem(code, messageKey, message))
 }
 
 describe('MerchantWithdrawalDialog', () => {

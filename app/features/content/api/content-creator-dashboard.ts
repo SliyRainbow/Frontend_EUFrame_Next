@@ -91,7 +91,7 @@ export async function fetchCreatorDashboard(options: CreatorDashboardOptions = {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const response = await unwrap(
     () => fetcher<ApiCreatorDashboard>(
-      '/api/content/creator/dashboard',
+      '/api/v1/content/creator/dashboard',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'Creator dashboard could not be loaded'
@@ -106,7 +106,7 @@ export async function fetchCreatorWorks(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const response = await unwrap(
     () => fetcher<SpringPage<ApiCreatorWorkItem>>(
-      '/api/content/creator/works',
+      '/api/v1/content/creator/works',
       buildOptions({
         apiBase: options.apiBase,
         query: {

@@ -180,7 +180,7 @@ describe('useContentEditor conflicts', () => {
     const fetchArticle = vi.fn(async () => latest)
     const editor = useContentEditor({ initialDraft: draft, updateArticle, fetchArticle })
 
-    await expect(editor.save()).rejects.toMatchObject({ code: 409 })
+    await expect(editor.save()).rejects.toMatchObject({ status: 409 })
     expect(editor.conflict.value).toEqual({ articleId: '42', localVersion: 3 })
     expect(editor.draft.value.title).toBe('Local title')
 

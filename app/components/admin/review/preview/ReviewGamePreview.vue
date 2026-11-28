@@ -100,7 +100,7 @@ function linkHref(link: GameDownloadLink): string {
 }
 
 function assetDownloadHref(assetId: string): string {
-  return `/api/content/media-assets/${encodeURIComponent(assetId)}/content`
+  return `/api/v1/media/${encodeURIComponent(assetId)}/content`
 }
 </script>
 

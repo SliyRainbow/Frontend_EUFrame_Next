@@ -1,7 +1,7 @@
 import { safeImageUrl } from '../../../utils/safe-url'
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import type {
-  ApiResult,
+  ApiData,
   ContentFeedPreview,
   CursorPageDTO,
   ContentFeedFetchOptions,
@@ -32,7 +32,7 @@ export interface ApiFeedPage {
   size: number
 }
 
-export type ContentFeedFetcher = (url: string, options: ContentFeedFetchOptions) => Promise<ApiResult<ApiFeedPage>>
+export type ContentFeedFetcher = (url: string, options: ContentFeedFetchOptions) => Promise<ApiData<ApiFeedPage>>
 
 function defaultFetcher(): ContentFeedFetcher {
   const fetcher = getDefaultFetcher()
@@ -85,7 +85,7 @@ export async function fetchContentFeed(
     ...buildOptions({ apiBase: params.apiBase, signal: context.signal }),
     query
   }
-  const page = await unwrap(() => fetcher('/api/content/feed', options), 'api.content.fetchContentFeed')
+  const page = await unwrap(() => fetcher('/api/v1/content/feed', options), 'api.content.fetchContentFeed')
   return {
     items: (page?.items ?? []).map(mapContentFeedItem),
     nextCursor: page?.nextCursor ?? null,

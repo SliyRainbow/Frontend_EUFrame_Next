@@ -84,19 +84,19 @@ test('five content types preserve publication, review and revision boundaries th
         await author.getByTestId('content-body-input').locator('[contenteditable=true]').fill('正文说明。')
         await pickMedia(author, 'content-cover-asset', '975101')
         await fillContent(author, type)
-        const created = await action(author, 'POST', '/api/content/articles', () => author.getByTestId('editor-save').click())
+        const created = await action(author, 'POST', '/api/v1/content/articles', () => author.getByTestId('editor-save').click())
         const id = String(created.articleId)
         await expect(author).toHaveURL(new RegExp(`/creator/${id}$`))
-        expect((await request.get(`${baseURL}/api/content/articles/${id}`)).status()).toBe(404)
+        expect((await request.get(`${baseURL}/api/v1/content/articles/${id}`)).status()).toBe(404)
         await expect(author.getByTestId('editor-submit')).toBeEnabled()
-        await action(author, 'PUT', `/api/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
-        const edit = (await (await author.request.get(`/api/content/articles/${id}/edit`)).json()).data.article
+        await action(author, 'PUT', `/api/v1/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
+        const edit = (await (await author.request.get(`/api/v1/content/articles/${id}/edit`)).json()).data.article
         expect(edit.status).toBe('IN_REVIEW')
-        expect((await request.get(`${baseURL}/api/content/articles/${id}`)).status()).toBe(404)
+        expect((await request.get(`${baseURL}/api/v1/content/articles/${id}`)).status()).toBe(404)
         await reviewer.goto(`/admin/content?review=${id}`)
         await expect(reviewer.getByTestId('review-workbench')).toContainText(title)
-        await action(reviewer, 'POST', `/api/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
-        const published = (await (await request.get(`${baseURL}/api/content/articles/${id}`)).json()).data
+        await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
+        const published = (await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data
         expect(published.status).toBe('PUBLISHED')
         expect(published.title).toBe(title)
         await author.goto(`/${type === 'GAME' ? 'games' : type.toLowerCase()}/${id}`)
@@ -106,29 +106,29 @@ test('five content types preserve publication, review and revision boundaries th
         await expect(author.getByTestId('content-title-input')).toHaveValue(title)
         const revisedTitle = `${title} 修订`
         await author.getByTestId('content-title-input').fill(revisedTitle)
-        await action(author, 'PUT', `/api/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
-        expect((await (await request.get(`${baseURL}/api/content/articles/${id}`)).json()).data.title).toBe(title)
+        await action(author, 'PUT', `/api/v1/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
+        expect((await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data.title).toBe(title)
         await reviewer.goto(`/admin/content?review=${id}`)
         await expect(reviewer.getByTestId('review-version-proposed')).toBeVisible()
         await reviewer.getByTestId('review-reject').click()
         await reviewer.getByTestId('review-reason-text').locator('textarea').fill('请核对新标题。')
-        await action(reviewer, 'POST', `/api/admin/content/${id}/review`, () => reviewer.getByTestId('review-reason-confirm').click())
-        expect((await (await request.get(`${baseURL}/api/content/articles/${id}`)).json()).data.title).toBe(title)
+        await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-reason-confirm').click())
+        expect((await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data.title).toBe(title)
         await author.reload()
         await expect(author.getByTestId('editor-review-notice')).toContainText('请核对新标题。')
-        await action(author, 'PUT', `/api/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
+        await action(author, 'PUT', `/api/v1/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
         await reviewer.goto(`/admin/content?review=${id}`)
-        await action(reviewer, 'POST', `/api/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
-        const revised = (await (await request.get(`${baseURL}/api/content/articles/${id}`)).json()).data
+        await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
+        const revised = (await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data
         expect(revised.title).toBe(revisedTitle)
         expect(revised.content).toEqual(published.content)
-        const history = (await (await reviewer.request.get(`/api/admin/content/${id}/review-detail`)).json()).data.history
+        const history = (await (await reviewer.request.get(`/api/v1/admin/content/${id}/review`)).json()).data.history
         expect(history).toHaveLength(3)
-        const replay = await reviewer.request.post(`/api/admin/content/${id}/review`, {
+        const replay = await reviewer.request.post(`/api/v1/admin/content/${id}/review`, {
           headers: { 'X-EUFrame-CSRF': '1' }, data: { action: 'approve', version: edit.version }
         })
         expect(replay.status()).toBe(409)
-        const unauthorized = await author.request.post(`/api/admin/content/${id}/review`, {
+        const unauthorized = await author.request.post(`/api/v1/admin/content/${id}/review`, {
           headers: { 'X-EUFrame-CSRF': '1' }, data: { action: 'approve', version: revised.version }
         })
         expect(unauthorized.status()).toBe(403)

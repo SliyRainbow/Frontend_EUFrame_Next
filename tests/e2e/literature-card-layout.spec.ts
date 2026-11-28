@@ -13,7 +13,7 @@ const books = Array.from({ length: 8 }, (_, i) => ({
   publishedAt: '2026-11-09T00:00:00Z', tags: i === 1 ? ['一个非常非常长的题材标签', '2026', 'MLP'] : ['MLP', 'OC', '人类'],
   preview: { kind: 'LITERATURE', wordCount: i % 2 ? 315 : 7166, readingMinutes: i % 2 ? 1 : 15 }
 }))
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function navigate(page: Page, key: string) {
   const desktop = page.getByTestId('desktop-sidebar-region')
@@ -67,11 +67,11 @@ async function checkCard(card: Locator) {
 test('literature cards adapt to narrow home columns and wider category lists', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const feed = { items: books, nextCursor: null, hasMore: false, size: 20 }
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => fulfill(route, { ...feed, seed: 1, personalized: true,
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => fulfill(route, { ...feed, seed: 1, personalized: true,
     reasons: books.map(book => ({ articleId: book.id, channel: 'INTEREST', subject: '日常' })) }))
-  await page.route('**/api/recommendations/feedback-targets/*', route => fulfill(route, { articleId: books[0]!.id, author: null, tags: [] }))
-  await page.route('**/api/content/feed**', route => fulfill(route, feed))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/recommendations/targets/*', route => fulfill(route, { articleId: books[0]!.id, author: null, tags: [] }))
+  await page.route('**/api/v1/content/feed**', route => fulfill(route, feed))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/literature-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.route('**/literature-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.goto('/auth/login')

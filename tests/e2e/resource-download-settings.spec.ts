@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -6,10 +7,10 @@ test.use({ locale: 'zh-CN' })
 test('authors save per-file conditions separately from the body', async ({ page, context }) => {
   await mockAuthenticatedBackground(context)
   const profile = { id: '42', username: 'download-author', nickname: 'Download author', role: 'USER', avatar: null, banner: null, level: 1, experience: 0 }
-  const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+  const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
   let signedIn = false
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -18,19 +19,19 @@ test('authors save per-file conditions separately from the body', async ({ page,
     id: '678', authorId: '42', type: 'VIDEO', status: 'DRAFT', visibility: 'PUBLIC', title: 'Resource permission example', summary: '',
     bodyHtml: '<p>Public introduction</p>', rating: 'GENERAL', version: 0, tags: [], taxonomy: [], cover: null,
     content: { kind: 'VIDEO', episodes: [{ id: '1', title: 'Episode', position: 0,
-      source: { id: '4154', url: '/api/content/media-assets/4154/content', mimeType: 'video/mp4', byteSize: 100 }, poster: null, subtitles: [] }] },
+      source: { id: '4154', url: '/api/v1/media/4154/content', mimeType: 'video/mp4', byteSize: 100 }, poster: null, subtitles: [] }] },
     downloads: { resources: [
       { assetId: '4154', filename: 'episode.mp4', kind: 'VIDEO', byteSize: 100, policy: 'PASS', allowed: true },
       { assetId: '4409', filename: 'subtitles.ass', kind: 'SUBTITLE', byteSize: 80, policy: 'SIGNIN', allowed: true }
     ], ebookPolicy: 'ALLOW', ebookAllowed: true }
   }
-  await page.route('**/api/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
-  await page.route('**/api/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/content/media-assets/lookup?**', route => fulfill(route, [{
+  await page.route('**/api/v1/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
+  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/media/lookup?**', route => fulfill(route, [{
     id: '4154', originalFilename: 'episode.mp4', kind: 'VIDEO', status: 'READY', mimeType: 'video/mp4', byteSize: 100, previewable: false
   }]))
   let saved: { bodyHtml: string, downloads: { resources: Array<{ assetId: string, policy: string }> } } | undefined
-  await page.route('**/api/content/articles/678', async route => {
+  await page.route('**/api/v1/content/articles/678', async route => {
     expect(route.request().method()).toBe('PUT')
     saved = route.request().postDataJSON()
     article.version++

@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type BrowserContext, type Page, type Route, type Locator } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
@@ -6,8 +7,8 @@ test.use({ locale: 'zh-CN' })
 const tag = 'C++ & MLP'
 const video = readFileSync(new URL('../fixtures/media/playback-fixture.mp4', import.meta.url))
 const profile = { id: '42', username: 'analytics-author', nickname: 'Analytics author', role: 'USER', level: 1, experience: 0 }
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
-const source = (id: number, durationMs: number | null = null) => ({ id: String(id), url: `/api/content/media-assets/${id}/content`, mimeType: 'video/mp4', byteSize: 100, durationMs, width: 640, height: 400 })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
+const source = (id: number, durationMs: number | null = null) => ({ id: String(id), url: `/api/v1/media/${id}/content`, mimeType: 'video/mp4', byteSize: 100, durationMs, width: 640, height: 400 })
 
 type ArticleType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
 
@@ -23,13 +24,13 @@ function article(type: ArticleType, title = `${type} metadata example`) {
 }
 
 async function mockDetail(page: Page, type: ArticleType, title?: string, bodyHtml?: string) {
-  await page.route('**/api/content/articles/678', route => fulfill(route, { ...article(type, title), ...(bodyHtml === undefined ? {} : { bodyHtml }) }))
-  await page.route('**/api/interaction/articles/678/status', route => fulfill(route, { liked: false }))
-  await page.route('**/api/collections/articles/678/status', route => fulfill(route, { collected: false }))
-  await page.route('**/api/interaction/articles/678/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
-  await page.route('**/api/recommendations/related/678?**', route => fulfill(route, []))
-  await page.route('**/api/content/media-assets/*/content', route => {
-    const id = Number(new URL(route.request().url()).pathname.split('/')[4])
+  await page.route('**/api/v1/content/articles/678', route => fulfill(route, { ...article(type, title), ...(bodyHtml === undefined ? {} : { bodyHtml }) }))
+  await page.route('**/api/v1/interaction/articles/678/status', route => fulfill(route, { liked: false }))
+  await page.route('**/api/v1/collections/articles/678/status', route => fulfill(route, { collected: false }))
+  await page.route('**/api/v1/interaction/articles/678/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
+  await page.route('**/api/v1/recommendations/related/678?**', route => fulfill(route, []))
+  await page.route('**/api/v1/media/*/content', route => {
+    const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
     return id >= 20 ? route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00.000 --> 00:01.000\nTest' })
       : route.fulfill({ contentType: 'video/mp4', body: video })
   })
@@ -38,11 +39,11 @@ async function mockDetail(page: Page, type: ArticleType, title?: string, bodyHtm
 async function login(page: Page, context: BrowserContext, target: string) {
   await mockAuthenticatedBackground(context)
   let signedIn = false
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await context.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await context.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await context.route('**/api/view-history/**', route => fulfill(route, { recorded: true }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/me/history/**', route => fulfill(route, { recorded: true }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -59,7 +60,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME'] as const) {
     if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
     await mockDetail(page, type)
     const queries: URLSearchParams[] = []
-    await page.route('**/api/search/result?**', route => {
+    await page.route('**/api/v1/search/result?**', route => {
       const query = new URL(route.request().url()).searchParams
       queries.push(query)
       const pageNumber = Number(query.get('page') ?? '1')
@@ -119,7 +120,7 @@ for (const type of ['GALLERY', 'VIDEO', 'MUSIC'] as const) {
     const content = type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', images: [] }
       : type === 'VIDEO' ? { kind: type, episodes: [] }
         : { kind: type, albumTitle: '', albumArtist: '', releaseDate: null, tracks: [] }
-    await page.route('**/api/content/articles/678', route => fulfill(route, {
+    await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
       ...article(type, `${type} 空内容预览`), content, bodyHtml: '', tags: [], taxonomy: []
     }))
     const routeName = { GALLERY: 'gallery', VIDEO: 'video', MUSIC: 'music' }[type]
@@ -164,15 +165,15 @@ for (const type of ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const)
     await page.setViewportSize({ width: mobile ? 412 : 1440, height: 1000 })
     await mockDetail(page, type)
     const value = article(type, `${type} 作者卡片位置`)
-    await page.route('**/api/content/articles/678', route => fulfill(route, {
+    await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
       ...value,
       cover: { id: '999', url: '/detail-author-cover.svg', width: 640, height: 400 },
       ...(type === 'LITERATURE' ? { content: { kind: type, wordCount: 2400, readingMinutes: 8,
         chapters: [1, 2].map(id => ({ id: String(id), title: `第 ${id} 章`, position: id - 1, wordCount: 1200, publishedAt: '2026-11-08T00:00:00Z' })) } } : {})
     }))
     await page.route('**/detail-author-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/><circle cx="470" cy="100" r="65" fill="#ecd8ad"/><path d="M0 400L230 110L500 400Z" fill="#afa3c1"/></svg>' }))
-    await page.route('**/api/users/42', route => fulfill(route, { ...profile, bio: '作者资料' }))
-    if (type === 'GALLERY') await page.route('**/api/content/media-assets/*/content', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/></svg>' }))
+    await page.route('**/api/v1/users/42', route => fulfill(route, { ...profile, bio: '作者资料' }))
+    if (type === 'GALLERY') await page.route('**/api/v1/media/*/content', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/></svg>' }))
     const routeName = { VIDEO: 'video', MUSIC: 'music', LITERATURE: 'literature', GALLERY: 'gallery', GAME: 'games' }[type]
     const selectors = {
       VIDEO: { media: '[data-testid="video-player-panel"]', body: '[data-testid="video-detail-description"]' },
@@ -265,7 +266,7 @@ test('literature reading guide contains a collapsible directory alongside its re
   const synopsis = '这段简介只显示在作品列表卡片里。'
   const introduction = '详细作品介绍与作者的话仍放在下方内容区域。'
   const chapterTitle = '第一章：长夜尽头的来信'
-  await page.route('**/api/content/articles/678', route => fulfill(route, {
+  await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
     ...article('LITERATURE', '【短篇】书封与阅读导读'), summary: synopsis, bodyHtml: `<p>${introduction}</p>`.repeat(24),
     cover: { id: '999', url: '/reading-guide-cover.svg', width: 300, height: 400 },
     content: { kind: 'LITERATURE', wordCount: 5741, readingMinutes: 12,
@@ -365,7 +366,7 @@ test('literature guide keeps a long chapter directory inside the card and scroll
   await page.setViewportSize({ width: info.project.name.includes('mobile') ? 320 : 1440, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockDetail(page, 'LITERATURE')
-  await page.route('**/api/content/articles/678', route => fulfill(route, {
+  await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
     ...article('LITERATURE', '【长篇】星光与长夜'),
     content: { kind: 'LITERATURE', wordCount: 36000, readingMinutes: 72,
       chapters: Array.from({ length: 36 }, (_, index) => ({ id: String(index + 1), title: `第 ${index + 1} 章：远方朋友的来信与长夜尽头的星光`, position: index, wordCount: 1000, publishedAt: '2026-11-17T00:00:00Z' })) }
@@ -415,13 +416,13 @@ test('title toggle follows available width and resets when the full title fits',
 test('mobile actions dock to the visible footer, hide while reading, and return at the end', async ({ page, context }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockDetail(page, 'LITERATURE', '阅读与页脚', '<p>正文段落，保留足够的滚动空间。</p>'.repeat(70))
-  await page.route('**/api/content/articles/678', route => fulfill(route, {
+  await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
     ...article('LITERATURE', '阅读与页脚'), authorId: '43', author: { id: '43', displayName: 'Test author', avatarUrl: null },
     bodyHtml: '<p>正文段落，保留足够的滚动空间。</p>'.repeat(70),
     content: { kind: 'LITERATURE', wordCount: 2400, readingMinutes: 8, chapters: [1, 2].map(id => ({ id: String(id), title: `第 ${id} 章`, position: id - 1, wordCount: 1200, publishedAt: '2026-11-08T00:00:00Z' })) },
     downloads: { resources: [], ebookPolicy: 'ALLOW', ebookAllowed: true }
   }))
-  await page.route('**/api/users/43', route => fulfill(route, { id: '43', nickname: 'Test author', role: 'USER', level: 1 }))
+  await page.route('**/api/v1/users/43', route => fulfill(route, { id: '43', nickname: 'Test author', role: 'USER', level: 1 }))
   await login(page, context, '/literature/678')
   const content = page.getByTestId('app-content')
   const dock = page.getByTestId('app-footer-dock')
@@ -506,7 +507,7 @@ async function canvasContainsThemePrimary(chart: Locator): Promise<boolean> {
 test('creator analytics visualizes all work types and status with exact figures', async ({ page, context }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/content/creator/dashboard', route => fulfill(route, {
+  await page.route('**/api/v1/content/creator/dashboard', route => fulfill(route, {
     statusCounts: { DRAFT: 3, IN_REVIEW: 2, REJECTED: 1, PUBLISHED: 15, ARCHIVED: 1 },
     publishedByType: { VIDEO: 5, MUSIC: 4, LITERATURE: 3, GALLERY: 2, GAME: 1 },
     totals: { totalViews: 12_450, totalLikes: 830, totalComments: 120, totalFavorites: 405, totalWorks: 22 },

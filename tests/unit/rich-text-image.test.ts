@@ -39,7 +39,7 @@ describe('RichTextImage', () => {
 
 describe('rich text image helpers', () => {
   it('builds the site image address that the backend registers', () => {
-    expect(siteImageSrc('123')).toBe('/api/content/media-assets/123/content')
+    expect(siteImageSrc('123')).toBe('/api/v1/media/123/content')
   })
 
   it('strips images from pasted HTML but keeps the text', () => {

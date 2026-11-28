@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { CartItem } from '../model/cart'
@@ -15,7 +15,7 @@ export interface CartRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/cart'
+const BASE_PATH = '/api/v1/commerce/cart'
 
 /**
  * 线上形状：id 字段可能是 JSON number（Jackson 对 Long 的默认序列化），
@@ -84,10 +84,5 @@ export async function removeCartItems(
   itemIds: string[],
   options: CartRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(`${BASE_PATH}/items`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', body: { itemIds }, signal: options.signal })),
-    'api.commerce.removeCartItems'
-  )
+  await requestNoContent(`${BASE_PATH}/items`, { ...options, method: 'DELETE', body: { itemIds } }, 'api.commerce.removeCartItems')
 }

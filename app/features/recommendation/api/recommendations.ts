@@ -1,11 +1,10 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import type { ApiId } from '../../../utils/id'
 import { mapContentFeedItem, type ApiFeedPage } from '../../content/api/content-feed'
 import type { CursorPageDTO, ContentFeedType } from '../../content/model/content-feed'
 import {
   isRecommendationReasonChannel,
   type RecommendationReason,
-  type RecommendationReasonChannel,
   type RecommendationTracking,
   type RecommendedFeedItem
 } from '../model/recommendation'
@@ -52,7 +51,7 @@ export async function fetchRecommendations(
 ): Promise<CursorPageDTO<RecommendedFeedItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<ApiRecommendationPage>('/api/recommendations', buildOptions({
+    () => fetcher<ApiRecommendationPage>('/api/v1/recommendations', buildOptions({
       apiBase: options.apiBase,
       query: { cursor: request.cursor, size: request.size, seed: request.seed, type: request.type, category: request.category },
       signal: options.signal
@@ -85,11 +84,11 @@ export async function fetchRecommendations(
 /** 实际可见曝光及点击共用服务端批次校验；业务失败不影响浏览。 */
 export async function reportRecommendationExposure(tracking: RecommendationTracking, articleIds: string[], clicked = false,
                                                     options: RecommendationRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(() => fetcher<null>('/api/recommendations/exposures', buildOptions({
-    apiBase: options.apiBase, method: 'POST', signal: options.signal,
-    body: { ...tracking, articleIds, clicked }
-  })), 'api.recommendation.reportRecommendationClick', { silent: true })
+  await requestNoContent(
+    '/api/v1/recommendations/exposures',
+    { ...options, method: 'POST', body: { ...tracking, articleIds, clicked } },
+    'api.recommendation.reportRecommendationClick', { silent: true }
+  )
 }
 
 /** 认不出的理由（服务端多了一路、前端还没跟上）不显示：卡片照常，只是少一行说明。 */
@@ -100,26 +99,4 @@ function reasonsByArticle(reasons: ApiRecommendationReason[] | undefined): Map<s
     byArticle.set(String(reason.articleId), { channel: reason.channel, subject: reason.subject?.trim() || null })
   }
   return byArticle
-}
-
-/**
- * 他点开了个性化推荐里的一张卡片：线上指标（各路召回的点击率）。reason 是卡片上显示的那一路。
- * 服务端只认近期给他看过、还没点过的，其余静默忽略。
- */
-export async function reportRecommendationClick(
-  articleId: string,
-  reason: RecommendationReasonChannel,
-  options: RecommendationRequestOptions = {}
-): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>('/api/recommendations/clicks', buildOptions({
-      apiBase: options.apiBase,
-      method: 'POST',
-      body: { articleId, reason }
-    })),
-    'api.recommendation.reportRecommendationClick',
-    // 线上指标，尽力而为：报不上去不打扰他
-    { silent: true }
-  )
 }

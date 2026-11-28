@@ -333,7 +333,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         })
       } catch (error) {
         if (isAbortError(error)) return
-        if (runtime.generation === generation && error instanceof ApiError && (error.code === 400 || error.code === 410)) {
+        if (runtime.generation === generation && error instanceof ApiError && (error.status === 400 || error.status === 410)) {
           // 游标可能在发布或排序窗口切换后失效，从第一页恢复一次，避免反复重试同一旧游标。
           await softRefresh()
           runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS

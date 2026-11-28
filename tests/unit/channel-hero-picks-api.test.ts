@@ -4,10 +4,7 @@ import type { Fetcher } from '../../app/services/http'
 describe('channel hero picks API', () => {
   it('requests by channel type and preserves 64-bit article IDs without float truncation', async () => {
     const largeId = '9007199254740993'
-    const fetcher = vi.fn(async () => ({
-      code: 200,
-      message: 'ok',
-      data: {
+    const fetcher = vi.fn(async () => ({ data: {
         type: 'GAME',
         heroSlotCount: 6,
         version: 4,
@@ -28,8 +25,7 @@ describe('channel hero picks API', () => {
             recommendation: '编辑推荐语'
           }
         ]
-      }
-    }))
+      } }))
 
     const loaded = await fetchChannelHeroPicks('GAME', { fetcher: fetcher as Fetcher })
     expect(loaded).toEqual({
@@ -46,7 +42,7 @@ describe('channel hero picks API', () => {
       ]
     })
     expect(fetcher).toHaveBeenCalledWith(
-      '/api/admin/content/hero-picks',
+      '/api/v1/admin/content/highlights',
       expect.objectContaining({ query: { type: 'GAME' } })
     )
 
@@ -56,7 +52,7 @@ describe('channel hero picks API', () => {
       { fetcher: fetcher as Fetcher }
     )
     expect(fetcher).toHaveBeenLastCalledWith(
-      '/api/admin/content/hero-picks',
+      '/api/v1/admin/content/highlights',
       expect.objectContaining({
         method: 'PUT',
         query: { type: 'GAME' },

@@ -75,8 +75,8 @@ describe('useFileUpload', () => {
   it('uploads through the shared media pipeline and returns the site address of the new asset', async () => {
     const { upload, accept, lastUrl } = setup()
 
-    await expect(upload(new File(['x'], 'avatar.png', { type: 'image/png' }))).resolves.toBe('/api/content/media-assets/501/content')
-    expect(lastUrl.value).toBe('/api/content/media-assets/501/content')
+    await expect(upload(new File(['x'], 'avatar.png', { type: 'image/png' }))).resolves.toBe('/api/v1/media/501/content')
+    expect(lastUrl.value).toBe('/api/v1/media/501/content')
     expect(accept.value).toBe('.png,.webp')
     // 默认公开展示；不记待续传的上传
     expect(tasks.created[0]?.options).toMatchObject({ mediaKind: 'IMAGE', purpose: 'PUBLIC_IMAGE', storage: null })
@@ -119,7 +119,7 @@ describe('useFileUpload', () => {
     expect(uploader.uploading.value).toBe(true)
     expect(uploader.error.value).toBeNull()
     finishNew()
-    await expect(fresh).resolves.toBe('/api/content/media-assets/501/content')
+    await expect(fresh).resolves.toBe('/api/v1/media/501/content')
     expect(uploader.uploading.value).toBe(false)
   })
 

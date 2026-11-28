@@ -9,7 +9,7 @@ import type { ContentRecommendationItem } from '../../../types/content'
  * 详情页「相关推荐」：看过这部的人还看了什么、标签相近的、同一作者的，按这部作品排好、游客也能看。
  * 登录且开着个性化推荐的人，服务端会去掉他说过不感兴趣的作品与作者。
  *
- *   GET /api/recommendations/related/{articleId}?size=8  -> 与首页信息流同一套卡片；这部作品本身看不到时为空
+ *   GET /api/v1/recommendations/related/{articleId}?size=8  -> 与首页信息流同一套卡片；这部作品本身看不到时为空
  */
 export const RELATED_CONTENT_MAX_SIZE = 20
 /** 详情页「更多内容」一次给几部。 */
@@ -30,7 +30,7 @@ export async function fetchRelatedContent(
   const size = request.size === undefined ? undefined : Math.min(RELATED_CONTENT_MAX_SIZE, Math.max(1, Math.floor(request.size)))
   const items = await unwrap(
     () => fetcher<ApiFeedItem[]>(
-      `/api/recommendations/related/${encodeURIComponent(normalizeId(articleId, 'article id'))}`,
+      `/api/v1/recommendations/related/${encodeURIComponent(normalizeId(articleId, 'article id'))}`,
       buildOptions({ apiBase: options.apiBase, query: { size }, signal: options.signal })
     ),
     'api.recommendation.fetchRelatedContent'

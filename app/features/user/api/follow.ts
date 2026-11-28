@@ -2,10 +2,10 @@
  * 关注服务：对接 euframe-user 的关注关系端点。
  *
  * 后端契约：
- *   PUT    /api/users/{id}/follow            -> Result<{ followed: true }>（关注，幂等）
- *   DELETE /api/users/{id}/follow            -> Result<{ followed: false }>（取消关注，幂等）
- *   GET  /api/users/{id}/followers?page&size -> Result<SpringPage<UserProfileVO>>
- *   GET  /api/users/{id}/following?page&size -> Result<SpringPage<UserProfileVO>>
+ *   PUT    /api/v1/users/{id}/follow            -> ApiData<{ followed: true }>（关注，幂等）
+ *   DELETE /api/v1/users/{id}/follow            -> ApiData<{ followed: false }>（取消关注，幂等）
+ *   GET  /api/v1/users/{id}/followers?page&size -> ApiData<SpringPage<UserProfileVO>>
+ *   GET  /api/v1/users/{id}/following?page&size -> ApiData<SpringPage<UserProfileVO>>
  *
  * 分页：page 1-indexed（前端友好），size 默认 20。
  */
@@ -50,7 +50,7 @@ export async function setFollowing(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<FollowResult>(
-      `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/follow`,
+      `/api/v1/users/${encodeURIComponent(normalizeId(id, 'user id'))}/follow`,
       buildOptions({ apiBase: options.apiBase, token: options.token, method: active ? 'PUT' : 'DELETE' })
     ),
     active ? 'api.user.follow' : 'api.user.unfollow'
@@ -65,7 +65,7 @@ export async function fetchFollowers(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<UserProfileApiDTO>>(
-      `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/followers`,
+      `/api/v1/users/${encodeURIComponent(normalizeId(id, 'user id'))}/followers`,
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,
@@ -84,7 +84,7 @@ export async function fetchFollowing(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<UserProfileApiDTO>>(
-      `/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}/following`,
+      `/api/v1/users/${encodeURIComponent(normalizeId(id, 'user id'))}/following`,
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,

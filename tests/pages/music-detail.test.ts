@@ -8,7 +8,7 @@ const goToAuthPage = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const interactions = { fetchStatus: vi.fn(async () => ({ liked: false, collected: false })), toggleLike: vi.fn(async () => true), toggleCollect: vi.fn(async () => true), postComment: vi.fn() }
 const setAuthorFollowing = vi.fn(async () => ({ followed: true }))
-const pageFetch = vi.fn(async () => ({ code: 200, data: {
+const pageFetch = vi.fn(async () => ({ data: {
   id: '1', authorId: '2', type: 'MUSIC', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
   title: 'SSR', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null,
   updatedAt: '2026-07-19T00:00:00Z', version: 1, tags: [], cover: null, author: null,

@@ -1,3 +1,4 @@
+import { apiProblem } from './api-problem'
 import type { BrowserContext, Page } from '@playwright/test'
 import type { SignInCalendarVO } from '../../app/features/user/api/growth'
 
@@ -5,11 +6,11 @@ import type { SignInCalendarVO } from '../../app/features/user/api/growth'
 export async function mockAuthenticatedBackground(target: BrowserContext | Page, ticketRequested: () => void = () => {}) {
   // These UI contract tests do not own a real WS credential. A temporarily unavailable ticket
   // must leave the REST login usable; real sockets are exercised by the live presence/session suites.
-  await target.route('**/api/auth/ws-ticket', async route => {
+  await target.route('**/api/v1/auth/socket/ticket', async route => {
     ticketRequested()
-    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, data: null }) })
+    await route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable")) })
   })
-  await target.route(/\/api\/growth\/signin\/calendar(?:\?.*)?$/, async route => {
+  await target.route(/\/api\/v1\/growth\/signin\/calendar(?:\?.*)?$/, async route => {
     const query = new URL(route.request().url()).searchParams
     const now = new Date()
     const year = Number(query.get('year') ?? now.getFullYear())
@@ -19,6 +20,6 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
       todayDay: 0, signedDays: [], signedToday: false, continueDays: 0, nextCycleDay: 1,
       nextRewardPoints: 0, nextRewardExp: 0, cycleRewards: []
     }
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: calendar }) })
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: calendar }) })
   })
 }

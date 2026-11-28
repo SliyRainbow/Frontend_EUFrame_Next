@@ -8,7 +8,7 @@ export interface UserPrivacySettings {
   profileVisibility: ProfileVisibility
 }
 interface Options { apiBase?: string; signal?: AbortSignal; fetcher?: Fetcher }
-const path = '/api/users/me/privacy'
+const path = '/api/v1/me/privacy'
 
 export function fetchUserPrivacy(options: Options = {}) {
   const fetcher = options.fetcher ?? getDefaultFetcher()

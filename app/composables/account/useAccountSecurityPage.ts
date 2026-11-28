@@ -1,5 +1,6 @@
+import { changeAccountPassword } from '../../features/user/api/profile'
 import { computed, reactive, ref } from 'vue'
-import { useColorMode, useI18n } from '#imports'
+import { useColorMode, useI18n, useRuntimeConfig } from '#imports'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useSiteSettings } from '../system/useSiteSettings'
 import { useFeedback } from '../ui/useFeedback'
@@ -31,7 +32,8 @@ export function useAccountSecurityPage() {
   const { t } = useI18n()
   const colorMode = useColorMode()
   const isDark = computed(() => colorMode.value === 'dark')
-  const { profile, update } = useCurrentUserProfile()
+  const { profile } = useCurrentUserProfile()
+  const apiBase = useRuntimeConfig().public.apiBase as string
   const siteSettings = useSiteSettings()
   const feedback = useFeedback()
 
@@ -187,7 +189,7 @@ export function useAccountSecurityPage() {
     errorMsg.value = null
     successMsg.value = null
     try {
-      await update({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+      await changeAccountPassword(form.oldPassword, form.newPassword, { apiBase })
       successMsg.value = t('account.security.passwordSuccess')
       feedback.success(t('feedback.actions.passwordChanged'))
       resetPasswordForm()

@@ -2,8 +2,8 @@
 /**
  * 商户工作台数据概览图表：订单状态分布环形图 + 店铺结算资金构成对比图。
  *
- * 数据直接取自商户订单汇总（/api/commerce/merchant/orders/summary）与结算概况
- * （/api/commerce/merchant/settlements/summary），不拼接无出处的估算值。
+ * 数据直接取自商户订单汇总（/api/v1/commerce/merchant/orders/summary）与结算概况
+ * （/api/v1/commerce/merchant/settlements/summary），不拼接无出处的估算值。
  */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'

@@ -31,18 +31,18 @@ describe('QQ account binding', () => {
     await page.get('form').trigger('submit')
 
     expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(fetcher).toHaveBeenCalledWith('/api/auth/qq/bind', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/auth/qq/bind', expect.objectContaining({
       method: 'POST', credentials: 'include', headers: { 'X-EUFrame-CSRF': '1' },
       body: { ticket, account: 'pony', password: 'Password1234' }
     }))
-    finish({ code: 200, data: { id: '42' } })
+    finish({ data: { id: '42' } })
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledWith('/account', { external: true, replace: true })
     expect((page.get('[data-testid="qq-bind-password"]').element as HTMLInputElement).value).toBe('')
   })
 
   it('shows a localized failure without exposing transport URLs or leaving the password in the form', async () => {
-    vi.stubGlobal('$fetch', vi.fn().mockRejectedValue(new Error(`POST /api/auth/qq/bind?ticket=${ticket}: fetch failed`)))
+    vi.stubGlobal('$fetch', vi.fn().mockRejectedValue(new Error(`POST /api/v1/auth/qq/bind?ticket=${ticket}: fetch failed`)))
     const page = mount(QqBindPage)
     await page.get('[data-testid="qq-bind-account"]').setValue('pony')
     await page.get('[data-testid="qq-bind-password"]').setValue('Password1234')

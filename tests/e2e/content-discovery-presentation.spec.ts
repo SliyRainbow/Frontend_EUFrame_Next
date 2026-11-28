@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
@@ -16,11 +17,11 @@ const catalog = { dimensions: types.map((kind, index) => ({
   terms: [kind.category, 'second'].map((key, position) => ({ id: String(index * 10 + position + 1), dimensionId: String(index + 1), key,
     nameZh: position ? '第二分类' : '第一分类', nameEn: key, active: true, position, description: null, parentId: null }))
 })) }
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '友情', '同人']) {
   const requests: Array<{ type: string | null; category: string | null; sort: string | null }> = []
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, catalog))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, catalog))
   await page.route('**/discovery-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#6c597e"/><circle cx="270" cy="190" r="145" fill="#d6b1d8"/><path d="M470 450V130L790 450" fill="#a6cbbe"/></svg>' }))
   await page.route('**/discovery-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#e4d6f5"/><circle cx="24" cy="18" r="8" fill="#65577d"/><path d="M8 48V40a16 16 0 0 1 32 0V48" fill="#65577d"/></svg>' }))
   const respond = (route: Route) => {
@@ -28,7 +29,7 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
     const query = url.searchParams
     const type = query.get('type')!.toUpperCase()
     const category = query.get('category')
-    const sort = url.pathname === '/api/recommendations' ? 'recommended' : query.get('sort')
+    const sort = url.pathname === '/api/v1/recommendations' ? 'recommended' : query.get('sort')
     requests.push({ type, category, sort })
     const offset = category === 'second' ? 200 : category ? 100 : 0
     const sortOffset = sort === 'trending' ? 50 : sort === 'recommended' ? 300 : 0
@@ -49,8 +50,8 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
     return fulfill(route, { items, hasMore: false, nextCursor: null, size: count, personalized: personalized && sort === 'recommended',
       seed: 1, reasons: personalized && sort === 'recommended' ? items.map(item => ({ articleId: item.id, channel: 'INTEREST', subject: '冒险' })) : [] })
   }
-  await page.route('**/api/content/feed**', respond)
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, respond)
+  await page.route('**/api/v1/content/feed**', respond)
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, respond)
   return requests
 }
 
@@ -210,8 +211,8 @@ test('video exploration handles failed and empty batches without changing the fe
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockFeeds(page)
   let outcome: 'failed' | 'empty' | 'ready' = 'failed'
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => {
-    if (outcome === 'failed') return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Temporarily unavailable"}' })
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => {
+    if (outcome === 'failed') return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Temporarily unavailable") })
     if (outcome === 'empty') return fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 })
     return route.fallback()
   })
@@ -241,14 +242,14 @@ for (const kind of types) {
     const gate = new Promise<void>(resolve => { release = resolve })
     const attempts = { hero: 0, discovery: 0 }
     const respond = async (route: Route) => {
-      const key = new URL(route.request().url()).pathname === '/api/recommendations' ? 'discovery' : 'hero'
+      const key = new URL(route.request().url()).pathname === '/api/v1/recommendations' ? 'discovery' : 'hero'
       attempts[key]++
-      if (!recovered) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+      if (!recovered) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
       await gate
       return route.fallback()
     }
-    await page.route('**/api/content/feed**', respond)
-    await page.route(/\/api\/recommendations(?:\?.*)?$/, respond)
+    await page.route('**/api/v1/content/feed**', respond)
+    await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, respond)
     await navigate(page, kind.path)
     const section = page.getByTestId('content-discovery-section')
     const frame = section.getByTestId('content-section-error')
@@ -289,7 +290,7 @@ test('complete video hero preserves cover geometry, group controls and explorati
   await mockFeeds(page, false, ['C++ & MLP', '冒险', '友情', '同人', '剧情', '很长的标签WithoutWordBreaksForResponsiveWrapping'])
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/content/feed**', async route => { await gate; await route.fallback() })
+  await page.route('**/api/v1/content/feed**', async route => { await gate; await route.fallback() })
   const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
   const loading = new Map<number, { width: number; height: number; frame: number }>()
   try {
@@ -388,11 +389,11 @@ test('section feedback is shared by all three orders, supports keyboard and undo
   await mockFeeds(page, true)
   const writes: string[] = []
   let optionsLoaded = 0
-  await page.route('**/api/recommendations/feedback-targets/*', route => {
+  await page.route('**/api/v1/recommendations/targets/*', route => {
     optionsLoaded++
     return fulfill(route, { articleId: route.request().url().split('/').at(-1), author: { id: '42', name: '作品作者' }, tags: [] })
   })
-  await page.route('**/api/recommendations/feedback/articles/*', route => {
+  await page.route('**/api/v1/recommendations/feedback/articles/*', route => {
     writes.push(route.request().method())
     return fulfill(route, null)
   })

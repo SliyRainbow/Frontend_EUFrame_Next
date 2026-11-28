@@ -48,7 +48,7 @@ export interface ShipOrderInput {
   note?: string | null
 }
 
-const BASE_PATH = '/api/commerce/merchant/orders'
+const BASE_PATH = '/api/v1/commerce/merchant/orders'
 
 type MerchantOrderApiView = { order: OrderApiView; buyerName: string | null; buyerAvatarUrl?: string | null }
 
@@ -131,5 +131,5 @@ export async function shipMerchantOrder(
  * 页面据此重拉售后、提示店主先处理售后。认 messageKey 而不是只认 409——状态不允许同样是 409。
  */
 export function isAfterSalePendingError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409 && error.messageKey === 'commerce.order.after_sale_pending'
+  return error instanceof ApiError && error.status === 409 && error.code === 'commerce.order.after_sale_pending'
 }

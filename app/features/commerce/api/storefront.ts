@@ -8,7 +8,7 @@ import { mapShippingPolicy, mapSpendDiscount } from './merchant-promotion'
 /**
  * 店面接口。
  *
- * <p>这三个端点对游客开放（SecurityConfig 里 `GET /api/commerce/storefront/**` 是 permitAll），
+ * <p>这三个端点对游客开放（SecurityConfig 里 `GET /api/v1/commerce/storefront/**` 是 permitAll），
  * 所以调用方不需要先判断登录状态。</p>
  */
 export interface StorefrontRequestOptions {
@@ -43,7 +43,7 @@ export interface StorefrontProductQuery {
   size: number
 }
 
-const BASE_PATH = '/api/commerce/storefront'
+const BASE_PATH = '/api/v1/commerce/storefront'
 
 /** 首页导购由一次有限查询提供，上新与类目预览均经过可售性过滤。 */
 export async function fetchStorefrontDiscovery(options: StorefrontRequestOptions = {}): Promise<StorefrontDiscovery> {
@@ -168,7 +168,7 @@ export async function fetchStorefrontProduct(
 /**
  * 顶栏搜索在商城语境下的联想词（在售商品的标题）。
  *
- * <p>与内容侧的 `/api/search/suggest` 是两个端点：让搜索模块去认识商品，
+ * <p>与内容侧的 `/api/v1/search/suggest` 是两个端点：让搜索模块去认识商品，
  * 等于把"只有在售商品存在"这条可见性规则复制到另一个模块里，两边迟早对不上。</p>
  */
 export async function fetchStorefrontSuggestions(

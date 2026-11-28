@@ -3,14 +3,14 @@ import type { DownloadPolicy, ContentDownloadsView } from '../model/content-down
  * 作者写作品：创建、编辑、放弃修订稿、删除，以及编辑器按章加载小说正文。
  *
  * 后端契约（euframe-content）：
- *   POST   /api/content/articles  (Idempotency-Key)          创建作品
- *   GET    /api/content/articles/{id}/edit                    编辑器载入：{ article, rejectionReason, revision }
- *   PUT    /api/content/articles/{id}                         保存或提交；已发布的作品落在修订稿上
- *   DELETE /api/content/articles/{id}/revision?expectedVersion 放弃修订稿，返回作品新版本
- *   DELETE /api/content/articles/{id}?expectedVersion          删除作品
- *   GET    /api/content/articles/{id}/chapters/{chapterId}/edit 按章加载正文（作品当前的这一版）
+ *   POST   /api/v1/content/articles  (Idempotency-Key)          创建作品
+ *   GET    /api/v1/content/articles/{id}/edit                    编辑器载入：{ article, rejectionReason, revision }
+ *   PUT    /api/v1/content/articles/{id}                         保存或提交；已发布的作品落在修订稿上
+ *   DELETE /api/v1/content/articles/{id}/revision?expectedVersion 放弃修订稿，返回作品新版本
+ *   DELETE /api/v1/content/articles/{id}?expectedVersion          删除作品
+ *   GET    /api/v1/content/articles/{id}/chapters/{chapterId}/edit 按章加载正文（作品当前的这一版）
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import {
   GALLERY_LAYOUTS,
@@ -381,7 +381,7 @@ function galleryLayout(value: string): GalleryLayout {
 }
 
 function articlePath(articleId: string, suffix = ''): string {
-  return `/api/content/articles/${encodeURIComponent(normalizeId(articleId, 'article id'))}${suffix}`
+  return `/api/v1/content/articles/${encodeURIComponent(normalizeId(articleId, 'article id'))}${suffix}`
 }
 
 export async function createContentArticle(
@@ -390,7 +390,7 @@ export async function createContentArticle(
   options: ContentAuthoringOptions = {}
 ): Promise<ContentWriteResponse> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const response = await unwrap(() => fetcher<ApiWriteResponse>('/api/content/articles', buildOptions({
+  const response = await unwrap(() => fetcher<ApiWriteResponse>('/api/v1/content/articles', buildOptions({
     apiBase: options.apiBase,
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
@@ -442,10 +442,11 @@ export async function deleteContentArticle(
   expectedVersion: number,
   options: ContentAuthoringOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(() => fetcher<null>(articlePath(articleId), buildOptions({
-    apiBase: options.apiBase, method: 'DELETE', query: { expectedVersion }
-  })), 'api.content.deleteContentArticle')
+  await requestNoContent(
+    articlePath(articleId),
+    { ...options, method: 'DELETE', query: { expectedVersion } },
+    'api.content.deleteContentArticle'
+  )
 }
 
 /** 作品当前这一版里的某一章正文（修订稿里改过的章节随编辑器载入一起下发，不走这里） */

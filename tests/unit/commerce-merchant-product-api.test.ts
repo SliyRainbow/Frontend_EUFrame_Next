@@ -49,7 +49,7 @@ function fetcherReturning(payload: unknown) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = (async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data: payload }
+    return { data: payload }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -87,7 +87,7 @@ describe('merchant-product api mapping', () => {
     }, { fetcher })
 
     const options = calls[0]?.options as { body: Record<string, unknown> }
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/products/1/skus')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/products/1/skus')
     expect(options.body).toMatchObject({ displayName: '标准款', imageUrl: 'https://cdn.example.com/new.png' })
     expect(product.skus[0]!.id).toBe('10')
   })
@@ -107,7 +107,7 @@ describe('merchant-product api mapping', () => {
     }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/merchant/products/1',
+      url: '/api/v1/commerce/merchant/products/1',
       options: { method: 'PUT', body: { categoryId: '12', imageUrls: ['https://cdn.example.com/a.png'] } }
     })
     expect(product.categoryId).toBe('12')
@@ -138,7 +138,7 @@ describe('product-review api mapping', () => {
 
     const product = await approveProduct('1', '', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/admin/commerce/products/1/approve')
+    expect(calls[0]?.url).toBe('/api/v1/admin/commerce/products/1/approve')
     expect(product.id).toBe('1')
     expect(product.reviewerUserId).toBeNull()
   })

@@ -21,7 +21,7 @@ onMounted(async () => {
   // Remove the one-use ticket from browser history before initiating the exchange.
   window.history.replaceState(window.history.state, '', '/auth/qq/complete')
   try {
-    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/auth/qq/complete',
+    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/v1/auth/qq/complete',
       buildOptions({ apiBase: config.public.apiBase as string, method: 'POST', body: { ticket } })), t('feedback.loginExpired')))
     await session.synchronizeSession()
     publishSessionChange()

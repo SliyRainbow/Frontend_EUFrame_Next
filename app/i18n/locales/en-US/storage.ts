@@ -1,5 +1,6 @@
 export default {
   storageAdmin: {
+    serverTransitNotice: 'This adapter uploads through the application server and cannot be the default upload location. Existing files remain readable.',
   "title": "Storage locations",
   "description": "Configure where media files are stored and delivered",
   "create": "Add",

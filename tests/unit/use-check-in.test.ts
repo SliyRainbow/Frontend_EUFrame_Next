@@ -62,7 +62,7 @@ describe('useCheckIn', () => {
   })
 
   it('does not call backend while signed out', async () => {
-    const fetcher = fetcherFor({ code: 200, data: calendar() })
+    const fetcher = fetcherFor({ data: calendar() })
     const { calendar: state, loadCalendar } = useCheckIn({ fetcher })
     await loadCalendar()
     expect(fetcher).not.toHaveBeenCalled()
@@ -70,7 +70,7 @@ describe('useCheckIn', () => {
   })
 
   it('loads calendar on demand once signed in', async () => {
-    const fetcher = fetcherFor({ code: 200, data: calendar({ continueDays: 4 }) })
+    const fetcher = fetcherFor({ data: calendar({ continueDays: 4 }) })
     setSession('tok')
     const { calendar: state, loadCalendar } = useCheckIn({ fetcher })
     await loadCalendar()
@@ -79,7 +79,7 @@ describe('useCheckIn', () => {
   })
 
   it('deduplicates calendar readiness across multiple consumers', async () => {
-    const fetcher = fetcherFor({ code: 200, data: calendar({ continueDays: 2 }) })
+    const fetcher = fetcherFor({ data: calendar({ continueDays: 2 }) })
     setSession('tok')
     const first = useCheckIn({ fetcher })
     const second = useCheckIn()
@@ -93,7 +93,7 @@ describe('useCheckIn', () => {
 
   it('resets old calendar when the account changes', async () => {
     let payload = calendar({ continueDays: 3 })
-    const fetcher: Fetcher = vi.fn(async () => ({ code: 200, data: payload }) as never) as unknown as Fetcher
+    const fetcher: Fetcher = vi.fn(async () => ({ data: payload }) as never) as unknown as Fetcher
     setSession('tok-a')
     const checkIn = useCheckIn({ fetcher })
     await checkIn.ensureReady()
@@ -111,14 +111,14 @@ describe('useCheckIn', () => {
   })
 
   it('optimistically marks today as signed after signIn', async () => {
-    let nextResponse: unknown = { code: 200, data: calendar({ continueDays: 0, signedDays: [] }) }
+    let nextResponse: unknown = { data: calendar({ continueDays: 0, signedDays: [] }) }
     const fetcher: Fetcher = vi.fn(async () => nextResponse as never) as unknown as Fetcher
 
     setSession('tok')
     const { calendar: state, loadCalendar, signIn } = useCheckIn({ fetcher })
     await loadCalendar()
 
-    nextResponse = { code: 200, data: makeSignInResult() }
+    nextResponse = { data: makeSignInResult() }
     await signIn()
 
     expect(state.value?.signedToday).toBe(true)
@@ -134,7 +134,7 @@ describe('useCheckIn', () => {
   })
 
   it('clears state when consumer calls clearCalendar', async () => {
-    const fetcher = fetcherFor({ code: 200, data: calendar({ continueDays: 7 }) })
+    const fetcher = fetcherFor({ data: calendar({ continueDays: 7 }) })
     setSession('tok')
     const { calendar: state, loadCalendar, clearCalendar } = useCheckIn({ fetcher })
     await loadCalendar()

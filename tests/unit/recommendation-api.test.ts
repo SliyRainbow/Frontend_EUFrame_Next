@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 推荐、浏览历史、隐私开关的传输契约。
  *
@@ -7,7 +8,7 @@
  * 历史里作品已看不到（content 为 null）的条目不进模型；写操作带上 CSRF 头；
  * 隐私开关读不全时按服务端默认值（都开）理解，而不是悄悄当成关掉。
  */
-import { fetchRecommendations, reportRecommendationClick, reportRecommendationExposure } from '../../app/features/recommendation/api/recommendations'
+import { fetchRecommendations, reportRecommendationExposure } from '../../app/features/recommendation/api/recommendations'
 import {
   clearViewHistory,
   fetchViewHistory,
@@ -21,7 +22,7 @@ function recordingFetcher(data: unknown) {
   const calls: Array<{ url: string; options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -58,7 +59,7 @@ describe('recommendations api', () => {
     const page = await fetchRecommendations({ size: 20, seed: 5 }, { apiBase: 'https://api.example', fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/recommendations',
+      url: '/api/v1/recommendations',
       options: { baseURL: 'https://api.example', query: { size: 20, seed: 5 } }
     })
     expect(page).toMatchObject({ nextCursor: 'r1|5|20', hasMore: true, size: 20, seed: 5 })
@@ -84,16 +85,17 @@ describe('recommendations api', () => {
   })
 
   it('reports a click on a recommended card with a CSRF-protected POST', async () => {
-    const { calls, fetcher } = recordingFetcher(null)
+    const { calls, fetcher } = recordingFetcher(undefined)
 
-    await reportRecommendationClick('42', 'TITLE', { apiBase: 'https://api.example', fetcher })
+    await reportRecommendationExposure({ batchId: '11111111-1111-4111-8111-111111111111' }, ['42'], true,
+      { apiBase: 'https://api.example', fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/recommendations/clicks',
+      url: '/api/v1/recommendations/exposures',
       options: {
         baseURL: 'https://api.example',
         method: 'POST',
-        body: { articleId: '42', reason: 'TITLE' },
+        body: { batchId: '11111111-1111-4111-8111-111111111111', articleIds: ['42'], clicked: true },
         headers: { 'X-EUFrame-CSRF': '1' }
       }
     })
@@ -106,17 +108,17 @@ describe('recommendations api', () => {
     const page = await fetchRecommendations({ type: 'video', category: 'animations' }, { fetcher: api.fetcher })
     expect(page.batchId).toBe(tracking.batchId)
     expect(page.items[0]?.recommendationTracking).toEqual(tracking)
-    const post = recordingFetcher(null)
+    const post = recordingFetcher(undefined)
     await reportRecommendationExposure(tracking, ['42'], false, { fetcher: post.fetcher })
-    expect(post.calls[0]).toMatchObject({ url: '/api/recommendations/exposures', options: {
+    expect(post.calls[0]).toMatchObject({ url: '/api/v1/recommendations/exposures', options: {
       method: 'POST', body: { ...tracking, articleIds: ['42'], clicked: false }, headers: { 'X-EUFrame-CSRF': '1' }
     } })
   })
 
   it('declares the click report silent: a failed report never shows a notice', async () => {
-    const fetcher = vi.fn(async () => ({ code: 503, data: null })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, "api.unavailable")))) as unknown as Fetcher
 
-    await expect(reportRecommendationClick('42', 'TITLE', { fetcher })).rejects.toMatchObject({ code: 503, silent: true })
+    await expect(reportRecommendationExposure({ batchId: '11111111-1111-4111-8111-111111111111' }, ['42'], true, { fetcher })).rejects.toMatchObject({ status: 503, silent: true })
   })
 
   it('drops a seed that cannot survive a round trip as a JavaScript number', async () => {
@@ -135,15 +137,15 @@ describe('view history api', () => {
     await expect(recordArticleView('42', { fetcher })).resolves.toBe(false)
 
     expect(calls[0]).toMatchObject({
-      url: '/api/view-history/42',
+      url: '/api/v1/me/history/42',
       options: { method: 'PUT', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
   it('declares the automatic view report silent', async () => {
-    const fetcher = vi.fn(async () => ({ code: 503, data: null })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, "api.unavailable")))) as unknown as Fetcher
 
-    await expect(recordArticleView('42', { fetcher })).rejects.toMatchObject({ code: 503, silent: true })
+    await expect(recordArticleView('42', { fetcher })).rejects.toMatchObject({ status: 503, silent: true })
   })
 
   it('maps entries through the shared card mapper and skips works that can no longer be shown', async () => {
@@ -165,19 +167,19 @@ describe('view history api', () => {
   })
 
   it('removes one entry or clears everything with CSRF-protected DELETEs', async () => {
-    const one = recordingFetcher(null)
+    const one = recordingFetcher(undefined)
     await removeViewHistoryEntry('42', { fetcher: one.fetcher })
-    expect(one.calls[0]).toMatchObject({ url: '/api/view-history/42', options: { method: 'DELETE', headers: { 'X-EUFrame-CSRF': '1' } } })
+    expect(one.calls[0]).toMatchObject({ url: '/api/v1/me/history/42', options: { method: 'DELETE', headers: { 'X-EUFrame-CSRF': '1' } } })
 
     const all = recordingFetcher({ removed: 17 })
     await expect(clearViewHistory({ fetcher: all.fetcher })).resolves.toBe(17)
-    expect(all.calls[0]).toMatchObject({ url: '/api/view-history', options: { method: 'DELETE' } })
+    expect(all.calls[0]).toMatchObject({ url: '/api/v1/me/history', options: { method: 'DELETE' } })
   })
 
   it('encodes the id so it cannot change the request path', async () => {
     const { calls, fetcher } = recordingFetcher({ recorded: true })
     await recordArticleView('../admin', { fetcher })
-    expect(calls[0]?.url).toBe('/api/view-history/..%2Fadmin')
+    expect(calls[0]?.url).toBe('/api/v1/me/history/..%2Fadmin')
   })
 })
 
@@ -194,7 +196,7 @@ describe('privacy setting api', () => {
 
     expect(saved).toEqual({ historyEnabled: true, personalizedEnabled: false })
     expect(calls[0]).toMatchObject({
-      url: '/api/recommendations/privacy-setting',
+      url: '/api/v1/recommendations/privacy',
       options: { method: 'PUT', headers: { 'X-EUFrame-CSRF': '1' }, body: { historyEnabled: true, personalizedEnabled: false } }
     })
   })

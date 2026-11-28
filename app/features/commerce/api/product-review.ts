@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { mapAdminProduct, type AdminProductWire } from './product-wire'
 import type { AdminProduct, ProductStatus } from '../model/product'
 
@@ -26,7 +26,7 @@ export interface AdminProductRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/admin/commerce/products'
+const BASE_PATH = '/api/v1/admin/commerce/products'
 
 export async function fetchAdminProducts(
   params: { status: ProductStatus; page: number; size: number },
@@ -105,10 +105,9 @@ export async function deleteProductAsAdmin(
   productId: string,
   options: AdminProductRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(`${BASE_PATH}/${encodeURIComponent(productId)}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(productId)}`,
+    { ...options, method: 'DELETE' },
     'api.commerce.deleteProductAsAdmin'
   )
 }

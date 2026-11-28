@@ -118,6 +118,7 @@ export default {
     }
   },
   pages: {
+    paymentChannel: { choosePerOrder: '下单后，请在订单中心为每张订单选择支付渠道。', label: '在线支付渠道', loading: '正在加载可用渠道…', unavailable: '暂时没有可用的在线支付渠道', alipay: '支付宝', wechat: '微信支付', continue: '前往支付' },
     common: {
       empty: '暂无可展示的内容'
     },
@@ -323,6 +324,7 @@ export default {
       submit: '立即支付',
       submitting: '提交中…',
       submitted: '支付成功',
+      previousCheckout: '这次结算已有订单，确认金额发生了变化，请先核对原订单。',
       submittedSplit: '下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付',
       submittedUnpaid: '订单已提交，部分订单未能完成支付，可在订单中心继续支付'
     },

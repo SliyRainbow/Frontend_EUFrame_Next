@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 收款账户表单（对话框）。
  *
@@ -162,8 +163,7 @@ describe('MerchantPayoutAccountForm', () => {
   })
 
   it('keeps what was typed when the server refuses it', async () => {
-    api.savePayoutAccount.mockRejectedValue(new ApiError(400, '收款账号格式不正确',
-      { code: 400, message: '收款账号格式不正确', messageKey: 'commerce.payout.account_invalid', data: null }))
+    api.savePayoutAccount.mockRejectedValue(new ApiError(400, '收款账号格式不正确', 'commerce.payout.account_invalid', apiProblem(400, 'commerce.payout.account_invalid', '收款账号格式不正确')))
     const wrapper = mountForm()
 
     await fill(wrapper, 'holder', '张三')

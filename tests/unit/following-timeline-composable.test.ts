@@ -335,7 +335,7 @@ describe('useFollowingTimeline', () => {
 
     await timeline.toggleReaction(timeline.items.value[0]!)
 
-    expect(toggleFavorite).toHaveBeenCalledWith('9')
+    expect(toggleFavorite).toHaveBeenCalledWith('9', true)
     expect(timeline.items.value[0]).toMatchObject({ favorited: true, topic: { favoriteCount: 12 } })
   })
 

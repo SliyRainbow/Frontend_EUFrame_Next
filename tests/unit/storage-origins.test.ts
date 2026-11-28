@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   STORAGE_ORIGINS_REFRESH_MS,
   STORAGE_ORIGINS_RETRY_MS,
-  createConnectSourcePatcher,
+  createBrowserPolicyPatcher,
   createStorageOrigins,
   exactStorageOrigins
 } from '../../server/utils/storage-origins'
@@ -139,14 +139,14 @@ describe('createStorageOrigins', () => {
   })
 })
 
-describe('createConnectSourcePatcher', () => {
+describe('createBrowserPolicyPatcher', () => {
   it('replaces frozen rules instead of editing them, without piling sources up', () => {
     const configured = deepFreeze({
       headers: { contentSecurityPolicy: { 'default-src': ["'self'"], 'connect-src': ["'self'", 'blob:'] } },
       nonce: true
     })
     const rules: Record<string, unknown> = { '/**': configured, '/plain': { headers: { xFrameOptions: 'DENY' } } }
-    const patch = createConnectSourcePatcher()
+    const patch = createBrowserPolicyPatcher()
 
     patch(rules, ['https://file.eqmemory.cn'])
     patch(rules, ['https://file.eqmemory.cn', 'https://acct.r2.cloudflarestorage.com'])
@@ -167,22 +167,36 @@ describe('createConnectSourcePatcher', () => {
     expect(rules['/**']).toMatchObject({ headers: { contentSecurityPolicy: { 'connect-src': ["'self'", 'blob:'] } } })
   })
 
+  it('keeps payment destinations separate from storage and revokes a replaced gateway', () => {
+    const rules = { '/**': { headers: { contentSecurityPolicy: {
+      'connect-src': ["'self'"], 'form-action': ["'self'"]
+    } } } }
+    const patch = createBrowserPolicyPatcher()
+    patch(rules, ['https://storage.example.test'], ['https://pay.example.test'])
+    patch(rules, ['https://storage.example.test'], ['https://newpay.example.test'])
+    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(["'self'", 'https://newpay.example.test'])
+    expect(rules['/**'].headers.contentSecurityPolicy['connect-src']).toEqual(["'self'", 'https://storage.example.test'])
+    patch(rules, [], [])
+    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(["'self'"])
+  })
+
   it('leaves rules without connect-src alone, since those fall back to default-src', () => {
     const rules: Record<string, unknown> = { '/**': { headers: { contentSecurityPolicy: { 'default-src': ["'self'"] } } } }
-    createConnectSourcePatcher()(rules, ['https://file.eqmemory.cn'])
+    createBrowserPolicyPatcher()(rules, ['https://file.eqmemory.cn'])
     expect(rules['/**']).toEqual({ headers: { contentSecurityPolicy: { 'default-src': ["'self'"] } } })
   })
 })
 
 describe('storage origins plugin', () => {
   const storageOriginsPlugin = '../../server/plugins/storage-origins'
-  const backend = { origins: ['https://file.eqmemory.cn'] as unknown }
-  const fetchMock = vi.fn(async (_url: string, _options?: unknown) => ({ code: 200, data: { origins: backend.origins } }))
+  const backend = { origins: ['https://file.eqmemory.cn'] as unknown, paymentOrigins: ['https://pay.example.test'] }
+  const fetchMock = vi.fn(async (_url: string, _options?: unknown) => ({ data: { origins: backend.origins, payments: { formOrigins: backend.paymentOrigins } } }))
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-13T08:00:00Z'))
     backend.origins = ['https://file.eqmemory.cn']
+    backend.paymentOrigins = ['https://pay.example.test']
     fetchMock.mockClear()
     vi.stubGlobal('$fetch', fetchMock)
   })
@@ -242,9 +256,11 @@ describe('storage origins plugin', () => {
     const nitroApp = await startNitro()
 
     await vi.waitFor(async () => expect(await renderPage(nitroApp)).toContain('https://file.eqmemory.cn'))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith('http://backend.test/api/system/storage/browser-origins', { timeout: 5000 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledWith('http://backend.test/api/v1/system/storage/origins', { timeout: 5000 })
     const csp = await renderPage(nitroApp)
+    expect(csp).toContain("form-action 'self' https://pay.example.test;")
+    expect(csp).not.toMatch(/form-action[^;]*[ *]https:[ ;]/)
     expect(csp).toMatch(/connect-src 'self' blob: \S+ \S+ https:\/\/file\.eqmemory\.cn;/)
     expect(csp).not.toMatch(/connect-src[^;]* https:[ ;]/)
     // 每个页面仍有自己的 nonce（Live2D Cubism WebAssembly 同时需要 'wasm-unsafe-eval'）
@@ -257,11 +273,11 @@ describe('storage origins plugin', () => {
     backend.origins = ['https://acct.r2.cloudflarestorage.com']
 
     await renderPage(nitroApp)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     vi.setSystemTime(Date.now() + STORAGE_ORIGINS_REFRESH_MS)
 
     await vi.waitFor(async () => expect(await renderPage(nitroApp)).toContain('https://acct.r2.cloudflarestorage.com;'))
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     expect(await renderPage(nitroApp)).not.toContain('https://file.eqmemory.cn')
   })
 })

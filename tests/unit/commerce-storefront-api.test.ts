@@ -44,7 +44,7 @@ function wireProduct(id: number | string) {
 }
 
 function fetcherReturning(payload: unknown): Fetcher {
-  return (() => Promise.resolve({ code: 200, message: 'ok', data: payload })) as unknown as Fetcher
+  return (() => Promise.resolve({ data: payload })) as unknown as Fetcher
 }
 
 describe('storefront api id normalization', () => {

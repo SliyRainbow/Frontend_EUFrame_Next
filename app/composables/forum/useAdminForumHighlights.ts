@@ -81,7 +81,7 @@ export function useAdminForumHighlights() {
     } catch (reason) {
       if (reason instanceof ApiError) reason.silent = true
       if (request.current()) {
-        conflict.value = reason instanceof ApiError && reason.code === 409
+        conflict.value = reason instanceof ApiError && reason.status === 409
         error.value = resolveErrorMessage(reason, t, 'forum.highlight.saveFailed')
       }
     } finally { if (request.current()) saving.value = false; request.finish() }

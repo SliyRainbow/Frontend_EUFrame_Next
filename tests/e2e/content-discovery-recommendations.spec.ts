@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const firstBatch = '11111111-1111-4111-8111-111111111111'
 const secondBatch = '22222222-2222-4222-8222-222222222222'
 type Exposure = { batchId: string; type: string; category?: string; articleIds: string[]; clicked: boolean }
@@ -27,13 +27,13 @@ async function mocks(page: Page, type: string, options: { paginated?: boolean; e
   const requests: Array<{ category: string | null; order: string; cursor: string | null }> = []
   const exposures: Exposure[] = []
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [{ id: '1', articleType: type, key: 'genre', active: true,
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [{ id: '1', articleType: type, key: 'genre', active: true,
     nameZh: '分类', nameEn: 'Category', selectionMode: 'MULTI', position: 0,
     terms: [{ id: '2', key: 'adventure', dimensionId: '1', nameZh: '冒险', nameEn: 'Adventure', active: true, position: 0, parentId: null }] }] }))
   await page.route('**/discovery-review.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#40545e"/><circle cx="600" cy="120" r="80" fill="#eddaa7"/></svg>' }))
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
     const query = new URL(route.request().url()).searchParams
-    const recommended = new URL(route.request().url()).pathname === '/api/recommendations'
+    const recommended = new URL(route.request().url()).pathname === '/api/v1/recommendations'
     const cursor = query.get('cursor')
     const seed = query.get('seed')
     const category = query.get('category')
@@ -47,7 +47,7 @@ async function mocks(page: Page, type: string, options: { paginated?: boolean; e
       personalized: recommended, seed: Number(seed ?? 10), batchId: recommended ? rebuilding || shuffled ? secondBatch : firstBatch : null,
       reasons: recommended ? rows.map(row => ({ articleId: row.id, channel: 'DISCOVERY', subject: null })) : [] })
   })
-  await page.route('**/api/recommendations/exposures', async route => {
+  await page.route('**/api/v1/recommendations/exposures', async route => {
     exposures.push(route.request().postDataJSON() as Exposure)
     await fulfill(route, null)
   })
@@ -91,13 +91,13 @@ test('records only visible recommendations and retains the scope and batch for c
   await expect.poll(() => exposures.length).toBeGreaterThan(0)
   expect(exposures.flatMap(entry => entry.articleIds)).not.toContain('990019')
   expect(exposures.every(entry => entry.batchId === firstBatch && entry.type === 'game' && entry.category === 'adventure')).toBe(true)
-  await page.route('**/api/content/articles/990000', route => fulfill(route, {
+  await page.route('**/api/v1/content/articles/990000', route => fulfill(route, {
     ...items('GAME', 0, 1)[0], status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null, bodyHtml: '', version: 1,
     updatedAt: '2026-11-19T00:00:00Z', taxonomy: [], content: { kind: 'GAME', developer: '', engine: 'Godot', releaseDate: null, releases: [] }
   }))
-  await page.route('**/api/interaction/articles/990000/**', route => fulfill(route, { items: [], hasMore: false }))
-  await page.route('**/api/collections/articles/990000/**', route => fulfill(route, { collected: false }))
-  await page.route('**/api/recommendations/related/**', route => fulfill(route, []))
+  await page.route('**/api/v1/interaction/articles/990000/**', route => fulfill(route, { items: [], hasMore: false }))
+  await page.route('**/api/v1/collections/articles/990000/**', route => fulfill(route, { collected: false }))
+  await page.route('**/api/v1/recommendations/related/**', route => fulfill(route, []))
   await cards.first().locator('a[href="/games/990000"]').first().click()
   await expect.poll(() => exposures.filter(entry => entry.clicked).length).toBe(1)
   expect(exposures.find(entry => entry.clicked)).toMatchObject({ batchId: firstBatch, articleIds: ['990000'], category: 'adventure' })

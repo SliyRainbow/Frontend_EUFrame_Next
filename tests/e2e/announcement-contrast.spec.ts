@@ -11,10 +11,10 @@ const customThemeCss = Object.entries(customColors).map(([mode, colors]) =>
 for (const level of ['info', 'warning', 'critical']) {
   test(`${level} announcement keeps readable colors in light, dark and custom themes`, async ({ page }, info) => {
     const text = `系统通知 · ${level}：公告内容应清晰可读。`
-    await page.route('**/api/system/settings', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: {
+    await page.route('**/api/v1/system/settings', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: {
       announcement: { announcementEnabled: true, announcementText: text, announcementLevel: level }
     } }) }))
-    await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"dimensions":[]}}' }))
+    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
     await page.goto('/auth/login')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))

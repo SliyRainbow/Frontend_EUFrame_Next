@@ -1,10 +1,11 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import type { CreateForumTopicPayload, ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
-const imageUrl = '/api/content/media-assets/995701/content'
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
+const imageUrl = '/api/v1/media/995701/content'
 const boards = [
   { id: '1', slug: 'water', name: '聊天灌水', description: '分享创作与日常。', icon: 'i-lucide-messages-square', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 1, replyCount: 2, followCount: 3, followed: false },
   { id: '2', slug: 'canon', name: '正剧交流', description: '聊聊喜欢的剧集。', categorySlug: 'pony', categoryName: '小马交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 1, replyCount: 0, followCount: 0, followed: false },
@@ -30,45 +31,45 @@ async function openComposer(page: Page) {
   const state = { fail: false, feedFail: false, pending: false, wait: Promise.resolve(), saved: null as ForumTopicDetail | null, uploads: 0, uploadWait: Promise.resolve(), uploadFail: false }
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
   })
-  await page.route('**/api/messages/**', route => fulfill(route, { total: 0, content: [] }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route('**/api/forum/subjects**', route => fulfill(route, []))
-  await page.route('**/api/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, async route => {
+  await page.route('**/api/v1/messages/**', route => fulfill(route, { total: 0, content: [] }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async route => {
     if (route.request().method() === 'POST') {
       const payload = route.request().postDataJSON() as CreateForumTopicPayload
       writes.push(payload)
       await state.wait
-      if (state.fail) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"暂时无法提交"}' })
+      if (state.fail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "暂时无法提交") })
       state.saved = detail(payload, payload.draft ? 'DRAFT' : state.pending ? 'PENDING' : 'PUBLISHED')
       return fulfill(route, state.saved)
     }
-    if (state.feedFail) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"帖子列表暂时不可用"}' })
+    if (state.feedFail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "帖子列表暂时不可用") })
     const board = new URL(route.request().url()).searchParams.get('board')
     const items = state.saved?.status === 'PUBLISHED' && (!board || state.saved.boardSlug === board)
       ? [{ ...state.saved, excerpt: '已经发布的正文', lastReplyAt: state.saved.createdAt }] : []
     return fulfill(route, { pinned: [], items, nextCursor: null, hasMore: false })
   })
-  await page.route('**/api/forum/topics/995700', route => fulfill(route, state.saved))
+  await page.route('**/api/v1/forum/topics/995700', route => fulfill(route, state.saved))
   const upload = { sessionId: 'quick-post-image', strategy: 'PROXY_MULTIPART', uploadMethod: 'PUT', partSize: 1048576,
     totalParts: 1, maxConcurrency: 1, expiresAt: '2099-01-01T00:00:00Z', expectedSize: 3, status: 'CREATED', replayed: false }
-  await page.route('**/api/content/media-upload-sessions', route => {
+  await page.route('**/api/v1/media/uploads', route => {
     state.uploads++
     return fulfill(route, upload)
   })
-  await page.route('**/api/content/media-upload-sessions/quick-post-image/parts', route => fulfill(route, []))
-  await page.route('**/api/content/media-upload-sessions/quick-post-image/parts/1', route => fulfill(route, { partNumber: 1, byteSize: 3, etag: 'fixture' }))
-  await page.route('**/api/content/media-upload-sessions/quick-post-image/complete', async route => {
+  await page.route('**/api/v1/media/uploads/quick-post-image/parts', route => fulfill(route, []))
+  await page.route('**/api/v1/media/uploads/quick-post-image/parts/1', route => fulfill(route, { partNumber: 1, byteSize: 3, etag: 'fixture' }))
+  await page.route('**/api/v1/media/uploads/quick-post-image/complete', async route => {
     await state.uploadWait
-    if (state.uploadFail) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":400,"message":"图片无法处理"}' })
+    if (state.uploadFail) return route.fulfill({ status: 400, contentType: 'application/problem+json', json: apiProblem(400, "api.invalid_request", "图片无法处理") })
     return fulfill(route, { sessionId: upload.sessionId, status: 'COMPLETED', assetId: '995701', mimeType: 'image/png', byteSize: 3 })
   })
   await page.route('**' + imageUrl, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#b7c8da"/><circle cx="290" cy="70" r="40" fill="#ffe9ab"/><path d="M0 300L190 100L400 300Z" fill="#83998d"/></svg>' }))

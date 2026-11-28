@@ -1,13 +1,10 @@
+import type { PaymentForm } from '../model/payment-form'
+import type { OnlinePaymentChannel } from './payment-channels'
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
-/**
- * 钱包充值（易支付）。
- *
- * <p>流程：创建充值单拿 payUrl 跳易支付 → 支付完回跳 `/account/wallet?payNo=…`
- * → 主动 sync 查单补单。本地开发时异步通知打不到 localhost，sync 是确认的关键路径。</p>
- */
+/** Wallet recharge is settled by verified provider evidence, independently of browser navigation. */
 export interface WalletRechargeRequestOptions {
   apiBase?: string
   fetcher?: Fetcher
@@ -16,7 +13,6 @@ export interface WalletRechargeRequestOptions {
 
 export type WalletRechargeStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CLOSED' | 'FAILED'
 
-/** 充值单视图。amount 是 BigDecimal 字符串，展示直接用。 */
 export interface WalletRecharge {
   payNo: string
   status: WalletRechargeStatus
@@ -26,16 +22,12 @@ export interface WalletRecharge {
 
 export interface WalletRechargeCreated {
   payNo: string
-  /**
-   * 易支付跳转地址（服务端签好名的外链）：原样透传给浏览器跳转——
-   * 不解析、不修改、不过 safeUrl。safeUrl 防的是 XSS 注入的不可信输入，
-   * 这里的信任边界在后端（网关配置 + 签名），前端只是搬运。
-   */
-  payUrl: string
+  /** Backend-signed POST form; submit values unchanged. */
+  payment: PaymentForm
   amount: string
 }
 
-const BASE_PATH = '/api/commerce/payments/wallet-recharge'
+const BASE_PATH = '/api/v1/commerce/payments/recharges'
 
 type WalletRechargeWire = Omit<WalletRecharge, 'payNo' | 'amount'> & {
   payNo: ApiId
@@ -61,12 +53,13 @@ function mapRecharge(wire: WalletRechargeWire): WalletRecharge {
  */
 export async function createWalletRecharge(
   amount: string,
+  channel: OnlinePaymentChannel,
   options: WalletRechargeRequestOptions = {}
 ): Promise<WalletRechargeCreated> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const wire = await unwrap(
     () => fetcher<WalletRechargeCreatedWire>(BASE_PATH,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { amount }, signal: options.signal })),
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { amount, channel }, signal: options.signal })),
     'api.commerce.createWalletRecharge'
   )
   return {

@@ -7,17 +7,17 @@ export function toErrorMessage(error: unknown, fallback: string): string {
 
 export type MessageTranslator = (key: string, values?: Record<string, unknown>) => string
 
-/** 传输层只携带 messageKey，任何带 key 的错误都长这样。 */
+/** 传输层只携带 code，任何带 key 的错误都长这样。 */
 interface KeyedError {
-  messageKey?: string
-  response?: { message?: unknown } | null
+  code?: string
+  problem?: { detail?: unknown } | null
   cause?: unknown
 }
 
 /**
  * 解析要展示给用户的错误文案，优先级：
  *   1. 后端下发的具体文案（已经是本地化过的业务描述）
- *   2. 翻译 `messageKey`（后端下发的，或调用 unwrap 时传入的兜底 key）
+ *   2. 翻译 `code`（后端下发的，或调用 unwrap 时传入的兜底 key）
  *   3. 调用方的通用兜底 key
  *
  * 传输层不持有用户可见字面量，所以展示语言在这里才确定。
@@ -26,13 +26,13 @@ interface KeyedError {
 export function resolveErrorMessage(error: unknown, t: MessageTranslator, fallbackKey: string): string {
   let source = error as KeyedError | null
   // Nuxt may wrap API errors; inspect a bounded cause chain without losing localization metadata.
-  for (let depth = 0; depth < 3 && !source?.messageKey && !source?.response?.message; depth++) {
+  for (let depth = 0; depth < 3 && !source?.code && !source?.problem?.detail; depth++) {
     if (!source?.cause || typeof source.cause !== 'object') break
     source = source.cause as KeyedError
   }
-  const key = source?.messageKey
+  const key = source?.code
   const raw = error instanceof Error ? error.message.trim() : ''
-  const serverMessage = source?.response?.message
+  const serverMessage = source?.problem?.detail
   if (typeof serverMessage === 'string' && serverMessage.trim() && serverMessage.trim() !== key) return serverMessage.trim()
   // message 等于 key 表示后端没给文案，unwrap 只是把 key 放进了 Error.message
   // A fetch/network Error.message is not a localized backend message and may contain URLs.

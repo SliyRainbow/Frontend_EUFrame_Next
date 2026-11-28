@@ -5,7 +5,7 @@ test.use({ locale: 'zh-CN' })
 const articleId = '989100'
 const date = '2026-11-20T00:00:00Z'
 /** Generates a valid 2-second 8kHz mono PCM WAV buffer so headless Chromium plays real audio. */
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 function silentWavBuffer(seconds = 2): Buffer {
   const sampleRate = 8000
   const dataSize = sampleRate * seconds
@@ -91,19 +91,19 @@ function musicArticle(withLyrics: boolean): ApiContentArticleDetail {
 
 async function openMusicDetail(page: Page, withLyrics: boolean) {
   const detail = musicArticle(withLyrics)
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, {
     items: [{ ...detail, coverUrl: detail.cover?.url, preview: { kind: 'MUSIC', artist: '星夜乐团', album: '夜之章', durationMs: 195_000 } }],
     nextCursor: null,
     hasMore: false,
     size: 12
   }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(`**/api/content/articles/${articleId}`, route => fulfill(route, detail))
-  await page.route(`**/api/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route(`**/api/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
-  await page.route(`**/api/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
-  await page.route(`**/api/recommendations/related/${articleId}?**`, route => fulfill(route, []))
-  await page.route('**/api/users/42', route => fulfill(route, { id: '42', nickname: '星夜乐团', role: 'USER', level: 2 }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, detail))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
+  await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
+  await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
+  await page.route('**/api/v1/users/42', route => fulfill(route, { id: '42', nickname: '星夜乐团', role: 'USER', level: 2 }))
   await page.route('**/music-album-cover.svg', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b2667"/><stop offset="100%" stop-color="#bc78ec"/></linearGradient></defs><rect width="1000" height="1000" fill="url(#g)"/><circle cx="680" cy="280" r="140" fill="#fceabb"/><text x="90" y="840" fill="#ffffff" font-size="68" font-weight="bold">MOONLIGHT</text></svg>'

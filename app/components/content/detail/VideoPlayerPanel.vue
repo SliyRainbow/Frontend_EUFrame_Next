@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import type { VideoDanmakuDTO } from '../../../features/content/model/video-detail'
 import {
   useVideoPlayerPanel,
@@ -19,7 +20,8 @@ const emit = defineEmits<VideoPlayerPanelEmit>()
 const {
   t,
   artplayerHost,
-  playerReady,
+  playerState,
+  retryPlayer,
   draft,
   danmakuVisible,
   danmakuMode,
@@ -47,11 +49,17 @@ defineExpose({
 <template>
   <section data-testid="video-player-panel" class="video-player-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
     <div data-testid="artplayer-container" class="relative isolate aspect-video w-full overflow-hidden bg-slate-950 text-white" :style="maxHeight ? { maxHeight } : undefined">
-      <div ref="artplayerHost" data-testid="artplayer-host" class="absolute inset-0 h-full w-full" :class="playerReady ? '' : 'pointer-events-none opacity-0'" />
-      <!-- 播放器加载前的骨架占位：纯灰色 animate-pulse，跟详情页其它区域风格一致。
-           不再渲染海报 + 假播放按钮 + 假控件条——避免被误以为是真播放器。 -->
+      <div ref="artplayerHost" data-testid="artplayer-host" class="absolute inset-0 h-full w-full" :class="playerState === 'ready' ? '' : 'pointer-events-none opacity-0'" />
+      <LoadErrorState
+        v-if="playerState === 'error'"
+        compact
+        class="absolute inset-0"
+        :message="t('video.detail.loadFailed')"
+        retry-test-id="video-player-retry"
+        @retry="retryPlayer"
+      />
       <div
-        v-if="!playerReady"
+        v-else-if="playerState === 'loading'"
         data-testid="video-player-skeleton"
         class="absolute inset-0 animate-pulse bg-slate-200 dark:bg-slate-800"
         aria-hidden="true"

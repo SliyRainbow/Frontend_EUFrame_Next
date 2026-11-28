@@ -125,9 +125,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     try { runtime.readBulkSub?.unsubscribe() } catch { /* noop */ }
     runtime.messagesSub = client.subscribeMessages(message => handleIncomingMessage(message, id, client))
     runtime.readSub = client.subscribeRead(messageId => store.markMessageRead(messageId))
-    runtime.readBulkSub = client.subscribeReadBulk((messageIds, receipt) => {
-      if (receipt) store.markConversationReadThrough(receipt.readerId, receipt.readThroughId)
-      else store.markMessagesRead(messageIds)
+    runtime.readBulkSub = client.subscribeReadBulk((receipt) => {
+      store.markConversationReadThrough(receipt.readerId, receipt.readThroughId)
     })
   }
 

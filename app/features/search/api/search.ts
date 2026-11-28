@@ -134,7 +134,7 @@ export async function fetchSuggestions(keyword: string, options: SearchServiceOp
   if (!trimmed) return []
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
-    () => fetcher<string[]>('/api/search/suggest', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { keyword: trimmed } })),
+    () => fetcher<string[]>('/api/v1/search/suggest', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { keyword: trimmed } })),
     'api.search.fetchSuggestions'
   )
   return Array.isArray(data) ? data : []
@@ -151,7 +151,7 @@ export async function fetchSearchResult<T extends SearchItem = SearchItem>(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = request.page ?? 1
   const data = await unwrap(
-    () => fetcher<SearchPage<SearchApiItem> | null>('/api/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: {
+    () => fetcher<SearchPage<SearchApiItem> | null>('/api/v1/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: {
       keyword: trimmed,
       ...(tag ? { tag } : {}),
       type: request.type,

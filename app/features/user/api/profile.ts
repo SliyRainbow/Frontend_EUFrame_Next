@@ -3,7 +3,7 @@
  *
  * 公开响应仅包含获准披露的字段，资料和密码更新提交显式修改项；邮箱变更使用独立验证流程。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safe-url'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapAppearance, type AppearanceApiView } from '../../decoration/api/decoration'
@@ -126,15 +126,13 @@ export interface UserUpdatePayload {
   race?: string
   privacy?: string
   location?: string
-  oldPassword?: string
-  newPassword?: string
 }
 
 export interface ProfileServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
   signal?: AbortSignal
-  /** 不传则匿名访问；公开 /api/users/{id} 也建议带上（后端用以填充 followed 字段） */
+  /** 不传则匿名访问；公开 /api/v1/users/{id} 也建议带上（后端用以填充 followed 字段） */
   token?: string
 }
 
@@ -143,7 +141,7 @@ export async function fetchCurrentUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<UserProfileApiDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase, token: options.token })),
+    () => fetcher<UserProfileApiDTO>('/api/v1/me/profile', buildOptions({ apiBase: options.apiBase, token: options.token })),
     'api.user.fetchCurrentUserProfile'
   ).then(mapUserProfile)
 }
@@ -154,7 +152,7 @@ export async function fetchUserProfile(
 ): Promise<UserProfileVO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<UserProfileApiDTO>(`/api/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token, signal: options.signal })),
+    () => fetcher<UserProfileApiDTO>(`/api/v1/users/${encodeURIComponent(normalizeId(id, 'user id'))}`, buildOptions({ apiBase: options.apiBase, token: options.token, signal: options.signal })),
     'api.user.fetchUserProfile'
   ).then(mapUserProfile)
 }
@@ -166,9 +164,18 @@ export async function updateUserProfile(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<UserProfileApiDTO>(
-      '/api/users/me/update',
-      buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST', body: payload })
+      '/api/v1/me/profile',
+      buildOptions({ apiBase: options.apiBase, token: options.token, method: 'PATCH', body: payload })
     ),
     'api.user.updateUserProfile'
   ).then(mapUserProfile)
+}
+
+/** Password changes have a separate limit and invalidate the account's existing sessions. */
+export function changeAccountPassword(oldPassword: string, newPassword: string, options: { apiBase?: string; fetcher?: Fetcher } = {}): Promise<void> {
+  return requestNoContent(
+    '/api/v1/me/password',
+    { ...options, method: 'PUT', body: { oldPassword, newPassword } },
+    'account.security.errors.changeFailed'
+  )
 }

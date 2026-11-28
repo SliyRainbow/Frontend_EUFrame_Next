@@ -71,7 +71,7 @@ function mapSummary(wire: SummaryWire): EvaluationSummary {
   }
 }
 
-const STOREFRONT_PATH = '/api/commerce/storefront/products'
+const STOREFRONT_PATH = '/api/v1/commerce/storefront/products'
 
 export async function fetchEvaluationSummary(
   productId: string,
@@ -79,7 +79,7 @@ export async function fetchEvaluationSummary(
 ): Promise<EvaluationSummary> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const wire = await unwrap(
-    () => fetcher<SummaryWire>(`${STOREFRONT_PATH}/${encodeURIComponent(productId)}/evaluation-summary`,
+    () => fetcher<SummaryWire>(`${STOREFRONT_PATH}/${encodeURIComponent(productId)}/evaluations/summary`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchEvaluationSummary'
   )
@@ -105,7 +105,7 @@ export async function fetchProductEvaluations(
   return { ...page, content: page.content.map(mapPublicEvaluation) }
 }
 
-const ORDER_PATH = '/api/commerce/orders'
+const ORDER_PATH = '/api/v1/commerce/orders'
 
 /** 我在这张订单上写过的评价：订单页据此给每一行显示「评价」或「已评价」。 */
 export async function fetchMyOrderEvaluations(

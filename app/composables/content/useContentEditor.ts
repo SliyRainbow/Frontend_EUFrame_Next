@@ -168,7 +168,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
     } catch (caught) {
       error.value = caught
       if (caught instanceof ApiError) caught.silent = true
-      if (caught instanceof ApiError && caught.code === 409 && draft.value.id) {
+      if (caught instanceof ApiError && caught.status === 409 && draft.value.id) {
         conflict.value = { articleId: draft.value.id, localVersion: draft.value.version }
       }
       throw caught
@@ -215,7 +215,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
     } catch (caught) {
       error.value = caught
       if (caught instanceof ApiError) caught.silent = true
-      if (caught instanceof ApiError && caught.code === 409) conflict.value = { articleId, localVersion: draft.value.version }
+      if (caught instanceof ApiError && caught.status === 409) conflict.value = { articleId, localVersion: draft.value.version }
       throw caught
     } finally {
       discarding.value = false

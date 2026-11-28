@@ -18,7 +18,7 @@ export async function revealGameDownloadLink(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const link = await unwrap(
     () => fetcher<{ url: string, extractionCode: string | null }>(
-      `/api/content/game-download-links/${encodeURIComponent(linkId)}`,
+      `/api/v1/content/games/links/${encodeURIComponent(linkId)}`,
       buildOptions({ apiBase: options.apiBase })
     ),
     'api.content.revealGameDownloadLink'

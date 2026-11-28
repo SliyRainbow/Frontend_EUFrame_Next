@@ -1,16 +1,16 @@
 /**
- * B6 刷新协调器单测：单飞、40101 重放一次、40102 会话失效回调、跨标签代次广播。
+ * B6 刷新协调器单测：单飞、auth.access_expired 重放一次、auth.refresh_rejected 会话失效回调、跨标签代次广播。
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createRefreshCoordinator, type RefreshScope } from '../../app/services/auth/refresh-coordinator'
 import { ApiError } from '../../app/services/http'
 
 function expiredError(): ApiError {
-  return new ApiError(40101, '登录状态已过期', null)
+  return new ApiError(401, '登录状态已过期', "auth.access_expired")
 }
 
 function rejectedError(): ApiError {
-  return new ApiError(40102, '登录状态已失效，请重新登录', null)
+  return new ApiError(401, '登录状态已失效，请重新登录', "auth.refresh_rejected")
 }
 
 function makeDeps(refreshImpl: () => Promise<'refreshed' | 'rejected'>) {
@@ -53,17 +53,17 @@ describe('createRefreshCoordinator', () => {
     } finally { coordinator.close() }
   })
 
-  it('handles a thrown HTTP 40102 like a terminal rejection', async () => {
+  it('handles a thrown HTTP auth.refresh_rejected like a terminal rejection', async () => {
     const onSessionInvalid = vi.fn()
     const coordinator = createRefreshCoordinator({}, {
       refresh: async () => { throw rejectedError() }, onSessionInvalid
     })
     try {
-      await expect(coordinator.refreshOnce()).rejects.toMatchObject({ code: 40102 })
+      await expect(coordinator.refreshOnce()).rejects.toMatchObject({ code: 'auth.refresh_rejected' })
       expect(onSessionInvalid).toHaveBeenCalledTimes(1)
     } finally { coordinator.close() }
   })
-  it('refreshes once and replays the original request exactly once on 40101', async () => {
+  it('refreshes once and replays the original request exactly once on auth.access_expired', async () => {
     const { deps } = makeDeps(() => Promise.resolve('refreshed'))
     const scope: RefreshScope = {}
     const coordinator = createRefreshCoordinator(scope, deps)
@@ -91,13 +91,13 @@ describe('createRefreshCoordinator', () => {
     const second = coordinator.withRefresh(async () => 'second-ok')
 
     release('refreshed')
-    // first 的重放再次抛 40101 → 不再二次刷新，把错误上抛。
-    await expect(first).rejects.toMatchObject({ code: 40101 })
+    // first 的重放再次抛 auth.access_expired → 不再二次刷新，把错误上抛。
+    await expect(first).rejects.toMatchObject({ code: 'auth.access_expired' })
     await expect(second).resolves.toBe('second-ok')
     expect(deps.refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('does not refresh twice when the replay also hits 40101', async () => {
+  it('does not refresh twice when the replay also hits auth.access_expired', async () => {
     const { deps } = makeDeps(() => Promise.resolve('refreshed'))
     const coordinator = createRefreshCoordinator({}, deps)
 
@@ -112,34 +112,34 @@ describe('createRefreshCoordinator', () => {
     const coordinator = createRefreshCoordinator({}, deps)
 
     const request = vi.fn(async () => { throw expiredError() })
-    await expect(coordinator.withRefresh(request)).rejects.toMatchObject({ code: 40101 })
+    await expect(coordinator.withRefresh(request)).rejects.toMatchObject({ code: 'auth.access_expired' })
     expect(onSessionInvalid).toHaveBeenCalledTimes(1)
     // 被拒后不重放。
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves non-40101 errors untouched without refreshing', async () => {
+  it('leaves non-auth.access_expired errors untouched without refreshing', async () => {
     const { deps } = makeDeps(() => Promise.resolve('refreshed'))
     const coordinator = createRefreshCoordinator({}, deps)
 
-    const forbidden = new ApiError(403, 'forbidden', null)
+    const forbidden = new ApiError(403, 'forbidden', "api.forbidden")
     await expect(coordinator.withRefresh(async () => { throw forbidden }))
       .rejects.toBe(forbidden)
     expect(deps.refresh).not.toHaveBeenCalled()
   })
 
   it('propagates refresh infrastructure failures without replaying', async () => {
-    const { deps, onSessionInvalid } = makeDeps(() => Promise.reject(new ApiError(503, '服务暂不可用', null)))
+    const { deps, onSessionInvalid } = makeDeps(() => Promise.reject(new ApiError(503, '服务暂不可用', "api.unavailable")))
     const coordinator = createRefreshCoordinator({}, deps)
 
     const request = vi.fn(async () => { throw expiredError() })
-    await expect(coordinator.withRefresh(request)).rejects.toMatchObject({ code: 503 })
+    await expect(coordinator.withRefresh(request)).rejects.toMatchObject({ status: 503 })
     // 基础设施故障不是会话失效：不触发登出回调，也不重放。
     expect(onSessionInvalid).not.toHaveBeenCalled()
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  it('recognizes 40102 as terminal refresh rejection', () => {
+  it('recognizes auth.refresh_rejected as terminal refresh rejection', () => {
     const coordinator = createRefreshCoordinator({}, { refresh: vi.fn(), onSessionInvalid: vi.fn() })
     expect(coordinator.isRefreshRejected(rejectedError())).toBe(true)
     expect(coordinator.isRefreshRejected(expiredError())).toBe(false)

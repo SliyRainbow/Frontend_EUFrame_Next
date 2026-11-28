@@ -3,7 +3,7 @@
  *
  * 配置保存提交完整集合；同一次人工调整重试复用幂等键。传输模型与后端公开契约保持一致。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
 export interface AdminLevelRule {
@@ -54,7 +54,7 @@ export async function fetchAdminLevels(options: ApiRequestOptions = {}): Promise
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<AdminLevelRule[]>(
-      '/api/admin/growth/levels',
+      '/api/v1/admin/growth/levels',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminLevels'
@@ -65,28 +65,14 @@ export async function saveAdminLevel(
   rule: AdminLevelRule,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      '/api/admin/growth/levels',
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: rule })
-    ),
-    'api.admin.saveAdminLevel'
-  )
+  await requestNoContent('/api/v1/admin/growth/levels', { ...options, method: 'POST', body: rule }, 'api.admin.saveAdminLevel')
 }
 
 export async function deleteAdminLevel(
   id: number,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      `/api/admin/growth/levels/${id}`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
-    ),
-    'api.admin.deleteAdminLevel'
-  )
+  await requestNoContent(`/api/v1/admin/growth/levels/${id}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminLevel')
 }
 
 // ============ 任务规则 ============
@@ -95,7 +81,7 @@ export async function fetchAdminTasks(options: ApiRequestOptions = {}): Promise<
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<AdminTaskRule[]>(
-      '/api/admin/growth/tasks',
+      '/api/v1/admin/growth/tasks',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminTasks'
@@ -106,28 +92,14 @@ export async function saveAdminTask(
   rule: AdminTaskRule,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      '/api/admin/growth/tasks',
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: rule })
-    ),
-    'api.admin.saveAdminTask'
-  )
+  await requestNoContent('/api/v1/admin/growth/tasks', { ...options, method: 'POST', body: rule }, 'api.admin.saveAdminTask')
 }
 
 export async function deleteAdminTask(
   id: number,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      `/api/admin/growth/tasks/${id}`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
-    ),
-    'api.admin.deleteAdminTask'
-  )
+  await requestNoContent(`/api/v1/admin/growth/tasks/${id}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminTask')
 }
 
 // ============ 签到配置 ============
@@ -138,7 +110,7 @@ export async function fetchAdminSignInConfigs(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<AdminSignInConfig[]>(
-      '/api/admin/growth/signin',
+      '/api/v1/admin/growth/signin',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminSignInConfigs'
@@ -150,12 +122,9 @@ export async function saveAdminSignInConfigs(
   configs: AdminSignInConfig[],
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      '/api/admin/growth/signin',
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: configs })
-    ),
+  await requestNoContent(
+    '/api/v1/admin/growth/signin',
+    { ...options, method: 'POST', body: configs },
     'api.admin.saveAdminSignInConfigs'
   )
 }
@@ -167,12 +136,9 @@ export async function adjustAdminUserGrowth(
   payload: AdminGrowthAdjustPayload,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(
-      `/api/admin/growth/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/adjust`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
-    ),
+  await requestNoContent(
+    `/api/v1/admin/growth/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/adjust`,
+    { ...options, method: 'POST', body: payload },
     'api.admin.adjustAdminUserGrowth'
   )
 }

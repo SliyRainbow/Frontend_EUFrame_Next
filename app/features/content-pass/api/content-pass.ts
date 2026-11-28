@@ -67,7 +67,7 @@ export interface PassPurchaseInput {
   idempotencyKey: string
 }
 
-const BASE_PATH = '/api/users/me/content-pass'
+const BASE_PATH = '/api/v1/me/pass'
 
 function mapPlanOffer(view: PlanOfferApiView): PassPlanOffer {
   return {
@@ -135,12 +135,12 @@ export async function purchasePass(
  * 一分没扣；调用方重新拿一遍，请买家看过最新的再买。
  */
 export function isStalePassOfferError(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.code !== 409) return false
-  return error.messageKey === 'content_pass.price_changed'
-    || error.messageKey === 'content_pass.plan_retired'
-    || error.messageKey === 'content_pass.shorter_pass_unconfirmed'
-    || error.messageKey === 'content_pass.already_permanent'
-    || error.messageKey === 'content_pass.higher_rating_held'
-    || error.messageKey === 'content_pass.permanent_lower_held'
-    || error.messageKey === 'content_pass.renewal_limit'
+  if (!(error instanceof ApiError) || error.status !== 409) return false
+  return error.code === 'content_pass.price_changed'
+    || error.code === 'content_pass.plan_retired'
+    || error.code === 'content_pass.shorter_pass_unconfirmed'
+    || error.code === 'content_pass.already_permanent'
+    || error.code === 'content_pass.higher_rating_held'
+    || error.code === 'content_pass.permanent_lower_held'
+    || error.code === 'content_pass.renewal_limit'
 }

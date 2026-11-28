@@ -68,9 +68,9 @@ describe('GalleryImageEditor', () => {
     const wrapper = mountEditor()
 
     expect(wrapper.findAll('[data-testid^="gallery-image-"] img').map(image => image.attributes('src'))).toEqual([
-      '/api/content/media-assets/101/content',
-      '/api/content/media-assets/102/content',
-      '/api/content/media-assets/103/content'
+      '/api/v1/media/101/content',
+      '/api/v1/media/102/content',
+      '/api/v1/media/103/content'
     ])
     expect(wrapper.get('[data-testid="gallery-image-count"]').text()).toContain('3')
   })

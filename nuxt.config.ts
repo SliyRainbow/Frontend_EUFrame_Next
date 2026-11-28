@@ -158,26 +158,7 @@ export default defineNuxtConfig({
 
     // 仅转发明确允许的业务路径，避免将全部后端端点暴露为代理入口。
     // CSP 的 nonce、Worker/blob 与存储来源规则在 security.headers 和 storage-origins 插件维护。
-    const apiPrefixes = [
-      '/api/auth',
-      '/api/users',
-      '/api/messages',
-      '/api/growth',
-      '/api/search',
-      '/api/content',
-      '/api/feed',
-      '/api/forum',
-      '/api/moderation',
-      '/api/interaction',
-      '/api/collections',
-      '/api/recommendations',
-      '/api/view-history',
-      '/api/commerce',
-      // 系统商城（装扮）的货架与别人穿着的装扮；买与穿戴在 /api/users/me/decorations
-      '/api/decorations',
-      '/api/system',
-      '/api/admin'
-    ]
+    const apiPrefixes = ['/api/v1', '/api/oauth', '/api/v1/media']
     // 转发不替浏览器跟随跳转：媒体内容端点用 307 把浏览器送到媒体网关，必须由浏览器自己带着 cookie 去取；
     // Node 的 fetch 默认会在服务端跟过去，跨域时还会丢掉 cookie。
     const passRedirects = { redirect: 'manual' } as const
@@ -189,17 +170,18 @@ export default defineNuxtConfig({
       headers?: Record<string, string>
     }> = {}
     for (const prefix of apiPrefixes) {
-      // 前缀本身也可能就是接口（GET /api/recommendations、DELETE /api/view-history）。只挂 `/**` 的话，
-      // Nitro 会把它转发成带尾斜杠的 `/api/xxx/`，而 Spring 不认尾斜杠——游客 403、登录用户 404。
-      // 精确规则比通配规则更具体，同一路径上以它为准，查询串照带。
+      // Preserve the exact prefix and its descendants when proxying to Spring. Media redirects pass through to the client.
       rules[prefix] = { proxy: { to: `${target}${prefix}`, fetchOptions: passRedirects } }
       rules[`${prefix}/**`] = { proxy: { to: `${target}${prefix}/**`, fetchOptions: passRedirects } }
+    }
+    for (const callback of ['/oauth/qq/callback', '/api/commerce/payments/epay/notify']) {
+      rules[callback] = { proxy: { to: target + callback, fetchOptions: passRedirects } }
     }
     // 保留旧商户入口与通行证订单入口的永久重定向。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
     rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
     // These pages receive one-use OAuth tickets in their URLs.
-    for (const route of ['/auth/qq/bind', '/auth/qq/complete']) {
+    for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/account/applications']) {
       rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
     }
     return rules

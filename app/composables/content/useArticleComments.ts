@@ -10,7 +10,7 @@ import {
 import type { ArticleCommentView } from '../../features/content/api/article-detail'
 import { commentTextToHtml } from '../../utils/comment-html'
 import { ApiError } from '../../services/http'
-import { ApiBusinessCode } from '../../services/api-business-code'
+import { ApiProblemCode } from '../../services/api-problem-code'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 
@@ -334,7 +334,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
 
 /** 按业务码判断，不匹配文案——文案会随语言和后端措辞变化。 */
 function isCommentsClosedError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === ApiBusinessCode.COMMENTS_CLOSED
+  return error instanceof ApiError && error.code === ApiProblemCode.COMMENTS_CLOSED
 }
 
 function insertComment(

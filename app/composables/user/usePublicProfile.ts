@@ -12,7 +12,7 @@ import { useAuthSession } from '../auth/useAuthSession'
 export function usePublicProfile(userId: Ref<number | string | undefined | null>) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
-  // SSR 期使用 request-scoped fetch，把浏览器入站 cookie 自动转发给 /api/users/{id}，
+  // SSR 期使用 request-scoped fetch，把浏览器入站 cookie 自动转发给 /api/v1/users/{id}，
   // 这样 followed 等与当前登录用户有关的公开字段不会在首屏丢失。
   const requestFetch = useRequestFetch() as Fetcher
   const { sessionKey } = useAuthSession()

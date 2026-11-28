@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { submitPaymentForm } from '../../features/commerce/api/payment-submit'
+import PaymentChannelPicker from '../../components/commerce/PaymentChannelPicker.vue'
+import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
+
 import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
@@ -70,6 +74,7 @@ function showComingSoon() {
 
 const rechargeOpen = ref(false)
 const rechargeAmount = ref('')
+const rechargeChannel = ref<OnlinePaymentChannel | null>(null)
 const rechargeSubmitting = ref(false)
 const pendingRechargePayNo = ref<string | null>(null)
 const rechargeSyncing = ref(false)
@@ -132,15 +137,14 @@ function valueFromEvent(event: Event): string {
 }
 
 async function confirmRecharge() {
-  if (!isAuthenticated.value || !rechargeAmountValid.value || rechargeSubmitting.value) return
+  if (!isAuthenticated.value || !rechargeAmountValid.value || !rechargeChannel.value || rechargeSubmitting.value) return
   const request = rechargeRequests.begin(true)
   rechargeSubmitting.value = true
   try {
-    const created = await createWalletRecharge(rechargeAmount.value.trim(), { apiBase, signal: request.signal })
+    const created = await createWalletRecharge(rechargeAmount.value.trim(), rechargeChannel.value!, { apiBase, signal: request.signal })
     if (!request.current()) return
-    // payUrl 是服务端签好名的易支付外链：不解析不修改不过 safeUrl——
-    // safeUrl 防的是 XSS 注入的不可信输入，这里的信任边界在后端（网关配置 + 签名）。
-    window.location.assign(created.payUrl)
+    // The browser POSTs signed fields unchanged using native form encoding.
+    submitPaymentForm(created.payment)
   } catch (error) {
     if (error instanceof ApiError) error.silent = true
     if (!request.current()) return
@@ -152,7 +156,7 @@ async function confirmRecharge() {
 }
 
 /**
- * 易支付回跳落地：新链接只有 payNo，兼容旧链接及网关原样带回的 HTML 实体。
+ * 易支付回跳后按商户单号查询充值状态。
  * 本地开发时异步通知打不到 localhost，这是确认充值结果的关键路径。
  * 确认成功前保留单号，刷新和重试仍能继续同一笔充值，不会创建新的充值单。
  */
@@ -403,11 +407,12 @@ function amountTone(amount: string | number) {
         :value="rechargeAmount"
         @input="rechargeAmount = valueFromEvent($event)"
       />
+      <PaymentChannelPicker v-if="rechargeOpen" v-model="rechargeChannel" :disabled="rechargeSubmitting" class="mt-4" />
       <template #actions>
         <md-text-button @click="rechargeOpen = false">{{ t('common.cancel') }}</md-text-button>
         <md-filled-button
           data-testid="account-wallet-recharge-confirm"
-          :disabled="!rechargeAmountValid || rechargeSubmitting || undefined"
+          :disabled="!rechargeAmountValid || !rechargeChannel || rechargeSubmitting || undefined"
           @click="confirmRecharge"
         >
           {{ t('account.wallet.recharge.confirm') }}

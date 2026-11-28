@@ -10,7 +10,7 @@ export const SESSION_HINT_COOKIE = 'euframe_session_hint'
 export const ACCESS_COOKIE = 'euframe_token'
 
 /**
- * 服务端渲染要不要替这个请求问 /api/users/me（纯函数，单测锁定）：带着访问令牌 cookie 才问。
+ * 服务端渲染要不要替这个请求问 /api/v1/me/profile（纯函数，单测锁定）：带着访问令牌 cookie 才问。
  * 游客不问；访问令牌已过期、被浏览器丢掉的也不问——服务端没法刷新，照样按未登录渲染，
  * 由浏览器启动后凭提示 cookie 刷新恢复（见 shouldAttemptBootRefresh）。
  */

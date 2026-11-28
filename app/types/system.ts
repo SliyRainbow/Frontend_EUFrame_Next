@@ -9,7 +9,7 @@ export interface UploadRule {
   maxBytes: number
 }
 
-/** 公开站点设置（GET /api/system/settings）的结构，供前台消费。 */
+/** 公开站点设置（GET /api/v1/system/settings）的结构，供前台消费。 */
 export interface PublicSiteSettings {
   quotes: { enabled: boolean, entries: SiteQuote[] }
   site: {

@@ -17,7 +17,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -27,7 +27,7 @@ describe('product favorite api', () => {
     const { calls, fetcher } = recordingFetcher(true)
 
     expect(await favoriteProduct('100', { fetcher })).toBe(true)
-    expect(calls[0]?.url).toBe('/api/commerce/product-favorites/100')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/favorites/100')
     expect((calls[0]?.options as { method: string }).method).toBe('PUT')
   })
 
@@ -35,7 +35,7 @@ describe('product favorite api', () => {
     const { calls, fetcher } = recordingFetcher(false)
 
     expect(await unfavoriteProduct('100', { fetcher })).toBe(false)
-    expect(calls[0]?.url).toBe('/api/commerce/product-favorites/100')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/favorites/100')
     expect((calls[0]?.options as { method: string }).method).toBe('DELETE')
   })
 
@@ -45,7 +45,7 @@ describe('product favorite api', () => {
 
     const ids = await fetchFavoritedProductIds(['100', '101', '102'], { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/product-favorites/contains')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/favorites/contains')
     expect((calls[0]?.options as { query: Record<string, unknown> }).query)
       .toEqual({ productIds: '100,101,102' })
     expect(ids).toEqual(['100', '102'])
@@ -61,7 +61,7 @@ describe('product favorite api', () => {
 
     const page = await fetchMyFavoriteProducts({ page: 2, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/product-favorites')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/favorites')
     expect((calls[0]?.options as { query: Record<string, unknown> }).query)
       .toEqual({ page: 2, size: 20 })
     expect(page.content[0]?.id).toBe('42')

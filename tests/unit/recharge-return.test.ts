@@ -1,8 +1,8 @@
 import { rechargePayNoFromReturn } from '../../app/features/commerce/model/recharge-return'
 
 describe('recharge return references', () => {
-  it('accepts matching legacy and gateway references without trusting a paid flag', () => {
-    const query = Object.fromEntries(new URLSearchParams('recharged=1&amp;payNo=R123&out_trade_no=R123&trade_status=TRADE_SUCCESS'))
+  it('accepts matching site and gateway references without trusting a paid flag', () => {
+    const query = Object.fromEntries(new URLSearchParams('payNo=R123&out_trade_no=R123&trade_status=TRADE_SUCCESS'))
     expect(rechargePayNoFromReturn(query)).toBe('R123')
     expect(rechargePayNoFromReturn({ trade_status: 'TRADE_SUCCESS', money: '0.01' })).toBeNull()
   })
@@ -17,6 +17,7 @@ describe('recharge return references', () => {
     expect(rechargePayNoFromReturn({ payNo: 'R' + '1'.repeat(40) })).toBeNull()
     expect(rechargePayNoFromReturn({ payNo: 'R1&payNo=R2' })).toBeNull()
     expect(rechargePayNoFromReturn({ payNo: '%52%31' })).toBeNull()
-    expect(rechargePayNoFromReturn({ 'amp;payNo': 'R1' })).toBe('R1')
+    expect(rechargePayNoFromReturn({ 'amp;payNo': 'R1' })).toBeNull()
+    expect(rechargePayNoFromReturn({ payNo: ['R1', 'R1'] })).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { unwrap, type ApiResult } from '../../../services/http'
+import { unwrap, type ApiData } from '../../../services/http'
 import { decodeTransportText } from '../../../utils/html-escape'
 import type { VideoDanmakuDTO } from '../model/video-detail'
 
@@ -39,7 +39,7 @@ export interface VideoEpisodeDanmakuFetchOptions {
     signal?: AbortSignal
     credentials?: 'include'
     query?: Record<string, string | number | boolean | undefined>
-  }) => Promise<ApiResult<T>>
+  }) => Promise<ApiData<T>>
 }
 
 export function mapApiVideoEpisodeDanmaku(item: ApiVideoEpisodeDanmaku): VideoDanmakuDTO {
@@ -82,7 +82,7 @@ export async function fetchVideoEpisodeDanmakuPage(
   const fetcher = options.fetcher ?? (globalThis as { $fetch?: VideoEpisodeDanmakuFetchOptions['fetcher'] }).$fetch
   if (!fetcher) throw new Error('Nuxt $fetch is not available')
   const payload = await unwrap(() => fetcher<ApiVideoEpisodeDanmakuPage>(
-    `/api/content/video-episodes/${encodeURIComponent(episodeId)}/danmaku`,
+    `/api/v1/content/videos/episodes/${encodeURIComponent(episodeId)}/danmaku`,
     {
       ...(options.baseURL ? { baseURL: options.baseURL } : {}),
       ...(options.signal ? { signal: options.signal } : {}),

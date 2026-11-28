@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapContentTagRef, type ApiContentTagRef } from './content-tag-wire'
 import type { AdminContentTagPage, ContentTagAliasResult, ContentTagRef } from '../model/content-tag'
@@ -6,12 +6,12 @@ import type { AdminContentTagPage, ContentTagAliasResult, ContentTagRef } from '
 /**
  * 后台标签治理（编辑及以上）。
  *
- *   GET    /api/admin/content/tags?keyword&page&size            -> Spring Page，按用量倒序
- *   GET    /api/admin/content/tags/{id}/aliases                 -> 并到它身上的别名
- *   PUT    /api/admin/content/tags/{id}/alias { canonicalTagId } 设为同义词：挂着它的作品当场改挂规范标签，不可撤回
- *   DELETE /api/admin/content/tags/{id}/alias                   取消同义词：以后不再替换，已改挂的作品不变
+ *   GET    /api/v1/admin/content/tags?keyword&page&size            -> Spring Page，按用量倒序
+ *   GET    /api/v1/admin/content/tags/{id}/aliases                 -> 并到它身上的别名
+ *   PUT    /api/v1/admin/content/tags/{id}/alias { canonicalTagId } 设为同义词：挂着它的作品当场改挂规范标签，不可撤回
+ *   DELETE /api/v1/admin/content/tags/{id}/alias                   取消同义词：以后不再替换，已改挂的作品不变
  */
-const BASE_PATH = '/api/admin/content/tags'
+const BASE_PATH = '/api/v1/admin/content/tags'
 
 interface ApiAdminContentTag extends ApiContentTagRef {
   usageCount: number
@@ -92,9 +92,5 @@ export async function aliasContentTag(
 }
 
 export async function removeContentTagAlias(tagId: ApiId, options: ContentTagAdminRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(tagPath(tagId, 'alias'), buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })),
-    'api.admin.removeContentTagAlias'
-  )
+  await requestNoContent(tagPath(tagId, 'alias'), { ...options, method: 'DELETE' }, 'api.admin.removeContentTagAlias')
 }

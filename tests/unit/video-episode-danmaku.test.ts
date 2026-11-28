@@ -6,18 +6,15 @@ import type { ContentArticleDetail } from '../../app/features/content/model/cont
 
 describe('正式内容 episode danmaku', () => {
   it('loads history by episode id rather than article id', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 200,
-      data: {
+    const fetcher = vi.fn(async () => ({ data: {
         items: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }],
         nextCursor: null,
         hasMore: false
-      }
-    }))
+      } }))
 
     const result = await fetchVideoEpisodeDanmaku('11', { fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher'] })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/danmaku', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/videos/episodes/11/danmaku', expect.objectContaining({
       query: { limit: 500 }
     }))
     expect(result[0]).toEqual({ text: 'hi', time: 1.25, color: '#FF0000', mode: 0 })
@@ -27,23 +24,17 @@ describe('正式内容 episode danmaku', () => {
     const fetcher = vi.fn(async (_url, options) => {
       const cursor = options?.query?.cursor
       if (!cursor) {
-        return {
-          code: 200,
-          data: {
+        return { data: {
             items: [{ messageId: 'm1', episodeId: '11', userId: null, text: 'one', time: 1, color: '#ffffff', mode: 0 }],
             nextCursor: 'cursor-1',
             hasMore: true
-          }
-        }
+          } }
       }
-      return {
-        code: 200,
-        data: {
+      return { data: {
           items: [{ messageId: 'm2', episodeId: '11', userId: null, text: 'two', time: 2, color: '#ffffff', mode: 0 }],
           nextCursor: null,
           hasMore: false
-        }
-      }
+        } }
     })
 
     const result = await fetchVideoEpisodeDanmaku('11', {
@@ -74,11 +65,11 @@ describe('正式内容 episode danmaku', () => {
   })
 
   it('loads and normalizes the current viewer snapshot by episode id', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, data: { watching: 3.9 } }))
+    const fetcher = vi.fn(async () => ({ data: { watching: 3.9 } }))
 
     const result = await fetchVideoEpisodeWatching('11', { fetcher: fetcher as unknown as VideoEpisodeStatsFetchOptions['fetcher'] })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/video-episodes/11/watching', expect.any(Object))
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/videos/episodes/11/watching', expect.any(Object))
     expect(result).toEqual({ watching: 3 })
   })
 })

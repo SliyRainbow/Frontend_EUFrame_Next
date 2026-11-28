@@ -1,9 +1,9 @@
-import { unwrap, type ApiResult } from '../../../services/http'
+import { unwrap, type ApiData } from '../../../services/http'
 import type { VideoEpisodeWatching } from '../model/video-episode-stats'
 
 export interface VideoEpisodeStatsFetchOptions {
   baseURL?: string
-  fetcher?: <T>(url: string, options?: { baseURL?: string; credentials?: 'include' }) => Promise<ApiResult<T>>
+  fetcher?: <T>(url: string, options?: { baseURL?: string; credentials?: 'include' }) => Promise<ApiData<T>>
 }
 
 export async function fetchVideoEpisodeWatching(
@@ -13,7 +13,7 @@ export async function fetchVideoEpisodeWatching(
   const fetcher = options.fetcher ?? (globalThis as { $fetch?: VideoEpisodeStatsFetchOptions['fetcher'] }).$fetch
   if (!fetcher) throw new Error('Nuxt $fetch is not available')
   const payload = await unwrap(() => fetcher<{ watching?: number }>(
-    `/api/content/video-episodes/${encodeURIComponent(episodeId)}/watching`,
+    `/api/v1/content/videos/episodes/${encodeURIComponent(episodeId)}/watching`,
     {
       ...(options.baseURL ? { baseURL: options.baseURL } : {}),
       credentials: 'include'

@@ -1,8 +1,9 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const productId = '995400'
 const product = {
   id: productId, merchantId: '995402', merchantName: '测试店铺', merchantAvatarUrl: null, categoryId: null,
@@ -38,35 +39,35 @@ async function setup(page: Page, reducedMotion: 'reduce' | 'no-preference' = 'no
   let delayed = false
   let requests = 0
   const account = { id: '995403', username: 'cart-animation-buyer', nickname: '买家', role: 'USER', permissions: [] }
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/users/me/theme', route => fulfill(route, null))
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/commerce/product-favorites/contains**', route => fulfill(route, []))
-  await page.route('**/api/commerce/cart', route => fulfill(route, []))
-  await page.route(`**/api/commerce/storefront/products/${productId}`, route => fulfill(route, product))
-  await page.route(`**/api/commerce/storefront/products/${productId}/evaluation-summary`, route => fulfill(route, {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/theme', route => fulfill(route, null))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/commerce/favorites/contains**', route => fulfill(route, []))
+  await page.route('**/api/v1/commerce/cart', route => fulfill(route, []))
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}`, route => fulfill(route, product))
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}/evaluations/summary`, route => fulfill(route, {
     total: 0, averageScore: null, positive: 0, neutral: 0, negative: 0, withImages: 0, systemDefaults: 0, countByScore: {}
   }))
-  await page.route(`**/api/commerce/storefront/products/${productId}/evaluations?**`, route => fulfill(route, {
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}/evaluations?**`, route => fulfill(route, {
     content: [], totalElements: 0, totalPages: 0, number: 0, size: 10
   }))
-  await page.route('**/api/commerce/storefront/shops/*/offers', route => fulfill(route, {
+  await page.route('**/api/v1/commerce/storefront/shops/*/offers', route => fulfill(route, {
     shipping: { feeAmount: '0', feePoints: 0, freeOverAmount: null, freeOverPoints: null }, spendDiscount: null
   }))
   await page.route('**/cart-animation-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#b7a4d8"/><circle cx="200" cy="200" r="130" fill="#f7ecbd"/></svg>' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { user: account, token: '' })
   })
-  await page.route('**/api/commerce/cart/items', async route => {
+  await page.route('**/api/v1/commerce/cart/items', async route => {
     requests++
     if (delayed) await new Promise<void>(resolve => { release = resolve })
-    if (failed) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+    if (failed) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
     return fulfill(route, { itemId: '995404', productId, skuId: '995401', merchantId: '995402', productTitle: product.title,
       skuName: '默认', coverUrl: product.coverUrl, priceAmount: '10', pricePoints: null, quantity: route.request().postDataJSON().quantity,
       available: true, acceptsMoney: true, acceptsPoints: false, stockQuantity: 10, merchantName: '测试店铺', merchantAvatarUrl: null })

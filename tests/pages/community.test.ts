@@ -51,10 +51,10 @@ function stubFetch(handlers: {
   boards?: () => Promise<ForumBoard[]>
 }) {
   ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options: { query: Record<string, string> }) => {
-    if (url === '/api/forum/highlights') return { code: 200, data: [] }
-    if (url === '/api/forum/subjects') return { code: 200, data: [] }
-    if (url === '/api/forum/boards') return { code: 200, data: await (handlers.boards?.() ?? Promise.resolve([])) }
-    if (url === '/api/forum/topics') return { code: 200, data: await handlers.topics(options.query) }
+    if (url === '/api/v1/forum/highlights') return { data: [] }
+    if (url === '/api/v1/forum/subjects') return { data: [] }
+    if (url === '/api/v1/forum/boards') return { data: await (handlers.boards?.() ?? Promise.resolve([])) }
+    if (url === '/api/v1/forum/topics') return { data: await handlers.topics(options.query) }
     throw new Error(`unexpected fetch: ${url}`)
   })
 }

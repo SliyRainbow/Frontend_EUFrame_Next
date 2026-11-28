@@ -1,10 +1,10 @@
 /**
  * 管理后台禁言处置。
  *
- * 后端契约（AdminUserSanctionController，/api/admin/users/**，EDITOR 起步）：
- *   GET  /{id}/sanctions?limit -> Result<SanctionRecord[]>
- *   POST /{id}/mute            -> Result<SanctionRecord>   body: { days?, reason? }
- *   POST /{id}/unmute          -> Result<string>
+ * 后端契约（AdminUserSanctionController，/api/v1/admin/users/**，EDITOR 起步）：
+ *   GET  /{id}/sanctions?limit -> ApiData<SanctionRecord[]>
+ *   POST /{id}/mute            -> ApiData<SanctionRecord>   body: { days?, reason? }
+ *   POST /{id}/unmute          -> ApiData<string>
  *
  * days 不传或 <= 0 表示永久禁言（需人工解除）。
  */
@@ -52,7 +52,7 @@ export async function fetchUserSanctions(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const records = await unwrap(
     () => fetcher<ApiSanctionRecord[]>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/sanctions`,
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/sanctions`,
       buildOptions({ apiBase: options.apiBase, query: { limit: options.limit }, signal: options.signal })
     ),
     'api.admin.fetchUserSanctions'
@@ -68,7 +68,7 @@ export async function muteUser(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const record = await unwrap(
     () => fetcher<ApiSanctionRecord>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/mute`,
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/mute`,
       buildOptions({
         apiBase: options.apiBase,
         signal: options.signal,
@@ -89,7 +89,7 @@ export async function unmuteUser(userId: ApiId, options: ApiRequestOptions = {})
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/unmute`,
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/unmute`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })
     ),
     'api.admin.unmuteUser'

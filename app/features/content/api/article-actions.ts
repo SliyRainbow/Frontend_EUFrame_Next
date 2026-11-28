@@ -79,11 +79,11 @@ export async function fetchArticleActionStatus(
   const fetcher = input.fetcher ?? getDefaultFetcher()
   const [interaction, collection] = await Promise.all([
     unwrap(() => fetcher<{ liked?: boolean }>(
-      `/api/interaction/articles/${encodeURIComponent(articleId)}/status`,
+      `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
     ), '获取点赞状态失败'),
     unwrap(() => fetcher<{ collected?: boolean }>(
-      `/api/collections/articles/${encodeURIComponent(articleId)}/status`,
+      `/api/v1/collections/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
     ), '获取收藏状态失败')
   ])
@@ -97,7 +97,7 @@ export async function setArticleLike(
 ): Promise<boolean> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<boolean>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/reactions/like`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '点赞失败' : '取消点赞失败')
 }
@@ -109,7 +109,7 @@ export async function setArticleCollected(
 ): Promise<boolean> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<boolean>(
-    `/api/collections/default/articles/${encodeURIComponent(articleId)}`,
+    `/api/v1/collections/default/articles/${encodeURIComponent(articleId)}`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '收藏失败' : '取消收藏失败')
 }
@@ -125,7 +125,7 @@ export async function fetchArticleComments(
   if (input.cursor) query.set('cursor', input.cursor)
   if (input.sort) query.set('sort', input.sort)
   const page = await unwrap(() => fetcher<ApiCommentPage>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments?${query}`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments?${query}`,
     requestOptions(input)
   ), '评论加载失败')
   return {
@@ -140,7 +140,7 @@ export async function fetchArticleCommentThread(articleId: string, commentId: st
   input: ArticleInteractionOptions = {}): Promise<ArticleCommentView> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   const root = mapComment(await unwrap(() => fetcher<ApiCommentView>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/thread`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/thread`,
     requestOptions(input)
   ), 'api.interaction.comments'))
   root.childCursor = root.children?.slice(0, 3).at(-1)?.id ?? null
@@ -157,7 +157,7 @@ export async function fetchArticleCommentReplies(
   const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
   if (input.cursor) query.set('cursor', input.cursor)
   const page = await unwrap(() => fetcher<ApiCommentPage>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(rootId)}/replies?${query}`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(rootId)}/replies?${query}`,
     requestOptions(input)
   ), 'api.interaction.comments')
   return { items: (page?.items ?? []).map(mapComment), nextCursor: page?.nextCursor ?? null, hasMore: Boolean(page?.hasMore) }
@@ -177,7 +177,7 @@ export async function postArticleComment(
 ): Promise<ArticleCommentView> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   const comment = await unwrap(() => fetcher<ApiCommentView>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments`,
     requestOptions(input, 'POST', {
       content: payload.content,
       // Snowflake/BIGINT identifiers can exceed Number.MAX_SAFE_INTEGER. Jackson accepts
@@ -198,7 +198,7 @@ export async function setCommentLike(
 ): Promise<boolean> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<boolean>(
-    `/api/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/reactions/like`,
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '评论点赞失败' : '取消评论点赞失败')
 }

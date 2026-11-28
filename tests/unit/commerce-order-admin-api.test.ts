@@ -61,7 +61,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -76,7 +76,7 @@ describe('admin order api', () => {
 
     const result = await fetchAdminOrders({ status: 'REFUNDED', merchantId: '11', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/orders')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/orders')
     expect(calls[0]!.options.query).toEqual({ status: 'REFUNDED', merchantId: '11', page: 1, size: 20 })
     expect(result.content[0]).toMatchObject({ id: '42', buyerUserId: '7', merchantId: '11', totalAmount: '39.9' })
     expect(result.content[0]!.lines[0]!.id).toBe('1001')
@@ -116,7 +116,7 @@ describe('admin order api', () => {
 
     const detail = await fetchAdminOrder('42', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/orders/42')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/orders/42')
     expect(detail.order.id).toBe('42')
     expect(detail.timeline[0]!.actorId).toBe('7')
     expect(detail.timeline[1]!.actorId).toBeNull()
@@ -134,7 +134,7 @@ describe('admin order api', () => {
 
     const result = await fetchRefundsDue({ page: 2, size: 20 }, { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/orders/refunds-due')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/orders/refunds/pending')
     expect(calls[0]!.options.query).toEqual({ page: 2, size: 20 })
     expect(result.content[0]).toMatchObject({ orderId: '42', status: 'UNAPPLIED', amount: '39.9' })
   })

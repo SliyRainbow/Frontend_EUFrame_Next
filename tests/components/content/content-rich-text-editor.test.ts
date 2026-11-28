@@ -154,7 +154,7 @@ describe('ContentRichTextEditor', () => {
 
       library.vm.$emit('select-many', [{ id: '8' }, { id: '5' }])
       await nextTick()
-      expect(editor.getHTML()).toMatch(/^<p>开头<img src="\/api\/content\/media-assets\/8\/content"[^>]*><img src="\/api\/content\/media-assets\/5\/content"[^>]*>结尾<\/p>$/)
+      expect(editor.getHTML()).toMatch(/^<p>开头<img src="\/api\/v1\/media\/8\/content"[^>]*><img src="\/api\/v1\/media\/5\/content"[^>]*>结尾<\/p>$/)
       wrapper.unmount()
     })
   })

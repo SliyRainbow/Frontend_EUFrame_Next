@@ -38,19 +38,19 @@ test('gallery skeleton, exploration and search share responsive columns from nar
     if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/_nuxt/')) runtimeErrors.push(`${response.status()} ${new URL(response.url()).pathname}`)
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ data }) })
   const feed = { items, nextCursor: null, hasMore: false, size: 24, personalized: false, seed: 1 }
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/content/feed**', route => route.fulfill(fulfill(feed)))
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, async route => { await gate; await route.fulfill(fulfill(feed)) })
-  await page.route('**/api/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
+  await page.route('**/api/v1/content/feed**', route => route.fulfill(fulfill(feed)))
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, async route => { await gate; await route.fulfill(fulfill(feed)) })
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
   await page.route('**/gallery-grid-*.svg', route => {
     const index = Number(route.request().url().match(/-(\d+)\.svg/)![1])
     const [width, height] = dimensions[index]!
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><rect width="800" height="600" fill="#746186"/><circle cx="560" cy="160" r="100" fill="#eee0f6"/><path d="M0 500L230 240 420 470 610 310 800 540V600H0Z" fill="#b797ce"/></svg>` })
   })
-  await page.route('**/api/search/result?**', route => route.fulfill(fulfill({
+  await page.route('**/api/v1/search/result?**', route => route.fulfill(fulfill({
     content: items.map(item => ({ ...item, coverUrl: item.cover.url, coverWidth: item.cover.width, coverHeight: item.cover.height,
       authorNickname: item.author.displayName, authorAvatar: null, viewCount: item.stats.views, likeCount: item.stats.likes,
       createdAt: item.publishedAt, updatedAt: item.publishedAt, rating: 'GENERAL' })),

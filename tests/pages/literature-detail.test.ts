@@ -19,7 +19,7 @@ const state = {
 const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:0'), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true } }), refresh: vi.fn(async () => {}) }
-const pageFetch = vi.fn(async () => ({ code: 200, data: {
+const pageFetch = vi.fn(async () => ({ data: {
   id: '9', authorId: '2', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
   title: '长夜', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null,
   updatedAt: '2026-07-19T00:00:00Z', version: 1, tags: [], cover: null, author: null,

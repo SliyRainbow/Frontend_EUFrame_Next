@@ -3,7 +3,7 @@
  * 易支付回跳落地页（return_url）。
  *
  * 本地开发时易支付的异步通知打不到 localhost，生产环境回调也可能比回跳慢——
- * 所以进页先主动 sync-payment 查单补单，状态以 sync 结果为准，而不是信回跳参数。
+ * 所以进页先主动 payment/sync 查单补单，状态以 sync 结果为准，而不是信回跳参数。
  * 还是待支付时给用户一个「刷新状态」按钮再 sync 一次，而不是只能干等。
  */
 import { computed, onMounted, ref } from 'vue'

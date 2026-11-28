@@ -73,11 +73,11 @@ for (const scenario of [
     await page.emulateMedia({ reducedMotion: 'reduce' })
     let releaseFeed!: () => void
     const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
-    await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+    await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
       await pendingFeed
-      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
     })
-    await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { dimensions: [] } }) }))
+    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { dimensions: [] } }) }))
     await page.route('**/hero-cover-*.svg', route => {
       const index = Number(route.request().url().match(/hero-cover-(\d)/)![1])
       const [width, height] = sizes[index]!

@@ -12,7 +12,7 @@ import type { EvaluationPage, EvaluationRequestOptions } from './product-evaluat
  *
  * <p>没有删除与修改：平台对评价只有屏蔽权，改写买家原话比删掉它更糟。</p>
  */
-const BASE_PATH = '/api/admin/commerce/evaluations'
+const BASE_PATH = '/api/v1/admin/commerce/evaluations'
 
 type ModerationEvaluationWire = Omit<ModerationEvaluation, 'id' | 'productId' | 'orderLineId' | 'authorUserId' | 'hiddenBy'> & {
   id: ApiId

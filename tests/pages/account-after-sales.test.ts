@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 我的售后（列表 + 详情）。
  *
@@ -127,7 +128,7 @@ describe('AccountAfterSalesPage', () => {
   })
 
   it('offers a retry when the list cannot be loaded', async () => {
-    afterSaleApi.fetchMyAfterSales.mockRejectedValueOnce(new ApiError(500, 'boom', null)).mockResolvedValue(pageOf([afterSale()]))
+    afterSaleApi.fetchMyAfterSales.mockRejectedValueOnce(new ApiError(500, 'boom', "api.unavailable")).mockResolvedValue(pageOf([afterSale()]))
     const wrapper = mount(AfterSalesPage, { global })
     await flushPromises()
 
@@ -294,8 +295,7 @@ describe('AccountAfterSaleDetailPage', () => {
   })
 
   it('reloads instead of acting on a stale screen when the server says the request moved on', async () => {
-    afterSaleApi.withdrawAfterSale.mockRejectedValue(new ApiError(409, '当前状态的售后不能撤回',
-      { code: 409, message: '当前状态的售后不能撤回', messageKey: 'commerce.after_sale.invalid_transition', data: null }))
+    afterSaleApi.withdrawAfterSale.mockRejectedValue(new ApiError(409, '当前状态的售后不能撤回', 'commerce.after_sale.invalid_transition', apiProblem(409, 'commerce.after_sale.invalid_transition', '当前状态的售后不能撤回')))
     const wrapper = await mountWith(detail(afterSale()))
     afterSaleApi.fetchMyAfterSale.mockResolvedValue(detail(afterSale({ status: 'REFUNDING', dueAt: null })))
 
@@ -310,7 +310,7 @@ describe('AccountAfterSaleDetailPage', () => {
   })
 
   it('offers a retry when the request cannot be loaded', async () => {
-    afterSaleApi.fetchMyAfterSale.mockRejectedValueOnce(new ApiError(404, 'not found', null)).mockResolvedValue(detail(afterSale()))
+    afterSaleApi.fetchMyAfterSale.mockRejectedValueOnce(new ApiError(404, 'not found', "api.not_found")).mockResolvedValue(detail(afterSale()))
     const wrapper = mount(AfterSaleDetailPage, { global })
     await flushPromises()
 

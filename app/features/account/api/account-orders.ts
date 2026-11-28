@@ -25,7 +25,7 @@ type WireOrder = { id: string; kind: 'SHOP'; order: OrderApiView } | { id: strin
 /** The server sorts and pages all order kinds together; no per-source page concatenation. */
 export async function fetchAccountOrders(params: { page: number; size: number; status?: OrderStatus | null }, options: OrderRequestOptions = {}): Promise<SpringPage<AccountOrder>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const result = await unwrap(() => fetcher<SpringPage<WireOrder>>('/api/users/me/orders', buildOptions({
+  const result = await unwrap(() => fetcher<SpringPage<WireOrder>>('/api/v1/me/orders', buildOptions({
     apiBase: options.apiBase, signal: options.signal,
     query: { page: params.page, size: params.size, ...(params.status ? { status: params.status } : {}) }
   })), 'api.commerce.fetchOrders')

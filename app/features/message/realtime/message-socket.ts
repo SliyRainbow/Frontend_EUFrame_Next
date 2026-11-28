@@ -45,8 +45,8 @@ export interface MessageSocketClient {
   subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
   subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle
-  /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方批量已读（body 为消息 id 数组）时触发 */
-  subscribeReadBulk(handler: (messageIds: string[], receipt?: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle
+  /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方会话已读水位时触发 */
+  subscribeReadBulk(handler: (receipt: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle
   sendMessage(payload: MessageSocketSendPayload): void
   ack(messageId: ApiId): void
 }
@@ -258,7 +258,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     return { unsubscribe: () => sub.unsubscribe() }
   }
 
-  function subscribeReadBulk(handler: (messageIds: string[], receipt?: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle {
+  function subscribeReadBulk(handler: (receipt: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅批量已读回执')
     }
@@ -266,20 +266,12 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
       if (payload && typeof payload === 'object' && 'readerId' in payload && 'readThroughId' in payload) {
         try {
-          handler([], { readerId: normalizeId(payload.readerId as ApiId, 'reader id'),
+          handler({ readerId: normalizeId(payload.readerId as ApiId, 'reader id'),
             readThroughId: normalizeId(payload.readThroughId as ApiId, 'read through id') })
         } catch { /* malformed receipt */ }
         return
       }
-      if (!Array.isArray(payload)) return
-      const ids: string[] = []
-      for (const v of payload) {
-        try {
-          const messageId = normalizeId(v as ApiId, 'message id')
-          if (isValidId(messageId)) ids.push(messageId)
-        } catch { /* skip malformed ids */ }
-      }
-      if (ids.length > 0) handler(ids)
+
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }

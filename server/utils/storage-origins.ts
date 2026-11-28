@@ -2,7 +2,7 @@
  * 页面内容安全策略 connect-src 里的存储来源，运行时从后端读，不靠构建期环境变量。
  *
  * 播放器用 fetch 读字幕、歌词，跟着站内内容地址的跳转去媒体网关或对象存储；作品分片由浏览器直传对象存储。
- * 这些来源由后台的存储位置决定（GET /api/system/storage/browser-origins），站长在后台换了网关或存储，
+ * 这些来源由后台的存储位置决定（GET /api/v1/system/storage/origins），站长在后台换了网关或存储，
  * 前台不用改环境变量、不用重新构建。
  */
 
@@ -92,26 +92,28 @@ type SecurityRule = {
 } & Record<string, unknown>
 
 /**
- * 把存储来源并进 nuxt-security 规则表里各条规则的 connect-src。
+ * 将存储与支付来源分别并入 connect-src、form-action；更新时撤销已移除的来源。
  *
  * 规则表里的对象来自冻结的运行时配置，所以整条规则换成新对象，不在原处改；配置里原有的来源记在换上去的规则旁，
  * 反复刷新不会越堆越多，后台撤掉的来源也跟着撤掉。没写 connect-src 的规则不动（它回落到 default-src）。
  */
-export function createConnectSourcePatcher() {
-  const configured = new WeakMap<object, readonly string[]>()
+export function createBrowserPolicyPatcher() {
+  const configured = new WeakMap<object, { connect?: readonly string[]; form?: readonly string[] }>()
 
-  return function patch(routeRules: Record<string, unknown>, origins: readonly string[]) {
+  return function patch(routeRules: Record<string, unknown>, origins: readonly string[], paymentOrigins: readonly string[] = []) {
     for (const [route, value] of Object.entries(routeRules)) {
       if (!value || typeof value !== 'object') continue
       const rule = value as SecurityRule
       const headers = rule.headers
       if (!headers || typeof headers.contentSecurityPolicy !== 'object' || !headers.contentSecurityPolicy) continue
       const policy = headers.contentSecurityPolicy as Record<string, unknown>
-      const base = configured.get(rule) ?? sourceList(policy['connect-src'])
-      if (!base) continue
+      const base = configured.get(rule) ?? { connect: sourceList(policy['connect-src']), form: sourceList(policy['form-action']) }
+      const nextPolicy = { ...policy }
+      if (base.connect) nextPolicy['connect-src'] = [...new Set([...base.connect, ...origins])]
+      if (base.form) nextPolicy['form-action'] = [...new Set([...base.form, ...paymentOrigins])]
       const next: SecurityRule = {
         ...rule,
-        headers: { ...headers, contentSecurityPolicy: { ...policy, 'connect-src': [...new Set([...base, ...origins])] } }
+        headers: { ...headers, contentSecurityPolicy: nextPolicy }
       }
       configured.set(next, base)
       routeRules[route] = next

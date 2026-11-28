@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 系统商城的传输契约。
  *
@@ -35,7 +36,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: RecordedOptions }> = []
   const fetcher = vi.fn(async (url: string, options: RecordedOptions) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -51,7 +52,7 @@ describe('decoration api', () => {
 
     const page = await fetchShopItems({ kind: 'AVATAR_FRAME', page: 1, size: 24 }, { fetcher: shelf.fetcher })
 
-    expect(shelf.calls[0]).toMatchObject({ url: '/api/decorations/shop', options: { query: { kind: 'AVATAR_FRAME', page: 1, size: 24 } } })
+    expect(shelf.calls[0]).toMatchObject({ url: '/api/v1/decorations/shop', options: { query: { kind: 'AVATAR_FRAME', page: 1, size: 24 } } })
     expect(page.content[0]).toEqual({
       id: '7', kind: 'AVATAR_FRAME', name: '樱花', description: null, imageUrl: '/api/uploads/frames/sakura.png',
       titleText: null, color: null, pricePoints: 500, priceAmount: '6', durationDays: 30
@@ -69,7 +70,7 @@ describe('decoration api', () => {
 
     const appearances = await fetchAppearances(['7', '8'], { fetcher: batch.fetcher })
 
-    expect(batch.calls[0]).toMatchObject({ url: '/api/decorations/appearances', options: { query: { userIds: '7,8' } } })
+    expect(batch.calls[0]).toMatchObject({ url: '/api/v1/decorations/appearances', options: { query: { userIds: '7,8' } } })
     expect(appearances['7']?.avatarFrame).toEqual({ itemId: '3', name: '樱花', imageUrl: '/api/uploads/frames/sakura.png' })
     expect(appearances['8']).toEqual({ avatarFrame: null, title: null })
     expect(await fetchAppearances([], { fetcher: batch.fetcher })).toEqual({})
@@ -95,7 +96,7 @@ describe('decoration api', () => {
     )
 
     expect(buy.calls[0]).toMatchObject({
-      url: '/api/users/me/decorations/purchases',
+      url: '/api/v1/me/decorations/purchases',
       options: {
         method: 'POST',
         body: { itemId: '7', paymentMethod: 'BALANCE', confirmedPrice: '6.00' },
@@ -110,22 +111,22 @@ describe('decoration api', () => {
   it('reads the wardrobe and wears or takes off by slot', async () => {
     const wardrobe = recordingFetcher([{ item: FRAME_VIEW, acquiredAt: '2026-10-01T00:00:00Z', expiresAt: null, active: true, equipped: true }])
     const items = await fetchWardrobe({ fetcher: wardrobe.fetcher })
-    expect(wardrobe.calls[0]?.url).toBe('/api/users/me/decorations')
+    expect(wardrobe.calls[0]?.url).toBe('/api/v1/me/decorations')
     expect(items[0]).toMatchObject({ item: { id: '7' }, equipped: true, active: true })
 
     const equip = recordingFetcher({ avatarFrame: { itemId: 7, name: '樱花', imageUrl: '/api/uploads/frames/sakura.png' } })
     await equipDecoration('7', { fetcher: equip.fetcher })
-    expect(equip.calls[0]).toMatchObject({ url: '/api/users/me/decorations/equipped', options: { method: 'PUT', body: { itemId: '7' } } })
+    expect(equip.calls[0]).toMatchObject({ url: '/api/v1/me/decorations/equipped', options: { method: 'PUT', body: { itemId: '7' } } })
 
     const unequip = recordingFetcher({})
     expect(await unequipDecoration('USER_TITLE', { fetcher: unequip.fetcher })).toEqual({ avatarFrame: null, title: null })
-    expect(unequip.calls[0]).toMatchObject({ url: '/api/users/me/decorations/equipped/USER_TITLE', options: { method: 'DELETE' } })
+    expect(unequip.calls[0]).toMatchObject({ url: '/api/v1/me/decorations/equipped/USER_TITLE', options: { method: 'DELETE' } })
   })
 
   it('tells a changed price and a short wallet apart from other failures', () => {
-    const priceChanged = new ApiError(409, 'changed', { code: 409, message: '价格有变动', messageKey: 'decoration.price_changed', data: null })
-    const shortWallet = new ApiError(400, 'short', { code: 400, message: '余额不足', messageKey: 'wallet.balance_insufficient', data: null })
-    const owned = new ApiError(409, 'owned', { code: 409, message: '已拥有', messageKey: 'decoration.already_owned', data: null })
+    const priceChanged = new ApiError(409, 'changed', 'decoration.price_changed', apiProblem(409, 'decoration.price_changed', '价格有变动'))
+    const shortWallet = new ApiError(400, 'short', 'wallet.balance_insufficient', apiProblem(400, 'wallet.balance_insufficient', '余额不足'))
+    const owned = new ApiError(409, 'owned', 'decoration.already_owned', apiProblem(409, 'decoration.already_owned', '已拥有'))
 
     expect(isDecorationPriceChangedError(priceChanged)).toBe(true)
     expect(isDecorationPriceChangedError(owned)).toBe(false)
@@ -142,18 +143,18 @@ describe('decoration api', () => {
 
     const create = recordingFetcher(view)
     expect(await createCatalogItem('USER_TITLE', draft, { fetcher: create.fetcher })).toMatchObject({ id: '9', listed: true, ownerCount: 0 })
-    expect(create.calls[0]).toMatchObject({ url: '/api/admin/decorations', options: { method: 'POST', body: { kind: 'USER_TITLE', item: draft } } })
+    expect(create.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations', options: { method: 'POST', body: { kind: 'USER_TITLE', item: draft } } })
 
     const update = recordingFetcher(view)
     await updateCatalogItem('9', draft, { fetcher: update.fetcher })
-    expect(update.calls[0]).toMatchObject({ url: '/api/admin/decorations/9', options: { method: 'PUT', body: draft } })
+    expect(update.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations/9', options: { method: 'PUT', body: draft } })
 
     const list = recordingFetcher({ content: [view], totalElements: 1, totalPages: 1, number: 0, size: 20 })
     await fetchCatalog({ kind: null, page: 1, size: 20 }, { fetcher: list.fetcher })
     expect(list.calls[0]?.options.query).toEqual({ page: 1, size: 20 })
 
-    const remove = recordingFetcher(null)
+    const remove = recordingFetcher(undefined)
     await deleteCatalogItem('9', { fetcher: remove.fetcher })
-    expect(remove.calls[0]).toMatchObject({ url: '/api/admin/decorations/9', options: { method: 'DELETE' } })
+    expect(remove.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations/9', options: { method: 'DELETE' } })
   })
 })

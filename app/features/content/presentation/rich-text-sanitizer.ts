@@ -21,7 +21,7 @@ const SAFE_IMAGE_PROTOCOLS = new Set(['http:', 'https:'])
  * images included, becomes one. Bundled smilies require an exact catalog match. Other images must be absolute http(s), so a bare `/…` path cannot
  * smuggle in a route we do not control.
  */
-const INTERNAL_MEDIA_PATH = /^\/api\/content\/media-assets\/[0-9]+\/content$/
+const INTERNAL_MEDIA_PATH = /^\/api\/v1\/media\/[0-9]+\/content$/
 const IMAGE_DIMENSION = /^[0-9]{1,5}$/
 const LINK_REL = 'noopener noreferrer nofollow ugc'
 /** @ 提及标记：后端净化后 data-mention 必为纯数字用户 id。 */

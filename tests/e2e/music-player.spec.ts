@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test'
  *
  * **选文章的硬性条件**：必须是 content_rating = GENERAL 的已发布公开文章。
  * 本用例以匿名身份访问，而游客的可见分级上限缺省就是 GENERAL —— 早先这里用的是
- * 739（TEEN 分级），SSR 取详情时被分级门禁挡回 403/40331，页面渲染的是"分级受限"
+ * 739（TEEN 分级），SSR 取详情时被分级门禁挡回 403/content.rating_restricted，页面渲染的是"分级受限"
  * 引导页，music-player 根本不存在，用例必然失败。现改用 593（GENERAL、双音轨）。
  */
 const ARTICLE_ID = '593'

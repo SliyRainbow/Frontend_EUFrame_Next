@@ -17,7 +17,7 @@ function recordingFetcher(respond: (method: string) => unknown) {
   const fetcher = vi.fn(async (url: string, options: { method?: string }) => {
     const method = options?.method ?? 'GET'
     calls.push({ url, method })
-    return { code: 200, data: respond(method) }
+    return { data: respond(method) }
   })
   return { calls, fetcher }
 }
@@ -35,8 +35,8 @@ describe('setForumBoardFollowing', () => {
     await setForumBoardFollowing('mlp', false, { fetcher: fetcher as unknown as Fetcher })
 
     expect(calls).toEqual([
-      { url: '/api/forum/boards/mlp%2Ffan/follow', method: 'PUT' },
-      { url: '/api/forum/boards/mlp/follow', method: 'DELETE' }
+      { url: '/api/v1/forum/boards/mlp%2Ffan/follow', method: 'PUT' },
+      { url: '/api/v1/forum/boards/mlp/follow', method: 'DELETE' }
     ])
   })
 })
@@ -66,7 +66,7 @@ describe('useForumBoards().setFollowing', () => {
   it('sends one request at a time', async () => {
     let release!: () => void
     const fetcher = vi.fn(() => new Promise(resolve => {
-      release = () => resolve({ code: 200, data: { followed: true, count: 1 } })
+      release = () => resolve({ data: { followed: true, count: 1 } })
     }))
     ;(globalThis as Record<string, unknown>).$fetch = fetcher
     useState<ForumBoard[]>('forum-boards').value = [board('mlp', false, 0)]

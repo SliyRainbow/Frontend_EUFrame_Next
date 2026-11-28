@@ -52,35 +52,31 @@ beforeEach(() => {
 
 describe('useContentFeed', () => {
   it('uses the canonical content feed without a feature flag', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 200,
-      message: 'ok',
-      data: { items: [], nextCursor: null, hasMore: false, size: 20 }
-    }))
+    const fetcher = vi.fn(async () => ({ data: { items: [], nextCursor: null, hasMore: false, size: 20 } }))
     ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const feed = useContentFeed({ type: 'video', immediate: false })
     await feed.ensureLoaded()
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/feed', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/feed', expect.objectContaining({
       query: { type: 'video', sort: 'latest' }
     }))
   })
 
   it('uses the canonical content feed for music', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, message: 'ok', data: page([]) }))
+    const fetcher = vi.fn(async () => ({ data: page([]) }))
     ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const feed = useContentFeed({ type: 'music', immediate: false })
     await feed.ensureLoaded()
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/feed', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/feed', expect.objectContaining({
       query: { type: 'music', sort: 'latest' }
     }))
   })
 
   it('uses the canonical content feed for mixed and reserved categories', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, message: 'ok', data: page([]) }))
+    const fetcher = vi.fn(async () => ({ data: page([]) }))
     ;(globalThis as unknown as { $fetch?: typeof fetcher }).$fetch = fetcher
 
     const mixed = useContentFeed({ cacheKey: 'mixed', immediate: false })
@@ -88,8 +84,8 @@ describe('useContentFeed', () => {
     await Promise.all([mixed.ensureLoaded(), literature.ensureLoaded()])
 
     expect(fetcher).toHaveBeenCalledTimes(2)
-    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/content/feed', expect.any(Object))
-    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/content/feed', expect.any(Object))
+    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/v1/content/feed', expect.any(Object))
+    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/v1/content/feed', expect.any(Object))
   })
 
   it('does not request when immediate is false until ensureLoaded', async () => {
@@ -287,7 +283,7 @@ describe('useContentFeed', () => {
   })
 
   it('marks inline API failures as handled while preserving the original cause', async () => {
-    const failure = new ApiError(503, 'unavailable', null, 'api.content.fetchContentFeed')
+    const failure = new ApiError(503, 'unavailable', 'api.content.fetchContentFeed')
     const fetchFeed = vi.fn().mockResolvedValueOnce(page([1])).mockRejectedValueOnce(failure)
     const feed = useContentFeed({ type: 'video', immediate: false, fetchFeed })
     await feed.ensureLoaded()

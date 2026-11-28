@@ -6,7 +6,7 @@ test.skip(!process.env.EUFRAME_E2E_LIVE_BACKEND, 'Requires the disposable LiveBr
 test('two consecutive editor saves preserve track and lyric identity', async ({ page }) => {
   await loginLiveFixture(page)
 
-  const original = await page.request.get('/api/content/articles/594/edit')
+  const original = await page.request.get('/api/v1/content/articles/594/edit')
   expect(original.ok()).toBe(true)
   const before = (await original.json()).data.article
   const trackId = before.content.tracks[0].id
@@ -20,7 +20,7 @@ test('two consecutive editor saves preserve track and lyric identity', async ({ 
     const title = 'Editor identity ' + test.info().project.name + ' ' + attempt
     await page.getByTestId('content-title-input').fill(title)
     const refreshed = page.waitForResponse(response =>
-      response.request().method() === 'GET' && response.url().endsWith('/api/content/articles/594/edit'))
+      response.request().method() === 'GET' && response.url().endsWith('/api/v1/content/articles/594/edit'))
     await page.getByTestId('editor-save').click()
     const response = await refreshed
     expect(response.ok()).toBe(true)

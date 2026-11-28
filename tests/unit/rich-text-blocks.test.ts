@@ -12,7 +12,7 @@ describe('restricted content and quote authoring', () => {
   it('round trips nested restrictions, colored quotes and embedded assets through the actual editor', () => {
     editor = new Editor({
       extensions: [StarterKit, QuoteTone, HiddenContent, RichTextImage],
-      content: '<div data-hide="reply"><blockquote data-tone="red"><p>Credit</p></blockquote><div data-hide="pass"><p><img src="/api/content/media-assets/42/content">secret</p></div></div>'
+      content: '<div data-hide="reply"><blockquote data-tone="red"><p>Credit</p></blockquote><div data-hide="pass"><p><img src="/api/v1/media/42/content">secret</p></div></div>'
     })
     const html = editor.getHTML()
     expect(html).toContain('data-tone="red"')
@@ -41,7 +41,7 @@ describe('restricted content and quote authoring', () => {
   })
 
   it('round trips native disclosures and spoiler marks without shortcodes', () => {
-    const source = '<details><summary>Permission</summary><div data-details-body=""><p>Text <span data-spoiler="">surprise</span><img src="/api/content/media-assets/42/content"></p></div></details>'
+    const source = '<details><summary>Permission</summary><div data-details-body=""><p>Text <span data-spoiler="">surprise</span><img src="/api/v1/media/42/content"></p></div></details>'
     editor = new Editor({ extensions: [StarterKit, CollapsibleContent, Spoiler, RichTextImage], content: source })
     const first = editor.getHTML()
     editor.commands.setContent(first)

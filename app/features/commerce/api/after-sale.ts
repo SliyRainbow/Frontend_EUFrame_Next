@@ -42,7 +42,7 @@ export interface ReturnShipmentInput {
   trackingNo: string
 }
 
-const BASE_PATH = '/api/commerce/after-sales'
+const BASE_PATH = '/api/v1/commerce/claims'
 
 function afterSalePath(afterSaleId: string, action?: string): string {
   const path = `${BASE_PATH}/${encodeURIComponent(afterSaleId)}`
@@ -92,7 +92,7 @@ export async function fetchOrderAfterSales(
 ): Promise<AfterSale[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const list = await unwrap(
-    () => fetcher<AfterSaleApiView[]>(`/api/commerce/orders/${encodeURIComponent(orderId)}/after-sales`,
+    () => fetcher<AfterSaleApiView[]>(`/api/v1/commerce/orders/${encodeURIComponent(orderId)}/claims`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchOrderAfterSales'
   )
@@ -157,7 +157,7 @@ export async function shipAfterSaleReturn(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'return-shipment'), buildOptions({
+    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'shipment'), buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: { carrier: input.carrier, trackingNo: input.trackingNo },
@@ -173,5 +173,5 @@ export async function shipAfterSaleReturn(
  * 页面上的按钮是按旧状态画的，调用方据此重拉。认 409 而不细分 messageKey：每一种都是「页面过时了」。
  */
 export function isAfterSaleConflict(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409
+  return error instanceof ApiError && error.status === 409
 }

@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商户平台的资金页。
  *
@@ -139,7 +140,7 @@ async function nextPage(wrapper: VueWrapper, testId: string) {
 }
 
 function conflict(messageKey: string, message: string) {
-  return new ApiError(409, message, { code: 409, message, messageKey, data: null })
+  return new ApiError(409, message, messageKey, apiProblem(409, messageKey, message))
 }
 
 describe('MerchantFinancePage', () => {

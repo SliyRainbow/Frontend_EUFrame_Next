@@ -1,5 +1,6 @@
 export default {
   storageAdmin: {
+    serverTransitNotice: '该适配器上传需要服务器转传，不能设为默认上传位置。已有文件仍可读取。',
   "title": "存储位置",
   "description": "配置媒体文件的存储位置与交付方式",
   "create": "新增",

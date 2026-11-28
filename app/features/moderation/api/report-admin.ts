@@ -1,10 +1,10 @@
 /**
  * 管理后台举报中心服务。
  *
- * 后端契约（euframe-admin AdminReportController，/api/admin/reports/**，EDITOR 起步）：
- *   GET  /?status&targetType&page&size -> Result<PageResult<Item>>
- *   GET  /summary                      -> Result<{ openTotal, openByTargetType }>
- *   POST /{id}/handle                  -> Result<string>   body: { action: resolve|dismiss, note? }
+ * 后端契约（euframe-admin AdminReportController，/api/v1/admin/reports/**，EDITOR 起步）：
+ *   GET  /?status&targetType&page&size -> ApiData<PageApiData<Item>>
+ *   GET  /summary                      -> ApiData<{ openTotal, openByTargetType }>
+ *   POST /{id}/handle                  -> ApiData<string>   body: { action: resolve|dismiss, note? }
  */
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
@@ -70,7 +70,7 @@ export async function fetchAdminReports(
 ): Promise<SpringPage<AdminReportItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<SpringPage<ApiReportItem>>('/api/admin/reports', buildOptions({
+    () => fetcher<SpringPage<ApiReportItem>>('/api/v1/admin/reports', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       query: {
@@ -90,7 +90,7 @@ export async function fetchAdminReportSummary(
 ): Promise<AdminReportSummary> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<AdminReportSummary>('/api/admin/reports/summary', buildOptions({ apiBase: options.apiBase })),
+    () => fetcher<AdminReportSummary>('/api/v1/admin/reports/summary', buildOptions({ apiBase: options.apiBase })),
     'api.admin.fetchAdminReportSummary'
   )
 }
@@ -103,7 +103,7 @@ export async function handleAdminReport(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/reports/${encodeURIComponent(normalizeId(id, 'report id'))}/handle`,
+      `/api/v1/admin/reports/${encodeURIComponent(normalizeId(id, 'report id'))}/handle`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.handleAdminReport'

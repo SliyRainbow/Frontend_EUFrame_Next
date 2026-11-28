@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
@@ -43,15 +44,13 @@ function chapter(next: number | null = null) {
   }
 }
 
-function apiError(code: number, status = code) {
-  return Object.assign(new Error('failed'), { status, data: { code, message: '', data: null } })
-}
+
 
 function stubFetch(routes: Record<string, () => unknown>) {
   const fetch = vi.fn(async (url: string) => {
     const handler = routes[url]
     if (!handler) throw new Error(`unexpected request ${url}`)
-    return { code: 200, message: 'ok', data: handler() }
+    return { data: handler() }
   })
   ;(globalThis as Record<string, unknown>).$fetch = fetch
   return fetch
@@ -71,7 +70,7 @@ describe('literature chapter reader page', () => {
   })
 
   it('reads the chapter with concise metadata, neighbour titles and quiet end notice', async () => {
-    stubFetch({ '/api/content/articles/9': article, '/api/content/articles/9/chapters/12': () => chapter() })
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
     const wrapper = await mountPage()
 
     expect(wrapper.get('[data-testid="literature-chapter-title"]').text()).toBe('第二章：归途')
@@ -91,7 +90,7 @@ describe('literature chapter reader page', () => {
   })
 
   it('toggles the directory, supports reverse sorting and closes with Escape', async () => {
-    stubFetch({ '/api/content/articles/9': article, '/api/content/articles/9/chapters/12': () => chapter(13) })
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter(13) })
     const wrapper = await mountPage()
 
     const toggle = wrapper.get('[data-testid="literature-chapter-toc-open"]')
@@ -122,7 +121,7 @@ describe('literature chapter reader page', () => {
   })
 
   it('adjusts reading typography, line spacing and column width without colliding with the directory', async () => {
-    stubFetch({ '/api/content/articles/9': article, '/api/content/articles/9/chapters/12': () => chapter() })
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
     const wrapper = await mountPage()
 
     const tocToggle = wrapper.get('[data-testid="literature-chapter-toc-open"]')
@@ -161,8 +160,8 @@ describe('literature chapter reader page', () => {
 
   it('shows the rating gate when the chapter is above the reader\'s rating', async () => {
     stubFetch({
-      '/api/content/articles/9': article,
-      '/api/content/articles/9/chapters/12': () => { throw apiError(40331, 403) }
+      '/api/v1/content/articles/9': article,
+      '/api/v1/content/articles/9/chapters/12': () => { throw httpFailure(403, 'content.rating_restricted') }
     })
     const wrapper = await mountPage()
     expect(wrapper.find('[data-testid="rating-gate"]').exists()).toBe(true)
@@ -171,8 +170,8 @@ describe('literature chapter reader page', () => {
 
   it('says the chapter is gone instead of offering a retry', async () => {
     stubFetch({
-      '/api/content/articles/9': article,
-      '/api/content/articles/9/chapters/12': () => { throw apiError(404) }
+      '/api/v1/content/articles/9': article,
+      '/api/v1/content/articles/9/chapters/12': () => { throw httpFailure(404, 'api.not_found') }
     })
     const wrapper = await mountPage()
     const error = wrapper.get('[data-testid="literature-chapter-error"]')
@@ -182,9 +181,9 @@ describe('literature chapter reader page', () => {
 
   it('treats a malformed address as not found without asking the server', async () => {
     setMockRoute({ params: { id: '9', chapterId: 'latest' }, path: '/literature/9/chapters/latest' })
-    const fetch = stubFetch({ '/api/content/articles/9': article })
+    const fetch = stubFetch({ '/api/v1/content/articles/9': article })
     const wrapper = await mountPage()
     expect(wrapper.get('[data-testid="literature-chapter-error"]').text()).toContain('章节不存在或已下架')
-    expect(fetch.mock.calls.map(call => call[0])).not.toContain('/api/content/articles/9/chapters/latest')
+    expect(fetch.mock.calls.map(call => call[0])).not.toContain('/api/v1/content/articles/9/chapters/latest')
   })
 })

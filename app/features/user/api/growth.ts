@@ -103,7 +103,7 @@ export async function fetchSignInCalendar(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SignInCalendarVO>(
-      '/api/growth/signin/calendar',
+      '/api/v1/growth/signin/calendar',
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,
@@ -118,7 +118,7 @@ export async function performSignIn(options: GrowthServiceOptions): Promise<Sign
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SignInResultVO>(
-      '/api/growth/signin',
+      '/api/v1/growth/signin',
       buildOptions({ apiBase: options.apiBase, token: options.token, method: 'POST' })
     ),
     'api.user.performSignIn'
@@ -129,7 +129,7 @@ export async function fetchGrowthStats(options: GrowthServiceOptions): Promise<G
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<GrowthStatsVO>(
-      '/api/growth/stats',
+      '/api/v1/growth/stats',
       buildOptions({ apiBase: options.apiBase, token: options.token })
     ),
     'api.user.fetchGrowthStats'
@@ -140,7 +140,7 @@ export async function fetchLevelRules(options: PublicGrowthServiceOptions = {}):
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<LevelRuleVO[]>(
-      '/api/growth/levels',
+      '/api/v1/growth/levels',
       buildOptions({ apiBase: options.apiBase, token: options.token })
     ),
     'api.user.fetchLevelRules'

@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test } from '@playwright/test'
 
 test.use({ locale: 'zh-CN' })
@@ -18,8 +19,9 @@ test('a long suggested game title finds its article and opens the correct detail
   await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('q') === title)
   const result = page.getByTestId('search-content-feed').getByTestId('game-card')
   await expect(result).toContainText('冬日归途')
-  await expect(result).toHaveAttribute('href', '/games/977001')
-  await result.click()
+  const workLink = result.getByTestId('game-card-link')
+  await expect(workLink).toHaveAttribute('href', '/games/977001')
+  await workLink.click()
   await expect(page).toHaveURL(/\/games\/977001$/)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('冬日归途')
 })
@@ -31,7 +33,7 @@ test('search shares category cards and metadata, and uses neutral user avatar ic
   await expect(result.getByTestId('gallery-card')).toBeVisible()
   await expect(result.getByTestId('literature-book-card')).toContainText('4200字')
   await expect(result.getByTestId('literature-book-card')).toContainText('21 分钟')
-  await expect(result.getByTestId('music-mini-card-meta')).toHaveText('Browser fixture')
+  await expect(result.getByTestId('music-mini-card-author')).toHaveText('Browser fixture')
   await expect(result.getByTestId('music-mini-card-duration')).toHaveText('03:05')
   expect(await result.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: info.outputPath('search-cards.png'), fullPage: true })
@@ -50,9 +52,9 @@ test('an empty music search has no stale cards or empty frame while loading and 
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   let fail = true
-  await page.route('**/api/search/result?**', async route => {
+  await page.route('**/api/v1/search/result?**', async route => {
     await gate
-    if (fail) await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, data: null }) })
+    if (fail) await route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable")) })
     else await route.continue()
   })
   await result.getByTestId('search-tab-music').click()

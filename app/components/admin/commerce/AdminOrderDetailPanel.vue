@@ -84,7 +84,7 @@ async function load() {
     if (!request.current()) return
     if (error instanceof ApiError) {
       error.silent = true
-      if (error.code === 404) return
+      if (error.status === 404) return
     }
     failed.value = true
     feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))

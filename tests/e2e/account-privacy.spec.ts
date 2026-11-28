@@ -1,8 +1,9 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const account = { id: '42', username: 'privacy-owner', nickname: '隐私设置作者', role: 'USER', level: 2,
   birthday: '2000-03-31', privacy: 'FRIENDS', gender: 'UNKNOWN', contentCount: 0, followingCount: 12, followerCount: 8 }
 
@@ -15,23 +16,23 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
   const settings = { followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'FRIENDS' }
   let collection = 'PRIVATE'
   const changes: unknown[] = []
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/users/me/privacy', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/privacy', async route => {
     if (route.request().method() === 'PATCH') {
       changes.push(route.request().postDataJSON())
-      if (failed) return route.fulfill({ status: 503, body: '{"code":503}' })
+      if (failed) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
       Object.assign(settings, route.request().postDataJSON())
     } else if (delayRead) await new Promise<void>(resolve => { releaseRead = resolve })
     return fulfill(route, settings)
   })
-  await page.route('**/api/collections/default/settings', route => {
+  await page.route('**/api/v1/collections/default/settings', route => {
     if (route.request().method() === 'PUT') collection = route.request().postDataJSON().visibility
     return fulfill(route, { visibility: collection })
   })
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, account)
@@ -45,7 +46,7 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
   await expect(page.getByTestId('collection-visibility')).toHaveCount(0)
   await expect(page.locator('#acc-privacy')).toHaveCount(0)
   const tabs = page.getByTestId('account-section-tabs')
-  await expect(tabs.locator('a')).toHaveText(['个人资料', '隐私设置', '账号安全', '收货地址'])
+  await expect(tabs.locator('a')).toHaveText(['个人资料', '隐私设置', '账号安全', '开发者应用', '收货地址'])
   delayRead = true
   await tabs.getByRole('link', { name: '隐私设置', exact: true }).click()
   const section = page.getByTestId('account-privacy')
@@ -101,19 +102,19 @@ test('private social lists are explained without requesting their members', asyn
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const visitor = { id: '43', username: 'privacy-visitor', nickname: '访客', role: 'USER' }
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, visitor) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, visitor) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, visitor)
   })
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   let listRequests = 0
-  await page.route('**/api/users/42', route => fulfill(route, { ...account, followingListVisible: false, followerListVisible: false, birthday: null, birthdayMonthDay: null }))
-  await page.route(/\/api\/users\/42\/(following|followers)(?:\?.*)?$/, route => {
+  await page.route('**/api/v1/users/42', route => fulfill(route, { ...account, followingListVisible: false, followerListVisible: false, birthday: null, birthdayMonthDay: null }))
+  await page.route(/\/api\/v1\/users\/42\/(following|followers)(?:\?.*)?$/, route => {
     listRequests++
-    return route.fulfill({ status: 403, body: '{"code":403}' })
+    return route.fulfill({ status: 403, contentType: 'application/problem+json', json: apiProblem(403, "api.forbidden") })
   })
   await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=following'))
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')

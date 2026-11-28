@@ -5,7 +5,7 @@ test.use({ locale: 'zh-CN' })
 const topicId = '994601'
 const nextTopicId = '994602'
 const coverUrl = '/forum-topic-authored-cover.svg'
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 function topic(id = topicId, overrides: Partial<ForumTopicDetail> = {}): ForumTopicDetail {
   return {
@@ -33,28 +33,28 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
   page.on('pageerror', error => errors.push(error.message))
   page.on('requestfailed', request => {
     const path = new URL(request.url()).pathname
-    if (request.failure()?.errorText === 'net::ERR_ABORTED' && /\/api\/forum\/topics\/\d+\/related$/.test(path)) return
+    if (request.failure()?.errorText === 'net::ERR_ABORTED' && /\/api\/v1\/forum\/topics\/\d+\/related$/.test(path)) return
     if (path.startsWith('/api/')) errors.push(`${request.failure()?.errorText} ${path}`)
   })
   page.on('response', response => {
     const path = new URL(response.url()).pathname
-    if (path.startsWith('/api/') && path !== '/api/users/me' && response.status() >= 400) errors.push(`${response.status()} ${path}`)
+    if (path.startsWith('/api/') && path !== '/api/v1/me/profile' && response.status() >= 400) errors.push(`${response.status()} ${path}`)
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/forum/highlights', route => fulfill(route, []))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/subjects**', route => fulfill(route, []))
-  await page.route('**/api/forum/boards', route => fulfill(route, [{ id: '994600', slug: 'general', name: '社区讨论', description: '分享创作与日常。',
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, [{ id: '994600', slug: 'general', name: '社区讨论', description: '分享创作与日常。',
     icon: 'i-lucide-messages-square', categorySlug: 'community', categoryName: '社区', viewAccess: 'PUBLIC', postAccess: 'SIGNIN',
     topicCount: 2, replyCount: 0, followCount: 0, followed: false, lastActiveAt: detail.createdAt }]))
-  await page.route('**/api/forum/moderation/boards/*/moderators', route => fulfill(route, []))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [summary(detail)], nextCursor: null, hasMore: false }))
-  await page.route(`**/api/forum/topics/${detail.id}`, route => fulfill(route, detail))
-  if (options.next) await page.route(`**/api/forum/topics/${options.next.id}`, route => fulfill(route, options.next))
-  await page.route(/\/api\/forum\/topics\/\d+\/replies(?:\?.*)?$/, route => fulfill(route, { items: [], highlighted: [], nextCursor: null, hasMore: false }))
-  await page.route(/\/api\/forum\/topics\/\d+\/related(?:\?.*)?$/, route => fulfill(route, options.next ? [summary(options.next)] : []))
-  await page.route('**/api/users/994609', route => fulfill(route, { id: '994609', username: 'cover-fixture', nickname: '旅行记录员', role: 'USER',
+  await page.route('**/api/v1/forum/moderation/boards/*/moderators', route => fulfill(route, []))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [summary(detail)], nextCursor: null, hasMore: false }))
+  await page.route(`**/api/v1/forum/topics/${detail.id}`, route => fulfill(route, detail))
+  if (options.next) await page.route(`**/api/v1/forum/topics/${options.next.id}`, route => fulfill(route, options.next))
+  await page.route(/\/api\/v1\/forum\/topics\/\d+\/replies(?:\?.*)?$/, route => fulfill(route, { items: [], highlighted: [], nextCursor: null, hasMore: false }))
+  await page.route(/\/api\/v1\/forum\/topics\/\d+\/related(?:\?.*)?$/, route => fulfill(route, options.next ? [summary(options.next)] : []))
+  await page.route('**/api/v1/users/994609', route => fulfill(route, { id: '994609', username: 'cover-fixture', nickname: '旅行记录员', role: 'USER',
     avatar: '', banner: '', bio: '记录旅途中的故事。', level: 1, experience: 0, followed: false, contentCount: 2, followingCount: 0, followerCount: 0 }))
   await page.route(`**${coverUrl}`, async route => {
     coverRequests.push(route.request().url())

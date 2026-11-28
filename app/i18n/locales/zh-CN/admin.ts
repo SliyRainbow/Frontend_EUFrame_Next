@@ -1893,9 +1893,11 @@ export default {
         },
         mall_payment: {
           epayEnabled: '启用现金支付（易支付）',
+          epayAlipayEnabled: '启用支付宝', epayWechatEnabled: '启用微信支付',
           epayGateway: '易支付网关地址',
           epayPid: '商户号（PID）',
-          epayKey: '商户密钥（KEY）'
+          epayMerchantPrivateKey: '商户 RSA 私钥',
+          epayPlatformPublicKey: '平台 RSA 公钥',
         },
         storage_config: {
           mediaUploadProvider: '投稿媒体上传存储',
@@ -1952,8 +1954,10 @@ export default {
           minWithdrawAmount: '商户单笔提现最低金额（最多两位小数，上限 100000 元）。'
         },
         mall_payment: {
+          epayAlipayEnabled: '仅开启商户平台已开通的渠道；用户会在本站选择后进入对应付款页面。', epayWechatEnabled: '仅开启商户平台已开通的渠道；用户会在本站选择后进入对应付款页面。',
           epayGateway: '易支付兼容接口的网关地址（不含末尾斜杠），同步回跳与异步通知地址由后端自动拼接。',
-          epayKey: '用于接口签名与异步通知验签的 MD5 密钥，请妥善保管以防伪造支付回调。'
+          epayMerchantPrivateKey: '用于 SHA256WithRSA 请求签名，支持 PEM 或 Base64，至少 2048 位。加密保存，留空保留原值。',
+          epayPlatformPublicKey: '填写支付平台公钥，用于验证支付通知和接口响应；不是商户公钥。',
         },
         storage_config: {
           mediaUploadProvider: '切换后仅影响新建上传会话；已有会话继续使用创建时绑定的存储服务。凭据通过服务端环境变量配置。',
@@ -1976,7 +1980,7 @@ export default {
       },
       opt: {
         role: { USER: '普通用户', EDITOR: '审核员', MERCHANT: '商户', VIP: '会员', ADMIN: '管理员' },
-        storage: { local: '本地', '123pan': '123 云盘', oss: '阿里云 OSS', s3: 'S3 兼容存储' },
+        storage: { local: '本地', oss: '阿里云 OSS', s3: 'S3 兼容存储' },
         delivery: { local: '后端受控读取', s3Presign: 'S3 预签名地址', workerGateway: 'Cloudflare Worker 网关' },
         level: { info: '信息', warning: '警告', critical: '严重' },
         smtpSecurity: { SSL: 'SSL/TLS（常用 465 端口）', STARTTLS: 'STARTTLS（常用 587 端口）', NONE: '不加密（仅限内网）' }

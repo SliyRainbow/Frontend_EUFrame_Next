@@ -46,7 +46,7 @@ export async function createAdminTaxonomyDimension(
 ): Promise<ContentTaxonomyDimension> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<ContentTaxonomyDimension>(
-    `/api/admin/content/taxonomy/dimensions?type=${encodeURIComponent(type)}`,
+    `/api/v1/admin/content/taxonomy/dimensions?type=${encodeURIComponent(type)}`,
     buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
   ), 'api.admin.createAdminTaxonomyDimension')
 }
@@ -58,7 +58,7 @@ export async function updateAdminTaxonomyDimension(
 ): Promise<ContentTaxonomyDimension> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<ContentTaxonomyDimension>(
-    `/api/admin/content/taxonomy/dimensions/${encodeURIComponent(id)}`,
+    `/api/v1/admin/content/taxonomy/dimensions/${encodeURIComponent(id)}`,
     buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
   ), 'api.admin.updateAdminTaxonomyDimension')
 }
@@ -70,7 +70,7 @@ export async function createAdminTaxonomyTerm(
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<ContentTaxonomyTerm>(
-    `/api/admin/content/taxonomy/dimensions/${encodeURIComponent(dimensionId)}/terms`,
+    `/api/v1/admin/content/taxonomy/dimensions/${encodeURIComponent(dimensionId)}/terms`,
     buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
   ), 'api.admin.createAdminTaxonomyTerm')
 }
@@ -82,7 +82,7 @@ export async function updateAdminTaxonomyTerm(
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(() => fetcher<ContentTaxonomyTerm>(
-    `/api/admin/content/taxonomy/terms/${encodeURIComponent(id)}`,
+    `/api/v1/admin/content/taxonomy/terms/${encodeURIComponent(id)}`,
     buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
   ), 'api.admin.updateAdminTaxonomyTerm')
 }

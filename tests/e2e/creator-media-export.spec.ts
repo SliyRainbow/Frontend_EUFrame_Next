@@ -10,7 +10,7 @@ test('creator manages owned uploads and downloads published novels in reader for
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  expect((await context.request.get('/api/content/media-assets')).status()).toBe(401)
+  expect((await context.request.get('/api/v1/media')).status()).toBe(401)
   await loginLiveFixture(page)
 
   await page.goto('/community/topic/977501')
@@ -20,8 +20,10 @@ test('creator manages owned uploads and downloads published novels in reader for
   await expect(badges).toContainText('精华')
   const titleBounds = await heading.getByRole('heading', { level: 1 }).boundingBox()
   const badgeBounds = await badges.boundingBox()
-  expect(badgeBounds!.x).toBeGreaterThanOrEqual(titleBounds!.x + titleBounds!.width)
-  expect(Math.abs(badgeBounds!.y - titleBounds!.y)).toBeLessThan(12)
+  // A long title may wrap the badges onto the next flex row.
+  const sameRow = Math.abs(badgeBounds!.y - titleBounds!.y) < 12
+  if (sameRow) expect(badgeBounds!.x).toBeGreaterThanOrEqual(titleBounds!.x + titleBounds!.width - 1)
+  else expect(badgeBounds!.y).toBeGreaterThanOrEqual(titleBounds!.y + titleBounds!.height - 1)
   expect(await heading.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: info.outputPath('forum-title-badges.png'), fullPage: true })
 
@@ -44,17 +46,18 @@ test('creator manages owned uploads and downloads published novels in reader for
 
   const referenced = page.locator('[data-testid="media-library-item"][data-asset-id="975101"]')
   await expect(referenced.getByTestId('media-delete').getByRole('button')).toBeDisabled()
-  const blocked = await context.request.delete('/api/content/media-assets/975101', { headers: { 'X-EUFrame-CSRF': '1' } })
+  const blocked = await context.request.delete('/api/v1/media/975101', { headers: { 'X-EUFrame-CSRF': '1' } })
   expect(blocked.status()).toBe(409)
   await expect(referenced).toBeVisible()
   await item.getByTestId('media-delete').click()
   await page.getByTestId('media-manage-confirm').click()
   await expect(dialog).toHaveCount(0)
   await expect(item).toHaveCount(0)
-  expect((await context.request.get(`/api/content/media-assets/${id}/access-url`)).status()).toBe(404)
-  expect((await context.request.patch('/api/content/media-assets/975101', { data: { filename: 'unsafe.png' } })).status()).toBe(403)
+  expect((await context.request.post(`/api/v1/media/${id}/grants`, { data: { purpose: 'PREVIEW' }, headers: { 'X-EUFrame-CSRF': '1' } })).status()).toBe(404)
+  expect((await context.request.patch('/api/v1/media/975101', { data: { filename: 'unsafe.png' } })).status()).toBe(403)
 
   await page.goto('/literature/977003')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('搜索回归文学')
   for (const format of ['EPUB', 'TXT', 'MOBI']) {
     await page.getByTestId('article-action-rail').getByRole('button', { name: /下载/ }).click()

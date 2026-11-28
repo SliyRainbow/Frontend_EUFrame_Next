@@ -96,7 +96,7 @@ function mapTopic(value: ApiTopicItem): AdminForumTopicItem {
 export async function fetchAdminForumBoards(options: ApiRequestOptions = {}): Promise<AdminForumBoard[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const boards = await unwrap(
-    () => fetcher<ApiBoard[]>('/api/admin/forum/boards', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
+    () => fetcher<ApiBoard[]>('/api/v1/admin/forum/boards', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.admin.fetchAdminForumBoards'
   )
   return boards.map(mapBoard)
@@ -108,7 +108,7 @@ export async function createAdminForumBoard(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const id = await unwrap(
-    () => fetcher<ApiId>('/api/admin/forum/boards',
+    () => fetcher<ApiId>('/api/v1/admin/forum/boards',
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })),
     'api.admin.createAdminForumBoard'
   )
@@ -123,8 +123,8 @@ export async function updateAdminForumBoard(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/update`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })
+      `/api/v1/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PUT', body: payload })
     ),
     'api.admin.updateAdminForumBoard'
   )
@@ -137,7 +137,7 @@ export async function fetchAdminForumBoardCategories(
 ): Promise<AdminForumBoardCategory[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
-    () => fetcher<ApiBoardCategory[]>('/api/admin/forum/board-categories', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
+    () => fetcher<ApiBoardCategory[]>('/api/v1/admin/forum/categories', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.admin.fetchAdminForumBoardCategories'
   )
   return rows.map(row => ({ ...row, id: normalizeId(row.id, 'category id') }))
@@ -149,7 +149,7 @@ export async function createAdminForumBoardCategory(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const id = await unwrap(
-    () => fetcher<ApiId>('/api/admin/forum/board-categories',
+    () => fetcher<ApiId>('/api/v1/admin/forum/categories',
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })),
     'api.admin.createAdminForumBoardCategory'
   )
@@ -158,17 +158,17 @@ export async function createAdminForumBoardCategory(
 
 async function categoryAction(
   id: ApiId,
-  action: 'update' | 'delete',
-  body: Record<string, unknown>,
+  method: 'PUT' | 'DELETE',
+  body: Record<string, unknown> | undefined,
   options: ApiRequestOptions
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/board-categories/${encodeURIComponent(normalizeId(id, 'category id'))}/${action}`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body })
+      `/api/v1/admin/forum/categories/${encodeURIComponent(normalizeId(id, 'category id'))}`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method, body })
     ),
-    action === 'delete' ? '分类删除失败' : '分类更新失败'
+    method === 'DELETE' ? '分类删除失败' : '分类更新失败'
   )
 }
 
@@ -177,11 +177,11 @@ export function updateAdminForumBoardCategory(
   payload: { name: string, sort: number },
   options: ApiRequestOptions = {}
 ) {
-  return categoryAction(id, 'update', payload, options)
+  return categoryAction(id, 'PUT', payload, options)
 }
 
 export function deleteAdminForumBoardCategory(id: ApiId, options: ApiRequestOptions = {}) {
-  return categoryAction(id, 'delete', {}, options)
+  return categoryAction(id, 'DELETE', undefined, options)
 }
 
 export async function fetchAdminForumTopics(
@@ -190,7 +190,7 @@ export async function fetchAdminForumTopics(
 ): Promise<SpringPage<AdminForumTopicItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<SpringPage<ApiTopicItem>>('/api/admin/forum/topics', buildOptions({
+    () => fetcher<SpringPage<ApiTopicItem>>('/api/v1/admin/forum/topics', buildOptions({
       apiBase: options.apiBase, signal: options.signal,
       query: {
         status: request.status,
@@ -213,7 +213,7 @@ export async function reviewAdminForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/review`,
+      `/api/v1/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/review`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })
     ),
     'api.admin.reviewAdminForumTopic'
@@ -228,7 +228,7 @@ export async function moderateAdminForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/moderate`,
+      `/api/v1/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/moderate`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })
     ),
     'api.admin.moderateAdminForumTopic'
@@ -244,7 +244,7 @@ async function topicAction(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/${action}`,
+      `/api/v1/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/${action}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: action === 'restore' ? {} : { reason } })
     ),
     'api.admin.topicAction'
@@ -271,7 +271,7 @@ export async function deleteAdminForumReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`,
+      `/api/v1/admin/forum/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { reason } })
     ),
     'api.admin.deleteAdminForumReply'
@@ -295,7 +295,7 @@ export async function fetchAdminForumModerators(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
     () => fetcher<AdminForumModerator[]>(
-      `/api/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/moderators`,
+      `/api/v1/admin/forum/boards/${encodeURIComponent(normalizeId(boardId, 'board id'))}/moderators`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminForumModerators'
@@ -315,7 +315,7 @@ function moderatorAction(
   const normalizedUserId = normalizeId(userId, 'user id')
   return unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/boards/${encodeURIComponent(normalizedBoardId)}/${path}`,
+      `/api/v1/admin/forum/boards/${encodeURIComponent(normalizedBoardId)}/${path}`,
       buildOptions({
         apiBase: options.apiBase, signal: options.signal,
         method: 'POST',
@@ -359,7 +359,7 @@ export async function fetchAdminForumModeratorApplications(
 ): Promise<AdminForumModeratorApplication[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const rows = await unwrap(
-    () => fetcher<ApiApplication[]>('/api/admin/forum/moderator-applications',
+    () => fetcher<ApiApplication[]>('/api/v1/admin/forum/moderators/applications',
       buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { status } })),
     'api.admin.fetchAdminForumModeratorApplications'
   )
@@ -382,7 +382,7 @@ export function handleAdminForumModeratorApplication(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<string>(
-      `/api/admin/forum/moderator-applications/${encodeURIComponent(normalizeId(id, 'application id'))}/${decision}`,
+      `/api/v1/admin/forum/moderators/applications/${encodeURIComponent(normalizeId(id, 'application id'))}/${decision}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { note } })
     ),
     'api.admin.handleAdminForumModeratorApplication'

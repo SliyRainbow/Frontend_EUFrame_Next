@@ -68,12 +68,16 @@ tests/                   unit / components / pages / e2e
 
 ---
 
+## API 客户端
+
+业务 JSON 接口统一使用 `/api/v1`。网站通过 HttpOnly Cookie 登录，官方 App 可在自己的登录页向 `POST /api/v1/auth/native/sessions` 提交站内账号和密码。用户在「账号设置 → 开发者应用」登记第三方服务端应用，公开目录规范位于 `/api/v1/openapi.json`。
+
 ## 开发约定
 
-1. **REST 请求统一走 `app/services/http.ts`**：它负责解包 `Result`、给写请求加上 `X-EUFrame-CSRF: 1` 头、带 Cookie 以及处理登录态静默刷新。业务接口按领域放进 `app/features/<业务>/api/`，不要在组件里直接调 `fetch`。
+1. **REST 请求统一走 `app/services/http.ts`**：它负责解包 `{ data }` 并解析 RFC 9457 错误、给写请求加上 `X-EUFrame-CSRF: 1` 头、带 Cookie 以及处理登录态静默刷新。业务接口按领域放进 `app/features/<业务>/api/`，不要在组件里直接调 `fetch`。
 2. **ID 一律用字符串**：后端主键是 64 位长整型，超出 JS 安全整数范围，不要对 ID 调 `Number()` 或 `parseInt()`。
-3. **新增顶层接口前缀记得加白名单**：[`nuxt.config.ts`](nuxt.config.ts) 里的 `apiPrefixes` 只转发列出的前缀，后端新开顶层 `/api/<xxx>` 时要同步补上，否则浏览器里会 404。
-4. **WebSocket 直连后端**：Nitro 的普通路由代理不转发 WebSocket Upgrade，连接走 `NUXT_PUBLIC_WS_BASE`，鉴权用 `/api/auth/ws-ticket` 换取的短期票据。
+3. **路由边界**：业务接口在 `/api/v1` 下按领域组织。OAuth 服务端凭据、QQ/支付回调与媒体交付采用专门的协议入口；Nitro 只代理这些已登记的路径。
+4. **WebSocket 直连后端**：Nitro 的普通路由代理不转发 WebSocket Upgrade，连接走 `NUXT_PUBLIC_WS_BASE`，鉴权用 `/api/v1/auth/socket/ticket` 换取的短期票据。
 5. **注意 SSR 状态隔离**：跨组件状态用 `useState`，不要在普通 `.ts` 顶层放可变的 `ref` / `reactive`，否则会在不同用户的 SSR 请求之间串数据。纯浏览器对象放 `app/runtime/*.client.ts`。
 6. **主滚动容器在 `AppShell` 内部**：常规页面在 `[data-testid="app-content"]` 内滚动而不是 `window`，滚动位置恢复由 `router.options.ts` 和 `utils/layout-scroll.ts` 处理。
 7. **中英文词条同步改**：改 `zh-CN` 时记得同步改 `en-US`，单测会检查两边键名是否对齐。

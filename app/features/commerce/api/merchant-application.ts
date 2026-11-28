@@ -7,7 +7,7 @@ export interface MerchantApplicationRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/merchant-applications'
+const BASE_PATH = '/api/v1/commerce/merchants/applications'
 
 /**
  * 取自己最近一次入驻申请。

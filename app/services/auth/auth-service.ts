@@ -3,8 +3,8 @@
  *
  * 长期会话凭据由后端写入 HttpOnly Cookie；注册、登录及状态同步由会话组合函数协调。
  */
-import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import { isUnauthenticated } from '../api-business-code'
+import { requestNoContent, ApiError, toApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
+import { isUnauthenticated } from '../api-problem-code'
 import type { ApiId } from '../../utils/id'
 import { withSessionMutationLock } from './session-mutation-lock'
 
@@ -25,7 +25,7 @@ export interface AuthUserDTO {
   username: string
   /**
    * 后端角色（USER / EDITOR / MERCHANT / VIP / ADMIN）。登录接口当前不下发，
-   * 由 fetchCurrentSession()（/api/users/me）补全；未知则空串。
+   * 由 fetchCurrentSession()（/api/v1/me/profile）补全；未知则空串。
    * 仅用于前端导航/守卫判断，权威决策仍以后端鉴权为准。
    */
   role: AuthRole
@@ -68,7 +68,7 @@ interface BackendUserDTO {
   nickname: string | null
   email: string | null
   avatar: string | null
-  /** /api/users/me 返回 UserProfileResponse.role；登录/注册接口不带此字段。 */
+  /** /api/v1/me/profile 返回 UserProfileResponse.role；登录/注册接口不带此字段。 */
   role: string | null
 }
 
@@ -98,7 +98,7 @@ function mapLoginResponse(res: LoginResponseDTO, fallbackEmail = ''): AuthSessio
 export async function loginWithPassword(payload: LoginRequestDTO, options: AuthServiceOptions = {}): Promise<AuthSessionDTO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await withSessionMutationLock(() => unwrap(
-    fetcher<LoginResponseDTO>('/api/auth/login', buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })),
+    fetcher<LoginResponseDTO>('/api/v1/auth/login', buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload })),
     'api.auth.loginWithPassword'
   ))
   return mapLoginResponse(data, payload.account.includes('@') ? payload.account : '')
@@ -115,7 +115,7 @@ export async function registerAccount(payload: RegisterRequestDTO, options: Auth
     ...(payload.code ? { code: payload.code.trim() } : {})
   }
   await unwrap(
-    fetcher<LoginResponseDTO>('/api/auth/register', buildOptions({ apiBase: options.apiBase, method: 'POST', body: registerBody })),
+    fetcher<LoginResponseDTO>('/api/v1/auth/register', buildOptions({ apiBase: options.apiBase, method: 'POST', body: registerBody })),
     'api.auth.registerAccount'
   )
   // 注册成功后立刻登录；长期凭据由后端写入 HttpOnly cookie。
@@ -124,46 +124,42 @@ export async function registerAccount(payload: RegisterRequestDTO, options: Auth
 
 /** 注册前往邮箱发验证码；只有后台要求注册验证邮箱时可用 */
 export async function requestRegistrationCode(email: string, options: AuthServiceOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>('/api/auth/register/email-code', buildOptions({ apiBase: options.apiBase, method: 'POST', body: { email: email.trim() } })),
+  await requestNoContent(
+    '/api/v1/auth/register/code',
+    { ...options, method: 'POST', body: { email: email.trim() } },
     'api.auth.requestRegistrationCode'
   )
 }
 
 /** 找回密码第一步：往绑定的邮箱发验证码。不论这个邮箱有没有注册，成功的回应都一样 */
 export async function requestPasswordResetCode(email: string, options: AuthServiceOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>('/api/auth/password-reset/email-code', buildOptions({ apiBase: options.apiBase, method: 'POST', body: { email: email.trim() } })),
+  await requestNoContent(
+    '/api/v1/auth/password/reset/code',
+    { ...options, method: 'POST', body: { email: email.trim() } },
     'api.auth.requestPasswordResetCode'
   )
 }
 
 /** 找回密码第二步：凭验证码设新密码。成功后所有旧会话失效，要用新密码重新登录 */
 export async function resetPasswordWithCode(payload: PasswordResetDTO, options: AuthServiceOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>('/api/auth/password-reset', buildOptions({
-      apiBase: options.apiBase,
-      method: 'POST',
-      body: { email: payload.email.trim(), code: payload.code.trim(), password: payload.password }
-    })),
+  await requestNoContent(
+    '/api/v1/auth/password/reset',
+    { ...options, method: 'POST', body: { email: payload.email.trim(), code: payload.code.trim(), password: payload.password } },
     'api.auth.resetPasswordWithCode'
   )
 }
 
 /**
- * 调 /api/users/me 拉当前会话用户。cookie 由浏览器自动带（credentials: 'include'）。
+ * 调 /api/v1/me/profile 拉当前会话用户。cookie 由浏览器自动带（credentials: 'include'）。
  * 没登录（见 isUnauthenticated）转成 null；网络和 5xx 故障向上传递，不能视为会话过期。
  * 这是探测，不是用户的操作：失败一律不弹全局提示（silent），会话失效时全局钩子照样清掉本地登录态。
  */
 export async function fetchCurrentSession(options: AuthServiceOptions = {}): Promise<AuthUserDTO | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   try {
-    // 走 unwrap：工厂形态让 40101 有机会先经刷新恢复再判会话。
+    // 走 unwrap：工厂形态让 auth.access_expired 有机会先经刷新恢复再判会话。
     const data = await unwrap(
-      () => fetcher<BackendUserDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase })),
+      () => fetcher<BackendUserDTO>('/api/v1/me/profile', buildOptions({ apiBase: options.apiBase })),
       'api.auth.fetchCurrentSession',
       { silent: true }
     )
@@ -179,32 +175,26 @@ export async function fetchCurrentSession(options: AuthServiceOptions = {}): Pro
       role: data.role ?? ''
     }
   } catch (reason) {
-    if (reason instanceof ApiError && isUnauthenticated(reason.code)) return null
+    if (reason instanceof ApiError && isUnauthenticated(reason.status)) return null
     throw reason
   }
 }
 
 /**
- * 调 POST /api/auth/logout 让后端清 HttpOnly cookie。
+ * 调 POST /api/v1/auth/logout 让后端清 HttpOnly cookie。
  * 失败抛出供全局反馈与调用方识别；本地会话清理由 composable 独立完成。
  */
 export async function logoutSession(options: AuthServiceOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await withSessionMutationLock(() => unwrap(
-      fetcher<void>('/api/auth/logout', buildOptions({ apiBase: options.apiBase, method: 'POST' })),
-      'api.auth.logoutSession'
+  await withSessionMutationLock(() => requestNoContent(
+    '/api/v1/auth/logout', { ...options, method: 'POST' }, 'api.auth.logoutSession', { replay: false }
   ))
 }
 
-/** access 过期但可刷新的信号码（B6）。后端 RefreshSessionService.ACCESS_EXPIRED_CODE 对齐。 */
-export const ACCESS_EXPIRED_CODE = 40101
-/** 刷新令牌被拒绝：无效/已撤销/盗用后 family 撤销，必须丢弃会话重新登录。 */
-export const REFRESH_REJECTED_CODE = 40102
 
 export type RefreshResult = 'refreshed' | 'rejected'
 
 /**
- * 调 POST /api/auth/refresh：用 HttpOnly 刷新 cookie 换新 access（B6）。
+ * 调 POST /api/v1/auth/refresh：用 HttpOnly 刷新 cookie 换新 access（B6）。
  * 两个刷新 cookie（euframe_refresh）与新 access cookie 都由后端在本响应写回。
  *
  * - refreshed：新令牌已就位，调用方应重放原请求一次。
@@ -216,15 +206,11 @@ export async function refreshSession(options: AuthServiceOptions = {}): Promise<
   // No unwrap/replayer here: the outer business request owns the final error
   // notification, and refresh must never recursively try to refresh itself.
   try {
-    const result = await fetcher<{ refreshed: boolean }>('/api/auth/refresh',
+    const result = await fetcher<{ refreshed: boolean }>('/api/v1/auth/refresh',
       buildOptions({ apiBase: options.apiBase, method: 'POST' }))
-    if (result.code !== 200) throw new ApiError(result.code, result.message || '会话刷新失败', result)
     return result.data?.refreshed === true ? 'refreshed' : 'rejected'
   } catch (error) {
-    if (error instanceof ApiError) throw error
-    const failure = error as { data?: { code?: number, message?: string }, statusCode?: number }
-    throw new ApiError(failure?.data?.code ?? failure?.statusCode ?? 0,
-      failure?.data?.message || '会话刷新失败')
+    throw toApiError(error, 'api.auth.refreshSession')
   }
 }
 
@@ -232,19 +218,14 @@ export async function refreshSession(options: AuthServiceOptions = {}): Promise<
 export async function hasCurrentAccessSession(options: AuthServiceOptions = {}, expectedUserId?: string): Promise<boolean> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   try {
-    const result = await fetcher<BackendUserDTO>('/api/users/me', buildOptions({ apiBase: options.apiBase }))
-    if (result.code === 200) {
-      if (expectedUserId && String(result.data?.id) !== expectedUserId) {
+    const result = await fetcher<BackendUserDTO>('/api/v1/me/profile', buildOptions({ apiBase: options.apiBase }))
+    if (expectedUserId && String(result.data?.id) !== expectedUserId) {
         throw new DOMException('Authentication session changed', 'AbortError')
       }
       return result.data?.id != null
-    }
-    if (isUnauthenticated(result.code)) return false
-    throw new ApiError(result.code, result.message || '会话检查失败')
-  } catch (error) {
-    const failure = error as { data?: { code?: number }, statusCode?: number }
-    const code = error instanceof ApiError ? error.code : failure?.data?.code ?? failure?.statusCode
-    if (code !== undefined && isUnauthenticated(code)) return false
+  } catch (cause) {
+    const error = toApiError(cause, 'api.auth.refreshSession')
+    if (isUnauthenticated(error.status)) return false
     throw error
   }
 }
@@ -262,7 +243,7 @@ export async function fetchWebSocketTicket(options: AuthServiceOptions = {}): Pr
   const fetcher = options.fetcher ?? getDefaultFetcher()
   try {
     const data = await unwrap(
-      () => fetcher<{ ticket?: string | null }>('/api/auth/ws-ticket', buildOptions({ apiBase: options.apiBase, method: 'POST' })),
+      () => fetcher<{ ticket?: string | null }>('/api/v1/auth/socket/ticket', buildOptions({ apiBase: options.apiBase, method: 'POST' })),
       'api.auth.fetchWebSocketTicket',
       { silent: true }
     )

@@ -64,7 +64,7 @@ interface AdminOrderDetailApiView {
   refunds: RefundApiView[]
 }
 
-const BASE_PATH = '/api/admin/commerce/orders'
+const BASE_PATH = '/api/v1/admin/commerce/orders'
 
 function mapCashPayment(view: CashPaymentApiView): CashPayment {
   return {
@@ -126,7 +126,7 @@ export async function fetchRefundsDue(
 ): Promise<CashPaymentPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<Omit<CashPaymentPage, 'content'> & { content: CashPaymentApiView[] }>(`${BASE_PATH}/refunds-due`,
+    () => fetcher<Omit<CashPaymentPage, 'content'> & { content: CashPaymentApiView[] }>(`${BASE_PATH}/refunds/pending`,
       buildOptions({
         apiBase: options.apiBase,
         signal: options.signal,

@@ -34,17 +34,17 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     await loginLiveFixture(admin, `acceptance_admin_${device}`)
     await seller.goto('/merchant/finance')
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
-    const summary = (await (await seller.request.get('/api/commerce/merchant/settlements/summary')).json()).data
+    const summary = (await (await seller.request.get('/api/v1/commerce/merchant/settlements/summary')).json()).data
     expect(Number(summary.settledCommissionAmount)).toBe(0.5)
     expect(Number(summary.settledNetAmount)).toBe(9.5)
     expect(Number(summary.settledOrders)).toBe(2)
     expect(Number(summary.settledPoints)).toBe(90)
-    expect(Number((await (await seller.request.get('/api/users/me')).json()).data.points)).toBe(90)
+    expect(Number((await (await seller.request.get('/api/v1/me/profile')).json()).data.points)).toBe(90)
 
     await seller.getByTestId('merchant-finance-account-edit').click()
     await field(seller, 'merchant-payout-account-holder', '合成测试收款人')
     await field(seller, 'merchant-payout-account-no', `acceptance-${device}@example.test`)
-    const account = await action(seller, 'PUT', '/api/commerce/merchant/payout-account',
+    const account = await action(seller, 'PUT', '/api/v1/commerce/merchant/payout',
       () => seller.getByTestId('merchant-payout-account-save').click())
     expect(account.accountMask).not.toContain(`acceptance-${device}`)
     await expect(seller.getByTestId('merchant-payout-account-dialog')).toHaveCount(0)
@@ -52,7 +52,7 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     async function withdraw(amount: string): Promise<string> {
       await seller.getByTestId('merchant-finance-apply').click()
       await field(seller, 'merchant-withdrawal-amount', amount)
-      const created = await action(seller, 'POST', '/api/commerce/merchant/withdrawals',
+      const created = await action(seller, 'POST', '/api/v1/commerce/merchant/withdrawals',
         () => seller.getByTestId('merchant-withdrawal-submit').click())
       await expect(seller.getByTestId('merchant-withdrawal-dialog')).toHaveCount(0)
       return String(created.id)
@@ -67,7 +67,7 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     await admin.goto('/admin/commerce/withdrawals')
     await admin.getByTestId(`admin-withdrawals-reject-${rejected}`).click()
     await field(admin, 'admin-withdrawals-reject-reason', '验收驳回释放可提现余额。')
-    await action(admin, 'POST', `/api/admin/commerce/withdrawals/${rejected}/reject`,
+    await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${rejected}/reject`,
       () => admin.getByTestId('admin-withdrawals-reject-confirm').click())
     await seller.reload()
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
@@ -76,21 +76,21 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     const paid = await withdraw('4.00')
     await admin.reload()
     await admin.getByTestId(`admin-withdrawals-start-${paid}`).click()
-    const payout = await action(admin, 'POST', `/api/admin/commerce/withdrawals/${paid}/payout`,
+    const payout = await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${paid}/payout`,
       () => admin.getByTestId('admin-withdrawal-payout-claim').click())
     expect(payout.accountNo).toBe(`acceptance-${device}@example.test`)
-    const cancelAfterClaim = await seller.request.post(`/api/commerce/merchant/withdrawals/${paid}/cancel`, {
+    const cancelAfterClaim = await seller.request.post(`/api/v1/commerce/merchant/withdrawals/${paid}/cancel`, {
       headers: { 'X-EUFrame-CSRF': '1' }
     })
     expect(cancelAfterClaim.status()).toBe(409)
     await admin.getByTestId('admin-withdrawal-payout-to-paid').click()
     await field(admin, 'admin-withdrawal-payout-reference', `TEST-NO-TRANSFER-${device}`)
-    await action(admin, 'POST', `/api/admin/commerce/withdrawals/${paid}/paid`,
+    await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${paid}/paid`,
       () => admin.getByTestId('admin-withdrawal-payout-submit').click())
     await seller.reload()
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('5.50')
     await expect(seller.getByTestId(`merchant-withdrawal-reference-${paid}`)).toContainText(`TEST-NO-TRANSFER-${device}`)
-    const finalFunds = (await (await seller.request.get('/api/commerce/merchant/settlements/summary')).json()).data
+    const finalFunds = (await (await seller.request.get('/api/v1/commerce/merchant/settlements/summary')).json()).data
     expect(Number(finalFunds.withdrawnAmount)).toBe(4)
     expect(Number(finalFunds.withdrawingAmount)).toBe(0)
     expect(errors).toEqual([])

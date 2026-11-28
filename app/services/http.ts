@@ -1,7 +1,7 @@
 /**
  * 服务层共享 HTTP 助手。
  *
- * 设计目标：把 fetcher 注入、credentials 透传、ApiResult 解包统一到一处。
+ * 处理请求上下文、Cookie、资源表示及 RFC 9457 问题详情。
  *
  * 浏览器默认使用 credentials: 'include' 携带 HttpOnly Cookie，脚本不读取长期令牌。
  * HttpOnly 限制令牌被脚本读取；XSS 仍能发起同源请求，必须同时保持内容净化与 CSP。
@@ -10,12 +10,16 @@
  * WebSocket 的短期 STOMP ticket 由独立认证协议签发和传递。
  */
 
-export interface ApiResult<T> {
-  code: number
-  message?: string
-  messageKey?: string
-  data: T
+export interface ApiProblem {
+  type: string
+  title: string
+  status: number
+  code: string
+  detail: string
+  requestId?: string
 }
+
+export interface ApiData<T> { data: T }
 
 export interface FetchOptions {
   baseURL?: string
@@ -30,7 +34,7 @@ export interface FetchOptions {
   retry?: false
 }
 
-export type Fetcher = <T>(url: string, options?: FetchOptions) => Promise<ApiResult<T>>
+export type Fetcher = <T>(url: string, options?: FetchOptions) => Promise<ApiData<T>>
 
 /** Injectable transport context shared by public and administrative API clients. */
 export interface ApiRequestOptions {
@@ -58,28 +62,24 @@ export function getDefaultFetcher(): Fetcher {
  *   （设置之前不要 await）：钩子在下一个宏任务读它，见 notifyErrorHooksLater。
  */
 export class ApiError extends Error {
-  readonly code: number
-  readonly response: ApiResult<unknown> | null
-  /**
-   * 展示用的 i18n key：优先用后端下发的，其次是调用方传入的兜底 key。
-   * 传输层不持有用户可见文案，`message` 只在后端给了具体文案时才有展示价值。
-   */
-  readonly messageKey?: string
-  silent: boolean
-
-  constructor(
-    code: number,
-    message: string,
-    response: ApiResult<unknown> | null = null,
-    fallbackKey?: string
-  ) {
+  silent = false
+  constructor(readonly status: number, message: string, readonly code: string = 'api.request_failed', readonly problem: ApiProblem | null = null) {
     super(message)
     this.name = 'ApiError'
-    this.code = code
-    this.response = response
-    this.messageKey = response?.messageKey ?? fallbackKey
-    this.silent = false
   }
+}
+
+/** The HTTP status is authoritative. The problem code identifies a domain-specific recovery action. */
+export function toApiError(error: unknown, fallback: string): ApiError {
+  if (error instanceof ApiError) return error
+  const failure = error as { data?: Partial<ApiProblem>; status?: number; statusCode?: number; response?: { status?: number } } | null
+  const value = failure?.data
+  const status = failure?.response?.status ?? failure?.statusCode ?? failure?.status ?? value?.status ?? 0
+  const problem = typeof value?.code === 'string' && typeof value.detail === 'string' && typeof value.status === 'number'
+    ? { type: value.type ?? 'about:blank', title: value.title ?? '', status: value.status, detail: value.detail,
+        code: value.code, requestId: value.requestId }
+    : null
+  return new ApiError(status, problem?.detail || (error instanceof Error && error.message) || fallback, problem?.code ?? fallback, problem)
 }
 
 /**
@@ -118,8 +118,8 @@ function notifyErrorHooksLater(error: ApiError) {
 }
 
 /**
- * 可注册的会话刷新执行器（B6）。由客户端插件注入：收到 40101（access 过期）时，
- * unwrap 先尝试刷新并重放原请求一次；未注册（SSR / 测试）时 40101 按普通错误处理。
+ * 可注册的会话刷新执行器（B6）。由客户端插件注入：收到 auth.access_expired（access 过期）时，
+ * unwrap 先尝试刷新并重放原请求一次；未注册（SSR / 测试）时 auth.access_expired 按普通错误处理。
  * 注册函数与 errorHooks 同构，避免 http 层反向依赖 auth 服务。
  */
 export type RequestReplayer = <T>(request: () => Promise<T>) => Promise<T>
@@ -139,49 +139,53 @@ export interface UnwrapOptions {
 }
 
 /**
- * 解包 Result 信封。
+ * 解包 资源响应。
  *
- * 传入请求工厂（`() => fetcher(...)`）时启用 40101 自动恢复（B6）：access 过期
- * 先单飞刷新再重放一次；传 promise（旧用法）不重放，调用方自行处理 40101。
+ * 传入请求工厂（`() => fetcher(...)`）时启用 auth.access_expired 自动恢复（B6）：access 过期
+ * 先单飞刷新再重放一次；传 promise（旧用法）不重放，调用方自行处理 auth.access_expired。
  * 新代码一律传工厂。
  *
  * @param fallbackKey 后端未给出文案时使用的 i18n key（`api.<domain>.<fn>`）。
  *   传 key 而不是文案：传输层不得持有用户可见字面量，展示语言由 UI 层决定。
  */
-export async function unwrap<T>(
-  request: Promise<ApiResult<T>> | (() => Promise<ApiResult<T>>),
+export function unwrap<T>(
+  request: Promise<ApiData<T>> | (() => Promise<ApiData<T>>),
   fallbackKey: string,
   options: UnwrapOptions = {}
 ): Promise<T> {
-  if (typeof request === 'function') {
-    return unwrapWithReplay(request, fallbackKey, options)
+  const execute = async () => {
+    const result = await (typeof request === 'function' ? request() : request)
+    if (!result || typeof result !== 'object' || !('data' in result) || 'code' in result) {
+      throw new ApiError(0, 'Invalid API resource representation', fallbackKey)
+    }
+    return result.data
   }
-  return unwrapOnce(request, fallbackKey, options)
+  return executeRequest(execute, fallbackKey, options, typeof request === 'function')
 }
 
-async function unwrapWithReplay<T>(
-  request: () => Promise<ApiResult<T>>,
-  fallbackKey: string,
-  options: UnwrapOptions
-): Promise<T> {
-  // 待重放的 40101 不该提前触发全局登出：每次尝试都不通知，由最后结束请求的那个错误通知一次。
-  const execute = () => unwrapOnce(request(), fallbackKey, { ...options, notify: false })
+/** Raw file/empty responses and JSON resources use the same cancellation, error and session lifecycle. */
+export async function executeRequest<T>(request: () => Promise<T>, fallbackKey: string, options: UnwrapOptions = {}, replay = true): Promise<T> {
+  const execute = async () => {
+    try {
+      return await request()
+    } catch (cause) {
+      const error = toApiError(cause, fallbackKey)
+      if (isAbortError(cause)) error.silent = true
+      throw error
+    }
+  }
   try {
-    // The coordinator owns the first attempt, refresh and single retry. Wrapping
-    // an already failed attempt here would execute the business request three times.
-    return await (requestReplayer ? requestReplayer(execute) : execute())
-  } catch (reason) {
-    if (!(reason instanceof ApiError)) throw reason
-    // 结束请求的也可能是刷新本身的错误（比如刷新时后端不可用）。它由等这次刷新的几个请求共用：
-    // 声明了 silent 的请求另拿一份，不去改别人的——同时在等的用户操作照样要提示。
-    const error = options.silent && !reason.silent ? silentCopy(reason) : reason
-    notifyErrorHooksLater(error)
-    throw error
+    return await (replay && requestReplayer ? requestReplayer(execute) : execute())
+  } catch (cause) {
+    const error = toApiError(cause, fallbackKey)
+    const reported = options.silent && !error.silent ? silentCopy(error) : error
+    notifyErrorHooksLater(reported)
+    throw reported
   }
 }
 
 function silentCopy(error: ApiError): ApiError {
-  const copy = new ApiError(error.code, error.message, error.response, error.messageKey)
+  const copy = new ApiError(error.status, error.message, error.code, error.problem)
   copy.silent = true
   return copy
 }
@@ -190,44 +194,6 @@ function isAbortError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false
   const candidate = err as { name?: unknown; cause?: { name?: unknown } | null }
   return candidate.name === 'AbortError' || candidate.cause?.name === 'AbortError'
-}
-
-async function unwrapOnce<T>(
-  promise: Promise<ApiResult<T>>,
-  fallbackKey: string,
-  options: UnwrapOptions & { notify?: boolean } = {}
-): Promise<T> {
-  let result: ApiResult<T>
-  try {
-    result = await promise
-  } catch (err) {
-    // $fetch 在非 2xx（4xx/5xx）与网络层失败（CORS / 离线）时会抛 FetchError；这里转成 ApiError 让上层统一处理。
-    // 4xx/403 这类响应的 body 仍是标准 Result 信封（ofetch 把解析后的 body 挂在 err.data），
-    // 业务码（如分级受限的 40331）在信封里而不在 HTTP 状态码上——必须优先取信封，
-    // 否则上层只能看到笼统的 403，无法区分"无权限"与"分级受限"。
-    const body = (err as { data?: ApiResult<unknown> | null })?.data
-    const bodyCode = body && typeof body.code === 'number' ? body.code : undefined
-    const message = (body && typeof body.message === 'string' && body.message)
-      || (err instanceof Error ? err.message : fallbackKey)
-    const code = bodyCode
-      ?? (err as { statusCode?: number; status?: number })?.statusCode
-      ?? (err as { statusCode?: number; status?: number })?.status
-      ?? 0
-    const apiError = new ApiError(code, message, body ?? null, fallbackKey)
-    // 页面卸载、路由切换或筛选重拉经 AbortSignal 主动取消的请求不属于网络故障，不弹全局“网络异常”提示。
-    if (isAbortError(err)) apiError.silent = true
-    throw failed(apiError, options)
-  }
-  if (result.code !== 200) {
-    throw failed(new ApiError(result.code, result.message || fallbackKey, result, fallbackKey), options)
-  }
-  return result.data
-}
-
-function failed(error: ApiError, options: UnwrapOptions & { notify?: boolean }): ApiError {
-  if (options.silent) error.silent = true
-  if (options.notify !== false) notifyErrorHooksLater(error)
-  return error
 }
 
 export interface BuildOptionsArgs {
@@ -256,7 +222,7 @@ export function buildOptions(args: BuildOptionsArgs): FetchOptions {
   }
 
   const out: FetchOptions = {
-    credentials: args.credentials ?? 'include',
+    credentials: args.token ? 'omit' : args.credentials ?? 'include',
     retry: false
   }
   if (Object.keys(headers).length) out.headers = headers
@@ -288,4 +254,29 @@ export interface SpringPage<T> {
   last: boolean
   empty: boolean
   numberOfElements?: number
+}
+
+
+export type RepresentationFetcher = <T>(url: string, options: FetchOptions) => Promise<T>
+export interface ResourceRequest extends BuildOptionsArgs { fetcher?: RepresentationFetcher }
+
+/** A successful command has no representation. Errors and session recovery follow the shared request lifecycle. */
+export function requestNoContent(
+  path: string,
+  options: BuildOptionsArgs & { fetcher?: (url: string, options: FetchOptions) => Promise<unknown> },
+  fallbackKey: string,
+  policy: UnwrapOptions & { replay?: boolean } = {}
+): Promise<void> {
+  const fetcher = options.fetcher ?? (globalThis as { $fetch?: RepresentationFetcher }).$fetch
+  if (!fetcher) throw new Error('Nuxt $fetch is not available')
+  return executeRequest(async () => {
+    const body = await fetcher(path, buildOptions(options))
+    if (body !== undefined) throw new ApiError(0, 'Expected an empty API response', fallbackKey)
+  }, fallbackKey, policy, policy.replay ?? true)
+}
+
+export function requestResource<T>(path: string, options: ResourceRequest, fallbackKey: string): Promise<T> {
+  const fetcher = options.fetcher ?? (globalThis as { $fetch?: RepresentationFetcher }).$fetch
+  if (!fetcher) throw new Error('Nuxt $fetch is not available')
+  return unwrap(() => fetcher<ApiData<T>>(path, buildOptions(options)), fallbackKey)
 }

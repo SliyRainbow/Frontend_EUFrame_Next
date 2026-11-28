@@ -138,7 +138,7 @@ function isAbortError(error: unknown): boolean {
 }
 
 function isMissingSession(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 404 || error.code === 410)
+  return error instanceof ApiError && (error.status === 404 || error.status === 410)
 }
 
 function safeError(message: string, cause?: unknown): Error {
@@ -173,7 +173,7 @@ function joinApiUrl(apiBase: string | undefined, path: string): string {
 }
 
 function proxyPartPath(sessionId: string, partNumber: number): string {
-  return `/api/content/media-upload-sessions/${encodeURIComponent(sessionId)}/parts/${partNumber}`
+  return `/api/v1/media/uploads/${encodeURIComponent(sessionId)}/parts/${partNumber}`
 }
 
 function parseProxyPart(responseText: string): UploadedPart {
@@ -183,7 +183,7 @@ function parseProxyPart(responseText: string): UploadedPart {
   } catch {
     throw safeError('Upload server returned an invalid response')
   }
-  if (!isRecord(parsed) || parsed.code !== 200 || !isRecord(parsed.data)) {
+  if (!isRecord(parsed) || !isRecord(parsed.data)) {
     throw safeError('Upload server rejected the part')
   }
   const part = parseUploadedMediaPart(parsed.data)

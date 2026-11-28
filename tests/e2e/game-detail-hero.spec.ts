@@ -4,7 +4,7 @@ import type { ApiContentArticleDetail } from '../../app/features/content/api/con
 test.use({ locale: 'zh-CN' })
 const articleId = '984710'
 const date = '2026-11-18T00:00:00Z'
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 function article(): ApiContentArticleDetail {
   const cover = { id: '984720', url: '/game-authored-cover.svg', mimeType: 'image/svg+xml', byteSize: 5772, durationMs: null, width: 1600, height: 900 }
@@ -31,13 +31,13 @@ function article(): ApiContentArticleDetail {
 
 async function mockGame(page: Page, detail = article(), options: { gate?: Promise<void>; failCover?: () => boolean; size?: [number, number] } = {}) {
   let promotionRequests = 0
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GAME', engine: 'Godot' } }], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(`**/api/content/articles/${articleId}`, async route => { await options.gate; await fulfill(route, detail) })
-  await page.route(`**/api/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route(`**/api/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
-  await page.route(`**/api/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
-  await page.route(`**/api/recommendations/related/${articleId}?**`, route => fulfill(route, []))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GAME', engine: 'Godot' } }], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(`**/api/v1/content/articles/${articleId}`, async route => { await options.gate; await fulfill(route, detail) })
+  await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
+  await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
+  await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
   await page.route('**/legacy-game-*', route => { promotionRequests++; return route.fulfill({ status: 404, body: '' }) })
   await page.route('**/game-authored-cover.svg', route => {
     if (options.failCover?.()) return route.fulfill({ status: 404, body: '' })
@@ -226,12 +226,12 @@ test('three-field game information distributes evenly across the continuous plaq
 
 test('inline rich-text screenshots in the game introduction open in the shared lightbox', async ({ page }, info) => {
   const detail = article()
-  detail.bodyHtml = '<p>操作说明：方向键移动，空格跳跃。</p><h3>游戏截图：</h3><p><img src="/api/content/media-assets/988001/content" alt="小呆的白日梦 · 关卡一"></p><p><img src="/api/content/media-assets/988002/content" alt="小呆的白日梦 · 关卡二"></p>'
-  await page.route('**/api/content/media-assets/988001/content', route => route.fulfill({
+  detail.bodyHtml = '<p>操作说明：方向键移动，空格跳跃。</p><h3>游戏截图：</h3><p><img src="/api/v1/media/988001/content" alt="小呆的白日梦 · 关卡一"></p><p><img src="/api/v1/media/988002/content" alt="小呆的白日梦 · 关卡二"></p>'
+  await page.route('**/api/v1/media/988001/content', route => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==', 'base64')
   }))
-  await page.route('**/api/content/media-assets/988002/content', route => route.fulfill({
+  await page.route('**/api/v1/media/988002/content', route => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==', 'base64')
   }))
@@ -245,11 +245,11 @@ test('inline rich-text screenshots in the game introduction open in the shared l
 
   const lightbox = page.getByTestId('rich-text-image-lightbox')
   await expect(lightbox).toBeVisible()
-  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/content/media-assets/988001/content')
+  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/v1/media/988001/content')
   await expect(lightbox.getByTestId('image-lightbox-toggle')).toContainText('1 / 2')
 
   await lightbox.getByRole('button', { name: '下一张', exact: true }).click()
-  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/content/media-assets/988002/content')
+  await expect(lightbox.locator('.image-lightbox__image')).toHaveAttribute('src', '/api/v1/media/988002/content')
   await expect(lightbox.getByTestId('image-lightbox-toggle')).toContainText('2 / 2')
 
   if (!info.project.name.includes('mobile')) {

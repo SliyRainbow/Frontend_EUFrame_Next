@@ -1,8 +1,10 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { resolveMediaReadRequest } from '../../features/content/api/media-read'
 import type { MusicPlayableItem } from '../../features/content/model/music-detail'
 
 export interface AudioAdapter {
   src: string; currentTime: number; duration: number; volume: number; muted: boolean; loop: boolean; paused: boolean
+  crossOrigin?: string | null
   play(): Promise<void>; pause(): void; load(): void
   addEventListener(name: string, listener: () => void): void; removeEventListener(name: string, listener: () => void): void
 }
@@ -53,12 +55,22 @@ function isSameSource(currentSrc?: string | null, targetSrc?: string | null): bo
 export function createAudioPlayerController(tracks: () => MusicPlayableItem[], factory: () => AudioAdapter | null = createNativeAudioAdapter): AudioPlayerController & { dispose: () => void } {
   const adapter = factory()
   let playbackRequest = 0
+  let grantRequest: AbortController | null = null
+  let sourceIdentity = ''
+  let grantExpiresAt = Number.POSITIVE_INFINITY
+  let recovering = false
   const activeIndex = ref(0), playing = ref(false), currentTime = ref(0), duration = ref(0), volume = ref(1), muted = ref(false)
   const repeat = ref<'off' | 'all' | 'one'>('off'), error = ref(''), loading = ref(false)
   const activeTrack = computed(() => tracks()[activeIndex.value] ?? null)
   const activeId = computed(() => activeTrack.value?.id ?? '')
   const sync = () => { if (!adapter) return; currentTime.value = adapter.currentTime || 0; duration.value = Number.isFinite(adapter.duration) ? adapter.duration : 0; playing.value = !adapter.paused }
   const fail = () => { error.value = 'audio-error'; loading.value = false; playing.value = false }
+  const mediaFailure = () => {
+    if (!recovering && sourceIdentity === activeTrack.value?.sourceUrl && grantExpiresAt <= Date.now() + 5_000) {
+      recovering = true
+      void playIndex(activeIndex.value).finally(() => { recovering = false })
+    } else fail()
+  }
   const ready = () => { loading.value = false; sync() }
   const ended = () => {
     if (repeat.value === 'one') return void playIndex(activeIndex.value)
@@ -66,7 +78,7 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
     if (repeat.value === 'all' && tracks().length) return void playIndex(0)
     playing.value = false
   }
-  const events: [string, () => void][] = [['timeupdate', sync], ['durationchange', sync], ['loadedmetadata', ready], ['canplay', ready], ['play', sync], ['pause', sync], ['error', fail], ['ended', ended]]
+  const events: [string, () => void][] = [['timeupdate', sync], ['durationchange', sync], ['loadedmetadata', ready], ['canplay', ready], ['play', sync], ['pause', sync], ['error', mediaFailure], ['ended', ended]]
   for (const [name, listener] of events) adapter?.addEventListener(name, listener)
 
   async function playIndex(index: number) {
@@ -76,11 +88,23 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
     activeIndex.value = index
     error.value = ''
     loading.value = true
-    if (!isSameSource(adapter.src, track.sourceUrl)) {
-      adapter.src = track.sourceUrl
-      adapter.load()
-    }
+    grantRequest?.abort()
+    const controller = new AbortController()
+    grantRequest = controller
     try {
+      const sameTrack = sourceIdentity === track.sourceUrl || isSameSource(adapter.src, track.sourceUrl)
+      if (!sameTrack || grantExpiresAt <= Date.now() + 5_000) {
+        const position = sameTrack ? adapter.currentTime : 0
+        const access = await resolveMediaReadRequest(track.sourceUrl, { signal: controller.signal })
+        if (request !== playbackRequest) return
+        // Historical external audio may not offer CORS; site grants declare their credential policy.
+        adapter.crossOrigin = access.expiresAt ? (access.credentials === 'include' ? 'use-credentials' : 'anonymous') : null
+        adapter.src = access.url
+        sourceIdentity = track.sourceUrl
+        grantExpiresAt = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
+        adapter.load()
+        if (position > 0) adapter.currentTime = position
+      }
       await adapter.play()
       if (request === playbackRequest) ready()
     } catch (reason) {
@@ -110,7 +134,7 @@ export function createAudioPlayerController(tracks: () => MusicPlayableItem[], f
   function previous() { if (tracks().length) void playIndex((activeIndex.value - 1 + tracks().length) % tracks().length) }
   function next() { if (tracks().length) void playIndex((activeIndex.value + 1) % tracks().length) }
   function selectTrack(id: string) { const index = tracks().findIndex(track => track.id === id); if (index >= 0) void playIndex(index) }
-  function pause() { playbackRequest += 1; loading.value = false; adapter?.pause(); sync() }
+  function pause() { playbackRequest += 1; grantRequest?.abort(); loading.value = false; adapter?.pause(); sync() }
   function dispose() { pause(); for (const [name, listener] of events) adapter?.removeEventListener(name, listener) }
   watch(tracks, current => { if (activeIndex.value >= current.length) activeIndex.value = 0 })
   return { activeIndex, activeId, activeTrack, playing, currentTime, duration, volume, muted, repeat, error, loading, toggle, playIndex, selectTrack, seek, setVolume, toggleMute, cycleRepeat, previous, next, pause, dispose }

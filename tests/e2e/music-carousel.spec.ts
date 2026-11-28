@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem, swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
@@ -13,19 +14,19 @@ const items = Array.from({ length: 12 }, (_, index) => ({
   stats: { views: 113, likes: 12, comments: 0, favorites: 0 }, publishedAt: '2026-11-10T00:00:00Z',
   tags: ['音乐', '同人'], preview: { kind: 'MUSIC', artist: '音乐人', album: '专辑', durationMs: null }
 }))
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const expectedColumns = (width: number) => CONTENT_CARD_COLUMNS.find(({ minWidth }) => width >= minWidth)!.columns
 
 async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchParams[] = [], tags?: string[]) {
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
     const url = new URL(route.request().url())
     const query = url.searchParams
-    if (url.pathname === '/api/recommendations') query.set('sort', 'recommended')
+    if (url.pathname === '/api/v1/recommendations') query.set('sort', 'recommended')
     requests.push(query)
     await gate
     await fulfill(route, { items: tags ? items.map(item => ({ ...item, tags })) : items, nextCursor: null, hasMore: false, size: 12 })
   })
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/music-publisher.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#e4d6f5"/><circle cx="24" cy="18" r="8" fill="#65577d"/><path d="M8 48V40a16 16 0 0 1 32 0V48" fill="#65577d"/></svg>' }))
   await page.route('**/missing-music-publisher.svg', route => route.fulfill({ status: 404, body: '' }))
   await page.route('**/music-carousel-*.svg', route => {
@@ -451,14 +452,14 @@ test('latest music loads in place, retains cards after a failed page and retries
   const cursors: string[] = []
   let failNextPage = true
   const additionalItems = items.slice(0, 3).map((item, index) => ({ ...item, id: String(986000 + index), title: `下一页音乐 ${index + 1}` }))
-  await page.route('**/api/content/feed**', async route => {
+  await page.route('**/api/v1/content/feed**', async route => {
     const query = new URL(route.request().url()).searchParams
     if (query.get('sort') === 'curated') return fulfill(route, { items: items.slice(0, 5), nextCursor: null, hasMore: false, size: 5 })
     const cursor = query.get('cursor')
     if (!cursor) return fulfill(route, { items, nextCursor: 'music-next-page', hasMore: true, size: 12 })
     cursors.push(cursor)
     if (failNextPage) {
-      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, message: 'Temporarily unavailable' }) })
+      return route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable", 'Temporarily unavailable')) })
     }
     return fulfill(route, { items: [items.at(-1), ...additionalItems], nextCursor: null, hasMore: false, size: 12 })
   })

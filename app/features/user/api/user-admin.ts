@@ -73,7 +73,7 @@ export async function fetchAdminUsers(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
     () => fetcher<SpringPage<AdminUserApiView>>(
-      '/api/admin/users',
+      '/api/v1/admin/users',
       buildOptions({
         apiBase: options.apiBase,
         signal: options.signal,
@@ -96,7 +96,7 @@ export async function fetchAdminUserDetail(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const user = await unwrap(
     () => fetcher<AdminUserApiView>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}`,
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminUserDetail'
@@ -112,8 +112,8 @@ export async function updateAdminUser(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/update`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}`,
+      buildOptions({ apiBase: options.apiBase, method: 'PATCH', body: payload, signal: options.signal })
     ),
     'api.admin.updateAdminUser'
   )
@@ -127,7 +127,7 @@ export async function updateAdminUserWallet(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<string>(
-      `/api/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/wallet`,
+      `/api/v1/admin/users/${encodeURIComponent(normalizeId(id, 'user id'))}/wallet`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: payload, signal: options.signal })
     ),
     'api.admin.updateAdminUserWallet'

@@ -4,6 +4,7 @@ import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/mode
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
+import { resolveMediaReadRequest } from '../../features/content/api/media-read'
 import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/video-playback.client'
 import type { VideoDanmakuDTO } from '../../features/content/model/video-detail'
 import type {
@@ -22,7 +23,7 @@ export function useVideoPlayerPanel(
   const { t } = useI18n()
 
   const artplayerHost = ref<HTMLDivElement | null>(null)
-  const playerReady = ref(false)
+  const playerState = ref<'loading' | 'ready' | 'error'>('loading')
   const draft = ref('')
 
   const danmakuVisible = ref(true)
@@ -71,6 +72,7 @@ export function useVideoPlayerPanel(
 
   let instance: ArtplayerInstance | null = null
   let activeSourceUrl: string | null = null
+  let activeGrantExpiry = Number.POSITIVE_INFINITY
   let disposed = false
   let mounted = false
   let switching: Promise<unknown> = Promise.resolve()
@@ -174,19 +176,21 @@ export function useVideoPlayerPanel(
   async function bootstrapArtplayer() {
     if (typeof window === 'undefined') return
     const sourceUrl = props.player.sourceUrl
-    if (!sourceUrl) return
+    if (!sourceUrl || disposed) return
+    playerState.value = 'loading'
     const request = playerRequests.begin(true)
     try {
-      const [{ default: Artplayer }, danmakuModule] = await Promise.all([
+      const [{ default: Artplayer }, danmakuModule, access] = await Promise.all([
         import('artplayer'),
         // 预览不带弹幕，插件也不必下载
-        props.preview ? null : import('artplayer-plugin-danmuku')
+        props.preview ? null : import('artplayer-plugin-danmuku'),
+        resolveMediaReadRequest(sourceUrl, { signal: request.signal })
       ])
       if (!request.current() || disposed || !artplayerHost.value) return
 
       const artOptions: Record<string, unknown> = {
         container: artplayerHost.value,
-        url: sourceUrl,
+        url: access.url,
         volume: 0.6,
         autoplay: false,
 
@@ -216,8 +220,8 @@ export function useVideoPlayerPanel(
 
         theme: '#3b82f6',
         lang: navigator.language?.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
-        // 带 cookie 的跨源请求：旧站上传的片源会跳到媒体网关，网关只认本浏览器的会话 cookie（anonymous 不带）
-        moreVideoAttr: { crossOrigin: 'use-credentials', preload: 'metadata' },
+        // Gateway grants require cookies; provider presigns use anonymous CORS.
+        moreVideoAttr: { crossOrigin: access.credentials === 'include' ? 'use-credentials' : 'anonymous', preload: 'metadata' },
 
         contextmenu: [
           // 不提供「复制视频地址」：片源地址只给本页播放用，复制出去也打不开
@@ -267,6 +271,8 @@ export function useVideoPlayerPanel(
       // eslint-disable-next-line no-restricted-syntax -- 第三方播放器类型边界，见上
       instance = new (Artplayer as unknown as new (opts: Record<string, unknown>) => ArtplayerInstance)(artOptions)
       activeSourceUrl = sourceUrl
+      activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
+      instance.on?.('video:error', () => { void renewExpiredSource() })
       void applySubtitles(props.player.subtitles, sourceUrl)
 
       applyEmitterGuestState()
@@ -296,20 +302,56 @@ export function useVideoPlayerPanel(
         // Danmaku visibility events are optional in older plugin versions.
       }
 
-      playerReady.value = true
-    } catch (err) {
-      if (typeof console !== 'undefined') {
-        console.warn('[VideoPlayerPanel] 初始化 Artplayer 失败：', err)
+      playerState.value = 'ready'
+    } catch {
+      if (request.current() && !disposed) {
+        disposeArtplayer()
+        playerState.value = 'error'
       }
     } finally {
       request.finish()
     }
   }
 
+  function retryPlayer() {
+    if (playerState.value === 'error') void bootstrapArtplayer()
+  }
+
+  /** Reauthorize an expired link on a failed range read without restarting the episode. */
+  async function renewExpiredSource() {
+    const art = instance
+    const source = activeSourceUrl
+    if (!art || !source || disposed || activeGrantExpiry > Date.now() + 5_000) return
+    activeGrantExpiry = Number.POSITIVE_INFINITY
+    const position = art.currentTime ?? 0
+    const resume = art.playing
+    const request = playerRequests.begin(true)
+    const playbackRequest = { current: () => instance === art && request.current(), signal: request.signal }
+    switching = switching.catch(() => undefined).then(async () => {
+      try {
+        const access = await resolveMediaReadRequest(source, { signal: request.signal })
+        if (!playbackRequest.current() || props.player.sourceUrl !== source) return
+        if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
+        await sourceSwitcher.switchSource(art, access.url, false, playbackRequest)
+        if (!playbackRequest.current()) return
+        activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
+        art.currentTime = position
+        if (resume) await resumeVideoPlayback(art, playbackRequest)
+      } catch {
+        // Keep the player's visible load error; repeated failures must not create an authorization loop.
+      } finally {
+        request.finish()
+      }
+    })
+    await switching
+  }
+
   function disposeArtplayer() {
     sourceSwitcher.clear()
     activeSourceUrl = null
+    activeGrantExpiry = Number.POSITIVE_INFINITY
     resumeAfterSourceSwitch = false
+    playerState.value = 'loading'
     if (!instance) return
     try {
       instance.destroy?.(true)
@@ -319,7 +361,6 @@ export function useVideoPlayerPanel(
       }
     } finally {
       instance = null
-      playerReady.value = false
     }
   }
 
@@ -376,11 +417,15 @@ export function useVideoPlayerPanel(
         if (art?.switchUrl) {
           resumeAfterSourceSwitch ||= art.playing
           try {
-            await sourceSwitcher.switchSource(art, next, resumeAfterSourceSwitch, playbackRequest)
+            const access = await resolveMediaReadRequest(next, { signal: request.signal })
+            if (!request.current()) return
+            if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
+            await sourceSwitcher.switchSource(art, access.url, resumeAfterSourceSwitch, playbackRequest)
             if (instance !== art) return
             // Even a superseded switch changed the real player; the next request must know
             // which source actually loaded before deciding whether another switch is needed.
             activeSourceUrl = next
+            activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
             if (!request.current()) return
             resumeAfterSourceSwitch = false
             if (props.player.posterUrl) art.poster = props.player.posterUrl
@@ -515,7 +560,8 @@ export function useVideoPlayerPanel(
   return {
     t,
     artplayerHost,
-    playerReady,
+    playerState,
+    retryPlayer,
     draft,
     danmakuVisible,
     danmakuMode,

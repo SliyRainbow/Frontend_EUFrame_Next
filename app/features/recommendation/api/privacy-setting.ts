@@ -4,10 +4,10 @@ import type { RecommendationPrivacySetting } from '../model/recommendation'
 /**
  * 推荐隐私开关。要求登录。
  *
- *   GET /api/recommendations/privacy-setting -> { historyEnabled, personalizedEnabled }
- *   PUT /api/recommendations/privacy-setting   两项都要给，整份替换
+ *   GET /api/v1/recommendations/privacy -> { historyEnabled, personalizedEnabled }
+ *   PUT /api/v1/recommendations/privacy   两项都要给，整份替换
  */
-const PATH = '/api/recommendations/privacy-setting'
+const PATH = '/api/v1/recommendations/privacy'
 
 export interface PrivacySettingRequestOptions {
   apiBase?: string

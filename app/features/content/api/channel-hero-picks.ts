@@ -68,7 +68,7 @@ interface WireChannelPicks extends Omit<ChannelHeroPicksData, 'items'> {
   items: WirePickItem[]
 }
 
-const ENDPOINT = '/api/admin/content/hero-picks'
+const ENDPOINT = '/api/v1/admin/content/highlights'
 
 function mapChannelPicks(raw: WireChannelPicks): ChannelHeroPicksData {
   return {

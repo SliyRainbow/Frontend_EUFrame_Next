@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 售后接口的传输契约（买家 + 店主 + 退货地址）。
  *
@@ -73,7 +74,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -83,7 +84,7 @@ function page(content: unknown[]) {
 }
 
 function conflict(messageKey: string): ApiError {
-  return new ApiError(409, '冲突', { code: 409, message: '冲突', messageKey, data: null })
+  return new ApiError(409, '冲突', messageKey, apiProblem(409, messageKey, '冲突'))
 }
 
 describe('buyer after-sale api', () => {
@@ -92,7 +93,7 @@ describe('buyer after-sale api', () => {
 
     const result = await fetchMyAfterSales({ page: 2, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/after-sales')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/claims')
     expect(calls[0]?.options.query).toEqual({ page: 2, size: 20 })
     const first = result.content[0]!
     expect(first.id).toBe('5')
@@ -106,7 +107,7 @@ describe('buyer after-sale api', () => {
 
     const detail = await fetchMyAfterSale('5', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/after-sales/5')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/claims/5')
     expect(detail.afterSale.status).toBe('REFUNDED')
     expect(detail.timeline[0]?.actorId).toBe('21')
     expect(detail.refunds[0]).toMatchObject({ id: '3', afterSaleId: '5', amount: '79.8' })
@@ -117,7 +118,7 @@ describe('buyer after-sale api', () => {
 
     const list = await fetchOrderAfterSales('9', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/orders/9/after-sales')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/orders/9/claims')
     expect(list.map(item => item.id)).toEqual(['5', '4'])
   })
 
@@ -127,7 +128,7 @@ describe('buyer after-sale api', () => {
     const created = await requestAfterSale({ orderId: '9007199254740993', type: 'RETURN_AND_REFUND', reason: '尺寸不对' }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/after-sales',
+      url: '/api/v1/commerce/claims',
       // 订单 id 照字符串送：超过 2^53 的 Long 转成 number 会丢精度
       options: { method: 'POST', body: { orderId: '9007199254740993', type: 'RETURN_AND_REFUND', reason: '尺寸不对' } }
     })
@@ -137,16 +138,16 @@ describe('buyer after-sale api', () => {
   it('withdraws, escalates and records the return shipment on their own paths', async () => {
     const withdraw = recordingFetcher(afterSaleWire({ status: 'WITHDRAWN' }))
     expect((await withdrawAfterSale('5', { fetcher: withdraw.fetcher })).status).toBe('WITHDRAWN')
-    expect(withdraw.calls[0]).toMatchObject({ url: '/api/commerce/after-sales/5/withdraw', options: { method: 'POST' } })
+    expect(withdraw.calls[0]).toMatchObject({ url: '/api/v1/commerce/claims/5/withdraw', options: { method: 'POST' } })
 
     const escalate = recordingFetcher(afterSaleWire({ status: 'ESCALATED' }))
     await escalateAfterSale('5', { fetcher: escalate.fetcher })
-    expect(escalate.calls[0]).toMatchObject({ url: '/api/commerce/after-sales/5/escalate', options: { method: 'POST' } })
+    expect(escalate.calls[0]).toMatchObject({ url: '/api/v1/commerce/claims/5/escalate', options: { method: 'POST' } })
 
     const ship = recordingFetcher(afterSaleWire({ status: 'RETURN_SHIPPED' }))
     await shipAfterSaleReturn('5', { carrier: '顺丰速运', trackingNo: 'SF123' }, { fetcher: ship.fetcher })
     expect(ship.calls[0]).toMatchObject({
-      url: '/api/commerce/after-sales/5/return-shipment',
+      url: '/api/v1/commerce/claims/5/shipment',
       options: { method: 'POST', body: { carrier: '顺丰速运', trackingNo: 'SF123' } }
     })
   })
@@ -154,7 +155,7 @@ describe('buyer after-sale api', () => {
   it('treats any 409 as "the page is out of date"', () => {
     expect(isAfterSaleConflict(conflict('commerce.after_sale.already_open'))).toBe(true)
     expect(isAfterSaleConflict(conflict('commerce.after_sale.too_many'))).toBe(true)
-    expect(isAfterSaleConflict(new ApiError(400, 'bad', null))).toBe(false)
+    expect(isAfterSaleConflict(new ApiError(400, 'bad', "api.invalid_request"))).toBe(false)
     expect(isAfterSaleConflict(new Error('network'))).toBe(false)
   })
 })
@@ -166,7 +167,7 @@ describe('merchant after-sale api', () => {
     const result = await fetchMerchantAfterSales({ status: 'REQUESTED', page: 1, size: 1 }, { fetcher })
     await fetchMerchantAfterSales({ status: null, page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/after-sales')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/claims')
     expect(calls[0]?.options.query).toEqual({ status: 'REQUESTED', page: 1, size: 1 })
     // 空串会被后端当成非法状态：不筛选时整个参数不带
     expect((calls[1]?.options.query as Record<string, unknown>).status).toBeUndefined()
@@ -176,37 +177,37 @@ describe('merchant after-sale api', () => {
   it('reads one request and one order\'s requests', async () => {
     const detail = recordingFetcher(detailWire())
     expect((await fetchMerchantAfterSale('5', { fetcher: detail.fetcher })).refunds[0]?.id).toBe('3')
-    expect(detail.calls[0]?.url).toBe('/api/commerce/merchant/after-sales/5')
+    expect(detail.calls[0]?.url).toBe('/api/v1/commerce/merchant/claims/5')
 
     const ofOrder = recordingFetcher([afterSaleWire()])
     expect((await fetchMerchantOrderAfterSales('9', { fetcher: ofOrder.fetcher }))[0]?.orderId).toBe('9')
-    expect(ofOrder.calls[0]?.url).toBe('/api/commerce/merchant/orders/9/after-sales')
+    expect(ofOrder.calls[0]?.url).toBe('/api/v1/commerce/merchant/orders/9/claims')
   })
 
   it('approves without a body, declines with the reason, and confirms a return', async () => {
     const approve = recordingFetcher(afterSaleWire({ status: 'REFUNDING' }))
     await approveAfterSale('5', { fetcher: approve.fetcher })
-    expect(approve.calls[0]?.url).toBe('/api/commerce/merchant/after-sales/5/approve')
+    expect(approve.calls[0]?.url).toBe('/api/v1/commerce/merchant/claims/5/approve')
     expect(approve.calls[0]?.options.method).toBe('POST')
     expect(approve.calls[0]?.options.body).toBeUndefined()
 
     const reject = recordingFetcher(afterSaleWire({ status: 'REJECTED', resolutionNote: '已拆封' }))
     const rejected = await rejectAfterSale('5', '已拆封', { fetcher: reject.fetcher })
     expect(reject.calls[0]).toMatchObject({
-      url: '/api/commerce/merchant/after-sales/5/reject',
+      url: '/api/v1/commerce/merchant/claims/5/reject',
       options: { method: 'POST', body: { note: '已拆封' } }
     })
     expect(rejected.resolutionNote).toBe('已拆封')
 
     const receive = recordingFetcher(afterSaleWire({ status: 'REFUNDING' }))
     await receiveAfterSaleReturn('5', { fetcher: receive.fetcher })
-    expect(receive.calls[0]).toMatchObject({ url: '/api/commerce/merchant/after-sales/5/receive-return', options: { method: 'POST' } })
+    expect(receive.calls[0]).toMatchObject({ url: '/api/v1/commerce/merchant/claims/5/receipt', options: { method: 'POST' } })
   })
 
   it('reads a missing return address as null and saves the whole address with PUT', async () => {
     const missing = recordingFetcher(null)
     expect(await fetchReturnAddress({ fetcher: missing.fetcher })).toBeNull()
-    expect(missing.calls[0]?.url).toBe('/api/commerce/merchant/return-address')
+    expect(missing.calls[0]?.url).toBe('/api/v1/commerce/merchant/returns/address')
 
     const address = {
       receiverName: '夜流', receiverPhone: '13800000000', province: '浙江省', city: '杭州市',
@@ -215,7 +216,7 @@ describe('merchant after-sale api', () => {
     const save = recordingFetcher(address)
     expect(await saveReturnAddress(address, { fetcher: save.fetcher })).toEqual(address)
     expect(save.calls[0]).toMatchObject({
-      url: '/api/commerce/merchant/return-address',
+      url: '/api/v1/commerce/merchant/returns/address',
       options: { method: 'PUT', body: address }
     })
   })

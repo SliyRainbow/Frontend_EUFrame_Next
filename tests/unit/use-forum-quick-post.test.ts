@@ -52,7 +52,7 @@ describe('quick forum publishing', () => {
     session.isAuthenticated.value = true
     session.currentUser.value = { id: '1', role: 'USER' }
     api.createForumTopic.mockReset().mockResolvedValue(detail())
-    api.upload.mockReset().mockResolvedValue('/api/content/media-assets/123/content')
+    api.upload.mockReset().mockResolvedValue('/api/v1/media/123/content')
     scope = effectScope()
   })
   afterEach(() => scope.stop())
@@ -139,11 +139,11 @@ describe('quick forum publishing', () => {
     await form.retryImage(form.images.value[0]!.id)
     expect(form.error.value).toBeNull()
     expect(form.images.value[0]?.error).toBeNull()
-    expect(form.cover.value).toBe('/api/content/media-assets/123/content')
+    expect(form.cover.value).toBe('/api/v1/media/123/content')
     await form.submit()
-    expect(api.createForumTopic.mock.lastCall![0]).toMatchObject({ coverImage: '/api/content/media-assets/123/content' })
+    expect(api.createForumTopic.mock.lastCall![0]).toMatchObject({ coverImage: '/api/v1/media/123/content' })
     const submitted = new DOMParser().parseFromString(api.createForumTopic.mock.lastCall![0].content, 'text/html')
-    expect(submitted.querySelector('img')?.getAttribute('src')).toBe('/api/content/media-assets/123/content')
+    expect(submitted.querySelector('img')?.getAttribute('src')).toBe('/api/v1/media/123/content')
     expect(submitted.querySelector('img')?.getAttribute('alt')).toBe('')
   })
 
@@ -151,10 +151,10 @@ describe('quick forum publishing', () => {
     const { form } = setup()
     await form.addImages(Array.from({ length: 7 }, (_, n) => new File(['x'], n + '.png')))
     expect(api.upload).not.toHaveBeenCalled()
-    api.upload.mockResolvedValueOnce('/api/content/media-assets/1/content').mockResolvedValueOnce('/api/content/media-assets/2/content')
+    api.upload.mockResolvedValueOnce('/api/v1/media/1/content').mockResolvedValueOnce('/api/v1/media/2/content')
     await form.addImages([new File(['x'], 'one.png'), new File(['x'], 'two.png')])
     form.removeImage(form.images.value[0]!.id)
-    expect(form.cover.value).toBe('/api/content/media-assets/2/content')
+    expect(form.cover.value).toBe('/api/v1/media/2/content')
     expect(form.images.value).toHaveLength(1)
   })
 
@@ -182,7 +182,7 @@ describe('quick forum publishing', () => {
     api.upload.mockReturnValueOnce(upload.promise)
     const adding = form.addImages([new File(['x'], 'private.png')])
     session.sessionKey.value = 'C'
-    upload.resolve('/api/content/media-assets/1/content')
+    upload.resolve('/api/v1/media/1/content')
     await adding
     expect(form.images.value).toEqual([])
     expect(form.cover.value).toBe('')
@@ -206,7 +206,7 @@ describe('quick forum publishing', () => {
     const adding = form.addImages([new File(['x'], 'first.png'), new File(['y'], 'second.png')])
     session.sessionKey.value = 'B'
     form.title.value = '另一个账号的草稿'
-    upload.resolve('/api/content/media-assets/1/content')
+    upload.resolve('/api/v1/media/1/content')
     await adding
     expect(api.upload).toHaveBeenCalledTimes(1)
     expect(form.images.value).toEqual([])

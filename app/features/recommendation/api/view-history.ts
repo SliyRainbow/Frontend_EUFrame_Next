@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapContentFeedItem, type ApiFeedItem } from '../../content/api/content-feed'
 import type { ViewHistoryEntry, ViewHistoryPage } from '../model/recommendation'
@@ -6,12 +6,12 @@ import type { ViewHistoryEntry, ViewHistoryPage } from '../model/recommendation'
 /**
  * 自己的浏览历史。整组接口要求登录；路径里没有用户 id——别人的历史没有任何读法。
  *
- *   PUT    /api/view-history/{articleId}   -> { recorded }   详情页停留满几秒后上报，重复上报只刷新时间
- *   GET    /api/view-history?cursor&size   -> { entries, nextCursor, hasMore }
- *   DELETE /api/view-history/{articleId}   删一条
- *   DELETE /api/view-history               -> { removed }    清空
+ *   PUT    /api/v1/me/history/{articleId}   -> { recorded }   详情页停留满几秒后上报，重复上报只刷新时间
+ *   GET    /api/v1/me/history?cursor&size   -> { entries, nextCursor, hasMore }
+ *   DELETE /api/v1/me/history/{articleId}   删一条
+ *   DELETE /api/v1/me/history               -> { removed }    清空
  */
-const BASE_PATH = '/api/view-history'
+const BASE_PATH = '/api/v1/me/history'
 
 interface ApiViewHistoryPage {
   entries: Array<{ viewedAt: string; content: ApiFeedItem | null }> | null
@@ -66,11 +66,7 @@ export async function fetchViewHistory(
 }
 
 export async function removeViewHistoryEntry(articleId: ApiId, options: ViewHistoryRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(articlePath(articleId), buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
-    'api.recommendation.removeViewHistoryEntry'
-  )
+  await requestNoContent(articlePath(articleId), { ...options, method: 'DELETE' }, 'api.recommendation.removeViewHistoryEntry')
 }
 
 /** @returns 删掉了几条 */

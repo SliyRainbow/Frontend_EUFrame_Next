@@ -27,7 +27,7 @@ export function useForumSubjects(selectedId: Ref<string | null>) {
         const [items, result] = await Promise.all([
           fetchForumSubjects('', options),
           selected ? fetchForumSubject(selected, options).catch(reason => {
-            if (reason instanceof ApiError && (reason.code === 404 || reason.code === 400)) {
+            if (reason instanceof ApiError && (reason.status === 404 || reason.status === 400)) {
               reason.silent = true
               return null
             }

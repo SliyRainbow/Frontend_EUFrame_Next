@@ -1,10 +1,11 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import { swipeCarousel } from '../fixtures/carousel-controls'
 import type { ForumHighlightSlot, ForumHighlightWrite } from '../../app/features/forum/model/forum-highlight'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const highlights = [
   { topicId: '995801', title: '把这个冬天的灵感，画成一场小马的冒险', recommendation: '分享创作中的片段，与大家一起交流新的故事。', boardName: '创作交流', coverImage: '/forum-highlight-landscape.svg' },
   { topicId: '995802', title: '一起聊聊你最喜欢的剧集', recommendation: '从经典片段聊起，分享你的观察与感受。', boardName: '正剧交流', coverImage: '/forum-highlight-missing.png' },
@@ -12,12 +13,12 @@ const highlights = [
 ]
 async function enter(page: Page, data = highlights) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/highlights', route => fulfill(route, data))
-  await page.route('**/api/forum/boards', route => fulfill(route, []))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [], hasMore: false, nextCursor: null }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/highlights', route => fulfill(route, data))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, []))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [], hasMore: false, nextCursor: null }))
   await page.route('**/forum-highlight-missing.png', route => route.fulfill({ status: 404, body: '' }))
   await page.route('**/forum-highlight-landscape.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#6979ac"/><circle cx="900" cy="100" r="60" fill="#eecb99"/><path d="M0 400L400 60L700 400Z" fill="#3c4e7a"/><path d="M400 400L950 130L1200 400Z" fill="#53698a"/></svg>' }))
   await page.goto('/auth/login')
@@ -63,7 +64,7 @@ test('one highlight is static and an empty selection leaves no reserved area', a
   await enter(page, highlights.slice(0, 1))
   await expect(page.getByTestId('forum-highlight-link')).toBeVisible()
   await expect(page.getByTestId('forum-highlight-next')).toHaveCount(0)
-  await page.route('**/api/forum/highlights', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
@@ -77,17 +78,17 @@ test('one highlight is static and an empty selection leaves no reserved area', a
 
 test('highlights auto-rotate with live progress when motion is enabled and pause on hover', async ({ page }, info) => {
   await enter(page)
-  await page.route('**/api/forum/subjects**', route => fulfill(route, [
+  await page.route('**/api/v1/forum/subjects**', route => fulfill(route, [
     { id: '1', name: '冬日绘画接力', postCount: 42 },
     { id: '2', name: '小马剧集二刷', postCount: 28 },
     { id: '3', name: '同人音乐制作', postCount: 19 },
     { id: '4', name: '马聚见闻录', postCount: 11 }
   ]))
-  await page.route('**/api/forum/boards', route => fulfill(route, [
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, [
     { id: '1', slug: 'water', name: '聊天灌水', description: '分享日常、创作与小马故事。', icon: 'i-lucide-messages-square', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 128, replyCount: 1024, followCount: 36, followed: false, lastActiveAt: null },
     { id: '2', slug: 'canon', name: '正剧交流', description: '一起聊聊喜欢的剧集与角色。', icon: 'i-lucide-tv', categorySlug: 'pony', categoryName: '小马交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 64, replyCount: 512, followCount: 24, followed: false, lastActiveAt: null }
   ]))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, {
     pinned: [{ id: '1', boardSlug: 'water', boardName: '聊天灌水', type: 'DISCUSSION', status: 'PUBLISHED', solved: false, title: '社区友善交流指南与冬季征集活动说明', excerpt: '', coverImage: '', author: { id: '1', displayName: '站务娘', avatarUrl: '' }, labels: [], pinnedScope: 'GLOBAL', featured: false, locked: false, viewCount: 2400, replyCount: 32, favoriteCount: 12, scoreTotal: 0, createdAt: '2026-11-18T08:00:00Z', lastReplyAt: '2026-11-20T08:00:00Z' }],
     items: [
       { id: '300', boardSlug: 'water', boardName: '聊天灌水', type: 'DISCUSSION', status: 'PUBLISHED', solved: false, title: '把这个冬天的灵感，画成一场小马的雪夜冒险', excerpt: '整理了最近两周的草稿与配色笔记，欢迎大家一起交流光影画法！', coverImage: '/forum-highlight-landscape.svg', author: { id: '9', displayName: '云端旅行家', avatarUrl: '' }, labels: [{ id: '1', kind: 'TOPIC', name: '冬日绘画接力' }, { id: '2', kind: 'TAG', name: '插画' }], pinnedScope: 'NONE', featured: true, locked: false, viewCount: 1280, replyCount: 46, favoriteCount: 18, scoreTotal: 12, createdAt: '2026-11-18T08:00:00Z', lastReplyAt: '2026-11-20T08:00:00Z' },
@@ -123,22 +124,22 @@ test('editors select, reorder and schedule topics while conflicts preserve unsav
   await page.emulateMedia({ reducedMotion: 'reduce' })
   let signedIn = false
   const user = { id: '42', username: 'editor', nickname: '内容编辑', role: 'EDITOR', level: 1, experience: 0 }
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
   })
   const topics = highlights.map(item => ({ ...item, id: item.topicId, authorId: '42', authorName: '编辑', type: 'DISCUSSION', status: 'PUBLISHED', pinnedScope: 'NONE', featured: false, locked: false, viewCount: 0, replyCount: 0, createdAt: '2026-11-20T00:00:00Z' }))
-  await page.route('**/api/admin/forum/topics**', route => fulfill(route, { content: topics, totalElements: 3, totalPages: 1, number: 0, size: 20 }))
+  await page.route('**/api/v1/admin/forum/topics**', route => fulfill(route, { content: topics, totalElements: 3, totalPages: 1, number: 0, size: 20 }))
   let slots: ForumHighlightSlot[] = Array.from({ length: 5 }, (_, i) => ({ position: i + 1, topicId: null, title: null, coverImage: '', available: false, recommendation: '', enabled: false, startsAt: null, endsAt: null, version: 0 }))
   const writes: ForumHighlightWrite[][] = []
   let conflict = false
-  await page.route('**/api/admin/forum/highlights', async route => {
+  await page.route('**/api/v1/admin/forum/highlights', async route => {
     if (route.request().method() === 'PUT') {
       const next = route.request().postDataJSON().slots as ForumHighlightWrite[]
       writes.push(next)
-      if (conflict) return route.fulfill({ status: 409, contentType: 'application/json', body: '{"code":409,"message":"首页精选已被更新，请重新加载后编辑"}' })
+      if (conflict) return route.fulfill({ status: 409, contentType: 'application/problem+json', json: apiProblem(409, "api.conflict", "首页精选已被更新，请重新加载后编辑") })
       slots = next.map(slot => ({ ...slot, version: slot.version + 1, title: topics.find(topic => topic.id === slot.topicId)?.title ?? null, coverImage: '', available: Boolean(slot.topicId) }))
     }
     return fulfill(route, slots)

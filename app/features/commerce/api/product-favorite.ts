@@ -21,7 +21,7 @@ export interface ProductFavoriteRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/product-favorites'
+const BASE_PATH = '/api/v1/commerce/favorites'
 
 /** 收藏一件商品。返回收藏后的状态（恒为 true），调用方据此渲染心形。 */
 export async function favoriteProduct(

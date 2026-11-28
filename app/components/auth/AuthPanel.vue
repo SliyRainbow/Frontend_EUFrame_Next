@@ -86,7 +86,7 @@ function startQqLogin() {
   qqLoading.value = true
   const base = String(config.public.apiBase ?? '').replace(/\/$/, '')
   const redirect = safeInternalRoute(props.redirect, '/')
-  window.location.assign(`${base}/api/auth/qq/start?returnTo=${encodeURIComponent(redirect)}`)
+  window.location.assign(`${base}/api/v1/auth/qq/start?returnTo=${encodeURIComponent(redirect)}`)
 }
 </script>
 

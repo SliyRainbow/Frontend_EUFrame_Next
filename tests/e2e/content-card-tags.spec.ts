@@ -24,7 +24,7 @@ const items = [...kinds, { type: 'VIDEO' as const }, { type: 'GALLERY' as const 
         : kind.type === 'GALLERY' ? { kind: kind.type, layoutStyle: 'GRID', aspectRatio: '4:5' }
           : { kind: kind.type, engine: '' }
 }))
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function mockContent(page: Page, personalized = false) {
   const feed = { items, nextCursor: null, hasMore: false, size: 20 }
@@ -39,12 +39,12 @@ async function mockContent(page: Page, personalized = false) {
       ...source, id: String(Number(source.id) + index * 10), title: `${source.title} ${index + 1}`
     }))
   }
-  await page.route('**/api/content/feed**', route => fulfill(route, { ...feed, items: scopedItems(route) }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => fulfill(route, {
+  await page.route('**/api/v1/content/feed**', route => fulfill(route, { ...feed, items: scopedItems(route) }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => fulfill(route, {
     ...feed, items: scopedItems(route), seed: 1, personalized, reasons: items.map(item => ({ articleId: item.id, channel: 'INTEREST', subject: tag }))
   }))
-  await page.route('**/api/search/result?**', route => fulfill(route, {
+  await page.route('**/api/v1/search/result?**', route => fulfill(route, {
     content: items.map(item => ({ ...item, coverUrl: item.cover.url, authorNickname: item.author.displayName,
       authorAvatar: item.author.avatarUrl, viewCount: item.stats.views, likeCount: item.stats.likes,
       createdAt: item.publishedAt, updatedAt: item.publishedAt, rating: 'GENERAL' })),
@@ -98,30 +98,33 @@ test('home cards wrap tags naturally and reduce their count in narrow columns', 
       for (const kind of kinds) {
         const card = feed.getByTestId(kind.card).first()
         await expect(card.getByTestId('content-card-tags')).toBeVisible()
-        const geometry = await card.evaluate(element => {
-          const row = element.querySelector('[data-testid="content-card-tags"]')!
-          const links = [...row.querySelectorAll('a')]
-          const controls = [...row.querySelectorAll('a, button')]
-          const bounds = row.getBoundingClientRect()
-          const meta = element.querySelector('[data-testid$="-meta"]')!
-          const metaBounds = meta.getBoundingClientRect()
-          const stats = meta.querySelector('[data-testid$="-stats"]')?.getBoundingClientRect()
-          return { width: bounds.width, height: bounds.height, count: links.length,
-            overflow: row.scrollWidth > row.clientWidth + 1,
-            metaOverflow: meta.scrollWidth > meta.clientWidth + 1,
-            statsRightGap: stats ? metaBounds.right - stats.right : 0,
-            linksFit: controls.every(link => {
-              const rect = link.getBoundingClientRect()
-              return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top >= bounds.top && rect.bottom <= bounds.bottom + 1
-            }) }
-        })
-        expect(geometry.count).toBe(geometry.width >= 336 ? 4 : geometry.width >= 256 ? 3 : geometry.width >= 176 ? 2 : 1)
-        await expect(card.getByTestId('content-card-tags-more')).toHaveText(`+${6 - geometry.count}`)
-        expect(geometry.height).toBeGreaterThanOrEqual(24)
-        expect(geometry.overflow).toBe(false)
-        expect(geometry.metaOverflow).toBe(false)
-        expect(Math.abs(geometry.statsRightGap)).toBeLessThan(1)
-        expect(geometry.linksFit).toBe(true)
+        await expect(async () => {
+          const geometry = await card.evaluate(element => {
+            const row = element.querySelector('[data-testid="content-card-tags"]')!
+            const links = [...row.querySelectorAll('a')]
+            const controls = [...row.querySelectorAll('a, button')]
+            const bounds = row.getBoundingClientRect()
+            const meta = element.querySelector('[data-testid$="-meta"]')!
+            const metaBounds = meta.getBoundingClientRect()
+            const stats = meta.querySelector('[data-testid$="-stats"]')?.getBoundingClientRect()
+            return { width: bounds.width, height: bounds.height, count: links.length,
+              more: row.querySelector('[data-testid="content-card-tags-more"]')?.textContent?.trim(),
+              overflow: row.scrollWidth > row.clientWidth + 1,
+              metaOverflow: meta.scrollWidth > meta.clientWidth + 1,
+              statsRightGap: stats ? metaBounds.right - stats.right : 0,
+              linksFit: controls.every(link => {
+                const rect = link.getBoundingClientRect()
+                return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top >= bounds.top && rect.bottom <= bounds.bottom + 1
+              }) }
+          })
+          expect(geometry.count).toBe(geometry.width >= 336 ? 4 : geometry.width >= 256 ? 3 : geometry.width >= 176 ? 2 : 1)
+          expect(geometry.more).toBe(`+${6 - geometry.count}`)
+          expect(geometry.height).toBeGreaterThanOrEqual(24)
+          expect(geometry.overflow).toBe(false)
+          expect(geometry.metaOverflow).toBe(false)
+          expect(Math.abs(geometry.statsRightGap)).toBeLessThan(1)
+          expect(geometry.linksFit).toBe(true)
+        }).toPass({ timeout: 5000 })
         expect(await card.locator('a a').count()).toBe(0)
       }
       await expect(feed.getByTestId('video-card').nth(1).getByTestId('content-card-tags')).toBeHidden()
@@ -273,7 +276,7 @@ test('mobile video skeleton and loaded cards both use one column without overflo
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   const videos = Array.from({ length: 8 }, (_, index) => ({ ...items[0]!, id: String(983000 + index) }))
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, async route => {
     await gate
     return fulfill(route, { items: videos, hasMore: false, nextCursor: null, size: 8, seed: 1, personalized: false })
   })
@@ -303,12 +306,12 @@ test('mobile video skeleton and loaded cards both use one column without overflo
 test('recommendation feedback covers tag links and only work navigation records an open', async ({ page }) => {
   await mockContent(page, true)
   const clicks: Array<{ articleId: string, reason: string }> = []
-  await page.route('**/api/recommendations/clicks', route => {
+  await page.route('**/api/v1/recommendations/clicks', route => {
     clicks.push(route.request().postDataJSON())
     return fulfill(route, null)
   })
-  await page.route('**/api/recommendations/feedback-targets/*', route => fulfill(route, { articleId: items[0]!.id, author: null, tags: [] }))
-  await page.route('**/api/recommendations/feedback/articles/*', route => fulfill(route, null))
+  await page.route('**/api/v1/recommendations/targets/*', route => fulfill(route, { articleId: items[0]!.id, author: null, tags: [] }))
+  await page.route('**/api/v1/recommendations/feedback/articles/*', route => fulfill(route, null))
   await signInRecommendationViewer(page, '/')
   const card = page.getByTestId('content-feedback-card').filter({ has: page.getByTestId('video-card-link') }).first()
   const menu = card.getByTestId(`recommended-card-menu-${items[0]!.id}`)

@@ -56,10 +56,10 @@ function deferred<T>() {
 /** 按 URL 分发的 $fetch 桩：版块/楼层/相关帖子固定成功，详情由用例控制。 */
 function stubFetch(topicDetail: () => Promise<ForumTopicDetail>) {
   ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
-    if (url === '/api/forum/boards') return { code: 200, data: [] }
-    if (url === '/api/forum/topics/42') return { code: 200, data: await topicDetail() }
-    if (url === '/api/forum/topics/42/replies') return { code: 200, data: emptyReplies }
-    if (url === '/api/forum/topics/42/related') return { code: 200, data: [] }
+    if (url === '/api/v1/forum/boards') return { data: [] }
+    if (url === '/api/v1/forum/topics/42') return { data: await topicDetail() }
+    if (url === '/api/v1/forum/topics/42/replies') return { data: emptyReplies }
+    if (url === '/api/v1/forum/topics/42/related') return { data: [] }
     throw new Error(`unexpected fetch: ${url}`)
   })
 }

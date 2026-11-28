@@ -13,7 +13,7 @@ import type {
  * 首页「关注」频道接口。整段要求登录：动态与推荐都按查看者的关注关系计算，
  * 游客没有可看的东西，后端也会拒绝。
  */
-const BASE_PATH = '/api/feed/following'
+const BASE_PATH = '/api/v1/feed/following'
 
 interface ApiFollowingEntry {
   kind: 'CONTENT' | 'FORUM_TOPIC'
@@ -96,7 +96,7 @@ export async function fetchSuggestedCreators(
 ): Promise<SuggestedCreator[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const creators = await unwrap(
-    () => fetcher<SuggestedCreator[] | null>(`${BASE_PATH}/suggested-creators`, buildOptions({
+    () => fetcher<SuggestedCreator[] | null>(`${BASE_PATH}/suggestions`, buildOptions({
       apiBase: options.apiBase,
       query: { size: request.size },
       signal: options.signal

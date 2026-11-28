@@ -1,7 +1,7 @@
 import { expect, test, type Route } from '@playwright/test'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 test('local footer quotes stay readable in narrow layouts and retain their selection across navigation', async ({ page, isMobile }, info) => {
   const entries = [
@@ -9,10 +9,10 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
     { text: '一段文字，一份热爱，一次新的相遇。'.repeat(5), source: '' }
   ]
   let enabled = true
-  await page.route('**/api/system/settings', route => fulfill(route, { quotes: { enabled, entries }, site: { copyright: '© 马国记忆' } }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/content/documents/categories', route => fulfill(route, []))
-  await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, { quotes: { enabled, entries }, site: { copyright: '© 马国记忆' } }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/documents/categories', route => fulfill(route, []))
+  await page.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))

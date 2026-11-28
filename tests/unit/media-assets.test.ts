@@ -32,8 +32,8 @@ beforeEach(() => resetNuxtAppMock())
 describe('content media asset API', () => {
   it('keeps large media IDs as strings for catalog and lookup', async () => {
     const fetcher = vi.fn(async (url: string) => {
-      if (url.endsWith('/lookup')) return { code: 200, data: [asset('9223372036854775807')] }
-      return { code: 200, data: { items: [asset('9007199254740993')], nextCursor: 'cursor-2' } }
+      if (url.endsWith('/lookup')) return { data: [asset('9223372036854775807')] }
+      return { data: { items: [asset('9007199254740993')], nextCursor: 'cursor-2' } }
     })
 
     const page = await listMediaAssets({ kind: 'IMAGE' }, { apiBase: '/backend', fetcher: fetcher as never })
@@ -41,18 +41,18 @@ describe('content media asset API', () => {
 
     expect(page.items[0]?.id).toBe('9007199254740993')
     expect(lookup[0]?.id).toBe('9223372036854775807')
-    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/content/media-assets', expect.objectContaining({
+    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/v1/media', expect.objectContaining({
       baseURL: '/backend',
       credentials: 'include',
       query: { kind: 'IMAGE', status: 'READY', size: 30 }
     }))
-    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/content/media-assets/lookup', expect.objectContaining({
+    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/v1/media/lookup', expect.objectContaining({
       query: { ids: '9223372036854775807,2' }
     }))
   })
 
   it('deduplicates lookup IDs and skips an empty lookup', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, data: [asset('1')] }))
+    const fetcher = vi.fn(async () => ({ data: [asset('1')] }))
     await lookupMediaAssets(['1', '1', '2'], { fetcher: fetcher as never })
     const firstCall = fetcher.mock.calls[0] as unknown as [string, FetchOptions]
     expect(firstCall[1].query).toEqual({ ids: '1,2' })
@@ -61,26 +61,25 @@ describe('content media asset API', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('requests the preview address and accepts the direct response contract', async () => {
-    const fetcher = vi.fn(async () => ({
-      url: 'https://cdn.example/signed',
-      expiresAt: '2026-08-06T11:00:00Z'
-    }))
+  it('requests the preview address and reads the resource representation', async () => {
+    const fetcher = vi.fn(async () => ({ data: { url: 'https://cdn.example/signed', expiresAt: '2026-08-06T11:00:00Z' } }))
     const access = await getMediaAssetAccess('a/b', { fetcher: fetcher as never })
 
     expect(access.url).toContain('/signed')
     const [path, options] = fetcher.mock.calls[0] as unknown as [string, FetchOptions]
-    expect(path).toBe('/api/content/media-assets/a%2Fb/access-url')
+    expect(path).toBe('/api/v1/media/a%2Fb/grants')
     // 只有站内地址：不再让调用方挑 inline/attachment
     expect(options.query).toBeUndefined()
+    expect(options.method).toBe('POST')
+    expect(options.body).toEqual({ purpose: 'PREVIEW' })
   })
 })
 
 describe('useMediaAssetCatalog', () => {
   it('loads cursor pages, deduplicates items, and stops after the last page', async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce({ code: 200, data: { items: [asset('1'), asset('2')], nextCursor: 'next' } })
-      .mockResolvedValueOnce({ code: 200, data: { items: [asset('2'), asset('3')] } })
+      .mockResolvedValueOnce({ data: { items: [asset('1'), asset('2')], nextCursor: 'next' } })
+      .mockResolvedValueOnce({ data: { items: [asset('2'), asset('3')] } })
     const scope = effectScope()
     const catalog = scope.run(() => useMediaAssetCatalog({ kind: ref('IMAGE'), fetcher: fetcher as never }))!
 
@@ -100,8 +99,8 @@ describe('useMediaAssetCatalog', () => {
   it('reloads from the first page for a new kind', async () => {
     const kind = ref<'IMAGE' | 'VIDEO'>('IMAGE')
     const fetcher = vi.fn()
-      .mockResolvedValueOnce({ code: 200, data: { items: [asset('1')] } })
-      .mockResolvedValueOnce({ code: 200, data: { items: [{ ...asset('2'), kind: 'VIDEO' }] } })
+      .mockResolvedValueOnce({ data: { items: [asset('1')] } })
+      .mockResolvedValueOnce({ data: { items: [{ ...asset('2'), kind: 'VIDEO' }] } })
     const scope = effectScope()
     const catalog = scope.run(() => useMediaAssetCatalog({ kind, fetcher: fetcher as never }))!
 
@@ -120,8 +119,8 @@ describe('useMediaAssetAccess', () => {
   it('reuses an in-memory URL until its expiry safety window', async () => {
     let now = Date.parse('2026-08-06T10:00:00Z')
     const fetcher = vi.fn()
-      .mockResolvedValueOnce({ url: 'https://cdn.example/one', expiresAt: '2026-08-06T10:01:00Z' })
-      .mockResolvedValueOnce({ url: 'https://cdn.example/two', expiresAt: '2026-08-06T10:03:00Z' })
+      .mockResolvedValueOnce({ data: { url: 'https://cdn.example/one', expiresAt: '2026-08-06T10:01:00Z' } })
+      .mockResolvedValueOnce({ data: { url: 'https://cdn.example/two', expiresAt: '2026-08-06T10:03:00Z' } })
     const scope = effectScope()
     const access = scope.run(() => useMediaAssetAccess({ fetcher: fetcher as never, now: () => now }))!
 
@@ -137,7 +136,7 @@ describe('useMediaAssetAccess', () => {
   })
 
   it('deduplicates concurrent access requests without localStorage or Pinia', async () => {
-    let complete!: (value: { url: string; expiresAt: string }) => void
+    let complete!: (value: { data: { url: string; expiresAt: string } }) => void
     const fetcher = vi.fn(() => new Promise(resolve => { complete = resolve }))
     const scope = effectScope()
     const first = scope.run(() => useMediaAssetAccess({ fetcher: fetcher as never, expirySkewMs: 0 }))!
@@ -145,7 +144,7 @@ describe('useMediaAssetAccess', () => {
 
     const firstRequest = first.resolve('asset-2')
     const secondRequest = second.resolve('asset-2')
-    complete({ url: 'https://cdn.example/shared', expiresAt: '2099-01-01T00:00:00Z' })
+    complete({ data: { url: 'https://cdn.example/shared', expiresAt: '2099-01-01T00:00:00Z' } })
 
     await expect(firstRequest).resolves.toContain('/shared')
     await expect(secondRequest).resolves.toContain('/shared')

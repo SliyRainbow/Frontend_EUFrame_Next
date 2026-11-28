@@ -12,7 +12,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: { query?: Record<string, unknown> } }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options: options as { query?: Record<string, unknown> } })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -65,7 +65,7 @@ describe('following timeline api', () => {
 
     const page = await fetchFollowingTimeline({ cursor: 'here', size: 20, filter: 'ALL' }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/feed/following')
+    expect(calls[0]?.url).toBe('/api/v1/feed/following')
     // 「全部」不带 source，后端按不筛选处理
     expect(calls[0]?.options.query).toEqual({ cursor: 'here', size: 20, source: undefined, author: undefined })
     expect(page).toMatchObject({ nextCursor: 'next', hasMore: true, followingAnyone: true })
@@ -139,7 +139,7 @@ describe('following timeline api', () => {
     const { calls, fetcher } = recordingFetcher(null)
 
     expect(await fetchSuggestedCreators({ size: 6 }, { fetcher })).toEqual([])
-    expect(calls[0]?.url).toBe('/api/feed/following/suggested-creators')
+    expect(calls[0]?.url).toBe('/api/v1/feed/following/suggestions')
     expect(calls[0]?.options.query).toEqual({ size: 6 })
   })
 })

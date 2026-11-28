@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 申请售后对话框。
  *
@@ -116,8 +117,7 @@ describe('AfterSaleRequestDialog', () => {
   })
 
   it('asks the page to reload when the server says the order changed, keeping the draft', async () => {
-    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(409, '这张订单申请售后的次数已达上限',
-      { code: 409, message: '这张订单申请售后的次数已达上限', messageKey: 'commerce.after_sale.too_many', data: null }))
+    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(409, '这张订单申请售后的次数已达上限', 'commerce.after_sale.too_many', apiProblem(409, 'commerce.after_sale.too_many', '这张订单申请售后的次数已达上限')))
     const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
 
     await typeReason(wrapper, '拍错了')
@@ -131,7 +131,7 @@ describe('AfterSaleRequestDialog', () => {
   })
 
   it('does not ask for a reload on other failures', async () => {
-    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(400, '请写明申请售后的原因', null))
+    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(400, '请写明申请售后的原因', "api.invalid_request"))
     const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
 
     await typeReason(wrapper, '拍错了')

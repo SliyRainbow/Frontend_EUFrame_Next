@@ -167,7 +167,7 @@ export function useUserContent() {
       )
     },
 
-    /** 帖子 tab：论坛域的公开发布帖（/api/forum/users/{id}/topics，cursor 分页） */
+    /** 帖子 tab：论坛域的公开发布帖（/api/v1/forum/users/{id}/topics，cursor 分页） */
     async loadPosts(userId: number | string) {
       if (posts.loaded.value) return
       await loadPostsPage(userId, null)

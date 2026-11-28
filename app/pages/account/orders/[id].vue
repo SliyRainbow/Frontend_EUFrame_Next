@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { submitPaymentForm } from '../../../features/commerce/api/payment-submit'
+import PaymentChannelDialog from '../../../components/commerce/PaymentChannelDialog.vue'
+import type { OnlinePaymentChannel } from '../../../features/commerce/api/payment-channels'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 订单详情：行快照 + 状态迁移时间线 + 待支付时的支付/取消操作 + 完成后逐行评价 + 售后入口与进度。
@@ -154,23 +157,21 @@ function confirmReceipt() {
   void dispatch(signal => confirmOrderReceipt(current.id, { apiBase, signal }), 'pages.orders.receiptConfirmed')
 }
 
-/**
- * 现金支付：拿 payUrl 跳易支付。payUrl 是服务端签好名的外链——
- * 不解析不修改不过 safeUrl：信任边界在后端（网关配置 + 签名），前端只是搬运。
- */
-async function payWithCash() {
+/** Submits the signed provider form after the buyer selects an online channel. */
+const onlinePaymentOpen = ref(false)
+async function payWithCash(channel: OnlinePaymentChannel) {
   const current = order.value
   if (!current || busy.value) return
   const request = writes.begin()
   busy.value = true
   try {
-    const result = await payOrder(current.id, 'CASH', { apiBase, signal: request.signal })
+    const result = await payOrder(current.id, 'CASH', { apiBase, signal: request.signal, channel })
     if (!request.current()) return
-    if (result.payUrl) {
-      window.location.assign(result.payUrl)
+    if (result.payment) {
+      submitPaymentForm(result.payment)
       return
     }
-    // 现金支付应当总带回跳转地址（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
+    // 现金支付应当返回签名表单（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
     await load()
   } catch (error) {
     if (request.current()) handleError(error)
@@ -454,7 +455,7 @@ onMounted(() => {
             <md-text-button
               data-testid="order-detail-pay-cash"
               :disabled="busy || undefined"
-              @click="payWithCash"
+              @click="onlinePaymentOpen = true"
             >
               {{ t('pages.orders.payWithCash') }}
             </md-text-button>
@@ -641,5 +642,8 @@ onMounted(() => {
         </md-filled-button>
       </template>
     </ModalDialog>
+    <PaymentChannelDialog
+      :open="onlinePaymentOpen" :busy="busy"
+      @close="onlinePaymentOpen = false" @confirm="payWithCash" />
   </div>
 </template>

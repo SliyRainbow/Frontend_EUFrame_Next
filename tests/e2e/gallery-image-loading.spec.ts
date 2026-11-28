@@ -7,7 +7,7 @@ const articleId = '984950'
 const date = '2026-11-19T00:00:00Z'
 const dimensions = [[800, 600], [600, 800], [800, 450], [600, 600], [400, 1000], [800, 600]] as const
 const displayDimensions = (index: number) => index === 2 ? [240, 240] as const : dimensions[index % dimensions.length]!
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 function article(layoutStyle: GalleryDetailDTO['layoutStyle'], count = 8): ApiContentArticleDetail {
   return {
@@ -34,14 +34,14 @@ async function openGallery(page: Page, detail: ApiContentArticleDetail, options:
   const requests = new Map<number, number>()
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GALLERY', layoutStyle: 'MASONRY', aspectRatio: '4:5' } }], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(`**/api/content/articles/${articleId}`, route => fulfill(route, detail))
-  await page.route(`**/api/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route(`**/api/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
-  await page.route(`**/api/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
-  await page.route(`**/api/recommendations/related/${articleId}?**`, route => fulfill(route, []))
-  await page.route('**/api/users/42', route => fulfill(route, { id: '42', nickname: '图集发布者', role: 'USER', level: 1 }))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GALLERY', layoutStyle: 'MASONRY', aspectRatio: '4:5' } }], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, detail))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
+  await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
+  await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
+  await page.route('**/api/v1/users/42', route => fulfill(route, { id: '42', nickname: '图集发布者', role: 'USER', level: 1 }))
   await page.route('**/gallery-loading-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#40545e"/></svg>' }))
   await page.route('**/gallery-loading-image-*.svg', async route => {
     const index = Number(route.request().url().match(/gallery-loading-image-(\d+)/)![1])

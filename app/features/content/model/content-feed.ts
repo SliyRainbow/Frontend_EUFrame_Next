@@ -1,4 +1,4 @@
-import type { ApiResult, FetchOptions } from '../../../services/http'
+import type { ApiData, FetchOptions } from '../../../services/http'
 
 export type ContentFeedType = 'video' | 'music' | 'literature' | 'gallery' | 'game'
 /**
@@ -13,7 +13,7 @@ export type ContentFeedPreview =
   | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number }
   | { kind: 'GALLERY'; layoutStyle: string; aspectRatio: '1:1' | '4:5' | '16:9' }
   | { kind: 'GAME'; engine: string }
-export type { ApiResult }
+export type { ApiData }
 
 export interface ContentFeedItem {
   id: number | string

@@ -198,14 +198,14 @@ describe('merchant product workspace · gallery, specs and variants', () => {
     await wrapper.get('[data-testid="merchant-products-save-draft"]').trigger('click')
 
     expect(submitted[0]).toEqual(expect.objectContaining({
-      coverUrl: '/api/content/media-assets/501/content',
-      imageUrls: ['/api/content/media-assets/501/content'],
+      coverUrl: '/api/v1/media/501/content',
+      imageUrls: ['/api/v1/media/501/content'],
       attributes: [{ name: '尺寸', value: '10cm' }]
     }))
   })
 
   it('preserves rich descriptions and blocks submission while image uploads are pending', async () => {
-    const html = '<h2>材质</h2><p>说明</p><img src="/api/content/media-assets/42/content">'
+    const html = '<h2>材质</h2><p>说明</p><img src="/api/v1/media/42/content">'
     const { wrapper, submitted } = await mountEditor(product({ description: html }))
     const editor = wrapper.findComponent(ContentRichTextEditor)
     expect(editor.props('modelValue')).toBe(html)

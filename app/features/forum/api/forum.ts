@@ -3,7 +3,7 @@
  *
  * 标识符统一为十进制字符串，游标由服务端生成并原样回传；业务状态和权限由后端校验。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, requestResource, type ResourceRequest } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
 export type ForumTopicSort = 'latest-reply' | 'newest' | 'hot' | 'score'
@@ -229,7 +229,7 @@ export interface UpdateForumTopicPayload {
 export async function fetchForumBoards(options: ForumServiceOptions = {}): Promise<ForumBoard[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumBoard[]>('/api/forum/boards', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
+    () => fetcher<ForumBoard[]>('/api/v1/forum/boards', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.forum.fetchForumBoards'
   )
 }
@@ -246,7 +246,7 @@ export async function setForumBoardFollowing(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumFollowStatus>(
-      `/api/forum/boards/${encodeURIComponent(slug)}/follow`,
+      `/api/v1/forum/boards/${encodeURIComponent(slug)}/follow`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: follow ? 'PUT' : 'DELETE' })
     ),
     follow ? 'api.forum.followForumBoard' : 'api.forum.unfollowForumBoard'
@@ -259,7 +259,7 @@ export async function fetchForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumTopicPage>('/api/forum/topics', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/v1/forum/topics', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       query: {
@@ -282,7 +282,7 @@ export async function fetchForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumTopicDetail>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.forum.fetchForumTopic'
@@ -295,7 +295,7 @@ export async function createForumTopic(
 ): Promise<ForumTopicDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumTopicDetail>('/api/forum/topics', buildOptions({
+    () => fetcher<ForumTopicDetail>('/api/v1/forum/topics', buildOptions({
       apiBase: options.apiBase, signal: options.signal,
       method: 'POST',
       body: payload
@@ -312,7 +312,7 @@ export async function updateForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumTopicDetail>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PUT', body: payload })
     ),
     'api.forum.updateForumTopic'
@@ -326,7 +326,7 @@ export async function publishForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumTopicDetail>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/publish`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/publish`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST' })
     ),
     'api.forum.publishForumTopic'
@@ -340,7 +340,7 @@ export async function deleteForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<boolean>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
     'api.forum.deleteForumTopic'
@@ -355,7 +355,7 @@ export async function deleteForumReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<boolean>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
@@ -369,7 +369,7 @@ export async function fetchMyForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumTopicPage>('/api/forum/topics/mine', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/v1/forum/topics/mine', buildOptions({
       apiBase: options.apiBase, signal: options.signal,
       query: { status: request.status, cursor: request.cursor, size: request.size }
     })),
@@ -389,7 +389,7 @@ export async function fetchMyFavoriteForumTopics(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumTopicPage>('/api/forum/topics/favorites', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/v1/forum/topics/favorites', buildOptions({
       apiBase: options.apiBase, signal: options.signal,
       query: { cursor: request.cursor, size: request.size }
     })),
@@ -405,7 +405,7 @@ export async function fetchUserForumTopics(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumTopicPage>(
-      `/api/forum/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/topics`,
+      `/api/v1/forum/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/topics`,
       buildOptions({
         apiBase: options.apiBase, signal: options.signal,
         query: { cursor: request.cursor, size: request.size }
@@ -433,25 +433,16 @@ export async function rateForumTopic(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumScoreState>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/score`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/score`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { delta } })
     ),
     'api.forum.rateForumTopic'
   )
 }
 
-export async function toggleForumTopicFavorite(
-  id: ApiId,
-  options: ForumServiceOptions = {}
-): Promise<ForumToggleStatus> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(
-    () => fetcher<ForumToggleStatus>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(id, 'topic id'))}/favorite`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST' })
-    ),
-    'api.forum.toggleForumTopicFavorite'
-  )
+export function setForumTopicFavorite(topicId: ApiId, active: boolean, options: ResourceRequest = {}): Promise<{ active: boolean; count: number }> {
+  return requestResource(`/api/v1/me/favorites/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`,
+    { ...options, method: active ? 'PUT' : 'DELETE' }, 'api.forum.toggleForumTopicFavorite')
 }
 
 export async function acceptForumReply(
@@ -462,7 +453,7 @@ export async function acceptForumReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<boolean>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST' })
     ),
@@ -478,7 +469,7 @@ export async function voteForumPoll(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumPoll>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/poll/votes`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/poll/votes`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { optionIds } })
     ),
     'api.forum.voteForumPoll'
@@ -493,7 +484,7 @@ export async function fetchRelatedForumTopics(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumTopicSummary[]>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/related`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/related`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { size } })
     ),
     'api.forum.fetchRelatedForumTopics'
@@ -508,7 +499,7 @@ export async function fetchForumReplies(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumReplyPage>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
       buildOptions({
         apiBase: options.apiBase,
         signal: options.signal,
@@ -534,7 +525,7 @@ export async function fetchForumReplyChildren(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumReplyChildPage>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/children`,
       buildOptions({
         apiBase: options.apiBase, signal: options.signal,
@@ -553,25 +544,26 @@ export async function createForumReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumReply>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/replies`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })
     ),
     'api.forum.createForumReply'
   )
 }
 
-export async function toggleForumReplyReaction(
+export async function setForumReplyReaction(
   topicId: ApiId,
   replyId: ApiId,
+  active: boolean,
   options: ForumServiceOptions = {}
 ): Promise<ForumToggleStatus> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumToggleStatus>(
-      `/api/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/reaction`,
-      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST' })
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/reactions/like`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: active ? 'PUT' : 'DELETE' })
     ),
-    'api.forum.toggleForumReplyReaction'
+    'api.forum.setForumReplyReaction'
   )
 }

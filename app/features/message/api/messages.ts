@@ -79,7 +79,7 @@ export async function fetchConversations(options: MessageServiceOptions, page = 
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const conversations = await unwrap(
     () => fetcher<ApiConversationDTO[]>(
-      '/api/messages/conversations',
+      '/api/v1/messages/conversations',
       buildOptions({ apiBase: options.apiBase, query: { page, size: CONVERSATION_PAGE_SIZE } })
     ),
     'api.message.fetchConversations'
@@ -91,7 +91,7 @@ export async function fetchUnreadTotal(options: MessageServiceOptions): Promise<
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
     () => fetcher<{ total: number }>(
-      '/api/messages/unread-total',
+      '/api/v1/messages/unread',
       buildOptions({ apiBase: options.apiBase })
     ),
     'api.message.fetchUnreadTotal'
@@ -114,7 +114,7 @@ export async function fetchHistory(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
     () => fetcher<Omit<HistoryPage, 'list'> & { list: ApiChatMessageDTO[] }>(
-      '/api/messages/history',
+      '/api/v1/messages/history',
       buildOptions({
         apiBase: options.apiBase,
         query: {
@@ -137,7 +137,7 @@ export async function markConversationAsRead(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
     () => fetcher<{ updated: number }>(
-      `/api/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}/read`,
+      `/api/v1/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}/read`,
       buildOptions({ apiBase: options.apiBase, method: 'POST' })
     ),
     'api.message.markConversationAsRead'

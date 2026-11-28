@@ -108,7 +108,7 @@ describe('AdminDashboardPage · shop to-dos', () => {
     await flushPromises()
     expect(clear.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('暂无待打款的提现')
 
-    const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchAdminWithdrawals')
+    const failure = new ApiError(500, 'boom', 'api.commerce.fetchAdminWithdrawals')
     withdrawalApi.fetchAdminWithdrawals.mockRejectedValue(failure)
     const failed = mount(DashboardPage, { global })
     await flushPromises()
@@ -119,7 +119,7 @@ describe('AdminDashboardPage · shop to-dos', () => {
   })
 
   it('falls back to the entry description without an error toast when a count cannot be loaded', async () => {
-    const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchAdminRefunds')
+    const failure = new ApiError(500, 'boom', 'api.commerce.fetchAdminRefunds')
     refundApi.fetchAdminRefunds.mockRejectedValue(failure)
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()

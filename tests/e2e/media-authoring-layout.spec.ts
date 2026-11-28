@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Route, type TestInfo } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
@@ -68,7 +69,7 @@ function fixture(type: ContentDraftType) {
     assets.push({ id: String(id), kind, mimeType, originalFilename: `${id}-a-long-file-name-for-a-multi-part-work.${mimeType.split('/')[1]}`,
       byteSize: 1024 * 1024, width: kind === 'IMAGE' ? 400 : null, height: kind === 'IMAGE' ? 800 : null,
       durationMs: kind === 'VIDEO' || kind === 'AUDIO' ? 1000 : null, status: 'READY', createdAt: '2026-11-08T00:00:00Z', previewable: kind !== 'ARCHIVE' })
-    return { id: String(id), url: `/api/content/media-assets/${id}/content`, mimeType, byteSize: 1024 * 1024 }
+    return { id: String(id), url: `/api/v1/media/${id}/content`, mimeType, byteSize: 1024 * 1024 }
   }
   const content = (() => {
     switch (type) {
@@ -107,7 +108,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     if (type === 'VIDEO') await context.addCookies([{ name: 'euframe_color_mode_v2', value: 'dark', url: baseURL! }])
     const { article, assets } = fixture(type)
     const profile = { id: '42', username: 'layout-author', nickname: 'Layout author', role: 'USER', level: 1, experience: 0 }
-    const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+    const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
     const pageErrors: string[] = []
     const unexpectedAuthFailures: string[] = []
     page.on('pageerror', error => pageErrors.push(error.message))
@@ -115,33 +116,35 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     page.on('response', response => {
       if (signedIn && response.status() === 401) unexpectedAuthFailures.push(new URL(response.url()).pathname)
     })
-    await context.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-    await context.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-    await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-    await context.route('**/api/auth/login', async route => {
+    await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+    await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+    await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+    await context.route('**/api/v1/auth/login', async route => {
       signedIn = true
       await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
       await fulfill(route, profile)
     })
-    await page.route('**/api/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
-    await page.route('**/api/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
-    await page.route('**/api/content/media-assets/lookup?**', route => {
+    await page.route('**/api/v1/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
+    await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+    await page.route('**/api/v1/media/lookup?**', route => {
       const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
       return fulfill(route, assets.filter(asset => ids.includes(asset.id)))
     })
     const mediaAccesses: string[] = []
-    await page.route('**/api/content/media-assets/*/access-url', route => {
-      const id = new URL(route.request().url()).pathname.split('/')[4]!
+    await page.route('**/api/v1/media/*/grants', route => {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().postDataJSON()).toEqual({ purpose: 'PREVIEW' })
+      const id = new URL(route.request().url()).pathname.split('/').at(-2)!
       mediaAccesses.push(id)
-      return fulfill(route, { url: `/api/content/media-assets/${id}/content`, expiresAt: '2099-01-01T00:00:00Z' })
+      return fulfill(route, { url: `/api/v1/media/${id}/content`, expiresAt: '2099-01-01T00:00:00Z' })
     })
-    await page.route('**/api/content/media-assets/*/content', route => {
-      const id = new URL(route.request().url()).pathname.split('/')[4]
+    await page.route('**/api/v1/media/*/content', route => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2)
       const asset = assets.find(asset => asset.id === id)!
       return route.fulfill({ contentType: asset.mimeType, body: asset.kind === 'VIDEO' ? playback : asset.kind === 'AUDIO' ? audio : Number(id) >= 900 ? portrait : image })
     })
     let saved: ContentArticleWriteRequest | undefined
-    await page.route('**/api/content/articles/678', async route => {
+    await page.route('**/api/v1/content/articles/678', async route => {
       expect(route.request().method()).toBe('PUT')
       saved = route.request().postDataJSON()
       article.title = saved!.title

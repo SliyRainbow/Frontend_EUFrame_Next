@@ -2,15 +2,15 @@
  * 后台评论管理接口。编辑与管理员可用。
  *
  * 后端契约（euframe-admin AdminCommentController）：
- *   GET  /api/admin/comments?keyword&articleId&userId&status=visible|pending|deleted&page&size  最新的在前
- *   POST /api/admin/comments/{id}/approve  审核通过待审评论；返回 { articleId, commentId }
- *   POST /api/admin/comments/{id}/delete   { reason }  删根评论连同回复；返回 { articleId, deletedCount }
+ *   GET  /api/v1/admin/comments?keyword&articleId&userId&status=visible|pending|deleted&page&size  最新的在前
+ *   POST /api/v1/admin/comments/{id}/approve  审核通过待审评论；返回 { articleId, commentId }
+ *   POST /api/v1/admin/comments/{id}/delete   { reason }  删根评论连同回复；返回 { articleId, deletedCount }
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { CommentApproval, CommentDeletion, CommentModerationQuery, ModerationComment } from '../model/comment-moderation'
 
-const BASE_PATH = '/api/admin/comments'
+const BASE_PATH = '/api/v1/admin/comments'
 
 export interface CommentModerationApiOptions {
   apiBase?: string

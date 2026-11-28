@@ -151,7 +151,7 @@ describe('useInterests', () => {
   it('hides the onboarding when skipped and stays quiet if the server did not take it', async () => {
     const interests = inScope(() => useInterests())
     await interests.load()
-    const failure = new ApiError(500, 'boom', null, 'api.recommendation.skipInterestOnboarding')
+    const failure = new ApiError(500, 'boom', 'api.recommendation.skipInterestOnboarding')
     vi.mocked(skipInterestOnboarding).mockRejectedValueOnce(failure)
 
     await interests.skipOnboarding()

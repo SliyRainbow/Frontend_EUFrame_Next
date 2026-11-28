@@ -32,7 +32,7 @@ export interface AdminWithdrawalPage {
   size: number
 }
 
-const BASE_PATH = '/api/admin/commerce/withdrawals'
+const BASE_PATH = '/api/v1/admin/commerce/withdrawals'
 
 /** 某一状态的提现，先申请的在前。排队等打款的是 REQUESTED；page 从 1 起，size 不超过 100。 */
 export async function fetchAdminWithdrawals(
@@ -99,7 +99,7 @@ export async function rejectWithdrawal(
  * 400（流水号、原因没填）不算——那是表单的事。
  */
 export function isWithdrawalStale(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 409 || error.code === 404)
+  return error instanceof ApiError && (error.status === 409 || error.status === 404)
 }
 
 /** 登记与驳回的形状一致（POST 到子路径、回提现视图），抽出来免得写两遍。 */

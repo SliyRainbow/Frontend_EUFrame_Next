@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商品分类管理页。
  *
@@ -143,7 +144,7 @@ describe('AdminCommerceCategoriesPage', () => {
 
   it('surfaces backend 409 conflicts as feedback without breaking the page', async () => {
     api.createCategory.mockRejectedValue(
-      new ApiError(409, 'slug taken', { code: 409, message: 'slug taken', messageKey: 'commerce.category.slug_taken', data: null })
+      new ApiError(409, 'slug taken', 'commerce.category.slug_taken', apiProblem(409, 'commerce.category.slug_taken', 'slug taken'))
     )
     const wrapper = mount(CategoriesPage, { global })
     await flushPromises()

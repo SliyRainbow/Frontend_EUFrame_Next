@@ -80,7 +80,7 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
     for (const key of Object.keys(routes)) {
       if (url.startsWith(key)) return routes[key] as never
     }
-    return { code: 200, data: undefined } as never
+    return { data: undefined } as never
   }) as unknown as MessageFetcher
 }
 
@@ -113,10 +113,10 @@ describe('MessagesPage deep link with ?with=', () => {
     const router = useRouter()
 
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
-      '/api/messages/conversations/42/read': { code: 200, data: { updated: 0 } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/42/read': { data: { updated: 0 } }
     })
     const socket = createFakeSocket()
     // 让 page 内部的 useMessageCenter() 拿到我们注入的 client/fetcher
@@ -140,8 +140,8 @@ describe('MessagesPage deep link with ?with=', () => {
     setMockRoute({ path: '/messages', query: { with: '10', name: 'me' } })
 
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
     })
     const socket = createFakeSocket()
     useMessageCenter({ clientOverride: socket, fetcher })
@@ -161,9 +161,9 @@ describe('MessagesPage deep link with ?with=', () => {
     shopApi.contact.mockResolvedValue({ shop: { id: '11', displayName: '纪念品店', summary: null, avatarUrl: null },
       userId: '42', displayName: '店主', avatarUrl: null, product: { id: '101', title: '星光立牌', coverUrl: null } })
     const fetcher = fetcherForRoutes({
-      '/api/messages/conversations': { code: 200, data: [] },
-      '/api/messages/unread-total': { code: 200, data: { total: 0 } },
-      '/api/messages/history': { code: 200, data: { list: [], page: 0, size: 30, total: 0, hasMore: false } }
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } }
     })
     const socket = createFakeSocket()
     useMessageCenter({ clientOverride: socket, fetcher })

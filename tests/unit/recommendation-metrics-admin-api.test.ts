@@ -9,9 +9,7 @@ describe('recommendation metrics admin api', () => {
     const calls: Array<{ url: string, options: FetchOptions }> = []
     const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
       calls.push({ url, options })
-      return {
-        code: 200,
-        data: {
+      return { data: {
           from: '2026-09-20',
           to: '2026-09-26',
           totals: [
@@ -20,14 +18,13 @@ describe('recommendation metrics admin api', () => {
             { reason: 'RETIRED', impressions: 5, clicks: 1 }
           ],
           days: [{ date: '2026-09-26', reason: 'TITLE', impressions: 40, clicks: 10 }]
-        }
-      }
+        } }
     }) as unknown as Fetcher
 
     const metrics = await fetchRecommendationMetrics(7, { apiBase: 'https://api.example', fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/admin/recommendation/metrics',
+      url: '/api/v1/admin/recommendation/metrics',
       options: { baseURL: 'https://api.example', query: { days: 7 } }
     })
     expect(metrics.from).toBe('2026-09-20')

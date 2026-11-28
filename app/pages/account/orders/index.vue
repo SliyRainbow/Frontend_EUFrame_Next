@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { submitPaymentForm } from '../../../features/commerce/api/payment-submit'
+import PaymentChannelDialog from '../../../components/commerce/PaymentChannelDialog.vue'
+import type { OnlinePaymentChannel } from '../../../features/commerce/api/payment-channels'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 /**
  * 我的订单：买家的订单列表。
@@ -131,23 +134,25 @@ function payWithPoints(order: Order) {
   void dispatch(order, signal => payOrder(order.id, 'POINTS', { apiBase, signal }), 'pages.orders.paid')
 }
 
-/**
- * 现金支付：拿 payUrl 跳易支付。payUrl 是服务端签好名的外链——
- * 不解析不修改不过 safeUrl：safeUrl 防的是 XSS 注入的不可信输入，
- * 这里的信任边界在后端（网关配置 + 签名），前端只是搬运。
- */
-async function payWithCash(order: Order) {
+/** Submits the signed provider form after the buyer selects an online channel. */
+const onlinePaymentOrder = ref<Order | null>(null)
+async function confirmOnlinePayment(channel: OnlinePaymentChannel) {
+  const target = onlinePaymentOrder.value
+  if (!target) return
+  await payWithCash(target, channel)
+}
+async function payWithCash(order: Order, channel: OnlinePaymentChannel) {
   if (busyId.value) return
   const request = writes.begin()
   busyId.value = order.id
   try {
-    const result = await payOrder(order.id, 'CASH', { apiBase, signal: request.signal })
+    const result = await payOrder(order.id, 'CASH', { apiBase, signal: request.signal, channel })
     if (!request.current()) return
-    if (result.payUrl) {
-      window.location.assign(result.payUrl)
+    if (result.payment) {
+      submitPaymentForm(result.payment)
       return
     }
-    // 现金支付应当总带回跳转地址（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
+    // 现金支付应当返回签名表单（已付清的单走 409，见 handleError）；万一没有，重拉对齐而不是让按钮没了下文
     await load()
   } catch (error) {
     if (request.current()) handleError(error)
@@ -333,7 +338,7 @@ onMounted(() => {
                 <md-text-button
                   :data-testid="`orders-pay-cash-${item.order.id}`"
                   :disabled="busyId !== null || undefined"
-                  @click="payWithCash(item.order)"
+                  @click="onlinePaymentOrder = item.order"
                 >
                   {{ t('pages.orders.payWithCash') }}
                 </md-text-button>
@@ -388,5 +393,8 @@ onMounted(() => {
         </md-filled-button>
       </template>
     </ModalDialog>
+    <PaymentChannelDialog
+      :open="onlinePaymentOrder !== null" :busy="busyId !== null"
+      @close="onlinePaymentOrder = null" @confirm="confirmOnlinePayment" />
   </div>
 </template>

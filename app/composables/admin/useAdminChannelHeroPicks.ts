@@ -260,7 +260,7 @@ export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') 
     } catch (reason) {
       if (reason instanceof ApiError) reason.silent = true
       if (request.current()) {
-        conflict.value = reason instanceof ApiError && reason.code === 409
+        conflict.value = reason instanceof ApiError && reason.status === 409
         error.value = resolveErrorMessage(reason, t, 'admin.heroPicks.saveFailed')
       }
       return false

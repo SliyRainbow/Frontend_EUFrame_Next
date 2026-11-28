@@ -24,10 +24,10 @@ export interface MerchantAfterSaleRequestOptions {
 
 export type { AfterSalePage } from './after-sale'
 
-const BASE_PATH = '/api/commerce/merchant'
+const BASE_PATH = '/api/v1/commerce/merchant'
 
 function afterSalePath(afterSaleId: string, action?: string): string {
-  const path = `${BASE_PATH}/after-sales/${encodeURIComponent(afterSaleId)}`
+  const path = `${BASE_PATH}/claims/${encodeURIComponent(afterSaleId)}`
   return action ? `${path}/${action}` : path
 }
 
@@ -38,7 +38,7 @@ export async function fetchMerchantAfterSales(
 ): Promise<AfterSalePage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<AfterSalePageApiView>(`${BASE_PATH}/after-sales`, buildOptions({
+    () => fetcher<AfterSalePageApiView>(`${BASE_PATH}/claims`, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       // 不筛选就不带 status：空串会被后端当成非法状态（与订单列表同一约定）
@@ -69,7 +69,7 @@ export async function fetchMerchantOrderAfterSales(
 ): Promise<AfterSale[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const list = await unwrap(
-    () => fetcher<AfterSaleApiView[]>(`${BASE_PATH}/orders/${encodeURIComponent(orderId)}/after-sales`,
+    () => fetcher<AfterSaleApiView[]>(`${BASE_PATH}/orders/${encodeURIComponent(orderId)}/claims`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchMerchantOrderAfterSales'
   )
@@ -116,7 +116,7 @@ export async function receiveAfterSaleReturn(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'receive-return'),
+    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'receipt'),
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.receiveAfterSaleReturn'
   )
@@ -129,7 +129,7 @@ export async function fetchReturnAddress(
 ): Promise<ReturnAddress | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const address = await unwrap(
-    () => fetcher<ReturnAddress | null>(`${BASE_PATH}/return-address`,
+    () => fetcher<ReturnAddress | null>(`${BASE_PATH}/returns/address`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchReturnAddress'
   )
@@ -143,7 +143,7 @@ export async function saveReturnAddress(
 ): Promise<ReturnAddress> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ReturnAddress>(`${BASE_PATH}/return-address`,
+    () => fetcher<ReturnAddress>(`${BASE_PATH}/returns/address`,
       buildOptions({ apiBase: options.apiBase, method: 'PUT', body: address, signal: options.signal })),
     'api.commerce.saveReturnAddress'
   )
@@ -154,6 +154,6 @@ export async function saveReturnAddress(
  * 页面据此引导店主去店铺设置填地址。认 messageKey 而不是只认 409——状态不允许同样是 409。
  */
 export function isReturnAddressMissingError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409
-    && error.messageKey === 'commerce.after_sale.return_address_missing'
+  return error instanceof ApiError && error.status === 409
+    && error.code === 'commerce.after_sale.return_address_missing'
 }

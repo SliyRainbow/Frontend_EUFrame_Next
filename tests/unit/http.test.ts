@@ -1,42 +1,42 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * services/http.ts 单测：unwrap 解包 + ApiError + 全局错误钩子注册器。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, registerHttpErrorHook, registerRequestReplayer, unwrap, type ApiResult } from '../../app/services/http'
+import { ApiError, registerHttpErrorHook, registerRequestReplayer, requestNoContent, unwrap, type ApiData } from '../../app/services/http'
 import { createRefreshCoordinator } from '../../app/services/auth/refresh-coordinator'
 
 /** 钩子在下一个宏任务才收到通知：排在它后面的定时器回来时，该通知的都通知完了 */
 const flushErrorHooks = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
+describe('empty command responses', () => {
+  it('accepts an empty response and rejects a resource envelope', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({ data: null })
+    const options = { fetcher, method: 'DELETE' }
+    await expect(requestNoContent('/example', options, 'failed')).resolves.toBeUndefined()
+    await expect(requestNoContent('/example', options, 'failed')).rejects.toBeInstanceOf(ApiError)
+    expect(fetcher.mock.calls[0]?.[1].headers['X-EUFrame-CSRF']).toBe('1')
+  })
+})
+
 describe('unwrap', () => {
   it('returns data when result.code is 200', async () => {
-    const promise: Promise<ApiResult<{ id: number }>> = Promise.resolve({
-      code: 200,
-      message: 'ok',
-      data: { id: 7 }
-    })
+    const promise: Promise<ApiData<{ id: number }>> = Promise.resolve({ data: { id: 7 } })
     await expect(unwrap(promise, 'fallback')).resolves.toEqual({ id: 7 })
   })
 
   it('throws ApiError carrying business code and message when code != 200', async () => {
-    const promise: Promise<ApiResult<unknown>> = Promise.resolve({
-      code: 401,
-      message: '未登录',
-      data: null
-    })
+    const promise: Promise<ApiData<unknown>> = Promise.reject(httpFailure(401, "api.authentication_required", '未登录'))
     const err = await unwrap(promise, 'fallback').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err).toBeInstanceOf(Error)
-    expect((err as ApiError).code).toBe(401)
+    expect((err as ApiError).status).toBe(401)
     expect((err as ApiError).message).toBe('未登录')
-    expect((err as ApiError).response).toMatchObject({ code: 401 })
+    expect((err as ApiError).problem).toMatchObject({ status: 401 })
   })
 
-  it('falls back to provided message when result.message is empty', async () => {
-    const promise: Promise<ApiResult<unknown>> = Promise.resolve({
-      code: 500,
-      data: null
-    })
+  it('falls back to provided message when the problem detail is empty', async () => {
+    const promise: Promise<ApiData<unknown>> = Promise.reject(httpFailure(500, "api.unavailable", ''))
     const err = await unwrap(promise, '操作失败，请稍后重试').catch((e) => e)
     expect((err as ApiError).message).toBe('操作失败，请稍后重试')
   })
@@ -44,34 +44,34 @@ describe('unwrap', () => {
   it('wraps low-level $fetch network errors into ApiError', async () => {
     // Nuxt $fetch 在 5xx / CORS / 离线时会抛 FetchError，带 statusCode
     const fetchError = Object.assign(new Error('Network down'), { statusCode: 503 })
-    const err = await unwrap(Promise.reject(fetchError) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
+    const err = await unwrap(Promise.reject(fetchError) as Promise<ApiData<unknown>>, '请求失败').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
-    expect((err as ApiError).code).toBe(503)
+    expect((err as ApiError).status).toBe(503)
     expect((err as ApiError).message).toBe('Network down')
   })
 
   it('uses fallback message when network error has no message', async () => {
-    const err = await unwrap(Promise.reject({}) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
-    expect((err as ApiError).code).toBe(0)
+    const err = await unwrap(Promise.reject({}) as Promise<ApiData<unknown>>, '请求失败').catch((e) => e)
+    expect((err as ApiError).status).toBe(0)
     expect((err as ApiError).message).toBe('请求失败')
     expect((err as ApiError).silent).toBe(false)
   })
 
   it('marks AbortError rejections (direct or nested under ofetch cause) as silent so cancelled navigations do not toast network errors', async () => {
     const directAbort = Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })
-    const wrappedAbort = Object.assign(new Error('[GET] "/api/commerce/merchant/settlements/summary": <no response>'), {
+    const wrappedAbort = Object.assign(new Error('[GET] "/api/v1/commerce/merchant/settlements/summary": <no response>'), {
       cause: directAbort
     })
 
-    const err1 = await unwrap(Promise.reject(directAbort) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
-    const err2 = await unwrap(Promise.reject(wrappedAbort) as Promise<ApiResult<unknown>>, '请求失败').catch((e) => e)
+    const err1 = await unwrap(Promise.reject(directAbort) as Promise<ApiData<unknown>>, '请求失败').catch((e) => e)
+    const err2 = await unwrap(Promise.reject(wrappedAbort) as Promise<ApiData<unknown>>, '请求失败').catch((e) => e)
 
     expect(err1).toBeInstanceOf(ApiError)
-    expect((err1 as ApiError).code).toBe(0)
+    expect((err1 as ApiError).status).toBe(0)
     expect((err1 as ApiError).silent).toBe(true)
 
     expect(err2).toBeInstanceOf(ApiError)
-    expect((err2 as ApiError).code).toBe(0)
+    expect((err2 as ApiError).status).toBe(0)
     expect((err2 as ApiError).silent).toBe(true)
   })
 })
@@ -94,12 +94,12 @@ describe('registerHttpErrorHook', () => {
     const hook = vi.fn()
     register(hook)
 
-    await unwrap(Promise.resolve({ code: 401, data: null }), 'fail').catch(() => undefined)
+    await unwrap(Promise.reject(httpFailure(401, "api.authentication_required")), 'fail').catch(() => undefined)
     await flushErrorHooks()
 
     expect(hook).toHaveBeenCalledTimes(1)
     expect(hook.mock.calls[0]?.[0]).toBeInstanceOf(ApiError)
-    expect((hook.mock.calls[0]?.[0] as ApiError).code).toBe(401)
+    expect((hook.mock.calls[0]?.[0] as ApiError).status).toBe(401)
   })
 
   it('fires hooks for network errors as well, not only business errors', async () => {
@@ -107,17 +107,17 @@ describe('registerHttpErrorHook', () => {
     register(hook)
 
     const fetchError = Object.assign(new Error('boom'), { statusCode: 502 })
-    await unwrap(Promise.reject(fetchError) as Promise<ApiResult<unknown>>, 'fail').catch(() => undefined)
+    await unwrap(Promise.reject(fetchError) as Promise<ApiData<unknown>>, 'fail').catch(() => undefined)
     await flushErrorHooks()
 
     expect(hook).toHaveBeenCalledTimes(1)
-    expect((hook.mock.calls[0]?.[0] as ApiError).code).toBe(502)
+    expect((hook.mock.calls[0]?.[0] as ApiError).status).toBe(502)
   })
 
   it('does NOT fire hooks for successful responses', async () => {
     const hook = vi.fn()
     register(hook)
-    await unwrap(Promise.resolve({ code: 200, data: 1 }), 'fail')
+    await unwrap(Promise.resolve({ data: 1 }), 'fail')
     await flushErrorHooks()
     expect(hook).not.toHaveBeenCalled()
   })
@@ -127,7 +127,7 @@ describe('registerHttpErrorHook', () => {
     register(() => { throw new Error('boom') })
     register(goodHook)
 
-    await unwrap(Promise.resolve({ code: 403, data: null }), 'fail').catch(() => undefined)
+    await unwrap(Promise.reject(httpFailure(403, "api.forbidden")), 'fail').catch(() => undefined)
     await flushErrorHooks()
     expect(goodHook).toHaveBeenCalledTimes(1)
   })
@@ -137,7 +137,7 @@ describe('registerHttpErrorHook', () => {
     const off = registerHttpErrorHook(hook)
     off()
 
-    await unwrap(Promise.resolve({ code: 401, data: null }), 'fail').catch(() => undefined)
+    await unwrap(Promise.reject(httpFailure(401, "api.authentication_required")), 'fail').catch(() => undefined)
     await flushErrorHooks()
     expect(hook).not.toHaveBeenCalled()
   })
@@ -146,7 +146,7 @@ describe('registerHttpErrorHook', () => {
     const hook = vi.fn()
     register(hook)
 
-    const promise = unwrap(Promise.resolve({ code: 401, data: null }), 'fail')
+    const promise = unwrap(Promise.reject(httpFailure(401, "api.authentication_required")), 'fail')
     await expect(promise).rejects.toBeInstanceOf(ApiError)
     expect(hook).not.toHaveBeenCalled()
 
@@ -158,7 +158,7 @@ describe('registerHttpErrorHook', () => {
     const seen: boolean[] = []
     register(error => seen.push(error.silent))
     // 页面 → composable → service → unwrap：每一层 async 都让拒绝晚几个微任务才到调用方
-    const service = async () => unwrap(() => Promise.resolve({ code: 400, data: null }), 'fail')
+    const service = async () => unwrap(() => Promise.reject(httpFailure(400, "api.invalid_request")), 'fail')
     const composable = async () => { await service() }
 
     await composable().catch((error) => { if (error instanceof ApiError) error.silent = true })
@@ -168,16 +168,16 @@ describe('registerHttpErrorHook', () => {
   })
 
   it('a request declared silent fails silently yet still reaches the hooks', async () => {
-    const seen: Array<{ code: number, silent: boolean }> = []
-    register(error => seen.push({ code: error.code, silent: error.silent }))
+    const seen: Array<{ status: number, silent: boolean }> = []
+    register(error => seen.push({ status: error.status, silent: error.silent }))
 
     // 调用方什么都没补标：声明在发请求的地方
-    await unwrap(() => Promise.resolve({ code: 401, data: null }), 'fail', { silent: true }).catch(() => undefined)
-    await unwrap(Promise.resolve({ code: 503, data: null }), 'fail', { silent: true }).catch(() => undefined)
+    await unwrap(() => Promise.reject(httpFailure(401, "api.authentication_required")), 'fail', { silent: true }).catch(() => undefined)
+    await unwrap(Promise.reject(httpFailure(503, "api.unavailable")), 'fail', { silent: true }).catch(() => undefined)
     await flushErrorHooks()
 
     // 照样通知：会话失效时全局钩子还要清掉本地登录态，只是不弹提示
-    expect(seen).toEqual([{ code: 401, silent: true }, { code: 503, silent: true }])
+    expect(seen).toEqual([{ status: 401, silent: true }, { status: 503, silent: true }])
   })
 })
 
@@ -190,7 +190,7 @@ describe('ApiError', () => {
   })
 
   it('keeps response null when not provided', () => {
-    expect(new ApiError(500, 'oops').response).toBeNull()
+    expect(new ApiError(500, 'oops').problem).toBeNull()
   })
 })
 
@@ -200,7 +200,7 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
     while (cleanups.length) cleanups.pop()!()
   })
 
-  it('replays through the registered replayer when the first call returns 40101', async () => {
+  it('replays through the registered replayer when the first call returns auth.access_expired', async () => {
     const coordinator = createRefreshCoordinator({}, { refresh: async () => 'refreshed', onSessionInvalid: vi.fn() })
     cleanups.push(() => coordinator.close())
     const off = registerRequestReplayer(coordinator.withRefresh)
@@ -210,15 +210,15 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
     const factory = () => {
       calls += 1
       return calls === 1
-        ? Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
-        : Promise.resolve({ code: 200, message: 'ok', data: 'replayed' })
+        ? Promise.reject(httpFailure(401, "auth.access_expired", '登录状态已过期'))
+        : Promise.resolve({ data: 'replayed' })
     }
 
     await expect(unwrap(factory, 'fallback')).resolves.toBe('replayed')
     expect(calls).toBe(2)
   })
 
-  it('does not notify error hooks when 40101 is recovered by a successful replay', async () => {
+  it('does not notify error hooks when auth.access_expired is recovered by a successful replay', async () => {
     const coordinator = createRefreshCoordinator({}, { refresh: async () => 'refreshed', onSessionInvalid: vi.fn() })
     cleanups.push(() => coordinator.close())
     const off = registerRequestReplayer(coordinator.withRefresh)
@@ -229,8 +229,8 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
 
     let calls = 0
     const factory = () => calls++ === 0
-      ? Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
-      : Promise.resolve({ code: 200, message: 'ok', data: 'ok' })
+      ? Promise.reject(httpFailure(401, "auth.access_expired", '登录状态已过期'))
+      : Promise.resolve({ data: 'ok' })
 
     await expect(unwrap(factory, 'fallback')).resolves.toBe('ok')
     await flushErrorHooks()
@@ -243,28 +243,28 @@ describe('unwrap request-factory form (B6 refresh replay)', () => {
     })
     cleanups.push(() => coordinator.close())
     cleanups.push(registerRequestReplayer(coordinator.withRefresh))
-    const seen: Array<{ code: number, silent: boolean }> = []
-    cleanups.push(registerHttpErrorHook(error => seen.push({ code: error.code, silent: error.silent })))
+    const seen: Array<{ status: number, silent: boolean }> = []
+    cleanups.push(registerHttpErrorHook(error => seen.push({ status: error.status, silent: error.silent })))
 
-    const factory = () => Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
-    await expect(unwrap(factory, 'fallback', { silent: true })).rejects.toMatchObject({ code: 503 })
+    const factory = () => Promise.reject(httpFailure(401, "auth.access_expired", '登录状态已过期'))
+    await expect(unwrap(factory, 'fallback', { silent: true })).rejects.toMatchObject({ status: 503 })
     await flushErrorHooks()
 
-    expect(seen).toEqual([{ code: 503, silent: true }])
+    expect(seen).toEqual([{ status: 503, silent: true }])
   })
 
-  it('surfaces 40101 without replay when no replayer is registered', async () => {
-    const factory = () => Promise.resolve({ code: 40101, message: '登录状态已过期', data: null })
+  it('surfaces auth.access_expired without replay when no replayer is registered', async () => {
+    const factory = () => Promise.reject(httpFailure(401, "auth.access_expired", '登录状态已过期'))
     const err = await unwrap(factory, 'fallback').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
-    expect((err as ApiError).code).toBe(40101)
+    expect((err as ApiError).code).toBe('auth.access_expired')
   })
 
   it('keeps legacy promise form working (no replay attempt)', async () => {
     const off = registerRequestReplayer(vi.fn())
     cleanups.push(off)
-    const promise: Promise<ApiResult<unknown>> = Promise.resolve({ code: 40101, message: '过期', data: null })
+    const promise: Promise<ApiData<unknown>> = Promise.reject(httpFailure(401, "auth.access_expired", '过期'))
     const err = await unwrap(promise, 'fallback').catch((e) => e)
-    expect((err as ApiError).code).toBe(40101)
+    expect((err as ApiError).code).toBe('auth.access_expired')
   })
 })

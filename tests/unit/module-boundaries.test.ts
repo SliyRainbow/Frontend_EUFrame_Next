@@ -46,6 +46,6 @@ describe('frontend module boundaries', () => {
     expect(await boundaryErrors('app/features/content/model/boundary-probe.ts',
       "export { unwrap } from '../../../services/http'\n")).not.toHaveLength(0)
     expect(await boundaryErrors('app/features/content/model/boundary-probe.ts',
-      "export type { ApiResult } from '../../../services/http'\n")).toHaveLength(0)
+      "export type { ApiData } from '../../../services/http'\n")).toHaveLength(0)
   })
 })

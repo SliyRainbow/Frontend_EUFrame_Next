@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
  * Nitro 的 /api 代理是正面白名单（不能 `/api/**` 一刀切，否则 @nuxt/ui 的
  * /api/_nuxt_icon 会被误送到后端）。代价是**后端加了新顶层路径就必须补一条 routeRule**，
  * 否则浏览器拿到的是 Nuxt 自己的 404（"Page not found: /api/xxx"），
- * 看起来像后端没实现，实际请求压根没出前端——`/api/moderation` 就这么漏过一次。
+ * 看起来像后端没实现，实际请求压根没出前端——`/api/v1/moderation` 就这么漏过一次。
  *
  * 这里直接从后端源码里的 @RequestMapping 反推应有的前缀，杜绝"靠注释提醒"。
  * 只在同一个工作区里能看到后端源码时才跑；单独 clone 前端时自动跳过。
@@ -24,7 +24,7 @@ function collectJavaFiles(dir: string, out: string[] = []) {
   return out
 }
 
-/** `/api/moderation/reports` → `/api/moderation`；代理规则是按顶层前缀挂的。 */
+/** `/api/v1/moderation/reports` → `/api/v1/moderation`；代理规则是按顶层前缀挂的。 */
 function topLevelPrefix(mapping: string): string {
   const [, , segment] = mapping.split('/')
   return `/api/${segment}`
@@ -39,7 +39,7 @@ describe('nitro api proxy whitelist', () => {
         if (match[1]) prefixes.add(topLevelPrefix(match[1]))
       }
     }
-    expect(prefixes.size).toBeGreaterThan(5)
+    expect([...prefixes].sort()).toEqual(['/api/oauth', '/api/v1'])
 
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
     const nuxtConfig = (await import('../../nuxt.config')).default as unknown as {

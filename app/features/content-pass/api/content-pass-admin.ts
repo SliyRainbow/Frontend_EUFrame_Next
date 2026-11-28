@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { WalletPriced } from '../../system-shop/model/wallet-price'
@@ -36,7 +36,7 @@ interface PassPlanApiView {
   purchaseCount: number
 }
 
-const BASE_PATH = '/api/admin/content-pass-plans'
+const BASE_PATH = '/api/v1/admin/passes/plans'
 
 function mapPassPlan(view: PassPlanApiView): PassPlan {
   return {
@@ -104,11 +104,9 @@ export async function updatePassPlan(
 
 /** 只能删没上架、也没卖出过的。 */
 export async function deletePassPlan(planId: string, options: ContentPassRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(`${BASE_PATH}/${encodeURIComponent(planId)}`, buildOptions({
-      apiBase: options.apiBase, method: 'DELETE', signal: options.signal
-    })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(planId)}`,
+    { ...options, method: 'DELETE' },
     'api.contentPass.deletePlan'
   )
 }

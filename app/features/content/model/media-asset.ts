@@ -22,9 +22,13 @@ export interface MediaAssetCatalogPage {
   nextCursor?: string
 }
 
+/** Send only the headers in this grant to its URL; never forward the application's user token. */
 export interface MediaAssetAccess {
   url: string
   expiresAt: string
+  method: 'GET'
+  headers: Record<string, string>
+  credentials: 'include' | 'omit'
 }
 
 export type MediaAssetFieldKind = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive'

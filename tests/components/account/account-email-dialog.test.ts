@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 换邮箱弹窗：码发到新邮箱；确认时带上当前密码；没填密码不提交；后端的拒绝原因就地显示。
  */
@@ -54,7 +55,7 @@ describe('AccountEmailDialog', () => {
   })
 
   it('shows why the server refused', async () => {
-    api.changeAccountEmail.mockRejectedValue(new ApiError(400, '当前密码不正确'))
+    api.changeAccountEmail.mockRejectedValue(new ApiError(400, '当前密码不正确', 'api.request_failed', apiProblem(400, 'api.request_failed', '当前密码不正确')))
     const wrapper = mount(AccountEmailDialog, { props: { open: true, currentEmail: 'old@example.test' }, global })
 
     await wrapper.get('[data-testid="account-email-new"]').setValue('new@example.test')

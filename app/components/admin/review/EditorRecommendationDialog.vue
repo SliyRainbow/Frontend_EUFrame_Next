@@ -63,7 +63,7 @@ async function save() {
     emit('close')
   } catch (error) {
     if (!request.current()) return
-    if (error instanceof ApiError) { error.silent = true; conflict.value = error.code === 409 }
+    if (error instanceof ApiError) { error.silent = true; conflict.value = error.status === 409 }
     feedback.error(error instanceof Error ? error : t(`${key}.saveFailed`))
   } finally {
     if (request.current()) saving.value = false

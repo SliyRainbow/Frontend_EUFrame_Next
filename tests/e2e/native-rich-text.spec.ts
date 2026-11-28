@@ -1,19 +1,20 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
 const body = '<h2>Reading notes</h2><p>Introduction.</p><details><summary>Permission details</summary><div data-details-body=""><p>Full permission text.</p></div></details><p>Ending: <span data-spoiler="">Hidden ending</span>.</p>'
-const response = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const response = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function signIn(page: Page, context: BrowserContext, target: string) {
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const profile = { id: '42', username: 'native-author', nickname: 'Native author', role: 'USER', level: 1, experience: 0 }
-  await context.route('**/api/users/me', route => signedIn ? response(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await context.route('**/api/messages/unread-total', route => response(route, { total: 0 }))
-  await context.route('**/api/messages/notifications/unread-count', route => response(route, { total: 0 }))
-  await context.route('**/api/view-history/**', route => response(route, { recorded: true }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? response(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/messages/unread', route => response(route, { total: 0 }))
+  await context.route('**/api/v1/messages/notifications/unread', route => response(route, { total: 0 }))
+  await context.route('**/api/v1/me/history/**', route => response(route, { recorded: true }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await response(route, profile)
@@ -36,10 +37,10 @@ function article(bodyHtml: string) {
 
 test('authors create, rename and save native disclosures and spoilers', async ({ page, context }, info) => {
   const current = article('<p>Hidden ending</p>')
-  await page.route('**/api/content/articles/678/edit', route => response(route, { article: current, revision: null, rejectionReason: null }))
-  await page.route('**/api/content/taxonomy?**', route => response(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/articles/678/edit', route => response(route, { article: current, revision: null, rejectionReason: null }))
+  await page.route('**/api/v1/content/taxonomy?**', route => response(route, { dimensions: [] }))
   let saved = ''
-  await page.route('**/api/content/articles/678', route => {
+  await page.route('**/api/v1/content/articles/678', route => {
     saved = route.request().postDataJSON().bodyHtml
     current.bodyHtml = saved
     current.version++
@@ -64,11 +65,11 @@ test('authors create, rename and save native disclosures and spoilers', async ({
 })
 
 test('readers expand native details and reveal spoiler text with pointer and keyboard', async ({ page, context }, info) => {
-  await page.route('**/api/content/articles/678', route => response(route, { ...article(body), status: 'PUBLISHED' }))
-  await page.route('**/api/interaction/articles/678/status', route => response(route, { liked: false }))
-  await page.route('**/api/collections/articles/678/status', route => response(route, { collected: false }))
-  await page.route('**/api/interaction/articles/678/comments?**', route => response(route, { items: [], nextCursor: null, hasMore: false }))
-  await page.route('**/api/recommendations/related/678?**', route => response(route, []))
+  await page.route('**/api/v1/content/articles/678', route => response(route, { ...article(body), status: 'PUBLISHED' }))
+  await page.route('**/api/v1/interaction/articles/678/status', route => response(route, { liked: false }))
+  await page.route('**/api/v1/collections/articles/678/status', route => response(route, { collected: false }))
+  await page.route('**/api/v1/interaction/articles/678/comments?**', route => response(route, { items: [], nextCursor: null, hasMore: false }))
+  await page.route('**/api/v1/recommendations/related/678?**', route => response(route, []))
   await signIn(page, context, '/games/678')
   const reader = page.getByTestId('article-rich-text').first()
   await expect(reader.locator('summary')).toHaveText('Permission details')

@@ -44,12 +44,12 @@ describe('native reading disclosures', () => {
   it('opens the shared lightbox for visible content images while excluding smilies, links, and undisclosed spoilers', async () => {
     resetNuxtImportMocks()
     const html = [
-      '<p><img src="/api/content/media-assets/101/content" alt="截图一"></p>',
-      '<p><a href="https://example.com"><img src="/api/content/media-assets/102/content" alt="外链图片"></a></p>',
+      '<p><img src="/api/v1/media/101/content" alt="截图一"></p>',
+      '<p><a href="https://example.com"><img src="/api/v1/media/102/content" alt="外链图片"></a></p>',
       '<p>[g=经典/qiang.gif]</p>',
-      '<details><summary>隐藏截图</summary><div data-details-body=""><p><img src="/api/content/media-assets/103/content" alt="折叠内截图"></p></div></details>',
-      '<p><span data-spoiler=""><img src="/api/content/media-assets/104/content" alt="剧透截图"></span></p>',
-      '<p><img src="/api/content/media-assets/105/content" alt="截图二"></p>'
+      '<details><summary>隐藏截图</summary><div data-details-body=""><p><img src="/api/v1/media/103/content" alt="折叠内截图"></p></div></details>',
+      '<p><span data-spoiler=""><img src="/api/v1/media/104/content" alt="剧透截图"></span></p>',
+      '<p><img src="/api/v1/media/105/content" alt="截图二"></p>'
     ].join('')
     const wrapper = mount(RichTextContent, { props: { html, variant: 'comment' } })
     const { lightbox, closeImageLightbox } = useImageLightbox()
@@ -71,9 +71,9 @@ describe('native reading disclosures', () => {
     await allImages[allImages.length - 1]!.trigger('click')
     expect(lightbox.value.open).toBe(true)
     expect(lightbox.value.images.map(item => item.src)).toEqual([
-      '/api/content/media-assets/101/content',
-      '/api/content/media-assets/104/content',
-      '/api/content/media-assets/105/content'
+      '/api/v1/media/101/content',
+      '/api/v1/media/104/content',
+      '/api/v1/media/105/content'
     ])
     expect(lightbox.value.index).toBe(2)
 
@@ -84,7 +84,7 @@ describe('native reading disclosures', () => {
   it('groups images across ForumRichText segments and closes ImageLightboxHost on route navigation', async () => {
     resetNuxtImportMocks()
     setMockRoute({ path: '/community/topic/9' })
-    const html = '<p><img src="/api/content/media-assets/201/content" alt="首段插图"></p><div data-hide-locked="reply"></div><p><img src="/api/content/media-assets/202/content" alt="末段插图"></p>'
+    const html = '<p><img src="/api/v1/media/201/content" alt="首段插图"></p><div data-hide-locked="reply"></div><p><img src="/api/v1/media/202/content" alt="末段插图"></p>'
     const forumWrapper = mount(ForumRichText, {
       props: { html, variant: 'reading' },
       global: { stubs: { UIcon: true } }

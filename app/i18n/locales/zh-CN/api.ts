@@ -1,7 +1,7 @@
 /**
  * 后端错误契约的展示文案。
  *
- * - 顶层是信封级兜底，由 ApiMessageAdvice 按业务码映射的默认 messageKey 消费；
+ * - 顶层是信封级兜底，由 ApiProblem 按业务码映射的默认 messageKey 消费；
  * - `<domain>.<fn>` 是各 service 调用 unwrap 时传入的兜底 key，后端未给文案时使用。
  *
  * 传输层不得再写用户可见字面量；新增接口时在对应域下加一条，两个 locale 同步。
@@ -119,6 +119,7 @@ export default {
       createAddress: "收货地址保存失败",
       createCategory: "分类创建失败",
       createProduct: "商品创建失败",
+      paymentChannels: "加载支付渠道失败",
       createWalletRecharge: "创建充值单失败",
       deleteAddress: "收货地址删除失败",
       deleteCategory: "分类删除失败",
@@ -302,7 +303,7 @@ export default {
       moderateTopic: "操作失败",
       publishForumTopic: "发布失败",
       rateForumTopic: "评分失败",
-      toggleForumReplyReaction: "点赞操作失败",
+      setForumReplyReaction: "点赞操作失败",
       toggleForumTopicFavorite: "收藏操作失败",
       unfollowForumBoard: "取消关注版块失败",
       updateForumTopic: "帖子更新失败",

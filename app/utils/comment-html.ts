@@ -35,7 +35,7 @@ function escapeParagraphText(value: string): string {
 }
 
 /**
- * 允许的图片地址：绝对 http(s)，或站内上传返回的同源路径（`/api/uploads/…`）。
+ * 允许的图片地址：绝对 http(s)，或站内上传返回的同源路径（`/api/v1/media/…`）。
  * `(?!\/)` 挡掉协议相对地址（`//evil.com/x.png`），`(?!.*\.\.)` 挡掉路径穿越。
  * 与展示层 rich-text-sanitizer 的 INTERNAL_MEDIA_PATH 是同一口径。
  */

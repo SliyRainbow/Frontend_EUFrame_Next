@@ -48,7 +48,7 @@ describe('useRichTextImageUpload', () => {
     fake.current!.created[0]!.complete('77')
     await settleUploads()
 
-    expect(editor.getHTML()).toMatch(/^<p>新开头<img src="\/api\/content\/media-assets\/77\/content"[^>]*>结尾<\/p>$/)
+    expect(editor.getHTML()).toMatch(/^<p>新开头<img src="\/api\/v1\/media\/77\/content"[^>]*>结尾<\/p>$/)
     expect(images.pending.value).toEqual([])
   })
 

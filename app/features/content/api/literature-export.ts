@@ -1,4 +1,4 @@
-import { unwrap, type ApiResult } from '../../../services/http'
+import { executeRequest, type ApiProblem } from '../../../services/http'
 import { readBoundedResponse } from '../../../utils/response-body'
 import type { LiteratureExportFormat } from '../model/content-download'
 
@@ -6,13 +6,13 @@ export interface LiteratureExportFile { blob: Blob, filename: string }
 export interface LiteratureExportOptions { apiBase?: string, signal?: AbortSignal, fetcher?: typeof fetch }
 
 export async function fetchLiteratureExport(articleId: string, format: LiteratureExportFormat, options: LiteratureExportOptions = {}): Promise<LiteratureExportFile> {
-  const url = `${(options.apiBase ?? '').replace(/\/$/, '')}/api/content/articles/${encodeURIComponent(articleId)}/export?format=${format}`
-  return unwrap(async (): Promise<ApiResult<LiteratureExportFile>> => {
+  const url = `${(options.apiBase ?? '').replace(/\/$/, '')}/api/v1/content/articles/${encodeURIComponent(articleId)}/export?format=${format}`
+  return executeRequest(async (): Promise<LiteratureExportFile> => {
     const response = await (options.fetcher ?? fetch)(url, { credentials: 'include', signal: options.signal, cache: 'no-store' })
     if (!response.ok) {
-      const failure = await response.json().catch(() => null) as Partial<ApiResult<unknown>> | null
-      throw Object.assign(new Error(failure?.message || 'download.ebook.failed'), {
-        status: response.status, data: { ...failure, code: failure?.code ?? response.status, data: null }
+      const failure = await response.json().catch(() => null) as Partial<ApiProblem> | null
+      throw Object.assign(new Error(failure?.detail || 'download.ebook.failed'), {
+        status: response.status, data: failure
       })
     }
     const bytes = await readBoundedResponse(response, 64 * 1024 * 1024, options.signal)
@@ -22,6 +22,6 @@ export async function fetchLiteratureExport(articleId: string, format: Literatur
     if (encoded) {
       try { filename = decodeURIComponent(encoded).replace(/[\u0000-\u001f/\\]/g, '_') } catch { /* use the safe fallback */ }
     }
-    return { code: 200, data: { filename, blob: new Blob([bytes.buffer as ArrayBuffer], { type: response.headers.get('content-type') ?? 'application/octet-stream' }) } }
+    return { filename, blob: new Blob([bytes.buffer as ArrayBuffer], { type: response.headers.get('content-type') ?? 'application/octet-stream' }) }
   }, 'download.ebook.failed')
 }

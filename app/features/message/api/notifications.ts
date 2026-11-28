@@ -91,7 +91,7 @@ export async function fetchNotifications(
 ): Promise<NotificationPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<ApiNotificationPage>('/api/messages/notifications', buildOptions({
+    () => fetcher<ApiNotificationPage>('/api/v1/messages/notifications', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       query: { cursor: request.cursor, size: request.size }
@@ -111,7 +111,7 @@ export async function fetchNotificationUnreadCount(
 ): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ total: number }>('/api/messages/notifications/unread-count',
+    () => fetcher<{ total: number }>('/api/v1/messages/notifications/unread',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.message.fetchNotificationUnreadCount'
   )
@@ -125,7 +125,7 @@ export async function markNotificationRead(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<{ updated: number }>(
-      `/api/messages/notifications/${encodeURIComponent(normalizeId(id, 'notification id'))}/read`,
+      `/api/v1/messages/notifications/${encodeURIComponent(normalizeId(id, 'notification id'))}/read`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })
     ),
     'api.message.markNotificationRead'
@@ -137,7 +137,7 @@ export async function markAllNotificationsRead(
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
-    () => fetcher<{ updated: number }>('/api/messages/notifications/read-all',
+    () => fetcher<{ updated: number }>('/api/v1/messages/notifications/read',
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.message.markAllNotificationsRead'
   )

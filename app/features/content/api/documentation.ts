@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { DocumentCategory, DocumentCategoryWrite, DocumentDetail, DocumentSummary, DocumentWrite } from '../model/documentation'
 
@@ -6,8 +6,8 @@ export interface DocumentationRequestOptions { apiBase?: string; signal?: AbortS
 type ApiCategory = Omit<DocumentCategory, 'id'> & { id: ApiId }
 type ApiSummary = Omit<DocumentSummary, 'id' | 'categoryId'> & { id: ApiId; categoryId: ApiId }
 type ApiDetail = ApiSummary & Pick<DocumentDetail, 'bodyHtml' | 'publishedAt'>
-const publicPath = '/api/content/documents'
-const adminPath = '/api/admin/content/documents'
+const publicPath = '/api/v1/content/documents'
+const adminPath = '/api/v1/admin/content/documents'
 const category = (value: ApiCategory): DocumentCategory => ({ ...value, id: normalizeId(value.id) })
 const summary = <T extends ApiSummary>(value: T) => ({ ...value, id: normalizeId(value.id), categoryId: normalizeId(value.categoryId) })
 
@@ -38,7 +38,11 @@ export async function saveDocument(id: string | null, value: DocumentWrite, opti
 }
 
 export function deleteDocument(id: string, version: number, options: DocumentationRequestOptions = {}) {
-  return request<void>(`${adminPath}/${encodeURIComponent(id)}`, options, 'DELETE', undefined, { version })
+  return requestNoContent(
+    `${adminPath}/${encodeURIComponent(id)}`,
+    { ...options, method: 'DELETE', query: { version } },
+    'documentation.requestFailed'
+  )
 }
 
 export async function saveDocumentCategory(id: string | null, value: DocumentCategoryWrite, options: DocumentationRequestOptions = {}): Promise<DocumentCategory> {
@@ -46,7 +50,11 @@ export async function saveDocumentCategory(id: string | null, value: DocumentCat
 }
 
 export function deleteDocumentCategory(id: string, version: number, options: DocumentationRequestOptions = {}) {
-  return request<void>(`${adminPath}/categories/${encodeURIComponent(id)}`, options, 'DELETE', undefined, { version })
+  return requestNoContent(
+    `${adminPath}/categories/${encodeURIComponent(id)}`,
+    { ...options, method: 'DELETE', query: { version } },
+    'documentation.requestFailed'
+  )
 }
 
 export function resolveDocumentRoute(path: string, options: DocumentationRequestOptions = {}) {

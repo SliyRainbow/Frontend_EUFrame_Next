@@ -117,7 +117,7 @@ describe('content article mapper', () => {
             id: 11, versionName: null, releaseDate: '2026-08-01', notes: '首发', position: 0,
             packages: [
               { id: 22, label: null, fileName: 'bad.zip', platform: 'WINDOWS', architecture: 'X64', position: 1, source: archive(202, 'javascript:alert(1)') },
-              { id: 21, label: '本体', fileName: 'Game-Win64.zip', platform: 'SWITCH', architecture: 'MIPS', position: 0, source: archive(201, '/api/content/media-assets/201/content') }
+              { id: 21, label: '本体', fileName: 'Game-Win64.zip', platform: 'SWITCH', architecture: 'MIPS', position: 0, source: archive(201, '/api/v1/media/201/content') }
             ],
             links: [{ id: 31, label: '百度网盘', platform: 'ANDROID', host: 'pan.baidu.com', position: 0, url: null, extractionCode: null }]
           }

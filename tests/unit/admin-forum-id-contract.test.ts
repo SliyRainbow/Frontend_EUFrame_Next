@@ -4,17 +4,17 @@ import { normalizeId } from '../../app/utils/id'
 
 describe('admin forum integer ID contract', () => {
   it.each(['9007199254740993', '9223372036854775807'])('keeps %s exact through grant and revoke JSON bodies', async (id) => {
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data: 'ok' })
+    const fetcher = vi.fn().mockResolvedValue({ data: 'ok' })
     await grantAdminForumModerator('7', id, { fetcher })
     await revokeAdminForumModerator('7', id, { fetcher })
-    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/admin/forum/boards/7/moderators',
+    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/v1/admin/forum/boards/7/moderators',
       expect.objectContaining({ method: 'POST', body: { userId: id } }))
-    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/admin/forum/boards/7/moderators/remove',
+    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/v1/admin/forum/boards/7/moderators/remove',
       expect.objectContaining({ method: 'POST', body: { userId: id } }))
   })
 
   it('preserves large board category IDs in create and update payloads', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data: '8' })
+    const fetcher = vi.fn().mockResolvedValue({ data: '8' })
     const payload = { name: 'Board', sort: 0, categoryId: '9007199254740993' }
     await createAdminForumBoard(payload, { fetcher })
     await updateAdminForumBoard('8', payload, { fetcher })

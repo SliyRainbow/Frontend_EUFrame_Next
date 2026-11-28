@@ -7,16 +7,16 @@ test.use({ locale: 'zh-CN' })
 const ids = ['9007199254740993', '9007199254740995']
 const titles = ['精选视频：晨光', '精选视频：夜航']
 const cover = '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#75678d"/><circle cx="650" cy="180" r="100" fill="#e9d8ac"/><path d="M0 440L350 160L760 540H0" fill="#494254"/></svg>'
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function enterVideo(page: Page) {
-  await page.route('**/api/content/feed**', route => fulfill(route, {
+  await page.route('**/api/v1/content/feed**', route => fulfill(route, {
     items: ids.map((id, i) => ({ id, authorId: '42', type: 'VIDEO', title: titles[i], summary: '', cover: { id: '1', url: '/hero-fixture.svg', width: 960, height: 540 },
       author: { id: '42', displayName: 'Test author', avatarUrl: null }, stats: { views: 20, likes: 2, comments: 0, favorites: 0 },
       publishedAt: '2026-11-09T00:00:00Z', tags: [], preview: { kind: 'VIDEO', durationMs: 60_000 } })),
     nextCursor: null, hasMore: false, size: 20
   }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/hero-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
@@ -41,8 +41,8 @@ async function activeSidebarFooter(page: Page) {
 }
 
 test('footer opens documentation and the public sidebar has no duplicate entry', async ({ page }, info) => {
-  await page.route('**/api/content/documents/categories', route => fulfill(route, []))
-  await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
+  await page.route('**/api/v1/content/documents/categories', route => fulfill(route, []))
+  await page.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
   await enterVideo(page)
   await expect(page.locator('[data-nav-key="documentation"]')).toHaveCount(0)
   const footer = page.getByTestId('app-footer')
@@ -72,8 +72,8 @@ test('footer shortcuts and authentication notices open readable handbook pages',
   ].map((document, i) => ({ ...document, id: String(i + 10), categoryId: '4', categoryTitle: '关于我们', summary: '站点说明与使用约定。',
     status: 'PUBLISHED', position: i, version: 0, updatedAt: '2026-11-09T00:00:00Z', publishedAt: '2026-11-09T00:00:00Z',
     bodyHtml: Array.from({ length: 24 }, (_, section) => `<h2>使用说明 ${section + 1}</h2><p>如需帮助，请通过站内私信联系管理员。</p>`).join('') }))
-  await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: documents, totalElements: 3, totalPages: 1, number: 0, size: 100 }))
-  for (const document of documents) await page.route(`**/api/content/documents/${document.slug}`, route => fulfill(route, document))
+  await page.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: documents, totalElements: 3, totalPages: 1, number: 0, size: 100 }))
+  for (const document of documents) await page.route(`**/api/v1/content/documents/${document.slug}`, route => fulfill(route, document))
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const terms = page.getByTestId('auth-panel-terms')
@@ -137,18 +137,18 @@ test('footer shortcuts and authentication notices open readable handbook pages',
 
 test('hero cover and title open the current video while indicators only change slides', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/content/articles/*', route => {
+  await page.route('**/api/v1/content/articles/*', route => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1)!
     return fulfill(route, { id, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null,
       title: titles[ids.indexOf(id)], summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
       publishedAt: '2026-11-09T00:00:00Z', updatedAt: '2026-11-09T00:00:00Z',
       author: { id: '42', displayName: 'Test author', avatarUrl: null }, stats: { views: 20, likes: 2, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes: [] } })
   })
-  await page.route('**/api/users/42', route => fulfill(route, { id: '42', nickname: 'Test author', role: 'USER', level: 1 }))
-  await page.route('**/api/interaction/articles/*/status', route => fulfill(route, { liked: false }))
-  await page.route('**/api/collections/articles/*/status', route => fulfill(route, { collected: false }))
-  await page.route('**/api/interaction/articles/*/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
-  await page.route('**/api/recommendations/related/*?**', route => fulfill(route, []))
+  await page.route('**/api/v1/users/42', route => fulfill(route, { id: '42', nickname: 'Test author', role: 'USER', level: 1 }))
+  await page.route('**/api/v1/interaction/articles/*/status', route => fulfill(route, { liked: false }))
+  await page.route('**/api/v1/collections/articles/*/status', route => fulfill(route, { collected: false }))
+  await page.route('**/api/v1/interaction/articles/*/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
+  await page.route('**/api/v1/recommendations/related/*?**', route => fulfill(route, []))
   await enterVideo(page)
   const hero = page.getByTestId('video-hero-carousel')
   const link = page.getByTestId('video-hero-cover-link')

@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 确认订单弹窗。
  *
@@ -30,7 +31,7 @@ const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: 
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 const orderApi = vi.hoisted(() => ({
-  checkoutOrders: vi.fn(),
+  submitConfirmedCheckout: vi.fn(),
   payOrder: vi.fn(),
   quoteOrders: vi.fn(),
   isOrderAlreadyPaidError: () => false,
@@ -65,8 +66,9 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
   }
 }
 
-function order(id: string): Order {
+function order(id: string): Order & { cashPayable: boolean; pointsPayable: boolean } {
   return {
+    cashPayable: true, pointsPayable: false,
     id, orderNo: `EU${id}`, buyerUserId: '7', merchantId: '41', merchantName: '夜流的小铺', merchantAvatarUrl: null, status: 'PENDING_PAYMENT',
     paymentMethod: null, totalAmount: '30.00', totalPoints: 0, shippingAmount: '0', shippingPoints: 0, discountAmount: '0', paidAt: null, cancelledAt: null, cancelReason: null,
     createdAt: '2026-09-24T08:00:00Z', shipment: null,
@@ -110,8 +112,8 @@ describe('CheckoutDialog', () => {
     resetNuxtImportMocks()
     profileState.profile = ref({ balance: '100.00', points: 1000 })
     profileState.refresh.mockReset().mockResolvedValue(null)
-    orderApi.checkoutOrders.mockReset().mockResolvedValue([order('9001')])
-    orderApi.payOrder.mockReset().mockResolvedValue({ order: order('9001'), payUrl: null })
+    orderApi.submitConfirmedCheckout.mockReset().mockResolvedValue([order('9001')])
+    orderApi.payOrder.mockReset().mockResolvedValue({ order: order('9001'), payment: null })
     orderApi.quoteOrders.mockReset().mockImplementation(async (input: QuoteInput) => quotesFor(input))
     charges = {}
     // 只假 setTimeout：报价的防抖靠它；flushPromises 用的 setImmediate 照常走
@@ -214,7 +216,7 @@ describe('CheckoutDialog', () => {
     await wrapper.get('[data-testid="checkout-submit"]').trigger('click')
     await flushPromises()
 
-    expect(orderApi.checkoutOrders).toHaveBeenCalledWith(
+    expect(orderApi.submitConfirmedCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ items: [{ skuId: 's1', quantity: 1 }], addressId: 'a1' }), expect.anything())
     expect(orderApi.payOrder).toHaveBeenCalledWith('9001', 'BALANCE', expect.anything())
     expect(navigateTo).toHaveBeenCalledWith('/account/orders/9001')
@@ -253,8 +255,7 @@ describe('CheckoutDialog', () => {
   })
 
   it('says why the order cannot be priced and lets the buyer try again', async () => {
-    orderApi.quoteOrders.mockRejectedValueOnce(new ApiError(409, '「辐射小马国 小皮手办」库存不足',
-      { code: 409, message: '「辐射小马国 小皮手办」库存不足', messageKey: 'commerce.order.stock_insufficient', data: null }))
+    orderApi.quoteOrders.mockRejectedValueOnce(new ApiError(409, '「辐射小马国 小皮手办」库存不足', 'commerce.order.stock_insufficient', apiProblem(409, 'commerce.order.stock_insufficient', '「辐射小马国 小皮手办」库存不足')))
     const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 1 })
 
     expect(wrapper.get('[data-testid="checkout-blockers"]').text()).toContain('「辐射小马国 小皮手办」库存不足')

@@ -3,10 +3,10 @@ import { diffChapterBodies, extractChapterParagraphs } from '../../app/features/
 
 describe('content-literature-diff', () => {
   it('extracts normalized paragraphs and embedded image markers from chapter html', () => {
-    const paragraphs = extractChapterParagraphs('<p>第一段 &amp; 开场</p><p><img src="/api/content/media-assets/88/content" alt=""></p><p>第二段<br>换行</p>')
+    const paragraphs = extractChapterParagraphs('<p>第一段 &amp; 开场</p><p><img src="/api/v1/media/88/content" alt=""></p><p>第二段<br>换行</p>')
     expect(paragraphs).toEqual([
       '第一段 & 开场',
-      '[插图: /api/content/media-assets/88/content]',
+      '[插图: /api/v1/media/88/content]',
       '第二段',
       '换行'
     ])

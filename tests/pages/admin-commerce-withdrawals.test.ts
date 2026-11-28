@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 提现打款台。
  *
@@ -98,7 +99,7 @@ function pageOf(content: AdminWithdrawal[], extra: Record<string, number> = {}) 
 }
 
 function conflict(messageKey: string, message: string, code = 409) {
-  return new ApiError(code, message, { code, message, messageKey, data: null }, 'api.commerce.markWithdrawalPaid')
+  return new ApiError(code, message, messageKey, apiProblem(code, messageKey, message))
 }
 
 async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
@@ -342,7 +343,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
   })
 
   it('goes back to the confirmation when the claim fails for a reason other than a stale page', async () => {
-    const offline = new ApiError(0, 'Failed to fetch', null, 'api.commerce.startWithdrawalPayout')
+    const offline = new ApiError(0, 'Failed to fetch', 'api.commerce.startWithdrawalPayout')
     withdrawalApi.startWithdrawalPayout.mockRejectedValue(offline)
     const wrapper = await mountOn(null, [withdrawal()])
 
@@ -439,7 +440,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
   })
 
   it('keeps the reference when recording fails for another reason', async () => {
-    const offline = new ApiError(0, 'Failed to fetch', null, 'api.commerce.markWithdrawalPaid')
+    const offline = new ApiError(0, 'Failed to fetch', 'api.commerce.markWithdrawalPaid')
     withdrawalApi.startWithdrawalPayout.mockResolvedValue(payoutOf(mine()))
     withdrawalApi.markWithdrawalPaid.mockRejectedValue(offline)
     const wrapper = await mountOn('PROCESSING', [mine()])
@@ -541,7 +542,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     expect(wrapper.get('[data-testid="admin-withdrawal-payout-funds-mismatch"]').text()).toContain('不一致')
     await click(wrapper, 'admin-withdrawal-payout-close')
 
-    const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchMerchantFunds')
+    const failure = new ApiError(500, 'boom', 'api.commerce.fetchMerchantFunds')
     merchantApi.fetchMerchantFunds.mockRejectedValue(failure)
     await click(wrapper, 'admin-withdrawals-continue-7001')
 

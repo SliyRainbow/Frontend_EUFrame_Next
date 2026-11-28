@@ -14,8 +14,8 @@ import {
   fetchForumReplyChildren,
   fetchForumTopic,
   fetchRelatedForumTopics,
-  toggleForumReplyReaction,
-  toggleForumTopicFavorite,
+  setForumReplyReaction,
+  setForumTopicFavorite,
   rateForumTopic,
   voteForumPoll,
   type ForumReply,
@@ -228,7 +228,8 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   async function toggleFavorite() {
     if (!topic.value || togglingAction.value) return
     togglingAction.value = 'favorite'
-    return scopedAction((target, signal) => toggleForumTopicFavorite(target, { apiBase, signal }),
+    const active = !topic.value.favorited
+    return scopedAction((target, signal) => setForumTopicFavorite(target, active, { apiBase, signal }),
       status => patchTopic({ favorited: status.active, favoriteCount: status.count }), () => { togglingAction.value = null })
   }
 
@@ -251,8 +252,14 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
 
   async function toggleReplyLike(replyId: string) {
     if (likingReplyIds.value.includes(replyId)) return
+    const page = replyPage.value
+    if (!page) return
+    const floors = [...page.items, ...page.highlighted]
+    const reply = floors.find(item => item.id === replyId) ?? floors.flatMap(item => item.children).find(item => item.id === replyId)
+    if (!reply) return
+    const active = !reply.liked
     likingReplyIds.value = [...likingReplyIds.value, replyId]
-    return scopedAction((target, signal) => toggleForumReplyReaction(target, replyId, { apiBase, signal }),
+    return scopedAction((target, signal) => setForumReplyReaction(target, replyId, active, { apiBase, signal }),
       status => patchReply(replyId, reply => ({ ...reply, liked: status.active, likeCount: status.count })),
       () => { likingReplyIds.value = likingReplyIds.value.filter(item => item !== replyId) })
   }

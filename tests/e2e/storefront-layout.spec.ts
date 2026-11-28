@@ -1,8 +1,9 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const categories = [
   { id: '10', parentId: null, slug: 'accessories', displayName: '饰品/挂件', description: null },
   { id: '14', parentId: null, slug: 'prints', displayName: '印刷品', description: null },
@@ -28,17 +29,17 @@ async function background(page: Page) {
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/commerce/storefront/categories', route => fulfill(route, categories))
-  await page.route('**/api/commerce/storefront/discovery', route => fulfill(route, {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, categories))
+  await page.route('**/api/v1/commerce/storefront/discovery', route => fulfill(route, {
     arrivals: [products[4], products[5], products[6]],
     promotions: [...products.slice(0, 2), { ...products[2], productDiscount: { name: '消费立减', rate: '0.50', endsAt: null },
       minPriceAmount: null, minPricePoints: 499, originalAmount: null, originalPoints: 998 }],
     departments: categories.slice(0, 4).map((category, index) => ({ category, products: index === 3 ? [products[index + 4]] : [products[index + 4], products[index + 10]] }))
   }))
-  await page.route('**/api/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', route => {
     const query = new URL(route.request().url()).searchParams
     const list = query.has('categoryId') ? products.filter(product => product.categoryId === query.get('categoryId')) : products
     return fulfill(route, { content: list, totalElements: list.length, totalPages: 1, number: 0, size: 20 })
@@ -132,7 +133,7 @@ test('storefront keeps compact aligned cards, authentic promotion prices and res
 test('storefront rotates arrivals when motion is enabled and renders empty shelves without an outer frame', async ({ page }, info) => {
   await background(page)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.route('**/api/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', route => {
     const query = new URL(route.request().url()).searchParams
     const list = query.get('categoryId') === '29'
       ? []
@@ -163,7 +164,7 @@ test('storefront rotates arrivals when motion is enabled and renders empty shelv
 
 test('an empty promotion feed disappears while the catalogue remains complete', async ({ page }) => {
   await background(page)
-  await page.route('**/api/commerce/storefront/discovery', route => fulfill(route, { arrivals: [products[4]], promotions: [], departments: [] }))
+  await page.route('**/api/v1/commerce/storefront/discovery', route => fulfill(route, { arrivals: [products[4]], promotions: [], departments: [] }))
   await openMarket(page)
   await expect(page.getByTestId('market-grid').getByTestId('product-card')).toHaveCount(20)
   await expect(page.getByTestId('storefront-promotions')).toHaveCount(0)
@@ -172,7 +173,7 @@ test('an empty promotion feed disappears while the catalogue remains complete', 
 
 test('promotion cards keep cash and points quotes distinct without inventing an original price', async ({ page }, info) => {
   await background(page)
-  await page.route('**/api/commerce/storefront/discovery', route => fulfill(route, {
+  await page.route('**/api/v1/commerce/storefront/discovery', route => fulfill(route, {
     arrivals: [], departments: [], promotions: [
       { ...products[0], minPriceAmount: '39.90', minPricePoints: null, originalAmount: '79.80', originalPoints: null },
       { ...products[1], minPriceAmount: '25.00', minPricePoints: 2500, originalAmount: '50.00', originalPoints: 5000 },

@@ -16,8 +16,8 @@ vi.mock('#imports', async original => {
 })
 const api = vi.hoisted(() => ({
   fetchForumTopic: vi.fn(), fetchForumReplies: vi.fn(), fetchRelatedForumTopics: vi.fn(),
-  toggleForumTopicFavorite: vi.fn(), rateForumTopic: vi.fn(), createForumReply: vi.fn(),
-  voteForumPoll: vi.fn(), fetchForumReplyChildren: vi.fn(), toggleForumReplyReaction: vi.fn(),
+  setForumTopicFavorite: vi.fn(), rateForumTopic: vi.fn(), createForumReply: vi.fn(),
+  voteForumPoll: vi.fn(), fetchForumReplyChildren: vi.fn(), setForumReplyReaction: vi.fn(),
   acceptForumReply: vi.fn(), deleteForumReply: vi.fn(), deleteForumTopic: vi.fn()
 }))
 vi.mock('../../app/features/forum/api/forum', () => api)
@@ -61,9 +61,9 @@ describe('forum topic response ownership', () => {
     await flushPromises()
     const old = deferred<{ active: boolean, count: number }>()
     const current = deferred<{ active: boolean, count: number }>()
-    api.toggleForumTopicFavorite.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
+    api.setForumTopicFavorite.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const first = topic.toggleFavorite()
-    const signal = api.toggleForumTopicFavorite.mock.lastCall![1].signal as AbortSignal
+    const signal = api.setForumTopicFavorite.mock.lastCall![2].signal as AbortSignal
     id.value = '2'
     expect(topic.topic.value).toBeNull()
     expect(signal.aborted).toBe(true)

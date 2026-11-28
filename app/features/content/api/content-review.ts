@@ -120,7 +120,7 @@ export interface ApiReviewDetail extends Omit<ContentReviewDetail, 'id' | 'autho
   history: ApiReviewEvent[]
 }
 
-const BASE_PATH = '/api/admin/content'
+const BASE_PATH = '/api/v1/admin/content'
 
 function contentPath(id: string, suffix = ''): string {
   return `${BASE_PATH}/${encodeURIComponent(normalizeId(id, 'content id'))}${suffix}`
@@ -134,7 +134,7 @@ export async function fetchAdminContentList(
   query: AdminContentListQuery = {}, options: ContentReviewApiOptions = {}
 ): Promise<SpringPage<AdminContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(() => fetcher<SpringPage<ApiContentItem>>(`${BASE_PATH}/list`, buildOptions({
+  const page = await unwrap(() => fetcher<SpringPage<ApiContentItem>>(BASE_PATH, buildOptions({
     apiBase: options.apiBase, signal: options.signal,
     query: { type: query.type, status: query.status, keyword: query.keyword, page: query.page, size: query.size }
   })), 'api.admin.fetchAdminContentList')
@@ -150,7 +150,7 @@ export async function fetchReviewQueue(
   query: { page?: number, size?: number } = {}, options: ContentReviewApiOptions = {}
 ): Promise<SpringPage<ReviewQueueItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(() => fetcher<SpringPage<ApiQueueItem>>(`${BASE_PATH}/pending`, buildOptions({
+  const page = await unwrap(() => fetcher<SpringPage<ApiQueueItem>>(`${BASE_PATH}/reviews`, buildOptions({
     apiBase: options.apiBase, signal: options.signal, query: { page: query.page, size: query.size }
   })), 'api.admin.fetchReviewQueue')
   return mapPage(page, item => ({
@@ -160,7 +160,7 @@ export async function fetchReviewQueue(
 
 export async function fetchReviewDetail(id: string, options: ContentReviewApiOptions = {}): Promise<ContentReviewDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const detail = await unwrap(() => fetcher<ApiReviewDetail>(contentPath(id, '/review-detail'), buildOptions({
+  const detail = await unwrap(() => fetcher<ApiReviewDetail>(contentPath(id, '/review'), buildOptions({
     apiBase: options.apiBase, signal: options.signal
   })), 'api.admin.fetchReviewDetail')
   return mapReviewDetail(detail)
@@ -229,7 +229,7 @@ export async function reviewContent(
 export async function takeDownContent(
   id: string, input: ModerationInput, options: ContentReviewApiOptions = {}
 ): Promise<void> {
-  await post(id, '/take-down', input, options, 'api.admin.takeDownContent')
+  await post(id, '/withdraw', input, options, 'api.admin.takeDownContent')
 }
 
 /** 删除作品（连同修订稿），没有恢复期 */

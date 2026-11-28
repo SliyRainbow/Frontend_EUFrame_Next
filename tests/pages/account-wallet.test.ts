@@ -1,3 +1,5 @@
+import { submitPaymentForm } from '../../app/features/commerce/api/payment-submit'
+import { paymentForm } from '../fixtures/payment-form'
 /**
  * 钱包页：余额充值。
  *
@@ -8,10 +10,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
+vi.mock('../../app/features/commerce/api/payment-submit', () => ({ submitPaymentForm: vi.fn() }))
 
 const walletApi = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
 vi.mock('../../app/features/user/api/wallet', () => walletApi)
 
+vi.mock('../../app/features/commerce/api/payment-channels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
 const rechargeApi = vi.hoisted(() => ({
   createWalletRecharge: vi.fn(),
   syncWalletRecharge: vi.fn()
@@ -145,10 +149,10 @@ describe('AccountWalletPage', () => {
   it('validates the amount before creating the recharge, then redirects to epay', async () => {
     rechargeApi.createWalletRecharge.mockResolvedValue({
       payNo: 'P1001',
-      payUrl: 'https://order.eqmemory.cn/submit.php?out_trade_no=P1001&sign=abc',
+      payment: paymentForm(),
       amount: '0.10'
     })
-    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const submitSpy = vi.mocked(submitPaymentForm)
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
 
@@ -168,13 +172,13 @@ describe('AccountWalletPage', () => {
     await flushPromises()
 
     // 金额字符串原样上送，不过 number
-    expect(rechargeApi.createWalletRecharge).toHaveBeenCalledWith('0.10', expect.anything())
-    expect(assignSpy).toHaveBeenCalledWith('https://order.eqmemory.cn/submit.php?out_trade_no=P1001&sign=abc')
-    assignSpy.mockRestore()
+    expect(rechargeApi.createWalletRecharge).toHaveBeenCalledWith('0.10', 'ALIPAY', expect.anything())
+    expect(submitSpy).toHaveBeenCalledWith(paymentForm())
+    submitSpy.mockReset()
   })
 
   it('syncs the recharge on the return landing, refreshes balance and history, and cleans the query', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'P1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'P1001' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({
       payNo: 'P1001',
       status: 'PAID',
@@ -200,7 +204,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('shows a pending toast when the recharge is still unconfirmed', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'P1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'P1001' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({
       payNo: 'P1001',
       status: 'CREATED',
@@ -218,7 +222,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('keeps the payment reference after a query failure and retries the same recharge', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     rechargeApi.syncWalletRecharge.mockRejectedValueOnce(new Error('gateway unavailable'))
       .mockResolvedValueOnce({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: '2026-09-21T08:05:00Z' })
     const wrapper = mount(WalletPage, { global })
@@ -237,7 +241,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('discards a late recharge response after leaving the page', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     let resolve!: (value: unknown) => void
     rechargeApi.syncWalletRecharge.mockReturnValue(new Promise(done => { resolve = done }))
     const wrapper = mount(WalletPage, { global })
@@ -261,12 +265,10 @@ describe('AccountWalletPage', () => {
   })
 
   it.each([
-    '?recharged=1&amp;payNo=R20260921152304b026a3d4&out_trade_no=R20260921152304b026a3d4&trade_status=TRADE_SUCCESS&money=999',
-    '?recharged=1&amp;payNo=R20260921152304b026a3d4',
+    '?payNo=R20260921152304b026a3d4&out_trade_no=R20260921152304b026a3d4&trade_status=TRADE_SUCCESS&money=999',
     '?out_trade_no=R20260921152304b026a3d4&trade_status=TRADE_SUCCESS',
     '?payNo=R20260921152304b026a3d4'
   ])('confirms the recharge from the return reference in %s', async (query) => {
-    // URLSearchParams reproduces a real browser: &amp;payNo becomes the key amp;payNo.
     setMockRoute({ path: '/account/wallet', query: Object.fromEntries(new URLSearchParams(query)) })
     rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R20260921152304b026a3d4', status: 'PAID', amount: '0.01', paidAt: null })
     const wrapper = mount(WalletPage, { global })
@@ -280,7 +282,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('does not treat a successful return parameter as payment proof', async () => {
-    setMockRoute({ path: '/account/wallet', query: { 'amp;payNo': 'R1001', trade_status: 'TRADE_SUCCESS' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001', trade_status: 'TRADE_SUCCESS' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'CREATED', amount: '0.10', paidAt: null })
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
@@ -318,7 +320,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('resumes return confirmation after session revalidation without showing a late response', async () => {
-    setMockRoute({ path: '/account/wallet', query: { 'amp;payNo': 'R1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     let finishOld!: (value: unknown) => void
     rechargeApi.syncWalletRecharge
       .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))
@@ -351,7 +353,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('shows the confirmed receipt immediately while refreshing the balance', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: null })
     let completeRefresh!: () => void
     profileState.refresh.mockImplementationOnce(() => new Promise(resolve => { completeRefresh = () => resolve(null) }))
@@ -370,7 +372,7 @@ describe('AccountWalletPage', () => {
   })
 
   it('keeps a successful receipt when refreshing the profile fails, and retries only the refresh', async () => {
-    setMockRoute({ path: '/account/wallet', query: { recharged: '1', payNo: 'R1001' } })
+    setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: null })
     profileState.refresh.mockRejectedValueOnce(new Error('profile unavailable'))
     const wrapper = mount(WalletPage, { global })

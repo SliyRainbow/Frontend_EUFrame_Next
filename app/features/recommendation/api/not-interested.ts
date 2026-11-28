@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapContentFeedItem, type ApiFeedItem } from '../../content/api/content-feed'
 import type {
@@ -13,13 +13,13 @@ import type {
  * 「不感兴趣」：不想再看的作品、作者、标签。整组接口要求登录，路径里没有用户 id——只能管自己的。
  * 只影响推荐（首页「推荐」与详情页「相关推荐」），不影响搜索、频道列表和关注动态。
  *
- *   PUT    /api/recommendations/feedback/{articles|authors|tags}/{id}   标记；重复标记只刷新时间
- *   DELETE /api/recommendations/feedback/{articles|authors|tags}/{id}   恢复；没标过的什么也不做
- *   DELETE /api/recommendations/feedback/articles                       -> { restored }  作品全部恢复
- *   GET    /api/recommendations/feedback/articles?page&size             -> Spring Page，按标记时间倒序
- *   GET    /api/recommendations/feedback/authors、…/tags                -> 列表，按标记时间倒序
+ *   PUT    /api/v1/recommendations/feedback/{articles|authors|tags}/{id}   标记；重复标记只刷新时间
+ *   DELETE /api/v1/recommendations/feedback/{articles|authors|tags}/{id}   恢复；没标过的什么也不做
+ *   DELETE /api/v1/recommendations/feedback/articles                       -> { restored }  作品全部恢复
+ *   GET    /api/v1/recommendations/feedback/articles?page&size             -> Spring Page，按标记时间倒序
+ *   GET    /api/v1/recommendations/feedback/authors、…/tags                -> 列表，按标记时间倒序
  */
-const BASE_PATH = '/api/recommendations/feedback'
+const BASE_PATH = '/api/v1/recommendations/feedback'
 const SEGMENTS: Record<NotInterestedTarget['kind'], string> = { article: 'articles', author: 'authors', tag: 'tags' }
 
 interface ApiDismissedArticle {
@@ -50,20 +50,12 @@ function targetPath(target: NotInterestedTarget): string {
 }
 
 export async function markNotInterested(target: NotInterestedTarget, options: NotInterestedRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(targetPath(target), buildOptions({ apiBase: options.apiBase, method: 'PUT' })),
-    'api.recommendation.markNotInterested'
-  )
+  await requestNoContent(targetPath(target), { ...options, method: 'PUT' }, 'api.recommendation.markNotInterested')
 }
 
 /** 撤销，也是「不想看的内容」里的「恢复」。 */
 export async function undoNotInterested(target: NotInterestedTarget, options: NotInterestedRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(targetPath(target), buildOptions({ apiBase: options.apiBase, method: 'DELETE' })),
-    'api.recommendation.undoNotInterested'
-  )
+  await requestNoContent(targetPath(target), { ...options, method: 'DELETE' }, 'api.recommendation.undoNotInterested')
 }
 
 /** @returns 恢复了几部 */

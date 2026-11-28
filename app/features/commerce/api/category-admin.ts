@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { AdminProductCategory, CategoryFormInput } from '../model/category'
 
@@ -14,7 +14,7 @@ export interface AdminCategoryRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/admin/commerce/categories'
+const BASE_PATH = '/api/v1/admin/commerce/categories'
 
 /** 线上 id 是 JSON number（Long 可能超过 2^53），进模型前统一成字符串，与商品上的 categoryId 同一形态。 */
 type AdminCategoryApiView = Omit<AdminProductCategory, 'id' | 'parentId'> & { id: ApiId, parentId: ApiId | null }
@@ -83,10 +83,9 @@ export async function deleteCategory(
   categoryId: string,
   options: AdminCategoryRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(`${BASE_PATH}/${encodeURIComponent(categoryId)}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(categoryId)}`,
+    { ...options, method: 'DELETE' },
     'api.commerce.deleteCategory'
   )
 }

@@ -76,8 +76,8 @@ export interface PurchaseInput {
   idempotencyKey: string
 }
 
-const SHOP_PATH = '/api/decorations'
-const MINE_PATH = '/api/users/me/decorations'
+const SHOP_PATH = '/api/v1/decorations'
+const MINE_PATH = '/api/v1/me/decorations'
 const HEX_COLOR = /^#[0-9a-f]{6}$/
 
 export function mapDecorationItem(view: DecorationItemApiView): DecorationItem {
@@ -223,5 +223,5 @@ export async function unequipDecoration(kind: DecorationKind, options: Decoratio
  * 调用方重新拿货架，请买家看过新价再买。
  */
 export function isDecorationPriceChangedError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409 && error.messageKey === 'decoration.price_changed'
+  return error instanceof ApiError && error.status === 409 && error.code === 'decoration.price_changed'
 }

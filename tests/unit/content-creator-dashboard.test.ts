@@ -52,21 +52,21 @@ function pageOf(content: CreatorWorkItem[] = [work]) {
 
 describe('creator dashboard API', () => {
   it('maps dashboard item IDs to strings without numeric precision loss', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data: dashboard })
+    const fetcher = vi.fn().mockResolvedValue({ data: dashboard })
 
     const result = await fetchCreatorDashboard({ fetcher })
 
     expect(result.pendingItems[0]?.id).toBe('9223372036854775806')
     expect(typeof result.recentItems[0]?.id).toBe('string')
-    expect(fetcher).toHaveBeenCalledWith('/api/content/creator/dashboard', expect.objectContaining({ credentials: 'include' }))
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/creator/dashboard', expect.objectContaining({ credentials: 'include' }))
   })
 
   it('passes type, status, sort, and pagination to the works endpoint', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ code: 200, data: pageOf() })
+    const fetcher = vi.fn().mockResolvedValue({ data: pageOf() })
 
     await fetchCreatorWorks({ type: 'VIDEO', status: 'PUBLISHED', sort: 'VIEWS', page: 3, size: 10 }, { fetcher })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/creator/works', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/creator/works', expect.objectContaining({
       query: { type: 'VIDEO', status: 'PUBLISHED', sort: 'VIEWS', page: 3, size: 10 }
     }))
   })
@@ -131,7 +131,7 @@ describe('creator dashboard page states', () => {
       totals: { totalViews: 0, totalLikes: 0, totalComments: 0, totalFavorites: 0, totalWorks: 0 },
       pendingItems: [], recentItems: [], topItems: []
     }
-    ;(globalThis as Record<string, unknown>).$fetch = vi.fn().mockResolvedValue({ code: 200, data: emptyDashboard })
+    ;(globalThis as Record<string, unknown>).$fetch = vi.fn().mockResolvedValue({ data: emptyDashboard })
     const { default: CreatorDashboardPage } = await import('../../app/pages/creator/index.vue')
     const wrapper = mount(CreatorDashboardPage, {
       global: {

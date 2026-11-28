@@ -115,7 +115,7 @@ describe('AdminRecommendationMetrics', () => {
   })
 
   it('says so itself when the report cannot be loaded', async () => {
-    const failure = new ApiError(500, 'down', null, 'api.admin.fetchRecommendationMetrics')
+    const failure = new ApiError(500, 'down', 'api.admin.fetchRecommendationMetrics')
     fetchMetrics.mockRejectedValueOnce(failure)
 
     mount(AdminRecommendationMetrics, { global })

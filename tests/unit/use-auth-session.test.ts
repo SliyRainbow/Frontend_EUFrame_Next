@@ -3,8 +3,8 @@
  *
  * 关键变化（vs 旧 localStorage 版本）：
  * - 鉴权 token 由 HttpOnly cookie 持有，前端读不到。useAuthSession 不再有 token 持久化。
- * - currentUser 在登录响应里写入；刷新页面后由 SSR plugin 透传 cookie 调 /api/users/me 重填。
- * - logout 调后端 /api/auth/logout 让后端清 cookie；前端只清内存 user。
+ * - currentUser 在登录响应里写入；刷新页面后由 SSR plugin 透传 cookie 调 /api/v1/me/profile 重填。
+ * - logout 调后端 /api/v1/auth/logout 让后端清 cookie；前端只清内存 user。
  * - isAuthenticated = currentUser !== null（不再依赖 token，token 只对 WS 有意义）。
  *
  * 模块级单例：每个用例 vi.resetModules() + 清 useState 拿到 fresh state。
@@ -187,7 +187,7 @@ describe('useAuthSession', () => {
     expect(session.authToken.value).toBeNull()
   })
 
-  it('fetchSession populates currentUser from /api/users/me', async () => {
+  it('fetchSession populates currentUser from /api/v1/me/profile', async () => {
     getStubs().fetchCurrentSession.mockResolvedValueOnce(makeUser({ id: '7', nickname: 'restored' }))
 
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')

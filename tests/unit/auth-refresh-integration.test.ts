@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { ApiError, registerHttpErrorHook, registerRequestReplayer, unwrap } from '../../app/services/http'
@@ -25,7 +26,7 @@ describe('HTTP and refresh coordinator together', () => {
     const refresh = vi.fn(async () => { renewed = true; return 'refreshed' as const })
     const { errors } = wire(refresh)
     const request = vi.fn(async () => renewed
-      ? { code: 200, data: 'ok' } : { code: 40101, data: null })
+      ? { data: 'ok' } : Promise.reject(httpFailure(401, "auth.access_expired")))
 
     await expect(unwrap(request, 'failure')).resolves.toBe('ok')
     expect(refresh).toHaveBeenCalledTimes(1)
@@ -36,8 +37,8 @@ describe('HTTP and refresh coordinator together', () => {
 
   it('reports only the final failure if retry fails', async () => {
     const { errors } = wire(async () => 'refreshed')
-    const request = vi.fn(async () => ({ code: 40101, data: null }))
-    await expect(unwrap(request, 'failure')).rejects.toMatchObject({ code: 40101 })
+    const request = vi.fn(async () => (Promise.reject(httpFailure(401, "auth.access_expired"))))
+    await expect(unwrap(request, 'failure')).rejects.toMatchObject({ code: 'auth.access_expired' })
     expect(request).toHaveBeenCalledTimes(2)
     await flushErrorHooks()
     expect(errors).toHaveBeenCalledTimes(1)
@@ -51,12 +52,12 @@ describe('HTTP and refresh coordinator together', () => {
       logout: () => { isAuthenticated.value = false }
     }
     const coordinator = createRefreshCoordinator({}, {
-      refresh: async () => { throw new ApiError(40102, '登录状态已失效，请重新登录') },
+      refresh: async () => { throw new ApiError(401, '登录状态已失效，请重新登录', "auth.refresh_rejected") },
       onSessionInvalid: () => announceSessionEnded(deps)
     })
     cleanup.push(() => coordinator.close(), registerRequestReplayer(coordinator.withRefresh),
       registerHttpErrorHook(error => dispatchHttpError(error, deps)))
-    const expired = () => Promise.resolve({ code: 40101, data: null })
+    const expired = () => Promise.reject(httpFailure(401, "auth.access_expired"))
 
     // 页面同时发出的几个请求，加上切回标签页时的会话核对，都在等同一次刷新
     await Promise.allSettled([unwrap(expired, 'a'), unwrap(expired, 'b'), unwrap(expired, 'c', { silent: true })])
@@ -70,25 +71,25 @@ describe('HTTP and refresh coordinator together', () => {
 
   it('reports a failed refresh once to the waiting user actions, and not at all to a silent check', async () => {
     const { errors } = wire(async () => { throw new ApiError(503, 'unavailable') })
-    const expired = () => Promise.resolve({ code: 40101, data: null })
+    const expired = () => Promise.reject(httpFailure(401, "auth.access_expired"))
 
     const settled = await Promise.allSettled([unwrap(expired, 'a'), unwrap(expired, 'b'), unwrap(expired, 'c', { silent: true })])
     await flushErrorHooks()
 
     // 两个用户操作共用刷新的同一个错误：只通知一次，且没被旁边那个后台核对改成 silent
-    const notified = errors.mock.calls.map(([error]) => ({ code: error.code, silent: error.silent }))
-    expect(notified).toEqual([{ code: 503, silent: false }, { code: 503, silent: true }])
+    const notified = errors.mock.calls.map(([error]) => ({ status: error.status, silent: error.silent }))
+    expect(notified).toEqual([{ status: 503, silent: false }, { status: 503, silent: true }])
     expect(settled.map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected'])
   })
 
   it('does not misreport a refresh infrastructure failure as an expired session', async () => {
     const { invalid, errors } = wire(async () => { throw new ApiError(503, 'unavailable') })
-    const request = vi.fn(async () => ({ code: 40101, data: null }))
-    await expect(unwrap(request, 'failure')).rejects.toMatchObject({ code: 503 })
+    const request = vi.fn(async () => (Promise.reject(httpFailure(401, "auth.access_expired"))))
+    await expect(unwrap(request, 'failure')).rejects.toMatchObject({ status: 503 })
     expect(request).toHaveBeenCalledTimes(1)
     expect(invalid).not.toHaveBeenCalled()
     await flushErrorHooks()
     expect(errors).toHaveBeenCalledTimes(1)
-    expect(errors.mock.calls[0]?.[0]).toMatchObject({ code: 503 })
+    expect(errors.mock.calls[0]?.[0]).toMatchObject({ status: 503 })
   })
 })

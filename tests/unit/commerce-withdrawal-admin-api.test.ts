@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 后台提现打款台接口的传输契约。
  *
@@ -39,7 +40,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -58,7 +59,7 @@ describe('admin withdrawal api', () => {
     const result = await fetchAdminWithdrawals({ status: 'REQUESTED', page: 2, size: 20 }, { fetcher, apiBase: '/backend' })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/withdrawals',
+      url: '/api/v1/admin/commerce/withdrawals',
       options: { retry: false, baseURL: '/backend', credentials: 'include', query: { status: 'REQUESTED', page: 2, size: 20 } }
     })
     expect(result.content[0]).toMatchObject({ id: '7001', merchantId: '11', amount: '275.5', handledBy: null })
@@ -75,7 +76,7 @@ describe('admin withdrawal api', () => {
 
     const payout = await startWithdrawalPayout('7001', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/withdrawals/7001/payout')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/withdrawals/7001/payout')
     expect(calls[0]!.options).toMatchObject({ method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' })
     expect(calls[0]!.options).not.toHaveProperty('body')
     expect(payout.holderName).toBe('张三')
@@ -91,7 +92,7 @@ describe('admin withdrawal api', () => {
     const refused = await rejectWithdrawal('7001', '户名与实名不符', { fetcher: rejected.fetcher })
 
     expect(paid.calls[0]).toEqual({
-      url: '/api/admin/commerce/withdrawals/7001/paid',
+      url: '/api/v1/admin/commerce/withdrawals/7001/paid',
       options: {
         retry: false,
         method: 'POST',
@@ -101,7 +102,7 @@ describe('admin withdrawal api', () => {
       }
     })
     expect(marked).toMatchObject({ status: 'PAID', paymentReference: '2026100322001', handledBy: '1' })
-    expect(rejected.calls[0]!.url).toBe('/api/admin/commerce/withdrawals/7001/reject')
+    expect(rejected.calls[0]!.url).toBe('/api/v1/admin/commerce/withdrawals/7001/reject')
     expect(rejected.calls[0]!.options.body).toEqual({ reason: '户名与实名不符' })
     expect(refused).toMatchObject({ status: 'REJECTED', rejectReason: '户名与实名不符', handledBy: '2' })
   })
@@ -111,21 +112,16 @@ describe('admin withdrawal api', () => {
 
     await rejectWithdrawal('70/01', '不能打款', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/withdrawals/70%2F01/reject')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/withdrawals/70%2F01/reject')
   })
 
   it('passes the taken-by-other 409 through and counts 409 and 404 as a stale page, not 400', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 409,
-      message: '这笔提现正由管理员 #2 打款，只有这位管理员能登记打款或驳回',
-      messageKey: 'commerce.withdrawal.taken_by_other',
-      data: null
-    })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, 'commerce.withdrawal.taken_by_other', '这笔提现正由管理员 #2 打款，只有这位管理员能登记打款或驳回')))) as unknown as Fetcher
 
     const error = await markWithdrawalPaid('7001', 'X1', { fetcher }).catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).messageKey).toBe('commerce.withdrawal.taken_by_other')
+    expect((error as ApiError).code).toBe('commerce.withdrawal.taken_by_other')
     expect(isWithdrawalStale(error)).toBe(true)
     expect(isWithdrawalStale(new ApiError(404, '提现记录不存在'))).toBe(true)
     expect(isWithdrawalStale(new ApiError(400, '请填写打款流水号或备注'))).toBe(false)

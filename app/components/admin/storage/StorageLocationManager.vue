@@ -103,7 +103,7 @@ function applyAdapterDefaults(kind: string, preserve = false) {
     draft.secrets = {}
   }
   fillDefaults(next.fields)
-  if (next.readOnly) draft.defaultUpload = false
+  if (next.readOnly || next.serverUploadTransit) draft.defaultUpload = false
   selectDeliveryMode(next.deliveryModes.includes(draft.deliveryMode) ? draft.deliveryMode : next.deliveryModes[0] ?? '')
 }
 
@@ -402,7 +402,10 @@ defineExpose({ reload: load, pending: loading })
         {{ t(`storageAdmin.deliveryModeHelp.${draft.deliveryMode}`) }}
       </p>
 
-      <p v-if="adapter?.readOnly" class="mt-5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]" data-testid="storage-read-only-notice">
+      <p v-if="adapter?.serverUploadTransit" class="mt-5 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('storageAdmin.serverTransitNotice') }}
+    </p>
+    <p v-if="adapter?.readOnly" class="mt-5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]" data-testid="storage-read-only-notice">
         {{ t('storageAdmin.readOnlyNotice') }}
       </p>
 
@@ -467,7 +470,7 @@ defineExpose({ reload: load, pending: loading })
             <md-switch
               data-testid="storage-default-upload"
               :selected="draft.defaultUpload"
-              :disabled="adapter?.readOnly"
+              :disabled="adapter?.readOnly || adapter?.serverUploadTransit"
               @change="draft.defaultUpload = selectedFromEvent($event)"
             />
             {{ t('storageAdmin.defaultUpload') }}

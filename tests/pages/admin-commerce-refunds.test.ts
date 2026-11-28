@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 退款核对台。
  *
@@ -190,12 +191,7 @@ describe('AdminCommerceRefundsPage', () => {
   })
 
   it('keeps the dialog open when the money was refunded again later', async () => {
-    const superseded = new ApiError(409, '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退', {
-      code: 409,
-      message: '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退',
-      messageKey: 'commerce.refund.superseded',
-      data: null
-    }, 'api.commerce.resolveRefund')
+    const superseded = new ApiError(409, '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退', 'commerce.refund.superseded', apiProblem(409, 'commerce.refund.superseded', '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退'))
     refundApi.resolveRefund.mockRejectedValue(superseded)
     const wrapper = mount(RefundsPage, { global })
     await flushPromises()

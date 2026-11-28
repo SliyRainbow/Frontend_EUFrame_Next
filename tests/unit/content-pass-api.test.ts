@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 内容通行证的传输契约。
  *
@@ -27,13 +28,13 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: RecordedOptions }> = []
   const fetcher = vi.fn(async (url: string, options: RecordedOptions) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
 
 function conflict(messageKey: string) {
-  return new ApiError(409, messageKey, { code: 409, message: messageKey, messageKey, data: null })
+  return new ApiError(409, messageKey, messageKey, apiProblem(409, messageKey, messageKey))
 }
 
 describe('content pass api', () => {
@@ -49,7 +50,7 @@ describe('content pass api', () => {
 
     const overview = await fetchPassOverview({ fetcher: read.fetcher })
 
-    expect(read.calls[0]?.url).toBe('/api/users/me/content-pass')
+    expect(read.calls[0]?.url).toBe('/api/v1/me/pass')
     expect(overview.pass?.rating).toBe('TEEN')
     expect(overview.plans[0]).toMatchObject({ id: '3', priceAmount: '6', change: 'UPGRADE', shortensCurrent: true })
   })
@@ -66,7 +67,7 @@ describe('content pass api', () => {
     }, { fetcher: buy.fetcher })
 
     expect(buy.calls[0]).toMatchObject({
-      url: '/api/users/me/content-pass/purchases',
+      url: '/api/v1/me/pass/purchases',
       options: {
         method: 'POST',
         body: { planId: '3', paymentMethod: 'BALANCE', confirmedPrice: '6.00', acceptShorterPass: true, ageAttested: true },
@@ -82,7 +83,7 @@ describe('content pass api', () => {
       expect(isStalePassOfferError(conflict(key))).toBe(true)
     }
     expect(isStalePassOfferError(conflict('content_pass.idempotency_conflict'))).toBe(false)
-    expect(isStalePassOfferError(new ApiError(403, 'x', { code: 403, message: 'x', messageKey: 'content_pass.under_age', data: null })))
+    expect(isStalePassOfferError(new ApiError(403, 'x', 'content_pass.under_age', apiProblem(403, 'content_pass.under_age', 'x'))))
       .toBe(false)
   })
 
@@ -96,7 +97,7 @@ describe('content pass api', () => {
       id: '9', name: '成人年卡', description: null, rating: 'ADULT', durationDays: 365, pricePoints: null, priceAmount: '60',
       listed: true, sortOrder: 0, purchaseCount: 2
     }])
-    expect(list.calls[0]?.url).toBe('/api/admin/content-pass-plans')
+    expect(list.calls[0]?.url).toBe('/api/v1/admin/passes/plans')
 
     const draft = {
       name: '成人年卡', description: null, rating: 'ADULT' as const, durationDays: 365, pricePoints: null, priceAmount: '60.00',
@@ -106,14 +107,14 @@ describe('content pass api', () => {
       priceAmount: '60.00', listed: true, sortOrder: 0 }
     const create = recordingFetcher(view)
     await createPassPlan(draft, { fetcher: create.fetcher })
-    expect(create.calls[0]).toMatchObject({ url: '/api/admin/content-pass-plans', options: { method: 'POST', body: wire } })
+    expect(create.calls[0]).toMatchObject({ url: '/api/v1/admin/passes/plans', options: { method: 'POST', body: wire } })
 
     const update = recordingFetcher(view)
     await updatePassPlan('9', draft, { fetcher: update.fetcher })
-    expect(update.calls[0]).toMatchObject({ url: '/api/admin/content-pass-plans/9', options: { method: 'PUT', body: wire } })
+    expect(update.calls[0]).toMatchObject({ url: '/api/v1/admin/passes/plans/9', options: { method: 'PUT', body: wire } })
 
-    const remove = recordingFetcher(null)
+    const remove = recordingFetcher(undefined)
     await deletePassPlan('9', { fetcher: remove.fetcher })
-    expect(remove.calls[0]).toMatchObject({ url: '/api/admin/content-pass-plans/9', options: { method: 'DELETE' } })
+    expect(remove.calls[0]).toMatchObject({ url: '/api/v1/admin/passes/plans/9', options: { method: 'DELETE' } })
   })
 })

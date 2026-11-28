@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -42,16 +43,16 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     avatar: null,
     bio: null
   }
-  await page.route('**/api/users/me', route => route.fulfill({
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401,
     contentType: 'application/json',
-    body: JSON.stringify(signedIn ? { code: 200, data: profile } : { code: 401, message: '请先登录', data: null })
+    body: JSON.stringify(signedIn ? { data: profile } : apiProblem(401, "api.authentication_required", '请先登录'))
   }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ code: 200, data: { id: '42', username: 'editor', nickname: '内容编辑', avatar: null } })
+      body: JSON.stringify({ data: { id: '42', username: 'editor', nickname: '内容编辑', avatar: null } })
     })
   })
 
@@ -82,15 +83,15 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     last: true
   })
 
-  await page.route('**/api/admin/content/pending**', route => route.fulfill({
+  await page.route('**/api/v1/admin/content/reviews**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ code: 200, data: paged([]) })
+    body: JSON.stringify({ data: paged([]) })
   }))
-  await page.route('**/api/admin/content/list**', route => route.fulfill({
+  await page.route('**/api/v1/admin/content**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ code: 200, data: paged([work]) })
+    body: JSON.stringify({ data: paged([work]) })
   }))
-  await page.route('**/api/admin/content/hero-picks**', async route => {
+  await page.route('**/api/v1/admin/content/highlights**', async route => {
     const type = new URL(route.request().url()).searchParams.get('type') ?? 'VIDEO'
     if (route.request().method() === 'PUT') {
       const payload = route.request().postDataJSON() as { version: number; items: Array<{ articleId: string; recommendation: string }> }
@@ -113,9 +114,9 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
           available: true,
           recommendation: '另一位编辑已经更新的推荐语'
         }]
-        await route.fulfill({
-          contentType: 'application/json',
-          body: '{"code":409,"message":"当前分区的精选配置已被其他编辑更新，请重新加载后再保存","data":null}'
+        await route.fulfill({ status: 409,
+          contentType: 'application/problem+json',
+          json: apiProblem(409, "api.conflict", "当前分区的精选配置已被其他编辑更新，请重新加载后再保存")
         })
         return
       }
@@ -139,15 +140,12 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     }
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({
-        code: 200,
-        data: {
+      body: JSON.stringify({ data: {
           type,
           heroSlotCount: type === 'VIDEO' || type === 'MUSIC' ? 5 : 6,
           version,
           items: type === 'GAME' ? curatedItems : []
-        }
-      })
+        } })
     })
   })
 

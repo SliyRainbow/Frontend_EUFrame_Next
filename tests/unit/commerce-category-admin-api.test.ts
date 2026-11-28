@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 商品分类后台接口的传输契约。
  *
@@ -37,7 +38,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -50,7 +51,7 @@ describe('commerce category admin api', () => {
 
     expect(data).toHaveLength(1)
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories',
+      url: '/api/v1/admin/commerce/categories',
       options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include' }
     })
   })
@@ -73,7 +74,7 @@ describe('commerce category admin api', () => {
 
     expect(data.id).toBe('9')
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories',
+      url: '/api/v1/admin/commerce/categories',
       options: {
         retry: false,
         method: 'POST',
@@ -90,7 +91,7 @@ describe('commerce category admin api', () => {
     await updateCategory('42', input(), { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories/42',
+      url: '/api/v1/admin/commerce/categories/42',
       options: {
         retry: false,
         method: 'PUT',
@@ -107,7 +108,7 @@ describe('commerce category admin api', () => {
     await activateCategory('42', { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories/42/activate',
+      url: '/api/v1/admin/commerce/categories/42/activate',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
@@ -118,36 +119,31 @@ describe('commerce category admin api', () => {
     await deactivateCategory('42', { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories/42/deactivate',
+      url: '/api/v1/admin/commerce/categories/42/deactivate',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
   it('deleteCategory issues DELETE and resolves to void', async () => {
-    const { calls, fetcher } = recordingFetcher(null)
+    const { calls, fetcher } = recordingFetcher(undefined)
 
     const result = await deleteCategory('42', { fetcher })
 
     expect(result).toBeUndefined()
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/categories/42',
+      url: '/api/v1/admin/commerce/categories/42',
       options: { retry: false, method: 'DELETE', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
   it('propagates business errors with code and messageKey intact', async () => {
     // 409 slug_taken：页面靠 code/messageKey 区分"标识被占"与其它失败，不能在路上丢
-    const fetcher = vi.fn(async () => ({
-      code: 409,
-      message: 'slug taken',
-      messageKey: 'commerce.category.slug_taken',
-      data: null
-    })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, 'commerce.category.slug_taken', 'slug taken')))) as unknown as Fetcher
 
     const error = await createCategory(input(), { fetcher }).catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe(409)
-    expect((error as ApiError).messageKey).toBe('commerce.category.slug_taken')
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).code).toBe('commerce.category.slug_taken')
   })
 })

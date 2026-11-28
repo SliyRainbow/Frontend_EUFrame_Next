@@ -41,6 +41,7 @@ export interface ArtplayerPlayback {
 }
 
 export interface ArtplayerInstance extends ArtplayerPlayback {
+  readonly video?: HTMLVideoElement
   notice: { show: string }
   destroy?: (removeHTML?: boolean) => void
   on?: (event: string, handler: (...args: unknown[]) => void) => void

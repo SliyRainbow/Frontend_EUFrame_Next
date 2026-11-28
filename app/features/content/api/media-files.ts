@@ -1,5 +1,5 @@
 import { readBoundedResponse, ResponseBodyTooLargeError } from '../../../utils/response-body'
-import { mediaRequestCredentials } from '../../../utils/media-file'
+import { resolveMediaReadRequest } from './media-read'
 import { safeLyricsUrl } from '../model/music-lyrics'
 
 /** Preview budgets are independent of upload limits; larger valid files remain downloadable. */
@@ -28,8 +28,11 @@ async function fetchContent(url: string, maxBytes: number, options: MediaFileOpt
   const timeout = setTimeout(() => controller.abort(new MediaFileLoadError('timeout', maxBytes)), options.timeout ?? 8000)
   try {
     if (controller.signal.aborted) throw controller.signal.reason
-    const response = await (options.fetcher ?? fetch)(url, {
-      credentials: mediaRequestCredentials(url, options.locationHref), signal: controller.signal, cache: 'no-store'
+    const access = await resolveMediaReadRequest(url, { signal: controller.signal, locationHref: options.locationHref })
+    if (controller.signal.aborted) throw controller.signal.reason
+    const response = await (options.fetcher ?? fetch)(access.url, {
+      method: access.method, headers: access.headers, credentials: access.credentials,
+      signal: controller.signal, cache: 'no-store'
     })
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined)

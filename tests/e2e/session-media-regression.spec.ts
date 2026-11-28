@@ -38,7 +38,7 @@ test('authenticated focus preserves playback and network reconnection restores v
       (window as unknown as { playbackProbe: { events: string[] } }).playbackProbe.events.push(event)
     })
   })
-  const revalidated = page.waitForResponse(response => response.url().endsWith('/api/users/me') && response.status() === 200)
+  const revalidated = page.waitForResponse(response => response.url().endsWith('/api/v1/me/profile') && response.status() === 200)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await revalidated
   // Observe beyond the response microtask so queued Vue watchers and media events settle.
@@ -52,7 +52,7 @@ test('authenticated focus preserves playback and network reconnection restores v
   expect(before.stats).toBeGreaterThan(0)
   expect(before.private).toBeGreaterThan(0)
   let tickets = 0
-  page.on('request', request => { if (request.url().endsWith('/api/auth/ws-ticket')) tickets++ })
+  page.on('request', request => { if (request.url().endsWith('/api/v1/auth/socket/ticket')) tickets++ })
   await context.setOffline(true)
   await page.evaluate(() => {
     for (const socket of (window as unknown as { socketProbe: { sockets: WebSocket[] } }).socketProbe.sockets) socket.close()
@@ -83,8 +83,8 @@ test('focus does not restart search or erase the current wallet page', async ({ 
   await page.goto('/search?q=Browser&tab=video&page=2')
   await expect(page.getByTestId('video-card').first()).toBeVisible()
   let searchReads = 0
-  page.on('request', request => { if (request.url().includes('/api/search/result')) searchReads++ })
-  const checked = page.waitForResponse(response => response.url().endsWith('/api/users/me') && response.status() === 200)
+  page.on('request', request => { if (request.url().includes('/api/v1/search/result')) searchReads++ })
+  const checked = page.waitForResponse(response => response.url().endsWith('/api/v1/me/profile') && response.status() === 200)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await checked
   await page.waitForTimeout(300)
@@ -101,7 +101,7 @@ test('focus does not restart search or erase the current wallet page', async ({ 
   expect((await pageTwo).status()).toBe(200)
   let walletReads = 0
   page.on('request', request => { if (request.url().includes('/wallet/records')) walletReads++ })
-  const walletChecked = page.waitForResponse(response => response.url().endsWith('/api/users/me') && response.status() === 200)
+  const walletChecked = page.waitForResponse(response => response.url().endsWith('/api/v1/me/profile') && response.status() === 200)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await walletChecked
   await page.waitForTimeout(300)

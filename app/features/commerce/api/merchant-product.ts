@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { mapProduct, type ProductWire } from './product-wire'
 import type { Product, ProductAttribute, ProductStatus } from '../model/product'
 
@@ -17,7 +17,7 @@ export interface ProductPage {
   size: number
 }
 
-const BASE_PATH = '/api/commerce/merchant/products'
+const BASE_PATH = '/api/v1/commerce/merchant/products'
 
 /**
  * 商户后台的"我的商品"。
@@ -151,10 +151,9 @@ export async function deleteMyProduct(
   productId: string,
   options: MerchantProductRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(`${BASE_PATH}/${encodeURIComponent(productId)}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(productId)}`,
+    { ...options, method: 'DELETE' },
     'api.commerce.deleteMyProduct'
   )
 }

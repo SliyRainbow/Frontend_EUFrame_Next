@@ -214,7 +214,7 @@ describe('AdminCommerceAfterSalesPage', () => {
     const auth = useAuthSession()
     const user = { id: '10', username: 'review-admin', nickname: '管理员', avatar: '', role: 'ADMIN' as const }
     auth.currentUser.value = user
-    ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async () => ({ code: 200, data: user }))
+    ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async () => ({ data: user }))
     const wrapper = await openFromAddressBar(detailOf(afterSale()))
     try {
       await auth.synchronizeSession()

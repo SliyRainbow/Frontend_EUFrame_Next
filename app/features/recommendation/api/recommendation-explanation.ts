@@ -6,8 +6,8 @@ import type { InterestProfile, NotInterestedOptions } from '../model/recommendat
 /**
  * 推荐的可解释性，都是他本人的数据，要求登录。
  *
- *   GET /api/recommendations/interest-profile           -> { personalized, tags[] }  推荐依据的兴趣，按权重从高到低
- *   GET /api/recommendations/feedback-targets/{id}      -> { articleId, author, tags }  一张卡片的「不感兴趣」选项
+ *   GET /api/v1/recommendations/profile           -> { personalized, tags[] }  推荐依据的兴趣，按权重从高到低
+ *   GET /api/v1/recommendations/targets/{id}      -> { articleId, author, tags }  一张卡片的「不感兴趣」选项
  */
 interface ApiInterestProfile {
   personalized: boolean
@@ -28,7 +28,7 @@ export interface RecommendationExplanationRequestOptions {
 export async function fetchInterestProfile(options: RecommendationExplanationRequestOptions = {}): Promise<InterestProfile> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const profile = await unwrap(
-    () => fetcher<ApiInterestProfile>('/api/recommendations/interest-profile', buildOptions({ apiBase: options.apiBase })),
+    () => fetcher<ApiInterestProfile>('/api/v1/recommendations/profile', buildOptions({ apiBase: options.apiBase })),
     'api.recommendation.fetchInterestProfile'
   )
   return {
@@ -51,7 +51,7 @@ export async function fetchNotInterestedOptions(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const id = normalizeId(articleId, 'article id')
   const targets = await unwrap(
-    () => fetcher<ApiFeedbackTargets>(`/api/recommendations/feedback-targets/${encodeURIComponent(id)}`, buildOptions({
+    () => fetcher<ApiFeedbackTargets>(`/api/v1/recommendations/targets/${encodeURIComponent(id)}`, buildOptions({
       apiBase: options.apiBase
     })),
     'api.recommendation.fetchNotInterestedOptions',

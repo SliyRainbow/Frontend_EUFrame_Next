@@ -1,8 +1,9 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const category = { id: '1', slug: 'start', title: '开始使用', description: '使用方法', position: 0, version: 0 }
 const guide = { id: '9007199254740993', categoryId: '1', categoryTitle: '开始使用', slug: 'account', title: '注册与登录', summary: '创建账号，开始探索。',
   status: 'PUBLISHED', position: 0, version: 0, updatedAt: '2026-11-08T12:00:00Z', publishedAt: '2026-11-08T12:00:00Z', bodyHtml: '<h2>注册账号</h2><p>填写邮箱与密码。</p><h2>登录站点</h2><p>从用户菜单进入。</p><h3>找回密码</h3><p>使用邮箱验证码。</p>' }
@@ -32,11 +33,11 @@ async function login(page: Page, context: BrowserContext, target: string, role =
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const profile = { id: '42', username: 'document-editor', nickname: 'Document editor', role, level: 1, experience: 0 }
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await context.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await context.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await context.route('**/api/admin/reports/summary', route => fulfill(route, { openTotal: 0, openByTargetType: {} }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await context.route('**/api/v1/admin/reports/summary', route => fulfill(route, { openTotal: 0, openByTargetType: {} }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -52,15 +53,15 @@ test('readers search the dedicated catalog and navigate the document outline', a
   if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
   const catalogResponse = holdResponse()
   const documentResponse = holdResponse()
-  await context.route('**/api/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, catalog) })
+  await context.route('**/api/v1/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, catalog) })
   const queries: string[] = []
-  await context.route(/\/api\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async route => {
     await catalogResponse.wait
     const keyword = new URL(route.request().url()).searchParams.get('keyword') ?? ''
     queries.push(keyword)
     return fulfill(route, list(examples.filter(document => `${document.title}${document.summary}`.includes(keyword))))
   })
-  await context.route('**/api/content/documents/account', async route => { await documentResponse.wait; return fulfill(route, guide) })
+  await context.route('**/api/v1/content/documents/account', async route => { await documentResponse.wait; return fulfill(route, guide) })
   await login(page, context, '/docs', 'USER')
   try {
     await expect(page).toHaveURL(/\/docs$/)
@@ -100,13 +101,13 @@ test('staff create a draft, publish it, and retain the server-generated identity
   let saved = { ...guide, title: '新文档', slug: 'new-guide', status: 'DRAFT', version: 0 }
   const mutations: Array<{ method: string; body: Record<string, unknown> }> = []
   const editorResponse = holdResponse()
-  await context.route('**/api/content/documents/categories', async route => { await editorResponse.wait; return fulfill(route, [category]) })
-  await context.route('**/api/admin/content/documents', route => {
+  await context.route('**/api/v1/content/documents/categories', async route => { await editorResponse.wait; return fulfill(route, [category]) })
+  await context.route('**/api/v1/admin/content/documents', route => {
     mutations.push({ method: route.request().method(), body: route.request().postDataJSON() })
     saved = { ...saved, ...route.request().postDataJSON() }
     return fulfill(route, saved)
   })
-  await context.route(`**/api/admin/content/documents/${guide.id}`, route => {
+  await context.route(`**/api/v1/admin/content/documents/${guide.id}`, route => {
     mutations.push({ method: route.request().method(), body: route.request().postDataJSON() })
     saved = { ...saved, ...route.request().postDataJSON(), version: saved.version + 1 }
     return fulfill(route, saved)
@@ -141,13 +142,13 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
   const categories = [...catalog]
   const catalogResponse = holdResponse()
-  await context.route('**/api/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, categories) })
-  await context.route(/\/api\/admin\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route('**/api/v1/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, categories) })
+  await context.route(/\/api\/v1\/admin\/content\/documents(?:\?.*)?$/, async route => {
     await catalogResponse.wait
     const filtered = new URL(route.request().url()).searchParams.has('categoryId')
     return fulfill(route, list(filtered ? [] : examples))
   })
-  await context.route('**/api/admin/content/documents/categories', route => {
+  await context.route('**/api/v1/admin/content/documents/categories', route => {
     const added = { ...route.request().postDataJSON(), id: '5', version: 0 }
     categories.push(added)
     return fulfill(route, added)
@@ -187,10 +188,10 @@ test('failed catalog loads leave the skeleton and can retry without blocking nav
   const retry = holdResponse()
   let retrying = false
   let hasDocuments = false
-  await context.route('**/api/content/documents/categories', route => fulfill(route, catalog))
-  await context.route(/\/api\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route('**/api/v1/content/documents/categories', route => fulfill(route, catalog))
+  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async route => {
     await (retrying ? retry.wait : initial.wait)
-    return retrying ? fulfill(route, list(hasDocuments ? [guide] : [])) : route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+    return retrying ? fulfill(route, list(hasDocuments ? [guide] : [])) : route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
   })
   await login(page, context, '/docs', 'USER')
   try { await expect(page.getByTestId('documentation-catalog-skeleton')).toBeVisible() }

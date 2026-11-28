@@ -19,7 +19,7 @@ function article(releases: GameRelease[]): ContentArticleDetail {
 }
 
 const packages: GameRelease['packages'] = [
-  { id: 'p1', label: '', fileName: '20240105145956227-MyGame-Win64.zip', platform: 'OTHER', architecture: 'ANY', position: 0, source: { id: 's1', url: '/api/content/media-assets/s1/content', mimeType: 'application/zip', byteSize: 1048576, durationMs: null, width: null, height: null } },
+  { id: 'p1', label: '', fileName: '20240105145956227-MyGame-Win64.zip', platform: 'OTHER', architecture: 'ANY', position: 0, source: { id: 's1', url: '/api/v1/media/s1/content', mimeType: 'application/zip', byteSize: 1048576, durationMs: null, width: null, height: null } },
   { id: 'p2', label: '安卓版', fileName: 'game.apk', platform: 'ANDROID', architecture: 'ARM64', position: 1, source: { id: 's2', url: 'https://cdn.example.com/objects/7f3a', mimeType: 'application/vnd.android.package-archive', byteSize: 512, durationMs: null, width: null, height: null } }
 ]
 
@@ -90,8 +90,8 @@ describe('game detail presentation', () => {
     const source = article([release({ packages })])
     if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
     source.content.media = [
-      { position: 2, label: 'Trailer', source: { id: 'm2', url: '/api/content/media-assets/302/content', mimeType: 'video/mp4', byteSize: 100, durationMs: 20000, width: 1920, height: 1080 } },
-      { position: 0, label: 'Screenshot', source: { id: 'm1', url: '/api/content/media-assets/301/content', mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }
+      { position: 2, label: 'Trailer', source: { id: 'm2', url: '/api/v1/media/302/content', mimeType: 'video/mp4', byteSize: 100, durationMs: 20000, width: 1920, height: 1080 } },
+      { position: 0, label: 'Screenshot', source: { id: 'm1', url: '/api/v1/media/301/content', mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }
     ]
     expect(mapContentArticleToGameDetail(source).coverUrl).toBe('/cover.jpg')
   })
@@ -99,7 +99,7 @@ describe('game detail presentation', () => {
   it('shows only the cover without promotional media and leaves the body illustrations in place', () => {
     // 正文配图常跟着文字说明，不抽进图集
     const source = article([])
-    source.bodyHtml = '<p>开始界面</p><p><img src="/api/content/media-assets/301/content" alt="Visible"></p><p>可以自己捏马</p>'
+    source.bodyHtml = '<p>开始界面</p><p><img src="/api/v1/media/301/content" alt="Visible"></p><p>可以自己捏马</p>'
     const result = mapContentArticleToGameDetail(source)
     expect(result.coverUrl).toBe('/cover.jpg')
     expect(result.bodyHtml).toBe(source.bodyHtml)
@@ -115,9 +115,9 @@ describe('game detail presentation', () => {
   it('preserves the author’s image section even when promotional assets use the same images', () => {
     const source = article([])
     if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
-    source.content.media = [301, 302].map((id, position) => ({ position, label: '', source: { id: String(id), url: `/api/content/media-assets/${id}/content`, mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }))
-    source.bodyHtml = '<h2>介绍</h2><p>一款冒险游戏</p><p><img src="/api/content/media-assets/303/content" alt="插图"></p>'
-      + '<h2>图片</h2><p><img src="/api/content/media-assets/301/content"></p><p><img src="/api/content/media-assets/302/content"></p>'
+    source.content.media = [301, 302].map((id, position) => ({ position, label: '', source: { id: String(id), url: `/api/v1/media/${id}/content`, mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }))
+    source.bodyHtml = '<h2>介绍</h2><p>一款冒险游戏</p><p><img src="/api/v1/media/303/content" alt="插图"></p>'
+      + '<h2>图片</h2><p><img src="/api/v1/media/301/content"></p><p><img src="/api/v1/media/302/content"></p>'
     const result = mapContentArticleToGameDetail(source)
     expect(result.coverUrl).toBe('/cover.jpg')
     expect(result.bodyHtml).toBe(source.bodyHtml)
@@ -125,10 +125,10 @@ describe('game detail presentation', () => {
 
   it('preserves a cover repeated in the author’s text', () => {
     const source = article([])
-    source.cover = { ...source.cover!, id: '301', url: '/api/content/media-assets/301/content' }
-    source.bodyHtml = '<p><img src="/api/content/media-assets/301/content"></p><p>正文</p><p><img src="/api/content/media-assets/306/content"></p>'
+    source.cover = { ...source.cover!, id: '301', url: '/api/v1/media/301/content' }
+    source.bodyHtml = '<p><img src="/api/v1/media/301/content"></p><p>正文</p><p><img src="/api/v1/media/306/content"></p>'
     const result = mapContentArticleToGameDetail(source)
-    expect(result.coverUrl).toBe('/api/content/media-assets/301/content')
+    expect(result.coverUrl).toBe('/api/v1/media/301/content')
     expect(result.bodyHtml).toBe(source.bodyHtml)
   })
 

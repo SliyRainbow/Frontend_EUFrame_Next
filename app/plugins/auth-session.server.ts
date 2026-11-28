@@ -10,7 +10,7 @@ import { carriesAccessCookie } from '../services/auth/boot-refresh'
 import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../features/user/api/profile'
 
 interface MeResponse {
-  code: number
+
   message?: string
   data?: UserProfileApiDTO | null
 }
@@ -32,11 +32,11 @@ export default defineNuxtPlugin({
     const profileState = useState<UserProfileVO | null>('current-user-profile', () => null)
 
     try {
-      const res = await $fetch<MeResponse>('/api/users/me', {
+      const res = await $fetch<MeResponse>('/api/v1/me/profile', {
         headers: { cookie },
         credentials: 'include'
       })
-      if (res && res.code === 200 && res.data && res.data.id != null) {
+      if (res && res.data && res.data.id != null) {
         const data = res.data
         const profile = mapUserProfile(data)
         const nickname = (data.nickname && data.nickname.trim())

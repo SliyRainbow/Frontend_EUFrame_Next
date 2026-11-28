@@ -39,14 +39,14 @@ async function fulfillApi(route: Route, data: unknown) {
   await route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ code: 200, message: 'ok', data })
+    body: JSON.stringify({ data })
   })
 }
 
 async function installLoginMocks(page: Page, ticketRequested?: () => void) {
   await mockAuthenticatedBackground(page, ticketRequested)
   let loginBody: unknown
-  await page.route('**/api/auth/login', async (route) => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     loginBody = route.request().postDataJSON()
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await route.fulfill({
@@ -55,14 +55,10 @@ async function installLoginMocks(page: Page, ticketRequested?: () => void) {
       headers: {
         'set-cookie': 'euframe_token=e2e-http-only-token; Path=/; HttpOnly; SameSite=Lax'
       },
-      body: JSON.stringify({
-        code: 200,
-        message: 'ok',
-        data: { id: ADMIN_ID, username: 'e2e-admin', nickname: 'E2E Admin', avatar: null }
-      })
+      body: JSON.stringify({ data: { id: ADMIN_ID, username: 'e2e-admin', nickname: 'E2E Admin', avatar: null } })
     })
   })
-  await page.route('**/api/users/me', route => fulfillApi(route, sessionProfile))
+  await page.route('**/api/v1/me/profile', route => fulfillApi(route, sessionProfile))
   return () => loginBody
 }
 
@@ -145,7 +141,7 @@ function articleDetail() {
         subtitles: [{
           id: '4', languageTag: 'zh-CN', label: 'Chinese', format: 'ASS', defaultSubtitle: true, position: 0,
           source: {
-            id: '4', url: '/api/content/media-assets/4/content', mimeType: 'text/plain',
+            id: '4', url: '/api/v1/media/4/content', mimeType: 'text/plain',
             byteSize: 0, durationMs: null, width: null, height: null
           }
         }]
@@ -180,32 +176,32 @@ test('content detail preserves exact IDs and retries subtitles through the real 
   // 必须等到可交互再点侧栏：hydration 前的 NuxtLink 是普通 <a>，整页跳转会让频道数据
   // 改由 Nitro 在服务端获取，下面这些 page.route mock 拦不到，视频卡片自然渲染不出来。
   await waitForAppHydration(page)
-  await page.route('**/api/content/feed**', route => fulfillApi(route, {
+  await page.route('**/api/v1/content/feed**', route => fulfillApi(route, {
     items: [feedItem()],
     nextCursor: null,
     hasMore: false,
     size: 1
   }))
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => fulfillApi(route, {
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => fulfillApi(route, {
     items: [feedItem()], nextCursor: null, hasMore: false, size: 1,
     personalized: false, seed: 42, reasons: []
   }))
-  await page.route(`**/api/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
+  await page.route(`**/api/v1/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
   let failSubtitle = true
-  await page.route('**/api/content/media-assets/4/content', route => route.fulfill(failSubtitle
+  await page.route('**/api/v1/media/4/content', route => route.fulfill(failSubtitle
     ? { status: 403, body: '' }
     : {
         contentType: 'text/plain; charset=utf-8',
         body: '[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,Subtitle regression\n'
       }))
-  await page.route('**/api/content/video-episodes/*/danmaku', route => fulfillApi(route, {
+  await page.route('**/api/v1/content/videos/episodes/*/danmaku', route => fulfillApi(route, {
     items: [],
     nextCursor: null,
     hasMore: false
   }))
-  await page.route('**/api/interaction/articles/*/status', route => fulfillApi(route, { liked: false }))
-  await page.route('**/api/collections/articles/*/status', route => fulfillApi(route, { collected: false }))
-  await page.route('**/api/interaction/articles/*/comments**', route => fulfillApi(route, { items: [], nextCursor: null, hasMore: false }))
+  await page.route('**/api/v1/interaction/articles/*/status', route => fulfillApi(route, { liked: false }))
+  await page.route('**/api/v1/collections/articles/*/status', route => fulfillApi(route, { collected: false }))
+  await page.route('**/api/v1/interaction/articles/*/comments**', route => fulfillApi(route, { items: [], nextCursor: null, hasMore: false }))
 
   await navigateToVideoChannel(page)
   await expect(page.getByTestId('video-card').first()).toBeVisible()
@@ -231,8 +227,8 @@ test('content detail preserves exact IDs and retries subtitles through the real 
 test('authenticated message and admin writes use backend contracts', async ({ page }) => {
   let ticketRequested = false
   await loginThroughUi(page, () => { ticketRequested = true })
-  await page.route('**/api/messages/conversations', route => fulfillApi(route, []))
-  await page.route('**/api/messages/unread-total', route => fulfillApi(route, { total: 0 }))
+  await page.route('**/api/v1/messages/conversations', route => fulfillApi(route, []))
+  await page.route('**/api/v1/messages/unread', route => fulfillApi(route, { total: 0 }))
 
   await page.evaluate(() => {
     history.pushState({}, '', '/messages')
@@ -245,9 +241,9 @@ test('authenticated message and admin writes use backend contracts', async ({ pa
   const writeUrls: string[] = []
   const writeBodies: unknown[] = []
   for (const pattern of [
-    `**/api/admin/users/${ADMIN_ID}/update`,
-    `**/api/admin/users/${ADMIN_ID}/wallet`,
-    `**/api/admin/growth/users/${ADMIN_ID}/adjust`
+    `**/api/v1/admin/users/${ADMIN_ID}`,
+    `**/api/v1/admin/users/${ADMIN_ID}/wallet`,
+    `**/api/v1/admin/growth/users/${ADMIN_ID}/adjust`
   ]) {
     await page.route(pattern, async (route) => {
       writeUrls.push(new URL(route.request().url()).pathname)
@@ -258,17 +254,17 @@ test('authenticated message and admin writes use backend contracts', async ({ pa
 
   const responses = await page.evaluate(async (id) => {
     const requests = [
-      fetch(`/api/admin/users/${id}/update`, {
-        method: 'POST',
+      fetch(`/api/v1/admin/users/${id}`, {
+        method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ role: 'ADMIN', status: 'ACTIVE' })
       }),
-      fetch(`/api/admin/users/${id}/wallet`, {
+      fetch(`/api/v1/admin/users/${id}/wallet`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ balance: '1.00', reason: 'e2e', idempotencyKey: 'e2e-wallet-1' })
       }),
-      fetch(`/api/admin/growth/users/${id}/adjust`, {
+      fetch(`/api/v1/admin/growth/users/${id}/adjust`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ amount: 1, type: 'POINTS', reason: 'e2e', idempotencyKey: 'e2e-growth-1' })
@@ -279,9 +275,9 @@ test('authenticated message and admin writes use backend contracts', async ({ pa
 
   expect(responses).toEqual([true, true, true])
   expect(writeUrls).toEqual([
-    `/api/admin/users/${ADMIN_ID}/update`,
-    `/api/admin/users/${ADMIN_ID}/wallet`,
-    `/api/admin/growth/users/${ADMIN_ID}/adjust`
+    `/api/v1/admin/users/${ADMIN_ID}`,
+    `/api/v1/admin/users/${ADMIN_ID}/wallet`,
+    `/api/v1/admin/growth/users/${ADMIN_ID}/adjust`
   ])
   expect(writeBodies).toHaveLength(3)
 })

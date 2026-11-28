@@ -4,10 +4,11 @@
  * 并发请求共享刷新任务，跨标签页同步会话代次；重放前核验会话，刷新拒绝时通知应用清理身份。
  */
 import { ApiError } from '../http'
-import { ACCESS_EXPIRED_CODE, REFRESH_REJECTED_CODE, type RefreshResult } from './auth-service'
+import { ApiProblemCode } from '../api-problem-code'
+import type { RefreshResult } from './auth-service'
 
 export interface RefreshCoordinatorDeps {
-  /** 实际调用 /api/auth/refresh 的函数；单测注入桩。 */
+  /** 实际调用 /api/v1/auth/refresh 的函数；单测注入桩。 */
   refresh: () => Promise<RefreshResult>
   /** 刷新被拒（会话失效）时触发；应用层负责登出与引导。 */
   onSessionInvalid: () => void
@@ -77,7 +78,7 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
   }
 
   /**
-   * 包装一次业务请求：40101（access 过期）→ 单飞刷新 → 重放一次。
+   * 包装一次业务请求：auth.access_expired（access 过期）→ 单飞刷新 → 重放一次。
    * 其他错误原样上抛；网络失败不触发刷新（不能把基础设施故障当会话过期）。
    */
   async function withRefresh<T>(request: () => Promise<T>): Promise<T> {
@@ -86,12 +87,12 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
     try {
       return await request()
     } catch (reason) {
-      if (!(reason instanceof ApiError) || reason.code !== ACCESS_EXPIRED_CODE) throw reason
+      if (!(reason instanceof ApiError) || reason.status !== 401 || reason.code !== ApiProblemCode.ACCESS_EXPIRED) throw reason
       assertSessionUnchanged(expectedSession)
       const outcome = (scope.refreshGeneration ?? 0) > generation ? 'refreshed' : await refreshOnce()
       if (outcome !== 'refreshed') throw reason
       assertSessionUnchanged(expectedSession)
-      // 重放恰好一次；重放产生的任何错误（包括再次 40101）不再刷新。
+      // 重放恰好一次；重放产生的任何错误（包括再次 auth.access_expired）不再刷新。
       return request()
     }
   }
@@ -100,9 +101,9 @@ export function createRefreshCoordinator(scope: RefreshScope, deps: RefreshCoord
     if (deps.sessionKey?.() !== expected) throw new DOMException('Authentication session changed', 'AbortError')
   }
 
-  /** 判断错误是否“刷新被拒”的会话终态，供错误分发器区分 40101/40102。 */
+  /** 判断错误是否“刷新被拒”的会话终态，供错误分发器区分 auth.access_expired/auth.refresh_rejected。 */
   function isRefreshRejected(error: unknown): boolean {
-    return error instanceof ApiError && error.code === REFRESH_REJECTED_CODE
+    return error instanceof ApiError && error.status === 401 && error.code === ApiProblemCode.REFRESH_REJECTED
   }
 
   function close() {

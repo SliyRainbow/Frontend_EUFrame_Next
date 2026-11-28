@@ -23,7 +23,7 @@ test('real members, deferred retries and comment unlock preserve the reading exp
   await expect(page.getByTestId('content-rating-gate')).toBeVisible()
 
   let failedOnce = false
-  await page.route(`**/api/interaction/articles/${base + 1}/comments?*`, async route => {
+  await page.route(`**/api/v1/interaction/articles/${base + 1}/comments?*`, async route => {
     if (!failedOnce) { failedOnce = true; await route.abort('failed') }
     else await route.continue()
   })

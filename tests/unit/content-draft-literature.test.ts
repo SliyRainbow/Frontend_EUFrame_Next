@@ -46,7 +46,7 @@ describe('novel chapters in the work draft', () => {
   })
 
   it('counts an illustration as content, and leaves bodies it has not loaded to the server', () => {
-    const picture = { ...createLiteratureChapter('插图'), bodyHtml: '<p><img src="/api/content/media-assets/1/content"></p>' }
+    const picture = { ...createLiteratureChapter('插图'), bodyHtml: '<p><img src="/api/v1/media/1/content"></p>' }
     expect(issuesOf({ chapters: [picture, saved('7', '第二章', 0)] }, 'submit')).toEqual([])
   })
 

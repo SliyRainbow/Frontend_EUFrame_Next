@@ -171,7 +171,7 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   }
 }
 
-/** 主题里的图片地址：上传接口给出的两种形态（https 绝对地址、/api/uploads/ 站内路径）。会被拼进样式，所以不许引号、括号、空白与反斜杠。 */
+/** 主题里的图片地址：上传接口给出的两种形态（https 绝对地址、/api/v1/media/ 站内路径）。会被拼进样式，所以不许引号、括号、空白与反斜杠。 */
 export function isThemeImageUrl(value: unknown): value is string {
   if (typeof value !== 'string' || !value || value.length > IMAGE_URL_MAX_LENGTH) return false
   if (/["'()\\\s<>]/.test(value)) return false

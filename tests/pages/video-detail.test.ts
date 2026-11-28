@@ -4,7 +4,7 @@ import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import { createEmptyVideoDetail } from '../../app/features/content/model/video-detail'
 import { createVideoDetailFixture } from '../fixtures/video-detail'
 import { ApiError } from '../../app/services/http'
-import { ApiBusinessCode } from '../../app/services/api-business-code'
+import { ApiProblemCode } from '../../app/services/api-problem-code'
 import { defaultUploadRules } from '../../app/utils/upload-policy'
 
 const authState = {
@@ -298,7 +298,7 @@ describe('VideoDetailPage', () => {
     authState.authToken.value = 'jwt'
     // 按业务码识别，不依赖后端文案措辞或当前语言
     interactionMocks.postComment.mockRejectedValueOnce(
-      new ApiError(ApiBusinessCode.COMMENTS_CLOSED, '评论功能当前已关闭')
+      new ApiError(403, '评论功能当前已关闭', ApiProblemCode.COMMENTS_CLOSED)
     )
 
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')

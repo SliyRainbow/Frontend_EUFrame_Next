@@ -47,7 +47,7 @@ type MerchantEventApiView = Omit<MerchantEvent, 'id' | 'actorUserId'> & { id: Ap
 
 type MerchantTierApiView = Omit<MerchantTier, 'commissionRate'> & { commissionRate: ApiAmount }
 
-const BASE_PATH = '/api/admin/commerce/merchants'
+const BASE_PATH = '/api/v1/admin/commerce/merchants'
 
 function mapMerchant(view: AdminMerchantApiView): AdminMerchant {
   return {

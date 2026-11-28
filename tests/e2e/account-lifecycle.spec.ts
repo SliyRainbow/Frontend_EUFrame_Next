@@ -37,24 +37,25 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await expect(page.locator('#acc-nickname')).not.toHaveValue('')
       await page.locator('#acc-nickname').fill(`账号验收 ${device}`)
       await page.locator('#acc-bio').fill('隔离数据的账号生命周期验收。')
-      await action(page, 'POST', '/api/users/me/update', () => page.getByTestId('account-profile').locator('button[type=submit]').click())
+      await action(page, 'PATCH', '/api/v1/me/profile', () => page.getByTestId('account-profile').locator('button[type=submit]').click())
       await page.reload()
       await expect(page.locator('#acc-nickname')).toHaveValue(`账号验收 ${device}`)
       await page.getByTestId('checkin-trigger').click()
-      const reward = await action(page, 'POST', '/api/growth/signin', () => page.getByTestId('checkin-action').click())
+      const reward = await action(page, 'POST', '/api/v1/growth/signin', () => page.getByTestId('checkin-action').click())
       expect(reward.rewardPoints).toBe(5)
       expect(reward.rewardExp).toBe(5)
-      await expect(page.getByTestId('checkin-action')).toBeDisabled()
-      const repeated = await page.request.post('/api/growth/signin', { headers: { 'X-EUFrame-CSRF': '1' } })
+      await page.getByTestId('checkin-trigger').focus()
+      await expect(page.getByTestId('checkin-action')).toHaveJSProperty('disabled', true)
+      const repeated = await page.request.post('/api/v1/growth/signin', { headers: { 'X-EUFrame-CSRF': '1' } })
       expect(repeated.status()).toBe(400)
-      expect(Number((await (await page.request.get('/api/users/me')).json()).data.points)).toBe(2005)
+      expect(Number((await (await page.request.get('/api/v1/me/profile')).json()).data.points)).toBe(2005)
       await page.goto('/account/growth')
       await expect(page.getByTestId('account-growth')).toBeVisible()
     })
 
     const plans = await test.step('the catalogue contains the two approved premium durations', async () => {
       await admin.goto('/admin/content-pass-plans')
-      const response = await admin.request.get('/api/admin/content-pass-plans')
+      const response = await admin.request.get('/api/v1/admin/passes/plans')
       expect(response.status()).toBe(200)
       const catalogue = (await response.json()).data as Array<{
         id: string; name: string; maxRating: string; durationDays: number; pricePoints: number; priceAmount: string | null; listed: boolean
@@ -76,7 +77,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await page.getByTestId('wallet-pay-points').click()
       await page.getByTestId('content-pass-age-attested').click()
       await expect(page.getByTestId('wallet-pay-balance')).toHaveCount(0)
-      const first = await action(page, 'POST', '/api/users/me/content-pass/purchases',
+      const first = await action(page, 'POST', '/api/v1/me/pass/purchases',
         () => page.getByTestId('content-pass-purchase-confirm').click())
       expect(first.change).toBe('GRANT')
       expect(first.paidPoints).toBe(256)
@@ -85,7 +86,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await expect(page.getByTestId(`content-pass-buy-${plans.monthly.id}`)).toHaveText('续期')
       await page.getByTestId(`content-pass-buy-${plans.monthly.id}`).click()
       await page.getByTestId('content-pass-age-attested').click()
-      const second = await action(page, 'POST', '/api/users/me/content-pass/purchases',
+      const second = await action(page, 'POST', '/api/v1/me/pass/purchases',
         () => page.getByTestId('content-pass-purchase-confirm').click())
       expect(second.change).toBe('EXTEND')
       expect(second.paidPoints).toBe(620)
@@ -135,7 +136,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await field(admin, 'admin-decoration-price-amount', '2.00')
       await admin.getByTestId('admin-decoration-permanent').click()
       await admin.getByTestId('admin-decoration-listed').click()
-      return action(admin, 'POST', '/api/admin/decorations', () => admin.getByTestId('admin-decoration-save').click())
+      return action(admin, 'POST', '/api/v1/admin/decorations', () => admin.getByTestId('admin-decoration-save').click())
     })
 
     await test.step('buy, wear, reload and unequip a title', async () => {
@@ -143,36 +144,36 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await page.getByTestId('decoration-shop-kind-user_title').click()
       await page.getByTestId(`decoration-buy-${decoration.id}`).click()
       await page.getByTestId('wallet-pay-balance').click()
-      const purchase = await action(page, 'POST', '/api/users/me/decorations/purchases',
+      const purchase = await action(page, 'POST', '/api/v1/me/decorations/purchases',
         () => page.getByTestId('decoration-purchase-confirm').click())
       expect(Number(purchase.paidAmount)).toBe(2)
       await page.getByTestId('decoration-purchase-wear').click()
       await expect(page.getByTestId('decoration-purchase-dialog')).toHaveCount(0)
       await page.goto('/account/decorations')
       await expect(page.getByTestId(`account-decorations-unequip-${decoration.id}`)).toBeVisible()
-      expect(String((await (await page.request.get('/api/users/me')).json()).data.decorations.title.itemId)).toBe(String(decoration.id))
+      expect(String((await (await page.request.get('/api/v1/me/profile')).json()).data.decorations.title.itemId)).toBe(String(decoration.id))
       await page.getByTestId(`account-decorations-unequip-${decoration.id}`).click()
       await expect(page.getByTestId(`account-decorations-equip-${decoration.id}`)).toBeVisible()
-      expect((await (await page.request.get('/api/users/me')).json()).data.decorations.title).toBeNull()
+      expect((await (await page.request.get('/api/v1/me/profile')).json()).data.decorations.title).toBeNull()
     })
 
     await test.step('save, pause, resume and remove personal theme', async () => {
       await page.goto('/account/theme')
       await page.getByTestId('account-theme-create').click()
       await page.getByTestId('theme-preset-ocean').click()
-      const saved = await action(page, 'PUT', '/api/users/me/theme', () => page.getByTestId('theme-editor-save').click())
+      const saved = await action(page, 'PUT', '/api/v1/me/theme', () => page.getByTestId('theme-editor-save').click())
       expect(saved.enabled).toBe(true)
       await expect(page.getByTestId('theme-editor')).toHaveCount(0)
       await page.reload()
       await expect(page.getByTestId('account-theme-status')).toBeVisible()
-      const paused = await action(page, 'PUT', '/api/users/me/theme', () => page.getByTestId('account-theme-toggle').click())
+      const paused = await action(page, 'PUT', '/api/v1/me/theme', () => page.getByTestId('account-theme-toggle').click())
       expect(paused.enabled).toBe(false)
-      const resumed = await action(page, 'PUT', '/api/users/me/theme', () => page.getByTestId('account-theme-toggle').click())
+      const resumed = await action(page, 'PUT', '/api/v1/me/theme', () => page.getByTestId('account-theme-toggle').click())
       expect(resumed.enabled).toBe(true)
       await page.getByTestId('account-theme-remove').click()
-      await action(page, 'DELETE', '/api/users/me/theme', () => page.getByTestId('account-theme-remove-confirm').click())
+      await action(page, 'DELETE', '/api/v1/me/theme', () => page.getByTestId('account-theme-remove-confirm').click())
       await expect(page.getByTestId('account-theme-empty')).toBeVisible()
-      const wallet = (await (await page.request.get('/api/users/me')).json()).data
+      const wallet = (await (await page.request.get('/api/v1/me/profile')).json()).data
       expect(Number(wallet.balance)).toBe(98)
       expect(Number(wallet.points)).toBe(1129)
     })

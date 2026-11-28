@@ -44,18 +44,15 @@ describe('merchant shared state', () => {
   it('looks the workspace up through the request fetcher, so a server render carries the session', async () => {
     const globalFetch = vi.fn()
     vi.stubGlobal('$fetch', globalFetch)
-    nuxt.requestFetch.mockResolvedValue({
-      code: 200,
-      data: {
+    nuxt.requestFetch.mockResolvedValue({ data: {
         merchantId: 11, displayName: '夜流的小铺', summary: null, logoUrl: null, avatarUrl: null,
         status: 'ACTIVE', tierCode: 'STANDARD', active: true
-      }
-    })
+      } })
     const merchant = useMerchantWorkspace()
 
     await merchant.refresh()
 
-    expect(nuxt.requestFetch).toHaveBeenCalledWith('/api/commerce/merchant/shop', expect.anything())
+    expect(nuxt.requestFetch).toHaveBeenCalledWith('/api/v1/commerce/merchant/shop', expect.anything())
     expect(globalFetch).not.toHaveBeenCalled()
     expect(merchant.workspace.value?.merchantId).toBe('11')
     expect(merchant.loaded.value).toBe(true)
@@ -92,19 +89,16 @@ describe('merchant shared state', () => {
   })
 
   it('counts the after-sale to-dos from the list endpoint, one tiny page per status', async () => {
-    const globalFetch = vi.fn(async (_url: string, options: { query: { status: string } }) => ({
-      code: 200,
-      data: { content: [], totalElements: options.query.status === 'REQUESTED' ? 2 : 1, totalPages: 1, number: 0, size: 1 }
-    }))
+    const globalFetch = vi.fn(async (_url: string, options: { query: { status: string } }) => ({ data: { content: [], totalElements: options.query.status === 'REQUESTED' ? 2 : 1, totalPages: 1, number: 0, size: 1 } }))
     vi.stubGlobal('$fetch', globalFetch)
     const afterSales = useMerchantAfterSaleSummary()
 
     await afterSales.refresh()
 
     // 角标只要个数：两个待办状态各取 size=1 的一页、读 totalElements
-    expect(globalFetch).toHaveBeenCalledWith('/api/commerce/merchant/after-sales',
+    expect(globalFetch).toHaveBeenCalledWith('/api/v1/commerce/merchant/claims',
       expect.objectContaining({ query: { status: 'REQUESTED', page: 1, size: 1 } }))
-    expect(globalFetch).toHaveBeenCalledWith('/api/commerce/merchant/after-sales',
+    expect(globalFetch).toHaveBeenCalledWith('/api/v1/commerce/merchant/claims',
       expect.objectContaining({ query: { status: 'RETURN_SHIPPED', page: 1, size: 1 } }))
     expect(afterSales.todo.value).toEqual({ REQUESTED: 2, RETURN_SHIPPED: 1 })
     expect(afterSales.total.value).toBe(3)

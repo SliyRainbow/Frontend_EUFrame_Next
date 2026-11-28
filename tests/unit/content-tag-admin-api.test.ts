@@ -17,7 +17,7 @@ function recordingFetcher(data: unknown) {
   const calls: Array<{ url: string; options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return options.method === 'DELETE' ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -37,7 +37,7 @@ describe('content tag admin api', () => {
 
     const page = await fetchAdminContentTags({ keyword: '  ', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]).toMatchObject({ url: '/api/admin/content/tags', options: { query: { page: 1, size: 20 } } })
+    expect(calls[0]).toMatchObject({ url: '/api/v1/admin/content/tags', options: { query: { page: 1, size: 20 } } })
     expect(calls[0]!.options.query).not.toHaveProperty('keyword')
     expect(page).toMatchObject({ page: 1, totalPages: 4, totalElements: 70 })
     expect(page.items[1]).toEqual({ id: '21', name: '紫悦', usageCount: 0, canonical: { id: '20', name: '暮光闪闪' }, aliasCount: 0 })
@@ -52,7 +52,7 @@ describe('content tag admin api', () => {
       alias: { id: '21', name: '紫悦' }, canonical: { id: '20', name: '暮光闪闪' }, movedArticles: 178
     })
     expect(calls[0]).toMatchObject({
-      url: '/api/admin/content/tags/21/alias',
+      url: '/api/v1/admin/content/tags/21/alias',
       options: { method: 'PUT', body: { canonicalTagId: '20' }, headers: { 'X-EUFrame-CSRF': '1' } }
     })
   })
@@ -64,8 +64,8 @@ describe('content tag admin api', () => {
     await removeContentTagAlias('21', { fetcher })
 
     expect(calls.map(call => [call.options.method ?? 'GET', call.url])).toEqual([
-      ['GET', '/api/admin/content/tags/20/aliases'],
-      ['DELETE', '/api/admin/content/tags/21/alias']
+      ['GET', '/api/v1/admin/content/tags/20/aliases'],
+      ['DELETE', '/api/v1/admin/content/tags/21/alias']
     ])
   })
 })
@@ -80,7 +80,7 @@ describe('interest option admin api', () => {
     await fetchInterestOptions({ fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/admin/recommendation/interest-options',
+      url: '/api/v1/admin/recommendation/interests',
       options: { method: 'PUT', body: { tagIds: ['30', '20'] } }
     })
     expect(calls[1]!.options.method).toBeUndefined()

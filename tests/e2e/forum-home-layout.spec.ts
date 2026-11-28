@@ -1,10 +1,11 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
-const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
+const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
 const boards: ForumBoard[] = [
   { id: '1', slug: 'water', name: '聊天灌水', description: '分享日常、创作与小马故事。', icon: 'i-lucide-messages-square', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 12, replyCount: 206, followCount: 8, followed: false, lastActiveAt: null },
   { id: '2', slug: 'canon', name: '正剧交流', description: '一起聊聊喜欢的剧集。', icon: 'i-lucide-tv', categorySlug: 'pony', categoryName: '小马交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 8, replyCount: 20, followCount: 5, followed: false, lastActiveAt: null }
@@ -29,12 +30,12 @@ const initial: ForumTopicPage = {
 }
 
 async function enterCommunity(page: Page) {
-  await page.route('**/api/forum/subjects**', route => fulfill(route, []))
-  await page.route('**/api/forum/highlights', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{"code":401}' }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/forum-home-*.svg', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c4d6"/><circle cx="300" cy="70" r="35" fill="#fff1cc"/><path d="M0 300L170 90L400 300" fill="#729d94"/></svg>'
@@ -53,8 +54,8 @@ async function enterCommunity(page: Page) {
 test('illustrated discussions and a grouped board directory fit desktop and mobile in both themes', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
   await enterCommunity(page)
   const forum = page.getByTestId('community-page')
   await expect(forum.getByTestId('forum-topic-list').getByTestId('forum-topic-item')).toHaveCount(4)
@@ -104,8 +105,8 @@ test('illustrated discussions and a grouped board directory fit desktop and mobi
 
 test('board, sort and question filters survive history navigation and menus support the keyboard', async ({ page }) => {
   const requests: URLSearchParams[] = []
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => {
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => {
     const query = new URL(route.request().url()).searchParams
     requests.push(query)
     return fulfill(route, { ...initial, pinned: [], items: [topic('300', { title: query.get('board') === 'canon' ? '正剧版块的帖子' : '所有版块的帖子' })] })
@@ -148,8 +149,8 @@ test('board, sort and question filters survive history navigation and menus supp
 })
 
 test('unavailable preview images leave usable text cards without empty image frames', async ({ page }) => {
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, {
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, {
     ...initial, pinned: [], items: [topic('300', { coverImage: '/forum-missing-preview.jpg' })]
   }))
   await page.route('**/forum-missing-preview.jpg', route => route.fulfill({ status: 404, body: '' }))
@@ -169,13 +170,13 @@ test('one initial failure state retries all regions and preserves topics on a la
   const queries: Array<string | null> = []
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/forum/boards', async route => {
+  await page.route('**/api/v1/forum/boards', async route => {
     boardCalls++
     if (!recovering) return unavailable(route)
     await gate
     return fulfill(route, boards)
   })
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async route => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     queries.push(cursor)
     if (!recovering) return unavailable(route)
@@ -212,11 +213,11 @@ test('one initial failure state retries all regions and preserves topics on a la
 test('global navigation has one community entry and local board navigation shares the directory', async ({ page }, info) => {
   let boardCalls = 0
   await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1440, height: 1000 })
-  await page.route('**/api/forum/boards', route => {
+  await page.route('**/api/v1/forum/boards', route => {
     boardCalls++
     return fulfill(route, boards)
   })
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
   await enterCommunity(page)
   const forum = page.getByTestId('community-page')
   const mobile = info.project.name.includes('mobile')
@@ -261,18 +262,18 @@ test('signed-in forum controls remain usable with a long board name on narrow sc
   const user = { id: '42', username: 'forum-tools', nickname: '版主测试', role: 'USER', level: 2, experience: 100 }
   const longBoard = { ...boards[0]!, name: '一起讨论小马的创作、游戏与日常生活' }
   await mockAuthenticatedBackground(context)
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
   })
-  await page.route('**/api/messages/**', route => fulfill(route, { total: 0, content: [] }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/boards', route => fulfill(route, [longBoard]))
-  await page.route('**/api/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
+  await page.route('**/api/v1/messages/**', route => fulfill(route, { total: 0, content: [] }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, [longBoard]))
+  await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
   await page.goto('/auth/login?redirect=' + encodeURIComponent('/community?board=water'))
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill(user.username)
@@ -306,23 +307,23 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
     followerCount: 8, followingCount: 12, contentCount: 0, topicCount: 1, favoriteTopicCount: 1, favoriteProductCount: 0 }
   let signedIn = false
   await mockAuthenticatedBackground(context)
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
   })
-  await page.route('**/api/users/42', route => fulfill(route, profile))
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/commerce/cart', route => fulfill(route, { items: [] }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route('**/api/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
-  await page.route('**/api/forum/moderation/queue**', route => fulfill(route, { ...initial, pinned: [], items: [topic('302', { title: '待审核的讨论', status: 'PENDING', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
-  await page.route('**/api/forum/users/42/topics**', route => fulfill(route, { ...initial, pinned: [], items: [topic('300', { title: '发布的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
-  await page.route('**/api/forum/topics/favorites**', route => fulfill(route, { ...initial, pinned: [], items: [topic('301', { title: '收藏的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
+  await page.route('**/api/v1/users/42', route => fulfill(route, profile))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/commerce/cart', route => fulfill(route, { items: [] }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
+  await page.route('**/api/v1/forum/moderation/queue**', route => fulfill(route, { ...initial, pinned: [], items: [topic('302', { title: '待审核的讨论', status: 'PENDING', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
+  await page.route('**/api/v1/forum/users/42/topics**', route => fulfill(route, { ...initial, pinned: [], items: [topic('300', { title: '发布的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
+  await page.route('**/api/v1/forum/topics/favorites**', route => fulfill(route, { ...initial, pinned: [], items: [topic('301', { title: '收藏的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
   await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=posts'))
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('forum-review')

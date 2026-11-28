@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商户平台的售后（列表 + 详情）。
  *
@@ -209,8 +210,7 @@ describe('MerchantAfterSaleDetailPage', () => {
   })
 
   it('points the shop to its settings when it has no return address yet', async () => {
-    const missing = new ApiError(409, '请先在售后设置里填写退货地址',
-      { code: 409, message: '请先在售后设置里填写退货地址', messageKey: 'commerce.after_sale.return_address_missing', data: null })
+    const missing = new ApiError(409, '请先在售后设置里填写退货地址', 'commerce.after_sale.return_address_missing', apiProblem(409, 'commerce.after_sale.return_address_missing', '请先在售后设置里填写退货地址'))
     api.approveAfterSale.mockRejectedValue(missing)
     const wrapper = await mountWith(detail(afterSale({ type: 'RETURN_AND_REFUND' })))
 
@@ -291,8 +291,7 @@ describe('MerchantAfterSaleDetailPage', () => {
   })
 
   it('reloads instead of acting on a stale screen', async () => {
-    api.approveAfterSale.mockRejectedValue(new ApiError(409, '当前状态的售后不能同意',
-      { code: 409, message: '当前状态的售后不能同意', messageKey: 'commerce.after_sale.invalid_transition', data: null }))
+    api.approveAfterSale.mockRejectedValue(new ApiError(409, '当前状态的售后不能同意', 'commerce.after_sale.invalid_transition', apiProblem(409, 'commerce.after_sale.invalid_transition', '当前状态的售后不能同意')))
     const wrapper = await mountWith(detail(afterSale()))
     api.fetchMerchantAfterSale.mockResolvedValue(detail(afterSale({ status: 'WITHDRAWN', dueAt: null })))
 

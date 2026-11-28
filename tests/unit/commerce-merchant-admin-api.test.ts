@@ -38,7 +38,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -53,7 +53,7 @@ describe('admin merchant api', () => {
 
     const result = await fetchAdminMerchants({ status: 'SUSPENDED', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/merchants')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/merchants')
     expect(calls[0]!.options.query).toEqual({ status: 'SUSPENDED', page: 1, size: 20 })
     expect(result.content[0]).toMatchObject({ id: '11', ownerUserId: '7', commissionRate: '0.05' })
   })
@@ -78,11 +78,11 @@ describe('admin merchant api', () => {
     const merchant = await fetchAdminMerchant('11', { fetcher: shop.fetcher })
     const events = await fetchMerchantEvents('11', { fetcher: history.fetcher })
 
-    expect(tiers.calls[0]!.url).toBe('/api/admin/commerce/merchants/tiers')
+    expect(tiers.calls[0]!.url).toBe('/api/v1/admin/commerce/merchants/tiers')
     expect(tierList[0]!.commissionRate).toBe('0.0500')
-    expect(shop.calls[0]!.url).toBe('/api/admin/commerce/merchants/11')
+    expect(shop.calls[0]!.url).toBe('/api/v1/admin/commerce/merchants/11')
     expect(merchant.commissionRate).toBeNull()
-    expect(history.calls[0]!.url).toBe('/api/admin/commerce/merchants/11/events')
+    expect(history.calls[0]!.url).toBe('/api/v1/admin/commerce/merchants/11/events')
     expect(events[0]).toMatchObject({ id: '31', actorUserId: '1', action: 'SUSPEND' })
   })
 
@@ -95,7 +95,7 @@ describe('admin merchant api', () => {
     const funds = await fetchMerchantFunds('11', { fetcher, apiBase: '/backend' })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/merchants/11/funds',
+      url: '/api/v1/admin/commerce/merchants/11/funds',
       options: { retry: false, baseURL: '/backend', credentials: 'include' }
     })
     expect(funds).toEqual({
@@ -121,10 +121,10 @@ describe('admin merchant api', () => {
 
     expect(suspended.status).toBe('SUSPENDED')
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/merchants/11/suspend',
+      url: '/api/v1/admin/commerce/merchants/11/suspend',
       options: { retry: false, method: 'POST', body: { reason: '售假' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
-    expect(calls[1]!.url).toBe('/api/admin/commerce/merchants/11/close')
+    expect(calls[1]!.url).toBe('/api/v1/admin/commerce/merchants/11/close')
     expect(calls[1]!.options.body).toEqual({ reason: '多次售假，关店' })
   })
 
@@ -135,7 +135,7 @@ describe('admin merchant api', () => {
     await reactivateMerchant('11', '', { fetcher })
     await reactivateMerchant('11', null, { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/merchants/11/reactivate')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/merchants/11/reactivate')
     expect(calls[0]!.options.body).toEqual({ reason: '申诉通过' })
     expect(calls[1]!.options).not.toHaveProperty('body')
     expect(calls[2]!.options).not.toHaveProperty('body')
@@ -147,7 +147,7 @@ describe('admin merchant api', () => {
     const updated = await changeMerchantTier('11', { tierCode: 'PREMIUM', reason: '  年度续约  ' }, { fetcher })
     await changeMerchantTier('11', { tierCode: 'PREMIUM', reason: '   ' }, { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/merchants/11/tier')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/merchants/11/tier')
     expect(calls[0]!.options.body).toEqual({ tierCode: 'PREMIUM', reason: '年度续约' })
     expect(calls[1]!.options.body).toEqual({ tierCode: 'PREMIUM' })
     expect(updated).toMatchObject({ tierCode: 'PREMIUM', commissionRate: '0.08' })

@@ -1,21 +1,22 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const profile = { id: '42', username: 'access-reader', nickname: '访问测试用户', role: 'USER', level: 1, experience: 0, points: 1000, balance: '0.00' }
 
 async function login(page: Page, target: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy', route => fulfill(route, { dimensions: [] }))
   let signedIn = false
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/users/42', route => fulfill(route, profile))
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/users/42', route => fulfill(route, profile))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
@@ -33,8 +34,8 @@ test('content access shows equal access plans and places purchases under orders'
     { id: '2', name: '临时高级通行证', durationDays: 15, pricePoints: 256 }
   ].map(plan => ({ ...plan, description: '', rating: 'ADULT', priceAmount: null, ageAttestationRequired: true,
     change: 'GRANT', resultingExpiresAt: plan.durationDays === 15 ? '2026-11-24T00:00:00Z' : '2026-12-09T00:00:00Z', shortensCurrent: false, unavailableReason: null }))
-  await page.route('**/api/users/me/content-pass', route => fulfill(route, { pass: null, plans }))
-  await page.route('**/api/users/me/orders?**', route => fulfill(route, {
+  await page.route('**/api/v1/me/pass', route => fulfill(route, { pass: null, plans }))
+  await page.route('**/api/v1/me/orders?**', route => fulfill(route, {
     content: [{ id: 'CONTENT_PASS:1', kind: 'CONTENT_PASS', pass: { id: '1', purchaseNo: 'P202611090001', name: '高级通行证', rating: 'ADULT', durationDays: 30,
       paymentMethod: 'POINTS', paidPoints: 620, paidAmount: null, expiresAt: '2026-12-09T00:00:00Z', expiryKnown: true, createdAt: '2026-11-09T00:00:00Z' } }],
     totalElements: 1, totalPages: 1, number: 0, size: 20
@@ -72,12 +73,12 @@ test('content access shows equal access plans and places purchases under orders'
 test('history replaces each page, retries failures and returns to the previous page', async ({ page }, info) => {
   let failNext = false
   const cursors: string[] = []
-  await page.route('**/api/recommendations/privacy-setting', route => fulfill(route, { historyEnabled: true, personalizedEnabled: true }))
-  await page.route(/\/api\/view-history(?:\?.*)?$/, async route => {
+  await page.route('**/api/v1/recommendations/privacy', route => fulfill(route, { historyEnabled: true, personalizedEnabled: true }))
+  await page.route(/\/api\/v1\/me\/history(?:\?.*)?$/, async route => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor') ?? ''
     cursors.push(cursor)
     if (failNext) {
-      return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+      return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
     }
     const start = cursor ? Number(cursor) : 0
     return fulfill(route, { entries: Array.from({ length: Math.min(20, 45 - start) }, (_, index) => ({

@@ -37,7 +37,7 @@ function makeCalendar(overrides: Partial<SignInCalendarVO> = {}): SignInCalendar
 }
 
 function stubFetcher(payload: unknown) {
-  return vi.fn(async () => ({ code: 200, message: 'ok', data: payload }))
+  return vi.fn(async () => ({ data: payload }))
 }
 
 function isMdDisabled(element: Element) {

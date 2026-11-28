@@ -63,14 +63,13 @@ test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
   const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
   let waitingFeeds = 0
   let completedFeeds = 0
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
     if (new URL(route.request().url()).searchParams.get('type')?.toUpperCase() === 'VIDEO') {
       waitingFeeds++
       await pendingFeed
       completedFeeds++
     }
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200,
-      data: { items: [], nextCursor: null, hasMore: false, size: 20, personalized: false, seed: 42 } }) })
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items: [], nextCursor: null, hasMore: false, size: 20, personalized: false, seed: 42 } }) })
   })
 
   try {

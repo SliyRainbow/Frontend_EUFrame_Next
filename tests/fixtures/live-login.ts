@@ -9,7 +9,7 @@ export async function loginLiveFixture(page: Page, account = 'browser-fixture', 
   let deadline = 0
   for (;;) {
     const pending = page.waitForResponse(response =>
-      response.request().method() === 'POST' && response.url().endsWith('/api/auth/login'))
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/auth/login'))
     await page.getByTestId('auth-login-submit').click()
     const response = await pending
     if (response.status() !== 429) {

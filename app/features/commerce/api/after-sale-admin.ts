@@ -30,7 +30,7 @@ export interface AdminAfterSalePage {
   size: number
 }
 
-const BASE_PATH = '/api/admin/commerce/after-sales'
+const BASE_PATH = '/api/v1/admin/commerce/claims'
 
 /** 售后单，新的在前。status 不传即全部；等平台裁定的是 ESCALATED。 */
 export async function fetchAdminAfterSales(
@@ -93,7 +93,7 @@ export async function retryAfterSaleRefund(
   afterSaleId: string,
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AfterSale> {
-  return post(afterSaleId, 'retry-refund', undefined, options, 'api.commerce.retryAfterSaleRefund')
+  return post(afterSaleId, 'refund/retry', undefined, options, 'api.commerce.retryAfterSaleRefund')
 }
 
 /** 三个处置动作的形状一致（POST 到子路径、回售后视图），抽出来免得写三遍。 */

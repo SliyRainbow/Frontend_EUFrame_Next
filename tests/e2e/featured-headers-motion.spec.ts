@@ -29,8 +29,8 @@ const galleryArtworkSizes = [{ width: 640, height: 800 }, { width: 1200, height:
 async function mockFeatured(page: Page, type: 'GAME' | 'GALLERY', limit?: number, tags = ['冒险', '友情', '同人', '创作', '社区']) {
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"dimensions":[]}}' }))
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
     await gate
     const size = Number(new URL(route.request().url()).searchParams.get('size') ?? 20)
     const items = Array.from({ length: limit ? Math.min(limit, size) : size }, (_, index) => ({
@@ -43,7 +43,7 @@ async function mockFeatured(page: Page, type: 'GAME' | 'GALLERY', limit?: number
       stats: { views: 302, likes: 12, comments: 0, favorites: 0 }, tags,
       preview: type === 'GAME' ? { kind: type, engine: 'Unity' } : { kind: type, layoutStyle: 'MASONRY', aspectRatio: '1:1' }
     }))
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: { items, nextCursor: null, hasMore: false, size } }) })
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items, nextCursor: null, hasMore: false, size } }) })
   })
   await page.route('**/featured-art-*.svg', route => {
     const index = Number(route.request().url().match(/featured-art-(\d)/)![1])

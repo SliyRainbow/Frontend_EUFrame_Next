@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { ProductDiscount, ShippingPolicy, SpendDiscount } from '../model/promotion'
@@ -15,7 +15,7 @@ export interface MerchantPromotionRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/merchant'
+const BASE_PATH = '/api/v1/commerce/merchant'
 
 interface ShippingPolicyApiView {
   feeAmount: ApiAmount
@@ -76,7 +76,7 @@ function productDiscountPath(productId: string): string {
 export async function fetchShippingPolicy(options: MerchantPromotionRequestOptions = {}): Promise<ShippingPolicy> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const policy = await unwrap(
-    () => fetcher<ShippingPolicyApiView>(`${BASE_PATH}/shipping-policy`,
+    () => fetcher<ShippingPolicyApiView>(`${BASE_PATH}/shipping`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchShippingPolicy'
   )
@@ -90,7 +90,7 @@ export async function saveShippingPolicy(
 ): Promise<ShippingPolicy> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const saved = await unwrap(
-    () => fetcher<ShippingPolicyApiView>(`${BASE_PATH}/shipping-policy`,
+    () => fetcher<ShippingPolicyApiView>(`${BASE_PATH}/shipping`,
       buildOptions({ apiBase: options.apiBase, method: 'PUT', body: policy, signal: options.signal })),
     'api.commerce.saveShippingPolicy'
   )
@@ -103,7 +103,7 @@ export async function fetchSpendDiscount(
 ): Promise<SpendDiscount | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const discount = await unwrap(
-    () => fetcher<SpendDiscountApiView | null>(`${BASE_PATH}/spend-discount`,
+    () => fetcher<SpendDiscountApiView | null>(`${BASE_PATH}/discount`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchSpendDiscount'
   )
@@ -117,7 +117,7 @@ export async function saveSpendDiscount(
 ): Promise<SpendDiscount> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const saved = await unwrap(
-    () => fetcher<SpendDiscountApiView>(`${BASE_PATH}/spend-discount`,
+    () => fetcher<SpendDiscountApiView>(`${BASE_PATH}/discount`,
       buildOptions({ apiBase: options.apiBase, method: 'PUT', body: discount, signal: options.signal })),
     'api.commerce.saveSpendDiscount'
   )
@@ -126,12 +126,7 @@ export async function saveSpendDiscount(
 
 /** 撤掉满减（提前结束）。 */
 export async function cancelSpendDiscount(options: MerchantPromotionRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(`${BASE_PATH}/spend-discount`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
-    'api.commerce.cancelSpendDiscount'
-  )
+  await requestNoContent(`${BASE_PATH}/discount`, { ...options, method: 'DELETE' }, 'api.commerce.cancelSpendDiscount')
 }
 
 /** 这件商品的商品折扣（含还没开始、已经过期的）；没设为 null。 */
@@ -168,10 +163,5 @@ export async function cancelProductDiscount(
   productId: string,
   options: MerchantPromotionRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(productDiscountPath(productId),
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
-    'api.commerce.cancelProductDiscount'
-  )
+  await requestNoContent(productDiscountPath(productId), { ...options, method: 'DELETE' }, 'api.commerce.cancelProductDiscount')
 }

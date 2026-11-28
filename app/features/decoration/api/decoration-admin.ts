@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { normalizeAmount } from '../../../utils/amount'
 import type { CatalogDraft } from '../model/catalog-form'
 import type { DecorationItem, DecorationKind } from '../model/decoration'
@@ -30,7 +30,7 @@ interface CatalogItemApiView extends DecorationItemApiView {
   ownerCount: number
 }
 
-const BASE_PATH = '/api/admin/decorations'
+const BASE_PATH = '/api/v1/admin/decorations'
 
 function mapCatalogItem(view: CatalogItemApiView): CatalogItem {
   return { ...mapDecorationItem(view), listed: view.listed, sortOrder: view.sortOrder, ownerCount: view.ownerCount }
@@ -90,11 +90,9 @@ export async function updateCatalogItem(
 
 /** 只能删没上架、也没人买过的。 */
 export async function deleteCatalogItem(itemId: string, options: DecorationRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<null>(`${BASE_PATH}/${encodeURIComponent(itemId)}`, buildOptions({
-      apiBase: options.apiBase, method: 'DELETE', signal: options.signal
-    })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(itemId)}`,
+    { ...options, method: 'DELETE' },
     'api.decoration.deleteCatalogItem'
   )
 }

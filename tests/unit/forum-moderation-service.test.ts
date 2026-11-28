@@ -18,7 +18,7 @@ import {
 } from '../../app/features/forum/api/forum-moderation'
 
 function stub(payload: unknown = 'ok') {
-  return vi.fn(async (_url: string, _options?: unknown) => ({ code: 200, message: 'ok', data: payload }))
+  return vi.fn(async (_url: string, _options?: unknown) => ({ data: payload }))
 }
 
 describe('forum moderation service', () => {
@@ -39,7 +39,7 @@ describe('forum moderation service', () => {
       await moderateTopic('42', action, { fetcher: fetcher as never })
       expect(fetcher).toHaveBeenCalledTimes(1)
       const [url, options] = fetcher.mock.calls[0] as unknown as [string, { method: string, body: unknown }]
-      expect(url).toBe(`/api/forum/moderation/topics/42/${path}`)
+      expect(url).toBe(`/api/v1/forum/moderation/topics/42/${path}`)
       expect(options.method).toBe('POST')
       expect(options.body).toEqual(body)
     }
@@ -55,7 +55,7 @@ describe('forum moderation service', () => {
     const fetcher = stub('已删除')
     await moderateDeleteReply(9, '   ', { fetcher: fetcher as never })
     const [url, options] = fetcher.mock.calls[0] as unknown as [string, { body: { reason?: string } }]
-    expect(url).toBe('/api/forum/moderation/replies/9/delete')
+    expect(url).toBe('/api/v1/forum/moderation/replies/9/delete')
     expect(options.body.reason).toBeUndefined()
   })
 
@@ -63,30 +63,30 @@ describe('forum moderation service', () => {
     const scopeFetcher = stub({ siteWide: false, boardSlugs: ['water'] })
     await expect(fetchModeratorScope({ fetcher: scopeFetcher as never }))
       .resolves.toEqual({ siteWide: false, boardSlugs: ['water'] })
-    expect(scopeFetcher.mock.calls[0]?.[0]).toBe('/api/forum/moderation/scope')
+    expect(scopeFetcher.mock.calls[0]?.[0]).toBe('/api/v1/forum/moderation/scope')
 
     const listFetcher = stub([])
     await fetchBoardModerators('pony tips', { fetcher: listFetcher as never })
     // slug 进 URL 必须编码，否则带空格/中文的标识会拼出坏地址
-    expect(listFetcher.mock.calls[0]?.[0]).toBe('/api/forum/moderation/boards/pony%20tips/moderators')
+    expect(listFetcher.mock.calls[0]?.[0]).toBe('/api/v1/forum/moderation/boards/pony%20tips/moderators')
   })
 
   it('maps the reply-level and application endpoints', async () => {
     const highlight = stub('已设为精彩回复')
     await moderateHighlightReply(11, true, { fetcher: highlight as never })
     let call = highlight.mock.calls[0] as unknown as [string, { body: unknown }]
-    expect(call[0]).toBe('/api/forum/moderation/replies/11/highlight')
+    expect(call[0]).toBe('/api/v1/forum/moderation/replies/11/highlight')
     expect(call[1].body).toEqual({ value: true })
 
     const accept = stub('已采纳该回答')
     await moderateAcceptReply(42, 11, { fetcher: accept as never })
-    expect(accept.mock.calls[0]?.[0]).toBe('/api/forum/moderation/topics/42/accept/11')
+    expect(accept.mock.calls[0]?.[0]).toBe('/api/v1/forum/moderation/topics/42/accept/11')
 
     const apply = stub('申请已提交，等待管理员处理')
     await expect(applyForBoardModerator('water', '  ', { fetcher: apply as never }))
       .resolves.toBe('申请已提交，等待管理员处理')
     call = apply.mock.calls[0] as unknown as [string, { body: unknown }]
-    expect(call[0]).toBe('/api/forum/moderation/boards/water/apply')
+    expect(call[0]).toBe('/api/v1/forum/moderation/boards/water/apply')
     // 只有空白的理由不该占一条记录里的字段
     expect(call[1].body).toEqual({ reason: undefined })
   })
@@ -95,7 +95,7 @@ describe('forum moderation service', () => {
     const fetcher = stub({ pinned: [], items: [], nextCursor: null, hasMore: false })
     await fetchModerationQueue({ cursor: '99', size: 20 }, { fetcher: fetcher as never })
     const [url, options] = fetcher.mock.calls[0] as unknown as [string, { query: unknown }]
-    expect(url).toBe('/api/forum/moderation/queue')
+    expect(url).toBe('/api/v1/forum/moderation/queue')
     expect(options.query).toEqual({ cursor: '99', size: 20 })
   })
 

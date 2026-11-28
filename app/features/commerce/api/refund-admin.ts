@@ -33,7 +33,7 @@ export interface ResolveRefundInput {
   note: string
 }
 
-const BASE_PATH = '/api/admin/commerce/refunds'
+const BASE_PATH = '/api/v1/admin/commerce/refunds'
 
 /** 待人工处理的退款，先到的在前。 */
 export async function fetchAdminRefunds(
@@ -86,7 +86,7 @@ export async function returnUnappliedPayment(
 ): Promise<Refund> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const view = await unwrap(
-    () => fetcher<RefundApiView>(`${BASE_PATH}/unapplied-payments/${encodeURIComponent(payNo)}`,
+    () => fetcher<RefundApiView>(`${BASE_PATH}/payments/${encodeURIComponent(payNo)}`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.returnUnappliedPayment'
   )

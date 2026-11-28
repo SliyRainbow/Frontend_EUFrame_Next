@@ -17,7 +17,7 @@ import {
   type FollowingTimelinePage,
   type SuggestedCreator
 } from '../../features/feed/model/following-timeline'
-import { toggleForumTopicFavorite } from '../../features/forum/api/forum'
+import { setForumTopicFavorite } from '../../features/forum/api/forum'
 import type { Fetcher } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 
@@ -71,8 +71,8 @@ export interface UseFollowingTimelineOptions {
   loadCreators?: () => Promise<SuggestedCreator[]>
   /** 作品点赞：active=true 点赞、false 取消；返回服务端确认后的状态。 */
   setLike?: (articleId: string, active: boolean) => Promise<boolean>
-  /** 帖子收藏是翻转语义，返回翻转后的状态与计数。 */
-  toggleFavorite?: (topicId: string) => Promise<{ active: boolean, count: number }>
+  /** 提交目标收藏状态，返回服务端状态与计数。 */
+  toggleFavorite?: (topicId: string, active: boolean) => Promise<{ active: boolean, count: number }>
 }
 
 export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) {
@@ -92,7 +92,7 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
   const setLike = options.setLike
     ?? ((articleId: string, active: boolean) => setArticleLike(articleId, { apiBase }, active))
   const toggleFavorite = options.toggleFavorite
-    ?? ((topicId: string) => toggleForumTopicFavorite(topicId, { apiBase }))
+    ?? ((topicId: string, active: boolean) => setForumTopicFavorite(topicId, active, { apiBase }))
 
   const timeline = useState<TimelineSnapshot>('following-timeline', () => emptyTimeline())
   const creators = useState<CreatorsSnapshot>('following-suggested-creators', emptyCreators)
@@ -247,8 +247,8 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
         replaceEntry(key, target => target.kind === 'FORUM_TOPIC'
           ? { ...target, favorited: !target.favorited, topic: { ...target.topic, favoriteCount: Math.max(0, target.topic.favoriteCount + (target.favorited ? -1 : 1)) } }
           : target)
-        const status = await toggleFavorite(entry.topic.id)
-        // 收藏是翻转语义，以服务端给的最终状态与计数为准
+        const status = await toggleFavorite(entry.topic.id, !entry.favorited)
+        // 以服务端确认的收藏状态与计数覆盖乐观更新
         if (sessionKey.value === expected) {
           replaceEntry(key, target => target.kind === 'FORUM_TOPIC'
             ? { ...target, favorited: status.active, topic: { ...target.topic, favoriteCount: status.count } }

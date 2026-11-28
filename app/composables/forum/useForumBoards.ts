@@ -71,7 +71,7 @@ export function useForumBoards(options: { immediate?: boolean } = {}) {
       } catch (err) {
         if (err instanceof ApiError) err.silent = true
         // 目录失败由页面统一展示；过期会话不得更新共享状态。
-        if (current()) errorKey.value = (err as { messageKey?: string } | null)?.messageKey ?? 'api.forum.fetchForumBoards'
+        if (current()) errorKey.value = (err as { code?: string } | null)?.code ?? 'api.forum.fetchForumBoards'
       } finally {
         if (activeLoads.get(app) === request) {
           activeLoads.delete(app)

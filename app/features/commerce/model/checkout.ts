@@ -68,7 +68,7 @@ export interface OrderQuoteLine {
 }
 
 /**
- * 后端的结算报价（`POST /api/commerce/orders/quote`）里的一张单：与下单走同一段定价，
+ * 后端的结算报价（`POST /api/v1/commerce/orders/quote`）里的一张单：与下单走同一段定价，
  * 已含限时折扣、满减（只减现金）与运费。
  */
 export interface OrderQuote {

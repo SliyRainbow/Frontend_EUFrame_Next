@@ -7,13 +7,13 @@ async function mockSession(context: BrowserContext) {
   let signedIn = false
   const profile = { id: '42', username: 'auth-review', nickname: 'Auth review', role: 'USER', level: 1, experience: 0 }
   await mockAuthenticatedBackground(context)
-  await context.route('**/api/users/me', route => route.fulfill({ status: signedIn ? 200 : 401, contentType: 'application/json', body: JSON.stringify(signedIn ? { code: 200, data: profile } : { code: 401 }) }))
-  await context.route('**/api/messages/unread-total', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"total":0}}' }))
-  await context.route('**/api/messages/notifications/unread-count', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"total":0}}' }))
-  await context.route('**/api/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401, contentType: 'application/json', body: JSON.stringify(signedIn ? { data: profile } : { code: 401 }) }))
+  await context.route('**/api/v1/messages/unread', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0}}" }))
+  await context.route('**/api/v1/messages/notifications/unread', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0}}" }))
+  await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: profile }) })
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: profile }) })
   })
 }
 

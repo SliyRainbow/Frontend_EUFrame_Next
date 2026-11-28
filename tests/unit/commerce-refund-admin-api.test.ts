@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 后台退款核对接口的传输契约。
  *
@@ -36,7 +37,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -52,7 +53,7 @@ describe('admin refund api', () => {
     const result = await fetchAdminRefunds({ status: 'UNKNOWN', page: 1, size: 20 }, { fetcher, apiBase: '/backend' })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/refunds',
+      url: '/api/v1/admin/commerce/refunds',
       options: { retry: false, baseURL: '/backend', credentials: 'include', query: { status: 'UNKNOWN', page: 1, size: 20 } }
     })
     expect(result.content[0]).toMatchObject({ id: '9001', orderId: '42', afterSaleId: '501', amount: '39.9' })
@@ -66,7 +67,7 @@ describe('admin refund api', () => {
     const result = await resolveRefund('9001', { refunded: true, note: '通道后台有退款记录 09-30 08:00' }, { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/refunds/9001/resolve',
+      url: '/api/v1/admin/commerce/refunds/9001/resolve',
       options: {
         retry: false,
         method: 'POST',
@@ -80,19 +81,14 @@ describe('admin refund api', () => {
   })
 
   it('passes the superseded 409 through with the backend message key', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 409,
-      message: '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退',
-      messageKey: 'commerce.refund.superseded',
-      data: null
-    })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, 'commerce.refund.superseded', '这笔钱之后又发起过退款（RF2），不能再把这一笔记为已退')))) as unknown as Fetcher
 
     const error = await resolveRefund('9001', { refunded: true, note: '手工退了' }, { fetcher })
       .catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe(409)
-    expect((error as ApiError).messageKey).toBe('commerce.refund.superseded')
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).code).toBe('commerce.refund.superseded')
   })
 
   it('returns an unapplied payment by its payment number without a body', async () => {
@@ -101,7 +97,7 @@ describe('admin refund api', () => {
     const result = await returnUnappliedPayment('PAY/2026 001', { fetcher })
 
     // 支付单号进路径要编码
-    expect(calls[0]!.url).toBe('/api/admin/commerce/refunds/unapplied-payments/PAY%2F2026%20001')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/refunds/payments/PAY%2F2026%20001')
     expect(calls[0]!.options).toMatchObject({ method: 'POST', headers: { 'X-EUFrame-CSRF': '1' } })
     expect(calls[0]!.options).not.toHaveProperty('body')
     expect(result).toMatchObject({ afterSaleId: null, amount: '12.50', status: 'SUCCEEDED' })

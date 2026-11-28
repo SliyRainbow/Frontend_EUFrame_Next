@@ -89,11 +89,11 @@ describe('sanitizeRichText', () => {
     const clean = sanitizeRichText([
       '<img src="https://cdn.example.com/image.png" alt="cover" title="Cover" width="0120" height="800"',
       ' loading="eager" decoding="sync" referrerpolicy="unsafe-url" class="legacy" onerror="alert(1)">',
-      '<img src="/api/content/media-assets/42/content" alt="asset">'
+      '<img src="/api/v1/media/42/content" alt="asset">'
     ].join(''))
 
     expect(clean).toContain('src="https://cdn.example.com/image.png" alt="cover" title="Cover" width="120" height="800"')
-    expect(clean).toContain('src="/api/content/media-assets/42/content" alt="asset"')
+    expect(clean).toContain('src="/api/v1/media/42/content" alt="asset"')
     for (const policy of IMAGE_POLICY) expect(clean.match(new RegExp(policy, 'g'))).toHaveLength(2)
     expect(clean).not.toMatch(/\s(?:class|style|onerror)=/)
     expect(clean).not.toContain('loading="eager"')
@@ -102,8 +102,8 @@ describe('sanitizeRichText', () => {
   })
 
   it.each([
-    '/api/content/media-assets/abc/content',
-    '/api/content/media-assets/42/content?download=1',
+    '/api/v1/media/abc/content',
+    '/api/v1/media/42/content?download=1',
     '/other/image.png',
     '//evil.test/image.png',
     'ftp://evil.test/image.png',
@@ -119,7 +119,7 @@ describe('sanitizeRichText', () => {
   it('strips invalid dimensions and is stable across round trips', () => {
     const clean = sanitizeRichText([
       '<p><a href="/articles/9">internal</a></p>',
-      '<img src="/api/content/media-assets/9/content" alt="asset" width="0" height="10001">'
+      '<img src="/api/v1/media/9/content" alt="asset" width="0" height="10001">'
     ].join(''))
 
     expect(clean).not.toMatch(/\s(?:width|height)=/)

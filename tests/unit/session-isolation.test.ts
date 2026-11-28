@@ -58,7 +58,10 @@ function deferred<T>() {
   const promise = new Promise<T>(done => { resolve = done })
   return { promise, resolve }
 }
-const access = (label: string): MediaAssetAccess => ({ url: 'https://cdn.example/' + label, expiresAt: '2099-01-01T00:00:00Z' })
+const access = (label: string): MediaAssetAccess => ({
+  url: 'https://cdn.example/' + label, expiresAt: '2099-01-01T00:00:00Z',
+  method: 'GET', headers: {}, credentials: 'omit'
+})
 
 beforeEach(() => {
   runtime.app = app()

@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 推荐的表态与解释：不感兴趣、选的兴趣、兴趣画像、卡片的「不感兴趣」选项、详情页相关推荐的传输契约。
  *
@@ -31,7 +32,7 @@ function recordingFetcher(data: unknown) {
   const calls: Array<{ url: string; options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -64,16 +65,16 @@ describe('recommendations api', () => {
 
 describe('not-interested api', () => {
   it('marks and undoes each kind on its own path with CSRF-protected writes', async () => {
-    const { calls, fetcher } = recordingFetcher(null)
+    const { calls, fetcher } = recordingFetcher(undefined)
 
     await markNotInterested({ kind: 'article', id: '42' }, { fetcher })
     await markNotInterested({ kind: 'author', id: '7', name: '小明' }, { fetcher })
     await undoNotInterested({ kind: 'tag', id: '9007199254740993', name: '暮光闪闪' }, { fetcher })
 
     expect(calls.map(call => [call.options.method, call.url])).toEqual([
-      ['PUT', '/api/recommendations/feedback/articles/42'],
-      ['PUT', '/api/recommendations/feedback/authors/7'],
-      ['DELETE', '/api/recommendations/feedback/tags/9007199254740993']
+      ['PUT', '/api/v1/recommendations/feedback/articles/42'],
+      ['PUT', '/api/v1/recommendations/feedback/authors/7'],
+      ['DELETE', '/api/v1/recommendations/feedback/tags/9007199254740993']
     ])
     expect(calls.every(call => call.options.headers?.['X-EUFrame-CSRF'] === '1')).toBe(true)
   })
@@ -82,7 +83,7 @@ describe('not-interested api', () => {
     const { calls, fetcher } = recordingFetcher({ restored: 3 })
 
     await expect(restoreAllDismissedArticles({ fetcher })).resolves.toBe(3)
-    expect(calls[0]).toMatchObject({ url: '/api/recommendations/feedback/articles', options: { method: 'DELETE' } })
+    expect(calls[0]).toMatchObject({ url: '/api/v1/recommendations/feedback/articles', options: { method: 'DELETE' } })
   })
 
   it('pages dismissed works from one and skips the ones the viewer can no longer see', async () => {
@@ -99,7 +100,7 @@ describe('not-interested api', () => {
 
     const page = await fetchDismissedArticles({ page: 2, size: 20 }, { fetcher })
 
-    expect(calls[0]).toMatchObject({ url: '/api/recommendations/feedback/articles', options: { query: { page: 2, size: 20 } } })
+    expect(calls[0]).toMatchObject({ url: '/api/v1/recommendations/feedback/articles', options: { query: { page: 2, size: 20 } } })
     expect(page).toMatchObject({ page: 2, totalPages: 3, totalElements: 45 })
     expect(page.items).toHaveLength(1)
     expect(page.items[0]).toMatchObject({ dismissedAt: '2026-09-25T01:00:00Z', content: { id: '42', title: '作品 42' } })
@@ -136,20 +137,20 @@ describe('interests api', () => {
     await saveInterests(['20', 30], { fetcher })
 
     expect(calls[1]).toMatchObject({
-      url: '/api/recommendations/interests',
+      url: '/api/v1/recommendations/interests',
       options: { method: 'PUT', body: { tagIds: ['20', '30'] }, headers: { 'X-EUFrame-CSRF': '1' } }
     })
   })
 
   it('skips the onboarding and removes one interest on their own paths', async () => {
-    const { calls, fetcher } = recordingFetcher(null)
+    const { calls, fetcher } = recordingFetcher(undefined)
 
     await skipInterestOnboarding({ fetcher })
     await removeInterest('20', { fetcher })
 
     expect(calls.map(call => [call.options.method, call.url])).toEqual([
-      ['PUT', '/api/recommendations/interests/onboarding'],
-      ['DELETE', '/api/recommendations/interests/20']
+      ['PUT', '/api/v1/recommendations/interests/onboarding'],
+      ['DELETE', '/api/v1/recommendations/interests/20']
     ])
   })
 })
@@ -188,13 +189,13 @@ describe('recommendation explanation api', () => {
       articleId: '42', author: { id: '7', name: '小明' }, tags: [{ id: '20', name: '暮光闪闪' }]
     })
     await expect(fetchNotInterestedOptions('43', { fetcher: own.fetcher })).resolves.toEqual({ articleId: '43', author: null, tags: [] })
-    expect(other.calls[0]!.url).toBe('/api/recommendations/feedback-targets/42')
+    expect(other.calls[0]!.url).toBe('/api/v1/recommendations/targets/42')
   })
 
   it('declares the card options prefetch silent: missing options never show a notice', async () => {
-    const fetcher = vi.fn(async () => ({ code: 404, data: null })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(404, "api.not_found")))) as unknown as Fetcher
 
-    await expect(fetchNotInterestedOptions('42', { fetcher })).rejects.toMatchObject({ code: 404, silent: true })
+    await expect(fetchNotInterestedOptions('42', { fetcher })).rejects.toMatchObject({ status: 404, silent: true })
   })
 })
 
@@ -205,7 +206,7 @@ describe('related content api', () => {
     const items = await fetchRelatedContent('42', { size: 99 }, { fetcher })
     await fetchRelatedContent('42', { size: 0 }, { fetcher })
 
-    expect(calls[0]).toMatchObject({ url: '/api/recommendations/related/42', options: { query: { size: 20 } } })
+    expect(calls[0]).toMatchObject({ url: '/api/v1/recommendations/related/42', options: { query: { size: 20 } } })
     expect(calls[1]!.options.query).toEqual({ size: 1 })
     expect(items[0]).toMatchObject({ id: '5', title: '作品 5' })
   })

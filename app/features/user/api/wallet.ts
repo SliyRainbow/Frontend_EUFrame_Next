@@ -2,8 +2,8 @@
  * 钱包流水服务：对接 euframe-user 的余额/积分流水端点。
  *
  * 后端契约：
- *   GET /api/users/me/wallet/records?page&size&type
- *     -> Result<SpringPage<WalletTransactionVO>>
+ *   GET /api/v1/me/wallet/records?page&size&type
+ *     -> ApiData<SpringPage<WalletTransactionVO>>
  *
  * BALANCE 合并充值状态与收支；未入账充值的 amount 为 null。POINTS 只含积分收支。
  */
@@ -63,7 +63,7 @@ export async function fetchWalletHistory(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<WalletTransactionApiDTO>>(
-      '/api/users/me/wallet/records',
+      '/api/v1/me/wallet/records',
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,

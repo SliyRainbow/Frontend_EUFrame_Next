@@ -1,9 +1,10 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import type { CreateForumTopicPayload, ForumTopicDetail, ForumTopicSummary } from '../../app/features/forum/api/forum'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const subjects = [{ id: '11', name: '月下闲话', postCount: 3 }, { id: '12', name: '山谷绘画', postCount: 1 }]
 const boards = [{ id: '1', slug: 'water', name: '聊天灌水', description: '分享创作与日常', icon: '', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 4, replyCount: 0, followCount: 0, followed: false, lastActiveAt: null }]
 function post(id: string, subjectId: string): ForumTopicSummary {
@@ -23,26 +24,26 @@ async function openForum(page: Page, redirect = '/community') {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', message => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
-  await page.route('**/api/users/me', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
   })
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route('**/api/forum/boards', route => fulfill(route, boards))
-  await page.route('**/api/forum/highlights', route => fulfill(route, []))
-  await page.route('**/api/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
-  await page.route(/\/api\/forum\/subjects(?:\?.*)?$/, route => {
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
+  await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
+  await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
+  await page.route(/\/api\/v1\/forum\/subjects(?:\?.*)?$/, route => {
     const query = new URL(route.request().url()).searchParams.get('query') ?? ''
     return fulfill(route, subjects.filter(item => item.name.includes(query)))
   })
-  await page.route(/\/api\/forum\/subjects\/\d+$/, route => {
+  await page.route(/\/api\/v1\/forum\/subjects\/\d+$/, route => {
     const item = subjects.find(subject => route.request().url().endsWith('/' + subject.id))
-    return item ? fulfill(route, item) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":404,"messageKey":"forum.subject.not_found"}' })
+    return item ? fulfill(route, item) : route.fulfill({ status: 404, contentType: 'application/problem+json', json: apiProblem(404, "forum.subject.not_found") })
   })
-  await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => {
     if (route.request().method() === 'POST') {
       const payload = route.request().postDataJSON() as CreateForumTopicPayload
       writes.push(payload)
@@ -52,7 +53,7 @@ async function openForum(page: Page, redirect = '/community') {
     }
     const url = new URL(route.request().url())
     queries.push(url.search)
-    if (url.searchParams.has('cursor') && state.failPage) return route.fulfill({ status: 503, body: '{"code":503}' })
+    if (url.searchParams.has('cursor') && state.failPage) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
     const subject = url.searchParams.get('subject')
     const matches = subject ? rows.filter(row => row.labels.some(label => label.id === subject)) : rows
     const offset = url.searchParams.has('cursor') ? 2 : 0

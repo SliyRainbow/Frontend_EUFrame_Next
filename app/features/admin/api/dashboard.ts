@@ -2,7 +2,7 @@
  * 管理后台仪表盘服务：拉总览统计。
  *
  * 后端契约：
- *   GET /api/admin/dashboard/stats -> Result<DashboardStats>
+ *   GET /api/v1/admin/dashboard/stats -> ApiData<DashboardStats>
  *     { totalUsers, totalContents, pendingReviews }
  *
  * 鉴权：HttpOnly cookie + 后端 ADMIN/EDITOR 分级授权。
@@ -26,7 +26,7 @@ export async function fetchAdminDashboardStats(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<AdminDashboardStats>(
-      '/api/admin/dashboard/stats',
+      '/api/v1/admin/dashboard/stats',
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.admin.fetchAdminDashboardStats'

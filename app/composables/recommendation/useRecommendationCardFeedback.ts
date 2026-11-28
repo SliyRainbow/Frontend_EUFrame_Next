@@ -4,7 +4,7 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useContentFeedInvalidation } from '../content/useContentFeed'
 import { fetchNotInterestedOptions } from '../../features/recommendation/api/recommendation-explanation'
 import { markNotInterested, undoNotInterested } from '../../features/recommendation/api/not-interested'
-import { reportRecommendationClick, reportRecommendationExposure } from '../../features/recommendation/api/recommendations'
+import { reportRecommendationExposure } from '../../features/recommendation/api/recommendations'
 import type {
   NotInterestedOptions,
   NotInterestedTarget,
@@ -98,12 +98,12 @@ export function useRecommendationCardFeedback(): RecommendationCardFeedback {
   }
 
   function recordOpen(articleId: string, reason: RecommendationReason | undefined, tracking?: RecommendationTracking): void {
-    const key = `${tracking?.batchId ?? 'legacy'}:${articleId}`
+    if (!tracking) return
+    const key = `${tracking.batchId}:${articleId}`
     if (!reason || reported.has(key)) return
     reported.add(key)
     if (reported.size > 1000) reported.delete(reported.values().next().value!)
-    const request = tracking ? reportRecommendationExposure(tracking, [articleId], true, { apiBase })
-      : reportRecommendationClick(articleId, reason.channel, { apiBase })
+    const request = reportRecommendationExposure(tracking, [articleId], true, { apiBase })
     request.catch(() => { reported.delete(key) })
   }
 

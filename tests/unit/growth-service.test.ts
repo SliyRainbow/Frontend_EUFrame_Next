@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 import {
   fetchSignInCalendar,
   performSignIn,
@@ -40,7 +41,7 @@ describe('growth service', () => {
       const calls: Array<{ url: string; options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
-        return { code: 200, data: calendar() }
+        return { data: calendar() }
       }) as unknown as Fetcher
 
       const data = await fetchSignInCalendar(
@@ -50,13 +51,13 @@ describe('growth service', () => {
 
       expect(data.signedDays).toEqual([1, 2, 5, 12])
       expect(calls[0]).toEqual({
-        url: '/api/growth/signin/calendar',
+        url: '/api/v1/growth/signin/calendar',
         options: {
           retry: false,
           baseURL: 'http://localhost:8080',
           headers: { Authorization: 'Bearer tok' },
           query: { year: 2026, month: 5 },
-          credentials: 'include'
+          credentials: 'omit'
         }
       })
     })
@@ -65,19 +66,19 @@ describe('growth service', () => {
       const calls: Array<{ url: string; options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
-        return { code: 200, data: calendar() }
+        return { data: calendar() }
       }) as unknown as Fetcher
 
       await fetchSignInCalendar({}, { fetcher, token: 'tok' })
 
       expect(calls[0]).toEqual({
-        url: '/api/growth/signin/calendar',
-        options: { retry: false, headers: { Authorization: 'Bearer tok' }, query: {}, credentials: 'include' }
+        url: '/api/v1/growth/signin/calendar',
+        options: { retry: false, headers: { Authorization: 'Bearer tok' }, query: {}, credentials: 'omit' }
       })
     })
 
-    it('throws when backend Result code is not 200', async () => {
-      const fetcher = vi.fn(async () => ({ code: 401, message: 'unauthenticated', data: null })) as unknown as Fetcher
+    it('propagates an HTTP problem response', async () => {
+      const fetcher = vi.fn(async () => (Promise.reject(httpFailure(401, "api.authentication_required", 'unauthenticated')))) as unknown as Fetcher
       await expect(
         fetchSignInCalendar({}, { fetcher, token: 'tok' })
       ).rejects.toThrow('unauthenticated')
@@ -89,20 +90,20 @@ describe('growth service', () => {
       const calls: Array<{ url: string; options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
-        return { code: 200, data: result() }
+        return { data: result() }
       }) as unknown as Fetcher
 
       const data = await performSignIn({ fetcher, token: 'tok' })
 
       expect(data.continueDays).toBe(5)
       expect(calls[0]).toEqual({
-        url: '/api/growth/signin',
-        options: { retry: false, method: 'POST', headers: { Authorization: 'Bearer tok', 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+        url: '/api/v1/growth/signin',
+        options: { retry: false, method: 'POST', headers: { Authorization: 'Bearer tok', 'X-EUFrame-CSRF': '1' }, credentials: 'omit' }
       })
     })
 
     it('propagates business error message', async () => {
-      const fetcher = vi.fn(async () => ({ code: 400, message: '今日已签到', data: null })) as unknown as Fetcher
+      const fetcher = vi.fn(async () => (Promise.reject(httpFailure(400, "api.invalid_request", '今日已签到')))) as unknown as Fetcher
       await expect(performSignIn({ fetcher, token: 'tok' })).rejects.toThrow('今日已签到')
     })
   })

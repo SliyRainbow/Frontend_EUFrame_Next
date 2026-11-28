@@ -1906,9 +1906,11 @@ export default {
         },
         mall_payment: {
           epayEnabled: 'Enable cash payment (epay)',
+          epayAlipayEnabled: 'Enable Alipay', epayWechatEnabled: 'Enable WeChat Pay',
           epayGateway: 'Epay gateway URL',
           epayPid: 'Merchant ID (PID)',
-          epayKey: 'Merchant secret (KEY)'
+          epayMerchantPrivateKey: 'Merchant RSA private key',
+          epayPlatformPublicKey: 'Platform RSA public key',
         },
         storage_config: {
           mediaUploadProvider: 'Contribution media storage',
@@ -1966,8 +1968,10 @@ export default {
           minWithdrawAmount: 'A shop cannot request a withdrawal below this amount. Up to two decimals, at most 100000.'
         },
         mall_payment: {
+          epayAlipayEnabled: 'Enable only channels activated for your merchant account. Buyers select a channel on this site.', epayWechatEnabled: 'Enable only channels activated for your merchant account. Buyers select a channel on this site.',
           epayGateway: 'The epay-compatible gateway URL without a trailing slash; return and notify URLs are built from it by the backend.',
-          epayKey: 'The MD5 secret used for signing and verification. If it leaks, anyone can forge payment callbacks.'
+          epayMerchantPrivateKey: 'Signs SHA256WithRSA requests. PEM or Base64, at least 2048 bits. Stored encrypted; leave blank to keep.',
+          epayPlatformPublicKey: 'Use the payment platform public key to verify notifications and responses, not the merchant public key.',
         },
         storage_config: {
           mediaUploadProvider: 'Changes apply to new upload sessions only. Existing sessions retain their provider. Credentials are configured through server environment variables.',
@@ -1990,7 +1994,7 @@ export default {
       },
       opt: {
         role: { USER: 'User', EDITOR: 'Reviewer', MERCHANT: 'Merchant', VIP: 'VIP', ADMIN: 'Administrator' },
-        storage: { local: 'Local', '123pan': '123 Pan', oss: 'Aliyun OSS', s3: 'S3-compatible storage' },
+        storage: { local: 'Local', oss: 'Aliyun OSS', s3: 'S3-compatible storage' },
         delivery: { local: 'Backend-controlled stream', s3Presign: 'S3 presigned URL', workerGateway: 'Cloudflare Worker gateway' },
         level: { info: 'Info', warning: 'Warning', critical: 'Critical' },
         smtpSecurity: { SSL: 'SSL/TLS (usually port 465)', STARTTLS: 'STARTTLS (usually port 587)', NONE: 'None (internal relays only)' }

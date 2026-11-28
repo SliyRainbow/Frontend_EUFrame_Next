@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/search/api/search'
 import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/content-summary'
 import { mapContentToMusicTrack } from '../../app/features/content/presentation/content-feed-mappers'
@@ -39,33 +40,31 @@ describe('search service', () => {
       expect(fetcher).not.toHaveBeenCalled()
     })
 
-    it('requests /api/search/suggest with trimmed keyword and unwraps Result', async () => {
+    it('requests /api/v1/search/suggest with trimmed keyword and unwraps Result', async () => {
       const calls: Array<{ url: string; options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
-        return { code: 200, message: 'ok', data: ['一', '二'] }
+        return { data: ['一', '二'] }
       })
 
       const items = await fetchSuggestions('  hello  ', { fetcher: fetcher as unknown as SearchFetcher, apiBase: 'http://localhost:8080' })
 
       expect(items).toEqual(['一', '二'])
       expect(calls[0]).toEqual({
-        url: '/api/search/suggest',
+        url: '/api/v1/search/suggest',
         options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include', query: { keyword: 'hello' } }
       })
     })
 
     it('throws when backend Result is not successful', async () => {
-      const fetcher = vi.fn(async () => ({ code: 500, message: 'boom', data: [] }))
+      const fetcher = vi.fn(async () => (Promise.reject(httpFailure(500, "api.unavailable", 'boom'))))
       await expect(fetchSuggestions('hi', { fetcher: fetcher as unknown as SearchFetcher })).rejects.toThrow('boom')
     })
   })
 
   describe('fetchSearchResult', () => {
     it('forwards keyword/type/page/size and unwraps Page payload', async () => {
-      const fetcher = vi.fn(async () => ({
-        code: 200,
-        data: {
+      const fetcher = vi.fn(async () => ({ data: {
           content: [content(1)],
           totalElements: 30,
           totalPages: 2,
@@ -73,8 +72,7 @@ describe('search service', () => {
           size: 20,
           first: false,
           last: true
-        } as SearchPage<ContentSummary>
-      }))
+        } as SearchPage<ContentSummary> }))
 
       const page = await fetchSearchResult<ContentSummary>(
         { keyword: 'star', type: 'VIDEO', page: 2, size: 20 },
@@ -83,7 +81,7 @@ describe('search service', () => {
 
       expect(page.totalElements).toBe(30)
       expect(page.content).toHaveLength(1)
-      expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+      expect(fetcher).toHaveBeenCalledWith('/api/v1/search/result', {
         retry: false,
         credentials: 'include',
         query: { keyword: 'star', type: 'VIDEO', page: 2, size: 20 }
@@ -96,13 +94,13 @@ describe('search service', () => {
         { ...content('9007199254740992', 'MUSIC'), preview: { kind: 'MUSIC', artist: 'Artist', album: 'Album', durationMs: 185000 } },
         content(7, 'VIDEO')
       ]
-      const fetcher = vi.fn(async () => ({ code: 200, data: {
+      const fetcher = vi.fn(async () => ({ data: {
         content: items, totalElements: 23, totalPages: 2, number: 1, size: 20, first: false, last: true
       } }))
       const page = await fetchSearchResult<ContentSummary>(
         { keyword: ' mixed ', type: 'ALL', page: 2 }, { fetcher: fetcher as unknown as SearchFetcher }
       )
-      expect(fetcher).toHaveBeenCalledWith('/api/search/result', {
+      expect(fetcher).toHaveBeenCalledWith('/api/v1/search/result', {
         retry: false,
         credentials: 'include', query: { keyword: 'mixed', type: 'ALL', page: 2, size: 20 }
       })

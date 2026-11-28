@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商户平台的订单页（列表 + 详情）。
  *
@@ -47,8 +48,7 @@ const global = {
 
 /** 买家申请了退款、店主还没处理完时后端拒发的回应。 */
 function afterSalePending(): ApiError {
-  return new ApiError(409, '买家申请了退款，请先处理售后再发货',
-    { code: 409, message: '买家申请了退款，请先处理售后再发货', messageKey: 'commerce.order.after_sale_pending', data: null })
+  return new ApiError(409, '买家申请了退款，请先处理售后再发货', 'commerce.order.after_sale_pending', apiProblem(409, 'commerce.order.after_sale_pending', '买家申请了退款，请先处理售后再发货'))
 }
 
 function afterSale(overrides: Partial<AfterSale> = {}): AfterSale {

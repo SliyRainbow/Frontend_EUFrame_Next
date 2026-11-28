@@ -1,4 +1,6 @@
-import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import type { PaymentForm } from '../model/payment-form'
+import type { OnlinePaymentChannel } from './payment-channels'
+import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher, requestResource, type ResourceRequest } from '../../../services/http'
 import {
   mapOrder,
   mapOrderEvent,
@@ -35,26 +37,17 @@ export interface CheckoutItemInput {
   quantity: number
 }
 
-export interface CheckoutInput {
-  /** 直接结算（立即购买）：与 cartItemIds 二选一。 */
-  items?: CheckoutItemInput[]
-  /** 从购物车结算：勾选的条目 id 集合。 */
-  cartItemIds?: string[]
-  /** 收货地址 id；不传则后端取默认地址。商户只卖实物，每张订单都要配送。 */
+/** 报价与下单共用一种商品来源。 */
+export type QuoteInput =
+  | { items: CheckoutItemInput[]; cartItemIds?: never }
+  | { cartItemIds: string[]; items?: never }
+
+export type CheckoutInput = QuoteInput & {
+  /** 省略时使用买家的默认收货地址。 */
   addressId?: string | null
-  /**
-   * 幂等键：买家的「重试安全网」——网络重试、双击带着同一个键重提，
-   * 得到的是已建的那批订单，而不是第二张单。
-   *
-   * <p>语义上必须由调用方在一次结算会话期间生成并持有（含其全部重试）；
-   * 这里缺省时生成一个只是兜底——那样每次重试都换新键，防重复就失效了。</p>
-   */
-  idempotencyKey?: string
-  /**
-   * 买家确认过的每张单合计（报价的 totalAmount / totalPoints）。后端下单时重新定价，
-   * 对不上就 409 `commerce.order.price_changed`、什么都不动（见 {@link isPriceChangedError}）。
-   */
-  confirmedTotals?: ConfirmedTotal[]
+  /** 同一次结算从首次提交至重试均须使用相同的键。 */
+  idempotencyKey: string
+  confirmedTotals: ConfirmedTotal[]
 }
 
 export interface ConfirmedTotal {
@@ -68,9 +61,6 @@ export interface OrderDetail {
   order: Order
   events: OrderEvent[]
 }
-
-/** 报价的条目写法与结算相同（items 与 cartItemIds 二选一），只是不需要地址。 */
-export type QuoteInput = Pick<CheckoutInput, 'items' | 'cartItemIds'>
 
 interface OrderQuoteApiView {
   merchantId: ApiId
@@ -88,29 +78,29 @@ interface OrderQuoteApiView {
   lines: { skuId: ApiId; unitPriceAmount: ApiAmount; unitPricePoints: number | null; quantity: number }[]
 }
 
-const BASE_PATH = '/api/commerce/orders'
+const BASE_PATH = '/api/v1/commerce/orders'
 
-export async function checkoutOrders(
+export interface CheckoutReceipt {
+  id: string
+  orderNo: string
+  merchantId: string
+  status: OrderStatus
+  totalAmount: string
+  currency: string
+  totalPoints: string
+  cashPayable: boolean
+  pointsPayable: boolean
+}
+
+/** Submit the confirmed quote under the same request key across retries. */
+export async function submitConfirmedCheckout(
   input: CheckoutInput,
-  options: OrderRequestOptions = {}
-): Promise<Order[]> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const orders = await unwrap(
-    () => fetcher<OrderApiView[]>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
-      method: 'POST',
-      body: {
-        items: input.items,
-        cartItemIds: input.cartItemIds,
-        addressId: input.addressId ?? null,
-        confirmedTotals: input.confirmedTotals
-      },
-      headers: { 'Idempotency-Key': input.idempotencyKey ?? crypto.randomUUID() },
-      signal: options.signal
-    })),
-    'api.commerce.checkoutOrder'
-  )
-  return orders.map(mapOrder)
+  options: ResourceRequest = {}
+): Promise<CheckoutReceipt[]> {
+  const { idempotencyKey, ...body } = input
+  if (!idempotencyKey || !body.confirmedTotals?.length) throw new Error('A confirmed quote and idempotency key are required')
+  return requestResource<CheckoutReceipt[]>('/api/v1/checkouts',
+    { ...options, method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }, 'api.commerce.checkoutOrder')
 }
 
 /**
@@ -187,37 +177,25 @@ export async function fetchOrderDetail(
   return { order: mapOrder(detail.order), events: detail.events.map(mapOrderEvent) }
 }
 
-/** 支付响应：POINTS 已支付（payUrl 为 null）；CASH 返回易支付跳转地址。 */
+/** Wallet/points settle locally; online payment carries a signed provider POST form. */
 export interface PayResult {
   order: Order
-  /**
-   * 易支付的跳转地址（服务端签好名的外链）。前端原样透传给浏览器跳转——
-   * 不解析、不修改、也不过 safeUrl：safeUrl 防的是 XSS 注入的不可信输入，
-   * 而 payUrl 的信任边界在后端（网关配置 + 签名），这里只是搬运。
-   */
-  payUrl: string | null
+  payment: PaymentForm | null
 }
 
-/**
- * 支付。POINTS 扣积分、BALANCE 扣钱包余额（余额不足后端 400 wallet.balance_insufficient），
- * 两者都即时结算、payUrl 为 null；CASH 每次都开一个新的支付链接，返回 payUrl 跳易支付
- * （未配置时后端 503 not_configured）。
- *
- * <p>无论哪种付法，后端都先向通道核实这张单早先开过的支付链接：已经付过就当场结清并回 409
- * （见 {@link isOrderAlreadyPaidError}）；通道暂时查不到就回 502、不扣款，请买家稍后再试。</p>
- */
+/** Initiates the selected payment method. The provider form must be submitted without changing signed fields. */
 export async function payOrder(
   orderId: string,
   method: PaymentMethod,
-  options: OrderRequestOptions = {}
+  options: OrderRequestOptions & { channel?: OnlinePaymentChannel } = {}
 ): Promise<PayResult> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ order: OrderApiView; payUrl: string | null }>(`${BASE_PATH}/${encodeURIComponent(orderId)}/pay`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { method }, signal: options.signal })),
+    () => fetcher<{ order: OrderApiView; payment: PaymentForm | null }>(`${BASE_PATH}/${encodeURIComponent(orderId)}/pay`,
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { method, ...(options.channel ? { channel: options.channel } : {}) }, signal: options.signal })),
     'api.commerce.payOrder'
   )
-  return { order: mapOrder(result.order), payUrl: result.payUrl }
+  return { order: mapOrder(result.order), payment: result.payment }
 }
 
 /**
@@ -228,7 +206,7 @@ export async function payOrder(
  * 认 messageKey 而不是只认 409：状态不允许（invalid_transition）同样是 409。</p>
  */
 export function isOrderAlreadyPaidError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409 && error.messageKey === 'commerce.order.already_paid'
+  return error instanceof ApiError && error.status === 409 && error.code === 'commerce.order.already_paid'
 }
 
 /**
@@ -236,7 +214,7 @@ export function isOrderAlreadyPaidError(error: unknown): boolean {
  * 后端什么都没动（没扣库存、没建单）；调用方重新报价，请买家看过新金额再提交。
  */
 export function isPriceChangedError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 409 && error.messageKey === 'commerce.order.price_changed'
+  return error instanceof ApiError && error.status === 409 && error.code === 'commerce.order.price_changed'
 }
 
 /**
@@ -249,7 +227,7 @@ export async function syncPayment(
 ): Promise<Order> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const order = await unwrap(
-    () => fetcher<OrderApiView>(`${BASE_PATH}/${encodeURIComponent(orderId)}/sync-payment`,
+    () => fetcher<OrderApiView>(`${BASE_PATH}/${encodeURIComponent(orderId)}/payment/sync`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.syncPayment'
   )
@@ -276,7 +254,7 @@ export async function confirmOrderReceipt(
 ): Promise<Order> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const order = await unwrap(
-    () => fetcher<OrderApiView>(`${BASE_PATH}/${encodeURIComponent(orderId)}/confirm-receipt`,
+    () => fetcher<OrderApiView>(`${BASE_PATH}/${encodeURIComponent(orderId)}/receipt`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.confirmOrderReceipt'
   )

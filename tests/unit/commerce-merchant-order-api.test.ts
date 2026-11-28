@@ -63,7 +63,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -75,11 +75,11 @@ function page(content: unknown[]) {
 describe('merchant order api', () => {
   it('fetchMerchantOrders normalizes ids and amounts like the buyer side does', async () => {
     const { calls, fetcher } = recordingFetcher(
-      page([{ order: orderWire(), buyerName: '阿绫', buyerAvatarUrl: ' /api/content/media-assets/88/content ' }]))
+      page([{ order: orderWire(), buyerName: '阿绫', buyerAvatarUrl: ' /api/v1/media/88/content ' }]))
 
     const result = await fetchMerchantOrders({ status: 'PAID', page: 1, size: 20 }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/orders')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/orders')
     expect((calls[0]?.options as { query: Record<string, unknown> }).query)
       .toEqual({ status: 'PAID', page: 1, size: 20 })
     const first = result.content[0]!
@@ -88,7 +88,7 @@ describe('merchant order api', () => {
     expect(first.order.totalAmount).toBe('39.9')
     expect(first.order.lines[0]?.id).toBe('1001')
     expect(first.buyerName).toBe('阿绫')
-    expect(first.buyerAvatarUrl).toBe('/api/content/media-assets/88/content')
+    expect(first.buyerAvatarUrl).toBe('/api/v1/media/88/content')
     // 发货信息按原样透传：里面没有 id 也没有金额
     expect(first.order.shipment?.receiverName).toBe('阿绫')
   })
@@ -110,7 +110,7 @@ describe('merchant order api', () => {
 
     const detail = await fetchMerchantOrderDetail('42', { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/orders/42')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/orders/42')
     expect(detail.order.order.orderNo).toBe('EU20260922001')
     expect(detail.events[0]?.actorId).toBe('7')
   })
@@ -121,7 +121,7 @@ describe('merchant order api', () => {
 
     const summary = await fetchMerchantOrderSummary({ fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/orders/summary')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/orders/summary')
     expect(summary.PAID).toBe(2)
     expect(summary.SHIPPED).toBe(0)
   })
@@ -133,7 +133,7 @@ describe('merchant order api', () => {
       '42', { carrier: '顺丰速运', trackingNo: 'SF1234567890', note: null }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/merchant/orders/42/ship',
+      url: '/api/v1/commerce/merchant/orders/42/ship',
       options: { method: 'POST', body: { carrier: '顺丰速运', trackingNo: 'SF1234567890', note: null } }
     })
     expect(shipped.status).toBe('SHIPPED')

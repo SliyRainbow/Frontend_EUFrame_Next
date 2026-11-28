@@ -10,7 +10,7 @@ vi.mock('../../../app/composables/content/useMediaUpload', () => ({ useMediaUplo
 function image(): ReviewMediaItem {
   return {
     id: '5', role: 'GALLERY_IMAGE', originalFilename: 'cover.png', mediaKind: 'IMAGE', mimeType: 'image/png', byteSize: 10,
-    sha256: 'a'.repeat(64), status: 'READY', durationMs: null, previewUrl: '/api/content/media-assets/5/content', caption: null, editable: true
+    sha256: 'a'.repeat(64), status: 'READY', durationMs: null, previewUrl: '/api/v1/media/5/content', caption: null, editable: true
   }
 }
 

@@ -2,7 +2,7 @@
  * 举报服务（跨域）。
  *
  * 后端契约（euframe-moderation ReportController）：
- *   POST /api/moderation/reports  body: { targetType, targetId, reason, detail? }
+ *   POST /api/v1/moderation/reports  body: { targetType, targetId, reason, detail? }
  *
  * 作品、帖子、回复、评论、用户共用这一个端点——只换 targetType。
  * 幂等：同一举报人对同一目标的重复举报会被后端静默合并，不会报错。
@@ -30,7 +30,7 @@ export async function submitReport(
 ): Promise<boolean> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<boolean>('/api/moderation/reports', buildOptions({
+    () => fetcher<boolean>('/api/v1/moderation/reports', buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: {

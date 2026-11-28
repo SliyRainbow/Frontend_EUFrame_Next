@@ -3,7 +3,7 @@
  * 每个上传交互各持一份。
  *
  * 与作品素材走同一条分片上传管线：文件存进后台「存储位置」里设的默认上传位置，拿回的是站内地址
- * `/api/content/media-assets/{id}/content`，每次由内容端点鉴权交付，没有能拿去别处直接打开的直链。
+ * `/api/v1/media/{id}/content`，每次由内容端点鉴权交付，没有能拿去别处直接打开的直链。
  * 默认公开展示（存好即是公开素材）；只给自己看的图（主题背景）传 `visibility: 'private'`。
  */
 import { computed, ref, watch } from 'vue'

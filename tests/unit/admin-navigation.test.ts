@@ -71,7 +71,7 @@ describe('navigationGroupsForAdmin', () => {
       '/admin/users',
       '/admin/system/announcement',
       '/admin/recommendation',
-      // 商品评价是买家写的内容，/api/admin/commerce/evaluations/** 放行 EDITOR
+      // 商品评价是买家写的内容，/api/v1/admin/commerce/evaluations/** 放行 EDITOR
       '/admin/commerce/evaluations'
     ])
   })

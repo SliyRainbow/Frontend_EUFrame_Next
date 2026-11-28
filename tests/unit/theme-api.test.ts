@@ -16,7 +16,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: RecordedOptions }> = []
   const fetcher = vi.fn(async (url: string, options: RecordedOptions) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -34,7 +34,7 @@ describe('theme api', () => {
 
     const mine = await fetchMyTheme({ fetcher: read.fetcher })
 
-    expect(read.calls[0]).toMatchObject({ url: '/api/users/me/theme' })
+    expect(read.calls[0]).toMatchObject({ url: '/api/v1/me/theme' })
     expect(mine?.enabled).toBe(false)
     expect(mine?.settings.palette?.primary).toBe('#2e7d32')
     expect(mine?.settings.background.style).toBe('PLAIN')
@@ -47,12 +47,12 @@ describe('theme api', () => {
 
     const saved = await saveMyTheme({ enabled: true, settings }, { fetcher: save.fetcher })
 
-    expect(save.calls[0]).toMatchObject({ url: '/api/users/me/theme', options: { method: 'PUT', body: { enabled: true, settings } } })
+    expect(save.calls[0]).toMatchObject({ url: '/api/v1/me/theme', options: { method: 'PUT', body: { enabled: true, settings } } })
     expect(saved).toEqual({ enabled: true, settings, updatedAt: STORED.updatedAt })
 
-    const reset = recordingFetcher(null)
+    const reset = recordingFetcher(undefined)
     await resetMyTheme({ fetcher: reset.fetcher })
-    expect(reset.calls[0]).toMatchObject({ url: '/api/users/me/theme', options: { method: 'DELETE' } })
+    expect(reset.calls[0]).toMatchObject({ url: '/api/v1/me/theme', options: { method: 'DELETE' } })
   })
 
   it('takes the theme in use from the profile, or none', () => {

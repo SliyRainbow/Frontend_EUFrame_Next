@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 购物车接口的传输契约。
  *
@@ -36,7 +37,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -48,7 +49,7 @@ describe('commerce cart api', () => {
     const items = await fetchCart({ fetcher, apiBase: 'http://localhost:8080' })
 
     expect(calls[0]).toEqual({
-      url: '/api/commerce/cart',
+      url: '/api/v1/commerce/cart',
       options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include' }
     })
     expect(items[0]).toMatchObject({ itemId: '11', skuId: '21', productId: '31', merchantId: '41' })
@@ -72,7 +73,7 @@ describe('commerce cart api', () => {
 
     expect(item.itemId).toBe('11')
     expect(calls[0]).toEqual({
-      url: '/api/commerce/cart/items',
+      url: '/api/v1/commerce/cart/items',
       options: {
         retry: false,
         method: 'POST',
@@ -90,7 +91,7 @@ describe('commerce cart api', () => {
 
     expect(item.quantity).toBe(5)
     expect(calls[0]).toEqual({
-      url: '/api/commerce/cart/items/11',
+      url: '/api/v1/commerce/cart/items/11',
       options: {
         retry: false,
         method: 'PUT',
@@ -102,13 +103,13 @@ describe('commerce cart api', () => {
   })
 
   it('removeCartItems issues DELETE with the id set as body', async () => {
-    const { calls, fetcher } = recordingFetcher(null)
+    const { calls, fetcher } = recordingFetcher(undefined)
 
     const result = await removeCartItems(['11', '12'], { fetcher })
 
     expect(result).toBeUndefined()
     expect(calls[0]).toEqual({
-      url: '/api/commerce/cart/items',
+      url: '/api/v1/commerce/cart/items',
       options: {
         retry: false,
         method: 'DELETE',
@@ -120,17 +121,12 @@ describe('commerce cart api', () => {
   })
 
   it('propagates business errors with code and messageKey intact', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 404,
-      message: '购物车条目不存在',
-      messageKey: 'commerce.cart.item_not_found',
-      data: null
-    })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(404, 'commerce.cart.item_not_found', '购物车条目不存在')))) as unknown as Fetcher
 
     const error = await changeCartItemQuantity('11', 3, { fetcher }).catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe(404)
-    expect((error as ApiError).messageKey).toBe('commerce.cart.item_not_found')
+    expect((error as ApiError).status).toBe(404)
+    expect((error as ApiError).code).toBe('commerce.cart.item_not_found')
   })
 })

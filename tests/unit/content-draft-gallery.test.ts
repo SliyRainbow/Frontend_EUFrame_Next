@@ -30,7 +30,7 @@ describe('gallery drafts', () => {
 
   it('rejects images inside the description, duplicate images and over-long text', () => {
     const draft = galleryDraft()
-    draft.bodyHtml = '<p>说明<img src="/api/content/media-assets/9/content" alt=""></p>'
+    draft.bodyHtml = '<p>说明<img src="/api/v1/media/9/content" alt=""></p>'
     draft.gallery.images = [
       { ...createGalleryImage('301'), caption: '说'.repeat(1001) },
       createGalleryImage('301')

@@ -40,7 +40,7 @@ export type ForumTopicModerationAction =
 export function fetchModeratorScope(options: ForumModerationOptions = {}): Promise<ForumModeratorScope> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumModeratorScope>('/api/forum/moderation/scope', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
+    () => fetcher<ForumModeratorScope>('/api/v1/forum/moderation/scope', buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.forum.fetchModeratorScope'
   )
 }
@@ -52,7 +52,7 @@ export function fetchBoardModerators(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<ForumBoardModerator[]>(
-      `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/moderators`,
+      `/api/v1/forum/moderation/boards/${encodeURIComponent(boardSlug)}/moderators`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })
     ),
     'api.forum.fetchBoardModerators'
@@ -70,7 +70,7 @@ export function moderateTopic(
   const id = encodeURIComponent(normalizeId(topicId, 'topic id'))
   const { path, body } = topicRequest(action)
   return unwrap(
-    () => fetcher<string>(`/api/forum/moderation/topics/${id}/${path}`, buildOptions({
+    () => fetcher<string>(`/api/v1/forum/moderation/topics/${id}/${path}`, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       method: 'POST',
@@ -87,7 +87,7 @@ export function fetchModerationQueue(
 ): Promise<ForumTopicPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<ForumTopicPage>('/api/forum/moderation/queue', buildOptions({
+    () => fetcher<ForumTopicPage>('/api/v1/forum/moderation/queue', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       query: { cursor: request.cursor, size: request.size }
@@ -105,7 +105,7 @@ export function applyForBoardModerator(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<string>(
-      `/api/forum/moderation/boards/${encodeURIComponent(boardSlug)}/apply`,
+      `/api/v1/forum/moderation/boards/${encodeURIComponent(boardSlug)}/apply`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { reason: trimmed(reason) } })
     ),
     'api.forum.applyForBoardModerator'
@@ -121,7 +121,7 @@ export function moderateHighlightReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<string>(
-      `/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/highlight`,
+      `/api/v1/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/highlight`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { value } })
     ),
     'api.forum.moderateHighlightReply'
@@ -137,7 +137,7 @@ export function moderateAcceptReply(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<string>(
-      `/api/forum/moderation/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+      `/api/v1/forum/moderation/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
         + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: {} })
     ),
@@ -152,7 +152,7 @@ export function moderateDeleteReply(
 ): Promise<string> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<string>(`/api/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`, buildOptions({
+    () => fetcher<string>(`/api/v1/forum/moderation/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/delete`, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       method: 'POST',

@@ -1,3 +1,6 @@
+import { submitPaymentForm } from '../../features/commerce/api/payment-submit'
+import type { PaymentForm } from '../../features/commerce/model/payment-form'
+import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import { useFeedback } from '../ui/useFeedback'
@@ -5,12 +8,13 @@ import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import {
-  checkoutOrders,
+  submitConfirmedCheckout,
   isOrderAlreadyPaidError,
   isPriceChangedError,
   payOrder,
   quoteOrders,
   type CheckoutInput,
+  type CheckoutReceipt,
   type PayResult,
   type QuoteInput
 } from '../../features/commerce/api/order'
@@ -29,7 +33,6 @@ import {
   type CheckoutWallet,
   type OrderQuote
 } from '../../features/commerce/model/checkout'
-import { canPay, isCashPayable, isPointsPayable, type Order } from '../../features/commerce/model/order'
 import type { ShippingAddress } from '../../features/commerce/model/shipping-address'
 import { purchaseLimit, skuInStock, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { ApiError } from '../../services/http'
@@ -56,13 +59,13 @@ const QUOTE_DEBOUNCE_MS = 300
 
 export interface UseCheckoutOptions {
   /** 以下均为测试注入用；生产走默认实现。 */
-  checkout?: (input: CheckoutInput, signal?: AbortSignal) => Promise<Order[]>
+  checkout?: (input: CheckoutInput, signal?: AbortSignal) => Promise<Pick<CheckoutReceipt, 'id' | 'status' | 'cashPayable' | 'pointsPayable'>[]>
   quote?: (input: QuoteInput, signal: AbortSignal) => Promise<OrderQuote[]>
   pay?: (orderId: string, method: CheckoutPayMethod, signal?: AbortSignal) => Promise<PayResult>
   loadAddresses?: (signal?: AbortSignal) => Promise<ShippingAddress[]>
   navigate?: (to: string) => unknown
-  /** 跳转到易支付；默认 window.location.assign。 */
-  redirect?: (url: string) => void
+  /** Submit the signed payment form using a browser POST navigation. */
+  submitPayment?: (payment: PaymentForm) => void
 }
 
 /**
@@ -80,15 +83,15 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const { sessionKey } = useAuthSession()
 
   const checkout: NonNullable<UseCheckoutOptions['checkout']> = options.checkout
-    ?? ((input, signal) => checkoutOrders(input, { apiBase, signal }))
+    ?? ((input, signal) => submitConfirmedCheckout(input, { apiBase, signal }))
   const requestQuote = options.quote
     ?? ((input: QuoteInput, signal: AbortSignal) => quoteOrders(input, { apiBase, signal }))
   const pay: NonNullable<UseCheckoutOptions['pay']> = options.pay
-    ?? ((orderId, method, signal) => payOrder(orderId, method, { apiBase, signal }))
+    ?? ((orderId, method, signal) => payOrder(orderId, method, { apiBase, signal, ...(method === 'CASH' && onlineChannel.value ? { channel: onlineChannel.value } : {}) }))
   const loadAddresses: NonNullable<UseCheckoutOptions['loadAddresses']> = options.loadAddresses
     ?? (signal => fetchMyAddresses({ apiBase, signal }))
   const navigate = options.navigate ?? ((to: string) => navigateTo(to))
-  const redirect = options.redirect ?? ((url: string) => { window.location.assign(url) })
+  const submitPayment = options.submitPayment ?? submitPaymentForm
 
   const source = ref<CheckoutSource | null>(null)
   /** 立即购买时弹窗里可改的规格与数量。 */
@@ -115,7 +118,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const identity = computed(() => JSON.stringify([sessionKey.value, openCount.value, source.value !== null]))
   const openingRequests = useRequestScope(identity)
   const writes = useRequestScope(identity)
-  const quoteInput = computed<QuoteInput | null>(() => {
+  const quoteInput = computed((): QuoteInput | null => {
     const current = source.value
     if (!current) return null
     if (current.kind === 'cart') {
@@ -156,7 +159,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     } catch (error) {
       const stale = controller.signal.aborted || key !== quoteKey.value
       // 过期的请求不提示；业务原因（库存不足、店铺暂停……）写在弹窗里、不再弹全局提示；登录失效照常交给全局处理
-      if (error instanceof ApiError && (stale || (error.code >= 400 && error.code < 500 && error.code !== 401))) {
+      if (error instanceof ApiError && (stale || (error.status >= 400 && error.status < 500 && error.status !== 401))) {
         error.silent = true
       }
       if (stale) return
@@ -239,6 +242,9 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   /** 付法列表要等余额与报价都到了才画：先画出一排「不可用」再跳成可用，那一下闪动就是 bug。 */
   const payOptionsReady = computed(() => walletSettled.value && orderQuotes.value !== null)
   const payMethod = ref<CheckoutPayMethod | null>(null)
+  const onlineChannel = ref<OnlinePaymentChannel | null>(null)
+  const channelsAvailable = ref(false)
+  const payPerOrder = computed(() => (orderQuotes.value?.filter(order => order.cashPayable).length ?? 0) > 1)
   /** 所选付法下的应付；报价对不上眼下的数量时为 null（界面显示计算中）。 */
   const quote = computed(() => (quoteFresh.value
     ? payOptions.value.find((option) => option.method === payMethod.value)?.quote ?? null
@@ -296,7 +302,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const ready = computed(() => walletSettled.value && addressesLoaded.value)
   const canSubmit = computed(() =>
     source.value !== null && ready.value && quoteFresh.value && blockers.value.length === 0
-    && payMethod.value !== null && !submitting.value)
+    && payMethod.value !== null && !submitting.value
+    && (payMethod.value !== 'CASH' || (payPerOrder.value ? channelsAvailable.value : onlineChannel.value !== null)))
 
   // ---------------------------------------------------------------------------
   // 打开 / 提交
@@ -312,6 +319,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     addressesLoaded.value = walletSettled.value = submitting.value = false
     orderQuotes.value = null
     quotedKey.value = quoteError.value = null
+    onlineChannel.value = null
+    channelsAvailable.value = false
     idempotencyKeys.clear()
   }, { flush: 'sync' })
 
@@ -328,7 +337,6 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     quotedKey.value = null
     quoteError.value = null
     openCount.value++
-    idempotencyKeys.clear()
     void refreshAddresses()
     // 余额与积分以最新为准：缓存里的资料本就不含这两项
     const request = openingRequests.begin()
@@ -344,12 +352,12 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
 
   /**
    * 幂等键只按「买什么、送到哪」分配，不含确认过的金额：上一次其实已经下成功、只是响应丢了，
-   * 这时价格又变了，带着同一个键重提拿回的是已建的那批单，而不是按新价再建一批。
+   * 若确认价已变化，服务端拒绝复用该键，前端引导买家核对原订单。
    */
   function checkoutInput(): CheckoutInput {
     const current = source.value!
     const addressId = selectedAddressId.value
-    const body: Omit<CheckoutInput, 'idempotencyKey' | 'confirmedTotals'> = current.kind === 'cart'
+    const body: QuoteInput & { addressId: string | null } = current.kind === 'cart'
       ? { cartItemIds: current.items.map((item) => item.itemId), addressId }
       : { items: [{ skuId: skuId.value ?? '', quantity: quantity.value }], addressId }
     const signature = JSON.stringify(body)
@@ -369,32 +377,40 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   /**
    * 下单并按所选方式逐单支付。
    *
-   * <p>订单一旦建成，支付失败的那几张也不回滚——它们留在订单中心可以继续付；
-   * 所以支付阶段单张失败不拦其它单，最后把人带去订单页。恰好一张现金单时直接跳易支付。</p>
+   * 站内付款失败的订单留在订单中心。站内扣款完成后，单张在线支付订单可直接打开网关；
+   * 多张在线支付订单由买家在订单中心分别付款。
    */
   async function submit(): Promise<void> {
     const method = payMethod.value
     if (!canSubmit.value || !method) return
+    const deferOnline = payPerOrder.value
     const request = writes.begin()
     if (!request.current()) return
     submitting.value = true
     try {
       const orders = await checkout(checkoutInput(), request.signal)
       if (!request.current()) return
-      const cashPayUrls: string[] = []
+      const pending = orders.filter(order => order.status === 'PENDING_PAYMENT')
+      const onlineOrders = method === 'CASH' ? pending.filter(order => order.cashPayable) : []
+      const payInOrderCenter = onlineOrders.length > 0 && (deferOnline || onlineOrders.length > 1)
+      // 先完成站内扣款，仅为即将提交给网关的订单创建支付尝试。
+      const payNow = method === 'CASH' ? pending.filter(order => !order.cashPayable) : pending
+      if (!payInOrderCenter && onlineOrders[0]) payNow.push(onlineOrders[0])
       let unpaid = 0
-      for (const order of orders) {
+      for (const order of payNow) {
         if (!request.current()) return
-        if (!canPay(order)) continue
         try {
-          if (method === 'POINTS') {
-            await pay(order.id, 'POINTS', request.signal)
-          } else if (isCashPayable(order)) {
+          if (method === 'CASH' && order.cashPayable) {
+            if (unpaid > 0) continue
             const result = await pay(order.id, method, request.signal)
-            if (method === 'CASH' && result.payUrl) cashPayUrls.push(result.payUrl)
-          } else if (isPointsPayable(order)) {
-            // 只收积分的那张单在现金类付法下照旧用积分付掉
-            await pay(order.id, 'POINTS', request.signal)
+            if (!request.current()) return
+            if (result.payment) {
+              submitPayment(result.payment)
+              return
+            }
+            if (result.order.status === 'PENDING_PAYMENT') unpaid++
+          } else {
+            await pay(order.id, order.cashPayable ? method : 'POINTS', request.signal)
           }
         } catch (error) {
           if (!request.current()) {
@@ -408,17 +424,19 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       }
 
       if (!request.current()) return
-      if (method === 'CASH' && cashPayUrls.length === 1 && unpaid === 0) {
-        // payUrl 是服务端签好名的外链，原样跳转（信任边界在后端，见 PayResult 的注释）
-        redirect(cashPayUrls[0]!)
-        return
-      }
       if (unpaid > 0) feedback.warning(t('pages.checkout.submittedUnpaid'))
-      else feedback.success(t(cashPayUrls.length > 1 ? 'pages.checkout.submittedSplit' : 'pages.checkout.submitted'))
+      else feedback.success(t(payInOrderCenter ? 'pages.checkout.submittedSplit' : 'pages.checkout.submitted'))
       await navigate(orders.length === 1 ? `/account/orders/${orders[0]!.id}` : '/account/orders')
     } catch (error) {
       if (!request.current()) {
         if (error instanceof ApiError) error.silent = true
+        return
+      }
+      if (error instanceof ApiError && error.code === 'commerce.order.idempotency_conflict') {
+        // An earlier submission committed. Let the buyer inspect those orders before attempting payment.
+        error.silent = true
+        feedback.warning(t('pages.checkout.previousCheckout'))
+        await navigate('/account/orders')
         return
       }
       // 价格在买家看过报价之后变了：后端什么都没动，重新报价、请买家看过新金额再提交
@@ -439,7 +457,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     groups, lines, totalItems,
     orderQuotes, quoteFresh, quoteError, retryQuote,
     addresses, addressesLoaded, selectedAddressId, selectedAddress,
-    wallet, walletSettled, payOptions, payOptionsReady, payMethod, quote,
+    wallet, walletSettled, payOptions, payOptionsReady, payMethod, onlineChannel, channelsAvailable, payPerOrder, quote,
     blockers, ready, canSubmit, submitting,
     open, close, submit, selectSku, setQuantity, choosePayMethod
   }

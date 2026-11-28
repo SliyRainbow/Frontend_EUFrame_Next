@@ -20,7 +20,7 @@ const { data, status, error, refresh } = await useAsyncData(() => `document:${sl
     const related = await fetchDocuments({ categoryId: document.categoryId, size: 100 }, options)
     return { document, related: related.content }
   } catch (error) {
-    if (error instanceof ApiError && error.code === 404) throw createError({ statusCode: 404, message: t('documentation.empty') })
+    if (error instanceof ApiError && error.status === 404) throw createError({ statusCode: 404, message: t('documentation.empty') })
     throw error
   }
 }, { lazy: true })

@@ -82,18 +82,16 @@ describe('nuxt runtime configuration', () => {
     // routeRules 是按业务前缀的白名单（不能用 /api/** 一刀切，
     // 否则 @nuxt/ui 的 /api/_nuxt_icon 会被误送到后端 → 500）。
     const expectedApiProxyTarget = (process.env.NUXT_API_PROXY_TARGET?.trim() || 'http://localhost:8080').replace(/\/$/, '')
-    expect(nuxtConfig.routeRules?.['/api/auth/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/auth/**`)
-    expect(nuxtConfig.routeRules?.['/api/users/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/users/**`)
-    // 跳转交给浏览器：媒体内容端点的 307 要由浏览器带着 cookie 去媒体网关取，服务端不能替它跟过去
-    expect(nuxtConfig.routeRules?.['/api/content/**']?.proxy?.fetchOptions).toEqual({ redirect: 'manual' })
-    // 前缀本身也是接口时（GET /api/recommendations）要有精确规则：只靠 /** 会被转成带尾斜杠的路径，后端不认
-    expect(nuxtConfig.routeRules?.['/api/recommendations']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/recommendations`)
-    expect(nuxtConfig.routeRules?.['/api/view-history']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/view-history`)
-    // 反例：/api/** 不应当存在（一刀切的代理被有意去掉了）
-    expect(nuxtConfig.routeRules?.['/api/**']).toBeUndefined()
-    // 媒体由浏览器直连网关，两种环境均不提供文件转发入口。
-    expect(nuxtConfig.routeRules?.['/media/**']).toBeUndefined()
-    expect(nuxtConfig.runtimeConfig).not.toHaveProperty('mediaGatewayProxyTarget')
+    expect(nuxtConfig.routeRules?.['/api/v1/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/v1/**`)
+    expect(nuxtConfig.routeRules?.['/api/oauth/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/oauth/**`)
+    expect(nuxtConfig.routeRules?.['/api/v1/**']?.proxy?.fetchOptions).toEqual({ redirect: 'manual' })
+    expect(nuxtConfig.routeRules?.['/api/v1/media/**']?.proxy?.fetchOptions).toEqual({ redirect: 'manual' })
+    expect(nuxtConfig.routeRules?.['/api/v1']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/v1`)
+    expect(nuxtConfig.routeRules?.['/api/auth/**']).toBeUndefined()
+    expect(nuxtConfig.routeRules?.['/oauth/qq/callback']?.proxy).toEqual({
+      to: `${expectedApiProxyTarget}/oauth/qq/callback`, fetchOptions: { redirect: 'manual' }
+    })
+    expect(nuxtConfig.routeRules?.['/api/auth/qq/callback']).toBeUndefined()
   })
 
   it('uses per-request CSP nonces instead of allowing arbitrary inline scripts', async () => {

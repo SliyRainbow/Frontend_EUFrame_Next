@@ -7,15 +7,15 @@ export async function signInRecommendationViewer(page: Page, redirect: string) {
     experience: 100, followerCount: 0, followingCount: 0, contentCount: 0, avatarUrl: null }
   let signedIn = false
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/users/me', route => route.fulfill({ status: signedIn ? 200 : 401,
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401,
     contentType: 'application/json', body: JSON.stringify({ code: signedIn ? 200 : 401, data: signedIn ? user : null }) }))
-  await page.route('**/api/auth/login', route => {
+  await page.route('**/api/v1/auth/login', route => {
     signedIn = true
-    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: user }) })
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: user }) })
   })
-  await page.route('**/api/messages/**', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"total":0,"content":[]}}' }))
-  await page.route('**/api/recommendations/interests', route => route.fulfill({ contentType: 'application/json',
-    body: '{"code":200,"data":{"options":[],"declared":[],"onboardingPending":false}}' }))
+  await page.route('**/api/v1/messages/**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0,\"content\":[]}}" }))
+  await page.route('**/api/v1/recommendations/interests', route => route.fulfill({ contentType: 'application/json',
+    body: "{\"data\":{\"options\":[],\"declared\":[],\"onboardingPending\":false}}" }))
   await page.goto('/auth/login?redirect=' + encodeURIComponent(redirect))
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill(user.username)

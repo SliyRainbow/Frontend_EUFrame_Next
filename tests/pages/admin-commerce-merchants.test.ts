@@ -279,7 +279,7 @@ describe('AdminCommerceMerchantsPage', () => {
   })
 
   it('reports a funds failure only in the funds area and still shows the history', async () => {
-    const failure = new ApiError(500, 'boom', null, 'api.commerce.fetchMerchantFunds')
+    const failure = new ApiError(500, 'boom', 'api.commerce.fetchMerchantFunds')
     api.fetchMerchantFunds.mockRejectedValue(failure)
     const wrapper = mount(MerchantsPage, { global })
     await flushPromises()
@@ -312,7 +312,7 @@ describe('AdminCommerceMerchantsPage', () => {
 
   it('still shows the funds and history when the shop itself cannot be loaded', async () => {
     setMockRoute({ path: '/admin/commerce/merchants', query: { id: '99' } })
-    api.fetchAdminMerchant.mockRejectedValue(new ApiError(404, '店铺不存在', null, 'api.commerce.fetchAdminMerchant'))
+    api.fetchAdminMerchant.mockRejectedValue(new ApiError(404, '店铺不存在', 'api.commerce.fetchAdminMerchant'))
     const wrapper = mount(MerchantsPage, { global })
     await flushPromises()
 

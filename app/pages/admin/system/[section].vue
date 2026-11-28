@@ -380,6 +380,7 @@ onMounted(() => {
                 :value="String(drafts[activeSection.key]?.[field.key] ?? '')"
                 :data-testid="`field-${field.key}`"
                 rows="3"
+                :placeholder="field.sensitive ? t('admin.system.sensitivePlaceholder') : ''"
                 :disabled="formDisabled || fieldReadOnly(field)"
                 :supporting-text="field.hasHelp ? fieldHelp(activeSection, field) : ''"
                 @input="updateField(activeSection.key, field, $event)"

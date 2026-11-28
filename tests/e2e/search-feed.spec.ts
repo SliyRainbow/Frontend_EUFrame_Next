@@ -24,14 +24,14 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   await page.route('**/search-author.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#75678d"/><circle cx="20" cy="20" r="12" fill="#e9d8ac"/></svg>' }))
   const requests: Array<{ type: string, page: number }> = []
   let overviewRequests = 0
-  page.on('request', request => { if (request.url().includes('/api/search/overview')) overviewRequests++ })
-  await page.route('**/api/search/result?**', async route => {
+  page.on('request', request => { if (request.url().includes('/api/v1/search/overview')) overviewRequests++ })
+  await page.route('**/api/v1/search/result?**', async route => {
     const params = new URL(route.request().url()).searchParams
     const type = params.get('type') ?? ''
     const number = Number(params.get('page') ?? 1)
     requests.push({ type, page: number })
     const matching = type === 'ALL' ? items : items.filter(item => item.type === type)
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data: {
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: {
       content: matching.slice((number - 1) * 20, number * 20), totalElements: matching.length,
       totalPages: Math.ceil(matching.length / 20), number: number - 1, size: 20, first: number === 1, last: number * 20 >= matching.length
     } }) })

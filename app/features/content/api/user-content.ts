@@ -67,7 +67,7 @@ export async function fetchUserArticles(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     () => fetcher<SpringPage<ContentSummary>>(
-      `/api/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
+      `/api/v1/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page, size, type: request.type }
@@ -87,7 +87,7 @@ export async function fetchUserFavorites(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     () => fetcher<SpringPage<ContentSummary>>(
-      `/api/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
+      `/api/v1/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }
@@ -107,7 +107,7 @@ export async function fetchUserComments(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<UserCommentApiDTO>>(
-      `/api/interaction/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/comments`,
+      `/api/v1/interaction/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/comments`,
       buildOptions({
         apiBase: options.apiBase,
         query: { page: request.page, size: request.size }

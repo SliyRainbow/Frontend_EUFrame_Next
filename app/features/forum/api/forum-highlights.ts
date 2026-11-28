@@ -9,7 +9,7 @@ function mapSlot(slot: ForumHighlightSlot): ForumHighlightSlot {
 
 export async function fetchForumHighlights(options: ApiRequestOptions = {}): Promise<ForumHighlight[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const items = await unwrap(() => fetcher<ForumHighlight[]>('/api/forum/highlights', buildOptions({
+  const items = await unwrap(() => fetcher<ForumHighlight[]>('/api/v1/forum/highlights', buildOptions({
     apiBase: options.apiBase, signal: options.signal
   })), 'forum.highlight.loadFailed')
   return items.map(item => ({ ...item, topicId: normalizeId(item.topicId), coverImage: safeImageUrl(item.coverImage) }))
@@ -17,7 +17,7 @@ export async function fetchForumHighlights(options: ApiRequestOptions = {}): Pro
 
 export async function fetchForumHighlightSlots(options: ApiRequestOptions = {}): Promise<ForumHighlightSlot[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const items = await unwrap(() => fetcher<ForumHighlightSlot[]>('/api/admin/forum/highlights', buildOptions({
+  const items = await unwrap(() => fetcher<ForumHighlightSlot[]>('/api/v1/admin/forum/highlights', buildOptions({
     apiBase: options.apiBase, signal: options.signal
   })), 'forum.highlight.loadFailed')
   return items.map(mapSlot)
@@ -25,7 +25,7 @@ export async function fetchForumHighlightSlots(options: ApiRequestOptions = {}):
 
 export async function saveForumHighlightSlots(slots: ForumHighlightWrite[], options: ApiRequestOptions = {}): Promise<ForumHighlightSlot[]> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const items = await unwrap(() => fetcher<ForumHighlightSlot[]>('/api/admin/forum/highlights', buildOptions({
+  const items = await unwrap(() => fetcher<ForumHighlightSlot[]>('/api/v1/admin/forum/highlights', buildOptions({
     apiBase: options.apiBase, signal: options.signal, method: 'PUT', body: { slots }
   })), 'forum.highlight.saveFailed')
   return items.map(mapSlot)

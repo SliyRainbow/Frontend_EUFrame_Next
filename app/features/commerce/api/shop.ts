@@ -15,14 +15,14 @@ function mapShop(shop: ShopWire): StorefrontShop {
 
 export async function fetchStorefrontShop(merchantId: string, options: ApiRequestOptions = {}): Promise<StorefrontShop> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const shop = await unwrap(() => fetcher<ShopWire>(`/api/commerce/storefront/shops/${encodeURIComponent(merchantId)}`,
+  const shop = await unwrap(() => fetcher<ShopWire>(`/api/v1/commerce/storefront/shops/${encodeURIComponent(merchantId)}`,
     buildOptions({ apiBase: options.apiBase, signal: options.signal })), 'api.commerce.fetchStorefrontShop')
   return mapShop(shop)
 }
 
 export async function fetchShopContact(merchantId: string, productId: string | null, options: ApiRequestOptions = {}): Promise<ShopContact> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  const contact = await unwrap(() => fetcher<ContactWire>(`/api/commerce/shops/${encodeURIComponent(merchantId)}/contact`,
+  const contact = await unwrap(() => fetcher<ContactWire>(`/api/v1/commerce/shops/${encodeURIComponent(merchantId)}/contact`,
     buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { productId: productId ?? undefined } })), 'api.commerce.fetchShopContact')
   return { ...contact, userId: normalizeId(contact.userId, 'shop contact id'), shop: mapShop(contact.shop),
     product: contact.product ? { ...contact.product, id: normalizeId(contact.product.id, 'product id') } : null }

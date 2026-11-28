@@ -2,7 +2,7 @@ import { deleteModerationComment, fetchModerationComments } from '../../app/feat
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(data: unknown) {
-  return vi.fn(async () => ({ code: 200, message: 'ok', data })) as unknown as Fetcher & ReturnType<typeof vi.fn>
+  return vi.fn(async () => ({ data })) as unknown as Fetcher & ReturnType<typeof vi.fn>
 }
 
 describe('comment moderation api', () => {
@@ -21,7 +21,7 @@ describe('comment moderation api', () => {
       { fetcher }
     )
     const [url, options] = fetcher.mock.calls[0] as [string, { query: Record<string, unknown> }]
-    expect(url).toBe('/api/admin/comments')
+    expect(url).toBe('/api/v1/admin/comments')
     expect(options.query).toEqual({ status: 'visible', keyword: '广告', articleId: undefined, userId: '9', page: 2, size: 20 })
   })
 
@@ -48,7 +48,7 @@ describe('comment moderation api', () => {
 
     await expect(deleteModerationComment('501', '广告', { fetcher })).resolves.toEqual({ articleId: '77', deletedCount: 3 })
     const [url, options] = fetcher.mock.calls[0] as [string, { method: string, body: unknown }]
-    expect(url).toBe('/api/admin/comments/501/delete')
+    expect(url).toBe('/api/v1/admin/comments/501/delete')
     expect(options.method).toBe('POST')
     expect(options.body).toEqual({ reason: '广告' })
   })

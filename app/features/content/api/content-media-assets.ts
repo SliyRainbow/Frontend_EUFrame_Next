@@ -1,8 +1,8 @@
 import {
+  requestNoContent,
   buildOptions,
   getDefaultFetcher,
   unwrap,
-  type ApiResult,
   type Fetcher
 } from '../../../services/http'
 import type {
@@ -50,7 +50,7 @@ export async function listMediaAssets(
   request: ContentMediaAssetApiOptions = {}
 ): Promise<MediaAssetCatalogPage> {
   const page = await unwrap(() => requestFetcher(request)<MediaAssetCatalogPage>(
-    '/api/content/media-assets',
+    '/api/v1/media',
     requestOptions(request, {
       kind: input.kind,
       status: input.status ?? 'READY',
@@ -73,38 +73,31 @@ export async function lookupMediaAssets(
   if (!uniqueIds.length) return []
 
   const assets = await unwrap(() => requestFetcher(request)<MediaAssetSummary[]>(
-    '/api/content/media-assets/lookup',
+    '/api/v1/media/lookup',
     requestOptions(request, { ids: uniqueIds.join(',') })
   ), 'api.content.lookupMediaAssets')
   return assets.map(normalizeSummary)
 }
 
 export async function renameMediaAsset(assetId: string, filename: string, request: ContentMediaAssetApiOptions = {}): Promise<void> {
-  await unwrap(() => requestFetcher(request)<void>(`/api/content/media-assets/${encodeURIComponent(assetId)}`,
-    buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'PATCH', body: { filename } })
-  ), 'creator.mediaLibrary.renameFailed')
+  await requestNoContent(
+    `/api/v1/media/${encodeURIComponent(assetId)}`,
+    { ...request, method: 'PATCH', body: { filename } },
+    'creator.mediaLibrary.renameFailed'
+  )
 }
 
 export async function deleteMediaAsset(assetId: string, request: ContentMediaAssetApiOptions = {}): Promise<void> {
-  await unwrap(() => requestFetcher(request)<void>(`/api/content/media-assets/${encodeURIComponent(assetId)}`,
-    buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'DELETE' })
-  ), 'creator.mediaLibrary.deleteFailed')
+  await requestNoContent(
+    `/api/v1/media/${encodeURIComponent(assetId)}`,
+    { ...request, method: 'DELETE' },
+    'creator.mediaLibrary.deleteFailed'
+  )
 }
 
-function isApiResult<T>(value: unknown): value is ApiResult<T> {
-  return Boolean(value && typeof value === 'object' && 'code' in value && 'data' in value)
-}
-
-export async function getMediaAssetAccess(
-  assetId: string,
-  request: ContentMediaAssetApiOptions = {}
-): Promise<MediaAssetAccess> {
-  return unwrap(async () => {
-    const response: unknown = await requestFetcher(request)<MediaAssetAccess>(
-      `/api/content/media-assets/${encodeURIComponent(assetId)}/access-url`,
-      requestOptions(request)
-    )
-    // Adapt the existing bare response before unwrapping; retry must issue a new request.
-    return isApiResult<MediaAssetAccess>(response) ? response : { code: 200, data: response as MediaAssetAccess }
-  }, '获取媒体预览失败')
+export async function getMediaAssetAccess(assetId: string, request: ContentMediaAssetApiOptions = {}): Promise<MediaAssetAccess> {
+  return unwrap(() => requestFetcher(request)<MediaAssetAccess>(
+    `/api/v1/media/${encodeURIComponent(assetId)}/grants`,
+    buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'POST', body: { purpose: 'PREVIEW' } })
+  ), 'api.content.mediaAssetAccess')
 }

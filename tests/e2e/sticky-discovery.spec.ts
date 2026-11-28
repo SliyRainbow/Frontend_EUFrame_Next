@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { selectCarouselItem } from '../fixtures/carousel-controls'
 
@@ -9,11 +10,11 @@ const sections = [
   { path: 'literature', type: 'LITERATURE', category: 'short-stories' },
   { path: 'gallery', type: 'GALLERY', category: 'comics' }
 ] as const
-const ok = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const ok = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function mockContent(page: Page, options: { failShuffle?: boolean; paginated?: boolean; reorderExisting?: boolean } = {}) {
   const requests: Array<{ recommended: boolean; type: string; category: string | null; seed: string | null; sort: string | null }> = []
-  await page.route('**/api/content/taxonomy**', route => ok(route, { dimensions: sections.map((section, index) => ({
+  await page.route('**/api/v1/content/taxonomy**', route => ok(route, { dimensions: sections.map((section, index) => ({
     id: String(9900 + index), articleType: section.type, key: 'category',
     nameZh: '分类', nameEn: 'Category', description: null, selectionMode: 'SINGLE', active: true, position: index,
     terms: [{ id: String(9950 + index), dimensionId: String(9900 + index), key: section.category,
@@ -21,7 +22,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
   })) }))
   await page.route('**/sticky-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#74648b"/><circle cx="600" cy="160" r="120" fill="#d9bfdc"/><path d="M0 450L210 120L500 450" fill="#abc8bf"/></svg>' }))
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
     const url = new URL(route.request().url())
     const query = url.searchParams
     const type = query.get('type')!.toUpperCase()
@@ -31,7 +32,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
     const seed = query.get('seed')
     const pageIndex = Number(query.get('cursor') ?? 0)
     requests.push({ recommended, type, category, seed, sort })
-    if (seed && options.failShuffle) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Temporarily unavailable"}' })
+    if (seed && options.failShuffle) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Temporarily unavailable") })
     const offset = (seed && !options.reorderExisting ? 10000 : 0) + sections.findIndex(section => section.type === type) * 1000
       + (recommended ? 100 : sort === 'latest' ? 200 : 0) + (category ? 300 : 0) + pageIndex * 50
     const count = Number(query.get('size') ?? 20)
@@ -294,7 +295,7 @@ test('a pending refresh keeps keyboard focus, ignores repeated activation and re
   let releaseResponse!: () => void
   let pendingShuffles = 0
   const response = new Promise<void>(resolve => { releaseResponse = resolve })
-  await page.route('**/api/recommendations**', async route => {
+  await page.route('**/api/v1/recommendations**', async route => {
     if (new URL(route.request().url()).searchParams.has('seed')) {
       pendingShuffles += 1
       await response

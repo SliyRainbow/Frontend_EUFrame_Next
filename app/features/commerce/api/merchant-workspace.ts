@@ -13,7 +13,7 @@ export interface MerchantWorkspaceRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/merchant/shop'
+const BASE_PATH = '/api/v1/commerce/merchant/shop'
 
 /**
  * 线上 id 可能是 JSON number，进模型前统一字符串化（与店面接口同一处理）。

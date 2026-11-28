@@ -47,7 +47,7 @@ export type WithdrawalPage = MerchantFinancePage<Withdrawal>
 
 type PageApiView<V> = Omit<MerchantFinancePage<unknown>, 'content'> & { content: V[] }
 
-const BASE_PATH = '/api/commerce/merchant'
+const BASE_PATH = '/api/v1/commerce/merchant'
 
 function mapPage<V, T>(page: PageApiView<V>, map: (view: V) => T): MerchantFinancePage<T> {
   return { ...page, content: page.content.map(map) }
@@ -89,7 +89,7 @@ export async function fetchPayoutAccount(
 ): Promise<PayoutAccount | null> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const account = await unwrap(
-    () => fetcher<PayoutAccount | null>(`${BASE_PATH}/payout-account`,
+    () => fetcher<PayoutAccount | null>(`${BASE_PATH}/payout`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchPayoutAccount'
   )
@@ -107,7 +107,7 @@ export async function savePayoutAccount(
 ): Promise<PayoutAccount> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
-    () => fetcher<PayoutAccount>(`${BASE_PATH}/payout-account`, buildOptions({
+    () => fetcher<PayoutAccount>(`${BASE_PATH}/payout`, buildOptions({
       apiBase: options.apiBase,
       method: 'PUT',
       body: {
@@ -197,5 +197,5 @@ export async function cancelWithdrawal(
  */
 export function isWithdrawalStale(error: unknown): boolean {
   return error instanceof ApiError
-    && (error.code === 409 || error.messageKey === 'commerce.withdrawal.below_minimum')
+    && (error.status === 409 || error.code === 'commerce.withdrawal.below_minimum')
 }

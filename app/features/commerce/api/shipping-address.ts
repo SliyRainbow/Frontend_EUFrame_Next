@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { ShippingAddress, ShippingAddressInput } from '../model/shipping-address'
 
@@ -13,7 +13,7 @@ export interface ShippingAddressRequestOptions {
   signal?: AbortSignal
 }
 
-const BASE_PATH = '/api/commerce/addresses'
+const BASE_PATH = '/api/v1/commerce/addresses'
 
 /** 线上 id 可能是 JSON number，进模型前统一字符串化（与店面接口同一处理）。 */
 type ShippingAddressWire = Omit<ShippingAddress, 'id'> & { id: ApiId }
@@ -76,10 +76,9 @@ export async function deleteAddress(
   addressId: string,
   options: ShippingAddressRequestOptions = {}
 ): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await unwrap(
-    () => fetcher<void>(`${BASE_PATH}/${encodeURIComponent(addressId)}`,
-      buildOptions({ apiBase: options.apiBase, method: 'DELETE', signal: options.signal })),
+  await requestNoContent(
+    `${BASE_PATH}/${encodeURIComponent(addressId)}`,
+    { ...options, method: 'DELETE' },
     'api.commerce.deleteAddress'
   )
 }

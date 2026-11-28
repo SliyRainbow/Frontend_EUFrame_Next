@@ -18,7 +18,10 @@ import contentPass from './zh-CN/content-pass'
 import theme from './zh-CN/theme'
 import documentation from './zh-CN/documentation'
 
+import developer from './zh-CN/developer'
+
 export default {
+  ...developer,
   ...core,
   ...layout,
   ...account,

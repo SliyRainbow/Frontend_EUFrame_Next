@@ -1,3 +1,5 @@
+import { paymentForm } from '../fixtures/payment-form'
+import { apiProblem } from '../fixtures/api-problem'
 /**
  * 结算弹窗的流程状态。
  *
@@ -65,8 +67,9 @@ function orderLine(overrides: Partial<OrderLine> = {}): OrderLine {
   }
 }
 
-function order(id: string, lines: OrderLine[] = [orderLine()]): Order {
+function order(id: string, lines: OrderLine[] = [orderLine()]): Order & { cashPayable: boolean; pointsPayable: boolean } {
   return {
+    cashPayable: lines.every(line => line.unitPriceAmount !== null), pointsPayable: lines.every(line => line.unitPricePoints !== null),
     id, orderNo: `EU${id}`, buyerUserId: '7', merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, status: 'PENDING_PAYMENT',
     paymentMethod: null, totalAmount: '30.00', totalPoints: 0, shippingAmount: '0', shippingPoints: 0, discountAmount: '0', paidAt: null, cancelledAt: null, cancelReason: null,
     createdAt: '2026-09-24T08:00:00Z', lines, shipment: null
@@ -90,10 +93,10 @@ function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
   const deps = {
     checkout: vi.fn(async () => [order('9001')]),
     quote: vi.fn(async (): Promise<OrderQuote[]> => quotesForGroups(state!.groups.value)),
-    pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: null as string | null })),
+    pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: null as import('../../app/features/commerce/model/payment-form').PaymentForm | null })),
     loadAddresses: vi.fn(async () => [address('a1'), address('a2', true)]),
     navigate: vi.fn(),
-    redirect: vi.fn(),
+    submitPayment: vi.fn(),
     ...overrides
   }
   const scope = effectScope()
@@ -113,8 +116,8 @@ describe('useCheckout', () => {
   })
 
   it('does not pay or navigate when the account changes while checkout is pending', async () => {
-    let release!: (value: Order[]) => void
-    const { checkout, deps } = setup({ checkout: vi.fn(() => new Promise<Order[]>(resolve => { release = resolve })) })
+    let release!: (value: ReturnType<typeof order>[]) => void
+    const { checkout, deps } = setup({ checkout: vi.fn(() => new Promise<ReturnType<typeof order>[]>(resolve => { release = resolve })) })
     checkout.open(DIRECT)
     await flushPromises()
     const submitting = checkout.submit()
@@ -125,22 +128,22 @@ describe('useCheckout', () => {
     await submitting
     expect(deps.pay).not.toHaveBeenCalled()
     expect(deps.navigate).not.toHaveBeenCalled()
-    expect(deps.redirect).not.toHaveBeenCalled()
+    expect(deps.submitPayment).not.toHaveBeenCalled()
     expect(feedback.success).not.toHaveBeenCalled()
   })
 
   it('stops between split payments if the session changes during the first payment', async () => {
-    let release!: (value: { order: Order; payUrl: null }) => void
+    let release!: (value: { order: Order; payment: null }) => void
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9002')]),
-      pay: vi.fn(() => new Promise<{ order: Order; payUrl: null }>(resolve => { release = resolve }))
+      pay: vi.fn(() => new Promise<{ order: Order; payment: null }>(resolve => { release = resolve }))
     })
     checkout.open(DIRECT)
     await flushPromises()
     const submitting = checkout.submit()
     await flushPromises()
     useAuthSession().invalidateSession()
-    release({ order: order('9001'), payUrl: null })
+    release({ order: order('9001'), payment: null })
     await submitting
     expect(deps.pay).toHaveBeenCalledTimes(1)
     expect(deps.navigate).not.toHaveBeenCalled()
@@ -198,6 +201,7 @@ describe('useCheckout', () => {
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
       expect(checkout.payMethod.value).toBe('CASH')
+      checkout.onlineChannel.value = 'ALIPAY'
       expect(checkout.quote.value).toEqual({ amount: '60.00', points: 0 })
     } finally {
       vi.useRealTimers()
@@ -267,15 +271,16 @@ describe('useCheckout', () => {
 
   it('goes straight to the gateway for exactly one cash order', async () => {
     const { checkout, deps } = setup({
-      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: 'https://pay.example.com/submit?x=1' }))
+      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: paymentForm() }))
     })
     checkout.open(DIRECT)
     await flushPromises()
     checkout.choosePayMethod('CASH')
+    checkout.onlineChannel.value = 'ALIPAY'
 
     await checkout.submit()
 
-    expect(deps.redirect).toHaveBeenCalledWith('https://pay.example.com/submit?x=1')
+    expect(deps.submitPayment).toHaveBeenCalledWith(paymentForm())
     expect(deps.navigate).not.toHaveBeenCalled()
   })
 
@@ -284,7 +289,7 @@ describe('useCheckout', () => {
     profileState.profile = ref({ balance: '0.00', points: 500 })
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9003'), pointsOrder]),
-      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payUrl: `https://pay.example.com/${orderId}` }))
+      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: paymentForm() }))
     })
     checkout.open({ kind: 'cart', items: [
       cartItem(),
@@ -293,16 +298,37 @@ describe('useCheckout', () => {
     ] })
     await flushPromises()
     expect(checkout.payMethod.value).toBe('CASH')
+    expect(checkout.canSubmit.value).toBe(false)
+    checkout.channelsAvailable.value = true
+    expect(checkout.canSubmit.value).toBe(true)
 
     await checkout.submit()
 
-    expect(deps.pay).toHaveBeenCalledWith('9001', 'CASH', expect.any(AbortSignal))
-    expect(deps.pay).toHaveBeenCalledWith('9003', 'CASH', expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenCalledTimes(1)
     expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS', expect.any(AbortSignal))
     expect(deps.checkout).toHaveBeenCalledWith(expect.objectContaining({ cartItemIds: ['11', '12', '13'], addressId: 'a2' }), expect.any(AbortSignal))
     // 一个浏览器跳不了两个网关：去订单中心逐单付
-    expect(deps.redirect).not.toHaveBeenCalled()
+    expect(deps.submitPayment).not.toHaveBeenCalled()
     expect(feedback.success).toHaveBeenCalledWith('下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付')
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('leaves cash payment unstarted when a points-only order cannot be paid', async () => {
+    const pointsOrder = order('9002', [orderLine({ unitPriceAmount: null, unitPricePoints: 100, lineTotalAmount: '0.00', lineTotalPoints: 100 })])
+    profileState.profile = ref({ balance: '0.00', points: 500 })
+    const { checkout, deps } = setup({
+      checkout: vi.fn(async () => [order('9001'), pointsOrder]),
+      pay: vi.fn(async () => { throw new Error('Payment unavailable') })
+    })
+    checkout.open({ kind: 'cart', items: [
+      cartItem(), cartItem({ itemId: '12', merchantId: '42', priceAmount: null, pricePoints: 100 })
+    ] })
+    await flushPromises()
+    checkout.onlineChannel.value = 'WECHAT'
+    await checkout.submit()
+    expect(deps.pay).toHaveBeenCalledTimes(1)
+    expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS', expect.any(AbortSignal))
+    expect(deps.submitPayment).not.toHaveBeenCalled()
     expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
   })
 
@@ -350,8 +376,7 @@ describe('useCheckout', () => {
 
   it('does not count an order the server finds already paid as unpaid', async () => {
     // 重试回放了早先的单，买家其实已在那时打开的支付页付过：后端核实到后结清并回 409
-    const alreadyPaid = new ApiError(409, '订单已通过现金支付付清，请勿重复付款',
-      { code: 409, message: '订单已通过现金支付付清，请勿重复付款', messageKey: 'commerce.order.already_paid', data: null })
+    const alreadyPaid = new ApiError(409, '订单已通过现金支付付清，请勿重复付款', 'commerce.order.already_paid', apiProblem(409, 'commerce.order.already_paid', '订单已通过现金支付付清，请勿重复付款'))
     const { checkout, deps } = setup({ pay: vi.fn(async () => { throw alreadyPaid }) })
     checkout.open(DIRECT)
     await flushPromises()
@@ -441,8 +466,7 @@ describe('useCheckout', () => {
   })
 
   it('writes out why a quote failed, keeps the toast quiet and lets the buyer retry', async () => {
-    const soldOut = new ApiError(409, '「手办」库存不足',
-      { code: 409, message: '「手办」库存不足', messageKey: 'commerce.order.stock_insufficient', data: null })
+    const soldOut = new ApiError(409, '「手办」库存不足', 'commerce.order.stock_insufficient', apiProblem(409, 'commerce.order.stock_insufficient', '「手办」库存不足'))
     const quote = vi.fn<(input: QuoteInput, signal: AbortSignal) => Promise<OrderQuote[]>>()
       .mockRejectedValueOnce(soldOut)
     const { checkout } = setup({ quote })
@@ -461,8 +485,7 @@ describe('useCheckout', () => {
   })
 
   it('re-quotes and asks again when the price moved before the order was placed', async () => {
-    const moved = new ApiError(409, '价格有变动，请确认新的金额后再提交',
-      { code: 409, message: '价格有变动，请确认新的金额后再提交', messageKey: 'commerce.order.price_changed', data: null })
+    const moved = new ApiError(409, '价格有变动，请确认新的金额后再提交', 'commerce.order.price_changed', apiProblem(409, 'commerce.order.price_changed', '价格有变动，请确认新的金额后再提交'))
     const { checkout, deps } = setup({ checkout: vi.fn(async () => { throw moved }) })
     checkout.open(DIRECT)
     await flushPromises()

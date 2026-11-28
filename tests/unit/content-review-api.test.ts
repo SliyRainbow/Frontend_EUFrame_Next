@@ -18,7 +18,7 @@ import type { ApiContentArticleDetail } from '../../app/features/content/api/con
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(data: unknown) {
-  return vi.fn(async () => ({ code: 200, message: 'ok', data })) as unknown as Fetcher & ReturnType<typeof vi.fn>
+  return vi.fn(async () => ({ data })) as unknown as Fetcher & ReturnType<typeof vi.fn>
 }
 
 function wireArticle(content: ApiContentArticleDetail['content'], title = '线上标题'): ApiContentArticleDetail {
@@ -40,7 +40,7 @@ describe('content review api', () => {
     const page = await fetchReviewQueue({ page: 2, size: 20 }, { fetcher })
 
     expect(page.content[0]).toMatchObject({ id: '5', authorId: '9', subject: 'REVISION' })
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/pending')
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/reviews')
     expect(fetcher.mock.calls[0]![1]).toMatchObject({ query: { page: 2, size: 20 } })
   })
 
@@ -74,7 +74,7 @@ describe('content review api', () => {
   it('loads a chapter body of the current version', async () => {
     const fetcher = fetcherReturning({ id: 50, title: '第一章', bodyHtml: '<p>正文</p>', wordCount: 2 })
     await expect(fetchReviewChapter('5', '50', { fetcher })).resolves.toEqual({ id: '50', title: '第一章', bodyHtml: '<p>正文</p>', wordCount: 2 })
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/5/chapters/50')
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/5/chapters/50')
   })
 
   it('loads multiple chapters in a single deduplicated batch request', async () => {
@@ -86,7 +86,7 @@ describe('content review api', () => {
       { id: '50', title: '第一章', bodyHtml: '<p>一</p>', wordCount: 1 },
       { id: '51', title: '第二章', bodyHtml: '<p>二</p>', wordCount: 1 }
     ])
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/5/chapters')
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/5/chapters')
     expect(fetcher.mock.calls[0]![1]).toMatchObject({ query: { ids: '50,51' } })
   })
 
@@ -100,10 +100,10 @@ describe('content review api', () => {
     await deleteContentByModerator('5', reason, { fetcher })
 
     expect(fetcher.mock.calls.map(call => [call[0], (call[1] as { method: string, body: unknown }).method, (call[1] as { body: unknown }).body])).toEqual([
-      ['/api/admin/content/5/review', 'POST', { action: 'approve', note: '看过了', version: 3 }],
-      ['/api/admin/content/5/review', 'POST', { action: 'reject', ...reason }],
-      ['/api/admin/content/5/take-down', 'POST', reason],
-      ['/api/admin/content/5/delete', 'POST', reason]
+      ['/api/v1/admin/content/5/review', 'POST', { action: 'approve', note: '看过了', version: 3 }],
+      ['/api/v1/admin/content/5/review', 'POST', { action: 'reject', ...reason }],
+      ['/api/v1/admin/content/5/withdraw', 'POST', reason],
+      ['/api/v1/admin/content/5/delete', 'POST', reason]
     ])
   })
 
@@ -111,6 +111,6 @@ describe('content review api', () => {
     const fetcher = fetcherReturning(4)
     const payload = { title: '标题', tags: [], attachments: [], mediaReplacements: [], note: '改错字', version: 3 }
     await expect(reviseContentByModerator('5', payload, { fetcher })).resolves.toBe(4)
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/admin/content/5/revision')
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/5/revision')
   })
 })

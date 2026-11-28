@@ -73,42 +73,36 @@ function stubFetch() {
   ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string }) => {
     hits[url] = (hits[url] ?? 0) + 1
 
-    if (url === '/api/users/7/follow') {
+    if (url === '/api/v1/users/7/follow') {
       const method = options?.method ?? 'GET'
       followRequests.push(method)
       if (failFollow) throw new Error('offline')
-      return { code: 200, data: { followed: method === 'PUT' } }
+      return { data: { followed: method === 'PUT' } }
     }
 
-    if (url === '/api/users/7') {
-      return {
-        code: 200,
-        data: {
+    if (url === '/api/v1/users/7') {
+      return { data: {
           id: '7', nickname: '阿绫', avatar: null, banner: null, bio: null, ipLocation: null,
           role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
           contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
           favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
           followingCount: 12, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
           ...(standing ? { standing } : {})
-        }
-      }
+        } }
     }
-    if (url === '/api/content/authors/7/articles') return { code: 200, data: page(works) }
-    if (url === '/api/collections/users/7/articles') return { code: 200, data: page([]) }
-    if (url === '/api/forum/users/7/topics') return { code: 200, data: { items: [], nextCursor: null, hasMore: false } }
-    if (url === '/api/forum/topics/favorites') return { code: 200, data: { items: [], nextCursor: null, hasMore: false } }
-    if (url === '/api/commerce/product-favorites') return { code: 200, data: page([]) }
-    if (url === '/api/interaction/users/7/comments') {
-      return {
-        code: 200,
-        data: page([
+    if (url === '/api/v1/content/authors/7/articles') return { data: page(works) }
+    if (url === '/api/v1/collections/users/7/articles') return { data: page([]) }
+    if (url === '/api/v1/forum/users/7/topics') return { data: { items: [], nextCursor: null, hasMore: false } }
+    if (url === '/api/v1/forum/topics/favorites') return { data: { items: [], nextCursor: null, hasMore: false } }
+    if (url === '/api/v1/commerce/favorites') return { data: page([]) }
+    if (url === '/api/v1/interaction/users/7/comments') {
+      return { data: page([
           { id: '11', content: '写得好', articleType: 'VIDEO', articleId: '955', articleTitle: '某视频', articleCover: null, createTime: '2026-09-01T00:00:00Z' },
           { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
-        ])
-      }
+        ]) }
     }
-    if (url === '/api/users/7/followers') return { code: 200, data: page([]) }
-    if (url === '/api/users/7/following') return { code: 200, data: page([{ id: '9', nickname: '关注的用户', avatar: null, level: 3, bio: '用户简介' }]) }
+    if (url === '/api/v1/users/7/followers') return { data: page([]) }
+    if (url === '/api/v1/users/7/following') return { data: page([{ id: '9', nickname: '关注的用户', avatar: null, level: 3, bio: '用户简介' }]) }
     throw new Error(`unexpected fetch: ${url}`)
   })
 }
@@ -152,13 +146,13 @@ describe('user home tabs', () => {
 
     expect(activeTabLabel(wrapper)).toBe('user-home-tab-posts')
     // 落地就该只取动态那一份，不该顺手把作品也拉一遍
-    expect(hits['/api/forum/users/7/topics']).toBe(1)
-    expect(hits['/api/content/authors/7/articles']).toBeUndefined()
+    expect(hits['/api/v1/forum/users/7/topics']).toBe(1)
+    expect(hits['/api/v1/content/authors/7/articles']).toBeUndefined()
   })
 
   it('loads the public following list through the shared people panel', async () => {
     const wrapper = await renderHome({ tab: 'following' })
-    expect(hits['/api/users/7/following']).toBe(1)
+    expect(hits['/api/v1/users/7/following']).toBe(1)
     expect(wrapper.get('[data-testid="user-home-tab-following"]').text()).toContain('12')
     expect(wrapper.find('a[href="/user/9"]').exists()).toBe(true)
     const person = wrapper.get('[data-testid="user-card"]')
@@ -169,7 +163,7 @@ describe('user home tabs', () => {
   it.each(['following', 'followers'])('does not request a private %s list', async (tab) => {
     socialListsVisible = false
     const wrapper = await renderHome({ tab })
-    expect(hits[`/api/users/7/${tab}`]).toBeUndefined()
+    expect(hits[`/api/v1/users/7/${tab}`]).toBeUndefined()
     expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('未公开')
   })
 
@@ -178,7 +172,7 @@ describe('user home tabs', () => {
     const wrapper = await renderHome({ tab: 'nonsense' })
 
     expect(activeTabLabel(wrapper)).toBe('user-home-tab-works')
-    expect(hits['/api/content/authors/7/articles']).toBe(1)
+    expect(hits['/api/v1/content/authors/7/articles']).toBe(1)
   })
 
   it('writes the tab into the URL on click, and drops it again for works', async () => {
@@ -295,9 +289,9 @@ describe('user home favourites', () => {
     const wrapper = await renderHome({ tab: 'favorites' })
 
     expect(wrapper.find('[data-testid="user-home-favorite-kinds"]').exists()).toBe(false)
-    expect(hits['/api/collections/users/7/articles']).toBe(1)
-    expect(hits['/api/forum/topics/favorites']).toBeUndefined()
-    expect(hits['/api/commerce/product-favorites']).toBeUndefined()
+    expect(hits['/api/v1/collections/users/7/articles']).toBe(1)
+    expect(hits['/api/v1/forum/topics/favorites']).toBeUndefined()
+    expect(hits['/api/v1/commerce/favorites']).toBeUndefined()
   })
 
   it('does not present a private favorite count or a construction placeholder to visitors', async () => {
@@ -322,10 +316,10 @@ describe('user home favourites', () => {
     VIEWER.value = { id: '7' }
     await renderHome({ tab: 'favorites', kind: 'products' })
 
-    expect(hits['/api/commerce/product-favorites']).toBe(1)
+    expect(hits['/api/v1/commerce/favorites']).toBe(1)
     // 而不是先按 articles 取一轮再改主意：profile 没回来之前 isSelf 还是 false，
     // URL 上的 kind 此刻不作数，照它去取就是一次注定被丢弃的请求
-    expect(hits['/api/collections/users/7/articles']).toBeUndefined()
+    expect(hits['/api/v1/collections/users/7/articles']).toBeUndefined()
   })
 
   it('ignores a favourite group in the URL when the page is not yours', async () => {
@@ -333,8 +327,8 @@ describe('user home favourites', () => {
     VIEWER.value = { id: '99' }
     await renderHome({ tab: 'favorites', kind: 'products' })
 
-    expect(hits['/api/commerce/product-favorites']).toBeUndefined()
-    expect(hits['/api/collections/users/7/articles']).toBe(1)
+    expect(hits['/api/v1/commerce/favorites']).toBeUndefined()
+    expect(hits['/api/v1/collections/users/7/articles']).toBe(1)
   })
 })
 

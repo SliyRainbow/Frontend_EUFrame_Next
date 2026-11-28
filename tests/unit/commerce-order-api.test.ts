@@ -1,3 +1,5 @@
+import { paymentForm } from '../fixtures/payment-form'
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 订单接口的传输契约。
  *
@@ -7,7 +9,7 @@
  */
 import {
   cancelOrder,
-  checkoutOrders,
+  submitConfirmedCheckout,
   fetchOrderDetail,
   fetchOrders,
   isOrderAlreadyPaidError,
@@ -53,65 +55,35 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
 
 describe('commerce order api', () => {
-  it('checkoutOrders POSTs cartItemIds with the caller-provided Idempotency-Key', async () => {
-    const { calls, fetcher } = recordingFetcher([orderWire()])
-
-    const orders = await checkoutOrders(
-      { cartItemIds: ['11', '12'], idempotencyKey: 'key-abc' },
-      { fetcher }
-    )
-
-    expect(orders[0]).toMatchObject({ id: '42', buyerUserId: '7', merchantId: '9' })
-    expect(orders[0]?.lines[0]).toMatchObject({ id: '1001', productId: '31', skuId: '21' })
-    expect(calls[0]).toEqual({
-      url: '/api/commerce/orders',
-      options: {
-        retry: false,
-        method: 'POST',
-        body: { items: undefined, cartItemIds: ['11', '12'], addressId: null },
-        headers: { 'X-EUFrame-CSRF': '1', 'Idempotency-Key': 'key-abc' },
-        credentials: 'include'
-      }
-    })
+  it('submits a confirmed quote and preserves the exact receipt identifiers', async () => {
+    const receipt = { id: '9007199254740993', merchantId: '9', cashPayable: true }
+    const fetcher = vi.fn().mockResolvedValue({ data: [receipt] })
+    const totals = [{ merchantId: '9', totalAmount: '63.84', totalPoints: 640 }]
+    const orders = await submitConfirmedCheckout({ cartItemIds: ['11', '12'], confirmedTotals: totals, idempotencyKey: 'key-abc' }, { fetcher })
+    expect(orders).toEqual([receipt])
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/checkouts', expect.objectContaining({
+      method: 'POST', body: { cartItemIds: ['11', '12'], confirmedTotals: totals },
+      headers: { 'X-EUFrame-CSRF': '1', 'Idempotency-Key': 'key-abc' }
+    }))
   })
 
-  it('checkoutOrders POSTs direct items and generates a UUID key when absent', async () => {
-    const { calls, fetcher } = recordingFetcher([orderWire()])
-
-    await checkoutOrders({ items: [{ skuId: '21', quantity: 2 }] }, { fetcher })
-
-    const options = calls[0]?.options as { body: Record<string, unknown>; headers: Record<string, string> }
-    expect(options.body).toEqual({ items: [{ skuId: '21', quantity: 2 }], cartItemIds: undefined, addressId: null })
-    // 兜底生成的键是 UUID 形态；但调用方要重试就必须自己持有键，否则防重复失效
-    expect(options.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
-  })
-
-  it('checkoutOrders sends the totals the buyer confirmed, so the server can refuse a moved price', async () => {
-    const { calls, fetcher } = recordingFetcher([orderWire()])
-
-    await checkoutOrders({
-      items: [{ skuId: '21', quantity: 2 }],
-      idempotencyKey: 'key-abc',
-      confirmedTotals: [{ merchantId: '9', totalAmount: '63.84', totalPoints: 640 }]
-    }, { fetcher })
-
-    const options = calls[0]?.options as { body: Record<string, unknown> }
-    expect(options.body.confirmedTotals).toEqual([{ merchantId: '9', totalAmount: '63.84', totalPoints: 640 }])
+  it('requires an existing request key and confirmed totals before submitting', async () => {
+    const fetcher = vi.fn()
+    await expect(submitConfirmedCheckout({ items: [{ skuId: '21', quantity: 2 }], idempotencyKey: '', confirmedTotals: [] }, { fetcher })).rejects.toThrow()
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('maps the shipping and discount of an order, reading an older response without them as none', async () => {
-    const { fetcher } = recordingFetcher([
-      orderWire({ totalAmount: 82.8, shippingAmount: 8, shippingPoints: 80, discountAmount: 5 }),
-      orderWire()
-    ])
-
-    const [charged, legacy] = await checkoutOrders({ cartItemIds: ['11'] }, { fetcher })
+    const { fetcher } = recordingFetcher({ content: [
+      orderWire({ totalAmount: 82.8, shippingAmount: 8, shippingPoints: 80, discountAmount: 5 }), orderWire()
+    ], totalElements: 2, totalPages: 1, number: 0, size: 20 })
+    const { content: [charged, legacy] } = await fetchOrders({ page: 1, size: 20 }, { fetcher })
 
     expect(charged).toMatchObject({ totalAmount: '82.8', shippingAmount: '8', shippingPoints: 80, discountAmount: '5' })
     expect(legacy).toMatchObject({ shippingAmount: '0', shippingPoints: 0, discountAmount: '0' })
@@ -128,7 +100,7 @@ describe('commerce order api', () => {
     const quotes = await quoteOrders({ cartItemIds: ['11', '12'] }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/orders/quote',
+      url: '/api/v1/commerce/orders/quote',
       options: { method: 'POST', body: { cartItemIds: ['11', '12'] } }
     })
     expect(quotes).toEqual([{
@@ -151,7 +123,7 @@ describe('commerce order api', () => {
     const result = await fetchOrders({ page: 2, size: 20 }, { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders',
+      url: '/api/v1/commerce/orders',
       options: { retry: false, query: { page: 2, size: 20 }, credentials: 'include' }
     })
     expect(result.content[0]?.id).toBe('42')
@@ -166,26 +138,26 @@ describe('commerce order api', () => {
     const detail = await fetchOrderDetail('42', { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders/42',
+      url: '/api/v1/commerce/orders/42',
       options: { retry: false, credentials: 'include' }
     })
     expect(detail.order.id).toBe('42')
     expect(detail.events[0]).toMatchObject({ actor: 'BUYER', actorId: '7' })
   })
 
-  it('payOrder POSTs the method and returns the order with a passthrough payUrl', async () => {
+  it('payOrder POSTs the method and returns the order with a passthrough payment form', async () => {
     const { calls, fetcher } = recordingFetcher({
       order: orderWire({ status: 'PENDING_PAYMENT' }),
-      payUrl: 'https://order.eqmemory.cn/submit.php?pid=1&out_trade_no=EU20260920001&sign=abc'
+      payment: paymentForm()
     })
 
     const result = await payOrder('42', 'CASH', { fetcher })
 
     expect(result.order.status).toBe('PENDING_PAYMENT')
-    // payUrl 是服务端签好名的外链：原样透传，前端不解析不修改
-    expect(result.payUrl).toBe('https://order.eqmemory.cn/submit.php?pid=1&out_trade_no=EU20260920001&sign=abc')
+    // Signed form values pass through unchanged.
+    expect(result.payment).toEqual(paymentForm())
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders/42/pay',
+      url: '/api/v1/commerce/orders/42/pay',
       options: {
         retry: false,
         method: 'POST',
@@ -196,25 +168,25 @@ describe('commerce order api', () => {
     })
   })
 
-  it('payOrder with POINTS returns a null payUrl (already paid) and the order says how it was paid', async () => {
-    const { fetcher } = recordingFetcher({ order: orderWire({ status: 'PAID', paymentMethod: 'POINTS' }), payUrl: null })
+  it('payOrder with POINTS returns a null payment form (already paid) and the order says how it was paid', async () => {
+    const { fetcher } = recordingFetcher({ order: orderWire({ status: 'PAID', paymentMethod: 'POINTS' }), payment: null })
 
     const result = await payOrder('42', 'POINTS', { fetcher })
 
     expect(result.order.status).toBe('PAID')
     expect(result.order.paymentMethod).toBe('POINTS')
-    expect(result.payUrl).toBeNull()
+    expect(result.payment).toBeNull()
   })
 
   it('payOrder with BALANCE pays from the wallet without a redirect', async () => {
-    const { calls, fetcher } = recordingFetcher({ order: orderWire({ status: 'PAID' }), payUrl: null })
+    const { calls, fetcher } = recordingFetcher({ order: orderWire({ status: 'PAID' }), payment: null })
 
     const result = await payOrder('42', 'BALANCE', { fetcher })
 
-    // 余额支付即时结算：与积分一样没有 payUrl
-    expect(result.payUrl).toBeNull()
+    // 余额支付即时结算：与积分一样没有外部支付表单
+    expect(result.payment).toBeNull()
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders/42/pay',
+      url: '/api/v1/commerce/orders/42/pay',
       options: {
         retry: false,
         method: 'POST',
@@ -232,7 +204,7 @@ describe('commerce order api', () => {
 
     expect(order.status).toBe('PAID')
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders/42/sync-payment',
+      url: '/api/v1/commerce/orders/42/payment/sync',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
@@ -243,29 +215,24 @@ describe('commerce order api', () => {
     await cancelOrder('42', { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/commerce/orders/42/cancel',
+      url: '/api/v1/commerce/orders/42/cancel',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
   })
 
   it('propagates business errors (e.g. cash_not_ready) with messageKey intact', async () => {
-    const fetcher = vi.fn(async () => ({
-      code: 400,
-      message: '现金支付即将开放',
-      messageKey: 'commerce.order.cash_not_ready',
-      data: null
-    })) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(400, 'commerce.order.cash_not_ready', '现金支付即将开放')))) as unknown as Fetcher
 
     const error = await payOrder('42', 'CASH', { fetcher }).catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe(400)
-    expect((error as ApiError).messageKey).toBe('commerce.order.cash_not_ready')
+    expect((error as ApiError).status).toBe(400)
+    expect((error as ApiError).code).toBe('commerce.order.cash_not_ready')
   })
 
   it('recognises the already-paid conflict by its message key, not by 409 alone', async () => {
     const conflict = (messageKey: string) => payOrder('42', 'BALANCE', {
-      fetcher: vi.fn(async () => ({ code: 409, message: '冲突', messageKey, data: null })) as unknown as Fetcher
+      fetcher: vi.fn(async () => (Promise.reject(httpFailure(409, messageKey, '冲突'))))
     }).catch((reason: unknown) => reason)
 
     expect(isOrderAlreadyPaidError(await conflict('commerce.order.already_paid'))).toBe(true)
@@ -275,8 +242,8 @@ describe('commerce order api', () => {
   })
 
   it('recognises a price that moved after the buyer confirmed it by its message key', async () => {
-    const conflict = (messageKey: string) => checkoutOrders({ cartItemIds: ['11'] }, {
-      fetcher: vi.fn(async () => ({ code: 409, message: '冲突', messageKey, data: null })) as unknown as Fetcher
+    const conflict = (messageKey: string) => submitConfirmedCheckout({ cartItemIds: ['11'], idempotencyKey: 'test', confirmedTotals: [{ merchantId: '9', totalAmount: '19', totalPoints: 0 }] }, {
+      fetcher: vi.fn(async () => (Promise.reject(httpFailure(409, messageKey, '冲突'))))
     }).catch((reason: unknown) => reason)
 
     expect(isPriceChangedError(await conflict('commerce.order.price_changed'))).toBe(true)

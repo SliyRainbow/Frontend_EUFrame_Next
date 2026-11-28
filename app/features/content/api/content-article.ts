@@ -282,7 +282,7 @@ export function mapApiContentArticle(
 export async function fetchContentArticle(articleId: string, options: ContentArticleFetchOptions = {}): Promise<ContentArticleDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const payload = await unwrap(() => fetcher<ApiContentArticleDetail>(
-    `/api/content/articles/${encodeURIComponent(articleId)}`,
+    `/api/v1/content/articles/${encodeURIComponent(articleId)}`,
     buildOptions({ apiBase: options.baseURL, signal: options.signal })
   ), 'api.content.fetchContentArticle', { silent: true })
   return mapApiContentArticle(payload)

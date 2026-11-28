@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 买内容通行证的对话框。
  *
@@ -132,7 +133,7 @@ describe('ContentPassPurchaseDialog', () => {
   })
 
   it('submits the consents and retries with the same key', async () => {
-    api.purchasePass.mockRejectedValueOnce(new ApiError(503, 'x', { code: 503, message: 'x', messageKey: 'common.unavailable', data: null }))
+    api.purchasePass.mockRejectedValueOnce(new ApiError(503, 'x', 'common.unavailable', apiProblem(503, 'common.unavailable', 'x')))
       .mockResolvedValueOnce(RECEIPT)
     const wrapper = mountDialog()
     await check(wrapper, 'content-pass-age-attested')
@@ -150,7 +151,7 @@ describe('ContentPassPurchaseDialog', () => {
   })
 
   it('asks the page to reload when the offer went stale, without an error popup', async () => {
-    const stale = new ApiError(409, 'x', { code: 409, message: 'x', messageKey: 'content_pass.price_changed', data: null })
+    const stale = new ApiError(409, 'x', 'content_pass.price_changed', apiProblem(409, 'content_pass.price_changed', 'x'))
     api.purchasePass.mockRejectedValueOnce(stale)
     const wrapper = mountDialog(offer({ shortensCurrent: false }))
     await check(wrapper, 'content-pass-age-attested')
@@ -165,7 +166,7 @@ describe('ContentPassPurchaseDialog', () => {
   })
 
   it('explains a wallet that just ran short', async () => {
-    const short = new ApiError(400, 'x', { code: 400, message: 'x', messageKey: 'wallet.balance_insufficient', data: null })
+    const short = new ApiError(400, 'x', 'wallet.balance_insufficient', apiProblem(400, 'wallet.balance_insufficient', 'x'))
     api.purchasePass.mockRejectedValueOnce(short)
     const wrapper = mountDialog(offer({ shortensCurrent: false }))
     await check(wrapper, 'content-pass-age-attested')

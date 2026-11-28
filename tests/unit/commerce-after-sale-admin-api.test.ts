@@ -1,3 +1,4 @@
+import { httpFailure } from '../fixtures/api-problem'
 /**
  * 后台售后裁定接口的传输契约。
  *
@@ -66,7 +67,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -83,7 +84,7 @@ describe('admin after-sale api', () => {
       { fetcher, apiBase: 'http://localhost:8080' })
 
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/after-sales',
+      url: '/api/v1/admin/commerce/claims',
       options: {
         retry: false,
         baseURL: 'http://localhost:8080',
@@ -120,7 +121,7 @@ describe('admin after-sale api', () => {
 
     const detail = await fetchAdminAfterSale('501', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/after-sales/501')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/claims/501')
     expect(detail.afterSale.id).toBe('501')
     expect(detail.timeline[1]!.actorId).toBe('3')
     expect(detail.refunds[0]!.id).toBe('9001')
@@ -139,7 +140,7 @@ describe('admin after-sale api', () => {
 
     expect(result.status).toBe('REFUNDING')
     expect(calls[0]).toEqual({
-      url: '/api/admin/commerce/after-sales/501/uphold',
+      url: '/api/v1/admin/commerce/claims/501/uphold',
       options: { retry: false, method: 'POST', body: { note: '核实属实' }, headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
     // 后端的请求体是可选的：说明为空就整个不带
@@ -152,7 +153,7 @@ describe('admin after-sale api', () => {
 
     const result = await denyAfterSale('501', '商品已签收且无质量问题', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/after-sales/501/deny')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/claims/501/deny')
     expect(calls[0]!.options).toMatchObject({ method: 'POST', body: { note: '商品已签收且无质量问题' } })
     expect(result.status).toBe('CLOSED')
   })
@@ -162,19 +163,19 @@ describe('admin after-sale api', () => {
 
     const result = await retryAfterSaleRefund('501', { fetcher })
 
-    expect(calls[0]!.url).toBe('/api/admin/commerce/after-sales/501/retry-refund')
+    expect(calls[0]!.url).toBe('/api/v1/admin/commerce/claims/501/refund/retry')
     expect(calls[0]!.options).toMatchObject({ method: 'POST' })
     expect(calls[0]!.options).not.toHaveProperty('body')
     expect(result.status).toBe('REFUNDED')
   })
 
-  it('surfaces the 409 for a refund that is still unknown, with the fallback key when the backend gives none', async () => {
-    const fetcher = vi.fn(async () => ({ code: 409, message: '', data: null })) as unknown as Fetcher
+  it('surfaces the 409 for a refund that is still unknown, with its stable problem code', async () => {
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, "api.conflict", '')))) as unknown as Fetcher
 
     const error = await retryAfterSaleRefund('501', { fetcher }).catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe(409)
-    expect((error as ApiError).messageKey).toBe('api.commerce.retryAfterSaleRefund')
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).code).toBe('api.conflict')
   })
 })

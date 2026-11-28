@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 test.use({ locale: 'zh-CN' })
@@ -9,7 +10,7 @@ const sections = [
   { type: 'GALLERY', path: 'gallery', card: 'gallery-card' }
 ] as const
 const fulfill = (route: Route, data: unknown) => route.fulfill({
-  contentType: 'application/json', body: JSON.stringify({ code: 200, data })
+  contentType: 'application/json', body: JSON.stringify({ data })
 })
 
 async function enterSection(page: Page, path: string) {
@@ -29,15 +30,15 @@ for (const section of sections) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const externalIcons: string[] = []
     page.on('request', request => { if (/iconify\.(design|net)/.test(request.url())) externalIcons.push(request.url()) })
-    await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-    await page.route('**/api/system/settings', route => fulfill(route, {}))
-    await page.route('**/api/forum/boards**', route => fulfill(route, []))
-    await page.route('**/api/content/feed**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 }))
+    await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+    await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+    await page.route('**/api/v1/forum/boards**', route => fulfill(route, []))
+    await page.route('**/api/v1/content/feed**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 }))
     let requests = 0
     let failing = true
-    await page.route(/\/api\/recommendations(?:\?.*)?$/, route => {
+    await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => {
       requests++
-      if (failing) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503,"message":"Unavailable"}' })
+      if (failing) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
       const type = section.type
       const preview = type === 'VIDEO' ? { kind: type, durationMs: 60000 }
         : type === 'MUSIC' ? { kind: type, artist: '', album: '', durationMs: 60000 }

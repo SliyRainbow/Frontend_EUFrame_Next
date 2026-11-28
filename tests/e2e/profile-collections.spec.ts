@@ -1,8 +1,9 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 test.use({ locale: 'zh-CN' })
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const resultPage = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 20, first: true, last: true })
 const profile = { id: '42', nickname: '收藏设置作者', username: 'collection-owner', role: 'USER', level: 2, experience: 100,
   followerCount: 8, followingCount: 12, contentCount: 5, favoriteCount: 5, favoriteTopicCount: 0, favoriteProductCount: 0 }
@@ -22,28 +23,28 @@ async function mockProfile(page: Page, context: BrowserContext) {
   let signedIn = false
   let visibility = 'PRIVATE'
   let failSave = false
-  await context.route('**/api/users/me', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, body: '{"code":401}' }))
-  await page.route('**/api/users/42', route => fulfill(route, { ...profile, ...(signedIn ? {} : { favoriteCount: 0 }) }))
-  await page.route('**/api/content/authors/42/articles?**', route => fulfill(route, resultPage(works)))
-  await page.route('**/api/collections/users/42/articles?**', route => fulfill(route, resultPage(signedIn || visibility === 'PUBLIC' ? works : [])))
-  await page.route('**/api/collections/default/settings', route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/users/42', route => fulfill(route, { ...profile, ...(signedIn ? {} : { favoriteCount: 0 }) }))
+  await page.route('**/api/v1/content/authors/42/articles?**', route => fulfill(route, resultPage(works)))
+  await page.route('**/api/v1/collections/users/42/articles?**', route => fulfill(route, resultPage(signedIn || visibility === 'PUBLIC' ? works : [])))
+  await page.route('**/api/v1/collections/default/settings', route => {
     if (route.request().method() === 'PUT') {
-      if (failSave) return route.fulfill({ status: 503, body: '{"code":503}' })
+      if (failSave) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
       visibility = route.request().postDataJSON().visibility
     }
     return fulfill(route, { visibility })
   })
-  await page.route('**/api/users/me/privacy', route => fulfill(route, {
+  await page.route('**/api/v1/me/privacy', route => fulfill(route, {
     followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'PUBLIC'
   }))
-  await page.route('**/api/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
   })
-  await page.route('**/api/messages/unread-total', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/messages/notifications/unread-count', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   return { get visibility() { return visibility }, failNextSave: () => { failSave = true } }
 }
 
@@ -117,7 +118,7 @@ test('product favorites reuse the storefront cards without overflowing the profi
     merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: null, minPricePoints: 2500,
     originalAmount: null, originalPoints: 5000, skuCount: 7, soldOut: false, skus: [],
     productDiscount: { name: '消费立减', rate: '0.50', endsAt: null } }
-  await page.route('**/api/commerce/product-favorites?**', route => fulfill(route, resultPage([favorite, { ...favorite, id: '995302' }])))
+  await page.route('**/api/v1/commerce/favorites?**', route => fulfill(route, resultPage([favorite, { ...favorite, id: '995302' }])))
   await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=favorites&kind=products'))
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('collection-owner')

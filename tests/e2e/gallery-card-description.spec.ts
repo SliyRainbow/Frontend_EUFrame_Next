@@ -15,11 +15,11 @@ const items = [[600, 800], [900, 500], [600, 600], [600, 800]].map(([width, heig
 }))
 
 async function openGallery(page: Page) {
-  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ data }) })
   const feed = { items, nextCursor: null, hasMore: false, size: 24, seed: 1, personalized: false }
-  await page.route('**/api/content/feed**', route => route.fulfill(fulfill(feed)))
-  await page.route(/\/api\/recommendations(?:\?.*)?$/, route => route.fulfill(fulfill(feed)))
-  await page.route('**/api/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
+  await page.route('**/api/v1/content/feed**', route => route.fulfill(fulfill(feed)))
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => route.fulfill(fulfill(feed)))
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
   await page.route('**/gallery-description-*.svg', route => {
     const index = Number(route.request().url().match(/-(\d+)\.svg/)![1])
     const cover = items[index]!.cover

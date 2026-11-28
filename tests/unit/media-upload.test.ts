@@ -170,7 +170,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 
 describe('media upload API', () => {
   it('uses shared request options and keeps proxy blobs raw', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, data: session() }))
+    const fetcher = vi.fn(async () => ({ data: session() }))
     await createMediaUploadSession({
       mediaKind: 'VIDEO',
       originalFilename: 'clip.mp4',
@@ -178,7 +178,7 @@ describe('media upload API', () => {
       byteSize: 10
     }, 'idem-1', { apiBase: '/backend', fetcher: fetcher as never })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/content/media-upload-sessions', expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/media/uploads', expect.objectContaining({
       baseURL: '/backend',
       credentials: 'include',
       method: 'POST',
@@ -189,10 +189,7 @@ describe('media upload API', () => {
     }))
 
     const blob = new Blob(['part'])
-    const proxyFetcher = vi.fn(async () => ({
-      code: 200,
-      data: { partNumber: 2, byteSize: blob.size }
-    }))
+    const proxyFetcher = vi.fn(async () => ({ data: { partNumber: 2, byteSize: blob.size } }))
     await uploadProxyMediaPart('a/b', 2, blob, { fetcher: proxyFetcher as never })
     const proxyCall = proxyFetcher.mock.calls[0] as unknown as [string, FetchOptions]
     const proxyOptions = proxyCall[1]
@@ -203,7 +200,7 @@ describe('media upload API', () => {
     })
     expect(proxyOptions.headers).not.toHaveProperty('Content-Length')
 
-    const authFetcher = vi.fn(async () => ({ code: 200, data: authorization(1, 4) }))
+    const authFetcher = vi.fn(async () => ({ data: authorization(1, 4) }))
     await authorizeMediaUploadPart('a/b', 1, { fetcher: authFetcher as never })
     const authCall = authFetcher.mock.calls[0] as unknown as [string]
     expect(authCall[0]).toContain('a%2Fb')
@@ -405,10 +402,7 @@ describe('UploadTask', () => {
     expect(directHarness.requests[0]?.xhr.withCredentials).toBe(false)
     expect(directHarness.requests[0]?.headers).toEqual({ 'x-provider-token': 'allowed' })
 
-    const proxyHarness = xhrHarness(({ xhr }) => queueMicrotask(() => xhr.succeed(JSON.stringify({
-      code: 200,
-      data: { partNumber: 1, byteSize: 4, etag: 'proxy-etag' }
-    }))))
+    const proxyHarness = xhrHarness(({ xhr }) => queueMicrotask(() => xhr.succeed(JSON.stringify({ data: { partNumber: 1, byteSize: 4, etag: 'proxy-etag' } }))))
     const proxyApi = mockApi({
       create: vi.fn(async () => session({
         strategy: 'PROXY_MULTIPART', partSize: 4, totalParts: 1, expectedSize: 4, maxConcurrency: 1
@@ -421,7 +415,7 @@ describe('UploadTask', () => {
 
     expect(proxyHarness.requests[0]).toMatchObject({
       method: 'PUT',
-      url: '/api/content/media-upload-sessions/session-1/parts/1'
+      url: '/api/v1/media/uploads/session-1/parts/1'
     })
     expect(proxyHarness.requests[0]?.xhr.withCredentials).toBe(true)
     expect(proxyHarness.requests[0]?.headers).toMatchObject({

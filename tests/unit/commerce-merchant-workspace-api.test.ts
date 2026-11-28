@@ -49,7 +49,7 @@ function recordingFetcher<T>(data: T) {
   const calls: Array<{ url: string; options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
-    return { code: 200, data }
+    return data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -60,7 +60,7 @@ describe('merchant workspace api', () => {
 
     const workspace = await fetchMyShop({ fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/merchant/shop')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/merchant/shop')
     expect(workspace?.merchantId).toBe('11')
     expect(workspace?.active).toBe(true)
   })
@@ -98,7 +98,7 @@ describe('merchant workspace api', () => {
       { displayName: '改过的名字', summary: null, logoUrl: null }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/merchant/shop',
+      url: '/api/v1/commerce/merchant/shop',
       options: { method: 'PUT', body: { displayName: '改过的名字', summary: null, logoUrl: null } }
     })
     expect(updated.displayName).toBe('改过的名字')
@@ -111,7 +111,7 @@ describe('shipping address api', () => {
 
     const addresses = await fetchMyAddresses({ fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/addresses')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/addresses')
     expect(addresses.map(address => address.id)).toEqual(['501', '502'])
   })
 
@@ -130,7 +130,7 @@ describe('shipping address api', () => {
     }, { fetcher })
 
     expect(calls[0]).toMatchObject({
-      url: '/api/commerce/addresses',
+      url: '/api/v1/commerce/addresses',
       options: { method: 'POST', body: { receiverName: '阿绫', makeDefault: true } }
     })
   })
@@ -149,19 +149,19 @@ describe('shipping address api', () => {
       makeDefault: false
     }, { fetcher })
 
-    expect(calls[0]?.url).toBe('/api/commerce/addresses/501')
+    expect(calls[0]?.url).toBe('/api/v1/commerce/addresses/501')
     expect((calls[0]?.options as { method: string }).method).toBe('PUT')
   })
 
   it('markAddressDefault and deleteAddress hit their own verbs', async () => {
     const markCall = recordingFetcher(addressWire())
     await markAddressDefault('501', { fetcher: markCall.fetcher })
-    expect(markCall.calls[0]?.url).toBe('/api/commerce/addresses/501/default')
+    expect(markCall.calls[0]?.url).toBe('/api/v1/commerce/addresses/501/default')
     expect((markCall.calls[0]?.options as { method: string }).method).toBe('POST')
 
-    const deleteCall = recordingFetcher(null)
+    const deleteCall = recordingFetcher(undefined)
     await deleteAddress('501', { fetcher: deleteCall.fetcher })
-    expect(deleteCall.calls[0]?.url).toBe('/api/commerce/addresses/501')
+    expect(deleteCall.calls[0]?.url).toBe('/api/v1/commerce/addresses/501')
     expect((deleteCall.calls[0]?.options as { method: string }).method).toBe('DELETE')
   })
 })

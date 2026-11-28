@@ -11,7 +11,7 @@
  */
 import type { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/error-message'
-import { ApiBusinessCode } from '../../services/api-business-code'
+import { ApiProblemCode } from '../../services/api-problem-code'
 
 export interface FeedbackLike {
   success(input?: unknown): void
@@ -44,12 +44,12 @@ export function announceSessionEnded(deps: Pick<ErrorDispatchDeps, 'feedback' | 
 export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): void {
   const { feedback, isAuthenticated, logout, goToAuthPage, t } = deps
 
-  // 40102（B6）：刷新令牌被拒（无效/已撤销/盗用后 family 撤销）。会话结束已由协调器清理并提示过
+  // auth.refresh_rejected（B6）：刷新令牌被拒（无效/已撤销/盗用后 family 撤销）。会话结束已由协调器清理并提示过
   // （announceSessionEnded），这里不再重复；会话在刷新途中换了人时协调器不清理，这里更不能替新会话登出。
-  if (error.code === ApiBusinessCode.REFRESH_REJECTED) return
-  // 40101（B6）：access 过期且没能续上。刷新被拒时本地登录态已由协调器清掉、也提示过；
-  // 本地还登录着，说明会话没有结束（比如刷新成功后重放仍是 40101），才由这里提示。
-  if (error.code === ApiBusinessCode.ACCESS_EXPIRED) {
+  if (error.code === ApiProblemCode.REFRESH_REJECTED) return
+  // auth.access_expired（B6）：access 过期且没能续上。刷新被拒时本地登录态已由协调器清掉、也提示过；
+  // 本地还登录着，说明会话没有结束（比如刷新成功后重放仍是 auth.access_expired），才由这里提示。
+  if (error.code === ApiProblemCode.ACCESS_EXPIRED) {
     if (isAuthenticated.value && !error.silent) feedback.warning({ title: t('feedback.loginExpired') })
     return
   }
@@ -57,7 +57,12 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
   // 401：登录态过期 / 未登录请求受限。
   // 已登录态先清除 session（防止后续接口继续踩 401），再决定要不要弹 UI；
   // silent 标志由调用方在 catch 里设置——通常是登录弹窗自身已经显示了内联错误。
-  if (error.code === 401) {
+  if (error.code === 'auth.invalid_credentials' || error.code === 'auth.account_disabled') {
+    if (!error.silent) feedback.error(resolveErrorMessage(error, t, 'feedback.error.default'))
+    return
+  }
+
+  if (error.status === 401) {
     const wasAuthed = isAuthenticated.value
     if (wasAuthed) {
       logout()
@@ -73,22 +78,22 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
 
   if (error.silent) return
 
-  // 40331：内容分级受限 —— 详情页自己渲染引导界面（登录 / 申请通行证），全局不再弹 toast。
-  if (error.code === ApiBusinessCode.RATING_RESTRICTED) return
+  // content.rating_restricted：内容分级受限 —— 详情页自己渲染引导界面（登录 / 申请通行证），全局不再弹 toast。
+  if (error.code === ApiProblemCode.RATING_RESTRICTED) return
 
-  if (error.code === 403) {
+  if (error.status === 403) {
     feedback.error({ title: t('feedback.forbidden') })
     return
   }
-  if (error.code === 429) {
+  if (error.status === 429) {
     feedback.warning({ title: resolveErrorMessage(error, t, 'feedback.rateLimited') })
     return
   }
-  if (error.code === 0) {
+  if (error.status === 0) {
     feedback.error({ title: t('feedback.network') })
     return
   }
-  if (error.code >= 500) {
+  if (error.status >= 500) {
     feedback.error({ title: t('feedback.serverError') })
     return
   }

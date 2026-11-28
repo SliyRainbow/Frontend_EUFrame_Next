@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { StorefrontProduct } from '../../app/features/commerce/model/storefront'
 import type { ShopOffers } from '../../app/features/commerce/model/promotion'
@@ -5,7 +6,7 @@ import type { ShopOffers } from '../../app/features/commerce/model/promotion'
 test.use({ locale: 'zh-CN' })
 const productId = '994800'
 const images = ['/product-layout-front.svg', '/product-layout-back.svg']
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
@@ -28,20 +29,20 @@ async function openProduct(page: Page, detail = product(), options: { failImage?
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: options.reducedMotion ?? 'reduce' })
-  await page.route('**/api/users/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{"code":401}' }))
-  await page.route('**/api/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(`**/api/commerce/storefront/products/${productId}`, async route => {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}`, async route => {
     await options.delayProduct
-    if (options.failProduct?.()) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":503}' })
+    if (options.failProduct?.()) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
     return fulfill(route, detail)
   })
-  await page.route(`**/api/commerce/storefront/products/${productId}/evaluation-summary`, route => fulfill(route, {
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}/evaluations/summary`, route => fulfill(route, {
     total: 0, averageScore: null, positive: 0, neutral: 0, negative: 0, withImages: 0, systemDefaults: 0,
     countByScore: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
   }))
-  await page.route(`**/api/commerce/storefront/products/${productId}/evaluations?**`, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 1, size: 10 }))
-  await page.route('**/api/commerce/storefront/shops/*/offers', route => fulfill(route, options.offers ?? {
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}/evaluations?**`, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 1, size: 10 }))
+  await page.route('**/api/v1/commerce/storefront/shops/*/offers', route => fulfill(route, options.offers ?? {
     shipping: { feeAmount: '0.00', feePoints: 0, freeOverAmount: null, freeOverPoints: null }, spendDiscount: null
   }))
   await page.route('**/product-layout-*.svg', route => {

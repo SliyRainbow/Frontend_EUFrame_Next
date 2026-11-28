@@ -9,10 +9,10 @@ import {
 /**
  * 后台推荐效果（编辑及以上）：首页和分区个性化推荐各召回渠道的曝光与点击，按用户去重。
  *
- *   GET /api/admin/recommendation/metrics?days=14
+ *   GET /api/v1/admin/recommendation/metrics?days=14
  *     -> { from, to, totals: [{ reason, impressions, clicks }], days: [{ date, reason, impressions, clicks }] }
  */
-const PATH = '/api/admin/recommendation/metrics'
+const PATH = '/api/v1/admin/recommendation/metrics'
 
 /** 与服务端 HomeFeedMetricsQuery.MAX_DAYS 一致。 */
 export const MAX_METRICS_DAYS = 90

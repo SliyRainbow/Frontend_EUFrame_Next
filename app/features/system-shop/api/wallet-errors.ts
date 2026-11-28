@@ -5,5 +5,5 @@ import { ApiError } from '../../../services/http'
  * 不弹通用的错误提示。后端整笔回滚，什么都没扣。
  */
 export function isInsufficientFundsError(error: unknown): boolean {
-  return error instanceof ApiError && error.messageKey === 'wallet.balance_insufficient'
+  return error instanceof ApiError && error.code === 'wallet.balance_insufficient'
 }

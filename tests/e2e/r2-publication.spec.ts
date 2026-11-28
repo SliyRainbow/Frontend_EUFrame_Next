@@ -35,7 +35,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     }
   })
   const document = await page.goto('/auth/login')
-  const originsResponse = await page.request.get('/api/system/storage/browser-origins')
+  const originsResponse = await page.request.get('/api/v1/system/storage/origins')
   const origins = (await originsResponse.json()).data.origins as string[]
   expect(origins.some(origin => origin.endsWith('.r2.cloudflarestorage.com'))).toBe(true)
   for (const origin of origins) expect(document?.headers()['content-security-policy']).toContain(origin)
@@ -52,7 +52,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
   await page.getByTestId('content-body-input').locator('[contenteditable="true"]')
     .fill('Synthetic test image. This article is never published to the real website.')
   const initiated = page.waitForResponse(response => response.request().method() === 'POST'
-    && new URL(response.url()).pathname === '/api/content/media-upload-sessions')
+    && new URL(response.url()).pathname === '/api/v1/media/uploads')
   await page.getByTestId('gallery-image-editor').locator('input[type="file"]').setInputFiles({
     name: 'r2-browser-smoke.png', mimeType: 'image/png', buffer: payload
   })
@@ -66,13 +66,13 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
   expect(completedParts.size).toBe(upload.totalParts)
   test.info().annotations.push({ type: 'R2 smoke', description: 'multipart transfer and retry completed' })
   await page.getByTestId('gallery-image-set-cover-0').click()
-  const completed = await page.request.get(`/api/content/media-upload-sessions/${upload.sessionId}`)
+  const completed = await page.request.get(`/api/v1/media/uploads/${upload.sessionId}`)
   const session = (await completed.json()).data
   expect(session.status).toBe('COMPLETED')
   expect(session.assetId).toBeTruthy()
   await expect(page.getByTestId('content-title-input')).toHaveValue(title)
   const created = page.waitForResponse(response => response.request().method() === 'POST'
-    && new URL(response.url()).pathname === '/api/content/articles')
+    && new URL(response.url()).pathname === '/api/v1/content/articles')
   await page.getByTestId('editor-save').click()
   const createResponse = await created
   expect(createResponse.status()).toBe(201)
@@ -82,26 +82,26 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     await expect(page).toHaveURL(new RegExp(`/creator/${articleId}$`))
     await expect(page.getByTestId('editor-submit')).toBeEnabled()
     const submitted = page.waitForResponse(response => response.request().method() === 'PUT'
-      && new URL(response.url()).pathname === `/api/content/articles/${articleId}`)
+      && new URL(response.url()).pathname === `/api/v1/content/articles/${articleId}`)
     await page.getByTestId('editor-submit').click()
     const submission = await submitted
     expect(submission.status()).toBe(200)
     const submittedVersion = (await submission.json()).data.version
-    const submittedEdit = await page.request.get(`/api/content/articles/${articleId}/edit`)
+    const submittedEdit = await page.request.get(`/api/v1/content/articles/${articleId}/edit`)
     const submittedArticle = (await submittedEdit.json()).data.article
     if (submittedArticle.status === 'IN_REVIEW') {
-      const approval = await page.request.post(`/api/admin/content/${articleId}/review`, {
+      const approval = await page.request.post(`/api/v1/admin/content/${articleId}/review`, {
         headers: { 'X-EUFrame-CSRF': '1', Origin: baseURL! },
         data: { action: 'approve', version: submittedVersion, note: 'Isolated R2 browser validation' }
       })
       expect(approval.status()).toBe(200)
     }
-    const detail = await page.request.get(`/api/content/articles/${articleId}`)
+    const detail = await page.request.get(`/api/v1/content/articles/${articleId}`)
     expect(detail.status()).toBe(200)
     expect((await detail.json()).data.status).toBe('PUBLISHED')
     test.info().annotations.push({ type: 'R2 smoke', description: 'article published in the disposable database' })
     const readback = await test.step('read the complete R2 object through the authorized browser route', () => page.evaluate(async (assetId) => {
-      const response = await fetch(`/api/content/media-assets/${assetId}/content`, { signal: AbortSignal.timeout(60_000) })
+      const response = await fetch(`/api/v1/media/${assetId}/content`, { signal: AbortSignal.timeout(60_000) })
       const content = await response.arrayBuffer()
       const digest = await crypto.subtle.digest('SHA-256', content)
       return { status: response.status, bytes: content.byteLength,
@@ -122,14 +122,14 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
         putAttempts, interrupted, published: true, rendered: true, readback })
     })
   } finally {
-    const edit = await page.request.get(`/api/content/articles/${articleId}/edit`)
+    const edit = await page.request.get(`/api/v1/content/articles/${articleId}/edit`)
     if (edit.ok()) {
       const version = (await edit.json()).data.article.version
-      const deleted = await page.request.delete(`/api/content/articles/${articleId}?expectedVersion=${version}`, {
+      const deleted = await page.request.delete(`/api/v1/content/articles/${articleId}?expectedVersion=${version}`, {
         headers: { 'X-EUFrame-CSRF': '1', Origin: baseURL!, Referer: `${baseURL}/` }
       })
-      expect(deleted.status()).toBe(200)
-      expect((await page.request.get(`/api/content/articles/${articleId}`)).status()).toBe(404)
+      expect(deleted.status()).toBe(204)
+      expect((await page.request.get(`/api/v1/content/articles/${articleId}`)).status()).toBe(404)
     }
   }
 })

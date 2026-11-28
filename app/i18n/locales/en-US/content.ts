@@ -116,6 +116,7 @@ export default {
     }
   },
   pages: {
+    paymentChannel: { choosePerOrder: 'Choose a payment channel for each order in the order center after checkout.', label: 'Online payment channel', loading: 'Loading payment channels…', unavailable: 'Online payments are currently unavailable', alipay: 'Alipay', wechat: 'WeChat Pay', continue: 'Continue to payment' },
     common: {
       empty: 'No content to display yet'
     },
@@ -314,6 +315,7 @@ export default {
       submit: 'Pay now',
       submitting: 'Submitting…',
       submitted: 'Payment successful',
+      previousCheckout: 'This checkout already created orders with a different confirmation. Review them before paying.',
       submittedSplit: 'Order placed: split into multiple orders by seller — pay each one in the order center',
       submittedUnpaid: 'Order placed, but some orders are unpaid — finish paying in the order center'
     },

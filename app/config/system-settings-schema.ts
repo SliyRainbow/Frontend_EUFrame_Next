@@ -164,10 +164,13 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-credit-card',
     fields: [
       { key: 'epayEnabled', type: 'boolean', default: false, wide: true },
+      { key: 'epayAlipayEnabled', type: 'boolean', default: false, hasHelp: true },
+      { key: 'epayWechatEnabled', type: 'boolean', default: false, hasHelp: true },
       { key: 'epayGateway', type: 'url', default: 'https://order.eqmemory.cn', hasHelp: true },
       { key: 'epayPid', type: 'text', default: '' },
       // 密钥只写不读：与邮件密码同一套 sensitive 语义，不经公开接口下发
-      { key: 'epayKey', type: 'password', default: '', sensitive: true, hasHelp: true }
+      { key: 'epayMerchantPrivateKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true },
+      { key: 'epayPlatformPublicKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true }
     ]
   },
   {

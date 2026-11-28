@@ -135,7 +135,7 @@ beforeEach(() => {
   lookupMediaAssets.mockReset()
   lookupMediaAssets.mockResolvedValue([])
   resolveMediaAccess.mockReset()
-  resolveMediaAccess.mockResolvedValue('/api/content/media-assets/1/content')
+  resolveMediaAccess.mockResolvedValue('/api/v1/media/1/content')
   startUpload.mockReset()
   createTask.mockReset()
   uploadTasks.value = []
@@ -387,7 +387,7 @@ describe('MediaAssetLibraryDialog', () => {
     })
 
     const image = document.body.querySelector<HTMLImageElement>('[data-testid="media-library-item-asset-1"] img')
-    expect(image?.getAttribute('src')).toBe('/api/content/media-assets/asset-1/content')
+    expect(image?.getAttribute('src')).toBe('/api/v1/media/asset-1/content')
     expect(image?.getAttribute('loading')).toBe('lazy')
     expect(document.body.querySelector('[data-testid="media-library-item-asset-1"]')?.textContent).toContain('1200 × 800')
     wrapper.unmount()

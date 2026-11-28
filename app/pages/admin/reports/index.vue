@@ -210,7 +210,7 @@ async function confirmHandle() {
       try {
         await runTargetAction(chosenAction, target.report, trimmedNote, request.signal)
       } catch (error) {
-        if (!(error instanceof ApiError && (error.code === 404 || error.code === 409))) throw error
+        if (!(error instanceof ApiError && (error.status === 404 || error.status === 409))) throw error
       }
     }
     if (!request.current()) return

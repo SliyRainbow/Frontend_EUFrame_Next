@@ -1,3 +1,4 @@
+import { apiProblem } from '../fixtures/api-problem'
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { revealGameDownloadLink } from '../../app/features/content/api/game-download-links'
@@ -14,16 +15,16 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 
 describe('revealGameDownloadLink', () => {
   it('unwraps the Result envelope and treats a missing code as empty', async () => {
-    const fetcher = vi.fn(async () => ({ code: 200, data: { url: 'https://pan.baidu.com/s/1abc', extractionCode: null } }))
+    const fetcher = vi.fn(async () => ({ data: { url: 'https://pan.baidu.com/s/1abc', extractionCode: null } }))
 
     await expect(revealGameDownloadLink('9223372036854775807', { fetcher: fetcher as never }))
       .resolves.toEqual({ url: 'https://pan.baidu.com/s/1abc', extractionCode: '' })
-    expect(fetcher).toHaveBeenCalledWith('/api/content/game-download-links/9223372036854775807', expect.objectContaining({ credentials: 'include' }))
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/games/links/9223372036854775807', expect.objectContaining({ credentials: 'include' }))
   })
 
   it('surfaces refusals as ApiError so 401 / 429 reach the global toast', async () => {
     const fetcher = vi.fn(async () => {
-      throw Object.assign(new Error('too many'), { data: { code: 429, message: '下载过于频繁' } })
+      throw Object.assign(new Error('too many'), { data: apiProblem(429, "api.rate_limited", '下载过于频繁') })
     })
 
     await expect(revealGameDownloadLink('5', { fetcher: fetcher as never })).rejects.toBeInstanceOf(ApiError)

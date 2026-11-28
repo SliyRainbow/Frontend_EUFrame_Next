@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 买装扮的对话框。
  *
@@ -59,7 +60,7 @@ function mountDialog(item: DecorationItem | null = FRAME) {
 }
 
 function serverError(code: number, messageKey: string) {
-  return new ApiError(code, messageKey, { code, message: messageKey, messageKey, data: null })
+  return new ApiError(code, messageKey, messageKey, apiProblem(code, messageKey, messageKey))
 }
 
 describe('DecorationPurchaseDialog', () => {

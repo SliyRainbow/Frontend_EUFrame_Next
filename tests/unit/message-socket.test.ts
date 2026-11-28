@@ -75,7 +75,7 @@ describe('createMessageSocketClient', () => {
     const handler = vi.fn()
     client.subscribeReadBulk(handler)
     fake.subscriptions[0]!.callback({ body: JSON.stringify({ readerId: '42', readThroughId: '9223372036854775807' }) })
-    expect(handler).toHaveBeenCalledWith([], { readerId: '42', readThroughId: '9223372036854775807' })
+    expect(handler).toHaveBeenCalledWith({ readerId: '42', readThroughId: '9223372036854775807' })
   })
   it('connects via the injected factory and reports connection state', async () => {
     const fake = createFakeStompClient()
@@ -129,24 +129,18 @@ describe('createMessageSocketClient', () => {
     expect(ids).toEqual(['42', '77'])
   })
 
-  it('subscribes /user/exchange/amq.direct/read-bulk and parses JSON arrays of message ids', async () => {
+  it('accepts conversation watermarks and rejects legacy arrays', async () => {
     const fake = createFakeStompClient()
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
-
-    const batches: string[][] = []
-    client.subscribeReadBulk((ids) => batches.push(ids))
-
+    const handler = vi.fn()
+    client.subscribeReadBulk(handler)
     expect(fake.subscriptions[0]!.destination).toBe('/user/exchange/amq.direct/read-bulk')
-
-    fake.subscriptions[0]!.callback({ body: JSON.stringify([1, 2, 3]) })
-    // 非数组 / 空数组 / 非数字应被丢弃
-    fake.subscriptions[0]!.callback({ body: JSON.stringify({ wrong: true }) })
-    fake.subscriptions[0]!.callback({ body: JSON.stringify([]) })
-    fake.subscriptions[0]!.callback({ body: JSON.stringify(['a', 'b']) })
-    fake.subscriptions[0]!.callback({ body: JSON.stringify([99, 'x', 100]) })
-
-    expect(batches).toEqual([['1', '2', '3'], ['99', '100']])
+    fake.subscriptions[0]!.callback({ body: JSON.stringify({ readerId: '7', readThroughId: '103' }) })
+    for (const invalid of [[1, 2, 3], { wrong: true }, [], ['a', 'b']]) {
+      fake.subscriptions[0]!.callback({ body: JSON.stringify(invalid) })
+    }
+    expect(handler).toHaveBeenCalledExactlyOnceWith({ readerId: '7', readThroughId: '103' })
   })
 
   it('publishes /app/private-message with a normalized JSON body and forwards clientId when given', async () => {

@@ -10,7 +10,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await loginLiveFixture(page)
-  const response = await context.request.get('/api/forum/boards')
+  const response = await context.request.get('/api/v1/forum/boards')
   expect(response.status()).toBe(200)
   const boards = (await response.json()).data as Array<{ slug: string, name: string, postAccess: string }>
   const board = boards.find(item => ['ALL', 'SIGNIN'].includes(item.postAccess))!
@@ -36,9 +36,9 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByTestId('editor-cover-upload').click()
   await (await choosing).setFiles({ name: 'forum-cover.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64') })
   const coverImage = page.locator('.forum-field-cover img')
-  await expect(coverImage).toHaveAttribute('src', /\/api\/content\/media-assets\/\d+\/content$/)
+  await expect(coverImage).toHaveAttribute('src', /\/api\/v1\/media\/\d+\/content$/)
   const coverUrl = await coverImage.getAttribute('src')
-  const creating = page.waitForResponse(reply => reply.url().endsWith('/api/forum/topics') && reply.request().method() === 'POST')
+  const creating = page.waitForResponse(reply => reply.url().endsWith('/api/v1/forum/topics') && reply.request().method() === 'POST')
   await page.getByTestId('editor-save-draft').click()
   const created = await creating
   expect(created.status(), await created.text()).toBe(200)
@@ -74,7 +74,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await comments.getByTestId('comment-submit').click()
   const reply = comments.getByTestId('comment-item').filter({ hasText: '论坛完整流程验收回复。' })
   await expect(reply).toHaveCount(1)
-  const liking = page.waitForResponse(result => result.request().method() === 'POST' && /\/replies\/\d+\/reaction$/.test(result.url()))
+  const liking = page.waitForResponse(result => result.request().method() === 'PUT' && /\/replies\/\d+\/reactions\/like$/.test(result.url()))
   await reply.getByTestId('comment-like-button').click()
   expect((await liking).status()).toBe(200)
   await page.reload()
@@ -86,7 +86,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByTestId('forum-topic-delete').click()
   await page.getByTestId('forum-confirm-submit').click()
   await expect(page).toHaveURL(/\/community$/)
-  expect((await context.request.get(`/api/forum/topics/${topicId}`)).status()).toBe(404)
+  expect((await context.request.get(`/api/v1/forum/topics/${topicId}`)).status()).toBe(404)
   await page.goto('/creator/topics')
   await expect(page.getByTestId('creator-topics-loading')).toHaveCount(0)
   await expect(page.getByTestId('creator-topic-row').filter({ hasText: publishedTitle })).toHaveCount(0)

@@ -13,7 +13,7 @@ import {
  * <p>只有回复，没有删除 / 修改 / 屏蔽——商户对评价只有回复权，后端也没有那些端点。
  * 接口不接受 merchantId：看哪家店由登录者的店主身份决定。</p>
  */
-const BASE_PATH = '/api/commerce/merchant/evaluations'
+const BASE_PATH = '/api/v1/commerce/merchant/evaluations'
 
 export async function fetchMerchantEvaluations(
   request: { replied?: EvaluationReplyFilter, page: number, size: number },

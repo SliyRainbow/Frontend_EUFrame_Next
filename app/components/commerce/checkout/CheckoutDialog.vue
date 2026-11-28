@@ -14,6 +14,7 @@ import ModalDialog from '../../ui/ModalDialog.vue'
 import CheckoutAddressPicker from './CheckoutAddressPicker.vue'
 import CheckoutGroupSummary from './CheckoutGroupSummary.vue'
 import CheckoutPayMethods from './CheckoutPayMethods.vue'
+import PaymentChannelPicker from '../PaymentChannelPicker.vue'
 import MerchantAvatar from '../MerchantAvatar.vue'
 import QuantityStepper from '../QuantityStepper.vue'
 import { useCheckout, type CheckoutBlocker, type CheckoutSource } from '../../../composables/commerce/useCheckout'
@@ -214,6 +215,13 @@ function blockerMessage(blocker: CheckoutBlocker): string {
           :wallet="checkout.wallet.value"
           :loading="!checkout.payOptionsReady.value"
           @update:model-value="checkout.choosePayMethod"
+        />
+        <PaymentChannelPicker
+          v-if="checkout.payMethod.value === 'CASH'"
+          v-model="checkout.onlineChannel.value"
+          :disabled="checkout.submitting.value"
+          :deferred="checkout.payPerOrder.value"
+          @availability="checkout.channelsAvailable.value = $event"
         />
         <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.previewHint') }}</p>
       </aside>

@@ -15,6 +15,8 @@ vi.mock('../../../app/features/content/api/media-files', async importOriginal =>
   ...await importOriginal<typeof import('../../../app/features/content/api/media-files')>(),
   loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
 }))
+const grants = vi.hoisted(() => ({ get: vi.fn() }))
+vi.mock('../../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: grants.get }))
 const session = { sessionKey: ref('guest:1') }
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 
@@ -37,6 +39,8 @@ interface MockArtplayer {
   play: ReturnType<typeof vi.fn<() => Promise<void>>>
   pause: ReturnType<typeof vi.fn<() => void>>
   readonly playing: boolean
+  video: HTMLVideoElement
+  emit: (event: string) => void
 }
 
 const lastPlayer = () => (globalThis as Record<string, unknown>).__lastMockArtplayer as MockArtplayer
@@ -51,6 +55,20 @@ const tagged: VideoPlayerSubtitle = { url: '/ep1.en.srt', type: 'srt', label: '<
 
 describe('VideoPlayerPanel subtitles', () => {
   beforeEach(() => { session.sessionKey.value = 'guest:1' })
+
+  it('lets the viewer retry the same episode after its initial grant fails', async () => {
+    grants.get.mockRejectedValueOnce(new Error('Media service temporarily unavailable'))
+      .mockResolvedValueOnce({ url: '/recovered.mp4', credentials: 'include', method: 'GET', headers: {} })
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ sourceUrl: '/api/v1/media/7/content' }) }, global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="video-player-skeleton"]').exists()).toBe(false)
+    const retry = wrapper.get('[data-testid="video-player-retry"]')
+    await retry.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="load-error-state"]').exists()).toBe(false)
+    expect(lastPlayer().url).toBe('/recovered.mp4')
+    wrapper.unmount()
+  })
 
   it('shows the first subtitle when playback starts and lists every one under settings', async () => {
     mount(VideoPlayerPanel, { props: { player: player({ subtitles: [chinese, tagged] }) }, global })
@@ -118,6 +136,34 @@ describe('VideoPlayerPanel subtitles', () => {
     // 片源可能跳到媒体网关，网关只认本浏览器的会话 cookie
     expect(lastPlayer().option.moreVideoAttr).toMatchObject({ crossOrigin: 'use-credentials' })
     expect(lastPlayer().option.contextmenu?.map(item => item.html)).toEqual(['视频统计信息'])
+  })
+
+  it('uses anonymous CORS for provider grants and restores playback after an expired range request', async () => {
+    grants.get.mockResolvedValueOnce({ url: 'https://objects.example/first', method: 'GET', headers: {},
+      credentials: 'omit', expiresAt: '2000-01-01T00:00:00Z' })
+    const wrapper = mount(VideoPlayerPanel, { props: { player: player({ sourceUrl: '/api/v1/media/7/content' }) }, global })
+    await flushPromises()
+    const art = lastPlayer()
+    expect(art.url).toBe('https://objects.example/first')
+    expect(art.option.moreVideoAttr).toMatchObject({ crossOrigin: 'anonymous' })
+    art.currentTime = 240
+    await art.play()
+    grants.get.mockResolvedValueOnce({ url: 'https://objects.example/renewed', method: 'GET', headers: {},
+      credentials: 'omit', expiresAt: '2099-01-01T00:00:00Z' })
+    art.emit('video:error')
+    art.emit('video:error')
+    await flushPromises()
+    expect(art.switchUrl).toHaveBeenCalledTimes(1)
+    expect(art.switchUrl).toHaveBeenCalledWith('https://objects.example/renewed')
+    expect(art.video.crossOrigin).toBe('anonymous')
+    expect(art.currentTime).toBe(240)
+    expect(art.playing).toBe(true)
+    grants.get.mockResolvedValueOnce({ url: 'https://gateway.example/next', method: 'GET', headers: {},
+      credentials: 'include', expiresAt: '2099-01-01T00:00:00Z' })
+    await wrapper.setProps({ player: player({ sourceUrl: '/api/v1/media/8/content' }) })
+    await flushPromises()
+    expect(art.switchUrl).toHaveBeenLastCalledWith('https://gateway.example/next')
+    expect(art.video.crossOrigin).toBe('use-credentials')
   })
 
   it('previews without danmaku, the floating mini player or resuming from last time', async () => {

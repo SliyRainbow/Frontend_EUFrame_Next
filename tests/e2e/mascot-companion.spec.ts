@@ -5,19 +5,17 @@ test.use({ locale: 'zh-CN' })
 test('mascot companion defaults to left-sidebar peeking cat pose, tracks sidebar collapse, expands without speech-bubble shift, and answers archive queries', async ({ page }, info) => {
   const isMobile = info.project.name.includes('mobile')
 
-  await page.route('**/api/content/feed**', route => route.fulfill({
+  await page.route('**/api/v1/content/feed**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ code: 200, data: { items: [], nextCursor: null, hasMore: false, size: 20 } })
+    body: JSON.stringify({ data: { items: [], nextCursor: null, hasMore: false, size: 20 } })
   }))
-  await page.route('**/api/recommendations**', route => route.fulfill({
+  await page.route('**/api/v1/recommendations**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ code: 200, data: { items: [], nextCursor: null, hasMore: false, size: 20 } })
+    body: JSON.stringify({ data: { items: [], nextCursor: null, hasMore: false, size: 20 } })
   }))
-  await page.route('**/api/search/result**', route => route.fulfill({
+  await page.route('**/api/v1/search/result**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({
-      code: 200,
-      data: {
+    body: JSON.stringify({ data: {
         content: [
           {
             id: '424',
@@ -42,8 +40,7 @@ test('mascot companion defaults to left-sidebar peeking cat pose, tracks sidebar
         size: 4,
         first: true,
         last: true
-      }
-    })
+      } })
   }))
 
   if (!isMobile) {

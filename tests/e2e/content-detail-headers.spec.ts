@@ -70,21 +70,21 @@ function article(type: ContentArticleType): ApiContentArticleDetail {
   }
 }
 
-const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
+const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function openDetail(page: Page, section: typeof sections[number]) {
   const detail = article(section.type)
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: section.preview }], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.route(`**/api/content/articles/${articleId}`, route => fulfill(route, detail))
-  await page.route(`**/api/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route(`**/api/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
-  await page.route(`**/api/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
-  await page.route(`**/api/recommendations/related/${articleId}?**`, route => fulfill(route, []))
-  await page.route('**/api/content/video-episodes/*/danmaku**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null }))
-  await page.route('**/api/content/video-episodes/*/watching', route => fulfill(route, { watching: 0 }))
-  await page.route('**/api/users/42', route => fulfill(route, { id: '42', nickname: '作品发布者', role: 'USER', level: 1 }))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: section.preview }], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, detail))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
+  await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
+  await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
+  await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
+  await page.route('**/api/v1/content/videos/episodes/*/danmaku**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null }))
+  await page.route('**/api/v1/content/videos/episodes/*/watching', route => fulfill(route, { watching: 0 }))
+  await page.route('**/api/v1/users/42', route => fulfill(route, { id: '42', nickname: '作品发布者', role: 'USER', level: 1 }))
   await page.route('**/detail-header-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#40545e"/><circle cx="600" cy="120" r="80" fill="#eddaa7"/></svg>' }))
   await page.route('**/detail-header-media/*.mp4', route => route.fulfill({ contentType: route.request().url().includes('/track-') ? 'audio/mp4' : 'video/mp4', body: playback }))
   await page.route('**/detail-header-subtitles.vtt', route => route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n晨光照亮归途。\n' }))

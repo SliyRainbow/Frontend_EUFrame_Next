@@ -12,7 +12,7 @@ import { useRecommendationCardFeedback } from '../../app/composables/recommendat
 import { ApiError } from '../../app/services/http'
 import { fetchNotInterestedOptions } from '../../app/features/recommendation/api/recommendation-explanation'
 import { markNotInterested, undoNotInterested } from '../../app/features/recommendation/api/not-interested'
-import { reportRecommendationClick } from '../../app/features/recommendation/api/recommendations'
+import { reportRecommendationExposure } from '../../app/features/recommendation/api/recommendations'
 import type { NotInterestedOptions } from '../../app/features/recommendation/model/recommendation'
 
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
@@ -28,14 +28,16 @@ vi.mock('../../app/features/recommendation/api/not-interested', () => ({
   undoNotInterested: vi.fn()
 }))
 vi.mock('../../app/features/recommendation/api/recommendations', () => ({
-  reportRecommendationClick: vi.fn()
+  reportRecommendationExposure: vi.fn()
 }))
 
 const session = useAuthSession() as unknown as { sessionKey: Ref<string> }
 const fetchOptions = vi.mocked(fetchNotInterestedOptions)
 const mark = vi.mocked(markNotInterested)
 const undo = vi.mocked(undoNotInterested)
-const reportClick = vi.mocked(reportRecommendationClick)
+const reportClick = vi.mocked(reportRecommendationExposure)
+
+const TRACKING = { batchId: '11111111-1111-4111-8111-111111111111' }
 
 const OPTIONS: NotInterestedOptions = { articleId: '42', author: { id: '7', name: '小明' }, tags: [{ id: '20', name: '暮光闪闪' }] }
 
@@ -100,7 +102,7 @@ describe('useRecommendationCardFeedback', () => {
 
   it('carries on when the options cannot be loaded: the work itself can still be dismissed', async () => {
     // 不弹提示是请求自己声明的（见 recommendation-preferences-api 用例），这里只管接住拒绝、菜单照常
-    fetchOptions.mockRejectedValueOnce(new ApiError(404, 'gone', null, 'api.recommendation.fetchNotInterestedOptions'))
+    fetchOptions.mockRejectedValueOnce(new ApiError(404, 'gone', 'api.recommendation.fetchNotInterestedOptions'))
     const feedback = setup()
 
     feedback.prefetchOptions('42')
@@ -143,17 +145,18 @@ describe('useRecommendationCardFeedback', () => {
 
   it('reports opening a card once, with the reason it was shown with, and shrugs off a failure', async () => {
     // 报不上去不提示是请求自己声明的（见 recommendation-api 用例），这里只管接住拒绝
-    reportClick.mockRejectedValueOnce(new ApiError(500, 'down', null, 'api.recommendation.reportRecommendationClick'))
+    reportClick.mockRejectedValueOnce(new ApiError(500, 'down', 'api.recommendation.reportRecommendationExposure'))
     const feedback = setup()
 
-    feedback.recordOpen('42', { channel: 'TITLE', subject: '第一话' })
-    feedback.recordOpen('42', { channel: 'TITLE', subject: '第一话' })
+    feedback.recordOpen('42', { channel: 'TITLE', subject: '第一话' }, TRACKING)
+    feedback.recordOpen('42', { channel: 'TITLE', subject: '第一话' }, TRACKING)
     // 不是个性化推荐的卡片没有理由：不报
     feedback.recordOpen('43', undefined)
+    feedback.recordOpen('44', { channel: 'TITLE', subject: null })
 
     await Promise.resolve()
     expect(reportClick).toHaveBeenCalledOnce()
-    expect(reportClick).toHaveBeenCalledWith('42', 'TITLE', expect.anything())
+    expect(reportClick).toHaveBeenCalledWith(TRACKING, ['42'], true, expect.anything())
   })
 
   it('clears everything for the next viewer and drops the previous viewer\'s late answers', async () => {
@@ -171,8 +174,8 @@ describe('useRecommendationCardFeedback', () => {
     expect(feedback.targetOf('41')).toBeUndefined()
     expect(feedback.targetOf('42')).toBeUndefined()
     // 下一个人点开同一张卡，照样报
-    feedback.recordOpen('41', { channel: 'FRESH', subject: null })
-    expect(reportClick).toHaveBeenCalledWith('41', 'FRESH', expect.anything())
+    feedback.recordOpen('41', { channel: 'FRESH', subject: null }, TRACKING)
+    expect(reportClick).toHaveBeenCalledWith(TRACKING, ['41'], true, expect.anything())
     session.sessionKey.value = '1:7:USER'
   })
 })

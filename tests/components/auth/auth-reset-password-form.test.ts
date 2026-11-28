@@ -1,3 +1,4 @@
+import { apiProblem } from '../../fixtures/api-problem'
 /**
  * 找回密码两步：先发验证码（回应不说邮箱有没有注册），再凭码设新密码；设好后引导去登录。
  * 邮件没配好时直接说明暂不可用；倒计时里不能再要码；新密码不合格时不发请求。
@@ -121,7 +122,7 @@ describe('AuthResetPasswordForm', () => {
   })
 
   it('shows the reason in the form when the code cannot be sent', async () => {
-    api.requestPasswordResetCode.mockRejectedValue(new ApiError(429, '验证码发送太频繁，请一分钟后再试'))
+    api.requestPasswordResetCode.mockRejectedValue(new ApiError(429, '验证码发送太频繁，请一分钟后再试', 'api.request_failed', apiProblem(429, 'api.request_failed', '验证码发送太频繁，请一分钟后再试')))
     const wrapper = mount(AuthResetPasswordForm, { global })
 
     await type(wrapper, 'auth-reset-email', 'reader@example.test')

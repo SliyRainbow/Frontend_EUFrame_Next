@@ -29,7 +29,7 @@ async function bind() {
   pending.value = true
   error.value = ''
   try {
-    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/auth/qq/bind', buildOptions({
+    await withSessionMutationLock(() => unwrap(getDefaultFetcher()('/api/v1/auth/qq/bind', buildOptions({
       apiBase: config.public.apiBase as string,
       method: 'POST',
       body: { ticket, account: account.value, password: password.value }

@@ -5,13 +5,13 @@ test.use({ locale: 'zh-CN' })
 test('sidebar navigation keeps submenus closed until their arrow is activated', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const sections = [{ key: 'video', type: 'VIDEO' }, { key: 'gallery', type: 'GALLERY' }, { key: 'games', type: 'GAME' }]
-  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
-  await page.route('**/api/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: sections.map((section, index) => ({
+  const fulfill = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ data }) })
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: sections.map((section, index) => ({
     id: String(index + 1), articleType: section.type, key: 'genre', nameZh: '分类', nameEn: 'Category',
     active: true, selectionMode: 'SINGLE', position: index, description: null,
     terms: [{ id: String(index + 10), dimensionId: String(index + 1), key: 'first', nameZh: '第一分类', nameEn: 'First', active: true, position: 0, description: null, parentId: null }]
   })) })))
-  await page.route(/\/api\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => route.fulfill(fulfill({ items: [], nextCursor: null, hasMore: false, size: 20 })))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => route.fulfill(fulfill({ items: [], nextCursor: null, hasMore: false, size: 20 })))
   await page.goto('/auth/login')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const mobile = info.project.name.includes('mobile')
