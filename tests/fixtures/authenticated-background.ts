@@ -4,6 +4,11 @@ import type { SignInCalendarVO } from '../../app/features/user/api/growth'
 
 /** Keep a mocked identity's unrelated background requests out of a live backend's auth session. */
 export async function mockAuthenticatedBackground(target: BrowserContext | Page, ticketRequested: () => void = () => {}) {
+  // A regular viewer has neither a merchant workspace nor forum moderation assignments.
+  await target.route('**/api/v1/commerce/merchant/shop', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: null } }) : route.fallback())
+  await target.route('**/api/v1/forum/moderation/scope', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { siteWide: false, boardSlugs: [] } } }) : route.fallback())
   // These UI contract tests do not own a real WS credential. A temporarily unavailable ticket
   // must leave the REST login usable; real sockets are exercised by the live presence/session suites.
   await target.route('**/api/v1/auth/socket/ticket', async route => {

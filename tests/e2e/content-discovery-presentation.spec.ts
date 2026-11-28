@@ -395,7 +395,7 @@ test('section feedback is shared by all three orders, supports keyboard and undo
   })
   await page.route('**/api/v1/recommendations/feedback/articles/*', route => {
     writes.push(route.request().method())
-    return fulfill(route, null)
+    return route.fulfill({ status: 204 })
   })
   await signInRecommendationViewer(page, '/literature')
   const feed = page.getByTestId('content-discovery-feed')

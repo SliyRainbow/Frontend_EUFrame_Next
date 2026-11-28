@@ -187,8 +187,16 @@ test('content detail preserves exact IDs and retries subtitles through the real 
     personalized: false, seed: 42, reasons: []
   }))
   await page.route(`**/api/v1/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
+  await page.route('**/api/v1/media/4/grants', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ purpose: 'PREVIEW' })
+    return fulfillApi(route, {
+      url: '/fixtures/subtitles/4.ass', method: 'GET', credentials: 'omit', headers: {},
+      expiresAt: new Date(Date.now() + 300_000).toISOString()
+    })
+  })
   let failSubtitle = true
-  await page.route('**/api/v1/media/4/content', route => route.fulfill(failSubtitle
+  await page.route('**/fixtures/subtitles/4.ass', route => route.fulfill(failSubtitle
     ? { status: 403, body: '' }
     : {
         contentType: 'text/plain; charset=utf-8',

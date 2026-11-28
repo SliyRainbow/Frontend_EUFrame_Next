@@ -49,7 +49,7 @@ async function mocks(page: Page, type: string, options: { paginated?: boolean; e
   })
   await page.route('**/api/v1/recommendations/exposures', async route => {
     exposures.push(route.request().postDataJSON() as Exposure)
-    await fulfill(route, null)
+    await route.fulfill({ status: 204 })
   })
   return { requests, exposures }
 }

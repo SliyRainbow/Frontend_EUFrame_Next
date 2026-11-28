@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { apiProblem } from './api-problem'
 import { mockAuthenticatedBackground } from './authenticated-background'
 
 /** Establish a browser-only viewer without creating accounts or writing to the live backend. */
@@ -7,8 +8,9 @@ export async function signInRecommendationViewer(page: Page, redirect: string) {
     experience: 100, followerCount: 0, followingCount: 0, contentCount: 0, avatarUrl: null }
   let signedIn = false
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401,
-    contentType: 'application/json', body: JSON.stringify({ code: signedIn ? 200 : 401, data: signedIn ? user : null }) }))
+  await page.route('**/api/v1/me/profile', route => signedIn
+    ? route.fulfill({ json: { data: user } })
+    : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/auth/login', route => {
     signedIn = true
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: user }) })

@@ -4,6 +4,7 @@ import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
 test.use({ locale: 'zh-CN' })
 
 const tag = 'C++ & MLP'
+const batchId = 'bf68825f-9129-42dd-8de1-ae290a8b315c'
 const cover = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#6a5e8c"/><circle cx="260" cy="90" r="60" fill="#d9c9f0"/></svg>'
 const kinds = [
   { type: 'VIDEO', card: 'video-card', route: 'video' },
@@ -42,7 +43,7 @@ async function mockContent(page: Page, personalized = false) {
   await page.route('**/api/v1/content/feed**', route => fulfill(route, { ...feed, items: scopedItems(route) }))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => fulfill(route, {
-    ...feed, items: scopedItems(route), seed: 1, personalized, reasons: items.map(item => ({ articleId: item.id, channel: 'INTEREST', subject: tag }))
+    ...feed, items: scopedItems(route), seed: 1, personalized, batchId: personalized ? batchId : null, reasons: items.map(item => ({ articleId: item.id, channel: 'INTEREST', subject: tag }))
   }))
   await page.route('**/api/v1/search/result?**', route => fulfill(route, {
     content: items.map(item => ({ ...item, coverUrl: item.cover.url, authorNickname: item.author.displayName,
@@ -305,13 +306,14 @@ test('mobile video skeleton and loaded cards both use one column without overflo
 
 test('recommendation feedback covers tag links and only work navigation records an open', async ({ page }) => {
   await mockContent(page, true)
-  const clicks: Array<{ articleId: string, reason: string }> = []
-  await page.route('**/api/v1/recommendations/clicks', route => {
-    clicks.push(route.request().postDataJSON())
-    return fulfill(route, null)
+  const clicks: Array<{ batchId: string, articleIds: string[] }> = []
+  await page.route('**/api/v1/recommendations/exposures', route => {
+    const report = route.request().postDataJSON()
+    if (report.clicked) clicks.push({ batchId: report.batchId, articleIds: report.articleIds })
+    return route.fulfill({ status: 204 })
   })
   await page.route('**/api/v1/recommendations/targets/*', route => fulfill(route, { articleId: items[0]!.id, author: null, tags: [] }))
-  await page.route('**/api/v1/recommendations/feedback/articles/*', route => fulfill(route, null))
+  await page.route('**/api/v1/recommendations/feedback/articles/*', route => route.fulfill({ status: 204 }))
   await signInRecommendationViewer(page, '/')
   const card = page.getByTestId('content-feedback-card').filter({ has: page.getByTestId('video-card-link') }).first()
   const menu = card.getByTestId(`recommended-card-menu-${items[0]!.id}`)
@@ -333,5 +335,5 @@ test('recommendation feedback covers tag links and only work navigation records 
   expect(clicks).toEqual([])
   await navigateHome(page)
   await page.getByTestId('home-card-waterfall-recommended').getByTestId('video-card-link').first().click({ position: { x: 32, y: 32 } })
-  await expect.poll(() => clicks).toEqual([{ articleId: items[0]!.id, reason: 'INTEREST' }])
+  await expect.poll(() => clicks).toEqual([{ batchId, articleIds: [items[0]!.id] }])
 })
