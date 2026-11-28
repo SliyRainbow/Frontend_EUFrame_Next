@@ -1,0 +1,4 @@
+# Model assets are fetched and checked against manifest byte lengths and SHA-256 digests.
+public/mascot/model/*.json text eol=lf
+public/mascot/model/*.moc3 binary
+public/mascot/model/*.png binary

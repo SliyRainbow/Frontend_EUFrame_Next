@@ -1,6 +1,9 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
+import type { MascotManifest } from './app/features/mascot/engine/types'
 
 const isProduction = process.env.NODE_ENV === 'production'
 const configuredBuildDir = process.env.EUFRAME_NUXT_BUILD_DIR || '.nuxt'
@@ -44,7 +47,22 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   sourcemap: { client: false, server: false },
   // Match package.json's Node runtime; monetary values use native bigint in SSR too.
-  nitro: { esbuild: { options: { target: 'node24' } } },
+  nitro: {
+    esbuild: { options: { target: 'node24' } },
+    hooks: {
+      async compiled(nitro) {
+        if (nitro.options.dev) return
+        const modelDir = resolve(nitro.options.output.publicDir, 'mascot/model')
+        const manifest: MascotManifest = JSON.parse(await readFile(resolve(modelDir, 'manifest.json'), 'utf8'))
+        for (const entry of Object.values(manifest.files).flat()) {
+          const bytes = await readFile(resolve(modelDir, entry.path))
+          if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
+            throw new Error(`Built mascot asset does not match manifest: ${entry.path}`)
+          }
+        }
+      }
+    }
+  },
   modules: ['@nuxtjs/color-mode', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
   // The HTTPS address exposed by a development reverse proxy is a valid origin
   // even though the internal Nuxt listener itself uses HTTP on loopback.
