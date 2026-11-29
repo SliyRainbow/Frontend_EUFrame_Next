@@ -319,6 +319,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
         const updated = await markConversationAsRead(peerId, throughId, buildServiceOptions())
         if (!current()) return
         const target = store.conversations.find(row => row.otherUserId === peerId)
+        // A different tab may already have acknowledged some of our cached unread rows.
+        if (target && target.unreadCount > updated) scheduleInboxRefresh()
         if (target && updated) {
           runtime.inboxRevision++
           const drop = Math.min(target.unreadCount, updated)

@@ -221,6 +221,23 @@ describe('useMessageCenter', () => {
     expect(center.activeHasMore.value).toBe(false)
   })
 
+  it('reconciles stale unread counts after another tab has already acknowledged the conversation', async () => {
+    setSession('tok')
+    let unread = 3
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/conversations')) return { data: [makeConversation({ unreadCount: unread })] }
+      if (url.endsWith('/unread')) return { data: { total: unread + 2 } }
+      if (url.endsWith('/history')) return { data: { list: [makeMessage({ id: 12 })], hasMore: false } }
+      return { data: { updated: 0 } }
+    })
+    const center = useMessageCenter({ fetcher: fetcher as unknown as MessageFetcher, clientOverride: createFakeSocket() })
+    await Promise.all([center.loadConversations(), center.refreshUnreadTotal()])
+    unread = 0
+    await center.openConversation('7')
+    await vi.waitFor(() => expect(center.conversations.value[0]?.unreadCount).toBe(0))
+    expect(center.unreadTotal.value).toBe(2)
+  })
+
   it('drops earlier history after closing the conversation', async () => {
     setSession('tok')
     let finish!: (value: unknown) => void

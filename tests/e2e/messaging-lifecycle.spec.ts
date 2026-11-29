@@ -57,6 +57,14 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     const sent = await send(sender, text)
     await expect(sent.locator('b')).toHaveCount(0)
     await expect(receiver.getByTestId(`messages-conversation-unread-${senderId}`)).toHaveText('36')
+    const secondTab = await receiverContext.newPage()
+    try {
+      await secondTab.goto('/messages?with=' + senderId)
+      await expect(secondTab.locator('[data-testid^="messages-bubble-"]').filter({ hasText: text })).toBeVisible()
+      await expect.poll(async () => (await (await receiver.request.get('/api/v1/messages/unread')).json()).data.total).toBe(0)
+    } finally {
+      await secondTab.close()
+    }
     // Fail the history transport once, then retry against the actual backend.
     await receiver.route('**/api/v1/messages/history?**', route => route.abort('failed'))
     await receiver.getByTestId(`messages-conversation-${senderId}`).click()
@@ -64,6 +72,7 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await receiver.unroute('**/api/v1/messages/history?**')
     await receiver.getByTestId('messages-history-retry').click()
     await expect(receiver.locator('[data-testid^="messages-bubble-"]').filter({ hasText: text })).toBeVisible()
+    await expect(receiver.getByTestId('messages-conversation-unread-' + senderId)).toHaveCount(0)
     await expect(sent.locator('[title="已读"]')).toBeVisible()
     const reply = `回复成功 ${device}`
     await send(receiver, reply)
