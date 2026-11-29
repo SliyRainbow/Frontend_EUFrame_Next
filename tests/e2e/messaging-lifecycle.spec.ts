@@ -32,8 +32,11 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
   try {
     await useSockJsFallback(sender)
     let fallbackSent = false
+    let fallbackOpened = false
     sender.on('response', response => {
-      if (new URL(response.url()).pathname.endsWith('/xhr_send') && response.ok()) fallbackSent = true
+      const path = new URL(response.url()).pathname
+      if (path.endsWith('/xhr') && response.ok()) fallbackOpened = true
+      if (path.endsWith('/xhr_send') && response.ok()) fallbackSent = true
     })
     await loginLiveFixture(sender, `chat_sender_${device}`)
     await loginLiveFixture(receiver, `chat_receiver_${device}`)
@@ -48,7 +51,7 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await expect(sender.locator('[data-testid^="messages-bubble-"]')).toHaveCount(35)
     await expect(sender.getByTestId('messages-load-earlier')).toHaveCount(0)
 
-    await expect.poll(() => fallbackSent).toBe(true)
+    await expect.poll(() => fallbackOpened && fallbackSent).toBe(true)
     const text = `实时私信 ${device} & <b>纯文本</b> &lt;`
     const sent = await send(sender, text)
     await expect(sent.locator('b')).toHaveCount(0)

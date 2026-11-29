@@ -23,10 +23,12 @@ export async function createRawStompClient(options: RawStompClientOptions): Prom
     import('@stomp/stompjs'),
     import('sockjs-client')
   ])
-  const SockJS = (sockJsModule as { default?: unknown }).default ?? sockJsModule
+  const SockJS = sockJsModule.default
 
   const client = new Client({
-    webSocketFactory: () => new (SockJS as new (url: string) => unknown)(options.sockJsUrl) as never,
+    // The public proxy can buffer open-ended streams. Polling completes each
+    // response and delivers STOMP frames even when WebSocket upgrades fail.
+    webSocketFactory: () => new SockJS(options.sockJsUrl, undefined, { transports: ['websocket', 'xhr-polling'] }),
     connectHeaders: options.connectHeaders,
     reconnectDelay: options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS,
     heartbeatIncoming: HEARTBEAT_MS,
