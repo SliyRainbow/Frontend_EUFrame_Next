@@ -25,7 +25,7 @@ export interface MessageCenterState {
   activeHasMore: boolean
   activeError: unknown
   connected: boolean
-  /** 完成初次连接 + readiness REST 的账号；可安全进入 Nuxt hydration payload。 */
+  /** Account whose initial REST inbox has loaded. Socket readiness is tracked independently. */
   initializedUserId: string | null
 }
 

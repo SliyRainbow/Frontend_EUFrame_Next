@@ -108,7 +108,7 @@ test('administrator settings and editor governance persist with separate role pe
       await expect(admin.getByTestId('field-slogan').locator('input')).toHaveValue(`验收标语 ${device}`)
       expect((await admin.request.post('/api/v1/admin/system/config', {
         headers: { 'X-EUFrame-CSRF': '1' }, data: original ?? { configKey: 'site_basic', configValue: {} }
-      })).status()).toBe(200)
+      })).status()).toBe(204)
 
       await admin.route('**/api/v1/admin/system/config/upload_policy', route => route.fulfill({
         status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable"))
@@ -170,7 +170,7 @@ test('administrator settings and editor governance persist with separate role pe
       } finally {
         expect((await admin.request.post('/api/v1/admin/system/config', {
           headers: { 'X-EUFrame-CSRF': '1' }, data: original ?? { configKey: 'site_quotes', configValue: { enabled: false, entries: [] } }
-        })).status()).toBe(200)
+        })).status()).toBe(204)
       }
     })
     expect(errors).toEqual([])
