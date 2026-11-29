@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
@@ -14,7 +15,7 @@ async function action(page: Page, path: string, click: () => Promise<void>, meth
     page.waitForResponse(response => response.request().method() === method && new URL(response.url()).pathname === path), click()
   ])
   expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 test('administrator settings and editor governance persist with separate role permissions', async ({ page: admin, browser, baseURL }, info) => {

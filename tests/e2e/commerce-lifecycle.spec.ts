@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -23,7 +24,7 @@ async function actionResponse(page: Page, method: string, path: string, click: (
 
 async function action(page: Page, method: string, path: string, click: () => Promise<void>) {
   const response = await actionResponse(page, method, path, click)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 test('merchant approval, listing, purchase, fulfillment, evaluation and refund preserve inventory and money', async ({ page: buyer, browser, baseURL }, info) => {

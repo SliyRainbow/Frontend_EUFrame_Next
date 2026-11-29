@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -10,7 +11,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
       { timeout: 15_000 }), click()
   ])
   expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 async function pickMedia(page: Page, field: string, id: string) {

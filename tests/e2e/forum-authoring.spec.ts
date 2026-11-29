@@ -41,7 +41,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   const creating = page.waitForResponse(reply => reply.url().endsWith('/api/v1/forum/topics') && reply.request().method() === 'POST')
   await page.getByTestId('editor-save-draft').click()
   const created = await creating
-  expect(created.status(), await created.text()).toBe(200)
+  expect(created.status(), await created.text()).toBe(201)
   const topicId = String((await created.json()).data.id)
   await expect(page).toHaveURL(/\/creator\/topics$/)
   await page.getByTestId('creator-topics-tab-DRAFT').click()

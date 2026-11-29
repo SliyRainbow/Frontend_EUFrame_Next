@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -10,7 +11,7 @@ async function action(page: Page, path: string, click: () => Promise<void>, meth
       && new URL(response.url()).pathname === path, { timeout: 15_000 }), click()
   ])
   expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 test('board appointment, review, voting, moderation and revocation respect role boundaries', async ({ page: author, browser, baseURL, request }, info) => {

@@ -28,7 +28,7 @@ test('danmaku is delivered to another viewer and survives reload as literal text
     observer.on('pageerror', error => errors.push(error.message))
     await loginLiveFixture(page)
     await page.goto(`/video/${articleId}`)
-    const history = observer.waitForResponse(response => /\/video-episodes\/\d+\/danmaku/.test(response.url()))
+    const history = observer.waitForResponse(response => /\/api\/v1\/content\/videos\/episodes\/\d+\/danmaku$/.test(new URL(response.url()).pathname))
     await observer.goto(`/video/${articleId}`)
     const historyPath = new URL((await history).url()).pathname
     await expect(observer.getByTestId('watching-count')).toHaveText(/^\s*2\s/, { timeout: 25_000 })

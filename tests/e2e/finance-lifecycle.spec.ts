@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -15,7 +16,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
     click()
   ])
   expect(response.ok(), await response.text()).toBe(true)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 test('settled funds support withdrawal cancellation, rejection and a synthetic manual payout record', async ({ page: seller, browser, baseURL }, info) => {

@@ -144,8 +144,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     }, () => {
       if (generation !== runtime.subscriptionGeneration) return
       store.connected = true
-      if (reconcile || store.initializedUserId) void Promise.all([loadConversations(), refreshUnreadTotal()])
-      if (peerId && peerId === store.activeOtherUserId) void loadHistory(peerId, anchor)
+      if (reconcile || runtime.readyPromise || store.initializedUserId) void Promise.all([loadConversations(), refreshUnreadTotal()])
+      const visiblePeer = store.activeOtherUserId
+      if (visiblePeer) void loadHistory(visiblePeer, visiblePeer === peerId ? anchor : undefined)
     })
     runtime.readSub = client.subscribeRead(messageId => store.markMessageRead(messageId))
     runtime.readBulkSub = client.subscribeReadBulk((receipt) => {

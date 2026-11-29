@@ -1,3 +1,4 @@
+import { readActionData } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -15,7 +16,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
     click()
   ])
   expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()).data
+  return readActionData(response)
 }
 
 test('profile, premium purchases, unified records and personal theme persist through real account pages', async ({ page, browser, baseURL }, info) => {
