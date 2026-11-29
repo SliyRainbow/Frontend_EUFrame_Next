@@ -9,7 +9,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  * 失效条目（商品下架/删除、规格停用）置灰、标原因、不可勾选：
  * 它们买不了，选了也只会被后端拒绝。
  */
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../components/content/common/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -18,6 +18,7 @@ import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
 import QuantityStepper from '../../components/commerce/QuantityStepper.vue'
 import type { CheckoutSource } from '../../composables/commerce/useCheckout'
 import { useCart } from '../../composables/commerce/useCart'
+import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../utils/safe-url'
 import { cartLineAmount, cartLinePoints, type CartItem } from '../../features/commerce/model/cart'
@@ -27,6 +28,7 @@ definePageMeta({ middleware: 'auth' })
 
 const { t } = useI18n()
 const cart = useCart()
+const { sessionKey, isAuthenticated } = useAuthSession()
 useSeo({ title: () => t('pages.cart.title'), robots: 'noindex,nofollow' })
 
 /** 单价/小计的展示：现金与积分是「二选一」，与商品卡同一套口径。 */
@@ -45,16 +47,22 @@ function subtotalLabel(item: CartItem): string {
   return priceLabel(cartLineAmount(item), cartLinePoints(item))
 }
 
+function quantityLimit(item: CartItem): number {
+  return item.maxQuantity ?? (item.available ? MAX_PURCHASE_QUANTITY : 0)
+}
+
 /** 确认订单弹窗的来源；null 即关闭。交的是当前勾选的快照，弹窗打开后再勾选不影响这一单。 */
 const checkoutSource = ref<CheckoutSource | null>(null)
 
 function goCheckout() {
-  const items = cart.selectedItems.value
-  if (!items.length) return
-  checkoutSource.value = { kind: 'cart', items: [...items] }
+  if (cart.canCheckout.value) checkoutSource.value = { kind: 'cart', items: [...cart.selectedItems.value] }
 }
 
 onMounted(() => { void cart.refresh() })
+watch(sessionKey, () => {
+  checkoutSource.value = null
+  if (isAuthenticated.value) void cart.refresh()
+})
 </script>
 
 <template>
@@ -70,7 +78,7 @@ onMounted(() => { void cart.refresh() })
       <div v-for="index in 3" :key="index" class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <LoadErrorState v-else-if="cart.failed.value" data-testid="cart-load-failed" :message="t('pages.cart.loadFailed')" retry-test-id="cart-retry" @retry="cart.refresh" />
+    <LoadErrorState v-else-if="cart.failed.value" data-testid="cart-load-failed" :message="t('pages.cart.loadFailed')" :pending="cart.pending.value" retry-test-id="cart-retry" @retry="cart.refresh" />
 
     <EmptyState v-else-if="cart.isEmpty.value" plain :message="t('pages.cart.empty')" />
 
@@ -142,11 +150,10 @@ onMounted(() => { void cart.refresh() })
             {{ item.available ? unitPriceLabel(item) : '—' }}
           </span>
 
-          <!-- 购物车没有库存字段，库存够不够交给结算时后端校验；单个规格的件数上限前后端一致，这里直接卡住 -->
           <QuantityStepper
             :model-value="item.quantity"
-            :max="MAX_PURCHASE_QUANTITY"
-            :disabled="!item.available || cart.busyId.value === item.itemId"
+            :max="quantityLimit(item)"
+            :disabled="quantityLimit(item) === 0 || cart.busyIds.value.has(item.itemId)"
             :test-id="`cart-quantity-${item.itemId}`"
             @update:model-value="cart.changeQuantity(item, $event)"
           />
@@ -160,6 +167,7 @@ onMounted(() => { void cart.refresh() })
 
           <md-icon-button
             :data-testid="`cart-remove-${item.itemId}`"
+            :disabled="cart.busyIds.value.has(item.itemId) || undefined"
             :aria-label="t('pages.cart.remove')"
             @click="cart.remove([item.itemId])"
           >

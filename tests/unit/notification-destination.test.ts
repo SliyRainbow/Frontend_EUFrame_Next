@@ -1,4 +1,4 @@
-import { notificationDestination } from '../../app/composables/messaging/notification-destination'
+import { notificationDestination } from '../../app/features/message/presentation/notification-destination'
 import type { NotificationItem } from '../../app/features/message/api/notifications'
 
 function notification(overrides: Partial<NotificationItem>): NotificationItem {

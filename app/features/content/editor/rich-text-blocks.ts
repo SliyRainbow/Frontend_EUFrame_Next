@@ -1,5 +1,5 @@
 import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
-import { isHiddenContentRule, isQuoteTone } from '../model/rich-text-blocks'
+import { HIDDEN_CONTENT_RULES, isQuoteTone } from '../model/rich-text-blocks'
 
 /** Mathematical and footnote notation. */
 export const ScriptMarks = ['sup', 'sub'].map(tag => Mark.create({
@@ -28,11 +28,14 @@ export const QuoteTone = Extension.create({
 })
 
 /** Authoring only. The server removes restricted children before any reader receives the HTML. */
-export const HiddenContent = Node.create({
+export const HiddenContent = Node.create<{ rules: readonly string[] }>({
   name: 'hiddenContent',
   group: 'block',
   content: 'block+',
   defining: true,
+  addOptions() {
+    return { rules: HIDDEN_CONTENT_RULES }
+  },
   addAttributes() {
     return {
       rule: {
@@ -43,7 +46,7 @@ export const HiddenContent = Node.create({
     }
   },
   parseHTML() {
-    return [{ tag: 'div[data-hide]', getAttrs: element => isHiddenContentRule(element.getAttribute('data-hide') ?? '') ? {} : false }]
+    return [{ tag: 'div[data-hide]', getAttrs: element => this.options.rules.includes(element.getAttribute('data-hide') ?? '') ? {} : false }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['div', mergeAttributes(HTMLAttributes), 0]

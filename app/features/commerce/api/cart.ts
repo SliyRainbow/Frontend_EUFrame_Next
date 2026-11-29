@@ -18,8 +18,7 @@ export interface CartRequestOptions {
 const BASE_PATH = '/api/v1/commerce/cart'
 
 /**
- * 线上形状：id 字段可能是 JSON number（Jackson 对 Long 的默认序列化），
- * 进模型前统一 normalizeId 成字符串，免得精度坑在页面里才炸。
+ * 接收字符串标识及旧接口的安全整数标识，统一转换为页面模型使用的字符串。
  */
 type CartItemApiView = Omit<CartItem, 'itemId' | 'skuId' | 'productId' | 'merchantId' | 'priceAmount'> & {
   itemId: ApiId

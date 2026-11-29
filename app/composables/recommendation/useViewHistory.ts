@@ -16,6 +16,7 @@ export function useViewHistory() {
   const entries = shallowRef<ViewHistoryEntry[]>([])
   const page = ref(1)
   const hasMore = ref(false)
+  const hasStoredEntries = ref(false)
   const loaded = ref(false)
   const pending = ref(false)
   const clearing = ref(false)
@@ -30,6 +31,7 @@ export function useViewHistory() {
     entries.value = []
     page.value = requestedPage = 1
     cursors = [null]
+    hasStoredEntries.value = false
     hasMore.value = loaded.value = pending.value = clearing.value = false
     error.value = null
     removing.value = []
@@ -45,6 +47,7 @@ export function useViewHistory() {
       const result = await fetchViewHistory({ cursor: cursors[target - 1], size: PAGE_SIZE }, { apiBase, signal: request.signal })
       if (!request.current()) return
       entries.value = result.entries
+      hasStoredEntries.value = result.hasStoredEntries
       page.value = target
       hasMore.value = result.hasMore && Boolean(result.nextCursor)
       cursors = cursors.slice(0, target)
@@ -109,6 +112,7 @@ export function useViewHistory() {
   watch(sessionKey, () => { void load() })
   return {
     entries: computed(() => entries.value), page: computed(() => page.value),
+    canClear: computed(() => loaded.value && (hasStoredEntries.value || page.value > 1)),
     hasMore: computed(() => hasMore.value), loaded: computed(() => loaded.value),
     pending: computed(() => pending.value), clearing: computed(() => clearing.value),
     removing: computed(() => removing.value), error: computed(() => error.value),

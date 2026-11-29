@@ -12,6 +12,8 @@ import { multiplyAmount } from '../../../utils/amount'
 
 /** 购物车条目。失效条目（商品下架/删除、规格停用）只有 unavailableReason 有值。 */
 export interface CartItem {
+  /** 当前可购买数量的上限。旧版接口可能省略此字段。 */
+  maxQuantity?: number
   itemId: string
   skuId: string
   productId: string | null

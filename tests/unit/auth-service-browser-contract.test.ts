@@ -2,7 +2,7 @@ import { apiProblem } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchCurrentSession, loginWithPassword, registerAccount } from '../../app/services/auth/auth-service'
 import { registerHttpErrorHook } from '../../app/services/http'
-import { dispatchHttpError } from '../../app/composables/ui/httpErrorDispatch'
+import { dispatchHttpError } from '../../app/services/http-error-dispatch'
 
 const userData = { id: 7, username: 'demo', nickname: 'Demo', avatar: null }
 

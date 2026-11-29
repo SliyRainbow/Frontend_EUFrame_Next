@@ -3,7 +3,7 @@ import { registerHttpErrorHook } from '../services/http'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useAuthNavigation } from '../composables/auth/useAuthNavigation'
 import { useFeedback } from '../composables/ui/useFeedback'
-import { dispatchHttpError } from '../composables/ui/httpErrorDispatch'
+import { dispatchHttpError } from '../services/http-error-dispatch'
 
 export default defineNuxtPlugin((nuxtApp) => {
   registerHttpErrorHook((error) => {

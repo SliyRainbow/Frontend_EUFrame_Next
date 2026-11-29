@@ -39,7 +39,7 @@ function entry(id: string, viewedAt: string): ViewHistoryEntry {
 }
 
 function page(entries: ViewHistoryEntry[], nextCursor: string | null = null): ViewHistoryPage {
-  return { entries, nextCursor, hasMore: nextCursor !== null }
+  return { entries, nextCursor, hasMore: nextCursor !== null, hasStoredEntries: entries.length > 0 }
 }
 
 function deferred<T>() {

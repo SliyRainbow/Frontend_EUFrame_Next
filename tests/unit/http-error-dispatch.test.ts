@@ -16,7 +16,7 @@ import {
   dispatchHttpError,
   type ErrorDispatchDeps,
   type FeedbackLike
-} from '../../app/composables/ui/httpErrorDispatch'
+} from '../../app/services/http-error-dispatch'
 
 interface ToastCall { variant: 'success' | 'error' | 'warning' | 'info'; input: unknown }
 

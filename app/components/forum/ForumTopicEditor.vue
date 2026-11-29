@@ -37,6 +37,7 @@ import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/error-message'
 import { forumTitleError, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/forum-topic-writing'
+import { forumHiddenRuleLabels } from '../../features/forum/presentation/hidden-content'
 
 const props = defineProps<{
   /** 编辑既有帖子；缺省为新建。 */
@@ -79,8 +80,10 @@ const content = ref('')
 const viewAccess = ref<ForumViewAccess>('PUBLIC')
 const pollEnabled = ref(false)
 const pollKind = ref<ForumPollKind>('SINGLE')
-const pollDuration = ref(0)
+const pollDuration = ref<number | 'keep'>(0)
+const existingDeadline = ref<string | null>(null)
 const pollOptions = ref<string[]>(['', ''])
+const distinctPollOptions = computed(() => [...new Set(pollOptions.value.map(option => option.trim()).filter(Boolean))])
 const submitting = ref(false)
 const savingDraft = ref(false)
 const formError = ref<string | null>(null)
@@ -145,6 +148,7 @@ function resetForm() {
   pollEnabled.value = false
   pollKind.value = 'SINGLE'
   pollDuration.value = 0
+  existingDeadline.value = null
   pollOptions.value = ['', '']
   submitting.value = false
   savingDraft.value = false
@@ -169,13 +173,15 @@ async function loadTopic() {
       title.value = detail.title
       coverImage.value = detail.coverImage
       content.value = detail.contentHtml
-      viewAccess.value = detail.viewAccess
+      viewAccess.value = detail.topicViewAccess ?? detail.viewAccess
       topicName.value = detail.labels.find(label => label.kind === 'TOPIC')?.name ?? ''
       tags.value = detail.labels.filter(label => label.kind === 'TAG').map(label => label.name)
       // 只有草稿的投票可编辑（发布后投票不可改，编辑页直接隐藏该区块）
       if (detail.poll && detail.status === 'DRAFT') {
         pollEnabled.value = true
         pollKind.value = detail.poll.kind
+        existingDeadline.value = detail.poll.endAt
+        pollDuration.value = existingDeadline.value ? 'keep' : 0
         pollOptions.value = detail.poll.options.map(option => option.label)
       }
     }
@@ -237,14 +243,19 @@ function validateForm(): boolean {
     formError.value = t('forum.editor.contentRequired')
     return false
   }
+  if (pollEnabled.value && distinctPollOptions.value.length < 2) {
+    formError.value = t('forum.editor.pollOptionsRequired')
+    return false
+  }
   return true
 }
 
 function buildPollSpec() {
   if (!pollEnabled.value) return undefined
-  const options = pollOptions.value.map(option => option.trim()).filter(Boolean)
-  if (options.length < 2) return undefined
-  return { kind: pollKind.value, durationDays: pollDuration.value || undefined, options }
+  return {
+    kind: pollKind.value, options: distinctPollOptions.value,
+    ...(pollDuration.value === 'keep' ? { keepDeadline: true } : { durationDays: pollDuration.value || undefined })
+  }
 }
 
 /** 编辑载荷：话题/标签整体重设；版块/类型/投票仅草稿可带。 */
@@ -418,7 +429,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             <div class="forum-field-body space-y-1.5">
               <span class="text-sm font-medium">{{ t('creator.editor.body') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
               <ClientOnly>
-                <ContentRichTextEditor v-model="content" :max-length="300000" mentions test-id="editor-content" />
+                <ContentRichTextEditor v-model="content" :max-length="300000" :preserved-hidden-rules="forumHiddenRuleLabels" mentions test-id="editor-content" />
                 <template #fallback>
                   <div data-testid="editor-content-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true">
                     <span class="sr-only">{{ t('creator.editor.richText.loading') }}</span>
@@ -613,7 +624,8 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
                 {{ t(`forum.editor.pollKind.${kind}`) }}
               </button>
               <span class="ml-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.pollDuration') }}</span>
-              <select v-model.number="pollDuration" class="h-8 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2 text-xs outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]">
+              <select v-model="pollDuration" :aria-label="t('forum.editor.pollDuration')" class="h-8 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2 text-xs outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]">
+                <option v-if="existingDeadline" value="keep">{{ t('forum.editor.pollDurations.keep') }}</option>
                 <option v-for="duration in POLL_DURATIONS" :key="duration.value" :value="duration.value">
                   {{ t(duration.labelKey) }}
                 </option>

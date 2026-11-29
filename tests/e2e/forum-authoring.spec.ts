@@ -22,7 +22,20 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByRole('option', { name: board.name, exact: true }).click()
   const title = `论坛创作验收 ${info.project.name}`
   await page.getByTestId('editor-title').fill(title)
-  await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('初始草稿正文。')
+  const editor = page.getByTestId('editor-content').locator('[contenteditable="true"]')
+  await editor.fill('初始草稿正文。')
+  await editor.press('End')
+  await editor.press('Enter')
+  await editor.evaluate(element => {
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/html', '<div data-hide="reply"><p>回复后阅读。</p></div>')
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }))
+  })
+  await expect(editor.locator('[data-hide="reply"]')).toHaveText('回复后阅读。')
+  await page.getByTestId('editor-poll-toggle').check()
+  await page.getByPlaceholder('选项 1').fill('第一项')
+  await page.getByPlaceholder('选项 2').fill('第二项')
+  await page.getByRole('combobox', { name: '有效期' }).selectOption('7')
   const cover = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 64
@@ -42,7 +55,9 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByTestId('editor-save-draft').click()
   const created = await creating
   expect(created.status(), await created.text()).toBe(201)
-  const topicId = String((await created.json()).data.id)
+  const createdTopic = (await created.json()).data
+  const topicId = String(createdTopic.id)
+  expect(createdTopic.poll.endAt).toBeTruthy()
   await expect(page).toHaveURL(/\/creator\/topics$/)
   await page.getByTestId('creator-topics-tab-DRAFT').click()
   const draft = page.getByTestId('creator-topic-row').filter({ hasText: title })
@@ -50,15 +65,23 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await draft.getByTestId('creator-topic-edit').click()
   await expect(page.getByTestId('editor-title')).toHaveValue(title)
   await expect(page.getByTestId('editor-content')).toContainText('初始草稿正文。')
+  await expect(page.getByRole('combobox', { name: '有效期' })).toHaveValue('keep')
   await expect(coverImage).toHaveAttribute('src', coverUrl!)
   const publishedTitle = `${title} 已修改`
   await page.getByTestId('editor-title').fill(publishedTitle)
-  await page.getByTestId('editor-content').locator('[contenteditable="true"]').fill('编辑后发布的正文。')
+  await editor.getByText('初始草稿正文。', { exact: true }).click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+End')
+  await page.keyboard.insertText('编辑后发布的正文。')
   await page.getByTestId('editor-submit').click()
   await expect(page).toHaveURL(new RegExp(`/community/topic/${topicId}$`))
   await expect(page.getByTestId('forum-topic-heading').getByRole('heading', { level: 1 })).toHaveText(publishedTitle)
   await expect(page.getByTestId('forum-topic-cover').getByRole('img')).toHaveAttribute('src', coverUrl!)
   await expect(page.getByTestId('forum-rich-text')).toContainText('编辑后发布的正文。')
+  const published = await context.request.get(`/api/v1/forum/topics/${topicId}`)
+  const persisted = (await published.json()).data
+  expect(persisted.poll.endAt).toBe(createdTopic.poll.endAt)
+  expect(persisted.contentHtml).toContain('<div data-hide="reply"><p>回复后阅读。</p></div>')
 
   const follow = page.getByTestId('forum-board-card').getByTestId('board-follow-button')
   await expect(follow).toHaveText('关注版块')

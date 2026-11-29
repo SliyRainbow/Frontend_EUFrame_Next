@@ -34,6 +34,8 @@ const props = withDefaults(defineProps<{
   mentions?: boolean
   /** Article bodies and literature chapters support server-enforced hidden blocks. */
   hiddenContent?: boolean
+  /** 编辑已有正文时需要保留的隐藏块规则及其本地化标签键。 */
+  preservedHiddenRules?: Readonly<Record<string, string>>
   /** 图片能力，见 RichTextImageMode。创建后不随 props 变化（上传能力在 setup 时决定）。 */
   images?: RichTextImageMode
   /** 空编辑区里的提示文字，留空时用通用的正文提示 */
@@ -45,6 +47,7 @@ const props = withDefaults(defineProps<{
   testId: 'rich-text-editor',
   mentions: false,
   hiddenContent: false,
+  preservedHiddenRules: undefined,
   images: 'preserve',
   placeholder: ''
 })
@@ -99,6 +102,9 @@ const maxLengthExtension = createMaxLengthExtension(props.maxLength, () => {
   limitExceeded.value = true
 })
 
+const hiddenBlockLabels: Readonly<Record<string, string>> = props.preservedHiddenRules
+  ?? Object.fromEntries((props.hiddenContent ? HIDDEN_CONTENT_RULES : []).map(rule => [rule, `creator.editor.richText.hiddenRules.${rule}`]))
+const acceptedRules = Object.keys(hiddenBlockLabels)
 const editorOptions = {
   immediatelyRender: false,
   content: props.modelValue,
@@ -119,7 +125,7 @@ const editorOptions = {
     CollapsibleContent,
     Spoiler,
     ...ScriptMarks,
-    ...(props.hiddenContent ? [HiddenContent] : []),
+    ...(acceptedRules.length ? [HiddenContent.configure({ rules: acceptedRules })] : []),
     // 图片节点始终注册：没有它，原有正文里的图片在解析时就被丢掉，保存即写回
     RichTextImage,
     maxLengthExtension,
@@ -171,9 +177,8 @@ const hiddenRules = computed<UMdMenuItem[]>(() => [
   ...HIDDEN_CONTENT_RULES.map(key => ({ key, label: t(`creator.editor.richText.hiddenRules.${key}`), icon: 'i-lucide-lock' })),
   { key: 'remove', label: t('creator.editor.richText.removeHidden'), icon: 'i-lucide-lock-open' }
 ])
-const hiddenLabels = computed(() => Object.fromEntries(HIDDEN_CONTENT_RULES.map(rule => [
-  `--hidden-${rule}-label`, JSON.stringify(t(`creator.editor.richText.hiddenRules.${rule}`))
-])))
+const hiddenLabels = computed(() => Object.fromEntries(Object.entries(hiddenBlockLabels)
+  .map(([rule, label]) => [`--hidden-${rule}-label`, JSON.stringify(t(label))])))
 
 function chooseQuoteColor(item: UMdMenuItem) {
   if (!editor.value || !isQuoteTone(item.key)) return

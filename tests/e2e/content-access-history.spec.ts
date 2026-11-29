@@ -86,7 +86,7 @@ test('history replaces each page, retries failures and returns to the previous p
         title: `浏览记录 ${start + index + 1}`, summary: '', cover: null, tags: [], publishedAt: '2026-11-09T00:00:00Z',
         author: { id: '42', displayName: '作者', avatarUrl: null }, stats: { views: 10, likes: 1, comments: 0, favorites: 0 },
         preview: { kind: 'LITERATURE', wordCount: 100, readingMinutes: 1 } }
-    })), nextCursor: start < 40 ? String(start + 20) : null, hasMore: start < 40 })
+    })), hasStoredEntries: true, nextCursor: start < 40 ? String(start + 20) : null, hasMore: start < 40 })
   })
   await login(page, '/account/history')
   const entries = page.locator('[data-testid^="view-history-entry-"]')
@@ -95,6 +95,8 @@ test('history replaces each page, retries failures and returns to the previous p
   failNext = true
   await page.getByTestId('account-history-next').click()
   await expect(page.getByTestId('account-history-error')).toBeVisible()
+  await expect(entries).toHaveCount(20)
+  await expect(page.getByTestId('view-history-entry-1')).toBeVisible()
   failNext = false
   await page.getByTestId('account-history-error').getByRole('button', { name: '重试' }).click()
   await expect(entries).toHaveCount(20)

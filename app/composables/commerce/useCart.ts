@@ -1,5 +1,7 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope, type ScopedRequest } from '../ui/useRequestScope'
 import {
   changeCartItemQuantity,
   fetchCart,
@@ -10,9 +12,9 @@ import { sumAmounts } from '../../utils/amount'
 
 export interface UseCartOptions {
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: () => Promise<CartItem[]>
-  quantityChanger?: (itemId: string, quantity: number) => Promise<CartItem>
-  remover?: (itemIds: string[]) => Promise<void>
+  loader?: (signal: AbortSignal) => Promise<CartItem[]>
+  quantityChanger?: (itemId: string, quantity: number, signal: AbortSignal) => Promise<CartItem>
+  remover?: (itemIds: string[], signal: AbortSignal) => Promise<void>
 }
 
 /**
@@ -24,19 +26,27 @@ export function useCart(options: UseCartOptions = {}) {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
-  const load = options.loader ?? (() => fetchCart({ apiBase }))
+  const { sessionKey } = useAuthSession()
+  const requests = useRequestScope(sessionKey)
+  const load = options.loader ?? (signal => fetchCart({ apiBase, signal }))
   const changeQuantityRemote = options.quantityChanger
-    ?? ((itemId: string, quantity: number) => changeCartItemQuantity(itemId, quantity, { apiBase }))
-  const removeRemote = options.remover ?? ((itemIds: string[]) => removeCartItems(itemIds, { apiBase }))
+    ?? ((itemId, quantity, signal) => changeCartItemQuantity(itemId, quantity, { apiBase, signal }))
+  const removeRemote = options.remover ?? ((itemIds, signal) => removeCartItems(itemIds, { apiBase, signal }))
 
   const items = ref<CartItem[]>([])
   const pending = ref(false)
   const loaded = ref(false)
   /** 首屏加载失败：页面要画错误态而不是永远卡在骨架屏。 */
   const failed = ref(false)
-  /** 行级忙碌：改数量时只锁那一行的步进器，不锁整个购物车。 */
-  const busyId = ref<string | null>(null)
+  const busyIds = ref(new Set<string>())
   const selectedIds = ref<ReadonlySet<string>>(new Set())
+
+  watch(sessionKey, () => {
+    items.value = []
+    selectedIds.value = new Set()
+    busyIds.value.clear()
+    loaded.value = pending.value = failed.value = false
+  }, { flush: 'sync' })
 
   const groups = computed(() => groupCartByMerchant(items.value))
   const isEmpty = computed(() => loaded.value && items.value.length === 0)
@@ -53,7 +63,8 @@ export function useCart(options: UseCartOptions = {}) {
   const allSelected = computed(() =>
     selectableItems.value.length > 0
     && selectableItems.value.every((item) => selectedIds.value.has(item.itemId)))
-  const canCheckout = computed(() => selectedItems.value.length > 0)
+  const canCheckout = computed(() => !pending.value && selectedItems.value.length > 0
+    && selectedItems.value.every(item => !busyIds.value.has(item.itemId)))
 
   function isSelected(item: CartItem): boolean {
     return selectedIds.value.has(item.itemId)
@@ -74,47 +85,58 @@ export function useCart(options: UseCartOptions = {}) {
   }
 
   async function refresh() {
+    if (pending.value || busyIds.value.size) return
+    const request = requests.begin()
     pending.value = true
     failed.value = false
     try {
-      const list = await load()
+      const list = await load(request.signal)
+      if (!request.current()) return
       items.value = list
       loaded.value = true
       // 重载后清掉已消失或已失效的选中项：留着它们会把结算带上一个后端必然拒绝的 id
       const selectable = new Set(list.filter((item) => item.available).map((item) => item.itemId))
       selectedIds.value = new Set([...selectedIds.value].filter((id) => selectable.has(id)))
     } catch {
-      // toast 已经由 unwrap 交给全局错误钩子弹过了，这里只把页面切到错误态
-      failed.value = true
+      if (request.current()) failed.value = true
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
-  /** 改数量：成功后用返回的条目就地替换，不重拉整个购物车（勾选状态因此不受影响）。 */
+  async function mutate(itemIds: string[], operation: (request: ScopedRequest) => Promise<void>) {
+    if (pending.value || !itemIds.length || itemIds.some(id => busyIds.value.has(id))) return
+    const request = requests.begin()
+    itemIds.forEach(id => busyIds.value.add(id))
+    try {
+      await operation(request)
+    } catch {
+      // 请求层展示错误，保留购物车条目供用户重试。
+    } finally {
+      if (request.current()) itemIds.forEach(id => busyIds.value.delete(id))
+      request.finish()
+    }
+  }
+
   async function changeQuantity(item: CartItem, quantity: number) {
-    if (busyId.value || quantity < 1) return
-    busyId.value = item.itemId
-    try {
-      const updated = await changeQuantityRemote(item.itemId, quantity)
-      items.value = items.value.map((candidate) => (candidate.itemId === item.itemId ? updated : candidate))
-    } finally {
-      busyId.value = null
-    }
+    if (quantity < 1) return
+    await mutate([item.itemId], async request => {
+      const updated = await changeQuantityRemote(item.itemId, quantity, request.signal)
+      if (!request.current()) return
+      items.value = items.value.map(candidate => candidate.itemId === item.itemId ? updated : candidate)
+      if (!updated.available) selectedIds.value = new Set([...selectedIds.value].filter(id => id !== item.itemId))
+    })
   }
 
-  /** 删除条目：本地移除并同步清掉选中态。 */
   async function remove(itemIds: string[]) {
-    if (!itemIds.length || busyId.value) return
-    busyId.value = itemIds[0] ?? null
-    try {
-      await removeRemote(itemIds)
+    await mutate(itemIds, async request => {
+      await removeRemote(itemIds, request.signal)
+      if (!request.current()) return
       const removed = new Set(itemIds)
       items.value = items.value.filter((item) => !removed.has(item.itemId))
       selectedIds.value = new Set([...selectedIds.value].filter((id) => !removed.has(id)))
-    } finally {
-      busyId.value = null
-    }
+    })
   }
 
   return {
@@ -123,7 +145,7 @@ export function useCart(options: UseCartOptions = {}) {
     loaded,
     failed,
     isEmpty,
-    busyId,
+    busyIds,
     groups,
     selectedIds,
     selectedItems,

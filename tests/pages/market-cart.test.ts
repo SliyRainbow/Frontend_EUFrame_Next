@@ -6,7 +6,7 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useState } from '#imports'
 import CartPage from '../../app/pages/market/cart.vue'
 import type { CartItem } from '../../app/features/commerce/model/cart'
 
@@ -111,6 +111,55 @@ describe('MarketCartPage', () => {
 
     // 同一规格最多 999 件：再加只会被后端拒掉
     expect(wrapper.get('[data-testid="cart-quantity-11-plus"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('lets the buyer reduce a quantity after stock drops and then check out', async () => {
+    cartApi.fetchCart.mockResolvedValue([item({ quantity: 2, maxQuantity: 1, available: false, unavailableReason: '库存不足' })])
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cart-select-11"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="cart-quantity-11-plus"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="cart-quantity-11-minus"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="cart-select-11"]').trigger('change')
+    await wrapper.get('[data-testid="cart-checkout"]').trigger('click')
+    expect(checkoutItemIds(wrapper)).toEqual(['11'])
+  })
+
+  it('applies edits per row and waits for selected rows before checkout', async () => {
+    const updating = Promise.withResolvers<CartItem>()
+    cartApi.changeCartItemQuantity.mockReturnValueOnce(updating.promise)
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="cart-select-11"]').trigger('change')
+    await wrapper.get('[data-testid="cart-quantity-11-plus"]').trigger('click')
+    expect(wrapper.get('[data-testid="cart-checkout"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="cart-remove-11"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="cart-remove-12"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="cart-item-12"]').exists()).toBe(false)
+    updating.resolve(item({ quantity: 3 }))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cart-checkout"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('clears the selection and discards a previous account’s pending update when the session changes', async () => {
+    const user = useState('auth-session-user', () => ({ id: '7', role: 'USER' }))
+    const updating = Promise.withResolvers<CartItem>()
+    cartApi.changeCartItemQuantity.mockReturnValueOnce(updating.promise)
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="cart-select-11"]').trigger('change')
+    await wrapper.get('[data-testid="cart-quantity-11-plus"]').trigger('click')
+    cartApi.fetchCart.mockResolvedValue([item({ productTitle: '新账号商品', quantity: 1 })])
+    user.value = { id: '8', role: 'USER' }
+    await flushPromises()
+    updating.resolve(item({ quantity: 3 }))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cart-item-11"]').text()).toContain('新账号商品')
+    expect(wrapper.get('[data-testid="cart-selected-count"]').text()).toContain('0')
+    expect(wrapper.get('[data-testid="cart-quantity-11"]').text()).toBe('1')
+    wrapper.unmount()
   })
 
   it('selects items, totals them exactly and opens the order confirmation with the picked items', async () => {

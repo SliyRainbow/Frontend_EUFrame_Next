@@ -53,7 +53,7 @@ describe('AccountHistoryPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     for (const mock of [...Object.values(historyApi), ...Object.values(privacyApi), ...Object.values(feedback)]) mock.mockReset()
-    historyApi.fetchViewHistory.mockResolvedValue({ entries: [entry('1'), entry('2', '2026-09-24T11:00:00Z')], nextCursor: null, hasMore: false })
+    historyApi.fetchViewHistory.mockResolvedValue({ entries: [entry('1'), entry('2', '2026-09-24T11:00:00Z')], nextCursor: null, hasMore: false, hasStoredEntries: true })
     privacyApi.fetchPrivacySetting.mockResolvedValue({ historyEnabled: true, personalizedEnabled: true })
   })
 
@@ -69,7 +69,7 @@ describe('AccountHistoryPage', () => {
   })
 
   it('shows the paused switch as off, and has nothing to clear when empty', async () => {
-    historyApi.fetchViewHistory.mockResolvedValue({ entries: [], nextCursor: null, hasMore: false })
+    historyApi.fetchViewHistory.mockResolvedValue({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: false })
     privacyApi.fetchPrivacySetting.mockResolvedValue({ historyEnabled: false, personalizedEnabled: true })
 
     const wrapper = mount(HistoryPage, { global })
@@ -77,6 +77,19 @@ describe('AccountHistoryPage', () => {
 
     expect(wrapper.get('[data-testid="recommendation-privacy-historyEnabled"]').attributes('selected')).toBe('false')
     expect(wrapper.find('[data-testid="account-history-empty"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="account-history-clear"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('offers clearing when only filtered history remains', async () => {
+    historyApi.fetchViewHistory.mockResolvedValue({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: true })
+    historyApi.clearViewHistory.mockResolvedValue(1)
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="account-history-clear"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="account-history-clear"]').trigger('click')
+    await wrapper.get('[data-testid="account-history-clear-confirm"]').trigger('click')
+    await flushPromises()
+    expect(historyApi.clearViewHistory).toHaveBeenCalledOnce()
     expect(wrapper.get('[data-testid="account-history-clear"]').attributes('disabled')).toBeDefined()
   })
 
@@ -109,12 +122,12 @@ describe('AccountHistoryPage', () => {
   it('offers a retry when the first page fails', async () => {
     historyApi.fetchViewHistory
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: null, hasMore: false })
+      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: null, hasMore: false, hasStoredEntries: true })
     const wrapper = mount(HistoryPage, { global })
     await flushPromises()
 
     expect(wrapper.find('[data-testid="account-history-error"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="account-history-error"] md-outlined-button').trigger('click')
+    await wrapper.get('[data-testid="account-history-retry"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(true)

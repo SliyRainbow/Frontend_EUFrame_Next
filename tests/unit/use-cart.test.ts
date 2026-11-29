@@ -4,7 +4,8 @@
  * 钉住四件事：按商户分组（失效条目沉底成组）、失效条目不可勾选、
  * 合计只算选中的可售条目（金额走精确字符串求和）、改数量就地替换不动选中态。
  */
-import { useCart } from '../../app/composables/commerce/useCart'
+import { effectScope } from 'vue'
+import { useCart, type UseCartOptions } from '../../app/composables/commerce/useCart'
 import type { CartItem } from '../../app/features/commerce/model/cart'
 
 function item(overrides: Partial<CartItem> = {}): CartItem {
@@ -27,8 +28,16 @@ function item(overrides: Partial<CartItem> = {}): CartItem {
 }
 
 describe('useCart', () => {
+  let scope: ReturnType<typeof effectScope>
+  beforeEach(() => { scope = effectScope() })
+  afterEach(() => scope.stop())
+
+  function setup(options: UseCartOptions) {
+    return scope.run(() => useCart(options))!
+  }
+
   it('groups items by merchant with unavailable ones in a trailing group', async () => {
-    const cart = useCart({
+    const cart = setup({
       loader: async () => [
         item({ itemId: '11' }),
         item({ itemId: '12', merchantId: '42', merchantName: '另一家' }),
@@ -47,7 +56,7 @@ describe('useCart', () => {
   })
 
   it('refuses to select unavailable items and select-all skips them', async () => {
-    const cart = useCart({
+    const cart = setup({
       loader: async () => [
         item({ itemId: '11' }),
         item({ itemId: '13', available: false, productTitle: null, merchantId: null, merchantName: null, unavailableReason: '已下架' })
@@ -64,7 +73,7 @@ describe('useCart', () => {
   })
 
   it('totals only the selected available items, with exact decimal math', async () => {
-    const cart = useCart({
+    const cart = setup({
       loader: async () => [
         item({ itemId: '11', priceAmount: '39.90', pricePoints: 300, quantity: 2 }),
         item({ itemId: '12', priceAmount: '10.10', pricePoints: null, quantity: 1 })
@@ -84,7 +93,7 @@ describe('useCart', () => {
   })
 
   it('replaces the item in place on quantity change and keeps its selection', async () => {
-    const cart = useCart({
+    const cart = setup({
       loader: async () => [item({ itemId: '11', quantity: 2 })],
       quantityChanger: async (_itemId, quantity) => item({ itemId: '11', quantity })
     })
@@ -100,7 +109,7 @@ describe('useCart', () => {
 
   it('removes items and drops them from the selection', async () => {
     const removed: string[][] = []
-    const cart = useCart({
+    const cart = setup({
       loader: async () => [item({ itemId: '11' }), item({ itemId: '12' })],
       remover: async (ids) => { removed.push(ids) }
     })
@@ -116,7 +125,7 @@ describe('useCart', () => {
 
   it('prunes selections that disappeared or became unavailable after a reload', async () => {
     let list = [item({ itemId: '11' }), item({ itemId: '12' })]
-    const cart = useCart({ loader: async () => list })
+    const cart = setup({ loader: async () => list })
     await cart.refresh()
     cart.toggleAll()
     expect(cart.selectedIds.value.size).toBe(2)
@@ -131,7 +140,7 @@ describe('useCart', () => {
 
   it('marks the load as failed instead of hanging forever, and recovers on retry', async () => {
     let fail = true
-    const cart = useCart({
+    const cart = setup({
       loader: async () => {
         if (fail) throw new Error('boom')
         return [item()]

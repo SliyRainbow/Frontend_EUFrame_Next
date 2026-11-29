@@ -7,7 +7,7 @@ import type { ViewHistoryEntry, ViewHistoryPage } from '../model/recommendation'
  * 自己的浏览历史。整组接口要求登录；路径里没有用户 id——别人的历史没有任何读法。
  *
  *   PUT    /api/v1/me/history/{articleId}   -> { recorded }   详情页停留满几秒后上报，重复上报只刷新时间
- *   GET    /api/v1/me/history?cursor&size   -> { entries, nextCursor, hasMore }
+ *   GET    /api/v1/me/history?cursor&size   -> { entries, nextCursor, hasMore, hasStoredEntries }
  *   DELETE /api/v1/me/history/{articleId}   删一条
  *   DELETE /api/v1/me/history               -> { removed }    清空
  */
@@ -17,6 +17,7 @@ interface ApiViewHistoryPage {
   entries: Array<{ viewedAt: string; content: ApiFeedItem | null }> | null
   nextCursor: string | null
   hasMore: boolean
+  hasStoredEntries?: boolean
 }
 
 export interface ViewHistoryRequestOptions {
@@ -61,7 +62,8 @@ export async function fetchViewHistory(
       .filter((entry): entry is { viewedAt: string; content: ApiFeedItem } => Boolean(entry?.content))
       .map((entry): ViewHistoryEntry => ({ viewedAt: entry.viewedAt, content: mapContentFeedItem(entry.content) })),
     nextCursor: page?.nextCursor ?? null,
-    hasMore: Boolean(page?.hasMore)
+    hasMore: Boolean(page?.hasMore),
+    hasStoredEntries: page?.hasStoredEntries ?? Boolean(page?.entries?.length || page?.hasMore)
   }
 }
 

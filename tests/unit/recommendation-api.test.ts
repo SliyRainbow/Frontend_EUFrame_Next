@@ -163,7 +163,7 @@ describe('view history api', () => {
     expect(calls[0]?.options.query).toEqual({ cursor: 'h1|2|43', size: 20 })
     expect(page.entries).toHaveLength(1)
     expect(page.entries[0]).toMatchObject({ viewedAt: '2026-09-24T12:00:00Z', content: { id: '42', title: '新片' } })
-    expect(page).toMatchObject({ nextCursor: 'h1|1|42', hasMore: true })
+    expect(page).toMatchObject({ nextCursor: 'h1|1|42', hasMore: true, hasStoredEntries: true })
   })
 
   it('removes one entry or clears everything with CSRF-protected DELETEs', async () => {

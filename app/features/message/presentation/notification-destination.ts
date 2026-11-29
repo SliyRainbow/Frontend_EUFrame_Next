@@ -1,7 +1,7 @@
-import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../features/content/presentation/article-detail-route'
-import type { NotificationItem } from '../../features/message/api/notifications'
+import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../content/presentation/article-detail-route'
+import type { NotificationItem } from '../api/notifications'
 
-/** 作品审核结论里要作者动手改的：点开进创作中心的编辑器 */
+/** 需要作者修改作品的审核结果，跳转至创作中心的对应编辑页。 */
 const CONTENT_OUTCOMES_FOR_EDITOR = new Set(['CONTENT_REJECTED', 'CONTENT_REVISION_REJECTED', 'CONTENT_TAKEN_DOWN'])
 
 /** 给店主的售后通知（买家申请了、买家寄回了）：点开落到商户后台的那张售后单。 */

@@ -81,10 +81,10 @@ describe('native reading disclosures', () => {
     wrapper.unmount()
   })
 
-  it('groups images across ForumRichText segments and closes ImageLightboxHost on route navigation', async () => {
+  it('keeps a nested forum gate in its quote and previews images on either side', async () => {
     resetNuxtImportMocks()
     setMockRoute({ path: '/community/topic/9' })
-    const html = '<p><img src="/api/v1/media/201/content" alt="首段插图"></p><div data-hide-locked="reply"></div><p><img src="/api/v1/media/202/content" alt="末段插图"></p>'
+    const html = '<blockquote><p><img src="/api/v1/media/201/content" alt="首段插图"></p><div data-hide-locked="vip"></div><p><img src="/api/v1/media/202/content" alt="末段插图"></p></blockquote>'
     const forumWrapper = mount(ForumRichText, {
       props: { html, variant: 'reading' },
       global: { stubs: { UIcon: true } }
@@ -93,7 +93,8 @@ describe('native reading disclosures', () => {
       global: { stubs: { UIcon: true } }
     })
 
-    const imgs = forumWrapper.findAll('img')
+    expect(forumWrapper.get('blockquote [data-hide-locked="vip"]').text()).toBe('会员可见')
+    const imgs = forumWrapper.findAll('blockquote img')
     expect(imgs).toHaveLength(2)
     await imgs[1]!.trigger('click')
     await nextTick()

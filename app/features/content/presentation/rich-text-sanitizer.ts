@@ -78,7 +78,8 @@ function serializeNodes(nodes: RichTextNode[], plainText: boolean, options: Rich
     if (plainText && ('data-hide' in element.attribs || 'data-hide-locked' in element.attribs || 'data-spoiler' in element.attribs)) continue
     if ('data-hide-locked' in element.attribs) {
       const rawRule = element.attribs['data-hide-locked'] ?? ''
-      const rule = isHiddenContentRule(rawRule) ? rawRule : 'restricted'
+      const known = options.hiddenLabels ? Object.hasOwn(options.hiddenLabels, rawRule) : isHiddenContentRule(rawRule)
+      const rule = known ? rawRule : 'restricted'
       const label = options.hiddenLabels?.[rule] ?? options.hiddenLabels?.restricted ?? 'Restricted content'
       output.push(`<div data-hide-locked="${escapeHtmlAttribute(rule)}" role="note">${escapeHtmlText(label)}</div>`)
       continue

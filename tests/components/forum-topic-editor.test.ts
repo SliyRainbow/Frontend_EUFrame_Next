@@ -126,7 +126,7 @@ describe('forum editor request ownership', () => {
   })
 
   it('saves and publishes the same loaded draft once, then navigates to its detail', async () => {
-    api.fetchForumTopic.mockResolvedValue(detail('Draft'))
+    api.fetchForumTopic.mockResolvedValue({ ...detail('Draft'), viewAccess: 'VIP', topicViewAccess: 'PUBLIC' })
     api.updateForumTopic.mockResolvedValue(detail('Draft'))
     api.publishForumTopic.mockResolvedValue({ id: '1', status: 'PUBLISHED' })
     setup('1')
@@ -134,9 +134,20 @@ describe('forum editor request ownership', () => {
     await wrapper.get('[data-testid="editor-submit"]').trigger('click')
     await flushPromises()
     expect(api.updateForumTopic).toHaveBeenCalledTimes(1)
+    expect(api.updateForumTopic.mock.lastCall![1].viewAccess).toBe('PUBLIC')
     expect(api.publishForumTopic).toHaveBeenCalledTimes(1)
     expect(api.publishForumTopic.mock.lastCall![0]).toBe('1')
     expect(navigateTo).toHaveBeenCalledWith('/community/topic/1')
+  })
+
+  it('keeps an incomplete poll in the editor until the author fixes or removes it', async () => {
+    setup()
+    await flushPromises()
+    await fill()
+    await wrapper.get('[data-testid="editor-poll-toggle"]').setValue(true)
+    await wrapper.get('[data-testid="editor-save-draft"]').trigger('click')
+    expect(wrapper.find('[data-testid="editor-error"]').exists()).toBe(true)
+    expect(api.createForumTopic).not.toHaveBeenCalled()
   })
 
   it('returns a newly submitted topic awaiting review to the management list', async () => {

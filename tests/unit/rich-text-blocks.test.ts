@@ -3,12 +3,24 @@ import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { CollapsibleContent, HiddenContent, QuoteTone, Spoiler } from '../../app/features/content/editor/rich-text-blocks'
 import { RichTextImage } from '../../app/features/content/editor/rich-text-image'
+import { forumHiddenRuleLabels } from '../../app/features/forum/presentation/hidden-content'
 import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/rich-text-sanitizer'
 
 let editor: Editor | undefined
 afterEach(() => editor?.destroy())
 
 describe('restricted content and quote authoring', () => {
+  it('retains saved forum access rules when the author edits another paragraph', () => {
+    const rules = Object.keys(forumHiddenRuleLabels)
+    const blocks = rules.map(rule => `<div data-hide="${rule}"><p>${rule}</p></div>`).join('')
+    editor = new Editor({
+      extensions: [StarterKit, HiddenContent.configure({ rules })],
+      content: '<p>Title</p>' + blocks
+    })
+    editor.commands.insertContentAt(1, 'Edited ')
+    expect(editor.getHTML()).toContain('<p>Edited Title</p>' + blocks)
+  })
+
   it('round trips nested restrictions, colored quotes and embedded assets through the actual editor', () => {
     editor = new Editor({
       extensions: [StarterKit, QuoteTone, HiddenContent, RichTextImage],

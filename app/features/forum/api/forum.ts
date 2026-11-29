@@ -104,6 +104,8 @@ export interface ForumTopicDetail {
   contentHtml: string
   coverImage: string
   viewAccess: ForumViewAccess
+  /** 帖子保存的门槛，独立于当前访客看到的版块门槛。 */
+  topicViewAccess?: ForumViewAccess
   /** 帖子级阅读门槛是否已满足；false 时 contentHtml 为空 */
   accessible: boolean
   author: ForumAuthor
@@ -223,7 +225,7 @@ export interface UpdateForumTopicPayload {
   topic?: string
   tags?: string[]
   viewAccess?: ForumViewAccess
-  poll?: { kind: ForumPollKind, durationDays?: number, options: string[] }
+  poll?: { kind: ForumPollKind, durationDays?: number, keepDeadline?: boolean, options: string[] }
 }
 
 export async function fetchForumBoards(options: ForumServiceOptions = {}): Promise<ForumBoard[]> {

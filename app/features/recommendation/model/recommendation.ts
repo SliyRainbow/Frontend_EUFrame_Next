@@ -61,6 +61,7 @@ export interface ViewHistoryEntry {
 }
 
 export interface ViewHistoryPage {
+  hasStoredEntries: boolean
   entries: ViewHistoryEntry[]
   nextCursor: string | null
   hasMore: boolean

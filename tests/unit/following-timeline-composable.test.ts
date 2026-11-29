@@ -163,6 +163,48 @@ describe('useFollowingTimeline', () => {
       .toEqual(['1'])
   })
 
+  it('keeps the latest selection when returning to an earlier filter before it loads', async () => {
+    const abandoned = deferred<FollowingTimelinePage>()
+    const abandonedFilter = deferred<FollowingTimelinePage>()
+    const loadPage = vi.fn().mockReturnValueOnce(abandoned.promise).mockReturnValueOnce(abandonedFilter.promise)
+      .mockResolvedValueOnce(page([contentEntry('3')]))
+    const timeline = useFollowingTimeline({ loadPage })
+    const first = timeline.ensureLoaded()
+    const middle = timeline.setFilter('CONTENT')
+    await timeline.setFilter('ALL')
+    abandoned.resolve(page([contentEntry('1')]))
+    abandonedFilter.reject(new Error('previous filter'))
+    await Promise.all([first, middle])
+    expect(timeline.items.value).toEqual([contentEntry('3')])
+    expect(timeline.error.value).toBeNull()
+  })
+
+  it('clears pending flags on logout and ignores an older creator request after login', async () => {
+    const stale = deferred<SuggestedCreator[]>()
+    const fresh = deferred<SuggestedCreator[]>()
+    const firstPage = deferred<FollowingTimelinePage>()
+    const timeline = useFollowingTimeline({
+      loadCreators: vi.fn().mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise),
+      loadPage: () => firstPage.promise
+    })
+    const oldPage = timeline.ensureLoaded()
+    const oldCreators = timeline.ensureSuggestedCreators()
+    session.isAuthenticated.value = false
+    session.sessionKey.value = 'guest'
+    expect(timeline.pending.value).toBe(false)
+    expect(timeline.suggestedCreatorsPending.value).toBe(false)
+    session.isAuthenticated.value = true
+    session.sessionKey.value = 'new-account'
+    const newCreators = timeline.ensureSuggestedCreators()
+    stale.resolve([])
+    firstPage.resolve(page([]))
+    await Promise.all([oldPage, oldCreators])
+    expect(timeline.suggestedCreatorsPending.value).toBe(true)
+    fresh.resolve([])
+    await newCreators
+    expect(timeline.suggestedCreatorsPending.value).toBe(false)
+  })
+
   it('keeps a failed load retryable and surfaces the error', async () => {
     const failure = new Error('boom')
     let attempt = 0

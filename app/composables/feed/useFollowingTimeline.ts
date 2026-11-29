@@ -118,6 +118,9 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
     timeline.value = emptyTimeline(timeline.value.filter)
     creators.value = emptyCreators()
     current.error.value = null
+    current.pending.value = false
+    current.loadingMore.value = false
+    current.creatorsPending.value = false
     current.reacting.value = []
     current.request = undefined
     current.loadMoreRequest = undefined
@@ -130,12 +133,14 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
     if (current.request) return current.request
     const expected = sessionKey.value
     const { filter, author } = timeline.value
+    current.loadMoreRequest = undefined
+    current.loadingMore.value = false
     current.pending.value = true
     current.error.value = null
     const request = loadPage(null, filter, author?.id ?? null)
       .then((page) => {
         // 等待期间换了账号或换了筛选：这份结果已经不属于当前视图，丢掉
-        if (sessionKey.value !== expected || !showing(filter, author)) return
+        if (current.request !== request || sessionKey.value !== expected) return
         timeline.value = {
           sessionKey: expected,
           filter,
@@ -149,10 +154,10 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
       })
       .catch((error: unknown) => {
         // 失败不标记 loaded，重试仍然可用；错误由面板就地展示
-        if (sessionKey.value === expected) current.error.value = error
+        if (current.request === request) current.error.value = error
       })
       .finally(() => {
-        // 被换筛选顶掉的旧请求不能替新请求收尾：在途标记只归当前这一个
+        // 仅当前请求可以清除加载标记，避免影响筛选变更后的请求。
         if (current.request !== request) return
         current.request = undefined
         current.pending.value = false
@@ -164,7 +169,7 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
   function loadMore(): Promise<void> {
     if (current.loadMoreRequest) return current.loadMoreRequest
     const snapshot = timeline.value
-    if (!valid.value || !snapshot.hasMore || !snapshot.nextCursor) return Promise.resolve()
+    if (current.pending.value || !valid.value || !snapshot.hasMore || !snapshot.nextCursor) return Promise.resolve()
     const expected = sessionKey.value
     const cursor = snapshot.nextCursor
     const { filter, author } = snapshot
@@ -172,7 +177,7 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
     current.error.value = null
     const request = loadPage(cursor, filter, author?.id ?? null)
       .then((page) => {
-        if (sessionKey.value !== expected) return
+        if (current.loadMoreRequest !== request || sessionKey.value !== expected) return
         const existing = timeline.value
         // 翻页期间整份快照被换过（刷新/换筛选/换账号）：这一页已经接不上了
         if (existing.sessionKey !== expected || existing.nextCursor !== cursor || !showing(filter, author)) return
@@ -186,7 +191,7 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
         }
       })
       .catch((error: unknown) => {
-        if (sessionKey.value === expected) current.error.value = error
+        if (current.loadMoreRequest === request) current.error.value = error
       })
       .finally(() => {
         if (current.loadMoreRequest !== request) return
@@ -259,7 +264,7 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
       // 失败提示由全局 http 钩子负责；这里只把界面退回原状
       if (sessionKey.value === expected) replaceEntry(key, () => previous)
     } finally {
-      current.reacting.value = current.reacting.value.filter(item => item !== key)
+      if (sessionKey.value === expected) current.reacting.value = current.reacting.value.filter(item => item !== key)
     }
   }
 
@@ -282,14 +287,15 @@ export function useFollowingTimeline(options: UseFollowingTimelineOptions = {}) 
     current.creatorsPending.value = true
     const request = loadCreators()
       .then((list) => {
-        if (sessionKey.value !== expected) return
+        if (current.creatorsRequest !== request || sessionKey.value !== expected) return
         creators.value = { sessionKey: expected, items: list, loaded: true }
       })
       .catch(() => {
         // 推荐关注是辅助信息，拉不到就不显示，不打扰主流程
       })
       .finally(() => {
-        if (current.creatorsRequest === request) current.creatorsRequest = undefined
+        if (current.creatorsRequest !== request) return
+        current.creatorsRequest = undefined
         current.creatorsPending.value = false
       })
     current.creatorsRequest = request

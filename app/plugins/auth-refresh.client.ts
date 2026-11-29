@@ -12,7 +12,7 @@ import { withAutomaticRefreshLock } from '../services/auth/session-mutation-lock
 import { hasSessionHintCookie, shouldAttemptBootRefresh, shouldSynchronizeSession } from '../services/auth/boot-refresh'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useFeedback } from '../composables/ui/useFeedback'
-import { announceSessionEnded } from '../composables/ui/httpErrorDispatch'
+import { announceSessionEnded } from '../services/http-error-dispatch'
 import { observeSessionChanges } from '../services/auth/session-events'
 
 const refreshScopes = new WeakMap<object, RefreshScope>()

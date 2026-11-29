@@ -16,10 +16,13 @@ const props = withDefaults(defineProps<{
   variant?: 'default' | 'reading' | 'comment'
   /** 审核预览场景保留已解锁的权限隐藏块边界并展示门槛徽章。 */
   revealHiddenRules?: boolean
+  /** 由正文所属业务提供的隐藏块访问提示词条。 */
+  lockedRuleLabels?: Readonly<Record<string, string>>
 }>(), {
   plain: false,
   variant: 'default',
-  revealHiddenRules: false
+  revealHiddenRules: false,
+  lockedRuleLabels: undefined
 })
 
 const { t } = useI18n()
@@ -27,7 +30,10 @@ const { openImageLightbox } = useImageLightbox()
 const safeHtml = computed(() => sanitizeRichText(props.html, {
   asPlainText: props.plain,
   renderSmilies: props.variant === 'comment',
-  hiddenLabels: Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)])),
+  hiddenLabels: props.lockedRuleLabels
+    ? { restricted: t('creator.editor.richText.locked.restricted'),
+        ...Object.fromEntries(Object.entries(props.lockedRuleLabels).map(([rule, key]) => [rule, t(key)])) }
+    : Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)])),
   revealHiddenRules: props.revealHiddenRules,
   hiddenRuleLabels: props.revealHiddenRules
     ? Object.fromEntries(['signin', 'reply', 'pass'].map(rule => [rule, t(`creator.editor.richText.hiddenRules.${rule}`)]))
@@ -62,7 +68,7 @@ function toggleSpoiler(event: MouseEvent | KeyboardEvent): boolean {
 function handleRichTextClick(event: MouseEvent) {
   if (toggleSpoiler(event)) return
   if (!(event.target instanceof HTMLImageElement) || !(event.currentTarget instanceof HTMLElement)) return
-  const boundary = event.currentTarget.closest('[data-testid="forum-rich-text"]') ?? event.currentTarget
+  const boundary = event.currentTarget
   if (!isPreviewableImage(event.target, boundary)) return
 
   const candidates = Array.from(boundary.querySelectorAll('img')).filter(img => isPreviewableImage(img, boundary))

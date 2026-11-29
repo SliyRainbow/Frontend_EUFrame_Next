@@ -51,9 +51,10 @@
 .rich-text-editor__content [data-hide='signin']::before { content: var(--hidden-signin-label); }
 .rich-text-editor__content [data-hide='reply']::before { content: var(--hidden-reply-label); }
 .rich-text-editor__content [data-hide='pass']::before { content: var(--hidden-pass-label); }
+.rich-text-editor__content [data-hide='vip']::before { content: var(--hidden-vip-label); }
+.rich-text-editor__content [data-hide='pay']::before { content: var(--hidden-pay-label); }
 
-.article-rich-text [data-hide-locked],
-.rich-locked-banner {
+.article-rich-text [data-hide-locked] {
   display: flex;
   align-items: center;
   gap: 0.75rem;

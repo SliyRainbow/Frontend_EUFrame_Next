@@ -8,6 +8,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import RecommendationPrivacySwitch from '../../components/recommendation/RecommendationPrivacySwitch.vue'
 import ViewHistoryList from '../../components/recommendation/ViewHistoryList.vue'
@@ -67,7 +68,7 @@ useSeo({
       </div>
       <md-outlined-button
         data-testid="account-history-clear"
-        :disabled="history.entries.value.length === 0 || history.clearing.value || undefined"
+        :disabled="!history.canClear.value || navigationDisabled || undefined"
         @click="confirmingClear = true"
       >
         {{ t('account.history.clear') }}
@@ -84,25 +85,25 @@ useSeo({
     </div>
 
     <div ref="listStart" />
-    <div
+    <LoadErrorState
       v-if="loadFailed"
       data-testid="account-history-error"
-      class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]"
-    >
-      <p>{{ resolveErrorMessage(history.error.value, t, 'account.history.loadFailed') }}</p>
-      <md-outlined-button :disabled="history.pending.value || undefined" @click="history.retry()">
-        {{ t('account.history.retry') }}
-      </md-outlined-button>
-    </div>
-    <div v-else-if="history.pending.value || !history.loaded.value" data-testid="account-history-skeleton" class="space-y-3" aria-hidden="true">
+      :compact="history.loaded.value"
+      :message="resolveErrorMessage(history.error.value, t, 'account.history.loadFailed')"
+      :retry-label="t('account.history.retry')"
+      retry-test-id="account-history-retry"
+      :pending="history.pending.value"
+      @retry="history.retry()"
+    />
+    <div v-if="!history.loaded.value && !loadFailed" data-testid="account-history-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 4" :key="placeholder" class="ef-shimmer h-20 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
     <EmptyState
-      v-else-if="history.entries.value.length === 0"
+      v-else-if="history.loaded.value && history.entries.value.length === 0"
       data-testid="account-history-empty"
       :message="t('account.history.empty')"
     />
-    <template v-else>
+    <template v-else-if="history.loaded.value">
       <ViewHistoryList
         :entries="history.entries.value"
         :removing="history.removing.value"

@@ -1,64 +1,15 @@
 <script setup lang="ts">
-/**
- * 论坛正文渲染：把后端输出的隐藏块占位 <div data-hide-locked="type"></div>
- * 拆成独立段落用模板渲染（锁定卡不经过 v-html），其余 HTML 片段仍走
- * RichTextContent 的统一白名单渲染边界。
- */
-import { computed } from 'vue'
-import { useI18n } from '#imports'
 import RichTextContent from '../common/RichTextContent.vue'
+import { forumHiddenRuleLabels } from '../../features/forum/presentation/hidden-content'
 
-const props = defineProps<{
+defineProps<{
   html: string | null | undefined
   variant?: 'default' | 'reading'
 }>()
-
-const { t } = useI18n()
-
-const LOCKED_PATTERN = /<div data-hide-locked="(\w+)"><\/div>/g
-
-type Segment = { type: 'html', html: string } | { type: 'locked', hideType: string }
-
-const segments = computed<Segment[]>(() => {
-  const source = props.html ?? ''
-  if (!source.includes('data-hide-locked')) {
-    return [{ type: 'html', html: source }]
-  }
-  const result: Segment[] = []
-  let lastIndex = 0
-  for (const match of source.matchAll(LOCKED_PATTERN)) {
-    if (match.index! > lastIndex) {
-      result.push({ type: 'html', html: source.slice(lastIndex, match.index) })
-    }
-    result.push({ type: 'locked', hideType: match[1]! })
-    lastIndex = match.index! + match[0].length
-  }
-  if (lastIndex < source.length) {
-    result.push({ type: 'html', html: source.slice(lastIndex) })
-  }
-  return result
-})
-
-const LOCK_LABEL_KEYS: Record<string, string> = {
-  signin: 'forum.topic.gate.hiddenSignin',
-  reply: 'forum.topic.gate.hiddenReply',
-  vip: 'forum.topic.gate.hiddenVip',
-  pay: 'forum.topic.gate.hiddenPay'
-}
 </script>
 
 <template>
   <div data-testid="forum-rich-text">
-    <template v-for="(segment, index) in segments" :key="index">
-      <RichTextContent v-if="segment.type === 'html'" :html="segment.html" :variant="variant" />
-      <div
-        v-else
-        data-testid="forum-hidden-block"
-        class="rich-locked-banner"
-      >
-        <UIcon name="i-lucide-lock" class="size-[1.125rem] shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-        <span>{{ t(LOCK_LABEL_KEYS[segment.hideType] ?? 'forum.topic.gate.hiddenSignin') }}</span>
-      </div>
-    </template>
+    <RichTextContent :html="html" :variant="variant" :locked-rule-labels="forumHiddenRuleLabels" />
   </div>
 </template>

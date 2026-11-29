@@ -1,17 +1,7 @@
-/**
- * HTTP 错误 → 反馈分发器（纯函数，便于单测）。
- *
- * 由 plugins/http-errors.client.ts 在 client boot 时注入依赖（feedback / authSession /
- * auth page / i18n.t，只负责按 code 选择反馈分支。
- *
- * 抽出来的好处：
- * 1. plugin 只剩"接线"逻辑，分发规则单测时不必跑整个 Nuxt 启动流程；
- * 2. 规则演进时（新增 code、改文案）只动这个文件，plugin 文件不动；
- * 3. 多端复用：将来如果有 SSR 错误页 / 工具页面也要复用同一规则，只 import 这个 dispatch。
- */
-import type { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { ApiProblemCode } from '../../services/api-problem-code'
+/** 将 HTTP 错误映射为用户提示和会话操作，具体反馈方式由调用方提供。 */
+import type { ApiError } from './http'
+import { ApiProblemCode } from './api-problem-code'
+import { resolveErrorMessage } from '../utils/error-message'
 
 export interface FeedbackLike {
   success(input?: unknown): void

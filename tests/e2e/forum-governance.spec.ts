@@ -127,6 +127,12 @@ test('board appointment, review, voting, moderation and revocation respect role 
     expect((await author.request.get(`/api/v1/forum/topics/${topicId}`)).status()).toBe(200)
 
     await test.step('report handling, author mute and unmute apply to the actual posting permission', async () => {
+      await expect(moderator.getByTestId('forum-topic-heading')).toContainText(title)
+      if (device === 'mobile') {
+        // 返回帖子顶部，使随滚动隐藏的底部操作栏重新可用。
+        await moderator.getByTestId('app-content').evaluate(content => { content.scrollTop = 0 })
+        await expect(moderator.getByTestId('app-footer-dock')).toHaveAttribute('data-hidden', 'false')
+      }
       await moderator.getByTestId('article-action-rail').getByRole('button', { name: '举报', exact: true }).click()
       await moderator.getByTestId('report-detail').fill('隔离举报流程验收。')
       expect(await action(moderator, '/api/v1/moderation/reports', () => moderator.getByTestId('report-submit').click())).toBe(true)
