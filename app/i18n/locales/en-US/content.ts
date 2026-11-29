@@ -726,6 +726,7 @@ export default {
       promotionTitle: 'Join the EUFrame Pro creator program',
       promotionSubtitle: 'Unlock 4K downloads, unlimited cloud storage, and exclusive featured slots.',
       subtitles: { label: 'Subtitles', off: 'Off', tooLarge: 'Subtitles exceed the 10 MiB player preview limit. Video can still play; use a smaller subtitle file.', loadFailed: 'Subtitles could not be loaded. Select them again in the subtitle settings to retry.' },
+      watchingUnavailable: 'Viewer count unavailable',
       watchingSuffix: 'watching',
       danmakuCountPrefix: 'Danmaku',
       danmakuPlaceholder: 'Send a friendly danmaku',

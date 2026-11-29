@@ -15,6 +15,7 @@ export interface ConversationDTO {
   otherUserName: string
   otherUserAvatar: string
   lastMessage: string
+  lastMessageId?: string
   /** ISO LocalDateTime 字符串，如 "2026-05-16T10:23:45" */
   time: string
   unreadCount: number
@@ -37,6 +38,8 @@ export interface ChatMessageDTO {
   clientId?: string
   /** 仅前端字段：本端发出但 echo 还没到的占位消息，UI 显示为"发送中"。 */
   pending?: boolean
+  /** Delivery is unconfirmed. Retrying reuses the original client ID. */
+  unconfirmed?: boolean
 }
 
 type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId'> & { otherUserId: ApiId }
@@ -132,13 +135,14 @@ export async function fetchHistory(
 
 export async function markConversationAsRead(
   otherUserId: ApiId,
+  throughId: string,
   options: MessageServiceOptions
 ): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const data = await unwrap(
     () => fetcher<{ updated: number }>(
       `/api/v1/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}/read`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST' })
+      buildOptions({ apiBase: options.apiBase, method: 'POST', query: { throughId } })
     ),
     'api.message.markConversationAsRead'
   )

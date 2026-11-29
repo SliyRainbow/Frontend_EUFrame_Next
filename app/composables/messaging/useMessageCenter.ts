@@ -1,4 +1,5 @@
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
+import { privateMessageDelivery } from '../../runtime/private-message-delivery.client'
 import { storeToRefs } from 'pinia'
 import { useRuntimeConfig } from '#imports'
 import {
@@ -18,7 +19,8 @@ import {
 import { useMessageCenterClientRuntime } from '../../runtime/message-center.client'
 import { useMessageCenterStore } from '../../stores/message-center'
 import { useAuthSession } from '../auth/useAuthSession'
-import { normalizeId, type ApiId } from '../../utils/id'
+import { mergeMessageHistory } from '../../features/message/model/message-history'
+import { isValidId, normalizeId, type ApiId } from '../../utils/id'
 
 export interface UseMessageCenterOptions {
   fetcher?: MessageFetcher
@@ -27,26 +29,14 @@ export interface UseMessageCenterOptions {
   clientFactory?: MessageSocketClientFactory
 }
 
-function makeClientId(): string {
-  return `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-}
-
-function normalizeChatMessage(message: ChatMessageDTO): ChatMessageDTO {
-  const raw = message as ChatMessageDTO & { id: ApiId; senderId: ApiId; receiverId: ApiId }
-  return {
-    ...message,
-    id: normalizeId(raw.id, 'message id'),
-    senderId: normalizeId(raw.senderId, 'sender id'),
-    receiverId: normalizeId(raw.receiverId, 'receiver id')
-  }
-}
-
 export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const store = useMessageCenterStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()
   const config = useRuntimeConfig()
   const runtime = useMessageCenterClientRuntime()
+
+  const delivery = privateMessageDelivery(store, runtime, currentAccountId, () => runtime.client)
 
   function currentAccountId(): string | null {
     const id = auth.currentUser.value?.id
@@ -108,22 +98,55 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     return runtime.client
   }
 
-  function handleIncomingMessage(message: ChatMessageDTO, myId: ApiId, client: MessageSocketClient) {
-    if (store.replacePendingMessage(message, myId)) return
-    const shouldAck = store.appendIncomingMessage(message, myId)
-    if (shouldAck) {
-      try { client.ack(message.id) } catch { /* ack is best effort */ }
+  function handleIncomingMessage(incoming: ChatMessageDTO, myId: ApiId, client: MessageSocketClient) {
+    const message = { ...incoming, senderId: normalizeId(incoming.senderId), receiverId: normalizeId(incoming.receiverId), id: normalizeId(incoming.id) }
+    runtime.inboxRevision++
+    if (message.clientId && message.senderId === String(myId)) {
+      delivery.confirm(message.clientId)
+      if (store.replacePendingMessage(message, myId)) return
     }
-    store.upsertConversationFromMessage(message, myId)
+    if (runtime.recentDeliveries.has(message.id)) return
+    runtime.recentDeliveries.add(message.id)
+    if (runtime.recentDeliveries.size > 2048) runtime.recentDeliveries.delete(runtime.recentDeliveries.values().next().value!)
+    const reading = document.visibilityState !== 'hidden'
+    if (store.appendIncomingMessage(message, myId) && reading) {
+      try { client.ack(message.id) } catch { /* History reconciliation retries the read transition. */ }
+    }
+    const peerId = message.senderId === String(myId) ? message.receiverId : message.senderId
+    const lastId = store.conversations.find(row => row.otherUserId === peerId)?.lastMessageId
+    if (lastId && BigInt(message.id) <= BigInt(lastId)) {
+      scheduleInboxRefresh()
+      return
+    }
+    runtime.unreadRequest++
+    store.upsertConversationFromMessage(message, myId, reading)
   }
 
-  function attachSubscriptions(client: MessageSocketClient) {
+  function scheduleInboxRefresh() {
+    if (runtime.refreshTimer !== null) return
+    runtime.refreshTimer = setTimeout(() => {
+      runtime.refreshTimer = null
+      void Promise.all([loadConversations(), refreshUnreadTotal()])
+    }, 150)
+  }
+
+  function attachSubscriptions(client: MessageSocketClient, reconcile: boolean) {
     const id = auth.currentUser.value?.id
     if (!id) return
     try { runtime.messagesSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readBulkSub?.unsubscribe() } catch { /* noop */ }
-    runtime.messagesSub = client.subscribeMessages(message => handleIncomingMessage(message, id, client))
+    const generation = ++runtime.subscriptionGeneration
+    const peerId = store.activeOtherUserId
+    const anchor = store.activeMessages.findLast(message => isValidId(message.id))?.id
+    runtime.messagesSub = client.subscribeMessages(message => {
+      if (generation === runtime.subscriptionGeneration) handleIncomingMessage(message, id, client)
+    }, () => {
+      if (generation !== runtime.subscriptionGeneration) return
+      store.connected = true
+      if (reconcile || store.initializedUserId) void Promise.all([loadConversations(), refreshUnreadTotal()])
+      if (peerId && peerId === store.activeOtherUserId) void loadHistory(peerId, anchor)
+    })
     runtime.readSub = client.subscribeRead(messageId => store.markMessageRead(messageId))
     runtime.readBulkSub = client.subscribeReadBulk((receipt) => {
       store.markConversationReadThrough(receipt.readerId, receipt.readThroughId)
@@ -138,13 +161,17 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const client = ensureClient()
     const epoch = runtime.accountEpoch
     runtime.unsubscribeConnection?.()
+    let wasReady = false
     const offReady = client.onReady(() => {
       if (epoch !== runtime.accountEpoch || client !== runtime.client) return
-      store.connected = true
-      attachSubscriptions(client)
+      attachSubscriptions(client, wasReady)
+      wasReady = true
     })
     const offClose = client.onClose(() => {
-      if (epoch === runtime.accountEpoch && client === runtime.client) store.connected = false
+      if (epoch === runtime.accountEpoch && client === runtime.client) {
+        runtime.subscriptionGeneration++
+        store.connected = false
+      }
     })
     runtime.unsubscribeConnection = () => { offReady(); offClose() }
     const pending = client.connect()
@@ -160,6 +187,14 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
 
   async function disconnect() {
     runtime.accountEpoch += 1
+    runtime.subscriptionGeneration++
+    runtime.unreadRequest++
+    for (const timer of runtime.sends.values()) clearTimeout(timer)
+    runtime.sends.clear()
+    clearTimeout(runtime.refreshTimer ?? undefined)
+    runtime.refreshTimer = null
+    runtime.localSends.clear()
+    runtime.recentDeliveries.clear()
     runtime.readyPromise = null
     runtime.readyUserId = null
     runtime.connectingPromise = null
@@ -180,6 +215,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     }
     const epoch = runtime.accountEpoch
     const requestToken = ++runtime.conversationLoadToken
+    const inboxRevision = runtime.inboxRevision
     const page = append ? store.conversationPage + 1 : 0
     store.pending = true
     store.error = null
@@ -187,6 +223,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       const fresh = await fetchConversations(buildServiceOptions(), page)
       if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()
           || requestToken !== runtime.conversationLoadToken) return
+      if (inboxRevision !== runtime.inboxRevision) scheduleInboxRefresh()
       store.conversationPage = page
       store.hasMoreConversations = fresh.length === CONVERSATION_PAGE_SIZE
       if (append) {
@@ -219,9 +256,10 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       return
     }
     const epoch = runtime.accountEpoch
+    const request = ++runtime.unreadRequest
     try {
       const total = await fetchUnreadTotal(buildServiceOptions())
-      if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.unreadTotal = total
+      if (epoch === runtime.accountEpoch && accountId === currentAccountId() && request === runtime.unreadRequest) store.unreadTotal = total
     } catch (error) {
       if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.error = error
     }
@@ -230,59 +268,77 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   async function openConversation(otherUserId: ApiId) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
     if (store.activeOtherUserId === normalizedOtherUserId && (store.activePending || !store.activeError)) return
-    const loadToken = ++runtime.historyLoadToken
-    store.activeOtherUserId = normalizedOtherUserId
-    store.activeMessages = []
-    store.activeError = null
-    store.activeHasMore = false
-    store.activeLoadingMore = false
-    const accountId = currentAccountId()
-    if (!accountId) return
+    if (store.activeOtherUserId !== normalizedOtherUserId) {
+      store.activeOtherUserId = normalizedOtherUserId
+      store.activeMessages = [...runtime.localSends.values()].filter(message => message.receiverId === normalizedOtherUserId)
+      store.activeHasMore = false
+    }
+    await loadHistory(normalizedOtherUserId)
+  }
+
+  async function loadHistory(peerId: string, anchor?: string) {
+    const account = currentAccountId()
+    if (!account) return
     const epoch = runtime.accountEpoch
+    const token = ++runtime.historyLoadToken
+    const current = () => epoch === runtime.accountEpoch && token === runtime.historyLoadToken
+      && account === currentAccountId() && peerId === store.activeOtherUserId
     store.activePending = true
+    store.activeLoadingMore = false
+    store.activeError = null
     try {
-      const page = await fetchHistory({ withUserId: normalizedOtherUserId, page: 0, size: 30 }, buildServiceOptions())
-      if (loadToken !== runtime.historyLoadToken || epoch !== runtime.accountEpoch) return
-      if (store.activeOtherUserId !== normalizedOtherUserId || accountId !== currentAccountId()) return
-
-      const realIds = new Set<string>()
-      const merged: ChatMessageDTO[] = []
-      for (const message of page.list.map(normalizeChatMessage)) {
-        if (!realIds.has(message.id)) {
-          realIds.add(message.id)
-          merged.push(message)
+      const history: ChatMessageDTO[] = []
+      let beforeId: string | undefined
+      let hasMore: boolean
+      do {
+        const page = await fetchHistory({ withUserId: peerId, beforeId, page: 0, size: anchor ? 100 : 30 }, buildServiceOptions())
+        if (!current()) return
+        history.push(...page.list)
+        hasMore = page.hasMore
+        const oldest = page.list[0]?.id
+        if (!anchor || !hasMore || !oldest || BigInt(oldest) <= BigInt(anchor)) break
+        if (beforeId && BigInt(oldest) >= BigInt(beforeId)) throw new Error('Message history cursor did not advance')
+        beforeId = oldest
+      } while (hasMore)
+      for (const row of history) {
+        if (row.senderId === account && row.clientId) {
+          delivery.confirm(row.clientId)
         }
       }
-      const stragglers: ChatMessageDTO[] = []
-      for (const message of store.activeMessages) {
-        if (message.pending) stragglers.push(message)
-        else if (!realIds.has(message.id)) {
-          realIds.add(message.id)
-          merged.push(message)
+      store.activeMessages = mergeMessageHistory(history, store.activeMessages)
+      if (!anchor || !hasMore) store.activeHasMore = hasMore
+      await nextTick()
+      if (!current()) return
+      const throughId = store.activeMessages.findLast(row => row.senderId === peerId && isValidId(row.id))?.id
+      if (throughId && document.visibilityState !== 'hidden') {
+        const updated = await markConversationAsRead(peerId, throughId, buildServiceOptions())
+        if (!current()) return
+        const target = store.conversations.find(row => row.otherUserId === peerId)
+        if (target && updated) {
+          runtime.inboxRevision++
+          const drop = Math.min(target.unreadCount, updated)
+          target.unreadCount -= drop
+          store.unreadTotal = Math.max(0, store.unreadTotal - drop)
         }
       }
-      merged.sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1)
-      store.activeMessages = [...merged, ...stragglers]
-      store.activeHasMore = page.hasMore
-
-      const target = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
-      if (target && target.unreadCount > 0) {
-        const drop = target.unreadCount
-        store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId ? { ...c, unreadCount: 0 } : c)
-        store.unreadTotal = Math.max(0, store.unreadTotal - drop)
-      }
-      void markConversationAsRead(normalizedOtherUserId, buildServiceOptions()).catch(() => undefined)
     } catch (error) {
-      if (loadToken === runtime.historyLoadToken && epoch === runtime.accountEpoch) store.activeError = error
+      if (current()) store.activeError = error
     } finally {
-      if (loadToken === runtime.historyLoadToken && epoch === runtime.accountEpoch) store.activePending = false
+      if (current()) store.activePending = false
+    }
+  }
+
+  async function reconcileVisibleConversation() {
+    const peer = store.activeOtherUserId
+    if (peer && document.visibilityState !== 'hidden') {
+      await loadHistory(peer, store.activeMessages.findLast(row => isValidId(row.id))?.id)
     }
   }
 
   async function loadEarlierMessages() {
     const otherUserId = store.activeOtherUserId
     const accountId = currentAccountId()
-    const beforeId = store.activeMessages.find(message => !message.pending)?.id
+    const beforeId = store.activeMessages.find(message => isValidId(message.id))?.id
     if (!accountId || !otherUserId || !beforeId || !store.activeHasMore || store.activePending || store.activeLoadingMore) return
     const epoch = runtime.accountEpoch
     const token = ++runtime.historyLoadToken
@@ -294,7 +350,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       const page = await fetchHistory({ withUserId: otherUserId, beforeId, page: 0, size: 30 }, buildServiceOptions())
       if (!current()) return
       const existing = new Set(store.activeMessages.map(message => message.id))
-      store.activeMessages = [...page.list.map(normalizeChatMessage).filter(message => !existing.has(message.id)), ...store.activeMessages]
+      store.activeMessages = [...page.list.filter(message => !existing.has(message.id)), ...store.activeMessages]
       store.activeHasMore = page.hasMore
     } catch (error) {
       if (current()) store.activeError = error
@@ -331,43 +387,6 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       time: new Date().toISOString(),
       unreadCount: 0
     }, ...store.conversations]
-  }
-
-  function sendMessage(content: string) {
-    const otherId = store.activeOtherUserId
-    if (otherId === null) throw new Error('未选中会话')
-    const trimmed = content.trim()
-    if (!trimmed) return
-    const myId = auth.currentUser.value?.id
-    if (!myId) throw new Error('未登录，无法发送私信')
-
-    if (!store.connected || !runtime.client?.isConnected()) throw new Error('消息连接已断开')
-    const clientId = makeClientId()
-    const placeholder: ChatMessageDTO = {
-      id: `tmp-${runtime.tempIdCounter--}`,
-      senderId: myId,
-      receiverId: otherId,
-      content: trimmed,
-      type: 1,
-      status: 1,
-      createdAt: new Date().toISOString(),
-      clientId,
-      pending: true
-    }
-    store.activeMessages = [...store.activeMessages, placeholder]
-    store.upsertConversationFromMessage(placeholder, myId)
-    try {
-      ensureClient().sendMessage({ receiverId: otherId, content: trimmed, clientId })
-    } catch (error) {
-      const idx = store.activeMessages.findIndex(message => message.clientId === clientId)
-      const old = idx >= 0 ? store.activeMessages[idx] : undefined
-      if (old) {
-        const updated = store.activeMessages.slice()
-        updated[idx] = { ...old, status: -1, pending: false }
-        store.activeMessages = updated
-      }
-      throw error
-    }
   }
 
   async function ensureReady() {
@@ -417,7 +436,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     loadEarlierMessages,
     closeConversation,
     seedConversation,
-    sendMessage,
+    sendMessage: delivery.sendMessage,
+    retryMessage: delivery.retryMessage,
+    reconcileVisibleConversation,
     ensureReady,
     clearMessageCenter
   }

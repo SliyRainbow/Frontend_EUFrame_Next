@@ -82,6 +82,8 @@ export default {
     read: 'Read',
     delivered: 'Sent',
     sending: 'Sending',
+    unconfirmed: 'Delivery unconfirmed',
+    retrySend: 'Retry sending',
     sendFailed: 'Failed',
     back: 'Back to conversations',
     stubComing: 'Coming soon',

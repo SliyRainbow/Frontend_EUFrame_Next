@@ -208,6 +208,26 @@ describe('media upload API', () => {
 })
 
 describe('UploadTask', () => {
+  it('starts a new upload after the in-memory session expires between retries', async () => {
+    const first = session({ sessionId: 'old', status: 'UPLOADING' })
+    const renewed = session({ sessionId: 'fresh', status: 'UPLOADING' })
+    let firstRead = true
+    const api = mockApi({
+      create: vi.fn().mockResolvedValueOnce(first).mockResolvedValue(renewed),
+      get: vi.fn(async () => session({ ...first, status: 'EXPIRED' })),
+      listParts: vi.fn(async (id: string) => {
+        if (id === 'fresh') return []
+        if (firstRead) { firstRead = false; throw new ApiError(503, 'temporarily unavailable') }
+        throw new ApiError(410, 'upload expired')
+      })
+    })
+    const harness = xhrHarness(({xhr}) => queueMicrotask(() => xhr.succeed()))
+    const task = new UploadTask(file(), { mediaKind:'VIDEO', api, xhrFactory: harness.factory, storage: null })
+    await expect(task.start()).rejects.toThrow('temporarily unavailable')
+    await expect(task.start()).resolves.toBeUndefined()
+    expect(task.status).toBe('completed')
+  })
+
   it('calculates exact first, middle, and final part boundaries', () => {
     expect(calculateMediaPartRange(10, 4, 1)).toEqual({ start: 0, end: 4, size: 4 })
     expect(calculateMediaPartRange(10, 4, 2)).toEqual({ start: 4, end: 8, size: 4 })

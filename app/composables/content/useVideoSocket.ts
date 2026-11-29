@@ -33,7 +33,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
 
   const client = shallowRef<VideoSocketClient | null>(options.clientOverride ?? null)
   const connected = ref(false)
-  const watching = ref<number>(options.initialWatching ?? 0)
+  const watching = ref<number | null>(options.initialWatching ?? null)
   const error = ref<unknown>(null)
 
   let danmakuSub: VideoSocketSubscriptionHandle | null = null
@@ -82,7 +82,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
     const c = client.value
     if (!c) return
     teardownSubscriptions()
-    watching.value = 0
+    watching.value = null
     statsRevision++
     const binding = bindingGeneration
     const current = () => !disposed && binding === bindingGeneration && idRef.value === currentId
@@ -137,7 +137,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
       if (expected !== connectionGeneration) return
       connected.value = false
       teardownSubscriptions()
-      watching.value = 0
+      watching.value = null
     })
     const pending = c.connect().catch(err => {
       if (expected === connectionGeneration && !disposed) {
@@ -158,7 +158,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
     stopClose = null
     teardownSubscriptions()
     connected.value = false
-    watching.value = 0
+    watching.value = null
     if (!client.value) return
     try {
       await client.value.disconnect()
@@ -181,7 +181,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
     if (next === prev) return
     if (!client.value || !connected.value) return
     if (next) bindSubscriptions(next)
-    else { teardownSubscriptions(); watching.value = 0 }
+    else { teardownSubscriptions(); watching.value = null }
   })
 
   function flushOnUnload() {

@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useAuthNavigation } from '../auth/useAuthNavigation'
 import { useAuthSession } from '../auth/useAuthSession'
@@ -244,7 +244,11 @@ export function useMessagesPage() {
     }
   }
 
+  const onVisibility = () => { void center.reconcileVisibleConversation() }
+  onMounted(() => document.addEventListener('visibilitychange', onVisibility))
   onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    center.closeConversation()
     disposed = true
     cancelScroll()
     if (burstTimer !== null) window.clearTimeout(burstTimer)

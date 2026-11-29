@@ -83,6 +83,8 @@ export default {
     read: '已读',
     delivered: '已送达',
     sending: '发送中',
+    unconfirmed: '送达尚未确认',
+    retrySend: '重试发送',
     sendFailed: '发送失败',
     back: '返回会话列表',
     stubComing: '即将上线',

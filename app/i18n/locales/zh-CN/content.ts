@@ -740,6 +740,7 @@ export default {
       // 播放器设置里的字幕项
       subtitles: { label: '字幕', off: '关闭', tooLarge: '字幕超过 10 MiB，无法在播放器中预览。视频仍可播放，请使用较小的字幕文件。', loadFailed: '字幕加载失败，可在字幕设置中重新选择以重试。' },
       // 弹幕输入栏
+      watchingUnavailable: '在看人数暂不可用',
       watchingSuffix: '人在看',
       danmakuCountPrefix: '弹幕',
       danmakuPlaceholder: '发个友善的弹幕见证当下',

@@ -3,7 +3,7 @@ import type { VideoDanmakuDTO, VideoPlayerDTO } from '../../features/content/mod
 export interface VideoPlayerPanelProps {
   player: VideoPlayerDTO
   danmaku?: VideoDanmakuDTO[]
-  watching?: number
+  watching?: number | null
   canSendDanmaku?: boolean
   registrationAllowed?: boolean
   /** 审核台等预览：只放视频与字幕，不带弹幕与在线人数，也不接着上次的位置播 */

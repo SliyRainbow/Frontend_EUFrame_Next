@@ -73,7 +73,7 @@ describe('useVideoSocket', () => {
     await socket.disconnect()
     snapshot.resolve({ watching: 9 })
     await flushPromises()
-    expect(socket.watching.value).toBe(0)
+    expect(socket.watching.value).toBeNull()
     expect(socket.connected.value).toBe(false)
   })
 

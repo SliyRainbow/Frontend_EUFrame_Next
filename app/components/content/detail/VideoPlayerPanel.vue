@@ -9,7 +9,7 @@ import {
 
 const props = withDefaults(defineProps<VideoPlayerPanelProps>(), {
   danmaku: () => [] as VideoDanmakuDTO[],
-  watching: 0,
+  watching: null,
   canSendDanmaku: true,
   registrationAllowed: true,
   preview: false,
@@ -69,7 +69,7 @@ defineExpose({
       <div class="danmaku-status">
         <span data-testid="watching-count" class="inline-flex items-center gap-1.5">
           <UIcon name="i-mdi-account-multiple" class="size-4" />
-          {{ watching }} {{ t('video.detail.watchingSuffix') }}
+          {{ watching === null ? t('video.detail.watchingUnavailable') : watching + ' ' + t('video.detail.watchingSuffix') }}
         </span>
         <span data-testid="danmaku-count">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
       </div>

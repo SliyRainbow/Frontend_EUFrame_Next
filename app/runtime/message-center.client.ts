@@ -1,4 +1,4 @@
-import type { MessageFetcher } from '../features/message/api/messages'
+import type { ChatMessageDTO, MessageFetcher } from '../features/message/api/messages'
 import { useNuxtApp } from '#imports'
 import type {
   MessageSocketClient,
@@ -24,7 +24,13 @@ export interface MessageCenterClientRuntime {
   conversationLoadToken: number
   historyLoadToken: number
   accountEpoch: number
-  tempIdCounter: number
+  localSends: Map<string, ChatMessageDTO>
+  subscriptionGeneration: number
+  inboxRevision: number
+  refreshTimer: ReturnType<typeof setTimeout> | null
+  unreadRequest: number
+  sends: Map<string, ReturnType<typeof setTimeout>>
+  recentDeliveries: Set<string>
   fetcher?: MessageFetcher
   apiBase?: string
   wsBase?: string
@@ -37,24 +43,30 @@ const runtimes = new WeakMap<object, MessageCenterClientRuntime>()
 
 function createRuntime(): MessageCenterClientRuntime {
   return {
-  client: null,
-  messagesSub: null,
-  readSub: null,
-  readBulkSub: null,
-  unsubscribeConnection: null,
-  connectingPromise: null,
-  readyPromise: null,
-  readyUserId: null,
-  conversationLoadToken: 0,
-  historyLoadToken: 0,
-  accountEpoch: 0,
-  tempIdCounter: -1,
-  fetcher: undefined,
-  apiBase: undefined,
-  wsBase: undefined,
-  clientOverride: undefined,
-  clientFactory: undefined,
-  transportOverridesEnabled: false
+    client: null,
+    messagesSub: null,
+    readSub: null,
+    readBulkSub: null,
+    unsubscribeConnection: null,
+    connectingPromise: null,
+    readyPromise: null,
+    readyUserId: null,
+    conversationLoadToken: 0,
+    historyLoadToken: 0,
+    accountEpoch: 0,
+    localSends: new Map(),
+    subscriptionGeneration: 0,
+    inboxRevision: 0,
+    refreshTimer: null,
+    unreadRequest: 0,
+    sends: new Map(),
+    recentDeliveries: new Set(),
+    fetcher: undefined,
+    apiBase: undefined,
+    wsBase: undefined,
+    clientOverride: undefined,
+    clientFactory: undefined,
+    transportOverridesEnabled: false
   }
 }
 

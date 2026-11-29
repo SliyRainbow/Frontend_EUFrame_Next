@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import type { ChatMessageDTO, ConversationDTO } from '../features/message/api/messages'
-import { normalizeId, type ApiId } from '../utils/id'
+import { isValidId, normalizeId, type ApiId } from '../utils/id'
 
 function normalizeMessage(message: ChatMessageDTO): ChatMessageDTO {
   return {
@@ -56,14 +56,14 @@ export const useMessageCenterStore = defineStore('message-center', {
       this.$reset()
     },
 
-    upsertConversationFromMessage(msg: ChatMessageDTO, currentUserId: ApiId) {
+    upsertConversationFromMessage(msg: ChatMessageDTO, currentUserId: ApiId, reading = true) {
       const normalized = normalizeMessage(msg)
       const currentId = normalizeId(currentUserId, 'current user id')
       const otherId = normalized.senderId === currentId ? normalized.receiverId : normalized.senderId
       const list = this.conversations.slice()
       const idx = list.findIndex(c => c.otherUserId === otherId)
       const isIncoming = normalized.receiverId === currentId
-      const shouldBumpUnread = isIncoming && this.activeOtherUserId !== otherId
+      const shouldBumpUnread = isIncoming && (!reading || this.activeOtherUserId !== otherId)
 
       if (idx >= 0) {
         const old = list[idx]
@@ -71,6 +71,7 @@ export const useMessageCenterStore = defineStore('message-center', {
         list.splice(idx, 1)
         list.unshift({
           ...old,
+          lastMessageId: isValidId(normalized.id) ? normalized.id : old.lastMessageId,
           lastMessage: normalized.content,
           time: normalized.createdAt,
           unreadCount: shouldBumpUnread ? old.unreadCount + 1 : old.unreadCount
@@ -80,6 +81,7 @@ export const useMessageCenterStore = defineStore('message-center', {
           otherUserId: otherId,
           otherUserName: `用户 ${otherId}`,
           otherUserAvatar: '',
+          lastMessageId: isValidId(normalized.id) ? normalized.id : undefined,
           lastMessage: normalized.content,
           time: normalized.createdAt,
           unreadCount: shouldBumpUnread ? 1 : 0
@@ -93,7 +95,7 @@ export const useMessageCenterStore = defineStore('message-center', {
       const normalized = normalizeMessage(msg)
       const currentId = normalizeId(currentUserId, 'current user id')
       if (!normalized.clientId || normalized.senderId !== currentId || this.activeMessages.length === 0) return false
-      const idx = this.activeMessages.findIndex(m => m.clientId === normalized.clientId && m.pending)
+      const idx = this.activeMessages.findIndex(m => m.clientId === normalized.clientId && m.receiverId === normalized.receiverId && !isValidId(m.id))
       if (idx < 0) return false
       const updated = this.activeMessages.slice()
       updated[idx] = { ...normalized, pending: false }
@@ -124,23 +126,9 @@ export const useMessageCenterStore = defineStore('message-center', {
       this.activeMessages = updated
     },
 
-    markMessagesRead(messageIds: ApiId[]) {
-      if (messageIds.length === 0) return
-      const ids = new Set(messageIds.map(id => normalizeId(id, 'message id')))
-      let touched = false
-      const updated = this.activeMessages.map((message) => {
-        if (ids.has(message.id) && message.status !== 2) {
-          touched = true
-          return { ...message, status: 2 }
-        }
-        return message
-      })
-      if (touched) this.activeMessages = updated
-    },
-
     markConversationReadThrough(readerId: string, readThroughId: string) {
       const boundary = BigInt(normalizeId(readThroughId, 'read through id'))
-      this.activeMessages = this.activeMessages.map(message => !message.pending && message.receiverId === readerId
+      this.activeMessages = this.activeMessages.map(message => isValidId(message.id) && message.receiverId === readerId
         && BigInt(normalizeId(message.id, 'message id')) <= boundary ? { ...message, status: 2 } : message)
     }
   }

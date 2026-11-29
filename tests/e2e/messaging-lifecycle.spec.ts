@@ -15,7 +15,7 @@ async function send(page: Page, text: string) {
 }
 
 test('private chats deliver, acknowledge, restore history and isolate a third account', async ({ page: sender, browser, baseURL }, info) => {
-  test.setTimeout(100_000)
+  test.setTimeout(150_000)
   const device = info.project.name.endsWith('mobile') ? 'mobile' : 'desktop'
   const options = { baseURL, locale: 'zh-CN', viewport: sender.viewportSize(),
     isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch) }
@@ -31,6 +31,7 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
   }
   try {
     await useSockJsFallback(sender)
+    await useSockJsFallback(receiver)
     let fallbackSent = false
     let fallbackOpened = false
     sender.on('response', response => {
@@ -73,6 +74,19 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await receiver.getByTestId('messages-load-earlier').click()
     await expect(receiver.locator('[data-testid^="messages-bubble-"]')).toHaveCount(37)
     expect((await (await receiver.request.get('/api/v1/messages/unread')).json()).data.total).toBe(0)
+
+    await receiverContext.setOffline(true)
+    try {
+      await expect(receiver.getByTestId('messages-chat-send')).toBeDisabled()
+      await expect(receiver.getByTestId('messages-chat-header')).toContainText('连接中断', { timeout: 45_000 })
+      await receiver.getByTestId('messages-chat-input').fill('断线草稿')
+      await send(sender, '断线期间的私信')
+    } finally {
+      await receiverContext.setOffline(false)
+    }
+    await expect(receiver.locator('[data-testid^="messages-bubble-"]').filter({ hasText: '断线期间的私信' }))
+      .toHaveCount(1, { timeout: 35_000 })
+    await expect(receiver.getByTestId('messages-chat-input')).toHaveValue('断线草稿')
 
     await loginLiveFixture(outsider, `chat_outsider_${device}`)
     for (const target of [senderId, receiverId]) {

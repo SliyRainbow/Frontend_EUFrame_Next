@@ -399,9 +399,12 @@ async function openNotification(item: NotificationItem) {
                 >
                   <span>{{ formatTime(msg.createdAt) }}</span>
                   <span v-if="msg.senderId === myId" class="inline-flex items-center">
-                    <template v-if="msg.status === -1">
-                      <UIcon name="i-lucide-circle-alert" class="size-3 text-red-300" :title="t('messages.sendFailed')" />
-                    </template>
+                    <button
+                      v-if="msg.status === -1 || msg.unconfirmed" type="button"
+                      :disabled="!center.connected.value" class="inline-flex items-center gap-1 underline disabled:opacity-60"
+                      @click="center.retryMessage(msg)">
+                      {{ t(msg.unconfirmed ? 'messages.unconfirmed' : 'messages.sendFailed') }} · {{ t('messages.retrySend') }}
+                    </button>
                     <template v-else-if="msg.pending">
                       <!-- pending：转圈 spinner，模仿 Telegram 的「发送中」动画 -->
                       <UIcon name="i-lucide-loader-2" class="size-3 animate-spin" :title="t('messages.sending')" />

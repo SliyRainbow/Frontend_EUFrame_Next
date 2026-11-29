@@ -7,6 +7,7 @@ import type { ChatMessageDTO } from '../api/messages'
 import type { RawStompClientLike } from '../../../services/stomp-types'
 import { bearerHeader, createRawStompClient } from '../../../services/stomp-client'
 import { isValidId, normalizeId, type ApiId } from '../../../utils/id'
+import { createUuid } from '../../../utils/uuid'
 import { decodeTransportText } from '../../../utils/html-escape'
 
 export interface MessageSocketSendPayload {
@@ -43,7 +44,7 @@ export interface MessageSocketClient {
   onReady(handler: () => void): () => void
   onClose(handler: () => void): () => void
   /** 订阅 /user/exchange/amq.direct/messages —— 收到新消息时触发 */
-  subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle
+  subscribeMessages(handler: (msg: ChatMessageDTO) => void, onSubscribed?: () => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
   subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方会话已读水位时触发 */
@@ -224,10 +225,12 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     }
   }
 
-  function subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle {
+  function subscribeMessages(handler: (msg: ChatMessageDTO) => void, onSubscribed?: () => void): MessageSocketSubscriptionHandle {
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅消息')
     }
+    const receipt = 'inbox-' + createUuid()
+    if (onSubscribed && raw.watchForReceipt) raw.watchForReceipt(receipt, onSubscribed)
     const sub = raw.subscribe('/user/exchange/amq.direct/messages', (frame) => {
       const payload = parseJsonBody<ChatMessageDTO>(frame.body, 'message')
       if (!payload) return
@@ -242,7 +245,8 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       } catch {
         return
       }
-    }, EPHEMERAL_USER_QUEUE_HEADERS)
+    }, onSubscribed ? { ...EPHEMERAL_USER_QUEUE_HEADERS, receipt } : EPHEMERAL_USER_QUEUE_HEADERS)
+    if (onSubscribed && !raw.watchForReceipt) queueMicrotask(onSubscribed)
     return { unsubscribe: () => sub.unsubscribe() }
   }
 

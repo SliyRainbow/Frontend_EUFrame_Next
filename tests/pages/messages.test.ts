@@ -53,7 +53,7 @@ function createFakeSocket(): FakeSocket {
     async disconnect() { connected = false; messageHandler = null; readHandler = null },
     loseConnection() { connected = false; closeHandlers.forEach(handler => handler()) },
     isConnected() { return connected },
-    subscribeMessages(h) { messageHandler = h; return handle('msg') },
+    subscribeMessages(h, confirmed) { messageHandler = h; confirmed?.(); return handle('msg') },
     subscribeRead(h) { readHandler = h; return handle('read') },
     onClose(handler) { closeHandlers.add(handler); return () => { closeHandlers.delete(handler) } },
     onReady(handler) { readyHandlers.add(handler); if (connected) handler(); return () => { readyHandlers.delete(handler) } },

@@ -1,3 +1,7 @@
+import { defineComponent } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { setMockRoute } from '#imports'
+import { useMessagesPage } from '../../app/composables/messaging/useMessagesPage'
 import { httpFailure } from '../fixtures/api-problem'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
@@ -64,7 +68,7 @@ function createFakeSocket(): FakeSocket {
       }
       return () => { readyHandlers.delete(handler) }
     },
-    subscribeMessages(h) { messageHandler = h; return handle('msg') },
+    subscribeMessages(h, confirmed) { messageHandler = h; confirmed?.(); return handle('msg') },
     subscribeRead(h) { readHandler = h; return handle('read') },
     subscribeReadBulk(h) { readBulkHandler = h; return handle('read-bulk') },
     sendMessage(payload) { sent.push(payload) },
@@ -678,5 +682,88 @@ describe('useMessageCenter', () => {
     expect(surviving).toBeDefined()
     expect(surviving?.otherUserName).toBe('User_Exist')
     expect(center.activeOtherUserId.value).toBe('1')
+  })
+
+  describe('delivery and reconnects', () => {
+    beforeEach(() => {
+      setSession('tok')
+      setMockRoute({ path: '/messages', query: {} })
+    })
+    function inbox(socket = createFakeSocket()) {
+      const history = [makeMessage({ id: 10 })]
+      const fetcher = vi.fn(async (url: string) => {
+        if (url.endsWith('/history')) return { data: { list: [...history], hasMore: false } }
+        if (url.endsWith('/conversations')) return { data: [makeConversation()] }
+        if (url.endsWith('/unread')) return { data: { total: 0 } }
+        return { data: { updated: 0 } }
+      })
+      return { history, center: useMessageCenter({ clientOverride: socket, fetcher: fetcher as unknown as MessageFetcher }), socket }
+    }
+    it('does not acknowledge a private message after its page has been unmounted', async () => {
+      const { center, socket } = inbox()
+      let page!: ReturnType<typeof useMessagesPage>
+      const view = mount(defineComponent({ setup() { page = useMessagesPage(); return () => null } }))
+      await center.ensureReady()
+      await page.selectConversation('7')
+      await flushPromises()
+      view.unmount()
+      socket.emitMessage(makeMessage({ id: 12 }))
+      expect(socket.acks).not.toContain('12')
+      expect(center.conversations.value[0]?.unreadCount).toBe(1)
+    })
+    it('restores messages persisted during disconnection in the currently open conversation', async () => {
+      const socket = createFakeSocket()
+      let closed!: () => void
+      socket.onClose = fn => { closed = fn; return () => {} }
+      const { history, center } = inbox(socket)
+      await center.ensureReady()
+      await center.openConversation('7')
+      closed()
+      expect(center.connected.value).toBe(false)
+      history.push(makeMessage({ id: 11 }))
+      socket.fireReady()
+      await flushPromises()
+      expect(center.connected.value).toBe(true)
+      expect(center.activeMessages.value.map(m => m.id)).toEqual(['10','11'])
+    })
+    it('counts redelivery of one persisted message once while the inbox list is open', async () => {
+      const { center, socket } = inbox()
+      await center.ensureReady()
+      const message = makeMessage({ id: 15 })
+      socket.emitMessage(message)
+      socket.emitMessage(message)
+      expect(center.unreadTotal.value).toBe(1)
+      expect(center.conversations.value[0]?.unreadCount).toBe(1)
+    })
+    it('can process later read receipts when one local send threw synchronously', async () => {
+      const { center, socket, history } = inbox()
+      history.push(makeMessage({ id: 11, senderId: 10, receiverId: 7 }))
+      await center.ensureReady()
+      await center.openConversation('7')
+      socket.sendMessage = () => { throw Error('send unavailable') }
+      expect(() => center.sendMessage('test')).toThrow()
+      expect(() => socket.emitReadBulk({ readerId: '7', readThroughId: '11' })).not.toThrow()
+      expect(center.activeMessages.value.find(m => m.id === '11')?.status).toBe(2)
+    })
+    it('leaves a recoverable send state when the server never confirms a private write', async () => {
+      const { center } = inbox()
+      let page!: ReturnType<typeof useMessagesPage>
+      const view = mount(defineComponent({ setup() { page = useMessagesPage(); return () => null } }))
+      await center.ensureReady()
+      await page.selectConversation('7')
+      await flushPromises()
+      vi.useFakeTimers()
+      try {
+        page.draft.value = 'hello'
+        page.onSubmit(new Event('submit'))
+        await vi.advanceTimersByTimeAsync(120000)
+        const sent = center.activeMessages.value.find(m => m.content === 'hello')
+        expect(sent?.unconfirmed).toBe(true)
+        expect(sent?.pending).toBe(false)
+        if (!sent) throw new Error('Missing unconfirmed message')
+        center.retryMessage(sent)
+        expect(center.activeMessages.value.find(m => m.clientId === sent.clientId)?.pending).toBe(true)
+      } finally { view.unmount(); vi.useRealTimers() }
+    })
   })
 })
