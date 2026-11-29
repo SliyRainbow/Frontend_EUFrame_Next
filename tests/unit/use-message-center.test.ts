@@ -202,6 +202,25 @@ describe('useMessageCenter', () => {
     expect(center.activeError.value).toBeNull()
   })
 
+  it('loads older rows while the initial read acknowledgement is still in flight', async () => {
+    setSession('tok')
+    let finish!: (value: unknown) => void
+    const receipt = new Promise(resolve => { finish = resolve })
+    const fetcher = vi.fn(async (url: string, options: { query?: { beforeId?: string } }) => {
+      if (url.endsWith('/read')) return receipt
+      const earlier = Boolean(options.query?.beforeId)
+      return { data: { list: [makeMessage({ id: earlier ? 9 : 10 })], hasMore: !earlier } }
+    })
+    const center = useMessageCenter({ fetcher: fetcher as unknown as MessageFetcher, clientOverride: createFakeSocket() })
+    const opening = center.openConversation('7')
+    await flushPromises()
+    await center.loadEarlierMessages()
+    finish({ data: { updated: 1 } })
+    await opening
+    expect(center.activeMessages.value.map(row => row.id)).toEqual(['9', '10'])
+    expect(center.activeHasMore.value).toBe(false)
+  })
+
   it('drops earlier history after closing the conversation', async () => {
     setSession('tok')
     let finish!: (value: unknown) => void

@@ -270,6 +270,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
     if (store.activeOtherUserId === normalizedOtherUserId && (store.activePending || !store.activeError)) return
     if (store.activeOtherUserId !== normalizedOtherUserId) {
+      runtime.earlierLoadToken++
+      store.activeLoadingMore = false
       store.activeOtherUserId = normalizedOtherUserId
       store.activeMessages = [...runtime.localSends.values()].filter(message => message.receiverId === normalizedOtherUserId)
       store.activeHasMore = false
@@ -285,11 +287,11 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const current = () => epoch === runtime.accountEpoch && token === runtime.historyLoadToken
       && account === currentAccountId() && peerId === store.activeOtherUserId
     store.activePending = true
-    store.activeLoadingMore = false
     store.activeError = null
     try {
       const history: ChatMessageDTO[] = []
       let beforeId: string | undefined
+      let fetchedOldest: string | undefined
       let hasMore: boolean
       do {
         const page = await fetchHistory({ withUserId: peerId, beforeId, page: 0, size: anchor ? 100 : 30 }, buildServiceOptions())
@@ -297,6 +299,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
         history.push(...page.list)
         hasMore = page.hasMore
         const oldest = page.list[0]?.id
+        if (oldest) fetchedOldest = oldest
         if (!anchor || !hasMore || !oldest || BigInt(oldest) <= BigInt(anchor)) break
         if (beforeId && BigInt(oldest) >= BigInt(beforeId)) throw new Error('Message history cursor did not advance')
         beforeId = oldest
@@ -306,8 +309,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
           delivery.confirm(row.clientId)
         }
       }
+      const previousOldest = store.activeMessages.find(row => isValidId(row.id))?.id
       store.activeMessages = mergeMessageHistory(history, store.activeMessages)
-      if (!anchor || !hasMore) store.activeHasMore = hasMore
+      if (!previousOldest || !fetchedOldest || BigInt(fetchedOldest) <= BigInt(previousOldest)) store.activeHasMore = hasMore
       await nextTick()
       if (!current()) return
       const throughId = store.activeMessages.findLast(row => row.senderId === peerId && isValidId(row.id))?.id
@@ -340,18 +344,17 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const otherUserId = store.activeOtherUserId
     const accountId = currentAccountId()
     const beforeId = store.activeMessages.find(message => isValidId(message.id))?.id
-    if (!accountId || !otherUserId || !beforeId || !store.activeHasMore || store.activePending || store.activeLoadingMore) return
+    if (!accountId || !otherUserId || !beforeId || !store.activeHasMore || store.activeLoadingMore) return
     const epoch = runtime.accountEpoch
-    const token = ++runtime.historyLoadToken
+    const token = ++runtime.earlierLoadToken
     const current = () => epoch === runtime.accountEpoch && accountId === currentAccountId()
-      && token === runtime.historyLoadToken && otherUserId === store.activeOtherUserId
+      && token === runtime.earlierLoadToken && otherUserId === store.activeOtherUserId
     store.activeLoadingMore = true
     store.activeError = null
     try {
       const page = await fetchHistory({ withUserId: otherUserId, beforeId, page: 0, size: 30 }, buildServiceOptions())
       if (!current()) return
-      const existing = new Set(store.activeMessages.map(message => message.id))
-      store.activeMessages = [...page.list.filter(message => !existing.has(message.id)), ...store.activeMessages]
+      store.activeMessages = mergeMessageHistory(page.list, store.activeMessages)
       store.activeHasMore = page.hasMore
     } catch (error) {
       if (current()) store.activeError = error
@@ -362,6 +365,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
 
   function closeConversation() {
     runtime.historyLoadToken += 1
+    runtime.earlierLoadToken++
     store.activeOtherUserId = null
     store.activeMessages = []
     store.activePending = store.activeLoadingMore = store.activeHasMore = false

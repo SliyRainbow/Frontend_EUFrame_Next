@@ -22,6 +22,7 @@ export interface MessageCenterClientRuntime {
   readyPromise: Promise<void> | null
   readyUserId: string | null
   conversationLoadToken: number
+  earlierLoadToken: number
   historyLoadToken: number
   accountEpoch: number
   localSends: Map<string, ChatMessageDTO>
@@ -52,6 +53,7 @@ function createRuntime(): MessageCenterClientRuntime {
     readyPromise: null,
     readyUserId: null,
     conversationLoadToken: 0,
+    earlierLoadToken: 0,
     historyLoadToken: 0,
     accountEpoch: 0,
     localSends: new Map(),

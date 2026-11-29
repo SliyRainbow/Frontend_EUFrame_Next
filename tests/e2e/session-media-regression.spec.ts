@@ -57,7 +57,7 @@ test('authenticated focus preserves playback and network reconnection restores v
   await page.evaluate(() => {
     for (const socket of (window as unknown as { socketProbe: { sockets: WebSocket[] } }).socketProbe.sockets) socket.close()
   })
-  await expect(page.getByTestId('watching-count')).toHaveText('在看人数暂不可用', { timeout: 10_000 })
+  await expect(page.getByTestId('watching-count')).toHaveText('Viewer count unavailable', { timeout: 10_000 })
   await context.setOffline(false)
   await expect(page.getByTestId('watching-count')).toHaveText(/^\s*1\s/, { timeout: 25_000 })
   await expect.poll(() => page.evaluate(() => {
