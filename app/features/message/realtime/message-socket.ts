@@ -41,6 +41,7 @@ export interface MessageSocketClient {
   isConnected(): boolean
   /** 每次底层 STOMP CONNECT（首次或重连）都会触发；返回取消注册函数 */
   onReady(handler: () => void): () => void
+  onClose(handler: () => void): () => void
   /** 订阅 /user/exchange/amq.direct/messages —— 收到新消息时触发 */
   subscribeMessages(handler: (msg: ChatMessageDTO) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read —— 收到对方已读回执（body 为消息 id）时触发 */
@@ -112,6 +113,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   // 重连恢复用：每次底层 STOMP CONNECT（首次或重连）都广播一次。
   // useMessageCenter 在 ready 里重建 subscribeMessages/subscribeRead/subscribeReadBulk。
   const readyHandlers = new Set<() => void>()
+  const closeHandlers = new Set<() => void>()
 
   function ensureRaw(expected: number): Promise<RawStompClientLike> {
     if (raw) return Promise.resolve(raw)
@@ -152,6 +154,9 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
           try { handler() } catch (_e) { /* 单个 handler 抛错不应影响其他 */ }
         }
       }
+      instance.onWebSocketClose = () => {
+        if (current()) closeHandlers.forEach(handler => handler())
+      }
       instance.onWebSocketError = (err) => {
         if (!current() || firstConnectResolved) return // 重连失败不再 reject
         firstConnectResolved = true
@@ -187,6 +192,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     cancelConnect?.()
     cancelConnect = null
     readyHandlers.clear()
+    closeHandlers.clear()
     const previous = raw
     raw = null
     connectingPromise = null
@@ -309,6 +315,10 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     disconnect,
     isConnected,
     onReady,
+    onClose(handler) {
+      closeHandlers.add(handler)
+      return () => { closeHandlers.delete(handler) }
+    },
     subscribeMessages,
     subscribeRead,
     subscribeReadBulk,

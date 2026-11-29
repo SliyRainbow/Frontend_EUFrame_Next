@@ -78,7 +78,7 @@ export default {
     send: '发送',
     online: '在线',
     connectionReady: '消息连接正常',
-    connectionLost: '消息连接已断开',
+    connectionLost: '连接中断，可先输入，恢复后可发送',
     offline: '离线',
     read: '已读',
     delivered: '已送达',

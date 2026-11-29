@@ -17,7 +17,7 @@ export interface MessageCenterClientRuntime {
   messagesSub: MessageSocketSubscriptionHandle | null
   readSub: MessageSocketSubscriptionHandle | null
   readBulkSub: MessageSocketSubscriptionHandle | null
-  unsubscribeReady: (() => void) | null
+  unsubscribeConnection: (() => void) | null
   connectingPromise: Promise<void> | null
   readyPromise: Promise<void> | null
   readyUserId: string | null
@@ -41,7 +41,7 @@ function createRuntime(): MessageCenterClientRuntime {
   messagesSub: null,
   readSub: null,
   readBulkSub: null,
-  unsubscribeReady: null,
+  unsubscribeConnection: null,
   connectingPromise: null,
   readyPromise: null,
   readyUserId: null,

@@ -55,6 +55,7 @@ function createFakeSocket(): FakeSocket {
       readyHandlers.clear()
     },
     isConnected() { return connected },
+    onClose() { return () => {} },
     onReady(handler) {
       readyHandlers.add(handler)
       // 真实实现里"已连接时立即触发一次"，这里照抄
@@ -248,6 +249,22 @@ describe('useMessageCenter', () => {
     await center.ensureReady()
     expect(socket.isConnected()).toBe(false)
     expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('loads the REST inbox while the first socket handshake is still pending', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    let complete!: () => void
+    socket.connect = () => new Promise<void>(resolve => { complete = resolve })
+    const center = useMessageCenter({ clientOverride: socket, fetcher: fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: '7' })] },
+      '/api/v1/messages/unread': { data: { total: 2 } }
+    }) })
+    await center.ensureReady()
+    expect(center.conversations.value.map(item => item.otherUserId)).toEqual(['7'])
+    expect(center.unreadTotal.value).toBe(2)
+    expect(center.connected.value).toBe(false)
+    complete()
   })
 
   it('connects, loads conversations and unread total once signed in', async () => {

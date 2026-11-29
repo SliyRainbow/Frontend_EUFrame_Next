@@ -234,7 +234,7 @@ export function useMessagesPage() {
   function onSubmit(event: Event) {
     event.preventDefault()
     const text = draft.value.trim()
-    if (!text) return
+    if (!center.connected.value || !text) return
     try {
       center.sendMessage(text)
       draft.value = ''

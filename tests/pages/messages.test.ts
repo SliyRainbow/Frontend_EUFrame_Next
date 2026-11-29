@@ -25,6 +25,7 @@ const global = {
 }
 
 interface FakeSocket extends MessageSocketClient {
+  loseConnection(): void
   emitMessage(msg: unknown): void
   emitRead(messageId: ApiId): void
   sent: MessageSocketSendPayload[]
@@ -37,6 +38,7 @@ function createFakeSocket(): FakeSocket {
   const sent: MessageSocketSendPayload[] = []
   const acks: string[] = []
   let connected = false
+  const closeHandlers = new Set<() => void>()
   const readyHandlers = new Set<() => void>()
 
   const handle = (kind: 'msg' | 'read'): MessageSocketSubscriptionHandle => ({
@@ -49,9 +51,11 @@ function createFakeSocket(): FakeSocket {
   return {
     async connect() { connected = true; readyHandlers.forEach(handler => handler()) },
     async disconnect() { connected = false; messageHandler = null; readHandler = null },
+    loseConnection() { connected = false; closeHandlers.forEach(handler => handler()) },
     isConnected() { return connected },
     subscribeMessages(h) { messageHandler = h; return handle('msg') },
     subscribeRead(h) { readHandler = h; return handle('read') },
+    onClose(handler) { closeHandlers.add(handler); return () => { closeHandlers.delete(handler) } },
     onReady(handler) { readyHandlers.add(handler); if (connected) handler(); return () => { readyHandlers.delete(handler) } },
     subscribeReadBulk() { return { unsubscribe() {} } },
     sendMessage(payload) { sent.push(payload) },
@@ -153,6 +157,35 @@ describe('MessagesPage deep link with ?with=', () => {
     expect(wrapper.find('[data-testid="messages-conversation-10"]').exists()).toBe(false)
     // 占位/聊天区域也不应被打开
     expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(false)
+  })
+
+  it('retains an editable draft through disconnection and sends it only on explicit submit after reconnect', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher: fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': { data: { list: [], hasMore: false } }
+    }) })
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    socket.loseConnection()
+    await flushPromises()
+    const input = wrapper.get<HTMLInputElement>('[data-testid="messages-chat-input"]')
+    expect(input.element.disabled).toBe(false)
+    await input.setValue('稍后发送')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('[data-testid="messages-chat-send"]').attributes('disabled')).toBeDefined()
+    expect(socket.sent).toHaveLength(0)
+    await socket.connect()
+    await flushPromises()
+    expect(input.element.value).toBe('稍后发送')
+    expect(socket.sent).toHaveLength(0)
+    await wrapper.get('form').trigger('submit')
+    expect(socket.sent).toHaveLength(1)
+    expect(input.element.value).toBe('')
+    wrapper.unmount()
   })
 
   it('sends a support draft through the existing private-message transport only on submit', async () => {

@@ -82,9 +82,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     runtime.messagesSub = null
     runtime.readSub = null
     runtime.readBulkSub = null
-    if (runtime.unsubscribeReady) {
-      try { runtime.unsubscribeReady() } catch { /* noop */ }
-      runtime.unsubscribeReady = null
+    if (runtime.unsubscribeConnection) {
+      try { runtime.unsubscribeConnection() } catch { /* noop */ }
+      runtime.unsubscribeConnection = null
     }
   }
 
@@ -131,28 +131,25 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   }
 
   async function connect() {
-    if (typeof window === 'undefined' || !auth.authToken.value) return
+    if (typeof window === 'undefined' || !currentAccountId()) return
     if (runtime.connectingPromise) return runtime.connectingPromise
-    if (runtime.client && store.connected) return
+    if (runtime.client?.isConnected() && store.connected) return
 
     const client = ensureClient()
     const epoch = runtime.accountEpoch
-    runtime.unsubscribeReady?.()
-    runtime.unsubscribeReady = client.onReady(() => {
+    runtime.unsubscribeConnection?.()
+    const offReady = client.onReady(() => {
       if (epoch !== runtime.accountEpoch || client !== runtime.client) return
       store.connected = true
-      store.error = null
       attachSubscriptions(client)
     })
+    const offClose = client.onClose(() => {
+      if (epoch === runtime.accountEpoch && client === runtime.client) store.connected = false
+    })
+    runtime.unsubscribeConnection = () => { offReady(); offClose() }
     const pending = client.connect()
-      .then(() => {
-        if (epoch !== runtime.accountEpoch || client !== runtime.client) return
-        store.connected = true
-      })
-      .catch((error) => {
-        if (epoch !== runtime.accountEpoch || client !== runtime.client) return
-        store.error = error
-        store.connected = false
+      .catch(() => {
+        if (epoch === runtime.accountEpoch && client === runtime.client) store.connected = false
       })
       .finally(() => {
         if (runtime.connectingPromise === pending) runtime.connectingPromise = null
@@ -344,6 +341,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const myId = auth.currentUser.value?.id
     if (!myId) throw new Error('未登录，无法发送私信')
 
+    if (!store.connected || !runtime.client?.isConnected()) throw new Error('消息连接已断开')
     const clientId = makeClientId()
     const placeholder: ChatMessageDTO = {
       id: `tmp-${runtime.tempIdCounter--}`,
@@ -376,7 +374,10 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     if (typeof window === 'undefined') return
     const accountId = currentAccountId()
     if (!accountId) return
-    if (store.initializedUserId === accountId && store.connected) return
+    if (store.initializedUserId === accountId && !store.error) {
+      void connect()
+      return
+    }
     if (runtime.readyPromise && runtime.readyUserId === accountId) return runtime.readyPromise
 
     if (store.initializedUserId && store.initializedUserId !== accountId) {
@@ -386,10 +387,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const epoch = runtime.accountEpoch
     runtime.readyUserId = accountId
     const promise = (async () => {
-      if (!auth.authToken.value) await auth.ensureWebSocketTicket()
-      if (!auth.authToken.value || epoch !== runtime.accountEpoch || accountId !== currentAccountId()) return
-      await connect()
-      if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()) return
+      // The REST inbox is available while STOMP negotiates its ticket or reconnects.
+      void connect()
       await Promise.all([loadConversations(), refreshUnreadTotal()])
       if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.initializedUserId = accountId
     })().finally(() => {

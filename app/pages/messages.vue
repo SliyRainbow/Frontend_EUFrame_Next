@@ -434,10 +434,9 @@ async function openNotification(item: NotificationItem) {
             maxlength="2000"
             :placeholder="t('messages.inputPlaceholder')"
             class="h-10 min-w-0 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
-            :disabled="!center.connected.value"
           >
           <!-- 聊天底栏的表情按钮贴在发送键左边，面板要向左展开才不会越过输入框右缘 -->
-          <SmileyPicker placement="top" align="end" :disabled="!center.connected.value" @select="draft += $event" />
+          <SmileyPicker placement="top" align="end" @select="draft += $event" />
           <button
             data-testid="messages-chat-send"
             type="submit"

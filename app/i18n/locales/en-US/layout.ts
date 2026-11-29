@@ -77,7 +77,7 @@ export default {
     send: 'Send',
     online: 'Online',
     connectionReady: 'Messaging connected',
-    connectionLost: 'Messaging disconnected',
+    connectionLost: 'Disconnected. You can type now and send once reconnected.',
     offline: 'Offline',
     read: 'Read',
     delivered: 'Sent',

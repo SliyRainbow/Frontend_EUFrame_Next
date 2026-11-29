@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { useSockJsFallback } from '../fixtures/sockjs-fallback'
 import { loginLiveFixture } from '../fixtures/live-login'
 
 test.use({ locale: 'zh-CN' })
@@ -29,6 +30,11 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await page.emulateMedia({ reducedMotion: 'reduce' })
   }
   try {
+    await useSockJsFallback(sender)
+    let fallbackSent = false
+    sender.on('response', response => {
+      if (new URL(response.url()).pathname.endsWith('/xhr_send') && response.ok()) fallbackSent = true
+    })
     await loginLiveFixture(sender, `chat_sender_${device}`)
     await loginLiveFixture(receiver, `chat_receiver_${device}`)
     const senderId = String((await (await sender.request.get('/api/v1/me/profile')).json()).data.id)
@@ -42,6 +48,7 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await expect(sender.locator('[data-testid^="messages-bubble-"]')).toHaveCount(35)
     await expect(sender.getByTestId('messages-load-earlier')).toHaveCount(0)
 
+    await expect.poll(() => fallbackSent).toBe(true)
     const text = `实时私信 ${device} & <b>纯文本</b> &lt;`
     const sent = await send(sender, text)
     await expect(sent.locator('b')).toHaveCount(0)
