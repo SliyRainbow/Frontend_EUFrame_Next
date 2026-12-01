@@ -273,6 +273,44 @@ describe('useAuthSession', () => {
     expect(window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
   })
 
+  it('discards reads started during logout after the server clears the cookie', async () => {
+    let completeLogout!: () => void
+    let completeProfile!: (value: AuthUserDTO) => void
+    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>(resolve => { completeLogout = resolve }))
+    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise<AuthUserDTO>(resolve => { completeProfile = resolve }))
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+
+    const logout = session.logout()
+    expect(session.currentUser.value).toBeNull()
+    const profile = session.fetchSession()
+    completeLogout()
+    await expect(logout).resolves.toBe(true)
+    completeProfile(makeUser())
+
+    await expect(profile).resolves.toBeNull()
+    expect(session.currentUser.value).toBeNull()
+  })
+
+  it('does not invalidate a newer login when an earlier logout response completes', async () => {
+    let completeLogout!: () => void
+    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>(resolve => { completeLogout = resolve }))
+    getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ user: makeUser({ id: '99' }) }))
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    session.currentUser.value = makeUser()
+
+    const logout = session.logout()
+    await session.login({ account: 'new-viewer', password: 'pw' })
+    const key = session.sessionKey.value
+    completeLogout()
+    await logout
+
+    expect(session.sessionKey.value).toBe(key)
+    expect(session.currentUser.value?.id).toBe('99')
+  })
+
   it('logout proceeds even if backend logout endpoint fails', async () => {
     getStubs().logoutSession.mockRejectedValueOnce(new Error('network down'))
 

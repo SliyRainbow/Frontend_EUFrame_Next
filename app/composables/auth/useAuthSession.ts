@@ -122,8 +122,12 @@ export function useAuthSession() {
   async function logout() {
     // Invalidate pending reads immediately, before waiting for the cookie-clearing request.
     invalidateSession()
+    const expected = sessionKey.value
     try {
       await logoutSession({ apiBase })
+      // Reads started during logout may still carry the old cookie. Invalidate them
+      // after the response clears it, without superseding a newer session change.
+      if (sessionKey.value === expected) revision.value += 1
       publishSessionChange()
       return true
     } catch { return false }

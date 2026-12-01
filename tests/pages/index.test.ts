@@ -187,6 +187,31 @@ describe('IndexPage home channels', () => {
     expect(recommendedFeed.loadInitial).toHaveBeenCalledOnce()
   })
 
+  it('reloads after login completes the viewer role and after the same account session changes', async () => {
+    const viewer = useState<{ id: string; role: string } | null>('auth-session-user', () => null)
+    const revision = useState<number>('auth-session-revision', () => 0)
+    viewer.value = null
+    const wrapper = mount(IndexPage, { global })
+
+    viewer.value = { id: '7', role: '' }
+    await nextTick()
+    expect(recommendedFeed.loadInitial).toHaveBeenCalledTimes(1)
+
+    viewer.value = { id: '7', role: 'USER' }
+    await nextTick()
+    expect(recommendedFeed.loadInitial).toHaveBeenCalledTimes(2)
+
+    viewer.value = { id: '7', role: 'USER' }
+    await nextTick()
+    expect(recommendedFeed.loadInitial).toHaveBeenCalledTimes(2)
+
+    await wrapper.get('[data-testid="home-latest-button"]').trigger('click')
+    revision.value++
+    await nextTick()
+    expect(latestFeed.loadInitial).toHaveBeenCalledOnce()
+    expect(recommendedFeed.loadInitial).toHaveBeenCalledTimes(2)
+  })
+
   it('mounts the following panel only after that tab is opened, and never treats it as a content feed', async () => {
     const wrapper = mount(IndexPage, { global })
     // 没点开过就不该挂载：关注动态要登录才有数据，不能让每个访客都为它付一次请求

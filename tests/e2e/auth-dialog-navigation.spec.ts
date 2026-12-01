@@ -13,8 +13,16 @@ async function mockSession(context: BrowserContext) {
   await context.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: profile }) })
+    const { id, username, nickname } = profile
+    await route.fulfill({ json: { data: { id, username, nickname } } })
   })
+  await context.route('**/api/v1/auth/logout', async route => {
+    signedIn = false
+    await route.fulfill({ status: 204, headers: {
+      'set-cookie': 'euframe_session_hint=; Path=/; Max-Age=0; SameSite=Lax'
+    } })
+  })
+  return { isSignedIn: () => signedIn }
 }
 
 async function hydrate(page: Page) {
@@ -100,3 +108,50 @@ test('sidebar collapse retains the same navigation element and centers its icons
   await expect(region.getByTestId('app-sidebar')).toHaveAttribute('data-collapsed', 'false')
   await expect(home).toHaveAttribute('data-retained', 'true')
 })
+
+for (const channel of ['recommended', 'latest'] as const) {
+  test(`home ${channel} reloads after inline login and logout without navigating away`, async ({ page, context }) => {
+    const session = await mockSession(context)
+    await context.route('**/api/v1/recommendations/interests', route => route.fulfill({ json: {
+      data: { options: [], declared: [], onboardingPending: false }
+    } }))
+    await context.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+      const signedIn = session.isSignedIn()
+      return route.fulfill({ json: { data: {
+        items: [{
+          id: signedIn ? '990002' : '990001', type: 'VIDEO', title: signedIn ? '登录后的作品' : '游客作品',
+          summary: '', cover: null, tags: [], publishedAt: '2026-11-30T00:00:00Z',
+          author: { id: '42', displayName: '创作者', avatarUrl: null },
+          stats: { views: 100, likes: 3, comments: 0, favorites: 0 },
+          preview: { kind: 'VIDEO', durationMs: 60000 }
+        }],
+        size: 20, hasMore: false, nextCursor: null, personalized: signedIn
+      } } })
+    })
+
+    await page.goto('/auth/login')
+    await hydrate(page)
+    await (await sidebar(page)).locator('[data-nav-key="home"]').click()
+    if (channel === 'latest') await page.getByTestId('home-latest-button').click()
+    const feed = page.getByTestId(`home-feed-panel-${channel}`)
+    await expect(feed.getByTestId('mixed-content-card')).toContainText(['游客作品'])
+    await expect(page.getByTestId(`home-card-waterfall-skeleton-${channel}`)).toHaveCount(0)
+
+    await (await sidebar(page)).getByTestId('user-menu-trigger').click()
+    await page.getByTestId('user-menu-login').click()
+    const dialog = page.getByTestId('auth-dialog')
+    await dialog.getByTestId('auth-login-account').fill('auth-review')
+    await dialog.getByTestId('auth-login-password').fill('Password1234')
+    await dialog.getByTestId('auth-login-submit').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(feed.getByTestId('mixed-content-card')).toContainText(['登录后的作品'])
+    await expect(page.getByTestId(`home-card-waterfall-skeleton-${channel}`)).toHaveCount(0)
+
+    await (await sidebar(page)).getByTestId('user-menu-trigger').click()
+    await page.getByTestId('user-menu-logout').click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(feed.getByTestId('mixed-content-card')).toContainText(['游客作品'])
+    await expect(page.getByTestId(`home-card-waterfall-skeleton-${channel}`)).toHaveCount(0)
+  })
+}

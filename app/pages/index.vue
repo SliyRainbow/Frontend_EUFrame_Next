@@ -115,12 +115,12 @@ const feeds: Record<FeedChannel, ContentFeedHandle> = {
   latest: latestFeed
 }
 /**
- * 换了查看者（登录、登出、换账号）：生命周期插件已把全部列表作废，这里把正在显示的那个立刻清掉重取——
- * 登出后不能继续留着上一个人的推荐。flush: 'post' 保证排在插件的作废之后，重取不会被作废掐断。
+ * 会话或角色变化后重新加载当前频道，与认证生命周期插件的缓存失效条件保持一致。
+ * 登录后的资料请求会补全角色；仅监听用户 ID 会遗漏这次失效，使正在加载的列表无法恢复。
+ * 使用 post 调度，确保缓存失效完成后再发起请求。
  */
 const auth = useAuthSession()
-watch(() => auth.currentUser.value?.id ?? null, (next, previous) => {
-  if (next === previous) return
+watch(auth.sessionKey, () => {
   scrollMemory.forget()
   const id = activeTab.value
   if (isFeedChannel(id)) void feeds[id].loadInitial()
