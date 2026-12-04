@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ApiContentArticleDetail, ApiMediaSource } from '../../app/features/content/api/content-article'
 import type { ContentArticleType } from '../../app/features/content/model/content-article'
 import type { ContentFeedPreview } from '../../app/features/content/model/content-feed'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -90,7 +91,7 @@ async function openDetail(page: Page, section: typeof sections[number]) {
   await page.route('**/detail-header-subtitles.vtt', route => route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n晨光照亮归途。\n' }))
   await page.route('**/ws/**', route => route.abort())
   await page.routeWebSocket('**/ws/**', socket => socket.close())
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${section.path}"]`).click()

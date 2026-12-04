@@ -13,6 +13,7 @@
 import { navigateTo, resetNuxtImportMocks, useNuxtApp } from '#imports'
 import { ref } from 'vue'
 import merchantMiddleware from '../../app/middleware/merchant'
+import { useAuthDialog } from '../../app/composables/auth/useAuthDialog'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
 
@@ -66,10 +67,11 @@ describe('merchant route middleware', () => {
     nuxtApp.payload.serverRendered = true
   })
 
-  it('sends a guest to the login page with a redirect back', async () => {
+  it('opens the login dialog in place for a guest and keeps the return path', async () => {
     await run()
 
-    expect(navigateTo).toHaveBeenCalledWith({ path: '/auth/login', query: { redirect: '/merchant/orders' } })
+    expect(useAuthDialog().authDialog.value).toMatchObject({ open: true, mode: 'login', redirect: '/merchant/orders' })
+    expect(navigateTo).not.toHaveBeenCalled()
     // 没登录就不该白问一次后端
     expect(workspaceApi.fetchMyShop).not.toHaveBeenCalled()
   })

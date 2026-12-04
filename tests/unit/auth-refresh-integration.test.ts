@@ -47,7 +47,7 @@ describe('HTTP and refresh coordinator together', () => {
     const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
     const isAuthenticated = ref(true)
     const deps = {
-      feedback, isAuthenticated, goToAuthPage: vi.fn(), t: (key: string) => key,
+      feedback, isAuthenticated, openAuthDialog: vi.fn(), t: (key: string) => key,
       logout: () => { isAuthenticated.value = false }
     }
     const coordinator = createRefreshCoordinator({}, {

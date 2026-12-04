@@ -3,6 +3,7 @@ import { swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
 import { expectCoverToolbarLayout } from '../fixtures/cover-toolbar'
 import { sampleTransition } from '../fixtures/css-transition'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.describe('gallery corner compositing', () => {
   test.use({ deviceScaleFactor: 1.25 })
@@ -60,7 +61,7 @@ async function mockFeatured(page: Page, type: 'GAME' | 'GALLERY', limit?: number
 }
 
 async function openSection(page: Page, section: 'games' | 'gallery') {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true', { timeout: 10000 })
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${section}"]`).click()

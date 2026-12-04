@@ -1,5 +1,6 @@
-/** Protect admin routes and send guests to the layout-backed login page. */
+/** 后台路由守卫：未登录时原地弹出登录弹窗，已登录但无后台权限时回首页。 */
 import { defineNuxtRouteMiddleware, navigateTo } from '#imports'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 
 export default defineNuxtRouteMiddleware((to) => {
@@ -7,7 +8,9 @@ export default defineNuxtRouteMiddleware((to) => {
   if (isBackoffice.value) return
 
   if (!isAuthenticated.value) {
-    return navigateTo({ path: '/auth/login', query: { redirect: to.fullPath } })
+    const { requireAuth } = useAuthDialog()
+    if (requireAuth(to.fullPath)) return false
+    return
   }
   return navigateTo('/')
 })

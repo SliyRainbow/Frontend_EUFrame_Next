@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -41,7 +42,7 @@ async function login(page: Page, context: BrowserContext, target: string, role =
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(target)}`)
+  await gotoWithLoginDialog(page, target)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('document-editor')
   await page.getByTestId('auth-login-password').fill('Password1234')

@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -49,7 +50,7 @@ async function mockProfile(page: Page, context: BrowserContext) {
 
 /** Browser route mocks cover client navigation; SSR requests are verified with a separate HTTP fixture. */
 async function openProfile(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.evaluate(destination => {
     history.pushState({}, '', destination)
@@ -64,7 +65,7 @@ test('owner controls favorite visibility while visitors get an honest empty stat
   await expect(page.getByTestId('user-home-tab-favorites')).toHaveText('收藏')
   await expect(page.getByTestId('collection-visibility')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('visitor-private-favorites.png') })
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/account/privacy'))
+  await gotoWithLoginDialog(page, '/account/privacy')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('collection-owner')
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -118,7 +119,7 @@ test('product favorites reuse the storefront cards without overflowing the profi
     originalAmount: null, originalPoints: 5000, skuCount: 7, soldOut: false, skus: [],
     productDiscount: { name: '消费立减', rate: '0.50', endsAt: null } }
   await page.route('**/api/commerce/product-favorites?**', route => fulfill(route, resultPage([favorite, { ...favorite, id: '995302' }])))
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=favorites&kind=products'))
+  await gotoWithLoginDialog(page, '/user/42?tab=favorites&kind=products')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('collection-owner')
   await page.getByTestId('auth-login-password').fill('Password1234')

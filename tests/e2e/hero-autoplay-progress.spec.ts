@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -42,7 +43,7 @@ for (const scenario of scenarios) {
       const index = Number(route.request().url().match(/art-(\d)/)?.[1] ?? 0)
       return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${scenario.type === 'MUSIC' ? 800 : 450}"><rect width="100%" height="100%" fill="${['#486c81', '#81648c', '#42675f', '#a55c6b', '#87722f', '#6f6f88'][index]}"/><circle cx="600" cy="150" r="100" fill="#ecdcf1"/><path d="M0 800V450L260 150L800 800Z" fill="#9f8cb3"/><text x="600" y="180" text-anchor="middle" font-family="sans-serif" font-size="80" fill="#403245">${index + 1}</text></svg>` })
     })
-    await page.goto('/auth/login')
+    await gotoWithLoginDialog(page)
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     const desktop = page.getByTestId('desktop-sidebar-region')
     if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${scenario.section}"]`).click()

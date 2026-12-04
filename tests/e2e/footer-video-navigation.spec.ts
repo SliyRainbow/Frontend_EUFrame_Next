@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 import { sampleTransition } from '../fixtures/css-transition'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -18,7 +19,7 @@ async function enterVideo(page: Page) {
   }))
   await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/hero-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator('[data-nav-key="video"]').click()
@@ -74,7 +75,7 @@ test('footer shortcuts and authentication notices open readable handbook pages',
     bodyHtml: Array.from({ length: 24 }, (_, section) => `<h2>使用说明 ${section + 1}</h2><p>如需帮助，请通过站内私信联系管理员。</p>`).join('') }))
   await page.route(/\/api\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: documents, totalElements: 3, totalPages: 1, number: 0, size: 100 }))
   for (const document of documents) await page.route(`**/api/content/documents/${document.slug}`, route => fulfill(route, document))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const terms = page.getByTestId('auth-panel-terms')
   await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/user-agreement')

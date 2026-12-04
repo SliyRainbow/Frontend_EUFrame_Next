@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import type { CreateForumTopicPayload, ForumTopicDetail, ForumTopicSummary } from '../../app/features/forum/api/forum'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -58,7 +59,7 @@ async function openForum(page: Page, redirect = '/community') {
     const offset = url.searchParams.has('cursor') ? 2 : 0
     return fulfill(route, { pinned: [], items: matches.slice(offset, offset + 2), nextCursor: offset + 2 < matches.length ? '2_995902' : null, hasMore: offset + 2 < matches.length })
   })
-  await page.goto('/auth/login?redirect=' + encodeURIComponent(redirect))
+  await gotoWithLoginDialog(page, redirect)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('subject-author')
   await page.getByTestId('auth-login-password').fill('Password1234')

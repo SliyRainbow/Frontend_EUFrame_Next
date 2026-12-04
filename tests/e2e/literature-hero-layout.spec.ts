@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -86,7 +87,7 @@ for (const scenario of [
     const widths = info.project.name.includes('mobile') ? scenario.mobile : scenario.desktop
     const loading = new Map<number, Awaited<ReturnType<typeof geometry>>>()
     try {
-      await page.goto('/auth/login')
+      await gotoWithLoginDialog(page)
       await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
       const desktop = page.getByTestId('desktop-sidebar-region')
       if (await desktop.isVisible()) await desktop.locator('[data-nav-key="literature"]').click()

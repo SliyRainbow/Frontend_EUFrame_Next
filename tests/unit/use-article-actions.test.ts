@@ -2,9 +2,9 @@ import { computed, effectScope, nextTick, ref } from 'vue'
 import { useArticleActions } from '../../app/composables/content/useArticleActions'
 import type { ArticleActionView } from '../../app/features/content/api/article-detail'
 
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 describe('useArticleActions', () => {
@@ -42,7 +42,7 @@ describe('useArticleActions', () => {
   })
 
   beforeEach(() => {
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
   })
@@ -92,7 +92,7 @@ describe('useArticleActions', () => {
     await state.refresh()
     expect(state.activeKeys.value).toEqual([])
     await state.handleAction({ key: 'like' })
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     await state.handleAction({ key: 'comment' })
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     await state.handleAction({ key: 'download' })

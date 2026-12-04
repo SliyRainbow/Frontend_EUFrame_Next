@@ -5,6 +5,7 @@
  * 若设置尚未加载则在后台拉取并由根组件响应式监听补齐跳转，避免阻塞单页导航过渡。
  */
 import { defineNuxtRouteMiddleware, navigateTo } from '#imports'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { evaluateRoutePolicy } from '../features/system/model/site-policy'
@@ -30,5 +31,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (decision.action === 'redirect') {
     return navigateTo(decision.to, { replace: true })
+  }
+
+  // 需要登录：原地弹出登录弹窗；服务端与水合阶段只弹窗、不中止渲染。
+  if (decision.action === 'auth') {
+    const { requireAuth } = useAuthDialog()
+    if (requireAuth(decision.redirect)) return false
   }
 })

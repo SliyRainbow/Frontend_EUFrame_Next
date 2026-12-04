@@ -20,7 +20,7 @@ import { useStorefrontProduct } from '../../composables/commerce/useStorefrontPr
 import { useCartAddAnimation } from '../../composables/commerce/useCartAddAnimation'
 import { useProductEvaluations } from '../../composables/commerce/useProductEvaluations'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
@@ -45,7 +45,7 @@ const purchaseElement = ref<HTMLElement | null>(null)
 const purchaseFitsViewport = ref(false)
 const evaluations = useProductEvaluations()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -114,7 +114,7 @@ async function addToCart(event: MouseEvent) {
   if (!sku || !canPurchase.value || addingToCart.value) return
   // 未登录用户通过统一认证入口保留返回路径。
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   addingToCart.value = true
@@ -155,7 +155,7 @@ async function toggleFavorite() {
   const product = detail.product.value
   if (!product || togglingFavorite.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   togglingFavorite.value = true
@@ -183,7 +183,7 @@ function buyNow() {
   const product = detail.product.value
   if (!sku || !product || !canPurchase.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   checkoutSource.value = { kind: 'direct', product, skuId: sku.id, quantity: quantity.value }

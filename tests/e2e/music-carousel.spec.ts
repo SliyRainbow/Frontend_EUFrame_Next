@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem, swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
 import { CONTENT_CARD_COLUMNS } from '../../app/features/content/presentation/content-card-layout'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const items = Array.from({ length: 12 }, (_, index) => ({
@@ -35,7 +36,7 @@ async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchPa
 }
 
 async function openMusic(page: Page) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="music"]').click()

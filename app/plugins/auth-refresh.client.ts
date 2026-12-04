@@ -3,13 +3,13 @@
  *
  * 协调状态归当前 Nuxt 实例；刷新拒绝时清理本地会话并提示，服务端渲染不执行刷新。
  */
-import { useRuntimeConfig, useRoute, navigateTo } from '#imports'
-import { safeInternalRoute } from '../utils/safe-url'
+import { useRuntimeConfig, useRoute, useRouter } from '#imports'
 import { registerRequestReplayer } from '../services/http'
 import { createRefreshCoordinator, type RefreshScope } from '../services/auth/refresh-coordinator'
 import { hasCurrentAccessSession, refreshSession } from '../services/auth/auth-service'
 import { withAutomaticRefreshLock } from '../services/auth/session-mutation-lock'
 import { hasSessionHintCookie, shouldAttemptBootRefresh, shouldSynchronizeSession } from '../services/auth/boot-refresh'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useFeedback } from '../composables/ui/useFeedback'
 import { announceSessionEnded } from '../composables/ui/httpErrorDispatch'
@@ -57,13 +57,17 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (!shouldAttemptBootRefresh(hasSessionHintCookie(), session.currentUser.value)) return
     void coordinator.refreshOnce().then(async (outcome) => {
       if (outcome !== 'refreshed') return
+      // 首屏以游客身份渲染了需要登录的页面：会话恢复后原地重取一次已登录数据。
+      const renderedForGuest = await nuxtApp.runWithContext(() => useAuthDialog().authDialog.value.open)
       const restored = await nuxtApp.runWithContext(() => session.fetchSession())
-      if (!restored) return
+      if (!restored || !renderedForGuest) return
       await nuxtApp.runWithContext(() => {
         const route = useRoute()
-        const target = typeof route.query.redirect === 'string' ? safeInternalRoute(route.query.redirect) : ''
-        // SSR may have redirected a protected page before browser-only refresh ran.
-        if (route.path === '/auth/login' && target) return navigateTo(target, { replace: true })
+        const { closeAuthDialog } = useAuthDialog()
+        closeAuthDialog()
+        // 认证回跳页由页面自身处理，不在这里重新导航。
+        if (route.path.startsWith('/auth/')) return
+        return useRouter().replace({ path: route.path, query: route.query, hash: route.hash, force: true })
       })
     }).catch(() => { /* Keep anonymous SSR state on transport failure; later requests may retry. */ })
   })

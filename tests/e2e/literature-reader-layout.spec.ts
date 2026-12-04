@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import { sampleTransition } from '../fixtures/css-transition'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -43,7 +44,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(`/literature/1678/chapters/${current}`)}`)
+  await gotoWithLoginDialog(page, `/literature/1678/chapters/${current}`)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill(profile.username)
   await page.getByTestId('auth-login-password').fill('Password1234')

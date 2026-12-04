@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -18,7 +19,7 @@ async function openMarket(page: Page, discovery = (route: Route) => fulfill(rout
   await page.route('**/api/users/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{"code":401}' }))
   await page.route('**/api/system/settings', route => fulfill(route, {}))
   await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) {
     await page.getByTestId('desktop-sidebar-region').locator('[data-nav-key="market"]').click()

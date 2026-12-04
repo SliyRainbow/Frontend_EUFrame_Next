@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -85,7 +86,7 @@ test('card tags navigate independently from the work link with pointer and keybo
 
 test('home cards wrap tags naturally and reduce their count in narrow columns', async ({ page }, info) => {
   await mockContent(page)
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await navigateHome(page)
   const feed = page.getByTestId('home-card-waterfall-recommended')
@@ -202,7 +203,7 @@ for (const kind of kinds) {
   test(`${kind.type} section grid grows for inline tags and retains responsive columns`, async ({ page }, info) => {
     await mockContent(page)
     const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
-    await page.goto('/auth/login')
+    await gotoWithLoginDialog(page)
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     const sidebar = page.getByTestId('desktop-sidebar-region')
     if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${kind.route}"]`).click()
@@ -278,7 +279,7 @@ test('mobile video skeleton and loaded cards both use one column without overflo
     return fulfill(route, { items: videos, hasMore: false, nextCursor: null, size: 8, seed: 1, personalized: false })
   })
   try {
-    await page.goto('/auth/login')
+    await gotoWithLoginDialog(page)
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     await page.getByTestId('topbar-mobile-menu').click()
     await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').click()

@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page, type Route, type Locator } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const tag = 'C++ & MLP'
@@ -47,7 +48,7 @@ async function login(page: Page, context: BrowserContext, target: string) {
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(target)}`)
+  await gotoWithLoginDialog(page, target)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('analytics-author')
   await page.getByTestId('auth-login-password').fill('Password1234')

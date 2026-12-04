@@ -4,13 +4,13 @@ import type { DownloadResource } from '../../app/features/content/model/content-
 
 const isAuthenticated = ref(true)
 const sessionKey = ref('user:1')
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const fetchDownloadUrl = vi.fn(async (assetId: string) => ({ url: `https://cdn.test/${assetId}`, expiresAt: '2026-01-01T00:00:00Z' }))
 const fetchLiteratureExport = vi.fn<(...args: unknown[]) => Promise<{ blob: Blob, filename: string }>>()
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => ({ isAuthenticated, sessionKey }) }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/features/content/api/content-download', () => ({
   fetchDownloadUrl: (...args: unknown[]) => fetchDownloadUrl(...(args as [string]))
@@ -36,7 +36,7 @@ describe('useContentDownload', () => {
   beforeEach(() => {
     isAuthenticated.value = true
     sessionKey.value = 'user:1'
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
     fetchDownloadUrl.mockClear()
@@ -64,7 +64,7 @@ describe('useContentDownload', () => {
     isAuthenticated.value = false
     const download = setup()
     await download.download([resource('11')])
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(fetchDownloadUrl).not.toHaveBeenCalled()
   })
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { selectCarouselItem, tapVisiblePreview, swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -30,7 +31,7 @@ test('direct game listing requests hydrate the server-rendered page', async ({ p
 })
 
 async function openGames(page: Page) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator('[data-nav-key="games"]').click()

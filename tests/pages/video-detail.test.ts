@@ -11,7 +11,7 @@ const authState = {
   authToken: ref<string | null>(null), sessionKey: ref('guest:0'), isAuthenticated: ref(false),
   currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null)
 }
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }), refresh: vi.fn(async () => {}) }
 const interactionMocks = {
@@ -20,7 +20,7 @@ const interactionMocks = {
 }
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/user/api/follow', () => ({
@@ -129,7 +129,7 @@ describe('VideoDetailPage', () => {
     authState.isAuthenticated.value = false
     authState.currentUser.value = null
     authState.ensureWebSocketTicket.mockClear()
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
     siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }

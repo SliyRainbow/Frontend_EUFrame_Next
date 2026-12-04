@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { selectCarouselItem } from '../fixtures/carousel-controls'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const sections = [
@@ -57,7 +58,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
 }
 
 async function openSection(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${path}"]`).click()

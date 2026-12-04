@@ -15,6 +15,7 @@ import {
   setupCrossLayoutViewTransition
 } from './utils/route-transition'
 import { useAuthSession } from './composables/auth/useAuthSession'
+import { useAuthDialog } from './composables/auth/useAuthDialog'
 import { useRecommendationCardFeedback } from './composables/recommendation/useRecommendationCardFeedback'
 import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/content-card-feedback-context'
 
@@ -48,6 +49,11 @@ if (import.meta.client) {
       })
       if (decision.action === 'redirect') {
         void navigateTo(decision.to, { replace: true })
+      } else if (decision.action === 'auth') {
+        // 已在当前路由手动关闭时不再重弹，避免设置刷新把弹窗反复顶起来。
+        const { authDialog, dismissedPath, openAuthDialog } = useAuthDialog()
+        if (authDialog.value.open || dismissedPath.value === route.fullPath) return
+        openAuthDialog('login', { redirect: decision.redirect })
       }
     }
   )

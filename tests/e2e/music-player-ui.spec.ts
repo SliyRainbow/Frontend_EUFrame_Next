@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const articleId = '989100'
@@ -114,7 +115,7 @@ async function openMusicDetail(page: Page, withLyrics: boolean) {
   }))
   await page.route('**/mock-track-*.mp3', route => route.fulfill({ contentType: 'audio/wav', body: silentWavBuffer(3) }))
 
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="music"]').click()

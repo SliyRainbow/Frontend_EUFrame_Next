@@ -1,16 +1,19 @@
 /**
  * 商户平台路由守卫，按登录身份与店铺所有权决定访问。
  *
- * 未登录时进入认证流程，未入驻时进入申请页；暂停经营的店主仍可查看工作台，写权限由业务接口控制。
+ * 未登录时原地弹出登录弹窗，未入驻时进入申请页；暂停经营的店主仍可查看工作台，写权限由业务接口控制。
  */
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from '#imports'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../composables/commerce/useMerchantWorkspace'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const { isAuthenticated } = useAuthSession()
   if (!isAuthenticated.value) {
-    return navigateTo({ path: '/auth/login', query: { redirect: to.fullPath } })
+    const { requireAuth } = useAuthDialog()
+    if (requireAuth(to.fullPath)) return false
+    return
   }
 
   const merchant = useMerchantWorkspace()

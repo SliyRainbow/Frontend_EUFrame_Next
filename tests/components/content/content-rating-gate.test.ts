@@ -14,8 +14,8 @@ vi.mock('../../../app/composables/auth/useAuthSession', async () => {
   return { useAuthSession: () => ({ isAuthenticated: loggedIn }) }
 })
 
-const navigation = vi.hoisted(() => ({ goToAuthPage: vi.fn() }))
-vi.mock('../../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => navigation }))
+const navigation = vi.hoisted(() => ({ openAuthDialog: vi.fn() }))
+vi.mock('../../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => navigation }))
 
 const global = {
   stubs: {
@@ -27,7 +27,7 @@ const global = {
 describe('ContentRatingGate', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    navigation.goToAuthPage.mockReset()
+    navigation.openAuthDialog.mockReset()
   })
 
   it('sends a guest to log in', async () => {
@@ -35,7 +35,7 @@ describe('ContentRatingGate', () => {
     const wrapper = mount(ContentRatingGate, { global })
 
     await wrapper.get('[data-testid="content-rating-gate-login"]').trigger('click')
-    expect(navigation.goToAuthPage).toHaveBeenCalledWith('login')
+    expect(navigation.openAuthDialog).toHaveBeenCalledWith('login')
     expect(wrapper.find('[data-testid="content-rating-gate-pass"]').exists()).toBe(false)
   })
 

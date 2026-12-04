@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { themeColors } from '../../app/features/theme/model/theme-palette'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -15,7 +16,7 @@ for (const level of ['info', 'warning', 'critical']) {
       announcement: { announcementEnabled: true, announcementText: text, announcementLevel: level }
     } }) }))
     await page.route('**/api/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"code":200,"data":{"dimensions":[]}}' }))
-    await page.goto('/auth/login')
+    await gotoWithLoginDialog(page)
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     const announcement = page.getByTestId('global-announcement')

@@ -41,12 +41,12 @@ export function resolveRouteModuleKey(path: string): ModuleSettingKey | null {
   return null
 }
 
-/** 维护模式下仍需放行的认证通道（供管理员登录、刷新或切换账号）。 */
+/** 维护模式下仍需放行的 QQ 认证通道（回调与绑定）。 */
 export function isMaintenanceExemptPath(path: string): boolean {
   return matchesPrefix(path, '/auth')
 }
 
-/** 关闭全站游客浏览后仍向未登录访客开放的登录与协议文档路径。 */
+/** 关闭全站游客浏览后仍向未登录访客开放的 QQ 认证与协议文档路径。 */
 export function isGuestExemptPath(path: string): boolean {
   return matchesPrefix(path, '/auth') || matchesPrefix(path, '/docs')
 }
@@ -71,7 +71,7 @@ export function shouldRenderMaintenanceView(input: {
   if (!input.settings.announcement.maintenanceMode) return false
   if (input.isAdministrator) return false
   if (isMaintenanceExemptPath(input.path)) return false
-  // 未登录访问 /admin/** 交给 admin 中间件跳登录页，以便管理员直接完成登录进入后台
+  // 未登录访问 /admin/** 交给 admin 中间件原地弹登录窗，以便管理员直接完成登录进入后台
   if (matchesPrefix(input.path, '/admin')) return false
   return true
 }
@@ -79,6 +79,8 @@ export function shouldRenderMaintenanceView(input: {
 export type RoutePolicyDecision =
   | { action: 'allow' }
   | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
+  /** 需要登录：不跳转，原地弹出登录弹窗并记住回跳目标。 */
+  | { action: 'auth', redirect: string }
 
 /** 评估目标路由在当前站点设置与会话身份下是否允许进入或需重定向。 */
 export function evaluateRoutePolicy(input: {
@@ -104,7 +106,7 @@ export function evaluateRoutePolicy(input: {
       return { action: 'allow' }
     }
     if (matchesPrefix(path, '/admin') && !isAuthenticated) {
-      return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+      return { action: 'auth', redirect: fullPath }
     }
     return {
       action: 'redirect',
@@ -119,9 +121,9 @@ export function evaluateRoutePolicy(input: {
     return { action: 'redirect', to: resolveSafeMaintenanceReturnPath(redirectQuery) }
   }
 
-  // 全站游客浏览开关：未登录访客除认证与协议文档外统一引导登录
+  // 全站游客浏览开关：未登录访客除 QQ 认证与协议文档外统一引导登录
   if (!settings.registration.allowGuestBrowse && !isAuthenticated && !isGuestExemptPath(path)) {
-    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+    return { action: 'auth', redirect: fullPath }
   }
 
   // 功能模块开关：已关闭的前台模块重定向回首页（不影响 /admin/**）
@@ -132,7 +134,7 @@ export function evaluateRoutePolicy(input: {
 
   // 社区论坛游客可见性开关
   if (matchesPrefix(path, '/community') && !settings.community.allowGuestView && !isAuthenticated) {
-    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+    return { action: 'auth', redirect: fullPath }
   }
 
   return { action: 'allow' }

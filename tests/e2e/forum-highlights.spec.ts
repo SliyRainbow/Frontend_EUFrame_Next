@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import { swipeCarousel } from '../fixtures/carousel-controls'
 import type { ForumHighlightSlot, ForumHighlightWrite } from '../../app/features/forum/model/forum-highlight'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -20,7 +21,7 @@ async function enter(page: Page, data = highlights) {
   await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [], hasMore: false, nextCursor: null }))
   await page.route('**/forum-highlight-missing.png', route => route.fulfill({ status: 404, body: '' }))
   await page.route('**/forum-highlight-landscape.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#6979ac"/><circle cx="900" cy="100" r="60" fill="#eecb99"/><path d="M0 400L400 60L700 400Z" fill="#3c4e7a"/><path d="M400 400L950 130L1200 400Z" fill="#53698a"/></svg>' }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
@@ -64,7 +65,7 @@ test('one highlight is static and an empty selection leaves no reserved area', a
   await expect(page.getByTestId('forum-highlight-link')).toBeVisible()
   await expect(page.getByTestId('forum-highlight-next')).toHaveCount(0)
   await page.route('**/api/forum/highlights', route => fulfill(route, []))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
@@ -96,7 +97,7 @@ test('highlights auto-rotate with live progress when motion is enabled and pause
     hasMore: false,
     nextCursor: null
   }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
@@ -143,7 +144,7 @@ test('editors select, reorder and schedule topics while conflicts preserve unsav
     }
     return fulfill(route, slots)
   })
-  await page.goto('/auth/login?redirect=/admin/forum')
+  await gotoWithLoginDialog(page, '/admin/forum')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('editor')
   await page.getByTestId('auth-login-password').fill('Password1234')

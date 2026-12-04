@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Route, type TestInfo } from '@playwrig
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import type { ContentArticleWriteRequest, ContentDraftType } from '../../app/features/content/model/content-draft'
 import type { MediaAssetSummary } from '../../app/features/content/model/media-asset'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const playback = readFileSync(new URL('../fixtures/media/playback-fixture.mp4', import.meta.url))
@@ -148,7 +149,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
       article.version++
       await fulfill(route, { articleId: article.id, version: article.version })
     })
-    await page.goto('/auth/login?redirect=%2Fcreator%2F678')
+    await gotoWithLoginDialog(page, '/creator/678')
     await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
     await page.getByTestId('auth-login-account').fill('layout-author')
     await page.getByTestId('auth-login-password').fill('Password1234')

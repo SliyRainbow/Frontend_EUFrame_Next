@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import type { CreateForumTopicPayload, ForumTopicDetail } from '../../app/features/forum/api/forum'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -72,7 +73,7 @@ async function openComposer(page: Page) {
     return fulfill(route, { sessionId: upload.sessionId, status: 'COMPLETED', assetId: '995701', mimeType: 'image/png', byteSize: 3 })
   })
   await page.route('**' + imageUrl, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#b7c8da"/><circle cx="290" cy="70" r="40" fill="#ffe9ab"/><path d="M0 300L190 100L400 300Z" fill="#83998d"/></svg>' }))
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/community?board=water'))
+  await gotoWithLoginDialog(page, '/community?board=water')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('quick-poster')
   await page.getByTestId('auth-login-password').fill('Password1234')

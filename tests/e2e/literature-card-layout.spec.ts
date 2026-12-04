@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -74,7 +75,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
   await page.route('**/api/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/literature-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.route('**/literature-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await navigate(page, 'home')
   const waterfall = page.getByTestId('home-card-waterfall-recommended')

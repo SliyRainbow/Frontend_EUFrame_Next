@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const articleId = '984710'
@@ -48,7 +49,7 @@ async function mockGame(page: Page, detail = article(), options: { gate?: Promis
 }
 
 async function openGame(page: Page) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="games"]').click()

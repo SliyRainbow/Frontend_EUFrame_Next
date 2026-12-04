@@ -10,7 +10,7 @@ import { safeInternalRoute } from '../../utils/safe-url'
 /** Application-level authentication dialog with an optional decorative image. */
 const { t } = useI18n()
 const route = useRoute()
-const { authDialog, closeAuthDialog, switchAuthMode } = useAuthDialog()
+const { authDialog, closeAuthDialog, dismissAuthDialog, switchAuthMode } = useAuthDialog()
 const { currentUser } = useAuthSession()
 
 const mode = computed(() => authDialog.value.mode)
@@ -43,7 +43,7 @@ watch(() => route.fullPath, closeAuthDialog)
     max-width="56rem"
     :close-label="t('auth.close')"
     data-testid="auth-dialog"
-    @close="closeAuthDialog()"
+    @close="dismissAuthDialog()"
   >
     <div class="auth-split">
       <!-- Decorative image; excluded from the accessibility tree. -->

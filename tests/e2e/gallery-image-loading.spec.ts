@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
 import type { GalleryDetailDTO } from '../../app/features/content/model/gallery-detail'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const articleId = '984950'
@@ -52,7 +53,7 @@ async function openGallery(page: Page, detail: ApiContentArticleDetail, options:
     const [width, height] = route.request().url().includes('-thumb.svg') ? displayDimensions(index) : dimensions[index % dimensions.length]!
     await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${['#40545e', '#6f648c', '#486d59'][index % 3]}"/><circle cx="70%" cy="25%" r="15%" fill="#eddaa7"/></svg>` })
   })
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="gallery"]').click()

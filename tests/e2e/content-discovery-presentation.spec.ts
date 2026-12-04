@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 import { signInRecommendationViewer } from '../fixtures/recommendation-viewer'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const types = [
@@ -55,7 +56,7 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
 }
 
 async function navigate(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${path}"]`).click()

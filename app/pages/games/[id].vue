@@ -7,7 +7,7 @@ import { useArticleActions } from '../../composables/content/useArticleActions'
 import { useArticleComments } from '../../composables/content/useArticleComments'
 import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useSeo } from '../../composables/ui/useSeo'
@@ -45,7 +45,7 @@ const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -140,7 +140,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: () => detail.value.commentCount,
-  onLoginRequired: () => { void goToAuthPage('login') },
+  onLoginRequired: () => { void openAuthDialog('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))

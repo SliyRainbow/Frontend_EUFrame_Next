@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 const ADMIN_ID = '9007199254740993'
 const AUTHOR_ID = '9007199254740994'
@@ -25,7 +26,7 @@ const sessionProfile = {
  *
  * 不等的后果有两种，都会让用例以难以定位的方式失败：
  *   1. SSR 输出的 <form> 上还没有 Vue 的 @submit.prevent，点提交会触发浏览器原生
- *      表单提交 —— 整页 GET 回 /auth/login?，既不跳转也不报错；
+ *      表单提交 —— 整页 GET 回当前地址，既不跳转也不报错；
  *   2. 侧栏 NuxtLink 此时只是普通 <a>，点击是整页跳转，页面数据由 Nitro 在服务端取，
  *      而 page.route 只能拦浏览器发出的请求，mock 会静默失效。
  *
@@ -68,7 +69,7 @@ async function installLoginMocks(page: Page, ticketRequested?: () => void) {
 
 async function loginThroughUi(page: Page, ticketRequested?: () => void) {
   const readLoginBody = await installLoginMocks(page, ticketRequested)
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await waitForAppHydration(page)
   await page.getByTestId('auth-login-account').fill('e2e-admin')
   await page.getByTestId('auth-login-password').fill('correct-password')

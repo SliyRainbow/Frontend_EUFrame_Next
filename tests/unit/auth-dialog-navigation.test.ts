@@ -1,9 +1,13 @@
-import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import { useAuthDialog } from '../../app/composables/auth/useAuthDialog'
-import { useAuthNavigation } from '../../app/composables/auth/useAuthNavigation'
 
-describe('authentication navigation', () => {
-  beforeEach(() => { resetNuxtImportMocks(); useAuthDialog().closeAuthDialog() })
+describe('authentication dialog state', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    const dialog = useAuthDialog()
+    dialog.closeAuthDialog()
+    dialog.dismissedPath.value = ''
+  })
   afterEach(() => useAuthDialog().closeAuthDialog())
 
   it('captures the current article and keeps its query and fragment when opening a dialog', () => {
@@ -24,22 +28,27 @@ describe('authentication navigation', () => {
     expect(['/community', '/']).toContain(dialog.authDialog.value.redirect)
   })
 
-  it('uses the explicit creator destination and ignores unrelated redirect parameters on content routes', () => {
+  it('uses the explicit destination and ignores unrelated redirect parameters on content routes', () => {
     setMockRoute({ path: '/community', query: { redirect: '/account' } })
-    const navigation = useAuthNavigation()
-    navigation.goToAuthPage('login', { redirect: '/creator/new?type=FORUM' })
-    expect(useAuthDialog().authDialog.value.redirect).toBe('/creator/new?type=FORUM')
-    navigation.goToAuthPage()
-    expect(useAuthDialog().authDialog.value.redirect).toBe('/community?redirect=%2Faccount')
+    const dialog = useAuthDialog()
+    dialog.openAuthDialog('login', { redirect: '/creator/new?type=FORUM' })
+    expect(dialog.authDialog.value.redirect).toBe('/creator/new?type=FORUM')
+    dialog.openAuthDialog()
+    expect(dialog.authDialog.value.redirect).toBe('/community?redirect=%2Faccount')
   })
 
-  it('keeps direct auth links as pages and resumes their validated destination', () => {
-    setMockRoute({ path: '/auth/login', query: { redirect: '/creator/media' } })
-    const navigation = useAuthNavigation()
-    navigation.goToAuthPage('register')
-    expect(useRouter().push).toHaveBeenCalledWith({ path: '/auth/register', query: { redirect: '/creator/media' } })
-    navigation.goBackAfterAuth()
-    expect(useRouter().replace).toHaveBeenCalledWith('/creator/media')
-    expect(useAuthDialog().authDialog.value.open).toBe(false)
+  it('keeps a required destination until the visitor dismisses the dialog', () => {
+    setMockRoute({ path: '/merchant/orders', query: {} })
+    const dialog = useAuthDialog()
+
+    dialog.requireAuth('/merchant/orders')
+    expect(dialog.authDialog.value).toMatchObject({ open: true, mode: 'login', redirect: '/merchant/orders' })
+
+    dialog.dismissAuthDialog()
+    expect(dialog.authDialog.value.open).toBe(false)
+    expect(dialog.dismissedPath.value).toBe('/merchant/orders')
+
+    dialog.openAuthDialog('register')
+    expect(dialog.dismissedPath.value).toBe('')
   })
 })

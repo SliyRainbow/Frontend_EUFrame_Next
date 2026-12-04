@@ -1,5 +1,6 @@
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -37,7 +38,7 @@ test('authors save per-file conditions separately from the body', async ({ page,
     article.downloads.resources[0]!.policy = saved!.downloads.resources.find(resource => resource.assetId === '4154')!.policy
     await fulfill(route, { articleId: '678', version: article.version })
   })
-  await page.goto('/auth/login?redirect=%2Fcreator%2F678')
+  await gotoWithLoginDialog(page, '/creator/678')
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('download-author')
   await page.getByTestId('auth-login-password').fill('Password1234')

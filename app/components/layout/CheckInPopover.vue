@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useCheckIn } from '../../composables/user/useCheckIn'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -10,7 +10,7 @@ import SignInCalendar from '../shared/SignInCalendar.vue'
 const { t, tm } = useI18n()
 const route = useRoute()
 const { isAuthenticated } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const { calendar, pending, signIn, ensureReady } = useCheckIn()
 const feedback = useFeedback()
 
@@ -134,7 +134,7 @@ watch(() => route.fullPath, closeCalendar)
 
 async function onAction() {
   if (buttonState.value === 'guest') {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     open.value = false
     return
   }

@@ -28,7 +28,7 @@ const pageFetch = vi.fn(async () => ({ code: 200, data: {
 } }))
 vi.mock('../../app/composables/content/useLiteratureDetail', () => ({ useLiteratureDetail: () => state }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => auth }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage: vi.fn() }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog: vi.fn() }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: vi.fn(async () => null) }))

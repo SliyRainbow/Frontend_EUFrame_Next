@@ -20,7 +20,7 @@ const {
   t,
   center,
   isAuthenticated,
-  goToAuthPage,
+  openAuthDialog,
   activeTab,
   draft,
   shopContact,
@@ -92,7 +92,7 @@ async function openNotification(item: NotificationItem) {
         data-testid="messages-guest-login"
         type="button"
         class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500"
-        @click="goToAuthPage('login')"
+        @click="openAuthDialog('login')"
       >
         {{ t('messages.guestLogin') }}
       </button>

@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { revealGameDownloadLink, type RevealedGameDownloadLink } from '../../features/content/api/game-download-links'
 import { useAuthSession } from '../auth/useAuthSession'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 
 /**
@@ -13,7 +13,7 @@ export function useGameDownloadLinks() {
   const { t } = useI18n()
   const config = useRuntimeConfig()
   const { isAuthenticated } = useAuthSession()
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const revealed = ref<Record<string, RevealedGameDownloadLink>>({})
   const pendingId = ref<string | null>(null)
@@ -21,7 +21,7 @@ export function useGameDownloadLinks() {
   async function reveal(linkId: string): Promise<void> {
     if (revealed.value[linkId] || pendingId.value) return
     if (!isAuthenticated.value) {
-      void goToAuthPage('login')
+      void openAuthDialog('login')
       return
     }
     pendingId.value = linkId

@@ -2,7 +2,7 @@
  * HTTP 错误 → 反馈分发器（纯函数，便于单测）。
  *
  * 由 plugins/http-errors.client.ts 在 client boot 时注入依赖（feedback / authSession /
- * auth page / i18n.t，只负责按 code 选择反馈分支。
+ * auth dialog / i18n.t，只负责按 code 选择反馈分支。
  *
  * 抽出来的好处：
  * 1. plugin 只剩"接线"逻辑，分发规则单测时不必跑整个 Nuxt 启动流程；
@@ -24,7 +24,7 @@ export interface ErrorDispatchDeps {
   feedback: FeedbackLike
   isAuthenticated: { value: boolean }
   logout: () => void
-  goToAuthPage: (mode?: 'login' | 'register' | 'forgot-password') => unknown
+  openAuthDialog: (mode?: 'login' | 'register' | 'forgot-password') => unknown
   /** i18n.t —— 只用于查 fallback 文案 */
   t: (key: string) => string
 }
@@ -42,7 +42,7 @@ export function announceSessionEnded(deps: Pick<ErrorDispatchDeps, 'feedback' | 
 }
 
 export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): void {
-  const { feedback, isAuthenticated, logout, goToAuthPage, t } = deps
+  const { feedback, isAuthenticated, logout, openAuthDialog, t } = deps
 
   // 40102（B6）：刷新令牌被拒（无效/已撤销/盗用后 family 撤销）。会话结束已由协调器清理并提示过
   // （announceSessionEnded），这里不再重复；会话在刷新途中换了人时协调器不清理，这里更不能替新会话登出。
@@ -63,7 +63,7 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
       logout()
       if (!error.silent) {
         feedback.warning({ title: t('feedback.loginExpired') })
-        void goToAuthPage('login')
+        void openAuthDialog('login')
       }
     } else if (!error.silent) {
       feedback.warning({ title: t('feedback.loginRequired') })

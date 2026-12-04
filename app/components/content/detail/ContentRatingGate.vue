@@ -8,11 +8,11 @@
  */
 import { useI18n } from '#imports'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 
 const { t } = useI18n()
 const { isAuthenticated } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 </script>
 
 <template>
@@ -43,7 +43,7 @@ const { goToAuthPage } = useAuthNavigation()
       v-else
       data-testid="content-rating-gate-login"
       type="button"
-      @click="goToAuthPage('login')"
+      @click="openAuthDialog('login')"
     >
       {{ t('ratingGate.login') }}
     </md-filled-button>

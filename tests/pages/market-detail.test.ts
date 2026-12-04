@@ -80,9 +80,9 @@ const authState = { isAuthenticated: ref(true), sessionKey: ref('buyer') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
   useAuthSession: () => authState
 }))
-const goToAuthPage = vi.fn()
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({
-  useAuthNavigation: () => ({ goToAuthPage })
+const openAuthDialog = vi.fn()
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({
+  useAuthDialog: () => ({ openAuthDialog })
 }))
 const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -145,7 +145,7 @@ describe('MarketDetailPage', () => {
     detail.selectedSkuId.value = 's1'
     detail.fetchProduct.mockClear()
     authState.isAuthenticated.value = true
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     cartApi.addCartItem.mockReset()
     favoriteApi.fetchFavoritedProductIds.mockReset()
     favoriteApi.fetchFavoritedProductIds.mockResolvedValue([])
@@ -215,7 +215,7 @@ describe('MarketDetailPage', () => {
 
     await wrapper.get('[data-testid="market-detail-add-cart"]').trigger('click')
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(cartApi.addCartItem).not.toHaveBeenCalled()
   })
 
@@ -243,7 +243,7 @@ describe('MarketDetailPage', () => {
 
     await wrapper.get('[data-testid="market-detail-buy"]').trigger('click')
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(wrapper.findComponent(CheckoutDialogStub).props('source')).toBeNull()
   })
 
@@ -567,7 +567,7 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-favorite"]').trigger('click')
     await flushPromises()
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(favoriteApi.favoriteProduct).not.toHaveBeenCalled()
   })
 

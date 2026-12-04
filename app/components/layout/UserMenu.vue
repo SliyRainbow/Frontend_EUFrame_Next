@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { preloadRouteComponents, useI18n, useRouter } from '#imports'
 import type { AppShellMode, LocaleCode, ThemeMode } from '../../types/layout'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
@@ -34,7 +34,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelId = `user-menu-panel-${useId()}`
 const { currentUser, isAuthenticated, isBackoffice, isAdministrator, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const merchantWorkspace = useMerchantWorkspace()
 const forumModeration = useForumModeration()
 const feedback = useFeedback()
@@ -147,7 +147,7 @@ const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
 
 function showAuth(mode: 'login' | 'register') {
   open.value = false
-  void goToAuthPage(mode)
+  void openAuthDialog(mode)
 }
 
 async function signOut() {

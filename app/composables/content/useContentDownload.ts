@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 import { fetchDownloadUrl } from '../../features/content/api/content-download'
 import { fetchLiteratureExport } from '../../features/content/api/literature-export'
@@ -23,7 +23,7 @@ export function useContentDownload(options: { interDownloadDelayMs?: number, ide
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const { isAuthenticated, sessionKey } = useAuthSession()
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const interDownloadDelayMs = options.interDownloadDelayMs ?? 600
 
@@ -56,7 +56,7 @@ export function useContentDownload(options: { interDownloadDelayMs?: number, ide
   async function download(resources: DownloadResource[]) {
     if (downloading.value || !resources.length || resources.some(resource => resource.allowed === false)) return
     if (!isAuthenticated.value) {
-      void goToAuthPage('login')
+      void openAuthDialog('login')
       return
     }
     downloading.value = true

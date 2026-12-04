@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -21,7 +21,7 @@ export function useMessagesPage() {
   const router = useRouter()
   const config = useRuntimeConfig()
   const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const center = useMessageCenter()
   const feedback = useFeedback()
 
@@ -289,7 +289,7 @@ export function useMessagesPage() {
     t,
     center,
     isAuthenticated,
-    goToAuthPage,
+    openAuthDialog,
     activeTab,
     draft,
     shopContact,

@@ -8,7 +8,7 @@ import { useVideoSocket } from './useVideoSocket'
 import { useContentAuthorActions } from './useContentAuthorActions'
 import { useVideoDetailPresentation } from './useVideoDetailPresentation'
 import { useAuthSession } from '../auth/useAuthSession'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 import { getOrCreateDeviceId } from '../auth/useDeviceId'
 import { useSiteSettings } from '../system/useSiteSettings'
@@ -40,7 +40,7 @@ export function useVideoDetailPage() {
 
   const session = useAuthSession()
   const { authToken, isAuthenticated } = session
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const siteSettings = useSiteSettings()
   const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -169,7 +169,7 @@ export function useVideoDetailPage() {
     const text = payload.text.trim()
     if (!text) return
     if (!isAuthenticated.value) {
-      void goToAuthPage('login')
+      void openAuthDialog('login')
       return
     }
     const time = playerPanelRef.value?.getCurrentTime?.() ?? 0
@@ -184,7 +184,7 @@ export function useVideoDetailPage() {
   }
 
   function handleRequestAuth(mode: 'login' | 'register') {
-    void goToAuthPage(mode === 'register' ? 'register' : 'login')
+    void openAuthDialog(mode === 'register' ? 'register' : 'login')
   }
 
   function handleEpisodeSwitch(episode: VideoEpisodeDTO) {
@@ -243,7 +243,7 @@ export function useVideoDetailPage() {
     isAuthenticated,
     allowCreation: () => siteSettings.settings.value.content.allowComments,
     count: commentCount,
-    onLoginRequired: () => { void goToAuthPage('login') },
+    onLoginRequired: () => { void openAuthDialog('login') },
     onCountChange: delta => bumpActionCount('comment', delta),
     onSubmitSuccess: ({ pending }) => {
       feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))

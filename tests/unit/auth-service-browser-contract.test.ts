@@ -14,7 +14,7 @@ afterEach(() => { disposers.splice(0).forEach(dispose => dispose()) })
 function guestNotices() {
   const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
   disposers.push(registerHttpErrorHook(error => dispatchHttpError(error, {
-    feedback, isAuthenticated: { value: false }, logout: vi.fn(), goToAuthPage: vi.fn(), t: key => key
+    feedback, isAuthenticated: { value: false }, logout: vi.fn(), openAuthDialog: vi.fn(), t: key => key
   })))
   return feedback
 }

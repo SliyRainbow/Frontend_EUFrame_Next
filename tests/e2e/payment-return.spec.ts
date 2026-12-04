@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -23,7 +24,7 @@ test.beforeEach(async ({ context }) => {
 })
 
 async function loginAndReturn(page: Page, returnPath: string) {
-  await page.goto('/auth/login?redirect=' + encodeURIComponent(returnPath))
+  await gotoWithLoginDialog(page, returnPath)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('paymentprobe')
   await page.getByTestId('auth-login-password').fill('Password1234')

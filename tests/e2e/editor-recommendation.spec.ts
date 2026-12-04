@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -151,7 +152,7 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     })
   })
 
-  await page.goto('/auth/login?redirect=/admin/content/picks?type=game')
+  await gotoWithLoginDialog(page, '/admin/content/picks?type=game')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('editor')
   await page.getByTestId('auth-login-password').fill('correct-password')

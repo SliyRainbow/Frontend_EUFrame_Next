@@ -4,12 +4,12 @@ import { revealGameDownloadLink } from '../../app/features/content/api/game-down
 import { ApiError } from '../../app/services/http'
 
 const isAuthenticated = ref(true)
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const reveal = vi.hoisted(() => vi.fn())
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => ({ isAuthenticated }) }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 describe('revealGameDownloadLink', () => {
@@ -33,7 +33,7 @@ describe('revealGameDownloadLink', () => {
 describe('useGameDownloadLinks', () => {
   beforeEach(async () => {
     isAuthenticated.value = true
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
     reveal.mockReset()
@@ -56,7 +56,7 @@ describe('useGameDownloadLinks', () => {
 
     await links.reveal('7')
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(reveal).not.toHaveBeenCalled()
   })
 

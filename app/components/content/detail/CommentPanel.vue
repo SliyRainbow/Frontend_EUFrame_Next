@@ -8,7 +8,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/article-detail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useMentionDraft, type DraftMention } from '../../../composables/content/useMentionDraft'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
@@ -101,7 +101,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { isAuthenticated, currentUser } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 
 const draft = ref('')
 const errorMessage = ref('')
@@ -149,13 +149,13 @@ const locatedTargetId = ref('')
 const lastTargetLoadRequestKey = ref('')
 
 function handleInputClick() {
-  if (creationAllowed.value && !isAuthenticated.value) void goToAuthPage('login')
+  if (creationAllowed.value && !isAuthenticated.value) void openAuthDialog('login')
 }
 
 function insertSmiley(code: string) {
   if (!creationAllowed.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   draft.value += code
@@ -165,7 +165,7 @@ function submit() {
   if (!creationAllowed.value) return
   errorMessage.value = ''
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   const text = draft.value.trim()
@@ -225,7 +225,7 @@ function insertCodeFence() {
 function startReply(rootCommentId: string) {
   if (!creationAllowed.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   // 切换：如果已经在回复同一个根评论 → 收起；否则切到新的根评论
@@ -248,7 +248,7 @@ function submitReply(rootCommentId: string, replyToUserId: string) {
 
 function handleLike(comment: ArticleCommentView) {
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   if (likingSet.value.has(comment.id)) return

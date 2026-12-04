@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -51,7 +52,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
   await page.route('**/api/collections/articles/*/status', route => fulfill(route, { collected: false }))
   await page.route('**/api/interaction/articles/*/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
   await page.route('**/api/recommendations/related/*?**', route => fulfill(route, []))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await openVideoIndex(page)
   await page.getByTestId('video-hero-title').click()

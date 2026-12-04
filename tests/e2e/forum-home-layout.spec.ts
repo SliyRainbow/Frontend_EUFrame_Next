@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 200, data }) })
@@ -39,7 +40,7 @@ async function enterCommunity(page: Page) {
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c4d6"/><circle cx="300" cy="70" r="35" fill="#fff1cc"/><path d="M0 300L170 90L400 300" fill="#729d94"/></svg>'
   }))
-  await page.goto('/auth/login')
+  await gotoWithLoginDialog(page)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator('a[href="/community"]').first().click()
@@ -273,7 +274,7 @@ test('signed-in forum controls remain usable with a long board name on narrow sc
   await page.route('**/api/forum/boards', route => fulfill(route, [longBoard]))
   await page.route('**/api/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
   await page.route(/\/api\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/community?board=water'))
+  await gotoWithLoginDialog(page, '/community?board=water')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill(user.username)
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -323,7 +324,7 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
   await page.route('**/api/forum/moderation/queue**', route => fulfill(route, { ...initial, pinned: [], items: [topic('302', { title: '待审核的讨论', status: 'PENDING', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
   await page.route('**/api/forum/users/42/topics**', route => fulfill(route, { ...initial, pinned: [], items: [topic('300', { title: '发布的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
   await page.route('**/api/forum/topics/favorites**', route => fulfill(route, { ...initial, pinned: [], items: [topic('301', { title: '收藏的讨论', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=posts'))
+  await gotoWithLoginDialog(page, '/user/42?tab=posts')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('forum-review')
   await page.getByTestId('auth-login-password').fill('Password1234')
