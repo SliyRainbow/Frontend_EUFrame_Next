@@ -1,10 +1,22 @@
 import { onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { deleteApplication, listApplications, registerApplication, rotateApplicationSecret,
-  type ApplicationCredential, type DeveloperApplication } from '../../features/developer/api/applications'
+import {
+  deleteApplication,
+  listApplications,
+  registerApplication,
+  rotateApplicationSecret,
+  updateApplication,
+  type ApplicationCredential,
+  type DeveloperApplication
+} from '../../features/developer/api/applications'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+
+export type DeveloperApplicationAction =
+  | { kind: 'register', name: string, confidential: boolean, redirectUris: string[] }
+  | { kind: 'update', id: string, name: string, redirectUris: string[] }
+  | { kind: 'rotate' | 'delete', id: string }
 
 export function useDeveloperApplications() {
   const { t } = useI18n()
@@ -35,7 +47,7 @@ export function useDeveloperApplications() {
     }
   }
 
-  async function save(action: { kind: 'register'; name: string } | { kind: 'rotate' | 'delete'; id: string }) {
+  async function save(action: DeveloperApplicationAction) {
     if (saving.value || !isAuthenticated.value) return false
     const request = writes.begin()
     const options = { apiBase, signal: request.signal }
@@ -43,11 +55,26 @@ export function useDeveloperApplications() {
     saveError.value = ''
     try {
       let issued: ApplicationCredential | null = null
-      if (action.kind === 'register') issued = await registerApplication(action.name, options)
-      else if (action.kind === 'rotate') issued = await rotateApplicationSecret(action.id, options)
-      else await deleteApplication(action.id, options)
+      if (action.kind === 'register') {
+        issued = await registerApplication({
+          name: action.name,
+          confidential: action.confidential,
+          redirectUris: action.redirectUris
+        }, options)
+      } else if (action.kind === 'update') {
+        await updateApplication(action.id, {
+          name: action.name,
+          redirectUris: action.redirectUris
+        }, options)
+      } else if (action.kind === 'rotate') {
+        issued = await rotateApplicationSecret(action.id, options)
+      } else {
+        await deleteApplication(action.id, options)
+      }
       if (!request.current()) return false
-      credential.value = issued
+      if (action.kind !== 'update') {
+        credential.value = issued
+      }
       await load()
       return request.current()
     } catch (error) {
@@ -67,6 +94,7 @@ export function useDeveloperApplications() {
     loadError.value = ''
     if (import.meta.client) void load()
   }, { flush: 'sync' })
+
   onMounted(load)
   return { applications, credential, loading, saving, loadError, saveError, load, save }
 }

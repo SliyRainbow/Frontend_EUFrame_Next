@@ -134,6 +134,14 @@ describe('site-policy domain rules', () => {
     })).toEqual({ action: 'allow' })
 
     expect(evaluateRoutePolicy({
+      path: '/oauth/authorize',
+      fullPath: '/oauth/authorize?response_type=code',
+      settings,
+      isAuthenticated: false,
+      isAdministrator: false
+    })).toEqual({ action: 'allow' })
+
+    expect(evaluateRoutePolicy({
       path: '/video/12',
       fullPath: '/video/12',
       settings,

@@ -46,9 +46,9 @@ export function isMaintenanceExemptPath(path: string): boolean {
   return matchesPrefix(path, '/auth')
 }
 
-/** 关闭全站游客浏览后仍向未登录访客开放的第三方认证回调与协议文档路径。 */
+/** 关闭全站游客浏览后仍向未登录访客开放的第三方认证回调、OAuth 授权入口与协议文档路径。 */
 export function isGuestExemptPath(path: string): boolean {
-  return matchesPrefix(path, '/auth') || matchesPrefix(path, '/docs')
+  return matchesPrefix(path, '/auth') || matchesPrefix(path, '/oauth') || matchesPrefix(path, '/docs')
 }
 
 /** 校验并清洗维护结束后的回跳路径，仅允许站内非维护相对路径，阻断开放重定向。 */
