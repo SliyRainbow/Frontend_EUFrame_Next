@@ -1,8 +1,7 @@
 /**
- * 开发者应用管理页。
+ * 开发者与访问凭证中心页测试。
  *
- * 钉住：空态采用无外框 plain 渲染、注册后一次性回显 Client ID 与 Client Secret 且支持剪贴板复制、
- * 轮换与删除走二次确认对话框（删除为 danger 警示态）。
+ * 覆盖：OAuth 2.0 应用注册与凭据一次性回显、个人访问令牌（PAT）签发与吊销、已授权应用撤销，以及二次确认弹窗。
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -12,20 +11,35 @@ import ApplicationsPage from '../../app/pages/account/applications.vue'
 const developerApi = vi.hoisted(() => ({
   listApplications: vi.fn(),
   registerApplication: vi.fn(),
+  updateApplication: vi.fn(),
   rotateApplicationSecret: vi.fn(),
   deleteApplication: vi.fn()
 }))
 vi.mock('../../app/features/developer/api/applications', () => developerApi)
 
+const tokenApi = vi.hoisted(() => ({
+  listPersonalTokens: vi.fn(),
+  issuePersonalToken: vi.fn(),
+  revokePersonalToken: vi.fn()
+}))
+vi.mock('../../app/features/developer/api/personalTokens', () => tokenApi)
+
+const authorizationApi = vi.hoisted(() => ({
+  listAuthorizedApplications: vi.fn(),
+  revokeAuthorizedApplication: vi.fn()
+}))
+vi.mock('../../app/features/developer/api/authorizations', () => authorizationApi)
+
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
-const authState = { isAuthenticated: ref(true), sessionKey: ref('session-1') }
+const authState = { currentUser: ref<{ id: number } | null>({ id: 1 }), isAuthenticated: ref(true), sessionKey: ref('session-1') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
 
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     Teleport: true
   }
 }
@@ -35,8 +49,17 @@ describe('AccountApplicationsPage', () => {
     resetNuxtImportMocks()
     authState.isAuthenticated.value = true
     authState.sessionKey.value = 'session-1'
-    for (const spy of [...Object.values(developerApi), ...Object.values(feedback)]) spy.mockReset()
+    for (const spy of [
+      ...Object.values(developerApi),
+      ...Object.values(tokenApi),
+      ...Object.values(authorizationApi),
+      ...Object.values(feedback)
+    ]) {
+      spy.mockReset()
+    }
     developerApi.listApplications.mockResolvedValue([])
+    tokenApi.listPersonalTokens.mockResolvedValue([])
+    authorizationApi.listAuthorizedApplications.mockResolvedValue([])
   })
 
   it('renders an unframed empty state inside the unified account panel when no applications exist', async () => {
@@ -48,29 +71,49 @@ describe('AccountApplicationsPage', () => {
     expect(wrapper.get('[data-testid="empty-state-message"]').text()).toBe('还没有注册应用')
   })
 
-  it('registers an application, displays clientId and clientSecret in order, and copies credentials', async () => {
+  it('registers a confidential OAuth application with redirect URIs, displays credentials once, and copies Client ID', async () => {
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
     developerApi.registerApplication.mockResolvedValue({
       clientId: 'euf_client_01',
-      clientSecret: 'euf_secret_99'
+      name: '桌面同步客户端',
+      confidential: true,
+      clientSecret: 'efs_secret_99',
+      redirectUris: ['https://reader.example.com/callback'],
+      createdAt: '2026-12-01T08:00:00Z'
     })
     developerApi.listApplications
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ clientId: 'euf_client_01', name: '桌面同步客户端', createdAt: '2026-12-01T08:00:00Z' }])
+      .mockResolvedValueOnce([
+        {
+          clientId: 'euf_client_01',
+          name: '桌面同步客户端',
+          confidential: true,
+          redirectUris: ['https://reader.example.com/callback'],
+          createdAt: '2026-12-01T08:00:00Z'
+        }
+      ])
 
     const wrapper = mount(ApplicationsPage, { global })
     await flushPromises()
 
     await wrapper.get('#developer-app-name').setValue('  桌面同步客户端  ')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('#developer-app-redirects').setValue('https://reader.example.com/callback\n')
+    await wrapper.get('[data-testid="oauth-application-form"]').trigger('submit')
     await flushPromises()
 
-    expect(developerApi.registerApplication).toHaveBeenCalledWith('桌面同步客户端', expect.anything())
+    expect(developerApi.registerApplication).toHaveBeenCalledWith(
+      {
+        name: '桌面同步客户端',
+        confidential: true,
+        redirectUris: ['https://reader.example.com/callback']
+      },
+      expect.anything()
+    )
     const credentialPanel = wrapper.get('[data-testid="application-credential"]')
     const codes = credentialPanel.findAll('code').map(node => node.text())
-    expect(codes).toEqual(['euf_client_01', 'euf_secret_99'])
+    expect(codes).toEqual(['euf_client_01', 'efs_secret_99'])
 
     await credentialPanel.findAll('button')[0]!.trigger('click')
     await flushPromises()
@@ -78,9 +121,61 @@ describe('AccountApplicationsPage', () => {
     expect(feedback.success).toHaveBeenCalledWith('已复制到剪贴板')
   })
 
-  it('confirms secret rotation and application deletion through ConfirmDialog', async () => {
+  it('switches to Personal Access Tokens tab, issues a PAT once, and revokes via ConfirmDialog', async () => {
+    tokenApi.issuePersonalToken.mockResolvedValue({
+      id: '101',
+      name: '同步脚本',
+      token: 'efp_full_secret_token_value',
+      tokenPrefix: 'efp_full_sec',
+      createdAt: '2026-12-01T08:00:00Z',
+      expiresAt: '2027-03-01T08:00:00Z'
+    })
+    tokenApi.listPersonalTokens
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: '101',
+          name: '同步脚本',
+          tokenPrefix: 'efp_full_sec',
+          createdAt: '2026-12-01T08:00:00Z',
+          expiresAt: '2027-03-01T08:00:00Z',
+          lastUsedAt: null
+        }
+      ])
+    tokenApi.revokePersonalToken.mockResolvedValue(undefined)
+
+    const wrapper = mount(ApplicationsPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('#personal-token-name').setValue('同步脚本')
+    await wrapper.get('[data-testid="personal-token-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(tokenApi.issuePersonalToken).toHaveBeenCalledWith({ name: '同步脚本', expiresInDays: 90 }, expect.anything())
+    expect(wrapper.get('[data-testid="personal-token-secret"]').text()).toContain('efp_full_secret_token_value')
+
+    await wrapper.get('.developer-danger-btn').trigger('click')
+    expect(wrapper.get('[data-testid="confirm-dialog"]').text()).toContain('同步脚本')
+
+    tokenApi.listPersonalTokens.mockResolvedValueOnce([])
+    await wrapper.get('[data-testid="confirm-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(tokenApi.revokePersonalToken).toHaveBeenCalledWith('101', expect.anything())
+  })
+
+  it('confirms application deletion through ConfirmDialog', async () => {
     developerApi.listApplications.mockResolvedValue([
-      { clientId: 'euf_client_01', name: '桌面同步客户端', createdAt: '2026-12-01T08:00:00Z' }
+      {
+        clientId: 'euf_client_01',
+        name: '桌面同步客户端',
+        confidential: true,
+        redirectUris: ['https://reader.example.com/callback'],
+        createdAt: '2026-12-01T08:00:00Z'
+      }
     ])
     developerApi.deleteApplication.mockResolvedValue(undefined)
 

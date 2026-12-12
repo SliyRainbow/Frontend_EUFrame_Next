@@ -198,8 +198,8 @@ export default defineNuxtConfig({
     // 保留旧商户入口与通行证订单入口的永久重定向。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
     rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
-    // These pages receive one-use OAuth tickets in their URLs.
-    for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/account/applications']) {
+    // These pages receive one-use OAuth tickets or authorization parameters in their URLs.
+    for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/oauth/authorize', '/account/applications']) {
       rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
     }
     return rules
