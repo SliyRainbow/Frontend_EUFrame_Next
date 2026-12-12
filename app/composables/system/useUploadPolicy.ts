@@ -1,6 +1,6 @@
 import { useI18n } from '#imports'
 import type { UploadCategoryKey, UploadRule } from '../../types/system'
-import { acceptAttribute, checkUpload, uploadSizeLabel } from '../../utils/upload-policy'
+import { acceptAttribute, checkUpload, uploadSizeLabel } from '../../utils/uploadPolicy'
 import { useSiteSettings } from './useSiteSettings'
 
 /**

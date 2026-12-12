@@ -1,5 +1,5 @@
-import type { RechargeDisplaySettings } from '../features/commerce/model/recharge-settings'
-import type { SiteQuote } from '../features/system/model/site-quotes'
+import type { RechargeDisplaySettings } from '../features/commerce/model/rechargeSettings'
+import type { SiteQuote } from '../features/system/model/siteQuotes'
 
 /** 上传类别，与后端 UploadCategory 的 key 一一对应 */
 export type UploadCategoryKey = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive' | 'document' | 'siteImage'

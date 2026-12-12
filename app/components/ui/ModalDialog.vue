@@ -3,7 +3,7 @@
 import { nextTick, ref, watch } from 'vue'
 import IconButton from './IconButton.vue'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
-import { UI_TRANSITION_MS } from '../../utils/ui-motion'
+import { UI_TRANSITION_MS } from '../../utils/uiMotion'
 
 // Forward attributes to the dialog card rather than the Teleport root.
 defineOptions({ inheritAttrs: false })
@@ -20,9 +20,9 @@ const props = withDefaults(defineProps<{
   closeLabel?: string
   /** Hide the header for custom layouts; title remains the accessible label. */
   header?: boolean
-  /** 底部操作区：没有操作按钮的弹层可以关掉，省掉一段空白内边距。 */
+  /** 是否渲染底部操作区；无底部按钮的弹窗可设为 `false` 以省略底部内边距。 */
   footer?: boolean
-  /** 正文去掉内边距，交给插槽自己铺满卡片（分栏版式用）。 */
+  /** 设为 `true` 时移除正文容器默认内边距，供分栏等自定义版式铺满内容区。 */
   flush?: boolean
 }>(), {
   icon: '',
@@ -36,7 +36,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
-/** 与下方样式里的时长一致：卡片的位移比遮罩的淡入长，Vue 只看根节点会提前收尾，所以显式给。 */
+/** 显式传入过渡时长令牌，确保卡片位移动画长于遮罩淡入时仍能完整执行完毕。 */
 const reducedMotion = useReducedMotion()
 
 const card = ref<HTMLElement | null>(null)
@@ -87,14 +87,13 @@ watch(() => props.open, async (open) => {
     returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
     await nextTick()
     if (!props.open) return
-    // 卡片里已有控件抢到焦点（自动聚焦的输入框之类）就不去打扰
+    // 若弹窗内部子控件已自动获取焦点，则保留其焦点状态。
     if (card.value && !card.value.contains(document.activeElement)) card.value.focus({ preventScroll: true })
     return
   }
   const target = returnFocusTo
   returnFocusTo = null
-  // 只在焦点「丢了」时送回去（还留在要关掉的卡片里，或掉到了 body 上）；
-  // 调用方自己把焦点安排到了别处（如看图器还给缩略图）就不去抢
+  // 仅当关闭时焦点仍滞留在弹窗内部或回落至 body 时恢复触发源焦点，避免覆盖外部主动接管的焦点目标。
   const active = document.activeElement
   const lost = !active || active === document.body || (card.value?.contains(active) ?? false)
   if (target?.isConnected && lost) target.focus({ preventScroll: true })
@@ -174,9 +173,9 @@ watch(() => props.open, async (open) => {
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  /* 内容再高也不越出视口，超出部分在卡片内滚动——这是原先顶部被切掉的根因 */
+  /* 限制弹窗最大视口高度并将溢出滚动收敛在正文容器内，防止高内容裁切顶部区域 */
   max-height: min(90dvh, 48rem);
-  /* 分栏版式的图片要贴着圆角裁切，别把直角漏出来 */
+  /* 保持外层圆角裁切边界，确保分栏插槽背景与媒体贴合弹窗圆角 */
   overflow: hidden;
   border-radius: var(--md-sys-shape-extra-large, 1.75rem);
   background: var(--md-sys-color-surface-container-high);
@@ -192,7 +191,7 @@ watch(() => props.open, async (open) => {
   flex-shrink: 0;
   align-items: center;
   gap: 0.75rem;
-  padding: 1.5rem 1.5rem 0.5rem;
+  padding: 1.5rem 1.5rem 0.375rem;
 }
 .modal-dialog__close {
   margin-left: auto;
@@ -215,6 +214,7 @@ watch(() => props.open, async (open) => {
   flex: 1;
   min-height: 0;
   min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 0.5rem 1.5rem 1rem;
 }

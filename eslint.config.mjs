@@ -1,4 +1,108 @@
+import path from 'node:path'
 import withNuxt from './.nuxt/eslint.config.mjs'
+
+const PASCAL_VUE_RE = /^[A-Z][a-zA-Z0-9]*(\.(client|server))?\.vue$/
+const CAMEL_TS_RE = /^[a-z][a-zA-Z0-9]*(\.(client|server))?\.ts$/
+const PROJECT_ROOT = path.resolve(import.meta.dirname).replaceAll('\\', '/')
+
+function resolveInternalDomainTarget(importerFile, sourceSpec) {
+  if (!sourceSpec) return null
+  if (sourceSpec.startsWith('~/') || sourceSpec.startsWith('@/')) {
+    return `${PROJECT_ROOT}/app/${sourceSpec.slice(2)}`
+  }
+  if (sourceSpec.startsWith('~~/') || sourceSpec.startsWith('@@/')) {
+    return `${PROJECT_ROOT}/${sourceSpec.slice(3)}`
+  }
+  if (sourceSpec.startsWith('./') || sourceSpec.startsWith('../')) {
+    return path.resolve(path.dirname(importerFile), sourceSpec).replaceAll('\\', '/')
+  }
+  return null
+}
+
+const euframeArchitecturePlugin = {
+  rules: {
+    'filename-case': {
+      meta: {
+        type: 'layout',
+        docs: {
+          description: 'Enforce PascalCase for Vue components and camelCase for non-route TypeScript modules.'
+        },
+        schema: [{
+          type: 'object',
+          properties: {
+            style: { enum: ['camelCase', 'PascalCase'] }
+          },
+          additionalProperties: false
+        }],
+        messages: {
+          invalidPascalVue: 'Component filename "{{name}}" must use PascalCase (e.g. ShowcaseVideoPlayer.vue).',
+          invalidCamelTs: 'Module filename "{{name}}" must use camelCase without hyphens (e.g. fmp4Session.ts).'
+        }
+      },
+      create(context) {
+        const physicalFilename = context.physicalFilename ?? context.filename
+        if (!physicalFilename || physicalFilename.startsWith('<')) return {}
+        const base = path.basename(physicalFilename)
+        const style = context.options[0]?.style
+        return {
+          Program(node) {
+            if (style === 'PascalCase' && !PASCAL_VUE_RE.test(base)) {
+              context.report({ node, messageId: 'invalidPascalVue', data: { name: base } })
+            } else if (style === 'camelCase' && !CAMEL_TS_RE.test(base)) {
+              context.report({ node, messageId: 'invalidCamelTs', data: { name: base } })
+            }
+          }
+        }
+      }
+    },
+    'domain-boundary': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Enforce unidirectional bounded-context isolation between feature slices.'
+        },
+        schema: [{
+          type: 'object',
+          properties: {
+            forbidDomains: { type: 'array', items: { type: 'string' } },
+            reason: { type: 'string' }
+          },
+          additionalProperties: false
+        }],
+        messages: {
+          forbiddenDomain: '{{reason}}'
+        }
+      },
+      create(context) {
+        const physicalFilename = (context.physicalFilename ?? context.filename)?.replaceAll('\\', '/')
+        if (!physicalFilename || physicalFilename.startsWith('<')) return {}
+        const forbid = new Set(context.options[0]?.forbidDomains ?? [])
+        const reason = context.options[0]?.reason ?? 'Cross-domain import violates module boundary.'
+
+        function checkSource(node, spec) {
+          const resolved = resolveInternalDomainTarget(physicalFilename, spec)
+          if (!resolved) return
+          const match = /\/app\/features\/([^/]+)\//.exec(resolved)
+          if (match && forbid.has(match[1])) {
+            context.report({ node, messageId: 'forbiddenDomain', data: { reason } })
+          }
+        }
+
+        return {
+          ImportDeclaration(node) {
+            if (typeof node.source?.value === 'string') checkSource(node, node.source.value)
+          },
+          ExportNamedDeclaration(node) {
+            if (typeof node.source?.value === 'string') checkSource(node, node.source.value)
+          },
+          ExportAllDeclaration(node) {
+            if (typeof node.source?.value === 'string') checkSource(node, node.source.value)
+          }
+        }
+      }
+    }
+  }
+}
 
 const sourceIsolationPatterns = [{
   group: ['**/tests/**', '**/test-results/**', '**/target/**', '**/.tools/**'],
@@ -85,10 +189,112 @@ export default withNuxt({
       patterns: [
         ...sourceIsolationPatterns,
         ...uiStatePatterns,
-        { group: ['**/api/**', '**/services/**', '**/realtime/**', '**/presentation/**'],
-          allowTypeImports: true,
-          message: 'Models may share contract types but must not execute transport, presentation or reactive state.' }
+    { group: ['**/api/**', '**/services/**', '**/realtime/**', '**/presentation/**'],
+      allowTypeImports: true,
+      message: 'Models may share contract types but must not execute transport, presentation or reactive state.' }
       ]
     }]
+  }
+}, {
+  files: ['app/features/media/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'no-restricted-imports': ['error', {
+      paths: ['vue', 'pinia', '#imports', '#app'],
+      patterns: [...sourceIsolationPatterns, ...uiStatePatterns]
+    }],
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['content', 'commerce', 'forum', 'admin', 'account', 'decoration', 'content-pass', 'system-shop', 'mascot'],
+      reason: 'Horizontal media infrastructure must remain domain-neutral and never depend on vertical business slices.'
+    }]
+  }
+}, {
+  files: ['app/features/commerce/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['content', 'forum'],
+      reason: 'Commerce domain modules must not depend on content or forum domains; share cross-cutting contracts via features/media or utils.'
+    }]
+  }
+}, {
+  files: ['app/features/user/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['commerce', 'content', 'forum', 'admin'],
+      reason: 'User domain modules mirror euframe-user and must not depend on commerce, content, forum or admin.'
+    }]
+  }
+}, {
+  files: ['app/features/system-shop/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['decoration', 'content-pass', 'commerce', 'content', 'forum', 'admin', 'account'],
+      reason: 'System-shop shared kernel must remain below vertical virtual-goods slices and never depend on decoration, content-pass, commerce, content, forum, admin or account.'
+    }]
+  }
+}, {
+  files: ['app/features/decoration/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['content-pass', 'commerce', 'content', 'forum', 'admin'],
+      reason: 'Decoration domain must stay isolated from content-pass, commerce, content, forum and admin; share wallet pricing and listing rules via features/system-shop.'
+    }]
+  }
+}, {
+  files: ['app/features/content-pass/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['decoration', 'commerce', 'content', 'forum', 'admin'],
+      reason: 'Content-pass domain must stay isolated from decoration, commerce, content, forum and admin; share wallet pricing and listing rules via features/system-shop.'
+    }]
+  }
+}, {
+  files: ['app/components/ui/**/*.vue', 'app/components/ui/**/*.ts'],
+  rules: {
+    'no-restricted-imports': ['error', {
+      patterns: [...sourceIsolationPatterns, {
+        group: ['**/features/**', '**/services/**', '**/stores/**', '**/runtime/**'],
+        message: 'Design-system UI primitives must remain domain-neutral and never depend on features, services, stores or runtimes.'
+      }]
+    }]
+  }
+}, {
+  files: ['app/components/shared/**/*.vue', 'app/components/shared/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['commerce', 'moderation', 'user', 'account', 'decoration', 'content-pass', 'system-shop', 'forum', 'admin'],
+      reason: 'Shared components must remain cross-domain and never couple to vertical business slices; place domain-specific components in their owning folder.'
+    }]
+  }
+}, {
+  files: ['app/components/**/*.vue'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/filename-case': ['error', { style: 'PascalCase' }]
+  }
+}, {
+  files: [
+    'app/composables/**/*.ts',
+    'app/features/**/*.ts',
+    'app/services/**/*.ts',
+    'app/stores/**/*.ts',
+    'app/utils/**/*.ts',
+    'app/config/**/*.ts',
+    'app/runtime/**/*.ts',
+    'app/plugins/**/*.ts',
+    'app/types/**/*.ts',
+    'app/i18n/locales/*/*.ts',
+    'server/plugins/**/*.ts',
+    'server/utils/**/*.ts'
+  ],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/filename-case': ['error', { style: 'camelCase' }]
   }
 })

@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import ThemeOrderList from '../ThemeOrderList.vue'
 import { navigationGroups } from '../../../config/navigation'
-import { orderByPreference, SHORTCUT_ICONS, TOPBAR_ACTIONS, shortcutIcon, showsTopbarAction, type TopbarAction } from '../../../features/theme/model/theme-layout'
+import { orderByPreference, SHORTCUT_ICONS, TOPBAR_ACTIONS, shortcutIcon, showsTopbarAction, type TopbarAction } from '../../../features/theme/model/layout'
 import {
   MAX_SHORTCUTS,
   SHORTCUT_LABEL_MAX_LENGTH,
@@ -17,8 +17,8 @@ import {
   type SidebarLayout,
   type SidebarShortcut,
   type TopbarLayout
-} from '../../../features/theme/model/theme-settings'
-import { selectedOf, textOf } from '../../../utils/control-value'
+} from '../../../features/theme/model/settings'
+import { selectedOf, textOf } from '../../../utils/controlValue'
 
 const sidebar = defineModel<SidebarLayout>('sidebar', { required: true })
 const topbar = defineModel<TopbarLayout>('topbar', { required: true })

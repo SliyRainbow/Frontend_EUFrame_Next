@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, useAttrs } from 'vue'
-import { resolveLocalIcon } from '../utils/icon-registry'
+import { resolveLocalIcon } from '../utils/iconRegistry'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ name: string }>()

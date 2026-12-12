@@ -17,9 +17,12 @@ const props = withDefaults(defineProps<{
   totalPages: number
   totalElements?: number
   disabled?: boolean
+  /** 嵌在卡片底栏内时省去独立灰底容器与多余内边距，与宿主卡片融为一体 */
+  embedded?: boolean
 }>(), {
   totalElements: 0,
-  disabled: false
+  disabled: false,
+  embedded: false
 })
 
 const emit = defineEmits<{ change: [page: number] }>()
@@ -46,8 +49,15 @@ function go(page: number) {
 <!-- Material Web uses native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <nav v-if="totalPages > 0" data-testid="pagination-bar" :aria-label="t('common.pagination.label')" :aria-busy="disabled || undefined" class="ui-pagination-bar">
-    <span class="min-w-0 break-words text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ infoLabel }}</span>
+  <nav
+    v-if="totalPages > 0"
+    data-testid="pagination-bar"
+    :aria-label="t('common.pagination.label')"
+    :aria-busy="disabled || undefined"
+    class="ui-pagination-bar"
+    :class="{ 'ui-pagination-bar--embedded': embedded }"
+  >
+    <span class="min-w-0 break-words text-xs font-medium leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">{{ infoLabel }}</span>
     <div class="flex shrink-0 items-center gap-2">
       <md-outlined-button :disabled="!canPrev || undefined" @click="go(current - 1)"><UIcon slot="icon" name="i-lucide-chevron-left" />{{ t('common.pagination.prev') }}</md-outlined-button>
       <md-outlined-button trailing-icon :disabled="!canNext || undefined" @click="go(current + 1)">{{ t('common.pagination.next') }}<UIcon slot="icon" name="i-lucide-chevron-right" /></md-outlined-button>

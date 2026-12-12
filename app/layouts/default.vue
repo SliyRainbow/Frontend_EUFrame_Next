@@ -2,12 +2,12 @@
 import { computed } from 'vue'
 import AppShell from '../components/layout/AppShell.vue'
 import { navigationGroups } from '../config/navigation'
-import { creatorNavigationGroups } from '../config/creator-navigation'
+import { creatorNavigationGroups } from '../config/creatorNavigation'
 import { useContentTaxonomyNav } from '../composables/content/useContentTaxonomyNav'
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useUserTheme } from '../composables/theme/useUserTheme'
-import { isCreatorPublishTypeEnabled } from '../features/system/model/site-policy'
-import { arrangeNavigation } from '../features/theme/model/theme-layout'
+import { isCreatorPublishTypeEnabled } from '../features/system/model/sitePolicy'
+import { arrangeNavigation } from '../features/theme/model/layout'
 import type { NavigationGroup } from '../types/layout'
 
 const props = withDefaults(defineProps<{

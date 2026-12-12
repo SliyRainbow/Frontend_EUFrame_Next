@@ -8,7 +8,7 @@ import { useI18n, useRouter } from '#imports'
 import ThemeOptionChips from '../ThemeOptionChips.vue'
 import ThemeOrderList from '../ThemeOrderList.vue'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
-import { HOME_FEEDS, visibleFeeds } from '../../../features/theme/model/theme-layout'
+import { HOME_FEEDS, visibleFeeds } from '../../../features/theme/model/layout'
 import {
   COLUMNS_RANGE,
   HERO_DISPLAYS,
@@ -18,9 +18,9 @@ import {
   type HeroDisplay,
   type HomeHero,
   type HomeLayout
-} from '../../../features/theme/model/theme-settings'
-import { textOf } from '../../../utils/control-value'
-import { resolveErrorMessage } from '../../../utils/error-message'
+} from '../../../features/theme/model/settings'
+import { textOf } from '../../../utils/controlValue'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const home = defineModel<HomeLayout>('home', { required: true })
 

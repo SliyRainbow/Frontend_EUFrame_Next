@@ -9,8 +9,8 @@ import ThemeColorField from '../ThemeColorField.vue'
 import ThemeOptionChips from '../ThemeOptionChips.vue'
 import ThemeRangeField from '../ThemeRangeField.vue'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
-import { themeColors } from '../../../features/theme/model/theme-palette'
-import { patternLayer } from '../../../features/theme/model/theme-patterns'
+import { themeColors } from '../../../features/theme/model/palette'
+import { patternLayer } from '../../../features/theme/model/patterns'
 import {
   ANGLE_RANGE,
   BACKGROUND_PATTERNS,
@@ -26,8 +26,8 @@ import {
   type ImagePosition,
   type ThemeBackground,
   type ThemePalette
-} from '../../../features/theme/model/theme-settings'
-import { resolveErrorMessage } from '../../../utils/error-message'
+} from '../../../features/theme/model/settings'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const props = defineProps<{ palette: ThemePalette | null }>()
 const background = defineModel<ThemeBackground>('background', { required: true })

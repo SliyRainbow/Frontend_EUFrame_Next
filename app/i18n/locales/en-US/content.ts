@@ -8,8 +8,8 @@ export default {
   videoCarousel: { likes: '{count} likes', label: 'Featured videos', carousel: 'carousel', watch: 'Watch video', selectLabel: 'Choose a featured video', select: 'Switch to {title}', previous: 'Previous featured video', next: 'Next featured video' },
   contentDiscovery: {
     allCategories: 'All categories', browseCatalogue: 'Browse the full catalogue',
-    recommendationEnd: 'You have reached the end of this batch. Refresh recommendations or browse the full catalogue.',
-    emptyRecommendations: 'No matching recommendations right now. Browse the full catalogue to keep exploring.',
+    recommendationEnd: 'No more content left — try exploring something else~',
+    emptyRecommendations: 'No matching recommendations right now. Try switching categories or sort order.',
     shuffle: 'Shuffle', refresh: 'Refresh',
     recommended: 'Recommended', loadFailed: 'Could not load content. Please try again.', empty: 'No works to display yet',
     all: 'All', latest: 'Latest', trending: 'Popular', ordering: 'Content order', categories: 'Choose a category',
@@ -75,7 +75,7 @@ export default {
       unfollowed: 'Unfollowed {name}',
       restricted: {
         REPLY: 'Reply to read this post',
-        VIP: 'This post is for VIP members',
+        VIP: 'Active pass required to read this post',
         other: 'Open the post to read it'
       },
       signIn: {
@@ -124,7 +124,7 @@ export default {
     gallery:    { title: 'Gallery',     description: 'A picture says more than words, share what you see', shelves: { popular: { title: 'Featured Gallery', subtitle: 'Curated visual art and community favorites', viewWork: 'Browse gallery', previous: 'Previous galleries', next: 'Next galleries', empty: 'No featured galleries yet' }, trending: { title: 'Trending Art', subtitle: 'Discover the most popular illustrations and collections' } }, sections: { allGenres: 'All', explore: 'Explore Galleries', exploreSubtext: 'Browse all image collections and art created by the community' } },
     music:      { title: 'Music', description: 'Sounds across genres, every note resonates', emptyAll: 'No music has been published yet', fallback: { artist: 'Unknown artist', single: 'Single', untitled: 'Untitled track' }, collections: { back: 'Back to Music', navigation: 'Music list categories', loadFailed: 'The music list could not be loaded. Please try again.', loadMoreFailed: 'More music could not be loaded', retry: 'Try again', popular: { tab: 'Popular', title: 'Popular Music', description: 'The music getting the most community attention', empty: 'No popular music yet' }, latest: { tab: 'Latest', title: 'Latest Music', description: 'Freshly published tracks and releases', empty: 'No recent music yet' } } },
     games:      { title: 'Games',       description: 'Discover great games and share your highlights', shelves: { popular: { title: 'Featured Games', subtitle: 'Games drawing the most community attention right now', ranking: 'Popular chart', featuredLabel: 'Editor\'s picks', viewsLabel: 'views', likesLabel: 'likes', publisherLabel: 'Publisher', engineLabel: 'Engine', carousel: 'carousel', viewGame: 'Explore game', otherSelections: 'More featured games', previous: 'Previous game', next: 'Next game', selectGame: 'Switch to {title}', empty: 'No popular games yet', error: 'Popular games could not be loaded' } }, sections: { latest: 'Recently added', latestSubtext: 'Recently published and collected game resources', loadFailed: 'The game list could not be loaded. Please try again.', retry: 'Try again', empty: 'No games have been published yet' } },
-    literature: { title: 'Literature',  description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'Read work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
+    literature: { title: 'Literature',  description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', readingHours: '{count} hr', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'Read work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
     community:  { title: 'Discussions', description: 'Speak your mind here' },
     market: {
       home: {
@@ -169,7 +169,11 @@ export default {
       },
       detail: {
         totalPrice: '{count} item(s), subtotal {price}, before shipping and checkout discounts',
-        gallery: 'Product images',
+        gallery: 'Product media and images',
+        videoTab: 'Video',
+        photosTab: 'Photos',
+        galleryVideo: 'Product showcase video',
+        mediaModeSwitch: 'Switch between product video and photos',
         previewImage: 'View larger image',
         noImage: 'No product image',
         imageLoadFailed: 'Could not load the product image',
@@ -326,6 +330,9 @@ export default {
       detailTitle: 'Order detail',
       orderInfo: 'Order information',
       orderAmount: 'Order total',
+      paidAmount: 'Paid',
+      payableAmount: 'Amount due',
+      priceBreakdown: 'Price details',
       // How the total adds up: shared by the buyer, seller and admin order pages
       charges: {
         goods: 'Items',
@@ -390,6 +397,7 @@ export default {
         note: 'Seller note',
         notShipped: 'The seller has not shipped this order yet.'
       },
+      orderNoLabel: 'Order',
       orderNo: 'Order {no}',
       merchant: 'Seller {id}',
       linesSummary: '{names} · {count} item(s)',
@@ -449,6 +457,7 @@ export default {
       back: 'Back to requests',
       empty: 'No requests yet. To get a refund, open the order and choose "Request a refund".',
       loadFailed: 'Could not load the request. Please try again.',
+      orderNoLabel: 'Order',
       orderNo: 'Order {no}',
       detail: 'Details',
       viewOrder: 'View order',
@@ -602,6 +611,7 @@ export default {
   download: {
     settings: {
       title: 'Resource downloads', description: 'Set download conditions for each file and add attachments here. Playback and reading use their own access rules.',
+      extraTitle: 'Extra downloadable files (optional)', extraDescription: 'Attach standalone extras such as walkthroughs, artbooks, or project files; set download conditions for main media directly in their cards above.',
       count: '{count} resources', permissionFor: 'Download condition for {name}',
       permission: 'Download condition', attachment: 'Attachment', attachments: 'Other resources', add: 'Add downloadable file', remove: 'Remove attachment', fileType: 'File type', unnamed: 'Resource #{id}',
       policies: { ALLOW: 'Allow downloads', DISABLED: 'Downloads disabled', SIGNIN: 'Sign in to download', REPLY: 'Comment to download', PASS: 'Active pass required' }
@@ -616,7 +626,7 @@ export default {
     feedback: { started: 'Started downloading the selected resources' },
     groups: { video: 'Video files', audio: 'Audio files', image: 'Images', cover: 'Cover', poster: 'Posters', subtitle: 'Subtitles', lyrics: 'Lyrics', archive: 'Game packages', ebook: 'Novel ebook' },
     ebook: { EPUB: 'EPUB · Chapter navigation', TXT: 'TXT · UTF-8 plain text', MOBI: 'MOBI · Kindle compatible', notice: 'Exports all currently published chapters. EPUB and MOBI include a table of contents; illustrations are represented by text descriptions. Choose a format supported by your reader. Generation may take a moment.', failed: 'Could not download the ebook. Please retry.' },
-    resource: { video: 'Video file', audio: 'Audio file', image: 'Image', cover: 'Cover', poster: 'Poster', subtitle: 'Subtitle', lyrics: 'Lyrics', archive: 'Game package' }
+    resource: { video: 'Video file', audio: 'Audio file', image: 'Image', cover: 'Cover', poster: 'Poster', subtitle: 'Subtitle', lyrics: 'Lyrics', archive: 'Archive', document: 'Document' }
   },
   taxonomy: {
     allCategories: 'All',
@@ -681,6 +691,24 @@ export default {
       notFound: 'This game resource does not exist', loadFailed: 'The game details could not be loaded', retry: 'Reload', emptyBody: 'The publisher has not added a game description yet.',
       descriptionTitle: 'About this game', infoTitle: 'Game information', releaseDate: 'Release date', platformsLabel: 'Platforms', versionsLabel: 'Versions', updatedAt: 'Last updated {date}',
       cover: { title: 'Game cover and information', viewer: 'View the cover of {title}', expand: 'View full cover', loadFailed: 'The game cover could not be loaded. Try again.' },
+      showcase: {
+        title: 'Game showcase and information',
+        viewer: 'View showcase item {index} of {title}',
+        expand: 'View full screenshot',
+        previous: 'Previous item',
+        next: 'Next item',
+        filmstrip: 'Trailers and screenshots',
+        videoThumb: 'Trailer {index}',
+        imageThumb: 'Screenshot {index}',
+        playVideo: 'Play video',
+        pauseVideo: 'Pause video',
+        muteVideo: 'Mute',
+        unmuteVideo: 'Unmute',
+        fullscreenVideo: 'Fullscreen',
+        seekVideo: 'Playback progress',
+        retryVideo: 'Retry',
+        videoLoadFailed: 'This trailer could not be loaded right now.'
+      },
       packages: { codeCopied: 'Extraction code copied', copyFailed: 'Copy failed. Please copy the code manually.' },
       platforms: { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', IOS: 'iOS', WEB: 'Web', OTHER: 'Other' },
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
@@ -705,7 +733,7 @@ export default {
   },
   music: {
     metadata: { views: 'views', likes: 'likes' },
-    player: { region: 'Player', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', volume: 'Volume', repeat: 'Repeat: {mode}', mute: 'Mute', unmute: 'Unmute', queue: 'Playlist', expandQueue: 'Show playlist', collapseQueue: 'Hide playlist', trackPosition: 'Track {current} of {total}', openFull: 'Full-screen player', error: 'Audio playback failed. Try another track.', repeatModes: { off: 'Off', all: 'All tracks', one: 'This track' } },
+    player: { region: 'Player', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', volume: 'Volume', repeat: 'Repeat: {mode}', mute: 'Mute', unmute: 'Unmute', queue: 'Playlist', expandQueue: 'Show playlist', collapseQueue: 'Hide playlist', trackPosition: 'Track {current} of {total}', releasedOn: 'Released {date}', openFull: 'Full-screen player', error: 'Audio playback failed. Try another track.', repeatModes: { off: 'Off', all: 'All tracks', one: 'This track' } },
     source: { none: 'This release does not currently include a playable audio source.' },
     lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', tooLarge: 'Lyrics exceed the 256 KiB player preview limit. Use a smaller lyrics file.', retry: 'Try again', backToCurrent: 'Back to current line' },
     detail: {
@@ -722,9 +750,6 @@ export default {
       loadFailed: 'Failed to load. Please try again later.',
       retry: 'Reload',
       emptyDescription: 'No description yet', emptySourceTitle: 'No video yet', emptySource: 'This work does not currently include a playable video source.',
-      promotionTag: 'Promotion',
-      promotionTitle: 'Join the EUFrame Pro creator program',
-      promotionSubtitle: 'Unlock 4K downloads, unlimited cloud storage, and exclusive featured slots.',
       subtitles: { label: 'Subtitles', off: 'Off', tooLarge: 'Subtitles exceed the 10 MiB player preview limit. Video can still play; use a smaller subtitle file.', loadFailed: 'Subtitles could not be loaded. Select them again in the subtitle settings to retry.' },
       watchingUnavailable: 'Viewer count unavailable',
       watchingSuffix: 'watching',
@@ -806,10 +831,10 @@ export default {
     nav: {
       mobileLabel: 'Creator Center pages',
       groups: { workspace: 'Creator workspace', site: 'Site' },
-      items: { home: 'Creator home', content: 'Works', topics: 'My topics', media: 'Media library', data: 'Analytics', new: 'New work', returnHome: 'Back to site' }
+      items: { home: 'Creator home', content: 'My works', topics: 'My topics', media: 'My files', data: 'Analytics', new: 'New work', returnHome: 'Back to site' }
     },
     mediaLibrary: {
-      title: 'Media library', description: 'View and manage your uploaded images, videos, audio and other files.',
+      title: 'My files', description: 'View and manage your uploaded images, videos, audio and other files.',
       type: 'File type', allTypes: 'All types', status: 'Status', refresh: 'Refresh', loadMore: 'Load more',
       empty: 'No matching files', loadFailed: 'Could not load your media. Please retry.',
       rename: 'Rename', delete: 'Delete', filename: 'File name', extensionHint: 'Keep the original file extension. Renaming preserves the file address.',
@@ -831,11 +856,11 @@ export default {
       quick: { title: 'Quick actions' }
     },
     works: {
-      seoTitle: 'Works', title: 'Works', description: 'Manage all works by type, status, and performance', loadFailed: 'Your works could not be loaded. Please try again.', emptyTitle: 'No matching works', emptyDescription: 'Adjust the filters or create a new work.',
+      seoTitle: 'My Works', title: 'My works', description: 'View and manage all your works by type, status, and performance', loadFailed: 'Your works could not be loaded. Please try again.', emptyTitle: 'No matching works', emptyDescription: 'Adjust the filters or create a new work.',
       filters: { type: 'Content type', status: 'Status', sort: 'Sort', allTypes: 'All types', allStatuses: 'All statuses' },
       sort: { UPDATED: 'Recently updated', VIEWS: 'Most viewed', LIKES: 'Most liked' },
       columns: { work: 'Work', status: 'Status', updated: 'Updated', action: 'Action' },
-      actions: { edit: 'Edit', view: 'View', delete: 'Delete' },
+      actions: { edit: 'Edit', view: 'View', viewUnavailable: 'Only published works have a public page', delete: 'Delete' },
       deleteDialog: {
         title: 'Delete work', message: 'After deleting “{title}”, it disappears from its page, search and your works list, and cannot be restored. Delete it?',
         confirm: 'Delete', cancel: 'Cancel', deleted: 'Deleted “{title}”'
@@ -846,7 +871,7 @@ export default {
       seoTitle: 'Analytics', title: 'Analytics', description: 'Cumulative metrics, publication status and published work rankings', loadFailed: 'Analytics could not be loaded. Please try again.',
       types: { title: 'Published by type', publishedTotal: '{count} published works' },
       top: { title: 'Top works', description: 'Ranked by cumulative work views', empty: 'No works are available to rank' },
-      methodology: { title: 'Metric definitions', description: 'Views, likes, comments, and favorites are cumulative values from the current work statistics projection. Views are not validated plays; comments count creations; favorites do not represent unique users.' }
+      methodology: { title: 'How stats are counted', description: 'Totals cover all your non-deleted works (excluding community topics). Views count detail-page visits once per visitor per day rather than completed plays; likes, visible comments, and saves update automatically if removed.' }
     },
     list: {
       seoTitle: 'Creator Center', seoDescription: 'Manage your video and music works.', title: 'Creator Center', description: 'Manage published works and create video or music content', filters: 'Filter by content type',
@@ -866,7 +891,7 @@ export default {
       FORUM: { label: 'Topic', description: 'Start a discussion or question in the community' }
     },
     visibility: { PUBLIC: 'Public', MEMBERS_ONLY: 'Members only', PRIVATE: 'Private', UNLISTED: 'Unlisted' },
-    rating: { GENERAL: 'General', TEEN: 'Teen', MATURE: 'Mature', ADULT: 'Adults only' },
+    rating: { GENERAL: 'General', TEEN: 'Teen', ADULT: 'Adults only' },
     editor: {
       savedNeedsReload: 'The work was saved, but the editor has not synchronized. Copy any local changes you wish to keep, then reload before editing again.',
       notice: {
@@ -896,24 +921,64 @@ export default {
       lyricsPreviewHint: 'Player lyrics previews support up to 256 KiB. Larger files can be stored but cannot be previewed in the player.',
       upload: 'Upload', chooseLibrary: 'Choose from library', replaceUpload: 'Replace by upload', replaceLibrary: 'Replace from library', remove: 'Remove', restoring: 'Restoring media details', restoreFailed: 'This media could not be restored. Choose or upload another file.', previewLoading: 'Loading preview', previewFailed: 'Preview unavailable',
       library: {
-        title: { select: 'Media library', insert: 'Insert from library', add: 'Add from library' },
+        title: { select: 'My Files', insert: 'Insert from My Files', add: 'Add from My Files' },
         hint: { select: 'Select one or more', insert: 'Select one or more. They are inserted in the order you pick them.', add: 'Select one or more. They are added in the order you pick them.' },
         confirm: { select: 'Select', insert: 'Insert', add: 'Add' },
         confirmCount: { select: 'Select ({count})', insert: 'Insert ({count})', add: 'Add ({count})' },
         picked: '{count} selected', pickedOf: '{count} of {max} selected', clear: 'Clear', full: 'Limit reached. Deselect one to choose another.', used: 'Added',
-        loading: 'Loading', failed: 'The media library could not be loaded', empty: 'No media is available', retry: 'Try again', loadMore: 'Load more'
+        loading: 'Loading', failed: 'My Files could not be loaded', empty: 'No files are available', retry: 'Try again', loadMore: 'Load more'
       },
       kind: { IMAGE: 'Image', VIDEO: 'Video', AUDIO: 'Audio', SUBTITLE: 'Subtitle', LYRICS: 'Lyrics', ARCHIVE: 'Archive', DOCUMENT: 'Document', OTHER: 'File' }
     },
     video: {
-      section: 'Video episodes', description: 'Arrange episodes in playback order. At least one episode is required for review.', addEpisode: 'Add episode', episodeNumber: 'Episode {number}', episodeTitle: 'Episode title', videoAsset: 'Video file', posterAsset: 'Episode poster', removeEpisode: 'Remove episode', empty: 'Add the first video episode'
+      section: 'Video episodes', description: 'Arrange episodes in playback order. At least one episode is required for review.', addEpisode: 'Add episode', episodeNumber: 'Episode {number}', episodeTitle: 'Episode title', videoAsset: 'Video file', posterAsset: 'Episode poster', removeEpisode: 'Remove episode', empty: 'Add the first video episode',
+      subtitles: {
+        title: 'Subtitles (optional)',
+        hint: 'Upload VTT, SRT, ASS, or SSA multi-language subtitles; viewers can switch or turn them off in the player.',
+        add: 'Add subtitle',
+        file: 'Subtitle file',
+        language: 'Language',
+        label: 'Display label',
+        labelPlaceholder: 'e.g. English, Simplified Chinese',
+        bilingualZhEn: 'Chinese & English',
+        default: 'Default on',
+        remove: 'Remove subtitle',
+        languages: {
+          'zh-CN': 'Simplified Chinese',
+          'zh-TW': 'Traditional Chinese',
+          en: 'English',
+          ja: 'Japanese',
+          ko: 'Korean',
+          ru: 'Russian',
+          es: 'Spanish',
+          fr: 'French',
+          de: 'German',
+          und: 'Other language'
+        },
+        issues: {
+          fileRequired: 'Upload or select a subtitle file, or remove this row.',
+          duplicate: 'Duplicate subtitle file for the same language or duplicate default subtitle per language.'
+        }
+      }
     },
     music: {
-      section: 'Release and tracks', description: 'Maintain release metadata and track order. At least one track is required for review.', addTrack: 'Add track', albumTitle: 'Release title', albumArtist: 'Release artist', releaseDate: 'Release date', trackNumberLabel: 'Track {number}', trackTitle: 'Track title', artist: 'Artist', discNumber: 'Disc', trackNumber: 'Track', audioAsset: 'Audio file', coverAsset: 'Track cover', lyricsOptional: 'Lyrics (optional)', lyricsDeferred: 'Lyrics text and files can be added later without blocking the main workflow.', removeTrack: 'Remove track', empty: 'Add the first music track'
+      section: 'Release and tracks', description: 'Maintain release metadata and track order. At least one track is required for review.', addTrack: 'Add track', albumTitle: 'Release title', albumArtist: 'Release artist', releaseDate: 'Release date', trackNumberLabel: 'Track {number}', trackTitle: 'Track title', artist: 'Artist', discNumber: 'Disc', trackNumber: 'Track', audioAsset: 'Audio file', coverAsset: 'Track cover', lyricsOptional: 'Lyrics (optional)', removeTrack: 'Remove track', empty: 'Add the first music track',
+      lyricsSection: {
+        file: 'Lyrics file',
+        format: 'Lyrics format',
+        formats: { LRC: 'LRC synced lyrics', PLAIN: 'TXT plain lyrics' },
+        offsetMs: 'Time offset (ms)',
+        offsetHint: 'Positive values delay lyrics and negative values advance them (e.g. +200 or -300). Applies to LRC only.',
+        emptyHint: 'Upload a .lrc synced lyrics file or .txt plain text lyrics file directly; format is inferred automatically.',
+        legacyBadge: 'Inline lyrics',
+        legacyInlineNotice: 'This track currently uses migrated inline text lyrics; upload a .lrc or .txt file to replace it.',
+        clearLegacy: 'Clear lyrics'
+      }
     },
     gallery: {
       section: 'Gallery images', description: 'Drag images or use the arrows to reorder. Without a chosen cover, the first image is used in lists.', add: 'Add images', fromLibrary: 'Choose from library',
       layout: 'Layout', layouts: { MASONRY: 'Masonry', GRID: 'Grid', SLIDESHOW: 'Slideshow' }, count: '{count} / {max} images',
+      batchDownloadLabel: 'Image downloads', mixedDownloadPolicy: 'Mixed per image',
       empty: 'No images yet', dropHint: 'Drop images here or click to choose ({rules})',
       imageNumber: 'Image {number}', editDetails: 'Edit details of image {number}', hasDetails: 'Has details', details: 'Details of image {number}',
       imageTitle: 'Image title', caption: 'Caption', altText: 'Alt text', altTextHelp: 'A short description for screen readers',
@@ -927,6 +992,35 @@ export default {
     game: {
       infoSection: 'Game information', infoDescription: 'Optional. Filled-in fields appear in the info panel on the game page.',
       developer: 'Developer', engine: 'Engine', enginePlaceholder: 'e.g. Unity, RPG Maker', releaseDate: 'First release date',
+      showcase: {
+        section: 'Trailers and screenshots',
+        description: 'Optional. Add gameplay videos and screenshots for the hero carousel on the game page; trailers appear first, followed by the cover and screenshots.',
+        count: '{count} / {max} items ({videos} / {maxVideos} videos)',
+        upload: 'Upload media',
+        libraryImages: 'Images from library',
+        libraryVideos: 'Videos from library',
+        empty: 'Drop or click to add gameplay trailers and screenshots (optional)',
+        dropHint: '{rules}',
+        itemNumber: 'Showcase item {number}',
+        previewItem: 'Preview showcase item {number}',
+        videoBadge: 'Video',
+        coverBadge: 'Cover',
+        moveBefore: 'Move earlier',
+        moveAfter: 'Move later',
+        setCover: 'Use as cover',
+        remove: 'Remove item',
+        captionLabel: 'Caption for item {number}',
+        captionPlaceholder: 'Optional short caption, e.g. Gameplay trailer',
+        dismiss: 'Dismiss',
+        unsupported: 'Not added: {names} ({rules}).',
+        overflow: 'Up to {max} showcase items allowed; {count} were not added.',
+        videoOverflow: 'Up to {max} trailers allowed; {count} videos were not added.',
+        alreadyAdded: 'Skipped media already in the list.',
+        issues: {
+          too_many: 'Up to {max} showcase items are allowed.',
+          too_many_videos: 'Up to {maxVideos} trailers are allowed.'
+        }
+      },
       releasesSection: 'Versions and downloads', releasesDescription: 'Each version can hold uploaded files or cloud-drive links. At least one download is required before submitting for review; the game page lists versions in this order.',
       supportedHosts: 'Supported cloud drives: {names}',
       addRelease: 'Add version', addFirstRelease: 'Add the first version', emptyReleases: 'Put files or cloud-drive links under a version',
@@ -961,6 +1055,6 @@ export default {
         issues: { required: 'Write at least one chapter before submitting.', too_many: 'A work can have at most 2000 chapters.' }
       }
     },
-    validation: { formInvalid: 'Check required fields, media files, and ordering numbers, then try again.', required: 'Complete the required field.', invalid: 'The input format is invalid.', too_long: 'The content exceeds the allowed length.', too_many: 'There are too many items.', duplicate: 'A duplicate item exists.', image_not_allowed: 'The description cannot contain images. Put images in the gallery instead.', host_not_allowed: 'Links to this site are not supported yet.' }
+    validation: { formInvalid: 'Check required fields, media files, and ordering numbers, then try again.', required: 'Complete the required field.', invalid: 'The input format is invalid.', too_long: 'The content exceeds the allowed length.', too_many: 'There are too many items.', too_many_videos: 'There are too many videos.', duplicate: 'A duplicate item exists.', image_not_allowed: 'The description cannot contain images. Put images in the gallery instead.', host_not_allowed: 'Links to this site are not supported yet.' }
   }
 }

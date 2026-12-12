@@ -3,8 +3,8 @@
  *
  * 复用共享 HTTP 传输并规范化标识符与图片地址；作品摘要和卡片转换使用内容模块的共同模型。
  */
-import type { ContentSummary } from '../../content/model/content-summary'
-import { safeImageUrl } from '../../../utils/safe-url'
+import type { ContentSummary } from '../../content/model/summary'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type FetchOptions } from '../../../services/http'
 

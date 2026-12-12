@@ -7,8 +7,8 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ThemeOptionChips from '../ThemeOptionChips.vue'
 import ThemeRangeField from '../ThemeRangeField.vue'
-import { fontStack } from '../../../features/theme/model/theme-style'
-import { CORNERS, SCALE_RANGE, THEME_FONTS, type Corners, type ThemeFont } from '../../../features/theme/model/theme-settings'
+import { fontStack } from '../../../features/theme/model/style'
+import { CORNERS, SCALE_RANGE, THEME_FONTS, type Corners, type ThemeFont } from '../../../features/theme/model/settings'
 
 const font = defineModel<ThemeFont>('font', { required: true })
 const scale = defineModel<number>('scale', { required: true })

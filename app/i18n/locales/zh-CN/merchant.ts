@@ -296,6 +296,7 @@ export default {
         cash: '原路退回买家付款时用的账户'
       },
       refundSummary: '{value}（{route}）',
+      orderLabel: '订单',
       order: '订单 {no}',
       open: '去处理',
       view: '查看',
@@ -461,7 +462,7 @@ export default {
     },
     products: {
       descriptionHint: '支持标题、列表、链接和图片。正文插图与顶部商品图册分别维护，最多 60 张。',
-      descriptionUploadPending: '请等待图片上传完成，或移除失败的任务后再保存。',
+      descriptionUploadPending: '请等待媒体文件上传完成，或移除失败的任务后再保存。',
       descriptionTooLong: '图文内容过长，请适当精简后保存。',
       title: '我的商品',
       description: '新建商品、配置规格与库存，并决定何时上架。',
@@ -526,10 +527,10 @@ export default {
         backToList: '返回商品列表',
         createSubtitle: '填写商品图文、设置单规格或多规格定价库存，可保存草稿或一步直接上架。',
         editSubtitle: '统一维护商品主图、规格库存、参数表与图文详情。',
-        listedReviewNotice: '当前站点已开启商品审核：仅调整规格价格与库存将保持在售状态；若修改标题、主图、分类、参数或图文详情，保存后将重新进入待审队列。',
+        listedReviewNotice: '当前站点已开启商品审核：仅调整规格价格与库存将保持在售状态；若修改标题、主图、介绍视频、分类、参数或图文详情，保存后将重新进入待审队列。',
         sections: {
           basicAndMedia: '基础信息与商品主图',
-          basicAndMediaHint: '设置商品标题、分类与展示主图，第 1 张主图自动作为商品列表封面。',
+          basicAndMediaHint: '设置商品标题、分类与展示主图（含可选介绍视频），首张主图自动作为商品列表封面。',
           pricingAndSkus: '价格、规格与库存',
           pricingAndSkusHint: '无款式区分的周边直接用「单规格」即可；多款式商品切换至「多规格」在一张表内统一配置。',
           detailsAndSpecs: '商品参数与图文详情',
@@ -537,16 +538,31 @@ export default {
         },
         gallery: {
           title: '商品主图',
-          hint: '最多 {max} 张，支持本地多选上传或从媒体库选择。首张主图将作为商品卡片封面展示。',
+          hint: '最多 {max} 张主图与 1 个介绍视频，支持拖放本地文件或从「我的文件」选择。首张主图作为封面，介绍视频将在详情页首屏优先展示。',
           coverBadge: '封面主图',
-          uploadLocal: '本地上传',
+          uploadLocal: '添加图片',
           uploadingCount: '上传中 ({count})…',
-          pickFromLibrary: '从媒体库选择',
+          pickFromLibrary: '从我的文件选择',
+          imageRulePrefix: '主图：',
+          videoRulePrefix: '视频：',
           setAsCover: '设为封面',
           moveLeft: '前移',
           moveRight: '后移',
           remove: '移除图片',
           uploadFailed: '图片上传失败，请检查文件格式与大小后重试'
+        },
+        video: {
+          optionalBadge: '选填',
+          tileBadge: '主图视频',
+          configuredBadge: '含主图视频',
+          previewTitle: '预览主图视频',
+          uploadLocal: '添加介绍视频',
+          replaceUploadShort: '重传',
+          pickShort: '我的文件',
+          pickFromLibrary: '从我的文件选择',
+          remove: '移除视频',
+          cancelUpload: '取消',
+          uploadFailed: '视频上传失败，请检查文件格式与大小后重试'
         },
         skuImage: {
           add: '配图',
@@ -554,7 +570,7 @@ export default {
           dialogTitle: '设置规格图片',
           dialogHint: '买家切换该款式时优先展示此图；留空则默认展示商品封面主图。',
           uploadLocal: '本地上传新图',
-          pickFromLibrary: '从媒体库选择',
+          pickFromLibrary: '从我的文件选择',
           selectGalleryImage: '选用第 {index} 张商品主图作为规格图',
           pickFromGallery: '直接选用商品主图',
           clear: '清除规格图'

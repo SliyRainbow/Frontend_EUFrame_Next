@@ -1,3 +1,5 @@
+import type { GamePlatform } from '../features/content/model/game'
+
 /**
  * 可进入「更多内容」推荐位的作品类型，也是推荐补齐时的遍历顺序。
  * 类型由数组派生：新增作品类型只改这一处，映射器与补齐逻辑自动跟随，
@@ -42,7 +44,7 @@ export interface VideoCardData {
   tags: string[]
 }
 
-/** 游戏作品卡片的展示字段，包括摘要、引擎、标签和互动统计。 */
+/** 游戏作品卡片的展示字段，包括摘要、引擎、支持平台、实机截图、标签和互动统计。 */
 export interface GameCardData {
   id: string
   title: string
@@ -54,6 +56,8 @@ export interface GameCardData {
   ratio: '16:9' | '1:1' | '4:5'
   thumbHue: number
   engine?: string
+  platforms?: GamePlatform[]
+  screenshots?: string[]
   tags: string[]
   views: string
   likes: string
@@ -61,11 +65,9 @@ export interface GameCardData {
 }
 
 /**
- * 图库卡片数据。设计参考 DeviantArt：
- *   - 卡片本体 = 一张图（chromeless tile），无白底/无下方标题区
- *   - 标题 / 作者 / 点赞 / 浏览使用图内浮层，手机常显简短资料
- *   - 作者带头像（跟视频卡同款），缺图时按 i-lucide-user 兜底
- *   - 简介和标签在桌面悬浮显示，手机通过详情入口展开；标签独立跳转到搜索
+ * 图集作品卡片展示字段：
+ * - 采用无独立底板的全画幅图像卡片版式，标题、作者与统计叠加于底部渐变层；
+ * - 桌面端悬停展示简介与标签，触屏端常驻展示，标签点击独立跳转至标签检索页。
  */
 export interface GalleryCardData {
   id: string

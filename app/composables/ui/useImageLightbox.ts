@@ -1,5 +1,5 @@
 import { useState } from '#imports'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 export interface LightboxImageItem {
   id: string

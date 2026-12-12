@@ -16,8 +16,8 @@ import ThemePaletteSection from './sections/ThemePaletteSection.vue'
 import ThemeTypographySection from './sections/ThemeTypographySection.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
-import { applyPreset, THEME_PRESETS } from '../../features/theme/model/theme-presets'
-import { defaultThemeSettings } from '../../features/theme/model/theme-settings'
+import { applyPreset, THEME_PRESETS } from '../../features/theme/model/presets'
+import { defaultThemeSettings } from '../../features/theme/model/settings'
 
 const SECTIONS = ['palette', 'background', 'typography', 'layout', 'home'] as const
 type Section = (typeof SECTIONS)[number]
@@ -167,19 +167,19 @@ onBeforeUnmount(() => {
   </md-filled-button>
 
   <ModalDialog :open="confirmingClose" data-testid="theme-editor-close-dialog" icon="i-lucide-triangle-alert" :title="t('theme.editor.unsavedTitle')" @close="confirmingClose = false">
-    <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.editor.unsavedMessage') }}</p>
+    <p class="ui-dialog-lead">{{ t('theme.editor.unsavedMessage') }}</p>
     <template #actions>
-      <md-text-button data-testid="theme-editor-close-discard" @click="discardAndClose">{{ t('theme.editor.discard') }}</md-text-button>
-      <md-text-button data-testid="theme-editor-close-stay" @click="confirmingClose = false">{{ t('theme.editor.keepEditing') }}</md-text-button>
-      <md-filled-button data-testid="theme-editor-close-save" @click="saveAndClose">{{ t('theme.editor.save') }}</md-filled-button>
+      <button type="button" data-testid="theme-editor-close-discard" class="ui-dialog-btn ui-dialog-btn--text" @click="discardAndClose">{{ t('theme.editor.discard') }}</button>
+      <button type="button" data-testid="theme-editor-close-stay" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingClose = false">{{ t('theme.editor.keepEditing') }}</button>
+      <button type="button" data-testid="theme-editor-close-save" class="ui-dialog-btn ui-dialog-btn--primary" @click="saveAndClose">{{ t('theme.editor.save') }}</button>
     </template>
   </ModalDialog>
 
   <ModalDialog :open="confirmingReset" data-testid="theme-editor-reset-dialog" icon="i-lucide-rotate-ccw" :title="t('theme.editor.resetTitle')" @close="confirmingReset = false">
-    <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.editor.resetMessage') }}</p>
+    <p class="ui-dialog-lead">{{ t('theme.editor.resetMessage') }}</p>
     <template #actions>
-      <md-text-button @click="confirmingReset = false">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button data-testid="theme-editor-reset-confirm" @click="resetToSiteDefault">{{ t('theme.editor.reset') }}</md-filled-button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">{{ t('common.cancel') }}</button>
+      <button type="button" data-testid="theme-editor-reset-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="resetToSiteDefault">{{ t('theme.editor.reset') }}</button>
     </template>
   </ModalDialog>
 </template>

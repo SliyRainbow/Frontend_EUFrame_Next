@@ -297,6 +297,7 @@ export default {
         cash: 'Back to the account the buyer paid with'
       },
       refundSummary: '{value} ({route})',
+      orderLabel: 'Order',
       order: 'Order {no}',
       open: 'Handle',
       view: 'View',
@@ -462,7 +463,7 @@ export default {
     },
     products: {
       descriptionHint: 'Use headings, lists, links and up to 60 images. Description images are separate from the product gallery.',
-      descriptionUploadPending: 'Wait for image uploads to finish or remove failed tasks before saving.',
+      descriptionUploadPending: 'Wait for media uploads to finish or remove failed tasks before saving.',
       descriptionTooLong: 'The description is too long. Shorten it before saving.',
       title: 'My products',
       description: 'Create products, configure variants and stock, and decide when to list them.',
@@ -527,10 +528,10 @@ export default {
         backToList: 'Back to products',
         createSubtitle: 'Configure main images, single or multi-variant pricing and stock, then save as a draft or list in one step.',
         editSubtitle: 'Manage main images, variants, specifications, and rich description in one workspace.',
-        listedReviewNotice: 'Product review is enabled: updating variant prices or stock alone keeps this item on sale, whereas changing the title, images, category, specs, or description submits it for re-review.',
+        listedReviewNotice: 'Product review is enabled: updating variant prices or stock alone keeps this item on sale, whereas changing the title, images, showcase video, category, specs, or description submits it for re-review.',
         sections: {
           basicAndMedia: 'Basic info & main images',
-          basicAndMediaHint: 'Set the product title, category, and gallery. The first image automatically serves as the cover.',
+          basicAndMediaHint: 'Set the product title, category, and gallery (including an optional showcase video). The first image serves as the cover.',
           pricingAndSkus: 'Pricing, variants & stock',
           pricingAndSkusHint: 'Use Single variant for standard items, or switch to Multiple variants to manage styles in one table.',
           detailsAndSpecs: 'Specifications & rich description',
@@ -538,16 +539,31 @@ export default {
         },
         gallery: {
           title: 'Main images',
-          hint: 'Up to {max} images. Upload from your device or choose from the media library; the first image is used as the cover.',
+          hint: 'Up to {max} images and 1 showcase video. Drop files or choose from My Files; the first image serves as the cover and the video leads the product stage.',
           coverBadge: 'Cover',
-          uploadLocal: 'Upload',
+          uploadLocal: 'Add images',
           uploadingCount: 'Uploading ({count})…',
-          pickFromLibrary: 'Media library',
+          pickFromLibrary: 'From My Files',
+          imageRulePrefix: 'Images: ',
+          videoRulePrefix: 'Video: ',
           setAsCover: 'Set as cover',
           moveLeft: 'Move earlier',
           moveRight: 'Move later',
           remove: 'Remove image',
           uploadFailed: 'Image upload failed. Check the file format and size and try again.'
+        },
+        video: {
+          optionalBadge: 'Optional',
+          tileBadge: 'Video',
+          configuredBadge: 'Video added',
+          previewTitle: 'Preview showcase video',
+          uploadLocal: 'Add video',
+          replaceUploadShort: 'Upload',
+          pickShort: 'My Files',
+          pickFromLibrary: 'From My Files',
+          remove: 'Remove video',
+          cancelUpload: 'Cancel',
+          uploadFailed: 'Video upload failed. Check the file format and size and try again.'
         },
         skuImage: {
           add: 'Image',
@@ -555,7 +571,7 @@ export default {
           dialogTitle: 'Set variant image',
           dialogHint: 'Shown when buyers select this variant; falls back to the main cover image when empty.',
           uploadLocal: 'Upload image',
-          pickFromLibrary: 'Choose from media library',
+          pickFromLibrary: 'Choose from My Files',
           selectGalleryImage: 'Use product image {index} as the variant image',
           pickFromGallery: 'Pick from main images',
           clear: 'Clear variant image'

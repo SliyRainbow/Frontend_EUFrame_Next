@@ -1,8 +1,8 @@
 import type { RouterConfig } from '@nuxt/schema'
 import { useNavigationHistory } from './composables/ui/useNavigationHistory'
-import { setPendingScroll } from './utils/page-scroll-buffer'
-import { resolveRouteLayout } from './utils/route-transition'
-import { applyPendingLayoutScroll } from './utils/layout-scroll'
+import { setPendingScroll } from './utils/pageScrollBuffer'
+import { resolveRouteLayout } from './utils/routeTransition'
+import { applyPendingLayoutScroll } from './utils/layoutScroll'
 
 export default <RouterConfig>{
   scrollBehavior(to, from, savedPosition) {

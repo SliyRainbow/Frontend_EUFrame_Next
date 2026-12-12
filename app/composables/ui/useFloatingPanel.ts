@@ -7,13 +7,13 @@ export interface FloatingPanelOptions {
   gap?: number
   /** 面板离视口边缘至少留多少 */
   margin?: number
-  /** 面板最高多少，超出由面板内部滚动 */
+  /** 面板可选上限高度；未指定时自动按当前视口可用空间展开，避免屏幕充裕时仍产生多余滚动条 */
   maxHeight?: number
   /** 面板打开后还会变高（如搜索结果）时，按这个高度判断放上方还是下方，免得边输入边翻面 */
   reserveHeight?: number
 }
 
-export type FloatingPanelStyle = Pick<CSSProperties, 'position' | 'top' | 'bottom' | 'left' | 'maxHeight'>
+export type FloatingPanelStyle = Pick<CSSProperties, 'position' | 'top' | 'bottom' | 'left' | 'maxHeight' | 'overflowY'>
 
 /**
  * 贴着触发元素的浮动面板（下拉菜单、@ 选人）。
@@ -35,7 +35,7 @@ export function useFloatingPanel(
   const align = options.align ?? 'start'
   const gap = options.gap ?? 6
   const margin = options.margin ?? 8
-  const maxHeight = options.maxHeight ?? 320
+  const explicitMaxHeight = options.maxHeight
   const reserveHeight = options.reserveHeight ?? 0
   const style = ref<FloatingPanelStyle>({ position: 'fixed', top: '0px', left: '0px' })
   const placement = ref<'bottom' | 'top'>('bottom')
@@ -61,16 +61,21 @@ export function useFloatingPanel(
     const viewportHeight = window.innerHeight
     const below = viewportHeight - rect.bottom - gap - margin
     const above = rect.top - gap - margin
-    const wanted = Math.min(Math.max(panelElement.scrollHeight, reserveHeight), maxHeight)
+    const ceiling = explicitMaxHeight ?? Number.POSITIVE_INFINITY
+    const contentHeight = Math.ceil(panelElement.scrollHeight)
+    const wanted = Math.min(Math.max(contentHeight, reserveHeight), ceiling)
     placement.value = below < wanted && above > below ? 'top' : 'bottom'
     const available = placement.value === 'bottom' ? below : above
+    const resolvedMax = Math.max(96, Math.floor(Math.min(ceiling, available)))
+    const fitsWithoutScroll = contentHeight > 0 && reserveHeight <= resolvedMax && contentHeight <= resolvedMax
     style.value = {
       position: 'fixed',
       left: `${Math.round(horizontalPosition(rect, panelElement.offsetWidth, viewportWidth))}px`,
       ...(placement.value === 'bottom'
         ? { top: `${Math.round(rect.bottom + gap)}px` }
         : { bottom: `${Math.round(viewportHeight - rect.top + gap)}px` }),
-      maxHeight: `${Math.max(96, Math.floor(Math.min(maxHeight, available)))}px`
+      maxHeight: `${resolvedMax}px`,
+      ...(fitsWithoutScroll ? { overflowY: 'hidden' } : {})
     }
   }
 

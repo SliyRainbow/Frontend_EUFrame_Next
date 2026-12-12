@@ -1,40 +1,38 @@
 <script setup lang="ts">
 /**
- * 按等级区间配色的共享徽章，统一展示 Lv.N，并提供三种尺寸。
+ * 全站统一的纯文字 MD3 等级胶囊标签（Lv.x，不附带图标）：
+ * 提供 tonal（全站默认）、filled（当前等级实色高亮）、muted（未解锁灰阶）三种 MD3 语义色阶。
  */
 import { computed } from 'vue'
 
 const props = withDefaults(defineProps<{
   level: number
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   /** 可选：等级名，例如 "进阶玩家"。不传则只显示 Lv.N */
   name?: string | null
+  /** MD3 语义色阶：默认 tonal；等级阶梯图中可用于区分 filled（当前）与 muted（未解锁） */
+  tone?: 'tonal' | 'filled' | 'muted'
 }>(), {
   size: 'sm',
-  name: null
+  name: null,
+  tone: 'tonal'
 })
 
 const sizeClass = computed(() => {
-  if (props.size === 'lg') return 'h-7 px-2.5 text-sm'
-  if (props.size === 'md') return 'h-6 px-2 text-xs'
-  return 'h-5 px-1.5 text-[0.6875rem]'
+  if (props.size === 'lg') return 'h-7 px-3 text-xs gap-1.5'
+  if (props.size === 'md') return 'h-6 px-2.5 text-xs gap-1'
+  if (props.size === 'xs') return 'h-4.5 px-1.5 text-[0.625rem] gap-1'
+  return 'h-5 px-2 text-[0.6875rem] gap-1'
 })
 
-/**
- * 4 档配色，与等级中心阶梯图、闪电胶囊同步。
- *   1-3   emerald 绿（萌新）
- *   4-6   sky/cyan 青蓝（活跃）
- *   7-9   violet 紫（资深）
- *   10+   rose 粉（核心 / 最高梯度）
- *
- * 单色浅底 + 深色文字，比渐变更克制；dark 模式同样反向。
- */
-const tierClass = computed(() => {
-  const lv = props.level
-  if (lv <= 3) return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-  if (lv <= 6) return 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
-  if (lv <= 9) return 'bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300'
-  return 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+const toneClass = computed(() => {
+  if (props.tone === 'filled') {
+    return 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+  }
+  if (props.tone === 'muted') {
+    return 'bg-[var(--ef-content-card-surface)] text-[var(--md-sys-color-on-surface-variant)]'
+  }
+  return 'bg-[var(--md-sys-color-primary-container)]/80 text-[var(--md-sys-color-on-primary-container)]'
 })
 </script>
 
@@ -43,12 +41,12 @@ const tierClass = computed(() => {
     data-testid="level-badge"
     :data-level="level"
     :class="[
-      'inline-flex items-center gap-1 rounded-md font-bold tabular-nums',
+      'inline-flex items-center justify-center rounded-full font-semibold tabular-nums leading-none select-none',
       sizeClass,
-      tierClass
+      toneClass
     ]"
   >
     <span>Lv.{{ level }}</span>
-    <span v-if="name" class="font-semibold opacity-90">{{ name }}</span>
+    <span v-if="name" class="font-medium opacity-90">{{ name }}</span>
   </span>
 </template>

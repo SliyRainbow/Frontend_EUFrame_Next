@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一个有界数值：名称、当前值与滑块。拖动时实时改 v-model。 */
-import { numberOf } from '../../utils/control-value'
+import { numberOf } from '../../utils/controlValue'
 
 defineProps<{
   label: string

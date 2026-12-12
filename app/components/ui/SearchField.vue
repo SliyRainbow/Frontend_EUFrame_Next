@@ -35,6 +35,8 @@ function clear() {
 </template>
 
 <style scoped>
+/* 显式前置声明全局级联层顺序：防止组件样式块在 SSR/首屏早于 main.css 注入时将 components 层锁定在 base 之前。 */
+@layer theme, base, components, utilities;
 @layer components {
   .ui-search-field { width: 100%; min-width: 0; max-width: 20rem; }
   .ui-search-field md-icon-button {

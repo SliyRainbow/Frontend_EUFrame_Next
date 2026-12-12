@@ -17,6 +17,9 @@ md-ripple {
 /* Existing utility classes are deliberately retained as structural vocabulary,
    but every palette entry resolves to an MD3 semantic role. */
 @theme inline {
+  --font-sans: "Roboto Flex", Roboto, "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Noto Sans SC", system-ui, monospace;
+
   /* Keep literal utilities literal: overlays, media controls and avatars use
      black/white as contrast colors rather than semantic surfaces. */
   --color-white: #fff;
@@ -135,12 +138,11 @@ md-ripple {
 :root {
   --ef-radius-1x: 0.5rem;
   --ef-card-radius-xl: var(--md-sys-shape-extra-large);
-  /* 内容卡片底色是一个上下文令牌：默认比页面底色 surface 高一档。卡片必须和它所在的
-     背景有色差，否则看不出边界——放进本身已经抬高的面板时，下方面板规则会把它改写得更高。
-     这里只引用色彩角色，深色模式在 .dark 里换掉角色的值，本令牌自动跟着变。 */
+  /* 内容卡片表面上下文令牌：默认取高于页面 surface 一阶的容器色；嵌入已抬高的容器面板时由面板局部规则进一步上调色阶。 */
   --ef-content-card-surface: var(--md-sys-color-surface-container-low);
-  /* 卡片媒介区（封面 / 缩略图）的空位底色，始终比卡片底色再高一档：没封面时看得出这里是一块
-     图片位。它若比卡片还浅（以前写死的 slate-100 在抬高的卡片上就是这样），会像卡片上开了个洞。 */
+  --ef-search-focus-bg: var(--md-sys-color-surface-container-lowest);
+  --ef-search-open-bg: var(--md-sys-color-surface-container-lowest);
+  /* 卡片媒体画框空位表面令牌：始终高于卡片底色一阶，确保无封面与加载占位区域具备清晰边界。 */
   --ef-content-card-media: var(--md-sys-color-surface-container);
   --md-sys-color-primary: #4f378b;
   --md-sys-color-on-primary: #ffffff;
@@ -183,8 +185,7 @@ md-ripple {
   --md-custom-color-on-warning: #ffffff;
   --md-custom-color-warning-container: #ffdf91;
   --md-custom-color-on-warning-container: #251a00;
-  /* 评价星级单列一个语义色，不借 warning：浅色下的 warning（#765a00）是褐色，
-     画成星星像"脏了"。取值在浅色表面上仍有 3:1 以上的非文本对比度。 */
+  /* 评价星级专用语义色：独立于浅色模式偏褐的 warning 色阶，同时满足浅色表面 3:1 以上非文本对比度。 */
   --md-custom-color-rating: #c27c00;
   --md-sys-shape-small: 8px;
   --md-sys-shape-medium: 12px;
@@ -195,6 +196,11 @@ md-ripple {
   /* MD3 emphasized 的两段：进场先快后稳（decelerate），离场先慢后快（accelerate）。弹层开合用。 */
   --md-motion-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --md-motion-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  /* 全站统一滚动条令牌：沿用站点 MD3 主色（默认紫色，随浅色/深色与自定义主题色动态联动） */
+  --ef-scrollbar-size: 6px;
+  --ef-scrollbar-thumb: color-mix(in srgb, var(--md-sys-color-primary) 82%, transparent);
+  --ef-scrollbar-thumb-hover: var(--md-sys-color-primary);
+  --ef-scrollbar-thumb-active: color-mix(in srgb, var(--md-sys-color-primary) 86%, var(--md-sys-color-on-surface));
 }
 
 .dark {
@@ -239,6 +245,8 @@ md-ripple {
   --md-custom-color-warning-container: #594400;
   --md-custom-color-on-warning-container: #ffdf91;
   --md-custom-color-rating: #ebc249;
+  --ef-search-focus-bg: var(--md-sys-color-surface-container-highest);
+  --ef-search-open-bg: var(--md-sys-color-surface-container-high);
 }
 
 html {
@@ -323,10 +331,28 @@ body {
 
 [data-testid="app-shell"],
 .dark [data-testid="app-shell"] {
-  background: var(--md-sys-color-surface) !important;
+  background: var(--md-sys-color-surface-container-low) !important;
   color: var(--md-sys-color-on-surface) !important;
 }
-[data-testid="app-frame"] { background: var(--md-sys-color-surface); }
+[data-testid="app-frame"] { background: var(--md-sys-color-surface-container-low); }
+/* 阻断继承型 @property --sidebar-width 穿透进主内容区子树：侧栏开合动画期间避免对
+   主区数千个卡片 DOM 与 Material Web Shadow 节点逐帧重算样式（看板娘作为 main 的兄弟仍正常继承）。 */
+[data-testid="app-content"] {
+  background: var(--md-sys-color-surface);
+  --sidebar-width: 0px;
+}
+html[data-sidebar-transitioning="true"] [data-testid="desktop-sidebar-region"] {
+  contain: layout style paint;
+}
+/* 侧栏 300ms 过渡期间由原生 CSS calc 按容器实时百分比插值瀑布流列宽与横坐标，并仅在这 300ms 内冻结屏幕外不可见卡片的子树排版；过渡结束立即恢复完整绘制，彻底避免常驻 content-visibility: auto 的离屏漏绘。 */
+html[data-sidebar-transitioning="true"] [data-masonry-cell].is-primed {
+  width: calc((100% - (var(--masonry-cols, 1) - 1) * var(--masonry-gap, 8px)) / var(--masonry-cols, 1)) !important;
+  left: calc(var(--cell-col, 0) * ((100% + var(--masonry-gap, 8px)) / var(--masonry-cols, 1))) !important;
+}
+html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
+  content-visibility: hidden;
+  contain-intrinsic-block-size: auto 320px;
+}
 
 :where(input, textarea, select, dialog) {
   background-color: var(--md-sys-color-surface-container-high);
@@ -340,7 +366,11 @@ body {
 .auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
 .dark .auth-field-shell { --auth-field-background: var(--md-sys-color-surface-container-lowest); }
 .dark .auth-field-shell:focus-within { --auth-field-background: var(--md-sys-color-surface-container-low); }
-.auth-field-shell > .auth-field-input { background-color: transparent; }
+.auth-field-shell > .auth-field-input,
+.ui-dialog-field > .ui-dialog-field__input {
+  background-color: transparent;
+  outline: none;
+}
 .auth-field-shell > .auth-field-input:is(:-webkit-autofill, :autofill) {
   caret-color: var(--md-sys-color-on-surface);
   -webkit-text-fill-color: var(--md-sys-color-on-surface);
@@ -348,7 +378,10 @@ body {
 [data-testid="app-topbar"],
 .dark [data-testid="app-topbar"] {
   height: 72px !important;
-  background: var(--md-sys-color-surface) !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+}
+[data-testid="sidebar-brand"] {
+  height: 72px !important;
 }
 [data-testid="app-sidebar"] {
   background: var(--md-sys-color-surface-container-low) !important;
@@ -382,12 +415,14 @@ body {
   filter: blur(var(--ef-site-background-blur, 0px));
 }
 :root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-frame"] { background: transparent; }
-:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-content"] { background: var(--ef-site-veil); }
-:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-topbar"] {
-  background: var(--ef-site-veil) !important;
-  backdrop-filter: blur(16px);
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-content"] {
+  background: var(--ef-site-veil);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
-:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"] {
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-topbar"],
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"],
+:root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-footer-dock"] {
   background: var(--ef-site-veil-low) !important;
   backdrop-filter: blur(16px);
 }
@@ -413,14 +448,6 @@ body {
      抬两档约 6.9，与首页一致。 */
   --ef-content-card-surface: var(--md-sys-color-surface-container-high);
   --ef-content-card-media: var(--md-sys-color-surface-container-highest);
-}
-[data-testid="profile-hero-banner"] {
-  background-color: var(--md-sys-color-surface-container-highest) !important;
-}
-[data-testid="user-home"] article,
-[data-testid="user-home"] li {
-  background-color: var(--md-sys-color-surface-container) !important;
-  color: var(--md-sys-color-on-surface) !important;
 }
 [data-testid="user-menu-panel"] {
   border-radius: 0.75rem !important;
@@ -465,9 +492,8 @@ body {
   background-color: var(--md-sys-color-secondary-container) !important;
 }
 
-[data-testid="app-content"] { scrollbar-color: var(--md-sys-color-primary) transparent; }
 [data-testid="app-footer"] {
-  background: var(--md-sys-color-surface) !important;
+  background: transparent !important;
   color: var(--md-sys-color-on-surface-variant) !important;
 }
 [data-testid="app-topbar"] button,
@@ -502,16 +528,15 @@ body {
 /* 用户主题里换了自己的横幅图：原图照常显示（不再压成淡淡的底纹），字改白色，靠模板里的暗色渐变托着 */
 [data-testid="home-hero"][data-custom-image] { color: #fff !important; }
 [data-testid="home-hero"][data-custom-image] [data-testid="home-hero-image"] { opacity: 1; mix-blend-mode: normal; }
-[data-testid="home-channel-tabs"] button[aria-pressed="true"],
-[data-testid="home-channel-tabs"] .bg-blue-50 {
-  background: var(--md-sys-color-secondary-container) !important;
-  color: var(--md-sys-color-on-secondary-container) !important;
+[data-testid="home-channel-tabs"] button[aria-pressed="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 /* Card geometry uses shared theme tokens. Components own their surfaces, spacing,
    and interaction styles. Integrated layouts use the outer card contour and
    preserve straight seams between their internal regions. */
 .md3-card,
-[data-testid$="-card"],
+[data-testid$="-card"]:not(:where([data-testid="mixed-content-card"], [data-testid="content-feedback-card"])),
 [data-testid$="-card-skeleton"],
 [data-testid="game-feature-showcase"],
 [data-testid="user-home-content"] {
@@ -519,22 +544,58 @@ body {
   --md3-card-inset: 0px;
   border-radius: var(--md3-card-radius) !important;
 }
-[data-testid="reading-card"],
-[data-testid="literature-book-card"],
+[data-testid="music-mini-card"],
+[data-testid="music-mini-card-skeleton"] {
+  --md3-card-inset: 10px;
+}
 [data-testid="user-card"] {
   --md3-card-inset: 12px;
+}
+[data-testid="game-card"],
+[data-testid="game-card-skeleton"],
+[data-testid="literature-book-card"],
+[data-testid="literature-book-card-skeleton"] {
+  --md3-card-inset: 16px;
 }
 [data-testid="reading-card"] { --md3-card-inset: 8px; }
 [data-testid$="-card"] [data-testid*="cover"]:not(:where(.md3-card--integrated *)),
 [data-testid$="-card"] [data-testid*="thumb"]:not(:where(.md3-card--integrated *)),
-[data-testid$="-card"] [data-testid*="media"]:not(:where(.md3-card--integrated *)) {
+[data-testid$="-card"] [data-testid*="media"]:not(:where(.md3-card--integrated *)),
+[data-testid$="-card-skeleton"] [data-testid*="thumb"]:not(:where(.md3-card--integrated *)),
+[data-testid="music-mini-card-skeleton"] [data-testid="music-mini-card-skeleton-cover"],
+[data-testid="literature-book-card-skeleton"] .literature-book-card__cover {
   border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
 }
 .md3-card-media {
   border-radius: max(0px, calc(var(--md3-card-radius) - var(--md3-card-inset))) !important;
 }
-/* 首页信息流入场动画期间先把卡片藏住，由 HomeFeedPanel 的 GSAP 负责淡入。
-   藏瀑布流每一格的最外层：推荐卡片外面包着「不感兴趣」的 ⋯，只藏内层的话 ⋯ 会先浮出来 */
+/* 移动端双列窄卡（< 640px）：统一将外圆角从 28px 收敛至 20px，内嵌画框卡片（游戏/音乐/小说）统一 7px 留边与 13px 同心内圆角，保持纯扁平轻盈感。 */
+@media (max-width: 639px) {
+  [data-testid="video-card"],
+  [data-testid="video-card-skeleton"],
+  [data-testid="game-card"],
+  [data-testid="game-card-skeleton"],
+  [data-testid="music-mini-card"],
+  [data-testid="music-mini-card-skeleton"],
+  [data-testid="literature-book-card"],
+  [data-testid="literature-book-card-skeleton"],
+  [data-testid="gallery-card"],
+  [data-testid="gallery-card-skeleton"] {
+    --md3-card-radius: 20px;
+  }
+
+  [data-testid="game-card"],
+  [data-testid="game-card-skeleton"],
+  [data-testid="music-mini-card"],
+  [data-testid="music-mini-card-skeleton"],
+  [data-testid="literature-book-card"],
+  [data-testid="literature-book-card-skeleton"] {
+    --md3-card-inset: 7px;
+    padding: 0.4375rem;
+    gap: 0.375rem;
+  }
+}
+/* 首页信息流入场过渡期间隐藏每个瀑布流单元格的顶层子节点（含推荐卡片外层反馈容器），交由 HomeFeedPanel GSAP 统一驱动淡入。 */
 .feed-stage-entering [data-masonry-cell] > * {
   opacity: 0;
 }
@@ -542,6 +603,60 @@ body {
 /* Tailwind Preflight resets padding on custom-element hosts. Roll back only
    that base-layer reset and let Material Web's own :host styles win again. */
 @layer base {
+  /*
+   * 全站统一扁平胶囊滚动条：
+   * Chromium 121+ 一旦在元素上声明标准 scrollbar-width / scrollbar-color，就会停用 ::-webkit-scrollbar
+   * 并在 Windows 上回退为带上下三角箭头的系统原生滚动条；因此对支持 ::-webkit-scrollbar 的引擎统一走伪元素渲染，
+   * 仅在不支持伪元素的引擎（如 Firefox）下回退标准细滚动条属性。
+   */
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  *::-webkit-scrollbar-track {
+    margin: 4px;
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+    background-color: var(--ef-scrollbar-thumb);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ef-scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--ef-scrollbar-thumb-active);
+  }
+
+  [role="menu"]::-webkit-scrollbar-track,
+  [role="listbox"]::-webkit-scrollbar-track,
+  [role="dialog"]::-webkit-scrollbar-track {
+    margin-block: 8px;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--ef-scrollbar-thumb) transparent;
+    }
+  }
+
   md-filled-button,
   md-filled-tonal-button,
   md-elevated-button,
@@ -699,8 +814,60 @@ md-icon-button {
   .ef-shimmer::after { animation: none; transform: translateX(-180%); }
 }
 
+/* 卡片封面加载/解码中（imageFade 标记 data-img-pending）：
+   为封面容器叠一层柔和骨架流光并临时弱化内嵌硬描边，避免慢网下停成静止的“空相框”；
+   图片完成解码移除属性后自动停止动画并执行 280ms 淡入。 */
+:is(
+  [data-testid="video-card-thumb"],
+  [data-testid="game-card-thumb"],
+  [data-testid="literature-book-card-cover"],
+  [data-testid="music-mini-card-cover"],
+  [data-testid="gallery-card-media"]
+):has(> img[data-img-pending]):not(:has(> img:not([data-img-pending]):not([data-img-fade-ignore]))) {
+  isolation: isolate;
+  --tw-ring-color: transparent;
+  box-shadow: none;
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+:is(
+  [data-testid="video-card-thumb"],
+  [data-testid="game-card-thumb"],
+  [data-testid="literature-book-card-cover"],
+  [data-testid="music-mini-card-cover"],
+  [data-testid="gallery-card-media"]
+):has(> img[data-img-pending]):not(:has(> img:not([data-img-pending]):not([data-img-fade-ignore])))::after {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 34%;
+  border-radius: inherit;
+  background-color: var(--md-sys-color-surface-bright);
+  content: "";
+  opacity: 0.62;
+  filter: blur(12px);
+  pointer-events: none;
+  transform: translateX(-180%);
+  animation: md3-skeleton-sweep 1.55s var(--md-motion-emphasized) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-testid="video-card-thumb"],
+    [data-testid="game-card-thumb"],
+    [data-testid="literature-book-card-cover"],
+    [data-testid="music-mini-card-cover"],
+    [data-testid="gallery-card-media"]
+  ):has(> img[data-img-pending]):not(:has(> img:not([data-img-pending]):not([data-img-fade-ignore])))::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 @media (max-width: 599px) {
-  [data-testid="app-topbar"] { height: 64px !important; }
+  [data-testid="app-topbar"],
+  [data-testid="sidebar-brand"] { height: 64px !important; }
 }
 
 #__nuxt {
@@ -922,4 +1089,11 @@ html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"]
   --md-filled-text-field-leading-icon-color: var(--md-sys-color-on-surface-variant);
   --md-filled-text-field-focus-leading-icon-color: var(--md-sys-color-on-surface-variant);
   --md-filled-text-field-input-text-placeholder-color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-search-field--open {
+  --md-filled-text-field-container-shape-start-start: 20px;
+  --md-filled-text-field-container-shape-start-end: 20px;
+  --md-filled-text-field-container-shape-end-start: 0px;
+  --md-filled-text-field-container-shape-end-end: 0px;
 }

@@ -226,8 +226,8 @@ export default {
         },
         status: { ACTIVE: '启用', HIDDEN: '停用' },
         uncategorized: '未分类',
-        viewAccess: { PUBLIC: '公开阅读', SIGNIN: '登录可见', VIP: 'VIP 可见' },
-        postAccess: { ALL: '任何人可发帖', SIGNIN: '登录可发帖', VIP: '仅 VIP 发帖', MODERATOR: '仅版主发帖' },
+        viewAccess: { PUBLIC: '公开阅读', SIGNIN: '登录可见', VIP: '有效通行证可见' },
+        postAccess: { ALL: '任何人可发帖', SIGNIN: '登录可发帖', VIP: '仅通行证持有者发帖', MODERATOR: '仅版主发帖' },
         statsCell: '{topics} 主题 · {replies} 回复 · {follows} 关注',
         edit: '编辑',
         form: {
@@ -359,6 +359,7 @@ export default {
         open: '详情',
         close: '关闭',
         mainImage: '主图',
+        showcaseVideo: '主图视频',
         openImage: '在新标签页打开第 {index} 张原图',
         noImage: '暂无商品图片',
         reviewNote: '处置理由：{note}',

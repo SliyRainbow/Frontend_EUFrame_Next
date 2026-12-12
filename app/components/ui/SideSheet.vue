@@ -7,7 +7,7 @@
 import { nextTick, ref, watch } from 'vue'
 import IconButton from './IconButton.vue'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
-import { UI_TRANSITION_MS } from '../../utils/ui-motion'
+import { UI_TRANSITION_MS } from '../../utils/uiMotion'
 
 defineOptions({ inheritAttrs: false })
 

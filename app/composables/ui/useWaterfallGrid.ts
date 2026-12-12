@@ -17,9 +17,21 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
   let cachedCols = 0
   let cachedRowGap = 0
   let cachedGridActive = false
+  let lastContainerWidth = 0
+  let pendingSidebarRelayout = false
   const observedChildren = new Set<HTMLElement>()
   const cachedHeights = new WeakMap<HTMLElement, number>()
   const hiddenChildren = new WeakSet<HTMLElement>()
+
+  function isSidebarTransitioning(): boolean {
+    return typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning === 'true'
+  }
+
+  function handleSidebarTransitionEnd() {
+    if (!pendingSidebarRelayout) return
+    pendingSidebarRelayout = false
+    scheduleRelayout()
+  }
 
   function resetStyles(container: HTMLElement) {
     for (const child of Array.from(container.children)) {
@@ -146,6 +158,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     }
 
     cachedGridActive = true
+    lastContainerWidth = container.clientWidth
     cachedCols = style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
     cachedRowGap = Number.parseFloat(style.rowGap) || 0
 
@@ -167,9 +180,23 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
   function handleResizeEntries(entries: ResizeObserverEntry[]) {
     const container = activeContainer
     if (!container || typeof window === 'undefined') return
-    if (structureDirty || entries.length === 0 || entries.some(entry => entry.target === container)) {
+    if (isSidebarTransitioning()) {
+      pendingSidebarRelayout = true
+      return
+    }
+    if (structureDirty || entries.length === 0) {
       relayout()
       return
+    }
+    const containerEntry = entries.find(entry => entry.target === container)
+    if (containerEntry) {
+      const nextWidth = containerEntry.contentRect?.width || container.clientWidth
+      const nextCols = window.getComputedStyle(container).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
+      if (Math.abs(nextWidth - lastContainerWidth) >= 0.5 || nextCols !== cachedCols) {
+        relayout()
+        return
+      }
+      if (entries.length === 1) return
     }
 
     let changed = false
@@ -214,6 +241,10 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       cancelAnimationFrame(rafId)
       rafId = null
     }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+    }
+    pendingSidebarRelayout = false
     resizeObserver?.disconnect()
     resizeObserver = null
     mutationObserver?.disconnect()
@@ -231,6 +262,9 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     activeContainer = container
     structureDirty = true
 
+    if (typeof window !== 'undefined') {
+      window.addEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+    }
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver((entries) => {
         handleResizeEntries(entries)

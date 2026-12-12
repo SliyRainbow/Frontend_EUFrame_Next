@@ -12,8 +12,11 @@ export default {
       wallet: 'My assets',
       growth: 'My level',
       contentPass: 'Content access',
+      contentPassShort: 'Access',
       appearance: 'Decorations',
+      appearanceShort: 'Decor',
       orders: 'Orders & returns',
+      ordersShort: 'Orders',
       browsing: 'History & recommendations',
       settings: 'Account settings',
       merchant: 'Become a merchant'
@@ -62,6 +65,7 @@ export default {
       credential: {
         subtitle: 'Your account is an approved platform merchant. Below is your registered shop credential.',
         badge: 'Merchant Credential',
+        serialNoLabel: 'Shop ID',
         serialNo: 'Shop ID #{id}',
         avatarLabel: 'Shop mark',
         emptySummary: 'No shop summary provided yet',
@@ -196,13 +200,14 @@ export default {
     },
     security: {
       hero: {
+        heading: 'Security score',
         title: 'Improve your account security',
-        action: 'Please continue to:',
+        action: 'Recommended next step:',
         bindPhone: 'Bind phone',
         bindEmail: 'Bind email',
         setPassword: 'Set a password',
         bindQq: 'Bind QQ',
-        allDone: 'Your account is well protected',
+        allDone: 'All security checks are complete. Your account is well protected.',
         riskLow: 'Low risk',
         riskMedium: 'Medium risk',
         riskHigh: 'High risk'
@@ -297,7 +302,9 @@ export default {
       },
       expLog: {
         title: 'Recent EXP changes',
-        empty: 'No EXP records yet'
+        retentionHint: 'Last {days} days only',
+        loadFailed: 'Could not load EXP records. Please retry.',
+        empty: 'No EXP records in the last 30 days'
       },
       rules: {
         title: 'Level rules'
@@ -394,6 +401,9 @@ export default {
       products: 'Products'
     },
     commentOn: 'Commented on',
+    viewOriginalWork: 'View original work',
+    commentedAction: 'Left a comment',
+    repliedAction: 'Replied to',
     empty: { works: 'No published works yet', posts: 'No posts yet', favorites: 'No favorites yet', publicFavorites: 'This user has no public work favorites', comments: 'No comments yet', followers: 'No followers yet', following: 'Not following anyone yet' },
     privateList: { followers: 'This user’s followers list is private', following: 'This user’s following list is private' },
     birthdayMonthDay: 'Birthday {month}/{day}',

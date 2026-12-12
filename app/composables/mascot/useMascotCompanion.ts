@@ -8,14 +8,14 @@ import {
   resolveMascotRouteContext,
   resolveMascotSign,
   resolveMascotTapDialogue
-} from '../../features/mascot/model/mascot-context'
-import type { ContentSummary } from '../../features/content/model/content-summary'
+} from '../../features/mascot/model/context'
+import type { ContentSummary } from '../../features/content/model/summary'
 import {
   queryMascotAssistant,
   type MascotAssistantReply,
   type MascotResourceCard,
   type MascotRouteLink
-} from '../../features/mascot/model/mascot-assistant'
+} from '../../features/mascot/model/assistant'
 import type { MascotGesture } from '../../features/mascot/engine/types'
 import { fetchSearchResult } from '../../features/search/api/search'
 import { useMusicPlayer } from '../music/useMusicPlayer'

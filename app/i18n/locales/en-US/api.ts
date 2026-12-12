@@ -360,6 +360,7 @@ export default {
       fetchCurrentUserProfile: "Could not load your profile",
       fetchFollowers: "Could not load followers",
       fetchFollowing: "Could not load the following list",
+      fetchExperienceLogs: "Could not load EXP records",
       fetchGrowthStats: "Could not load growth information",
       fetchLevelRules: "Could not load level rules",
       fetchSignInCalendar: "Could not load the check-in calendar",

@@ -7,7 +7,7 @@
 import { computed, onScopeDispose, watch } from 'vue'
 import { useI18n, useRuntimeConfig, useState } from '#imports'
 import { fetchMyTheme, saveMyTheme } from '../../features/theme/api/theme'
-import { defaultThemeSettings, normalizeThemeSettings, shortcutProblem, type ThemeSettings } from '../../features/theme/model/theme-settings'
+import { defaultThemeSettings, normalizeThemeSettings, shortcutProblem, type ThemeSettings } from '../../features/theme/model/settings'
 import { useFeedback } from '../ui/useFeedback'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useThemeDraft } from './useUserTheme'

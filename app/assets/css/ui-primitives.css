@@ -54,6 +54,35 @@
 .ui-carousel-pagination__button[aria-pressed='true'] > span.has-progress { width: 2rem; background: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-surface-container-high)); }
 
 .ui-pagination-bar { display: flex; min-height: 3.5rem; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-radius: var(--md-sys-shape-large); background: var(--ef-content-card-surface); padding: 0.5rem 1.125rem; }
+.ui-pagination-bar--embedded {
+  min-height: 2.5rem;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  --md-outlined-button-container-height: 2.125rem;
+  --md-outlined-button-leading-space: 0.875rem;
+  --md-outlined-button-trailing-space: 0.875rem;
+  --md-outlined-button-with-leading-icon-leading-space: 0.625rem;
+  --md-outlined-button-with-leading-icon-trailing-space: 0.875rem;
+  --md-outlined-button-with-trailing-icon-leading-space: 0.875rem;
+  --md-outlined-button-with-trailing-icon-trailing-space: 0.625rem;
+}
+
+/* 用户中心统一表面原语：外层与左栏保持一致的无边框 28px 实色卡片，深色模式下自动抬高内部子卡色阶以避免同色隐形 */
+.ef-account-panel {
+  border-radius: var(--md-sys-shape-extra-large);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+}
+.dark .ef-account-panel {
+  background-color: var(--md-sys-color-surface-container-low);
+  --ef-content-card-surface: var(--md-sys-color-surface-container-high);
+  --ef-content-card-media: var(--md-sys-color-surface-container-highest);
+}
+.ef-account-subcard {
+  border-radius: var(--md-sys-shape-large);
+  background-color: var(--ef-content-card-surface);
+}
 .ui-state { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 2.5rem 1.25rem; color: var(--md-sys-color-on-surface-variant); text-align: center; animation: ui-state-enter var(--ui-duration-standard) var(--md-motion-emphasized-decelerate); }
 .ui-state__symbol { display: flex; width: 4rem; height: 4rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-high); }
 .ui-state__body { min-width: 0; max-width: 24rem; overflow-wrap: anywhere; }
@@ -84,6 +113,195 @@
   --md-outlined-button-hover-label-text-color: var(--md-sys-color-error);
   --md-outlined-button-focus-label-text-color: var(--md-sys-color-error);
   --md-outlined-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+
+/* 弹窗统一表单输入槽与胶囊按钮原语：对齐更换邮箱弹窗视觉语言，使用 MD3 语义令牌跟随换肤与深浅色 */
+.ui-dialog-form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ui-dialog-lead {
+  margin: 0 0 1rem;
+  padding-inline: 0.125rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ui-dialog-form > .ui-dialog-lead {
+  margin-bottom: 0.25rem;
+}
+.ui-dialog-lead:last-child {
+  margin-bottom: 0;
+}
+.ui-dialog-error {
+  margin: 0;
+  padding-inline: 0.125rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-error);
+}
+.ui-dialog-field-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.ui-dialog-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ui-dialog-field {
+  --ui-dialog-field-bg: var(--md-sys-color-surface-container-lowest);
+  display: flex;
+  min-height: 3rem;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-medium);
+  background: var(--ui-dialog-field-bg);
+  padding-inline: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: border-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    background-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    box-shadow var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.dark .ui-dialog-field {
+  --ui-dialog-field-bg: var(--md-sys-color-surface-container-lowest);
+}
+.ui-dialog-field--with-icon {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 0;
+  padding-inline: 0;
+}
+.ui-dialog-field--with-icon > .ui-dialog-field__input {
+  padding-inline-end: 0.875rem;
+}
+.ui-dialog-field--textarea {
+  min-height: 5.5rem;
+  align-items: stretch;
+  padding: 0.75rem 0.875rem;
+}
+.ui-dialog-field--select {
+  padding-inline-end: 0.625rem;
+}
+.ui-dialog-field--select > select.ui-dialog-field__input {
+  cursor: pointer;
+}
+.ui-dialog-field__input option {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+.ui-dialog-field:focus-within {
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent);
+  background: var(--md-sys-color-surface-container-lowest);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+.dark .ui-dialog-field:focus-within {
+  background: var(--md-sys-color-surface-container-low);
+}
+.ui-dialog-field__icon {
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ui-dialog-field__input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  outline: none;
+}
+.ui-dialog-field--textarea > .ui-dialog-field__input {
+  resize: none;
+}
+.ui-dialog-field__input::placeholder {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 68%, transparent);
+}
+.ui-dialog-field__input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.ui-dialog-field__input:is(:-webkit-autofill, :autofill) {
+  caret-color: var(--md-sys-color-on-surface);
+  -webkit-text-fill-color: var(--md-sys-color-on-surface);
+  -webkit-box-shadow: 0 0 0 1000px var(--ui-dialog-field-bg) inset;
+  box-shadow: 0 0 0 1000px var(--ui-dialog-field-bg) inset;
+  transition: background-color 99999s step-end;
+}
+.ui-dialog-field__hint {
+  padding-inline: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ui-dialog-btn {
+  display: inline-flex;
+  height: 2.5rem;
+  min-width: 0;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--md-sys-shape-full);
+  padding-inline: 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    color var(--ui-duration-fast) var(--md-motion-emphasized),
+    opacity var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.ui-dialog-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.ui-dialog-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.ui-dialog-btn--text {
+  padding-inline: 1rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ui-dialog-btn--text:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+.ui-dialog-btn--tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.ui-dialog-btn--tonal:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.ui-dialog-btn--primary {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.ui-dialog-btn--primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.ui-dialog-btn--danger {
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.ui-dialog-btn--danger:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 /* 管理后台统一交互链接原语：摈弃旧式超链接下划线，以胶囊表面反馈与微动效表达可点击性 */
@@ -201,6 +419,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-action,
   .ui-icon-button,
+  .ui-dialog-field,
+  .ui-dialog-btn,
   .ui-carousel-pagination__button,
   .ui-carousel-pagination__button > span { transition: none; }
   .ui-state { animation: none; }

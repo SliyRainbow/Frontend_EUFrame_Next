@@ -12,6 +12,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { Cropper } from 'vue-advanced-cropper'
 import 'vue-advanced-cropper/dist/style.css'
 import { useI18n } from '#imports'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -115,63 +116,45 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      data-testid="cropper-dialog"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
-      @click.self="close"
-    >
-      <section
-        class="flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900"
+  <ModalDialog
+    :open="open"
+    data-testid="cropper-dialog"
+    icon="i-lucide-crop"
+    :title="dialogTitle"
+    max-width="48rem"
+    closable
+    :close-label="t('common.close')"
+    @close="close"
+  >
+    <div class="overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
+      <Cropper
+        v-if="objectUrl"
+        ref="cropperRef"
+        :src="objectUrl"
+        :stencil-props="{ aspectRatio }"
+        class="h-[58vh] max-h-[460px] w-full"
+        image-restriction="stencil"
+      />
+      <div
+        v-else
+        class="grid h-[58vh] max-h-[460px] place-items-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
       >
-        <header class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">{{ dialogTitle }}</h2>
-          <button
-            type="button"
-            class="grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            :aria-label="t('common.close')"
-            @click="close"
-          >
-            <UIcon name="i-lucide-x" class="size-5" />
-          </button>
-        </header>
-
-        <div class="bg-slate-50 dark:bg-slate-950">
-          <Cropper
-            v-if="objectUrl"
-            ref="cropperRef"
-            :src="objectUrl"
-            :stencil-props="{ aspectRatio }"
-            class="h-[60vh] max-h-[480px] w-full"
-            image-restriction="stencil"
-          />
-          <div
-            v-else
-            class="grid h-[60vh] max-h-[480px] place-items-center text-sm text-slate-400"
-          >
-            {{ t('common.cropper.empty') }}
-          </div>
-        </div>
-
-        <footer class="flex items-center justify-end gap-2.5 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
-          <button
-            type="button"
-            class="h-10 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            @click="close"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            type="button"
-            :disabled="!objectUrl || submitting"
-        class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-            @click="confirm"
-          >
-            {{ submitting ? t('common.cropper.processing') : t('common.cropper.confirm') }}
-          </button>
-        </footer>
-      </section>
+        {{ t('common.cropper.empty') }}
+      </div>
     </div>
-  </Teleport>
+
+    <template #actions>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        :disabled="!objectUrl || submitting"
+        class="ui-dialog-btn ui-dialog-btn--primary"
+        @click="confirm"
+      >
+        {{ submitting ? t('common.cropper.processing') : t('common.cropper.confirm') }}
+      </button>
+    </template>
+  </ModalDialog>
 </template>

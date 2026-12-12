@@ -5,7 +5,7 @@ import { AriaComponent, GridComponent, TooltipComponent } from 'echarts/componen
 import { CanvasRenderer } from 'echarts/renderers'
 import VChart from 'vue-echarts'
 import { ref, watch } from 'vue'
-import type { MaterialChartOption } from '../../features/analytics/presentation/material-chart-options'
+import type { MaterialChartOption } from '../../features/analytics/presentation/materialChartOptions'
 
 use([PieChart, BarChart, GridComponent, TooltipComponent, AriaComponent, CanvasRenderer])
 const props = defineProps<{ option: MaterialChartOption, activeIndex: number }>()

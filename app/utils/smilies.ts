@@ -7,8 +7,8 @@
  * （smilies-manifest，即 public/smilies 下真实存在的文件）的代码才渲染成图片，
  * 其余保持原文——这同时是防止路径注入的白名单。
  */
-import { SMILEY_CATEGORIES } from '../config/smilies-manifest'
-import { claimMentions, type MentionRef } from './mention-tokens'
+import { SMILEY_CATEGORIES } from '../config/smiliesManifest'
+import { claimMentions, type MentionRef } from './mentionTokens'
 
 export { SMILEY_CATEGORIES }
 

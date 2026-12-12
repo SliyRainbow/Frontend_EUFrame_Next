@@ -4,7 +4,7 @@
 import { useNuxtApp } from '#imports'
 import { useToast } from './useToast'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 type ToastInput = string | Error | { title?: string; description?: string } | null | undefined
 

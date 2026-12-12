@@ -12,7 +12,7 @@
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import AppShell from '../components/layout/AppShell.vue'
-import { navigationGroupsForAdmin } from '../config/admin-navigation'
+import { navigationGroupsForAdmin } from '../config/adminNavigation'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useAdminNavBadges } from '../composables/admin/useAdminNavBadges'
 

@@ -5,10 +5,10 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { themeColors } from '../../features/theme/model/theme-palette'
-import { patternLayer } from '../../features/theme/model/theme-patterns'
-import { fontStack } from '../../features/theme/model/theme-style'
-import type { ThemeSettings } from '../../features/theme/model/theme-settings'
+import { themeColors } from '../../features/theme/model/palette'
+import { patternLayer } from '../../features/theme/model/patterns'
+import { fontStack } from '../../features/theme/model/style'
+import type { ThemeSettings } from '../../features/theme/model/settings'
 
 const props = defineProps<{ settings: ThemeSettings }>()
 

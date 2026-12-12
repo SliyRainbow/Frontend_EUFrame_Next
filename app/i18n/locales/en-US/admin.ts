@@ -226,8 +226,8 @@ export default {
         },
         status: { ACTIVE: 'Active', HIDDEN: 'Hidden' },
         uncategorized: 'Uncategorised',
-        viewAccess: { PUBLIC: 'Public', SIGNIN: 'Members only', VIP: 'VIP only' },
-        postAccess: { ALL: 'Anyone can post', SIGNIN: 'Members can post', VIP: 'VIP can post', MODERATOR: 'Moderators only' },
+        viewAccess: { PUBLIC: 'Public', SIGNIN: 'Members only', VIP: 'Active pass required' },
+        postAccess: { ALL: 'Anyone can post', SIGNIN: 'Members can post', VIP: 'Pass holders can post', MODERATOR: 'Moderators only' },
         statsCell: '{topics} topics · {replies} replies · {follows} follows',
         edit: 'Edit',
         form: {
@@ -359,6 +359,7 @@ export default {
         open: 'Details',
         close: 'Close',
         mainImage: 'Main',
+        showcaseVideo: 'Showcase video',
         openImage: 'Open original image {index} in a new tab',
         noImage: 'No product images',
         reviewNote: 'Decision note: {note}',

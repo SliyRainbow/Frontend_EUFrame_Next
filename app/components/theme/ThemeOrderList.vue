@@ -7,8 +7,8 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { orderByPreference } from '../../features/theme/model/theme-layout'
-import { selectedOf } from '../../utils/control-value'
+import { orderByPreference } from '../../features/theme/model/layout'
+import { selectedOf } from '../../utils/controlValue'
 
 export interface ThemeOrderEntry {
   key: string

@@ -10,7 +10,7 @@ import {
   MERCHANT_AFTER_SALE_BADGE_KEY,
   MERCHANT_PENDING_SHIPMENT_BADGE_KEY,
   navigationGroupsForMerchant
-} from '../config/merchant-navigation'
+} from '../config/merchantNavigation'
 import { useMerchantWorkspace } from '../composables/commerce/useMerchantWorkspace'
 import { useMerchantOrderSummary } from '../composables/commerce/useMerchantOrderSummary'
 import { useMerchantAfterSaleSummary } from '../composables/commerce/useMerchantAfterSaleSummary'

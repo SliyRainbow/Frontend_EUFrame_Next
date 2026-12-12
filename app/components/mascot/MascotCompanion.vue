@@ -11,9 +11,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useI18n } from '#imports'
 import { loadMascotAssets } from '../../features/mascot/engine/assets'
 import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
-import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubism-core'
+import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
 import type { LoadedMascotAssets, MascotGesture, MascotPhase } from '../../features/mascot/engine/types'
-import { MascotWebGLRenderer } from '../../features/mascot/engine/webgl-renderer'
+import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
 import MascotAssistantPopover from './MascotAssistantPopover.vue'
 

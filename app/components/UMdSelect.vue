@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { createTransitionInteraction } from '../utils/ui-motion'
+import { createTransitionInteraction } from '../utils/uiMotion'
 
 export interface UMdSelectOption {
   value: string
@@ -11,19 +11,23 @@ const props = withDefaults(defineProps<{
   modelValue: string
   options: UMdSelectOption[]
   label?: string
+  ariaLabel?: string
   supporting?: string
   error?: string
   disabled?: boolean
   required?: boolean
   variant?: 'filled' | 'outlined'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   testId?: string
 }>(), {
   label: '',
+  ariaLabel: '',
   supporting: '',
   error: '',
   disabled: false,
   required: false,
   variant: 'filled',
+  size: 'lg',
   testId: 'md-select'
 })
 
@@ -38,11 +42,14 @@ const supportingId = `md-select-supporting-${instanceId}`
 const errorId = `md-select-error-${instanceId}`
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const listboxRef = ref<HTMLUListElement | null>(null)
 const open = ref(false)
 const activeIndex = ref(-1)
 const interaction = createTransitionInteraction()
 const placement = ref<'top' | 'bottom'>('bottom')
-const maxListHeight = ref(280)
+const SELECT_MAX_HEIGHT = 480
+const maxListHeight = ref(SELECT_MAX_HEIGHT)
+const listFitsWithoutScroll = ref(true)
 
 const selectedIndex = computed(() => props.options.findIndex(option => option.value === props.modelValue))
 const selectedOption = computed(() => props.options[selectedIndex.value])
@@ -56,8 +63,9 @@ const describedBy = computed(() => {
   if (props.supporting) ids.push(supportingId)
   return ids.join(' ') || undefined
 })
-const listStyle = computed(() => ({
-  maxHeight: `${maxListHeight.value}px`
+const listStyle = computed<Record<string, string>>(() => ({
+  maxHeight: `${maxListHeight.value}px`,
+  ...(listFitsWithoutScroll.value ? { overflowY: 'hidden' } : {})
 }))
 
 function optionId(index: number): string {
@@ -83,10 +91,16 @@ function updatePlacement() {
   const rect = trigger.getBoundingClientRect()
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight
   const gap = 8
-  const availableBelow = Math.max(0, viewportHeight - rect.bottom - gap)
-  const availableAbove = Math.max(0, rect.top - gap)
-  placement.value = availableBelow < 192 && availableAbove > availableBelow ? 'top' : 'bottom'
-  maxListHeight.value = Math.max(96, Math.min(280, placement.value === 'bottom' ? availableBelow : availableAbove))
+  const margin = 12
+  const availableBelow = Math.max(0, viewportHeight - rect.bottom - gap - margin)
+  const availableAbove = Math.max(0, rect.top - gap - margin)
+  const naturalHeight = Math.ceil(listboxRef.value?.scrollHeight || (props.options.length * 44 + 8))
+  const wanted = Math.min(naturalHeight, SELECT_MAX_HEIGHT)
+  placement.value = availableBelow < wanted && availableAbove > availableBelow ? 'top' : 'bottom'
+  const available = placement.value === 'bottom' ? availableBelow : availableAbove
+  const resolved = Math.max(120, Math.floor(Math.min(SELECT_MAX_HEIGHT, available)))
+  maxListHeight.value = resolved
+  listFitsWithoutScroll.value = naturalHeight > 0 && naturalHeight <= resolved
 }
 
 async function openList(initialIndex = selectedIndex.value) {
@@ -211,12 +225,15 @@ watch(() => props.options, () => {
   <div
     ref="rootRef"
     class="md-select"
-    :class="{
-      'md-select--outlined': variant === 'outlined',
-      'md-select--open': open,
-      'md-select--error': error,
-      'md-select--disabled': disabled
-    }"
+    :class="[
+      `md-select--${size}`,
+      {
+        'md-select--outlined': variant === 'outlined',
+        'md-select--open': open,
+        'md-select--error': error,
+        'md-select--disabled': disabled
+      }
+    ]"
     :data-testid="testId"
   >
     <div class="md-select__field">
@@ -234,7 +251,7 @@ watch(() => props.options, () => {
         :aria-controls="listboxId"
         :aria-activedescendant="activeOptionId"
         :aria-labelledby="label ? labelId : undefined"
-        :aria-label="label || undefined"
+        :aria-label="ariaLabel || label || undefined"
         :aria-describedby="describedBy"
         :aria-invalid="error ? 'true' : undefined"
         :aria-required="required ? 'true' : undefined"
@@ -250,6 +267,7 @@ watch(() => props.options, () => {
         <ul
           v-if="open"
           :id="listboxId"
+          ref="listboxRef"
           role="listbox"
           :inert="disabled"
           tabindex="-1"
@@ -258,6 +276,7 @@ watch(() => props.options, () => {
           :class="placement === 'top' ? 'md-select__listbox--top' : 'md-select__listbox--bottom'"
           :style="listStyle"
           :aria-labelledby="label ? labelId : undefined"
+          :aria-label="!label && ariaLabel ? ariaLabel : undefined"
           @keydown="handleKeydown"
         >
           <li
@@ -417,12 +436,12 @@ watch(() => props.options, () => {
   left: 0;
   width: 100%;
   overflow-y: auto;
-  border-radius: var(--md-sys-shape-small);
+  overscroll-behavior: contain;
+  border-radius: var(--md-sys-shape-medium);
   background: var(--md-sys-color-surface-container-high);
   padding: 4px;
   color: var(--md-sys-color-on-surface);
-  box-shadow: 0 3px 8px rgb(0 0 0 / 18%) !important;
-  scrollbar-color: var(--md-sys-color-on-surface-variant) transparent;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%) !important;
 }
 
 .md-select__listbox--bottom {
@@ -435,7 +454,7 @@ watch(() => props.options, () => {
 
 .md-select__option {
   display: flex;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -443,6 +462,12 @@ watch(() => props.options, () => {
   padding: 0 12px;
   font-size: 0.875rem;
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .md-select__option {
+    min-height: 48px;
+  }
 }
 
 .md-select__option:hover,
@@ -466,6 +491,63 @@ watch(() => props.options, () => {
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+.md-select--md .md-select__trigger {
+  height: 44px;
+  font-size: 0.875rem;
+}
+
+.md-select--sm .md-select__label {
+  margin-bottom: 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.md-select--sm .md-select__trigger {
+  height: 40px;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.md-select--xs {
+  width: auto;
+}
+
+.md-select--xs .md-select__trigger {
+  height: 24px;
+  border-radius: 9999px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.md-select--xs .md-select__icon {
+  width: 14px;
+  height: 14px;
+}
+
+.md-select--xs .md-select__listbox {
+  left: auto;
+  right: 0;
+  width: max-content;
+  min-width: 11.5rem;
+  max-width: min(16rem, 85vw);
+}
+
+.md-select--xs .md-select__option {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+}
+
+.md-select--sm .md-select__option {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
 }
 
 .md-select--disabled {

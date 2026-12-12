@@ -11,8 +11,8 @@ import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useUploadPolicy } from '../system/useUploadPolicy'
 import { useRequestScope } from './useRequestScope'
-import type { UploadTask } from '../../runtime/media-upload.client'
-import { mediaAssetContentUrl } from '../../utils/media-asset-url'
+import type { UploadTask } from '../../runtime/mediaUpload.client'
+import { mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
 
 export interface UploadOptions {
   /** 关掉前端预检（如调用方自行预检）。 */
@@ -61,7 +61,7 @@ export function useFileUpload() {
     error.value = null
     try {
       // 上传管线只在浏览器里用得到，不进服务端渲染的包
-      const { UploadTask } = await import('../../runtime/media-upload.client')
+      const { UploadTask } = await import('../../runtime/mediaUpload.client')
       if (!operation.current()) throw new DOMException('Upload canceled', 'AbortError')
       task = new UploadTask(file, {
         mediaKind: 'IMAGE',

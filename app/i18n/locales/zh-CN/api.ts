@@ -360,6 +360,7 @@ export default {
       fetchCurrentUserProfile: "当前用户资料加载失败",
       fetchFollowers: "粉丝列表加载失败",
       fetchFollowing: "关注列表加载失败",
+      fetchExperienceLogs: "经验记录加载失败",
       fetchGrowthStats: "成长信息加载失败",
       fetchLevelRules: "等级规则加载失败",
       fetchSignInCalendar: "签到日历加载失败",

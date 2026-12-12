@@ -7,9 +7,9 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ThemeColorField from '../ThemeColorField.vue'
 import ThemeOptionChips from '../ThemeOptionChips.vue'
-import { themeColors } from '../../../features/theme/model/theme-palette'
-import { PALETTE_SEEDS } from '../../../features/theme/model/theme-presets'
-import { CONTRASTS, type Contrast, type ThemePalette } from '../../../features/theme/model/theme-settings'
+import { themeColors } from '../../../features/theme/model/palette'
+import { PALETTE_SEEDS } from '../../../features/theme/model/presets'
+import { CONTRASTS, type Contrast, type ThemePalette } from '../../../features/theme/model/settings'
 
 const palette = defineModel<ThemePalette | null>('palette', { required: true })
 

@@ -1,5 +1,5 @@
 /**
- * 扫描 public/smilies/<分类>/<文件> 生成表情清单 app/config/smilies-manifest.ts。
+ * 扫描 public/smilies/<分类>/<文件> 生成表情清单 app/config/smiliesManifest.ts。
  * 新增/删除表情图片后重新执行：node scripts/generate-smilies-manifest.mjs
  * 清单同时是渲染白名单——不在清单里的 [g=...] 代码只会按普通文本展示。
  */
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const smiliesDir = join(root, 'public', 'smilies')
-const outFile = join(root, 'app', 'config', 'smilies-manifest.ts')
+const outFile = join(root, 'app', 'config', 'smiliesManifest.ts')
 
 const categories = readdirSync(smiliesDir)
   .filter(name => statSync(join(smiliesDir, name)).isDirectory())

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useFloatingPanel } from '../composables/ui/useFloatingPanel'
-import { createTransitionInteraction } from '../utils/ui-motion'
+import { createTransitionInteraction } from '../utils/uiMotion'
 
 export interface UMdMenuItem {
   key: string
@@ -18,11 +18,13 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   testId?: string
   triggerClass?: string
+  maxHeight?: number
 }>(), {
   ariaLabel: '',
   disabled: false,
   testId: 'md-menu',
-  triggerClass: ''
+  triggerClass: '',
+  maxHeight: undefined
 })
 
 const emit = defineEmits<{
@@ -37,8 +39,12 @@ const menuRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 const activeIndex = ref(-1)
 const interaction = createTransitionInteraction()
-// 菜单 Teleport 到 body、贴着触发按钮 fixed 定位：卡片、工具栏这类 overflow 容器里就地展开会被裁掉
-const floating = useFloatingPanel(() => triggerRef.value, menuRef, () => open.value, { gap: 8, maxHeight: 320 })
+// 菜单 Teleport 到 body、贴着触发按钮 fixed 定位：按视口实际剩余空间自适应展开，避免屏幕充裕时仍截断菜单项产生滚动条
+const floating = useFloatingPanel(() => triggerRef.value, menuRef, () => open.value, {
+  gap: 8,
+  margin: 12,
+  maxHeight: props.maxHeight
+})
 
 const enabledIndexes = computed(() => props.items
   .map((item, index) => item.disabled ? -1 : index)
@@ -242,7 +248,9 @@ watch(() => props.items, () => {
  * 触发按钮的基础样式放进 components 层：调用方经 triggerClass 给的 Tailwind 工具类在 utilities 层，
  * 层靠后的才压得过。写成普通（未分层）的 scoped 规则时，未分层样式的优先级高于任何层，
  * rounded-full、text-*、hover:bg-* 全都不生效——触发按钮一直是 8px 圆角、颜色跟着父元素走。
+ * 同时前置声明完整级联层顺序，避免本组件样式早于 main.css 加载时将 components 层注册到 base 之前。
  */
+@layer theme, base, components, utilities;
 @layer components {
   .md-menu__trigger {
     display: inline-flex;
@@ -272,16 +280,17 @@ watch(() => props.items, () => {
   width: max-content;
   min-width: 200px;
   overflow-y: auto;
-  border-radius: var(--md-sys-shape-small);
+  overscroll-behavior: contain;
+  border-radius: var(--md-sys-shape-medium);
   background: var(--md-sys-color-surface-container-high);
   padding: 4px;
   color: var(--md-sys-color-on-surface);
-  box-shadow: 0 3px 8px rgb(0 0 0 / 20%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
 }
 
 .md-menu__item {
   display: flex;
-  min-height: 48px;
+  min-height: 42px;
   align-items: center;
   gap: 12px;
   border-radius: var(--md-sys-shape-small);
@@ -291,6 +300,12 @@ watch(() => props.items, () => {
   font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .md-menu__item {
+    min-height: 48px;
+  }
 }
 
 .md-menu__item:hover:not(:disabled),

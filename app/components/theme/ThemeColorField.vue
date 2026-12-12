@@ -5,7 +5,7 @@
  */
 import { ref, watch } from 'vue'
 import { isHexColor } from '../../utils/color'
-import { textOf } from '../../utils/control-value'
+import { textOf } from '../../utils/controlValue'
 
 const props = defineProps<{
   label: string

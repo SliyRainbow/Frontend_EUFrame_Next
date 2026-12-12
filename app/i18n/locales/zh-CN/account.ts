@@ -16,9 +16,12 @@ export default {
       wallet: '我的资产',
       growth: '我的等级',
       contentPass: '内容权限',
+      contentPassShort: '内容权限',
       appearance: '个性装扮',
+      appearanceShort: '个性装扮',
       orders: '订单与售后',
-      browsing: '浏览与推荐',
+      ordersShort: '订单售后',
+      browsing: '浏览推荐',
       settings: '账号设置',
       merchant: '商户入驻'
     },
@@ -66,6 +69,7 @@ export default {
       credential: {
         subtitle: '你的账号已取得平台商户入驻资格，以下为当前登记的店铺档案信息。',
         badge: '商户入驻凭证',
+        serialNoLabel: '登记编号',
         serialNo: '登记编号 #{id}',
         avatarLabel: '店铺标识',
         emptySummary: '暂未填写店铺简介',
@@ -200,13 +204,14 @@ export default {
     },
     security: {
       hero: {
+        heading: '账号安全评分',
         title: '为了更好的保障您账号的安全',
-        action: '请您继续完善：',
+        action: '建议继续完善：',
         bindPhone: '绑定手机',
         bindEmail: '绑定邮箱',
         setPassword: '设置密码',
         bindQq: '绑定 QQ',
-        allDone: '账号安全状况良好',
+        allDone: '当前已完成全部基础安全项，账号安全状况良好。',
         riskLow: '低风险',
         riskMedium: '中风险',
         riskHigh: '高风险'
@@ -301,7 +306,9 @@ export default {
       },
       expLog: {
         title: '最近经验记录',
-        empty: '暂无经验记录'
+        retentionHint: '仅展示近 {days} 天记录',
+        loadFailed: '经验记录加载失败，请重试',
+        empty: '近 30 天暂无经验记录'
       },
       rules: {
         title: '等级规则一览'
@@ -399,6 +406,9 @@ export default {
       products: '商品'
     },
     commentOn: '评论于',
+    viewOriginalWork: '查看原作品',
+    commentedAction: '发表了评论',
+    repliedAction: '回复了',
     empty: { works: '还没有发布作品', posts: '还没有发布动态', favorites: '还没有收藏内容', publicFavorites: '这位用户还没有公开的作品收藏', comments: '还没有发表评论', followers: '还没有粉丝', following: '还没有关注其他人' },
     privateList: { followers: '这位用户未公开粉丝列表', following: '这位用户未公开关注列表' },
     birthdayMonthDay: '生日 {month}月{day}日',

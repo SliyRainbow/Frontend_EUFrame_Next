@@ -1,5 +1,5 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
-import { normalizeThemeSettings, type ThemeSettings } from '../model/theme-settings'
+import { normalizeThemeSettings, type ThemeSettings } from '../model/settings'
 
 /**
  * 我的主题：每人一份，只认登录身份（接口不接受 userId）。

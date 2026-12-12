@@ -9,8 +9,8 @@ export default {
   videoCarousel: { likes: '喜欢 {count}', label: '精选视频', carousel: '轮播', watch: '观看视频', selectLabel: '选择精选视频', select: '切换到 {title}', previous: '上一个精选视频', next: '下一个精选视频' },
   contentDiscovery: {
     allCategories: '全部分类', browseCatalogue: '浏览完整目录',
-    recommendationEnd: '本批推荐已浏览完，可以换一批或继续浏览完整目录。',
-    emptyRecommendations: '暂时没有匹配的推荐，可以浏览完整目录。',
+    recommendationEnd: '已经没有余粮啦，看看其他内容吧~',
+    emptyRecommendations: '暂时没有匹配的推荐，试试切换其他分类或排序吧~',
     shuffle: '换一换', refresh: '刷新',
     recommended: '推荐', loadFailed: '内容加载失败，请重试', empty: '暂无可展示的作品',
     all: '全部', latest: '最新', trending: '热门', ordering: '内容排序', categories: '选择子分类',
@@ -77,7 +77,7 @@ export default {
       // 列表不做逐人的阅读权限判断，受限帖子的正文一律不下发；这里只说清楚怎么看得到
       restricted: {
         REPLY: '正文回复后可见',
-        VIP: '正文仅 VIP 可见',
+        VIP: '正文仅通行证持有者可见',
         other: '正文请进入帖子查看'
       },
       signIn: {
@@ -126,7 +126,7 @@ export default {
     gallery:    { title: '图库',     description: '一图胜千言，记录与分享精彩瞬间', shelves: { popular: { title: '精选画廊', subtitle: '社区热度与高赞视觉艺术精选', viewWork: '欣赏图集', previous: '上一组图集', next: '下一组图集', empty: '暂无精选图集' }, trending: { title: '热门画集', subtitle: '发现近期最受欢迎的插画与图集作品' } }, sections: { allGenres: '全部', explore: '探索图集', exploreSubtext: '浏览创作者发布的全部画集与视觉作品' } },
     music:      { title: '音乐', description: '跨越流派的声音，唤起每一次共鸣', emptyAll: '暂时还没有发布音乐', fallback: { artist: '未知音乐人', single: '单曲', untitled: '未命名曲目' }, collections: { back: '返回音乐首页', navigation: '音乐列表分类', loadFailed: '音乐列表加载失败，请稍后重试', loadMoreFailed: '加载更多音乐失败', retry: '重试', popular: { tab: '热门', title: '热门音乐', description: '社区近期最受关注的音乐', empty: '暂无热门音乐' }, latest: { tab: '最新', title: '最新音乐', description: '刚刚发布的新曲与新作', empty: '暂无最新音乐' } } },
     games:      { title: '游戏',     description: '发现好玩的游戏，分享你的战绩', shelves: { popular: { title: '热玩精选', subtitle: '近期社区热度较高的游戏作品', ranking: '热门排行', featuredLabel: '编辑精选', viewsLabel: '浏览', likesLabel: '喜欢', publisherLabel: '发布者', engineLabel: '引擎', carousel: '轮播', viewGame: '探索游戏', otherSelections: '其他精选游戏', previous: '上一款游戏', next: '下一款游戏', selectGame: '切换到 {title}', empty: '暂无热门游戏', error: '热门游戏加载失败' } }, sections: { latest: '最新上架', latestSubtext: '最近发布和收录的游戏资源', loadFailed: '游戏列表加载失败，请稍后重试', retry: '重试', empty: '暂无游戏内容' } },
-    literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', covers: '作品封面', carousel: '轮播', viewWork: '阅读作品', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
+    literature: { title: '文学',     description: '从短篇到长卷，享受沉浸式阅读', readingMinutes: '{count} 分钟', readingHours: '{count} 小时', metrics: { words: '篇幅', readingTime: '阅读时间', views: '阅读', likes: '喜欢' }, shelves: { popular: { title: '热门阅读', subtitle: '从封面、摘要与读者热度中挑选下一篇作品', ranking: '读者热榜', covers: '作品封面', carousel: '轮播', viewWork: '阅读作品', previous: '上一篇作品', next: '下一篇作品', selectBook: '切换到 {title}', empty: '暂无热门文学', error: '热门文学加载失败' } }, sections: { latest: '最新作品', latestSubtext: '刚刚发布的故事与长短篇作品', loadFailed: '文学列表加载失败，请稍后重试', retry: '重试', empty: '暂无文学作品' } },
     community:  { title: '社区讨论', description: '在这里说出你的想法' },
     market: {
       home: {
@@ -171,7 +171,11 @@ export default {
       },
       detail: {
         totalPrice: '{count} 件商品合计 {price}，不含运费与结算优惠',
-        gallery: '商品图册',
+        gallery: '商品媒体与图册',
+        videoTab: '视频',
+        photosTab: '图册',
+        galleryVideo: '商品介绍视频',
+        mediaModeSwitch: '切换商品视频与图册',
         previewImage: '查看大图',
         noImage: '暂无商品图片',
         imageLoadFailed: '商品图片加载失败',
@@ -335,6 +339,9 @@ export default {
       detailTitle: '订单详情',
       orderInfo: '订单信息',
       orderAmount: '订单金额',
+      paidAmount: '实付款',
+      payableAmount: '应付款',
+      priceBreakdown: '价格明细',
       // 合计怎么来的：买家、店主、平台的订单详情共用
       charges: {
         goods: '商品金额',
@@ -399,6 +406,7 @@ export default {
         note: '商家留言',
         notShipped: '商家还没有发货，请耐心等待。'
       },
+      orderNoLabel: '订单号',
       orderNo: '订单号 {no}',
       merchant: '商户 {id}',
       linesSummary: '{names} 等 · 共 {count} 件',
@@ -458,6 +466,7 @@ export default {
       back: '返回售后列表',
       empty: '还没有售后记录。需要退款时，在订单详情里点「申请售后」。',
       loadFailed: '售后信息加载失败，请重试',
+      orderNoLabel: '订单号',
       orderNo: '订单号 {no}',
       detail: '查看详情',
       viewOrder: '查看订单',
@@ -611,6 +620,7 @@ export default {
   download: {
     settings: {
       title: '资源下载设置', description: '按文件设置下载条件，额外附件也在这里添加。在线播放和阅读遵循各自权限。',
+      extraTitle: '附加下载文件（选填）', extraDescription: '用于挂载攻略手册、设定集、工程源码等独立附件；上方主媒体的下载条件请直接在对应卡片中设置。',
       count: '{count} 项资源', permissionFor: '{name}的下载条件',
       permission: '下载条件', attachment: '附件', attachments: '其他资源', add: '添加下载附件', remove: '移除附件', fileType: '文件类型', unnamed: '资源 #{id}',
       policies: { ALLOW: '允许下载', DISABLED: '禁止下载', SIGNIN: '登录后下载', REPLY: '评论后下载', PASS: '有效通行证可下载' }
@@ -625,7 +635,7 @@ export default {
     feedback: { started: '已开始下载所选资源' },
     groups: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包', ebook: '小说电子书' },
     ebook: { EPUB: 'EPUB · 支持章节目录', TXT: 'TXT · UTF-8 纯文本', MOBI: 'MOBI · 兼容 Kindle 阅读器', notice: '导出当前已发布的全部章节。EPUB 和 MOBI 包含目录；正文插图以文字说明保留。请选择适合阅读器的格式，生成可能需要一些时间。', failed: '电子书下载失败，请稍后重试' },
-    resource: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包' }
+    resource: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '压缩包', document: '文档附件' }
   },
   taxonomy: {
     allCategories: '全部',
@@ -690,6 +700,24 @@ export default {
       notFound: '游戏资源不存在', loadFailed: '游戏详情加载失败', retry: '重新加载', emptyBody: '发布者暂未补充游戏介绍。',
       descriptionTitle: '游戏介绍', infoTitle: '游戏信息', releaseDate: '发行日期', platformsLabel: '支持平台', versionsLabel: '版本', updatedAt: '最后更新于 {date}',
       cover: { title: '游戏封面与资料', viewer: '查看 {title} 的封面', expand: '查看完整封面', loadFailed: '游戏封面加载失败，请重试' },
+      showcase: {
+        title: '游戏预览与资料',
+        viewer: '查看 {title} 的第 {index} 项展示内容',
+        expand: '放大查看当前截图',
+        previous: '上一项预览',
+        next: '下一项预览',
+        filmstrip: '宣传视频与实机截图列表',
+        videoThumb: '宣传视频 {index}',
+        imageThumb: '实机截图 {index}',
+        playVideo: '播放视频',
+        pauseVideo: '暂停视频',
+        muteVideo: '静音',
+        unmuteVideo: '开启声音',
+        fullscreenVideo: '全屏播放',
+        seekVideo: '播放进度',
+        retryVideo: '重新加载',
+        videoLoadFailed: '宣传视频暂时无法加载，请切换查看其他内容或稍后重试'
+      },
       packages: { codeCopied: '提取码已复制', copyFailed: '复制失败，请手动复制提取码' },
       platforms: { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', IOS: 'iOS', WEB: 'Web', OTHER: '其他平台' },
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
@@ -714,7 +742,7 @@ export default {
   },
   music: {
     metadata: { views: '浏览', likes: '点赞' },
-    player: { region: '播放器', previous: '上一首', next: '下一首', play: '播放', pause: '暂停', seek: '播放进度', volume: '音量', repeat: '循环模式：{mode}', mute: '静音', unmute: '取消静音', queue: '播放列表', expandQueue: '展开播放列表', collapseQueue: '收起播放列表', trackPosition: '第 {current} / {total} 首', openFull: '全屏播放', error: '音频播放失败，请尝试其他曲目', repeatModes: { off: '不循环', all: '列表循环', one: '单曲循环' } },
+    player: { region: '播放器', previous: '上一首', next: '下一首', play: '播放', pause: '暂停', seek: '播放进度', volume: '音量', repeat: '循环模式：{mode}', mute: '静音', unmute: '取消静音', queue: '播放列表', expandQueue: '展开播放列表', collapseQueue: '收起播放列表', trackPosition: '第 {current} / {total} 首', releasedOn: '发行于 {date}', openFull: '全屏播放', error: '音频播放失败，请尝试其他曲目', repeatModes: { off: '不循环', all: '列表循环', one: '单曲循环' } },
     source: { none: '这个作品暂时没有可播放的音频来源。' },
     lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', tooLarge: '歌词超过 256 KiB，无法在播放器中预览。请使用较小的歌词文件。', retry: '重试', backToCurrent: '回到当前歌词' },
     detail: {
@@ -733,10 +761,6 @@ export default {
       retry: '重新加载',
       // 描述与简介
       emptyDescription: '暂无简介', emptySourceTitle: '暂无视频', emptySource: '此作品暂时没有可播放的视频来源。',
-      // 推广卡片
-      promotionTag: '推广',
-      promotionTitle: '加入 EUFrame Pro 创作者计划',
-      promotionSubtitle: '解锁 4K 原图下载、无限云存储空间、专属专题推荐。',
       // 播放器设置里的字幕项
       subtitles: { label: '字幕', off: '关闭', tooLarge: '字幕超过 10 MiB，无法在播放器中预览。视频仍可播放，请使用较小的字幕文件。', loadFailed: '字幕加载失败，可在字幕设置中重新选择以重试。' },
       // 弹幕输入栏
@@ -828,15 +852,15 @@ export default {
     nav: {
       mobileLabel: '创作中心页面',
       groups: { workspace: '创作工作台', site: '站点' },
-      items: { home: '创作首页', content: '作品管理', topics: '我的帖子', media: '媒体库', data: '数据概览', new: '新建作品', returnHome: '返回主站' }
+      items: { home: '创作首页', content: '我的作品', topics: '我的帖子', media: '我的文件', data: '数据概览', new: '新建作品', returnHome: '返回主站' }
     },
     mediaLibrary: {
-      title: '媒体库', description: '查看和管理你上传的图片、视频、音频及其他文件。',
+      title: '我的文件', description: '查看和管理你上传的图片、视频、音频及其他文件。',
       type: '文件类型', allTypes: '全部类型', status: '状态', refresh: '刷新', loadMore: '加载更多',
-      empty: '暂无符合条件的文件', loadFailed: '媒体库加载失败，请重试',
+      empty: '暂无符合条件的文件', loadFailed: '文件列表加载失败，请重试',
       rename: '重命名', delete: '删除', filename: '文件名', extensionHint: '请保留原文件扩展名。重命名不会改变文件地址。',
       protectedHint: '正在被作品、修订稿、头像或其他站内内容使用的文件，需要先解除引用再删除。', inUse: '使用中',
-      deleteConfirm: '确定删除「{name}」？删除后无法恢复，文件将从媒体库移除并清理。',
+      deleteConfirm: '确定删除「{name}」？删除后无法恢复，文件将从我的文件中移除并清理。',
       renameFailed: '重命名失败，请重试', deleteFailed: '删除失败，请重试',
       statuses: { READY: '可用', UPLOADING: '上传中', PROCESSING: '处理中', FAILED: '失败', QUARANTINED: '已隔离' }
     },
@@ -853,11 +877,11 @@ export default {
       quick: { title: '快捷操作' }
     },
     works: {
-      seoTitle: '作品管理', title: '作品管理', description: '按类型、状态和表现管理全部作品', loadFailed: '作品列表加载失败，请稍后重试', emptyTitle: '没有匹配的作品', emptyDescription: '调整筛选条件，或创建一份新作品。',
+      seoTitle: '我的作品', title: '我的作品', description: '按类型、状态和互动表现查看与管理你发布的全部作品', loadFailed: '作品列表加载失败，请稍后重试', emptyTitle: '没有匹配的作品', emptyDescription: '调整筛选条件，或创建一份新作品。',
       filters: { type: '作品类型', status: '作品状态', sort: '排序方式', allTypes: '全部类型', allStatuses: '全部状态' },
       sort: { UPDATED: '最近更新', VIEWS: '访问最多', LIKES: '点赞最多' },
       columns: { work: '作品', status: '状态', updated: '更新时间', action: '操作' },
-      actions: { edit: '编辑', view: '查看', delete: '删除' },
+      actions: { edit: '编辑', view: '查看', viewUnavailable: '仅已发布作品可查看公开页', delete: '删除' },
       deleteDialog: {
         title: '删除作品', message: '删除「{title}」后，它会从作品页、搜索和你的作品列表里消失，且无法恢复。确定删除吗？',
         confirm: '删除', cancel: '取消', deleted: '已删除「{title}」'
@@ -868,7 +892,7 @@ export default {
       seoTitle: '数据概览', title: '数据概览', description: '作品累计指标、发布状态与已发布作品排行', loadFailed: '数据概览加载失败，请稍后重试',
       types: { title: '已发布作品类型', publishedTotal: '共 {count} 个已发布作品' },
       top: { title: 'Top 作品', description: '按累计作品访问排序', empty: '暂无可排行的作品' },
-      methodology: { title: '指标口径', description: '访问、点赞、评论和收藏均来自当前作品统计投影，为累计值。访问不等同于有效播放；评论为累计创建数；收藏不代表独立收藏用户数。' }
+      methodology: { title: '统计说明', description: '本页汇总你名下未删除作品（不含社区帖子）的实时累计数据。其中，访问按作品详情页打开计次，同一访客单日重复打开仅计 1 次（不代表音视频完播）；点赞、可见评论与收藏在取消或删除后会同步扣减。' }
     },
     list: {
       seoTitle: '创作中心', seoDescription: '管理你的视频与音乐作品。', title: '创作中心', description: '管理已发布作品，并创建视频或音乐内容', filters: '作品类型筛选',
@@ -888,7 +912,7 @@ export default {
       FORUM: { label: '帖子', description: '在社区讨论发布话题帖或提问帖' }
     },
     visibility: { PUBLIC: '公开', MEMBERS_ONLY: '仅成员', PRIVATE: '私密', UNLISTED: '不公开列出' },
-    rating: { GENERAL: '全年龄', TEEN: '青少年', MATURE: '成人指导', ADULT: '仅限成人' },
+    rating: { GENERAL: '全年龄', TEEN: '青少年', ADULT: '仅限成人' },
     editor: {
       savedNeedsReload: '作品已保存，但编辑数据尚未同步。请先复制需要保留的本地更改，再重新载入后继续编辑。',
       notice: {
@@ -918,24 +942,64 @@ export default {
       lyricsPreviewHint: '播放器预览歌词最多支持 256 KiB；较大的文件可保存，但不能在播放器中预览。',
       upload: '上传', chooseLibrary: '从资源库选择', replaceUpload: '上传替换', replaceLibrary: '从资源库替换', remove: '移除', restoring: '正在恢复媒体信息', restoreFailed: '无法恢复该媒体，请重新选择或上传', previewLoading: '正在加载预览', previewFailed: '预览不可用',
       library: {
-        title: { select: '媒体资源库', insert: '从资源库插入', add: '从资源库添加' },
+        title: { select: '我的文件', insert: '从我的文件插入', add: '从我的文件添加' },
         hint: { select: '可多选', insert: '可多选，按点选的顺序插入', add: '可多选，按点选的顺序添加' },
         confirm: { select: '选择', insert: '插入', add: '添加' },
         confirmCount: { select: '选择（{count}）', insert: '插入（{count}）', add: '添加（{count}）' },
         picked: '已选 {count} 项', pickedOf: '已选 {count} / {max} 项', clear: '清空', full: '已选满，取消一项才能换选', used: '已添加',
-        loading: '正在加载', failed: '资源库加载失败', empty: '暂无可用媒体', retry: '重试', loadMore: '加载更多'
+        loading: '正在加载', failed: '我的文件加载失败', empty: '暂无可用文件', retry: '重试', loadMore: '加载更多'
       },
       kind: { IMAGE: '图片', VIDEO: '视频', AUDIO: '音频', SUBTITLE: '字幕', LYRICS: '歌词', ARCHIVE: '压缩包', DOCUMENT: '文档', OTHER: '文件' }
     },
     video: {
-      section: '视频分集', description: '按播放顺序维护分集，至少一集才能提交审核。', addEpisode: '添加分集', episodeNumber: '第 {number} 集', episodeTitle: '分集标题', videoAsset: '视频文件', posterAsset: '分集海报', removeEpisode: '删除分集', empty: '添加第一个视频分集'
+      section: '视频分集', description: '按播放顺序维护分集，至少一集才能提交审核。', addEpisode: '添加分集', episodeNumber: '第 {number} 集', episodeTitle: '分集标题', videoAsset: '视频文件', posterAsset: '分集海报', removeEpisode: '删除分集', empty: '添加第一个视频分集',
+      subtitles: {
+        title: '字幕（可选）',
+        hint: '支持 VTT、SRT、ASS、SSA 多语字幕直传，播放器内可切换语种或关闭。',
+        add: '添加字幕',
+        file: '字幕文件',
+        language: '字幕语种',
+        label: '显示名称',
+        labelPlaceholder: '如：简体中文、English',
+        bilingualZhEn: '中英双语',
+        default: '默认开启',
+        remove: '删除字幕',
+        languages: {
+          'zh-CN': '简体中文',
+          'zh-TW': '繁體中文',
+          en: 'English',
+          ja: '日本語',
+          ko: '한국어',
+          ru: 'Русский',
+          es: 'Español',
+          fr: 'Français',
+          de: 'Deutsch',
+          und: '其他语言'
+        },
+        issues: {
+          fileRequired: '请上传或选择字幕文件，或删除此字幕项。',
+          duplicate: '同一分集下不能重复添加相同语种与文件的字幕，且同一语种只能设一条默认字幕。'
+        }
+      }
     },
     music: {
-      section: '专辑与曲目', description: '维护专辑元数据及曲目顺序，至少一首曲目才能提交审核。', addTrack: '添加曲目', albumTitle: '专辑名称', albumArtist: '专辑艺人', releaseDate: '发行日期', trackNumberLabel: '曲目 {number}', trackTitle: '曲目标题', artist: '艺人', discNumber: '碟号', trackNumber: '曲号', audioAsset: '音频文件', coverAsset: '曲目封面', lyricsOptional: '歌词（可选）', lyricsDeferred: '歌词正文与歌词文件可稍后补充，不阻塞作品主流程。', removeTrack: '删除曲目', empty: '添加第一首音乐曲目'
+      section: '专辑与曲目', description: '维护专辑元数据及曲目顺序，至少一首曲目才能提交审核。', addTrack: '添加曲目', albumTitle: '专辑名称', albumArtist: '专辑艺人', releaseDate: '发行日期', trackNumberLabel: '曲目 {number}', trackTitle: '曲目标题', artist: '艺人', discNumber: '碟号', trackNumber: '曲号', audioAsset: '音频文件', coverAsset: '曲目封面', lyricsOptional: '歌词（可选）', removeTrack: '删除曲目', empty: '添加第一首音乐曲目',
+      lyricsSection: {
+        file: '歌词文件',
+        format: '歌词解析模式',
+        formats: { LRC: 'LRC 时间轴滚动歌词', PLAIN: 'TXT 纯文本歌词' },
+        offsetMs: '时间轴偏移（毫秒）',
+        offsetHint: '正数延后显示、负数提前显示（如 +200 或 -300），仅对 LRC 时间轴歌词生效。',
+        emptyHint: '支持直传 .lrc 时间轴歌词或 .txt 纯文本歌词文件，自动识别格式并支持毫秒级时间轴校准。',
+        legacyBadge: '内嵌歌词',
+        legacyInlineNotice: '当前曲目包含历史迁移的内嵌文本歌词；上传新的 .lrc 或 .txt 文件即可直接替换。',
+        clearLegacy: '清除歌词'
+      }
     },
     gallery: {
       section: '图集图片', description: '拖动图片或用箭头调整顺序；没有指定封面时，列表里用第一张作封面。', add: '添加图片', fromLibrary: '从资源库选择',
       layout: '展示布局', layouts: { MASONRY: '瀑布流', GRID: '网格', SLIDESHOW: '幻灯片' }, count: '{count} / {max} 张',
+      batchDownloadLabel: '原图下载', mixedDownloadPolicy: '各图独立设置',
       empty: '还没有图片', dropHint: '把图片拖到这里，或点击选择（{rules}）',
       imageNumber: '第 {number} 张', editDetails: '编辑第 {number} 张的说明', hasDetails: '已填写说明', details: '第 {number} 张的说明',
       imageTitle: '图片标题', caption: '说明', altText: '替代文字', altTextHelp: '给读屏软件的简短描述',
@@ -949,6 +1013,35 @@ export default {
     game: {
       infoSection: '游戏信息', infoDescription: '选填，填了的会显示在游戏页的信息栏里。',
       developer: '开发者', engine: '游戏引擎', enginePlaceholder: '如 Unity、RPG Maker', releaseDate: '首发日期',
+      showcase: {
+        section: '宣传视频与实机截图',
+        description: '选填。支持添加实机试玩视频与游戏截图组成详情页首屏轮播；展示时视频排在最前，随后衔接作品封面与其余截图。',
+        count: '{count} / {max} 项（视频 {videos} / {maxVideos}）',
+        upload: '上传视频 / 截图',
+        libraryImages: '从资源库选图',
+        libraryVideos: '从资源库选视频',
+        empty: '拖入或点击添加试玩视频与实机截图（选填）',
+        dropHint: '{rules}',
+        itemNumber: '宣传素材 {number}',
+        previewItem: '预览第 {number} 项宣传素材',
+        videoBadge: '视频',
+        coverBadge: '封面',
+        moveBefore: '前移',
+        moveAfter: '后移',
+        setCover: '设为作品封面',
+        remove: '移除此项',
+        captionLabel: '第 {number} 项说明',
+        captionPlaceholder: '选填简短说明，如：实机战斗演示',
+        dismiss: '关闭提示',
+        unsupported: '未能添加 {names}（{rules}）。',
+        overflow: '最多添加 {max} 项宣传素材，有 {count} 项未添加。',
+        videoOverflow: '最多添加 {max} 个宣传视频，有 {count} 个视频未添加。',
+        alreadyAdded: '已跳过列表中已有的素材。',
+        issues: {
+          too_many: '宣传素材最多添加 {max} 项。',
+          too_many_videos: '宣传视频最多添加 {maxVideos} 个。'
+        }
+      },
       releasesSection: '版本与下载', releasesDescription: '每个版本下可以放站内资源文件或网盘链接，提交审核前至少要有一个下载资源；游戏页按这里的顺序展示版本。',
       supportedHosts: '支持的网盘：{names}',
       addRelease: '添加版本', addFirstRelease: '添加第一个版本', emptyReleases: '在版本下放资源文件或网盘链接',
@@ -983,6 +1076,6 @@ export default {
         issues: { required: '提交前至少写好一章。', too_many: '一部作品最多 2000 章。' }
       }
     },
-    validation: { formInvalid: '请检查必填项、媒体文件和排序编号后重试。', required: '请填写必填项。', invalid: '输入格式不正确。', too_long: '内容超过允许长度。', too_many: '条目数量超过上限。', duplicate: '存在重复条目。', image_not_allowed: '作品说明里不能插入图片，请把图片放到图集区。', host_not_allowed: '暂不支持这个网站的链接。' }
+    validation: { formInvalid: '请检查必填项、媒体文件和排序编号后重试。', required: '请填写必填项。', invalid: '输入格式不正确。', too_long: '内容超过允许长度。', too_many: '条目数量超过上限。', too_many_videos: '视频数量超过上限。', duplicate: '存在重复条目。', image_not_allowed: '作品说明里不能插入图片，请把图片放到图集区。', host_not_allowed: '暂不支持这个网站的链接。' }
   }
 }

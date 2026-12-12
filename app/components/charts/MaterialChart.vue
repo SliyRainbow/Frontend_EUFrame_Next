@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import type { ChartDatum } from '../../features/analytics/model/chart'
-import { materialChartOptions } from '../../features/analytics/presentation/material-chart-options'
+import { materialChartOptions } from '../../features/analytics/presentation/materialChartOptions'
 import { useMaterialChartPalette } from '../../composables/ui/useMaterialChartPalette'
 
 const props = defineProps<{ kind: 'distribution' | 'comparison', items: ChartDatum[], label: string, activeKey?: string | null }>()

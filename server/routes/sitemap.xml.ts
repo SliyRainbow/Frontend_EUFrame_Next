@@ -1,5 +1,5 @@
 import { defineEventHandler, setHeader } from 'h3'
-import { resolveSiteOrigin, resolveSiteUrl } from '../../app/utils/site-url'
+import { resolveSiteOrigin, resolveSiteUrl } from '../../app/utils/siteUrl'
 
 const PUBLIC_PATHS = [
   '/',

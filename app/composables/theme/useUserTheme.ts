@@ -5,7 +5,7 @@
 import { computed } from 'vue'
 import { useState } from '#imports'
 import type { UserProfileVO } from '../../features/user/api/profile'
-import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../features/theme/model/theme-settings'
+import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../features/theme/model/settings'
 
 /** 站点默认的设置：只读，给没主题时的布局取值用。 */
 const SITE_DEFAULT: Readonly<ThemeSettings> = Object.freeze(defaultThemeSettings())

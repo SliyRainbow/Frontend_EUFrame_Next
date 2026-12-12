@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { navigateTo, useI18n, useRoute } from '#imports'
 import MascotMaintenanceStage from '../mascot/MascotMaintenanceStage.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { resolveSafeMaintenanceReturnPath } from '../../features/system/model/site-policy'
+import { resolveSafeMaintenanceReturnPath } from '../../features/system/model/sitePolicy'
 
 const { t } = useI18n()
 const route = useRoute()

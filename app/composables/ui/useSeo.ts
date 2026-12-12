@@ -4,7 +4,7 @@
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { useHead, useRequestURL, useRuntimeConfig, useSeoMeta } from '#imports'
-import { resolveSiteOrigin, resolveSiteUrl } from '../../utils/site-url'
+import { resolveSiteOrigin, resolveSiteUrl } from '../../utils/siteUrl'
 
 export interface SeoOptions {
   /** 页面标题，不带 ' - EUFrame NEXT' 后缀；titleTemplate 会自动拼接 */

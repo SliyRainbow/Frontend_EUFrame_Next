@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import RichTextContent from '../common/RichTextContent.vue'
+import RichTextContent from '../shared/RichTextContent.vue'
 import type { DocumentDetail, DocumentSummary } from '../../features/content/model/documentation'
 
 const props = defineProps<{ document: DocumentDetail; related: DocumentSummary[] }>()
@@ -50,7 +50,6 @@ function scrollToHeading(id: string) { body.value?.querySelector<HTMLElement>(`#
   .documentation-sidebar {
     max-height: max(8rem, calc(100dvh - 14rem));
     overflow-y: auto;
-    scrollbar-width: thin;
     overscroll-behavior-y: contain;
   }
 }

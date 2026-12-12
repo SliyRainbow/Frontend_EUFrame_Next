@@ -23,11 +23,14 @@ export default {
       picker: 'Smilies',
       preview: '[smiley]'
     },
-    // 评论/回复编辑框的通用工具按钮：论坛与各类作品评论区共用一套，不按内容类型分文案
+    // 评论/回复编辑框的通用工具按钮与未登录引导：论坛与各类作品评论区共用一套，不按内容类型分文案
     commentEditor: {
       attachImage: 'Insert image',
       removeImage: 'Remove this image',
-      insertCode: 'Insert code block'
+      insertCode: 'Insert code block',
+      guestPrefix: 'Please',
+      guestLogin: 'sign in',
+      guestSuffix: 'to leave a comment'
     },
     // 作者账号被封禁后，其帖子、楼层与作品评论原地换成屏蔽提示：论坛与各类作品评论区共用
     bannedAuthor: {
@@ -59,7 +62,7 @@ export default {
     reset: 'Reset',
     loading: 'Loading...',
     loadingMore: 'Loading...',
-    noMoreContent: 'No more content',
+    noMoreContent: 'No more content left — try exploring something else~',
     relativeTime: {
       justNow: 'Just now',
       minutes: '{count} min ago',
@@ -89,6 +92,16 @@ export default {
       empty: 'Pick an image first',
       processing: 'Processing...',
       confirm: 'Apply'
+    },
+    mediaPlayer: {
+      play: 'Play video',
+      pause: 'Pause video',
+      seek: 'Seek video',
+      mute: 'Mute',
+      unmute: 'Unmute',
+      fullscreen: 'Toggle fullscreen',
+      loadFailed: 'Unable to load video',
+      retry: 'Retry'
     }
   },
   auth: {
