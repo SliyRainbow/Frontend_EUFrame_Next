@@ -27,7 +27,19 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
   const respond = (route: Route) => {
     const url = new URL(route.request().url())
     const query = url.searchParams
-    const type = query.get('type')!.toUpperCase()
+    const rawType = query.get('type')
+    if (!rawType) {
+      return fulfill(route, {
+        items: [],
+        hasMore: false,
+        nextCursor: null,
+        size: Number(query.get('size') ?? 20),
+        personalized: false,
+        seed: 1,
+        reasons: []
+      })
+    }
+    const type = rawType.toUpperCase()
     const category = query.get('category')
     const sort = url.pathname === '/api/v1/recommendations' ? 'recommended' : query.get('sort')
     requests.push({ type, category, sort })
