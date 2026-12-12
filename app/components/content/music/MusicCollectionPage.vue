@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import type { ContentFeedSort } from '../../../features/content/model/content-feed'
+import type { ContentFeedSort } from '../../../features/content/model/feed'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useContentFeed } from '../../../composables/content/useContentFeed'
-import { useFeedRevalidation } from '../../../composables/content/useFeedRevalidation'
 import { useWaterfallGrid } from '../../../composables/ui/useWaterfallGrid'
-import { mapContentToMusicTrack } from '../../../features/content/presentation/content-feed-mappers'
-import { MUSIC_CARD_GRID_CLASS } from '../../../features/content/presentation/content-card-layout'
+import { mapContentToMusicTrack } from '../../../features/content/presentation/feedMappers'
+import { MUSIC_CARD_GRID_CLASS } from '../../../features/content/presentation/cardLayout'
 import PageHeader from '../common/PageHeader.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
@@ -34,7 +34,8 @@ const feed = useContentFeed({
   apiBase: config.public.apiBase,
   cacheKey: `music-feed:${props.collection}`
 })
-useFeedRevalidation(feed)
+const { sessionKey } = useAuthSession()
+watch(sessionKey, () => { void feed.loadInitial() }, { flush: 'post' })
 
 const grid = ref<HTMLElement | null>(null)
 const loadMoreError = ref(false)
@@ -75,7 +76,7 @@ async function loadMore(continueWindow = false) {
       <MusicMiniCardSkeleton v-for="index in 10" :key="index" />
     </section>
 
-    <EmptyState v-else-if="showEmpty" :message="t(`pages.music.collections.${collection}.empty`)" />
+    <EmptyState v-else-if="showEmpty" plain :message="t(`pages.music.collections.${collection}.empty`)" />
 
     <template v-else>
       <section ref="grid" data-testid="music-collection-list" :class="MUSIC_CARD_GRID_CLASS">

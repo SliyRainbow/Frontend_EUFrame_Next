@@ -9,8 +9,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ContentCoverPlaceholder from '../content/common/ContentCoverPlaceholder.vue'
-import { formatCount, formatDurationMs } from '../../features/content/presentation/content-feed-mappers'
-import type { ContentFeedItem } from '../../features/content/model/content-feed'
+import { formatCount, formatDurationMs } from '../../features/content/presentation/feedMappers'
+import type { ContentFeedItem } from '../../features/content/model/feed'
 
 const props = defineProps<{ work: ContentFeedItem; href: string }>()
 const { t } = useI18n()

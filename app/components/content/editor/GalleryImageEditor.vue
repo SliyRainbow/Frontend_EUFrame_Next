@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import UMdSelect from '../../UMdSelect.vue'
 import GalleryImageCard from './GalleryImageCard.vue'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import {
@@ -10,10 +11,17 @@ import {
   type ContentDraftValidationIssue,
   type GalleryImageDraft,
   type GalleryLayout
-} from '../../../features/content/model/content-draft'
-import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
+} from '../../../features/content/model/draft'
+import {
+  DOWNLOAD_POLICIES,
+  isDownloadPolicy,
+  resolveAssetDownloadPolicy,
+  type ContentDownloadSettings,
+  type DownloadPolicy
+} from '../../../features/content/model/downloadSettings'
+import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
-import { siteImageSrc, transferFiles } from '../../../features/content/editor/rich-text-image'
+import { siteImageSrc, transferFiles } from '../../../features/content/editor/richTextImage'
 import { useGalleryImageUploads } from '../../../composables/content/useGalleryImageUploads'
 
 const props = defineProps<{
@@ -21,12 +29,15 @@ const props = defineProps<{
   layout: GalleryLayout
   coverAssetId: string
   issues: ContentDraftValidationIssue[]
+  downloadSettings?: ContentDownloadSettings
 }>()
 
 const emit = defineEmits<{
   'update:images': [images: GalleryImageDraft[]]
   'update:layout': [layout: GalleryLayout]
   'update:coverAssetId': [assetId: string]
+  'update:downloadPolicy': [assetId: string, policy: DownloadPolicy]
+  'update:batchDownloadPolicy': [assetIds: string[], policy: DownloadPolicy]
 }>()
 
 const { t, locale } = useI18n()
@@ -55,6 +66,36 @@ const uploads = useGalleryImageUploads({
 
 const selected = computed(() => selectedIndex.value === null ? null : props.images[selectedIndex.value] ?? null)
 const listIssue = computed(() => props.issues.find(issue => issue.path === 'gallery.images'))
+const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
+  value,
+  label: t(`download.settings.policies.${value}`)
+})))
+const batchPolicyValue = computed<string>(() => {
+  if (!props.images.length) return 'ALLOW'
+  const first = resolveAssetDownloadPolicy(props.downloadSettings, props.images[0]?.assetId)
+  return props.images.every(image => resolveAssetDownloadPolicy(props.downloadSettings, image.assetId) === first)
+    ? first
+    : 'MIXED'
+})
+const batchDownloadOptions = computed(() => (
+  batchPolicyValue.value === 'MIXED'
+    ? [{ value: 'MIXED', label: t('creator.gallery.mixedDownloadPolicy') }, ...downloadOptions.value]
+    : downloadOptions.value
+))
+
+function policyOf(assetId: string | undefined): DownloadPolicy {
+  return resolveAssetDownloadPolicy(props.downloadSettings, assetId)
+}
+
+function updateSelectedPolicy(next: string) {
+  if (!selected.value?.assetId || !isDownloadPolicy(next)) return
+  emit('update:downloadPolicy', selected.value.assetId, next)
+}
+
+function updateBatchPolicy(next: string) {
+  if (!isDownloadPolicy(next) || !props.images.length) return
+  emit('update:batchDownloadPolicy', props.images.map(image => image.assetId).filter(Boolean), next)
+}
 const rejectionMessage = computed(() => {
   const rejection = uploads.rejection.value
   if (!rejection) return ''
@@ -195,7 +236,21 @@ function inputValue(event: Event): string {
           {{ t(`creator.gallery.layouts.${option}`) }}
         </button>
       </div>
-      <span data-testid="gallery-image-count" class="text-sm tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.gallery.count', { count: images.length, max: GALLERY_MAX_IMAGES }) }}</span>
+      <div class="flex flex-wrap items-center gap-3">
+        <div v-if="images.length" class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] pl-3 pr-1.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          <UIcon name="i-lucide-download" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
+          <span>{{ t('creator.gallery.batchDownloadLabel') }}</span>
+          <UMdSelect
+            size="xs"
+            :model-value="batchPolicyValue"
+            :options="batchDownloadOptions"
+            :aria-label="t('creator.gallery.batchDownloadLabel')"
+            test-id="gallery-batch-download-policy"
+            @update:model-value="updateBatchPolicy"
+          />
+        </div>
+        <span data-testid="gallery-image-count" class="text-sm tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.gallery.count', { count: images.length, max: GALLERY_MAX_IMAGES }) }}</span>
+      </div>
     </div>
 
     <p v-if="listIssue" data-testid="gallery-images-issue" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ t(`creator.gallery.issues.${listIssue.code}`, { max: GALLERY_MAX_IMAGES }) }}</p>
@@ -255,18 +310,26 @@ function inputValue(event: Event): string {
       </li>
     </ul>
 
-    <section v-if="selected && selectedIndex !== null" data-testid="gallery-image-details" class="grid gap-4 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-4 md:grid-cols-2">
-      <h3 class="text-sm font-semibold md:col-span-2">{{ t('creator.gallery.details', { number: selectedIndex + 1 }) }}</h3>
-      <label class="space-y-1.5">
-        <span class="text-sm font-medium">{{ t('creator.gallery.imageTitle') }}</span>
+    <section v-if="selected && selectedIndex !== null" data-testid="gallery-image-details" class="grid gap-4 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-4 md:grid-cols-3">
+      <h3 class="text-sm font-semibold md:col-span-3">{{ t('creator.gallery.details', { number: selectedIndex + 1 }) }}</h3>
+      <label class="block space-y-1.5">
+        <span class="block text-sm font-medium leading-5">{{ t('creator.gallery.imageTitle') }}</span>
         <input data-testid="gallery-image-title" :value="selected.title" maxlength="200" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateSelected({ title: inputValue($event) })">
       </label>
-      <label class="space-y-1.5">
-        <span class="text-sm font-medium">{{ t('creator.gallery.altText') }}</span>
+      <label class="block space-y-1.5">
+        <span class="block text-sm font-medium leading-5">{{ t('creator.gallery.altText') }}</span>
         <input data-testid="gallery-image-alt" :value="selected.altText" maxlength="300" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" :placeholder="t('creator.gallery.altTextHelp')" @input="updateSelected({ altText: inputValue($event) })">
       </label>
-      <label class="space-y-1.5 md:col-span-2">
-        <span class="text-sm font-medium">{{ t('creator.gallery.caption') }}</span>
+      <UMdSelect
+        size="md"
+        :model-value="policyOf(selected.assetId)"
+        :options="downloadOptions"
+        :label="t('download.settings.permission')"
+        test-id="gallery-image-download-policy"
+        @update:model-value="updateSelectedPolicy"
+      />
+      <label class="block space-y-1.5 md:col-span-3">
+        <span class="block text-sm font-medium leading-5">{{ t('creator.gallery.caption') }}</span>
         <textarea data-testid="gallery-image-caption" :value="selected.caption" maxlength="1000" rows="3" class="w-full resize-y rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateSelected({ caption: inputValue($event) })" />
       </label>
     </section>

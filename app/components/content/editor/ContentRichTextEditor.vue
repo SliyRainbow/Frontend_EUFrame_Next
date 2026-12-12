@@ -10,10 +10,10 @@ import { useI18n } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../../UMdMenu.vue'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MentionPicker from './MentionPicker.vue'
-import { MentionNode } from '../../../features/content/editor/mention-node'
-import { CollapsibleContent, HiddenContent, QuoteTone, ScriptMarks, Spoiler } from '../../../features/content/editor/rich-text-blocks'
-import { HIDDEN_CONTENT_RULES, QUOTE_TONES, isHiddenContentRule, isQuoteTone } from '../../../features/content/model/rich-text-blocks'
-import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
+import { MentionNode } from '../../../features/content/editor/mentionNode'
+import { CollapsibleContent, HiddenContent, QuoteTone, ScriptMarks, Spoiler } from '../../../features/content/editor/richTextBlocks'
+import { HIDDEN_CONTENT_RULES, QUOTE_TONES, isHiddenContentRule, isQuoteTone } from '../../../features/content/model/richTextBlocks'
+import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import {
   RichTextImage,
@@ -21,7 +21,7 @@ import {
   stripImagesFromHtml,
   transferFiles,
   type RichTextImageMode
-} from '../../../features/content/editor/rich-text-image'
+} from '../../../features/content/editor/richTextImage'
 import { useRichTextImageUpload } from '../../../composables/content/useRichTextImageUpload'
 
 const props = withDefaults(defineProps<{

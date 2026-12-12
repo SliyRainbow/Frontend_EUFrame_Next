@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useContentFeedInvalidation } from '../content/useContentFeed'
-import { fetchPrivacySetting, updatePrivacySetting } from '../../features/recommendation/api/privacy-setting'
+import { fetchPrivacySetting, updatePrivacySetting } from '../../features/recommendation/api/privacySetting'
 import type { RecommendationPrivacySetting } from '../../features/recommendation/model/recommendation'
 
 export type RecommendationPrivacyKey = keyof RecommendationPrivacySetting

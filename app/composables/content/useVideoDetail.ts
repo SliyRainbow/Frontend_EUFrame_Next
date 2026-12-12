@@ -6,13 +6,13 @@ import {
   type FetchVideoDetailOptions,
   type VideoDanmakuDTO,
   type VideoDetailDTO
-} from '../../features/content/model/video-detail'
+} from '../../features/content/model/videoDetail'
 import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import type { fetchArticleComments } from '../../features/content/api/article-actions'
-import { fetchVideoEpisodeDanmaku } from '../../features/content/api/video-episode-danmaku'
-import { mapContentArticleToVideoDetail } from '../../features/content/presentation/content-video-detail'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
+import { fetchContentArticle } from '../../features/content/api/article'
+import type { fetchArticleComments } from '../../features/content/api/articleActions'
+import { fetchVideoEpisodeDanmaku } from '../../features/content/api/videoEpisodeDanmaku'
+import { mapContentArticleToVideoDetail } from '../../features/content/presentation/videoDetail'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
 
 async function fetchCanonicalVideoDetail(id: string, options: FetchVideoDetailOptions = {}) {
   const article = await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal })

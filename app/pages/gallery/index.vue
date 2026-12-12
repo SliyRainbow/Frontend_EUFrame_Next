@@ -8,7 +8,7 @@ import ContentDiscoverySection from '../../components/content/common/ContentDisc
 import { useContentDiscovery } from '../../composables/content/useContentDiscovery'
 import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed'
 import { useSeo } from '../../composables/ui/useSeo'
-import { mapContentToGalleryCard } from '../../features/content/presentation/content-feed-mappers'
+import { mapContentToGalleryCard } from '../../features/content/presentation/feedMappers'
 
 const { t } = useI18n()
 const { category, name, description, section } = useContentDiscovery('GALLERY')
@@ -23,7 +23,9 @@ useSeo({
 <template>
   <div>
     <h1 v-if="!category" class="sr-only">{{ t('pages.gallery.title') }}</h1>
-    <ContentCategoryHeader v-else :back-to="section.path" :back-label="t(section.labelKey)" :name="name" :description="description" />
+    <div v-else class="mx-auto w-full max-w-[96rem]">
+      <ContentCategoryHeader :back-to="section.path" :back-label="t(section.labelKey)" :name="name" :description="description" />
+    </div>
     <ContentDiscoverySection type="GALLERY" :hero="hero">
       <template #hero>
         <LoadErrorState v-if="!category && hero.error.value && !items.length" compact :message="t('common.loadFailed')" :pending="hero.pending.value" @retry="hero.loadInitial" />

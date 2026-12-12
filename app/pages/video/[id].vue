@@ -3,7 +3,6 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed } from 'vue'
 import { useRoute } from '#imports'
-import { safeImageUrl } from '../../utils/safe-url'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import VideoPlayerPanel from '../../components/content/detail/VideoPlayerPanel.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
@@ -11,7 +10,7 @@ import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard
 import VideoEpisodeList from '../../components/content/detail/VideoEpisodeList.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../components/common/ReportDialog.vue'
+import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
@@ -67,8 +66,7 @@ const {
   handleCommentLike,
   handleLoadMoreComments,
   handleCommentSortChange,
-  handleViewUser,
-  hasPromotion
+  handleViewUser
 } = useVideoDetailPage()
 
 const report = useReportDialog()
@@ -203,15 +201,6 @@ const reportArticleId = computed(() => {
         </div>
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList v-if="hasRecommendations || showSkeleton || recommendationsPending" class="hidden lg:block" :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
-        <section v-if="hasPromotion" data-testid="video-detail-promotion" class="relative min-h-56 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-slate-950 p-6 text-white">
-          <img loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover opacity-70" :src="safeImageUrl(detail.promotionImageUrl)" alt="">
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
-          <div class="relative mt-20">
-            <span class="rounded bg-white/10 px-2.5 py-1 text-xs">{{ t('video.detail.promotionTag') }}</span>
-            <h2 class="mt-3 text-xl font-bold">{{ t('video.detail.promotionTitle') }}</h2>
-            <p class="mt-2 text-sm text-white/70">{{ t('video.detail.promotionSubtitle') }}</p>
-          </div>
-        </section>
       </template>
     </ContentDetailLayout>
     <ReportDialog

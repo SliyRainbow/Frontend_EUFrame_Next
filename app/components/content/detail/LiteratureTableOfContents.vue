@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { LiteratureDetailChapter } from '../../../features/content/model/literature-detail'
+import type { LiteratureDetailChapter } from '../../../features/content/model/literatureDetail'
 
 /**
  * 小说目录：作品页与阅读页目录栏共用。只列已发布的章节，序号始终保持目录原始章序。

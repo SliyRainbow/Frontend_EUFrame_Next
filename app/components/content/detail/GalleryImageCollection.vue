@@ -5,9 +5,9 @@ import { useI18n } from '#imports'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ImageLightbox from '../common/ImageLightbox.vue'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
-import type { GalleryDetailDTO, GalleryImageView } from '../../../features/content/model/gallery-detail'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
+import type { GalleryDetailDTO, GalleryImageView } from '../../../features/content/model/galleryDetail'
 
 type GalleryImageLoadState =
   | { status: 'loaded'; width: number; height: number }

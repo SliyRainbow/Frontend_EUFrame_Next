@@ -3,8 +3,8 @@ import { computed, ref } from 'vue'
 import MixedContentCard from '../cards/MixedContentCard.vue'
 import MasonryGrid from '../common/MasonryGrid.vue'
 import { useWaterfallGrid } from '../../../composables/ui/useWaterfallGrid'
-import { CONTENT_CARD_COLUMNS, CONTENT_CARD_GRID_CLASSES, useContentCardGap } from '../../../features/content/presentation/content-card-layout'
-import { mapContentSummaryToFeedItem, type ContentSummary } from '../../../features/content/model/content-summary'
+import { CONTENT_CARD_COLUMNS, CONTENT_CARD_GRID_CLASSES, useContentCardGap } from '../../../features/content/presentation/cardLayout'
+import { mapContentSummaryToFeedItem, type ContentSummary } from '../../../features/content/model/summary'
 
 const props = defineProps<{
   items: ContentSummary[]

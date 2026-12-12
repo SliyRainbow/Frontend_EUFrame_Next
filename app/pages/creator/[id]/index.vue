@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { definePageMeta, useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ContentEditorShell from '../../../components/content/editor/ContentEditorShell.vue'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { fetchEditableContentArticle } from '../../../features/content/api/content-authoring'
+import { fetchEditableContentArticle } from '../../../features/content/api/authoring'
 import { routeParamId } from '../../../utils/id'
 import type { Fetcher } from '../../../services/http'
 

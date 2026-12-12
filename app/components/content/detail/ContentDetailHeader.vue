@@ -5,7 +5,7 @@
  */
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
-import type { ContentArticleType } from '../../../features/content/model/content-article'
+import type { ContentArticleType } from '../../../features/content/model/article'
 
 const props = withDefaults(defineProps<{
   testIdPrefix: string

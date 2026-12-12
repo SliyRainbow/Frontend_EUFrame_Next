@@ -3,15 +3,11 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { GamePlatform } from '../../../features/content/model/game'
-import type { GameInfoSummary } from '../../../features/content/presentation/content-game-info'
+import { GAME_PLATFORM_ICONS, type GameInfoSummary } from '../../../features/content/presentation/gameInfo'
 
 const props = withDefaults(defineProps<{ info: GameInfoSummary; variant?: 'inline' | 'card'; loading?: boolean }>(), { variant: 'inline', loading: false })
 const { t } = useI18n()
 
-const PLATFORM_ICONS: Record<GamePlatform, string> = {
-  WINDOWS: 'i-mdi-microsoft-windows', MACOS: 'i-mdi-apple', LINUX: 'i-mdi-linux',
-  ANDROID: 'i-mdi-android', IOS: 'i-mdi-apple-ios', WEB: 'i-lucide-globe', OTHER: 'i-lucide-package'
-}
 /** 字标图标已包含平台名称，辅助文本保留完整名称供屏幕阅读器读取。 */
 const WORDMARK_PLATFORMS: ReadonlySet<GamePlatform> = new Set(['IOS'])
 const facts = computed(() => ([
@@ -49,7 +45,7 @@ const isBalancedCard = computed(() => props.variant === 'card' && (props.loading
         </dt>
         <dd class="game-info__platforms">
           <span v-for="platform in info.platforms" :key="platform" :class="variant === 'card' ? 'game-info__platform-pill' : 'inline-flex items-center gap-1'">
-            <UIcon :name="PLATFORM_ICONS[platform]" class="size-3.5 shrink-0" aria-hidden="true" />
+            <UIcon :name="GAME_PLATFORM_ICONS[platform]" class="size-3.5 shrink-0" aria-hidden="true" />
             <span :class="WORDMARK_PLATFORMS.has(platform) ? 'sr-only' : '@max-[30rem]:sr-only'">{{ t(`game.detail.platforms.${platform}`) }}</span>
           </span>
         </dd>

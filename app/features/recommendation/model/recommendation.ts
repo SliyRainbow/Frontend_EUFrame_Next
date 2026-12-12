@@ -1,5 +1,5 @@
-import type { ContentFeedItem } from '../../content/model/content-feed'
-import type { ContentTagRef } from '../../content/model/content-tag'
+import type { ContentFeedItem } from '../../content/model/feed'
+import type { ContentTagRef } from '../../content/model/tag'
 
 /**
  * 推荐理由那一路（与服务端 RecallChannel 同名）：关注的人发布的、兴趣标签、看过同一部的人也在看（协同过滤）、

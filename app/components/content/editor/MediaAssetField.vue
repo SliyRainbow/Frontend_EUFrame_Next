@@ -3,17 +3,23 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { lookupMediaAssets } from '../../../features/content/api/content-media-assets'
+import { lookupMediaAssets } from '../../../features/media/api/assets'
 import {
   MEDIA_ASSET_KIND_BY_FIELD,
   type MediaAssetFieldKind,
   type MediaAssetSummary
-} from '../../../features/content/model/media-asset'
-import { useMediaUpload, type MediaUploadTaskView } from '../../../composables/content/useMediaUpload'
+} from '../../../features/media/model/asset'
+import {
+  DOWNLOAD_POLICIES,
+  isDownloadPolicy,
+  type DownloadPolicy
+} from '../../../features/content/model/downloadSettings'
+import { useMediaUpload, type MediaUploadTaskView } from '../../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from './MediaAssetPreview.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import UMdSelect from '../../UMdSelect.vue'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -21,11 +27,15 @@ const props = withDefaults(defineProps<{
   kind?: MediaAssetFieldKind
   required?: boolean
   layout?: 'card' | 'row'
+  showDownloadPolicy?: boolean
+  downloadPolicy?: DownloadPolicy
   testId?: string
 }>(), {
   kind: 'image',
   required: false,
   layout: 'card',
+  showDownloadPolicy: false,
+  downloadPolicy: 'ALLOW',
   testId: 'media-asset-field'
 })
 
@@ -33,6 +43,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   /** 用户新选定了一个资源（上传完成或从资源库选）；游戏据文件名预填平台与架构 */
   'asset-picked': [asset: { id: string, originalFilename: string }]
+  'update:downloadPolicy': [policy: DownloadPolicy]
 }>()
 
 const { t } = useI18n()
@@ -52,7 +63,15 @@ const currentTaskId = ref<string | null>(null)
 const current = computed(() => tasks.value.find(task => task.id === currentTaskId.value) ?? null)
 // 文件框的种类与上传设置的类别同名（image、video…）
 const policy = useUploadPolicy()
+const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
+  value,
+  label: t(`download.settings.policies.${value}`)
+})))
 const acceptedTypes = computed(() => policy.accept(props.kind))
+
+function onDownloadPolicyChange(next: string): void {
+  if (isDownloadPolicy(next)) emit('update:downloadPolicy', next)
+}
 const uploadClosed = computed(() => policy.closed(props.kind))
 const mediaKind = computed(() => MEDIA_ASSET_KIND_BY_FIELD[props.kind])
 const uploadBusy = computed(() => Boolean(current.value && ['initializing', 'uploading', 'completing', 'canceling'].includes(current.value.status)))
@@ -211,13 +230,23 @@ watch(() => props.modelValue, (assetId) => {
 
 <template>
   <div :data-testid="props.testId" class="media-asset-field min-w-0 space-y-1.5" :class="{ 'media-asset-field--row': layout === 'row' }">
-    <label class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-      {{ label }}<span v-if="required" aria-hidden="true" class="text-[var(--md-sys-color-error)]"> *</span>
-    </label>
+    <div class="flex min-h-5 items-center justify-between gap-2">
+      <label class="min-w-0 truncate text-sm font-medium leading-5 text-[var(--md-sys-color-on-surface)]">
+        {{ label }}<span v-if="required" aria-hidden="true" class="text-[var(--md-sys-color-error)]"> *</span>
+      </label>
+      <div v-if="showDownloadPolicy && modelValue" class="-my-0.5 flex shrink-0 items-center gap-1">
+        <UIcon name="i-lucide-download" class="size-3.5 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
+        <UMdSelect
+          size="xs"
+          :model-value="downloadPolicy"
+          :options="downloadOptions"
+          :aria-label="t('download.settings.permissionFor', { name: label })"
+          :test-id="`${props.testId}-policy`"
+          @update:model-value="onDownloadPolicyChange"
+        />
+      </div>
+    </div>
     <input ref="input" type="file" class="sr-only" :accept="acceptedTypes" @change="selected">
-    <p v-if="kind === 'subtitle' || kind === 'lyrics'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-      {{ t(kind === 'subtitle' ? 'creator.mediaAsset.subtitlePreviewHint' : 'creator.mediaAsset.lyricsPreviewHint') }}
-    </p>
 
     <div v-if="selectedAsset" class="media-asset-field__control media-asset-field__selection overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
       <MediaAssetPreview class="min-w-0 flex-1" :asset="selectedAsset" :layout="layout" defer />

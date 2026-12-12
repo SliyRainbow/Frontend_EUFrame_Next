@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import CreatorDistributionChart from './CreatorDistributionChart.vue'
-import { CREATOR_CONTENT_TYPES, CREATOR_WORK_STATUSES, type CreatorDashboard } from '../../features/content/api/content-creator-dashboard'
+import { CREATOR_CONTENT_TYPES, CREATOR_WORK_STATUSES, type CreatorDashboard } from '../../features/content/api/creatorDashboard'
 import type { ChartColorRole } from '../../features/analytics/model/chart'
 
 const props = defineProps<{ dashboard: CreatorDashboard }>()

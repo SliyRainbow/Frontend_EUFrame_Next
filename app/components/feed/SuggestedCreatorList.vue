@@ -6,10 +6,10 @@
  */
 import { ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { safeImageUrl } from '../../utils/safe-url'
-import { formatCount } from '../../features/content/presentation/content-feed-mappers'
+import { safeImageUrl } from '../../utils/safeUrl'
+import { formatCount } from '../../features/content/presentation/feedMappers'
 import { setFollowing } from '../../features/user/api/follow'
-import type { SuggestedCreator } from '../../features/feed/model/following-timeline'
+import type { SuggestedCreator } from '../../features/feed/model/followingTimeline'
 
 withDefaults(defineProps<{
   creators: SuggestedCreator[]

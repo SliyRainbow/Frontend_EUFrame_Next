@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { CreatorMetricTotals } from '../../features/content/api/content-creator-dashboard'
+import type { CreatorMetricTotals } from '../../features/content/api/creatorDashboard'
 import MaterialChart from '../charts/MaterialChart.vue'
 import type { ChartDatum } from '../../features/analytics/model/chart'
 

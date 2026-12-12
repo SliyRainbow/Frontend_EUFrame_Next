@@ -1,13 +1,13 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
 import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
-import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../features/content/model/literature-detail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/article-detail'
+import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../features/content/model/literatureDetail'
+import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
 import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import type { fetchArticleComments } from '../../features/content/api/article-actions'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
-import { mapContentArticleToLiteratureDetail } from '../../features/content/presentation/content-literature-detail'
+import { fetchContentArticle } from '../../features/content/api/article'
+import type { fetchArticleComments } from '../../features/content/api/articleActions'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
+import { mapContentArticleToLiteratureDetail } from '../../features/content/presentation/literatureDetail'
 
 async function fetchCanonicalLiteratureDetail(id: string, options: FetchArticleDetailOptions = {}) {
   const article = await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal })

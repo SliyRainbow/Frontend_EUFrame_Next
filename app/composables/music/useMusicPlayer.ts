@@ -1,5 +1,5 @@
 import { getCurrentInstance, onMounted } from 'vue'
-import { createMusicPlayerRuntime, useMusicPlayerClientRuntime, type MusicPlayerRuntime } from '../../runtime/music-player.client'
+import { createMusicPlayerRuntime, useMusicPlayerClientRuntime, type MusicPlayerRuntime } from '../../runtime/musicPlayer.client'
 
 /**
  * 全局音乐播放器门面。
@@ -18,4 +18,4 @@ export function useMusicPlayer(): MusicPlayerRuntime {
   return createMusicPlayerRuntime(() => null, { deferPrefs: true })
 }
 
-export type { MusicPlayerRuntime, MusicPlayerQueueMeta } from '../../runtime/music-player.client'
+export type { MusicPlayerRuntime, MusicPlayerQueueMeta } from '../../runtime/musicPlayer.client'

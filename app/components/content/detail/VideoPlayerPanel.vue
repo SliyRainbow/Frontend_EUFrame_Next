@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import type { VideoDanmakuDTO } from '../../../features/content/model/video-detail'
+import type { VideoDanmakuDTO } from '../../../features/content/model/videoDetail'
 import {
   useVideoPlayerPanel,
   type VideoPlayerPanelEmit,

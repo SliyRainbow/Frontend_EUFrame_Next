@@ -10,7 +10,7 @@ import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
-import RichTextContent from '../../../../components/common/RichTextContent.vue'
+import RichTextContent from '../../../../components/shared/RichTextContent.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
@@ -28,14 +28,14 @@ import {
   isArticleRatingRestrictedError,
   ratingRestrictedErrorPayload,
   type ArticleDetailFetcher
-} from '../../../../features/content/api/article-detail'
-import { fetchContentArticle } from '../../../../features/content/api/content-article'
-import { fetchReadableLiteratureChapter } from '../../../../features/content/api/literature-chapters'
-import { mapContentArticleToLiteratureDetail } from '../../../../features/content/presentation/content-literature-detail'
-import { formatContentDate } from '../../../../features/content/presentation/content-detail-presentation'
-import { richTextToPlainText } from '../../../../features/content/presentation/rich-text-sanitizer'
+} from '../../../../features/content/api/articleDetail'
+import { fetchContentArticle } from '../../../../features/content/api/article'
+import { fetchReadableLiteratureChapter } from '../../../../features/content/api/literatureChapters'
+import { mapContentArticleToLiteratureDetail } from '../../../../features/content/presentation/literatureDetail'
+import { formatContentDate } from '../../../../features/content/presentation/detailPresentation'
+import { richTextToPlainText } from '../../../../features/content/presentation/richTextSanitizer'
 import { isValidId, routeParamId } from '../../../../utils/id'
-import { UI_TRANSITION_MS } from '../../../../utils/ui-motion'
+import { UI_TRANSITION_MS } from '../../../../utils/uiMotion'
 
 const { t, locale } = useI18n()
 const { sessionKey } = useAuthSession()
@@ -383,7 +383,7 @@ function retry() {
                 ref="tocBody"
                 data-testid="literature-chapter-toc-list"
                 :aria-label="t('literature.reader.toc')"
-                class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3 [scrollbar-width:thin]"
+                class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3"
               >
                 <LiteratureTableOfContents
                   :article-id="ready.work.id"

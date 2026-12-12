@@ -1,0 +1,88 @@
+import type { ContentRecommendationItem } from '../../../types/content'
+import type { Fetcher } from '../../../services/http'
+import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from './articleView'
+import { createPlaceholderContentActions } from './articleView'
+import type { ArticleTaxonomyTerm } from './article'
+import type { DownloadResourceGroup } from './download'
+
+/** 播放器能直接挂上的一条字幕：ArtPlayer 认 vtt、srt、ass（SSA 按 ass 解析） */
+export interface VideoPlayerSubtitle {
+  url: string
+  type: 'vtt' | 'srt' | 'ass'
+  label: string
+}
+
+export interface VideoPlayerDTO {
+  provider: 'artplayer'
+  sourceUrl: string
+  posterUrl: string
+  duration: string
+  danmakuCount: number
+  /** 第一条在开播时显示，其余在播放器设置里切换 */
+  subtitles: VideoPlayerSubtitle[]
+}
+
+export type VideoAuthorDTO = ArticleAuthorView
+
+export interface VideoEpisodeDTO {
+  id: string
+  title: string
+  duration: string
+  active: boolean
+  sourceUrl?: string
+  /** 切到这一集时播放器换上的海报与字幕 */
+  posterUrl?: string
+  subtitles?: VideoPlayerSubtitle[]
+}
+
+export type VideoCommentDTO = ArticleCommentView
+
+export interface VideoDanmakuDTO {
+  text: string
+  time: number
+  color: string
+  mode: 0 | 1 | 2
+}
+
+export interface VideoDetailDTO {
+  id: string
+  type: 'VIDEO'
+  title: string
+  publishedAt: string
+  views: string
+  likes: string
+  liked: boolean
+  collected: boolean
+  summary: string
+  description: string
+  tags: string[]
+  taxonomy?: ArticleTaxonomyTerm[]
+  player: VideoPlayerDTO
+  author: VideoAuthorDTO
+  actions: ArticleActionView[]
+  episodes: VideoEpisodeDTO[]
+  recommendations: ContentRecommendationItem[]
+  comments: VideoCommentDTO[]
+  danmaku: VideoDanmakuDTO[]
+  downloadGroups?: DownloadResourceGroup[]
+}
+
+export type VideoDetailFetcher = Fetcher
+
+export interface FetchVideoDetailOptions {
+  apiBase?: string
+  authToken?: string
+  fetcher?: VideoDetailFetcher
+  signal?: AbortSignal
+}
+
+export function createEmptyVideoDetail(id: string): VideoDetailDTO {
+  return {
+    id, type: 'VIDEO', title: '', publishedAt: '', views: '', likes: '', liked: false, collected: false,
+    summary: '', description: '', tags: [],
+    player: { provider: 'artplayer', sourceUrl: '', posterUrl: '', duration: '00:00', danmakuCount: 0, subtitles: [] },
+    author: { id: '', nickname: '', level: 1, bio: '', avatarUrl: '', coverUrl: '', followed: false, stats: [] },
+    actions: createPlaceholderContentActions(),
+    episodes: [], recommendations: [], comments: [], danmaku: []
+  }
+}

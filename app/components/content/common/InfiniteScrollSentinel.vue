@@ -10,29 +10,23 @@ import { useI18n } from '#imports'
 const props = withDefaults(defineProps<{
   hasMore: boolean
   loadingMore?: boolean
-  /** 提前多少像素触发，默认 200px */
+  /** 提前多少像素触发，默认 960px（约提前一屏拉取下一页，给封面预加载留出余量） */
   rootMarginPx?: number
   /** 触发后忽略后续 intersection 的窗口，默认 800ms */
   cooldownMs?: number
   /**
-   * 父组件自己渲染 loading 占位时设 true：
-   * 哨兵只承担"触发 + end 文案"职责，不再渲染默认指示器（连 #loading slot 都不渲染）。
-   *
-   * 用例：首页 columns-* 瀑布流——骨架必须与真实卡片在同一个 columns 容器里
-   * 作为兄弟节点存在，masonry 才会无缝续到最矮列底下。哨兵渲染在自己的 div
-   * 里会切断 columns 上下文，造成"参差底 → 整片骨架"的明显空缝。
+   * 父组件自行在列表容器内联渲染追加骨架时设为 `true`：
+   * 哨兵仅负责滚动触发与末尾提示，不渲染内联加载占位，避免切断外层多列或瀑布流容器上下文。
    */
   silentLoading?: boolean
   /**
-   * false 时停止自动翻页，改渲染显式"继续加载"按钮。
-   * 用于列表已累积到窗口上限的场景：继续无限滚动会让 DOM 与内存无界增长，
-   * 但内容不能因此不可达，所以把决定权交回用户。
+   * 为 `false` 时暂停自动翻页并渲染显式「继续加载」入口，用于限制单次连续无限滚动累积的 DOM 规模。
    */
   autoLoad?: boolean
   loadMoreTestId?: string
 }>(), {
   loadingMore: false,
-  rootMarginPx: 200,
+  rootMarginPx: 960,
   cooldownMs: 800,
   silentLoading: false,
   autoLoad: true,
@@ -52,22 +46,14 @@ const sentinelRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 let cooldown = false
 let cooldownTimer: ReturnType<typeof setTimeout> | undefined
-// "弹药"：只有哨兵从视口"离开过"才允许下一次触发。
-// 防止"触底→加载→新内容把哨兵下推但仍在 rootMargin 200px 内→observer 因布局抖动
-// 重发 callback→再次触发"的死循环。这条规则对齐 B站 / Twitter：用户必须主动再
-// 滚一段距离让哨兵滚出视口，才能再次触发下一页加载。
+// 触发门闩：仅当哨兵离开过观察视口（含 rootMargin）后才允许再次触发下一页请求，
+// 防止新内容插入后哨兵仍停留在观察区内时引发连续循环请求。
 let armed = true
-// "等待本批加载完成"：emit 后翻 true，直到 loadingMore 真的 true→false 才落回 false。
-// 关键：触底后 emit → 父组件加载 → 数据回填 + skeleton 卸载 + 新卡插入瀑布流，
-// 这一连串布局抖动会让哨兵被挤出视口又挤回来。如果只用 armed 这一个 gate，
-// 期间的 isIntersecting=false 会把 armed 重置成 true，然后立刻又触发一次——
-// 死循环。awaitingFinish=true 期间任何 isIntersecting=false 都不重新装填，
-// 只有等 loadingMore 走完整周期才解锁。
+// 批次锁定标记：发出 load-more 事件后置为 true，直至父组件 loadingMore 完成 true -> false 周期后解锁，
+// 避免数据回填与骨架卸载引发的布局位移误重置 armed 状态。
 let awaitingFinish = false
-// observer 最近一次报告的相交状态。用于 loadingMore 走完时补一个 re-arm：
-// 加载期间新内容把哨兵推出了视口，但那次 isIntersecting=false 被 awaitingFinish
-// 吃掉了；加载完成时若 lastIntersecting=false 就立刻 armed=true，让用户下次
-// 滚到底能正常触发。这是用户报告"滚回一点再下拉才行"的根因修复。
+// 记录最近一次 IntersectionObserver 相交状态；当本批加载完成且哨兵已移出观察区时立即恢复 armed，
+// 确保用户下一次滚动触底即可正常触发分页。
 let lastIntersecting = false
 
 function requestNextPage() {
@@ -94,18 +80,19 @@ function setupObserver() {
   armed = true
   awaitingFinish = false
   lastIntersecting = false
+  const scrollRoot = sentinelRef.value.closest<HTMLElement>('[data-testid="app-content"]') ?? null
   observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       lastIntersecting = entry.isIntersecting
       if (!entry.isIntersecting) {
-        // 哨兵离开了视口（含 rootMargin）——但只有"本批加载已完成"时才重新装填。
-        // 加载/数据回填/布局抖动期间的离开都不算用户主动滚动，不解锁。
+        // 仅在当前批次已完成加载后允许重新武装触发门闩，忽略数据回填期间的瞬态位移。
         if (!awaitingFinish) armed = true
         continue
       }
       requestNextPage()
     }
   }, {
+    root: scrollRoot,
     rootMargin: `${props.rootMarginPx}px 0px`
   })
   observer.observe(sentinelRef.value)
@@ -130,14 +117,8 @@ watch(() => props.autoLoad, (enabled) => {
   else teardownObserver()
 })
 
-// loadingMore 走完一整轮（true → false）= 父组件本批数据加载结束。
-// 解锁 awaitingFinish，让哨兵下次离开视口能重新装填。
-// 单独 watch loadingMore 而不是在 emit 后 setTimeout，是因为加载耗时不可知（受网络
-// 影响），由父组件的 loadingMore 状态告知"我搞完了"才是准确边界。
-//
-// 同时检查 lastIntersecting：加载期间新内容把哨兵推出了视口，那次 isIntersecting=false
-// 被 awaitingFinish 屏蔽了。加载完成时若哨兵已不在视口里，立刻补一次 re-arm，
-// 用户下次滚到底就能正常触发——不再需要"先往上滚一点"。
+// 监听父组件 loadingMore 完成完整加载周期（true -> false）：
+// 解除 awaitingFinish 锁定；若加载完成后哨兵已位于观察区外则同步恢复 armed，若仍在观察区内则按门闩条件评估续载。
 watch(() => props.loadingMore, (now, prev) => {
   if (prev && !now) {
     awaitingFinish = false
@@ -176,9 +157,7 @@ onBeforeUnmount(teardownObserver)
         >{{ t('common.continueLoading') }}</button>
         <span class="text-xs">{{ t('common.autoLoadPaused') }}</span>
       </div>
-      <!-- 骨架卡片占位：父组件传入 #loading 时使用，与首屏骨架视觉风格一致。
-           只有 loadingMore 才挂——避免预渲染骨架"提前暴露"下一页虚位。
-           silentLoading=true 时跳过整个内联占位，loading 由父组件就地渲染（首页瀑布流场景）。 -->
+      <!-- 父组件提供 #loading 插槽且未启用 silentLoading 时，仅在实际加载期间挂载分页骨架占位 -->
       <div
         v-if="!silentLoading && loadingMore && hasLoadingSlot"
         data-testid="infinite-scroll-loading-skeleton"
@@ -186,7 +165,7 @@ onBeforeUnmount(teardownObserver)
       >
         <slot name="loading" />
       </div>
-      <!-- 兜底：父组件没传 #loading 时显示小转圈（保持向后兼容） -->
+      <!-- 未提供 #loading 插槽时的默认加载指示器 -->
       <div
         v-else-if="!silentLoading && loadingMore"
         data-testid="infinite-scroll-loading"

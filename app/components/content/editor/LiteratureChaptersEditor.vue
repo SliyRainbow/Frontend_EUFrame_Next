@@ -4,7 +4,13 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ContentRichTextEditor from './ContentRichTextEditor.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { fetchEditableChapterBody } from '../../../features/content/api/content-authoring'
+import UMdSelect from '../../UMdSelect.vue'
+import { fetchEditableChapterBody } from '../../../features/content/api/authoring'
+import {
+  DOWNLOAD_POLICIES,
+  isDownloadPolicy,
+  type DownloadPolicy
+} from '../../../features/content/model/downloadSettings'
 import {
   createLiteratureChapter,
   LITERATURE_CHAPTER_MAX_BODY,
@@ -12,9 +18,9 @@ import {
   literatureChapterWordCount,
   withLoadedBody,
   type LiteratureChapterDraft
-} from '../../../features/content/model/content-draft-literature'
-import type { ContentDraftValidationIssue } from '../../../features/content/model/content-draft'
-import { resolveErrorMessage } from '../../../utils/error-message'
+} from '../../../features/content/model/literatureDraft'
+import type { ContentDraftValidationIssue } from '../../../features/content/model/draft'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 /**
  * 小说的章节：左边目录（增删、调整顺序），右边写当前这一章。章节随作品一起保存、提交，没有单独的章节页。
@@ -28,14 +34,19 @@ const props = withDefaults(defineProps<{
   issues?: ContentDraftValidationIssue[]
   /** 作品已发布：新章节要随修订稿通过才对读者可见 */
   published?: boolean
+  ebookPolicy?: DownloadPolicy
   fetchBody?: typeof fetchEditableChapterBody
 }>(), {
   issues: () => [],
   published: false,
+  ebookPolicy: 'ALLOW',
   fetchBody: undefined
 })
 
-const emit = defineEmits<{ 'update:chapters': [chapters: LiteratureChapterDraft[]] }>()
+const emit = defineEmits<{
+  'update:chapters': [chapters: LiteratureChapterDraft[]]
+  'update:ebookPolicy': [policy: DownloadPolicy]
+}>()
 
 const { t, locale } = useI18n()
 const config = useRuntimeConfig()
@@ -44,6 +55,14 @@ const removing = ref<LiteratureChapterDraft | null>(null)
 const loadingKey = ref('')
 const loadError = ref<{ key: string, message: string } | null>(null)
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
+const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
+  value,
+  label: t(`download.settings.policies.${value}`)
+})))
+
+function onEbookPolicyChange(next: string) {
+  if (isDownloadPolicy(next)) emit('update:ebookPolicy', next)
+}
 
 const selectedIndex = computed(() => props.chapters.findIndex(chapter => chapter.key === selectedKey.value))
 const selected = computed(() => props.chapters[selectedIndex.value] ?? null)
@@ -131,10 +150,24 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
           {{ t('creator.literature.chapters.summary', { count: chapters.length, words: numberFormat.format(totalWords) }) }}
         </p>
       </div>
-      <button data-testid="literature-chapter-add" type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)]" @click="addChapter">
-        <UIcon name="i-lucide-plus" class="size-4" />
-        {{ t('creator.literature.chapters.add') }}
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] pl-3.5 pr-1.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          <UIcon name="i-lucide-book-down" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" />
+          <span>{{ t('download.groups.ebook') }}</span>
+          <UMdSelect
+            size="xs"
+            :model-value="ebookPolicy"
+            :options="downloadOptions"
+            :aria-label="t('download.settings.permissionFor', { name: t('download.groups.ebook') })"
+            test-id="literature-ebook-policy"
+            @update:model-value="onEbookPolicyChange"
+          />
+        </div>
+        <button data-testid="literature-chapter-add" type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)]" @click="addChapter">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          {{ t('creator.literature.chapters.add') }}
+        </button>
+      </div>
     </header>
 
     <p v-if="listIssue" data-testid="literature-chapters-issue" role="alert" class="text-sm text-[var(--md-sys-color-error)]">
@@ -181,7 +214,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
 
       <div v-if="selected" data-testid="literature-chapter-panel" class="min-w-0 space-y-4">
         <label class="block space-y-1.5">
-          <span class="text-sm font-medium">{{ t('creator.literature.chapters.title', { number: selectedIndex + 1 }) }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
+          <span class="block text-sm font-medium leading-5">{{ t('creator.literature.chapters.title', { number: selectedIndex + 1 }) }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
           <input
             :value="selected.title"
             data-testid="literature-chapter-title-input"
@@ -195,7 +228,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
         </label>
 
         <div class="space-y-1.5">
-          <span class="flex items-center justify-between gap-3 text-sm font-medium">
+          <span class="flex items-center justify-between gap-3 text-sm font-medium leading-5">
             <span>{{ t('creator.literature.chapters.body') }}</span>
             <span data-testid="literature-chapter-word-count" class="font-normal text-[var(--md-sys-color-on-surface-variant)]">
               {{ t('creator.literature.chapters.words', { count: numberFormat.format(literatureChapterWordCount(selected)) }) }}
@@ -226,10 +259,10 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
     </div>
 
     <ModalDialog :open="removing !== null" data-testid="literature-chapter-remove-dialog" icon="i-lucide-trash-2" :title="t('creator.literature.chapters.confirmRemoveTitle')" @close="removing = null">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.literature.chapters.confirmRemove', { title: removing?.title ?? '' }) }}</p>
+      <p class="ui-dialog-lead">{{ t('creator.literature.chapters.confirmRemove', { title: removing?.title ?? '' }) }}</p>
       <template #actions>
-        <md-text-button @click="removing = null">{{ t('creator.literature.chapters.cancel') }}</md-text-button>
-        <md-filled-button data-testid="literature-chapter-remove-confirm" @click="removing && remove(removing)">{{ t('creator.literature.chapters.confirm') }}</md-filled-button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="removing = null">{{ t('creator.literature.chapters.cancel') }}</button>
+        <button type="button" data-testid="literature-chapter-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="removing && remove(removing)">{{ t('creator.literature.chapters.confirm') }}</button>
       </template>
     </ModalDialog>
   </section>

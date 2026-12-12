@@ -1,6 +1,6 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useI18n } from '#imports'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -10,8 +10,8 @@ import {
   setArticleLike,
   type ArticleActionStatus,
   type ArticleInteractionOptions
-} from '../../features/content/api/article-actions'
-import type { ArticleActionView } from '../../features/content/api/article-detail'
+} from '../../features/content/api/articleActions'
+import type { ArticleActionView } from '../../features/content/api/articleDetail'
 
 type ActionHandler = () => void | Promise<void>
 type SetService = (id: string, input: ArticleInteractionOptions, active?: boolean) => Promise<boolean>
@@ -36,7 +36,7 @@ export interface UseArticleActionsOptions {
 
 export function useArticleActions(options: UseArticleActionsOptions) {
   const { t } = useI18n()
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const { sessionKey } = useAuthSession()
   const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
@@ -102,7 +102,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   }
 
   async function toggle(key: 'like' | 'favorite') {
-    if (!toValue(options.isAuthenticated)) return goToAuthPage('login')
+    if (!toValue(options.isAuthenticated)) return openAuthDialog('login')
     const id = toValue(options.articleId)
     if (!id || busyKeys.value.includes(key)) return
     const field = key === 'like' ? 'liked' : 'collected'

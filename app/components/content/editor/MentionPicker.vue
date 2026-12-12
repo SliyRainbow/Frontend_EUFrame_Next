@@ -144,9 +144,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport v-if="open" to="body">
     <div
-      v-if="open"
       ref="panel"
       data-testid="mention-picker"
       class="mention-picker"

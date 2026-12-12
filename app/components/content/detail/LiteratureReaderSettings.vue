@@ -10,7 +10,7 @@ import {
   type ReaderFontSize,
   type ReaderLineSpacing,
   type ReaderPageWidth
-} from '../../../features/content/model/literature-reader-preferences'
+} from '../../../features/content/model/literatureReaderPreferences'
 
 defineProps<{
   preferences: LiteratureReaderPreferences

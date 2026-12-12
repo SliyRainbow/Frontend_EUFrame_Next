@@ -6,7 +6,7 @@ import {
   fetchCreatorDashboard,
   type CreatorDashboard,
   type CreatorDashboardOptions
-} from '../../features/content/api/content-creator-dashboard'
+} from '../../features/content/api/creatorDashboard'
 
 export interface UseCreatorDashboardOptions {
   fetchDashboard?: (options?: CreatorDashboardOptions) => Promise<CreatorDashboard>

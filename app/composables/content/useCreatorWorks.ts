@@ -8,7 +8,7 @@ import {
   type CreatorWorksQuery,
   type CreatorWorksSort,
   type CreatorWorkStatus
-} from '../../features/content/api/content-creator-dashboard'
+} from '../../features/content/api/creatorDashboard'
 import type { SpringPage } from '../../services/http'
 
 export interface UseCreatorWorksOptions {

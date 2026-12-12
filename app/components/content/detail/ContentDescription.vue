@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RichTextContent from '../../common/RichTextContent.vue'
+import RichTextContent from '../../shared/RichTextContent.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 
 withDefaults(defineProps<{

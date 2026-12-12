@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '../../ui/EmptyState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { formatFileSize } from '../../../utils/file-size'
+import { formatFileSize } from '../../../utils/fileSize'
 /**
  * 站内通用下载弹窗：把一篇内容的可下载资源按分组列出，用户勾选后逐个下载。
  * 视频/音乐/图集/文学/游戏详情页共用；调用方只负责把清单 open 进来并处理 @download。
@@ -16,7 +16,7 @@ import type {
   DownloadResourceGroup,
   DownloadResourceKind,
   RevealedDownloadLink
-} from '../../../features/content/model/content-download'
+} from '../../../features/content/model/download'
 import { linkHost } from '../../../features/content/model/game'
 
 const props = withDefaults(defineProps<{
@@ -114,7 +114,7 @@ function confirm() {
 </script>
 
 <template>
-  <ModalDialog :open="open" :title="t('download.dialog.title')" data-testid="content-download-dialog" @close="emit('close')">
+  <ModalDialog :open="open" icon="i-lucide-download" :title="t('download.dialog.title')" data-testid="content-download-dialog" @close="emit('close')">
     <template v-if="selectable.length" #headerActions>
       <md-text-button
         type="button"
@@ -240,27 +240,26 @@ function confirm() {
     <template #actions>
       <span v-if="allResources.length" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.dialog.selectedCount', { count: selectedCount }) }}</span>
       <div class="ml-auto flex items-center gap-2">
-        <md-text-button
+        <button
           type="button"
           data-testid="download-cancel"
-          class="download-action"
+          class="ui-dialog-btn ui-dialog-btn--text"
           @click="emit('close')"
         >
           {{ allResources.length ? t('download.dialog.cancel') : t('download.dialog.close') }}
-        </md-text-button>
+        </button>
         <!-- 只有网盘链接时没有可勾选的文件，不给「下载所选」 -->
-        <md-filled-button
+        <button
           v-if="allResources.length"
           type="button"
           data-testid="download-confirm"
-          class="download-action"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           :disabled="!selectedCount || downloading"
           @click="confirm"
         >
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
-          <UIcon slot="icon" :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4" :class="downloading ? 'animate-spin' : ''" />
+          <UIcon :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" class="size-4" :class="downloading ? 'animate-spin' : ''" />
           {{ downloading ? t('download.dialog.downloading') : t('download.dialog.confirm') }}
-        </md-filled-button>
+        </button>
       </div>
     </template>
   </ModalDialog>

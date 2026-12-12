@@ -1,0 +1,141 @@
+@import "./content-card-meta.css";
+
+/* 游戏作品卡样式（2:1 宽幅胶囊画框 + 按需贴底 MD3 Tonal 规格栏 + 桌面端悬停实机图交叉淡入轮播）：
+   - 常态结构：采用内嵌 2:1 宽幅胶囊画框，仅在存在支持平台或游戏引擎字段时拼接贴底 Tonal 规格栏
+     （左侧排列单色平台图标，右侧展示引擎名称；两者皆空时不渲染规格栏），下方信息区保持全站统一的 1 行标题与最多 2 行简介；
+   - 桌面端交互：悬停停留后按需挂载并静默交叉淡入轮播实机截图，同时渲染底边 2px 分段进度指示条；触屏端不挂载轮播节点。 */
+.game-card__showcase {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--ef-content-card-media);
+}
+
+.game-card__showcase--with-spec {
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.06);
+}
+
+.dark .game-card__showcase--with-spec {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.game-card__thumb {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--ef-content-card-media);
+}
+
+/* 桌面悬停静默交叉淡入实机截图层（仅悬停触发后按需挂载，解码完成后再淡入避免闪白） */
+.game-card__shot-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 450ms ease;
+}
+
+.game-card__shot-layer.is-visible {
+  opacity: 1;
+}
+
+/* 轮播态底边极细 2px 分段进度指示条 */
+.game-card__progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.625rem 0.375rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.38), transparent);
+  pointer-events: none;
+}
+
+.game-card__progress-seg {
+  flex: 1 1 0;
+  height: 2px;
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.36);
+  transition: background-color 220ms ease;
+}
+
+.game-card__progress-seg.is-active {
+  background-color: rgb(255 255 255 / 0.96);
+}
+
+/* 贴底 MD3 Tonal 规格条：严格按信息价值展示（左平台图标 · 右游戏引擎） */
+.game-card__spec-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  border-top: 1px solid rgb(15 23 42 / 0.06);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  transition: background-color 180ms ease;
+}
+
+.dark .game-card__spec-bar {
+  border-top-color: rgb(255 255 255 / 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .game-card:hover .game-card__spec-bar,
+  .game-card:focus-within .game-card__spec-bar {
+    background-color: var(--md-sys-color-surface-container-highest);
+  }
+}
+
+.game-card__spec-platforms {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.game-card__spec-engine {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@container (max-width: 14.5rem) {
+  .game-card__spec-bar {
+    padding: 0.25rem 0.5rem;
+    gap: 0.25rem;
+  }
+
+  .game-card__spec-platforms {
+    gap: 0.25rem;
+  }
+
+  .game-card__spec-platforms > * {
+    width: 0.6875rem;
+    height: 0.6875rem;
+  }
+
+  .game-card__spec-engine {
+    font-size: 0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-card__shot-layer,
+  .game-card__progress-seg,
+  .game-card__spec-bar {
+    transition: none;
+  }
+}

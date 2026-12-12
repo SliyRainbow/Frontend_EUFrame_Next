@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { formatPlaybackTime } from '../../../utils/playback-time'
-import { formatFileSize } from '../../../utils/file-size'
+import { formatPlaybackTime } from '../../../utils/playbackTime'
+import { formatFileSize } from '../../../utils/fileSize'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { useMediaAssetAccess } from '../../../composables/content/useMediaAssetAccess'
-import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
+import { useMediaAssetAccess } from '../../../composables/media/useMediaAssetAccess'
+import type { MediaAssetSummary } from '../../../features/media/model/asset'
 
 const props = withDefaults(defineProps<{
   asset: MediaAssetSummary

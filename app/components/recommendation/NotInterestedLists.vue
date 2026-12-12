@@ -8,7 +8,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ContentRecommendationCard from '../content/detail/ContentRecommendationCard.vue'
-import { mapContentToRecommendation } from '../../features/content/presentation/content-feed-mappers'
+import { mapContentToRecommendation } from '../../features/content/presentation/feedMappers'
 import type {
   DismissedArticlePage,
   MutedAuthor,
@@ -17,7 +17,7 @@ import type {
 } from '../../features/recommendation/model/recommendation'
 import type { NotInterestedKind } from '../../composables/recommendation/useNotInterestedLists'
 import type { ContentRecommendationItem } from '../../types/content'
-import { formatRelativeTime } from '../../utils/relative-time'
+import { formatRelativeTime } from '../../utils/relativeTime'
 
 const props = defineProps<{
   tags: MutedTag[] | null

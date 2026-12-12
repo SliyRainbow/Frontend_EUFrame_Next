@@ -36,32 +36,36 @@ watch(() => props.open, (open) => {
   <ModalDialog
     :open="open"
     data-testid="interest-selection-dialog"
+    icon="i-lucide-sparkles"
     :title="t('recommendation.interests.choose')"
     max-width="36rem"
     @close="emit('close')"
   >
-    <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+    <p class="ui-dialog-lead">
       {{ t('recommendation.interests.chooseHint', { max: MAX_DECLARED_INTERESTS }) }}
     </p>
     <InterestPicker
-      class="mt-3"
       test-id="interest-selection-options"
       :options="options"
       :disabled="saving"
       @toggle="toggle"
     />
-    <footer class="mt-5 flex items-center justify-end gap-2">
-      <span data-testid="interest-selection-count" class="mr-auto text-xs text-[var(--md-sys-color-on-surface-variant)]">
+    <template #actions>
+      <span data-testid="interest-selection-count" class="mr-auto self-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ full ? t('recommendation.interests.full', { max: MAX_DECLARED_INTERESTS }) : t('recommendation.interests.selected', { count: selected.length }) }}
       </span>
-      <md-outlined-button type="button" @click="emit('close')">{{ t('common.cancel') }}</md-outlined-button>
-      <md-filled-button
+      <button type="button" data-testid="interest-selection-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="button"
         data-testid="interest-selection-save"
-        :disabled="saving || undefined"
+        :disabled="saving"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="emit('save', [...selected])"
       >
         {{ t('common.save') }}
-      </md-filled-button>
-    </footer>
+      </button>
+    </template>
   </ModalDialog>
 </template>

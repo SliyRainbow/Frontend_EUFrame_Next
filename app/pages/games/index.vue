@@ -9,7 +9,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import { useContentDiscovery } from '../../composables/content/useContentDiscovery'
 import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed'
 import { useSeo } from '../../composables/ui/useSeo'
-import { mapContentToGameCard } from '../../features/content/presentation/content-feed-mappers'
+import { mapContentToGameCard } from '../../features/content/presentation/feedMappers'
 
 const { t } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('GAME')
@@ -26,13 +26,14 @@ useSeo({
 <template>
   <div>
     <h1 v-if="!activeCategory" class="sr-only">{{ t('pages.games.title') }}</h1>
-    <ContentCategoryHeader
-      v-if="activeCategory"
-      :back-to="section.path"
-      :back-label="t(section.labelKey)"
-      :name="categoryName"
-      :description="categoryDescription"
-    />
+    <div v-if="activeCategory" class="mx-auto w-full max-w-[96rem]">
+      <ContentCategoryHeader
+        :back-to="section.path"
+        :back-label="t(section.labelKey)"
+        :name="categoryName"
+        :description="categoryDescription"
+      />
+    </div>
 
 
     <ContentDiscoverySection type="GAME" :hero="popular">

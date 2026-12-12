@@ -1,9 +1,9 @@
 import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from '#imports'
-import { escapeHtml } from '../../utils/html-escape'
-import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../features/content/api/media-files'
-import type { VideoPlayerSubtitle } from '../../features/content/model/video-detail'
-import type { ArtplayerInstance } from './video-player-types'
+import { escapeHtml } from '../../utils/htmlEscape'
+import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../features/media/api/files'
+import type { VideoPlayerSubtitle } from '../../features/content/model/videoDetail'
+import type { ArtplayerInstance } from './videoPlayerTypes'
 import { useRequestScope } from '../ui/useRequestScope'
 
 /** Owns the active subtitle blob, selection ordering and its view/session lifetime. */

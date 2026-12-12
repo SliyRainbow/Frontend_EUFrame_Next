@@ -6,9 +6,9 @@ import {
   type VideoSocketOptions,
   type VideoSocketSendPayload,
   type VideoSocketSubscriptionHandle
-} from '../../features/content/realtime/video-socket'
-import { fetchVideoEpisodeWatching } from '../../features/content/api/video-episode-stats'
-import type { VideoEpisodeWatching } from '../../features/content/model/video-episode-stats'
+} from '../../features/content/realtime/videoSocket'
+import { fetchVideoEpisodeWatching } from '../../features/content/api/videoEpisodeStats'
+import type { VideoEpisodeWatching } from '../../features/content/model/videoEpisodeStats'
 
 export interface UseVideoSocketOptions extends VideoSocketOptions {
   /** REST 在看人数查询的 API 基地址，与实时连接的 wsBase 分别配置。 */

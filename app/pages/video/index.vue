@@ -8,7 +8,7 @@ import ContentDiscoverySection from '../../components/content/common/ContentDisc
 import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed'
 import { useContentDiscovery } from '../../composables/content/useContentDiscovery'
 import { useSeo } from '../../composables/ui/useSeo'
-import { mapContentToVideoCard } from '../../features/content/presentation/content-feed-mappers'
+import { mapContentToVideoCard } from '../../features/content/presentation/feedMappers'
 
 const { t } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('VIDEO')
@@ -27,13 +27,14 @@ useSeo({
 
 <template>
   <div>
-    <ContentCategoryHeader
-      v-if="activeCategory"
-      :back-to="section.path"
-      :back-label="t(section.labelKey)"
-      :name="categoryName"
-      :description="categoryDescription"
-    />
+    <div v-if="activeCategory" class="mx-auto w-full max-w-[96rem]">
+      <ContentCategoryHeader
+        :back-to="section.path"
+        :back-label="t(section.labelKey)"
+        :name="categoryName"
+        :description="categoryDescription"
+      />
+    </div>
     <h1 v-else class="sr-only">{{ t('pages.video.title') }}</h1>
 
     <ContentDiscoverySection type="VIDEO" :hero="popularFeed">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
-import type { LiteratureDetailDTO } from '../../../features/content/model/literature-detail'
+import type { LiteratureDetailDTO } from '../../../features/content/model/literatureDetail'
 import { useLiteratureReadingProgress } from '../../../composables/content/useLiteratureReaderPreferences'
 import ContentCoverBanner from './ContentCoverBanner.vue'
 import ContentMetricGrid from '../common/ContentMetricGrid.vue'
@@ -122,7 +122,7 @@ const metrics = computed(() => [
               <span>{{ t(tocReversed ? 'literature.reader.sortDesc' : 'literature.reader.sortAsc') }}</span>
             </button>
           </div>
-          <div data-testid="literature-guide-toc-list" class="max-h-80 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+          <div data-testid="literature-guide-toc-list" class="max-h-80 overflow-y-auto overscroll-contain">
             <LiteratureTableOfContents
               :article-id="work.id"
               :chapters="work.chapters"

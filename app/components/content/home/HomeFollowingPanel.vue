@@ -18,9 +18,9 @@ import {
   type FollowingAuthor,
   type FollowingEntry,
   type FollowingFilter
-} from '../../../features/feed/model/following-timeline'
+} from '../../../features/feed/model/followingTimeline'
 import { setFollowing } from '../../../features/user/api/follow'
-import { resolveErrorMessage } from '../../../utils/error-message'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import DynamicCard from '../../feed/DynamicCard.vue'
 import DynamicCardSkeleton from '../../feed/DynamicCardSkeleton.vue'
@@ -52,7 +52,7 @@ const TWO_COLUMNS_REM = 55.5
  * 14.5rem = 顶栏 4.5 + 内容区上内边距 1.25 + 吸顶偏移 5（top-20）+ 底栏 2.5 + 余量 1.25；
  * 改了其中任何一项（尤其 top-20），这里要一起改。
  */
-const RAIL_CLASS = 'sticky top-20 max-h-[calc(100dvh-14.5rem)] shrink-0 space-y-3 overflow-y-auto [scrollbar-width:thin]'
+const RAIL_CLASS = 'sticky top-20 max-h-[calc(100dvh-14.5rem)] shrink-0 space-y-3 overflow-y-auto'
 
 const panel = ref<HTMLElement | null>(null)
 const stream = ref<HTMLElement | null>(null)

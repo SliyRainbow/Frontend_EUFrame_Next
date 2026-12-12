@@ -1,7 +1,7 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import type { ApiId } from '../../../utils/id'
-import { mapContentFeedItem, type ApiFeedPage } from '../../content/api/content-feed'
-import type { CursorPageDTO, ContentFeedType } from '../../content/model/content-feed'
+import { mapContentFeedItem, type ApiFeedPage } from '../../content/api/feed'
+import type { CursorPageDTO, ContentFeedType } from '../../content/model/feed'
 import {
   isRecommendationReasonChannel,
   type RecommendationReason,

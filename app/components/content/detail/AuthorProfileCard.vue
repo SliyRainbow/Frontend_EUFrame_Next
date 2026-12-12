@@ -9,9 +9,9 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
-import type { ArticleAuthorView } from '../../../features/content/api/article-detail'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
+import type { ArticleAuthorView } from '../../../features/content/api/articleDetail'
 
 const props = defineProps<{
   author: ArticleAuthorView

@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useAsyncData, useRuntimeConfig } from '#imports'
-import { fetchContentTaxonomy, type ContentTaxonomyCatalog, type ContentType } from '../../features/content/api/content-taxonomy'
+import { fetchContentTaxonomy, type ContentTaxonomyCatalog, type ContentType } from '../../features/content/api/taxonomy'
 
 /**
  * 内容分区 → 侧栏导航 key / 路由 / i18n 标签键的唯一事实源。

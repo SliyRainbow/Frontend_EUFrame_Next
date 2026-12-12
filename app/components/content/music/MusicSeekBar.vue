@@ -1,31 +1,33 @@
 <script setup lang="ts">
 /**
- * 波形播放进度条，视觉参考 AOSP SystemUI 的 SquigglyProgress。
+ * 波形播放进度条组件（视觉参考 Android SystemUI `SquigglyProgress`）。
  *
- * 原生 range 提供键盘、读屏及触控交互，SVG 负责显示；减少动态效果设置下停用波形动画。
+ * 采用双层实现：透明原生 `<input type="range">` 承载键盘、屏幕阅读器及指针拖拽交互，
+ * 底层 SVG 绘制扁平正弦波形轨道与游标；在系统开启 `prefers-reduced-motion` 时自动停用相位推进动画。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
-import { numberOf } from '../../../utils/control-value'
-import { emphasizedDecelerate, standardDecelerate } from '../../../utils/cubic-bezier'
-import { wavePath } from '../../../utils/wave-path'
+import { numberOf } from '../../../utils/controlValue'
+import { emphasizedDecelerate, standardDecelerate } from '../../../utils/cubicBezier'
+import { wavePath } from '../../../utils/wavePath'
 
 const props = defineProps<{
-  /** 显示的位置与总时长（秒） */
+  /** 当前展示的播放位置（秒）。 */
   position: number
+  /** 曲目总时长（秒）。 */
   duration: number
-  /** 波浪在不在动：在放、并且没在拖 */
+  /** 是否启用波形流动动画（仅在播放中且未处于拖拽状态时为 `true`）。 */
   waving: boolean
   disabled: boolean
   label: string
-  /** 读屏念的进度，如「1:10 / 3:20」 */
+  /** 供屏幕阅读器播报的格式化进度文本（如 `1:10 / 3:20`）。 */
   valueText: string
 }>()
 
 const emit = defineEmits<{
-  /** 拖动中：只改显示，不跳 */
+  /** 拖拽过程中持续触发，仅更新预览时间而不触发音频跳转。 */
   scrub: [seconds: number]
-  /** 松手（或键盘按一下）：跳过去 */
+  /** 拖拽释放或键盘步进确认后触发，提交目标跳转秒数。 */
   seek: [seconds: number]
 }>()
 
@@ -41,7 +43,7 @@ const max = computed(() => Math.max(1, Math.floor(props.duration)))
 const ratio = computed(() => (props.duration > 0 ? Math.min(1, Math.max(0, props.position / props.duration)) : 0))
 const percent = computed(() => `${ratio.value * 100}%`)
 
-/** 波浪的高度系数（0 是直线、1 是满振幅）与相位，逐帧推进 */
+/** 波形振幅系数（`0` 为直线，`1` 为满振幅）与当前相位偏移，由 `requestAnimationFrame` 按帧更新。 */
 const heightFraction = ref(0)
 const phase = ref(0)
 
@@ -52,7 +54,7 @@ const playedPath = computed(() => wavePath(0, ratio.value * trackWidth.value, {
   phase: phase.value
 }))
 
-/** 振幅过渡；start 在第一帧取，和逐帧的时间戳同一个时钟 */
+/** 振幅缓动状态：`start` 在首帧记录，确保与 `requestAnimationFrame` 时间戳共享同一时钟基准。 */
 interface HeightTween { from: number, to: number, start: number | null, delay: number, duration: number, ease: (x: number) => number }
 let tween: HeightTween | null = null
 let frame = 0
@@ -73,7 +75,7 @@ function tick(now: number) {
     heightFraction.value = tween.from + (tween.to - tween.from) * tween.ease(progress)
     if (progress >= 1) tween = null
   }
-  // 在放就一直画（波浪在流）；停了只把压平的过渡画完，之后不再逐帧重画
+  // 播放态持续推进波形相位；暂停态仅在振幅收平过渡完成后停止帧循环，避免空闲重绘。
   if (props.waving || tween) frame = requestAnimationFrame(tick)
   else lastFrameAt = 0
 }
@@ -129,22 +131,22 @@ onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame) })
 </template>
 
 <style scoped>
-/* 轨道两端各缩进 20px（与原来 md-slider 的滑块留白一致，下面的时间文字才对得齐） */
+/* 轨道左右保留 6px 内缩以完整容纳 8px 宽度的游标与焦点外框，使进度条视觉边缘与卡片内容轴对齐。 */
 .music-seek {
   position: relative;
   height: 40px;
   color: var(--md-sys-color-primary);
 }
 /*
- * 原生 range 叠在最上面、完全透明。它的取值范围要正好落在画出来的轨道上：
- * 滑块宽 8px，所以 input 左右各缩进 20 − 4 = 16px，滑块中心才从轨道起点走到终点。
+ * 透明原生 range 覆盖于轨道上方提供无障碍与指针交互：
+ * 游标宽 8px（半宽 4px），input 左右内缩 6 - 4 = 2px 使拖拽中心与 SVG 轨道起止点精确重合。
  */
 .music-seek__input {
   position: absolute;
   top: 0;
-  left: 16px;
+  left: 2px;
   z-index: 1;
-  width: calc(100% - 32px);
+  width: calc(100% - 4px);
   height: 100%;
   margin: 0;
   appearance: none;
@@ -157,7 +159,7 @@ onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame) })
 .music-seek__input:disabled { cursor: default; }
 .music-seek__track {
   position: absolute;
-  inset: 0 20px;
+  inset: 0 6px;
   pointer-events: none;
 }
 .music-seek__canvas {

@@ -4,7 +4,7 @@
  * 点开回到作品所在的分区并按这个分类筛选。
  */
 import { useI18n } from '#imports'
-import type { ArticleTaxonomyTerm } from '../../../features/content/model/content-article'
+import type { ArticleTaxonomyTerm } from '../../../features/content/model/article'
 
 defineProps<{
   terms: ArticleTaxonomyTerm[]

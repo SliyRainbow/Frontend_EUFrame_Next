@@ -1,20 +1,37 @@
 <script setup lang="ts">
 /**
- * 用户评论列表的骨架，保留头像、昵称、两行正文和关联资源缩略图的布局。
+ * 个人主页评论卡片的 1:1 同构骨架屏（顶部发言者动作栏 + 正文 + 内嵌 92×60 富媒体作品卡）。
  */
 </script>
 
 <template>
-  <article
+  <div
     data-testid="comment-item-skeleton"
-    class="flex gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
+    class="flex h-full flex-col justify-between rounded-[24px] bg-[var(--md-sys-color-surface-container-lowest)] p-5 dark:bg-[var(--md-sys-color-surface-container-high)]"
     aria-hidden="true"
   >
-    <div class="space-y-1.5 min-w-0 flex-1">
-      <div class="h-3 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-      <div class="h-3 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-      <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <div class="ef-shimmer size-7 rounded-full" />
+          <div class="ef-shimmer h-3.5 w-32 rounded-full" />
+        </div>
+        <div class="ef-shimmer h-3.5 w-16 rounded-full" />
+      </div>
+      <div class="space-y-2">
+        <div class="ef-shimmer h-4 w-5/6 rounded-full" />
+        <div class="ef-shimmer h-4 w-1/2 rounded-full" />
+      </div>
     </div>
-    <div class="size-16 shrink-0 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-  </article>
+
+    <div class="mt-4 flex items-center gap-3.5 rounded-[18px] bg-[var(--md-sys-color-surface-container-low)] p-2.5 dark:bg-[var(--md-sys-color-surface-container)]">
+      <div class="ef-shimmer h-[3.75rem] w-[5.75rem] shrink-0 rounded-[13px]" />
+      <div class="min-w-0 flex-1 space-y-1.5">
+        <div class="ef-shimmer h-3 w-20 rounded-md" />
+        <div class="ef-shimmer h-3.5 w-3/4 rounded-full" />
+        <div class="ef-shimmer h-3 w-1/2 rounded-full" />
+      </div>
+      <div class="ef-shimmer size-8 shrink-0 rounded-full" />
+    </div>
+  </div>
 </template>

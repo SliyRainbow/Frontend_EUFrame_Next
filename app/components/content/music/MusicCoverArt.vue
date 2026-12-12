@@ -5,7 +5,7 @@
  * 没有封面或加载失败时显示音符占位。尺寸与圆角由使用处给。
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 
 const props = defineProps<{ url: string; alt: string }>()
 const failed = ref(false)

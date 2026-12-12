@@ -3,8 +3,8 @@
 import { computed, inject } from 'vue'
 import { useI18n } from '#imports'
 import type { UMdMenuItem } from '../UMdMenu.vue'
-import { CONTENT_CARD_FEEDBACK } from '../../composables/recommendation/content-card-feedback-context'
-import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
+import { CONTENT_CARD_FEEDBACK } from '../../composables/recommendation/cardFeedbackContext'
+import { resolveArticleDetailRoute } from '../../features/content/presentation/articleDetailRoute'
 import type {
   NotInterestedTarget,
   RecommendationReasonChannel,

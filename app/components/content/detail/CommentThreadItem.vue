@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import MentionPicker from '../editor/MentionPicker.vue'
-import SmileyPicker from '../../common/SmileyPicker.vue'
-import SmileyText from '../../common/SmileyText.vue'
-import RichTextContent from '../../common/RichTextContent.vue'
+import SmileyPicker from '../../shared/SmileyPicker.vue'
+import SmileyText from '../../shared/SmileyText.vue'
+import RichTextContent from '../../shared/RichTextContent.vue'
 import AvatarFrameOverlay from '../../decoration/AvatarFrameOverlay.vue'
 import UserTitleBadge from '../../decoration/UserTitleBadge.vue'
-import type { ArticleCommentView } from '../../../features/content/api/article-detail'
+import LevelBadge from '../../shared/LevelBadge.vue'
+import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import type { Appearance } from '../../../features/decoration/model/decoration'
 
 const props = defineProps<{
@@ -143,7 +144,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             {{ comment.author }}
           </button>
           <UserTitleBadge :title="appearanceOf(comment)?.title" />
-          <span class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800">{{ t(`${prefix}.commentItem.levelBadge`) }}</span>
+          <LevelBadge :level="comment.authorLevel ?? 1" size="xs" />
         </template>
         <span v-if="comment.floorNo != null" data-testid="comment-floor-badge" class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800">
           {{ t(`${prefix}.commentItem.floorBadge`, { no: comment.floorNo }) }}

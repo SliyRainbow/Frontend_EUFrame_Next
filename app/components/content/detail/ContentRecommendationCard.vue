@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl, safeInternalRoute } from '../../../utils/safe-url'
-import { resolveArticleDetailRoute } from '../../../features/content/presentation/article-detail-route'
+import { safeImageUrl, safeInternalRoute } from '../../../utils/safeUrl'
+import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
 import type { ContentRecommendationItem } from '../../../types/content'
 
 const props = withDefaults(defineProps<{

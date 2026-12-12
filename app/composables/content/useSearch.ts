@@ -1,7 +1,7 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
 import { ApiError } from '../../services/http'
 import { fetchSearchResult, fetchSuggestions, type SearchFetcher, type SearchPage, type SearchResultRequest, type SearchResultType, type SearchTopicItem, type SearchUser } from '../../features/search/api/search'
-import type { ContentSummary } from '../../features/content/model/content-summary'
+import type { ContentSummary } from '../../features/content/model/summary'
 
 export interface UseSearchSuggestionsOptions {
   apiBase?: string

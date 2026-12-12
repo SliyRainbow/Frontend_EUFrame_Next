@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { ContentType } from '../../../features/content/api/content-taxonomy'
+import type { ContentType } from '../../../features/content/api/taxonomy'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import { useContentDiscovery } from '../../../composables/content/useContentDiscovery'
 import { useContentDiscoveryFeed } from '../../../composables/content/useContentDiscoveryFeed'
@@ -25,11 +25,13 @@ const { pending, showPageError, retry } = usePageLoadState(() => [
 
 <template>
   <div data-testid="content-discovery-section" class="min-w-0">
-    <div v-if="showPageError" data-testid="content-section-error" class="grid min-h-[60dvh] place-items-center">
+    <div v-if="showPageError" data-testid="content-section-error" class="mx-auto grid min-h-[60dvh] w-full max-w-[96rem] place-items-center">
       <LoadErrorState data-testid="content-discovery-error" :message="t('common.loadFailed')" :pending="pending" @retry="retry()" />
     </div>
     <div v-else :class="type === 'LITERATURE' || type === 'GAME' ? 'space-y-10' : 'space-y-8'">
-      <slot v-if="heroActive" name="hero" />
+      <div v-if="heroActive" class="mx-auto w-full max-w-[96rem]">
+        <slot name="hero" />
+      </div>
       <ContentDiscoveryFeed :type="type" :feed="feed" />
     </div>
   </div>

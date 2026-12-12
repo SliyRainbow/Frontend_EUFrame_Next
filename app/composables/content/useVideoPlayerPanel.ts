@@ -1,20 +1,21 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmaku-text'
+import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmakuText'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
-import { resolveMediaReadRequest } from '../../features/content/api/media-read'
-import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/video-playback.client'
-import type { VideoDanmakuDTO } from '../../features/content/model/video-detail'
+import { resolveMediaReadRequest } from '../../features/media/api/read'
+import { prepareFmp4Stream } from '../../features/media/player/fmp4Session'
+import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/videoPlayback.client'
+import type { VideoDanmakuDTO } from '../../features/content/model/videoDetail'
 import type {
   ArtplayerInstance,
   DanmukuPluginInstance,
   VideoPlayerPanelEmit,
   VideoPlayerPanelProps
-} from './video-player-types'
+} from './videoPlayerTypes'
 
-export type { VideoPlayerPanelEmit, VideoPlayerPanelProps } from './video-player-types'
+export type { VideoPlayerPanelEmit, VideoPlayerPanelProps } from './videoPlayerTypes'
 
 export function useVideoPlayerPanel(
   props: Readonly<Required<VideoPlayerPanelProps>>,
@@ -73,7 +74,13 @@ export function useVideoPlayerPanel(
   let instance: ArtplayerInstance | null = null
   let activeSourceUrl: string | null = null
   let activeGrantExpiry = Number.POSITIVE_INFINITY
+  let activeFmp4Session: { destroy: () => void } | null = null
   let disposed = false
+
+  function releaseFmp4Session() {
+    activeFmp4Session?.destroy()
+    activeFmp4Session = null
+  }
   let mounted = false
   let switching: Promise<unknown> = Promise.resolve()
   let resumeAfterSourceSwitch = false
@@ -188,9 +195,17 @@ export function useVideoPlayerPanel(
       ])
       if (!request.current() || disposed || !artplayerHost.value) return
 
+      const preparedFmp4 = access.expiresAt
+        ? await prepareFmp4Stream({ url: access.url, credentials: access.credentials, signal: request.signal })
+        : null
+      if (!request.current() || disposed || !artplayerHost.value) {
+        preparedFmp4?.destroy()
+        return
+      }
+
       const artOptions: Record<string, unknown> = {
         container: artplayerHost.value,
-        url: access.url,
+        url: preparedFmp4 ? preparedFmp4.objectUrl : access.url,
         volume: 0.6,
         autoplay: false,
 
@@ -220,8 +235,10 @@ export function useVideoPlayerPanel(
 
         theme: '#3b82f6',
         lang: navigator.language?.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
-        // Gateway grants require cookies; provider presigns use anonymous CORS.
-        moreVideoAttr: { crossOrigin: access.credentials === 'include' ? 'use-credentials' : 'anonymous', preload: 'metadata' },
+        // Gateway grants require cookies; provider presigns use anonymous CORS; local MSE blob URLs use no CORS attr.
+        moreVideoAttr: preparedFmp4
+          ? { preload: 'auto' }
+          : { crossOrigin: access.credentials === 'include' ? 'use-credentials' : 'anonymous', preload: 'metadata' },
 
         contextmenu: [
           // 不提供「复制视频地址」：片源地址只给本页播放用，复制出去也打不开
@@ -270,6 +287,11 @@ export function useVideoPlayerPanel(
       // 这是动态 import 的第三方播放器边界，其余代码只依赖本地契约。
       // eslint-disable-next-line no-restricted-syntax -- 第三方播放器类型边界，见上
       instance = new (Artplayer as unknown as new (opts: Record<string, unknown>) => ArtplayerInstance)(artOptions)
+      if (preparedFmp4) {
+        activeFmp4Session = instance.video
+          ? preparedFmp4.attach(instance.video, () => { void renewExpiredSource() })
+          : preparedFmp4
+      }
       activeSourceUrl = sourceUrl
       activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
       instance.on?.('video:error', () => { void renewExpiredSource() })
@@ -331,8 +353,22 @@ export function useVideoPlayerPanel(
       try {
         const access = await resolveMediaReadRequest(source, { signal: request.signal })
         if (!playbackRequest.current() || props.player.sourceUrl !== source) return
-        if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
-        await sourceSwitcher.switchSource(art, access.url, false, playbackRequest)
+        const preparedFmp4 = access.expiresAt && art.video
+          ? await prepareFmp4Stream({ url: access.url, credentials: access.credentials, signal: request.signal })
+          : null
+        if (!playbackRequest.current() || props.player.sourceUrl !== source) {
+          preparedFmp4?.destroy()
+          return
+        }
+        releaseFmp4Session()
+        if (preparedFmp4 && art.video) {
+          art.video.removeAttribute('crossorigin')
+          activeFmp4Session = preparedFmp4.attach(art.video, () => { void renewExpiredSource() })
+          await sourceSwitcher.switchSource(art, preparedFmp4.objectUrl, false, playbackRequest)
+        } else {
+          if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
+          await sourceSwitcher.switchSource(art, access.url, false, playbackRequest)
+        }
         if (!playbackRequest.current()) return
         activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
         art.currentTime = position
@@ -348,6 +384,7 @@ export function useVideoPlayerPanel(
 
   function disposeArtplayer() {
     sourceSwitcher.clear()
+    releaseFmp4Session()
     activeSourceUrl = null
     activeGrantExpiry = Number.POSITIVE_INFINITY
     resumeAfterSourceSwitch = false
@@ -419,8 +456,22 @@ export function useVideoPlayerPanel(
           try {
             const access = await resolveMediaReadRequest(next, { signal: request.signal })
             if (!request.current()) return
-            if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
-            await sourceSwitcher.switchSource(art, access.url, resumeAfterSourceSwitch, playbackRequest)
+            const preparedFmp4 = access.expiresAt && art.video
+              ? await prepareFmp4Stream({ url: access.url, credentials: access.credentials, signal: request.signal })
+              : null
+            if (!request.current()) {
+              preparedFmp4?.destroy()
+              return
+            }
+            releaseFmp4Session()
+            if (preparedFmp4 && art.video) {
+              art.video.removeAttribute('crossorigin')
+              activeFmp4Session = preparedFmp4.attach(art.video, () => { void renewExpiredSource() })
+              await sourceSwitcher.switchSource(art, preparedFmp4.objectUrl, resumeAfterSourceSwitch, playbackRequest)
+            } else {
+              if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
+              await sourceSwitcher.switchSource(art, access.url, resumeAfterSourceSwitch, playbackRequest)
+            }
             if (instance !== art) return
             // Even a superseded switch changed the real player; the next request must know
             // which source actually loaded before deciding whether another switch is needed.

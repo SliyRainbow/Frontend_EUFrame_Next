@@ -1,14 +1,17 @@
 <script setup lang="ts">
 /**
- * 歌词：同步歌词随播放高亮当前一句并滚到中间，点一句跳到那里；手动滚动后暂停跟随，给一个「回到当前歌词」。
- * 静态歌词按行显示；没有歌词时写「纯音乐」。歌词文件放在别处时按地址取（有大小与超时限制）。
- * 高度由使用处给；large 是全屏播放用的大字号。
+ * 音乐歌词展示与同步滚动面板组件。
+ *
+ * 支持 LRC 时间轴同步歌词与纯文本静态歌词两种模式：
+ * - 同步歌词随播放进度高亮当前句并居中滚动，点击任意句可触发定点跳转；用户手动滚动时暂停自动跟随并展示复位按钮；
+ * - 静态歌词按行排版展示；无歌词内容时回退展示纯音乐占位提示；远程歌词资源按受限大小与超时策略异步拉取。
+ * 容器高度由父级布局约束，`size="large"` 变体用于全屏沉浸播放层的大字号排版。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
-import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/music-lyrics'
-import { useMusicLyrics } from '../../../composables/content/useMusicLyrics'
+import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/musicLyrics'
+import { useMusicLyrics } from '../../../composables/music/useMusicLyrics'
 
 const props = withDefaults(defineProps<{
   trackId: string
@@ -42,7 +45,7 @@ function scrollToCurrent(force = false, instant = false) {
   container.scrollTo({ top: Math.max(0, line.offsetTop - container.clientHeight / 2 + line.clientHeight / 2), behavior: reduced ? 'auto' : 'smooth' })
 }
 
-/** 用户自己滚歌词时不再自动跟随，直到点「回到当前歌词」 */
+/** 用户主动滚动歌词视口时暂停自动跟随，待点击复位按钮后恢复同步居中。 */
 function pauseFollowing() {
   if (manualTimer) clearTimeout(manualTimer)
   manualTimer = setTimeout(() => { following.value = false }, 120)
@@ -90,7 +93,10 @@ onBeforeUnmount(() => {
       <span>{{ t(error === 'too-large' ? 'music.lyrics.tooLarge' : 'music.lyrics.loadFailed') }}</span>
       <md-text-button v-if="error !== 'too-large'" @click="load">{{ t('music.lyrics.retry') }}</md-text-button>
     </div>
-    <p v-else-if="!parsed.lines.length" data-testid="music-lyrics-empty" class="music-lyrics__state">{{ t('music.lyrics.instrumental') }}</p>
+    <p v-else-if="!parsed.lines.length" data-testid="music-lyrics-empty" class="music-lyrics__state music-lyrics__state--empty">
+      <UIcon name="i-lucide-music" class="music-lyrics__empty-icon shrink-0" />
+      <span>{{ t('music.lyrics.instrumental') }}</span>
+    </p>
     <div
       v-else
       ref="scroller"
@@ -138,7 +144,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.music-lyrics { position: relative; height: 100%; min-height: 0; }
+.music-lyrics {
+  --music-lyrics-fade-top: 17%;
+  --music-lyrics-fade-bottom: 84%;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+.music-lyrics--large {
+  --music-lyrics-fade-top: 12%;
+  --music-lyrics-fade-bottom: 88%;
+}
 .music-lyrics__state {
   display: flex;
   height: 100%;
@@ -148,16 +164,45 @@ onBeforeUnmount(() => {
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.875rem;
 }
+.music-lyrics__state--empty {
+  justify-content: center;
+  gap: 0.625rem;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.88;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.music-lyrics__empty-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--md-sys-color-primary);
+}
+.music-lyrics--large .music-lyrics__state--empty {
+  font-size: 1.25rem;
+}
+.music-lyrics--large .music-lyrics__empty-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
 .music-lyrics__scroller {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding-block: 1.5rem;
-  padding-inline-end: 0.5rem;
-  mask-image: linear-gradient(to bottom, transparent, #000 13%, #000 85%, transparent);
+  margin-inline-start: var(--music-lyrics-scroller-offset, -0.5rem);
+  padding-block: 0.875rem 1rem;
+  padding-inline: 0 var(--music-lyrics-scroller-pad-end, 0.5rem);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 var(--music-lyrics-fade-top),
+    #000 var(--music-lyrics-fade-bottom),
+    transparent 100%
+  );
 }
 .music-lyrics--large .music-lyrics__scroller {
+  margin-inline-start: 0;
   padding-block: 4rem;
   padding-inline-end: 1rem;
 }
@@ -167,6 +212,7 @@ onBeforeUnmount(() => {
   width: fit-content;
   max-width: 94%;
   margin-block: 0.125rem;
+  margin-inline: var(--music-lyrics-margin-inline, 0);
   padding: 0.25rem 0.5rem;
   border-radius: var(--md-sys-shape-small, 8px);
   color: var(--md-sys-color-on-surface-variant);
@@ -174,10 +220,10 @@ onBeforeUnmount(() => {
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.625rem;
-  text-align: start;
+  text-align: var(--music-lyrics-align, start);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  transform-origin: left center;
+  transform-origin: var(--music-lyrics-origin, left center);
   transition:
     color 220ms ease,
     opacity 220ms ease,
@@ -204,13 +250,11 @@ button.music-lyrics__line:focus-visible {
   opacity: 1;
   color: var(--md-sys-color-primary);
   font-weight: 700;
-  transform: scale(1.04);
 }
 .music-lyrics__line.is-credit.is-active {
   opacity: 0.86;
   color: var(--md-sys-color-on-surface);
   font-weight: 600;
-  transform: none;
 }
 .music-lyrics__line.is-interlude {
   padding-block: 0.375rem;

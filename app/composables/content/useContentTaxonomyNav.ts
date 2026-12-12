@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import { CONTENT_SECTION_BY_TYPE, useContentTaxonomyCatalog } from './useContentTaxonomyCatalog'
-import type { ContentType } from '../../features/content/api/content-taxonomy'
+import type { ContentType } from '../../features/content/api/taxonomy'
 import type { NavigationChild } from '../../types/layout'
 
 /**

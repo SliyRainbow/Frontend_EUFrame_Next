@@ -1,6 +1,6 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import { mapContentTagRef, type ApiContentTagRef } from '../../content/api/content-tag-wire'
+import { mapContentTagRef, type ApiContentTagRef } from '../../content/api/tagWire'
 import type { InterestOverview } from '../model/recommendation'
 
 /**

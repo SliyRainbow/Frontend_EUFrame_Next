@@ -2,11 +2,10 @@ import { computed, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRequestFetch, useRuntimeConfig } from '#imports'
 import { useContentFeed, type ContentFeedHandle } from './useContentFeed'
 import { useContentDiscovery } from './useContentDiscovery'
-import { useFeedRevalidation } from './useFeedRevalidation'
 import { useAuthSession } from '../auth/useAuthSession'
 import { fetchRecommendations } from '../../features/recommendation/api/recommendations'
-import type { ContentType } from '../../features/content/api/content-taxonomy'
-import type { ContentFeedType, ContentFeedRequest } from '../../features/content/model/content-feed'
+import type { ContentType } from '../../features/content/api/taxonomy'
+import type { ContentFeedType, ContentFeedRequest } from '../../features/content/model/feed'
 import type { Fetcher } from '../../services/http'
 
 /** 分区推荐与普通排序使用独立缓存，只加载当前选中的信息流。 */
@@ -50,8 +49,6 @@ export function useContentDiscoveryFeed(type: ContentType, size: number, options
   watch(() => toValue(options.recommendationsActive), active => {
     if (active && current() !== recommended) void recommended.ensureLoaded()
   })
-  useFeedRevalidation(recommended, { active: recommendationsActive })
-  useFeedRevalidation(ordered, { active: () => sort.value !== 'recommended' })
   const { sessionKey } = useAuthSession()
   watch(sessionKey, () => {
     void current().loadInitial()

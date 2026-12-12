@@ -9,7 +9,7 @@ import {
   resolveReaderTypographyVars,
   type LiteratureReaderPreferences,
   type LiteratureReadingProgressMap
-} from '../../features/content/model/literature-reader-preferences'
+} from '../../features/content/model/literatureReaderPreferences'
 
 export const READER_PREFERENCES_STORAGE_KEY = 'euframe_literature_reader_prefs_v1'
 export const READING_PROGRESS_STORAGE_KEY = 'euframe_literature_reading_progress_v1'

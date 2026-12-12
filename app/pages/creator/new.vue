@@ -5,10 +5,10 @@ import ContentEditorShell from '../../components/content/editor/ContentEditorShe
 import ForumTopicEditor from '../../components/forum/ForumTopicEditor.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { isCreatorPublishTypeEnabled } from '../../features/system/model/site-policy'
-import { createSameLayoutPageTransition } from '../../utils/route-transition'
-import { CONTENT_DRAFT_TYPES, createContentDraft, isContentDraftType, type ContentDraftType } from '../../features/content/model/content-draft'
-import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/content-type-icons'
+import { isCreatorPublishTypeEnabled } from '../../features/system/model/sitePolicy'
+import { createSameLayoutPageTransition } from '../../utils/routeTransition'
+import { CONTENT_DRAFT_TYPES, createContentDraft, isContentDraftType, type ContentDraftType } from '../../features/content/model/draft'
+import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/typeIcons'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 

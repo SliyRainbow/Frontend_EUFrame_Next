@@ -6,28 +6,41 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import GameReleaseCard from './GameReleaseCard.vue'
+import GameShowcaseEditor from './GameShowcaseEditor.vue'
 import {
   createGameRelease,
   type ContentDraftValidationIssue,
-  type GameReleaseDraft
-} from '../../../features/content/model/content-draft'
+  type GameReleaseDraft,
+  type GameShowcaseMediaDraft
+} from '../../../features/content/model/draft'
+import type { ContentDownloadSettings, DownloadPolicy } from '../../../features/content/model/downloadSettings'
 import { GAME_LIMITS, knownLinkHostName } from '../../../features/content/model/game'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   developer: string
   engine: string
   releaseDate: string
+  media?: GameShowcaseMediaDraft[]
+  coverAssetId?: string
   releases: GameReleaseDraft[]
   issues: ContentDraftValidationIssue[]
   /** 站点允许的网盘域名（公开站点设置） */
   linkHosts: readonly string[]
-}>()
+  downloadSettings?: ContentDownloadSettings
+}>(), {
+  media: () => [],
+  coverAssetId: '',
+  downloadSettings: undefined
+})
 
 const emit = defineEmits<{
   'update:developer': [value: string]
   'update:engine': [value: string]
   'update:releaseDate': [value: string]
+  'update:media': [media: GameShowcaseMediaDraft[]]
+  'update:coverAssetId': [assetId: string]
   'update:releases': [releases: GameReleaseDraft[]]
+  'update:downloadPolicy': [assetId: string, policy: DownloadPolicy]
 }>()
 
 const { t, locale } = useI18n()
@@ -73,20 +86,28 @@ function value(event: Event): string {
         <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.infoDescription') }}</p>
       </header>
       <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{{ t('creator.game.developer') }}</span>
+        <label class="block space-y-1.5">
+          <span class="block text-sm font-medium leading-5">{{ t('creator.game.developer') }}</span>
           <input data-testid="game-developer" :value="developer" maxlength="200" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="emit('update:developer', value($event))">
         </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{{ t('creator.game.engine') }}</span>
+        <label class="block space-y-1.5">
+          <span class="block text-sm font-medium leading-5">{{ t('creator.game.engine') }}</span>
           <input data-testid="game-engine" :value="engine" maxlength="100" :placeholder="t('creator.game.enginePlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="emit('update:engine', value($event))">
         </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{{ t('creator.game.releaseDate') }}</span>
+        <label class="block space-y-1.5">
+          <span class="block text-sm font-medium leading-5">{{ t('creator.game.releaseDate') }}</span>
           <input :value="releaseDate" type="date" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="emit('update:releaseDate', value($event))">
         </label>
       </div>
     </div>
+
+    <GameShowcaseEditor
+      :media="media"
+      :cover-asset-id="coverAssetId"
+      :issues="issues"
+      @update:media="emit('update:media', $event)"
+      @update:cover-asset-id="emit('update:coverAssetId', $event)"
+    />
 
     <div class="space-y-4">
       <header class="flex flex-wrap items-center justify-between gap-3">
@@ -111,7 +132,9 @@ function value(event: Event): string {
           :index="index"
           :count="releases.length"
           :issues="issues"
+          :download-settings="downloadSettings"
           @update:release="updateRelease(index, $event)"
+          @update:download-policy="(assetId, policy) => emit('update:downloadPolicy', assetId, policy)"
           @move="moveRelease(index, $event)"
           @remove="removeRelease(index)"
         />

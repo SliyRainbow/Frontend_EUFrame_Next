@@ -8,8 +8,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import MediaAssetPreview from './MediaAssetPreview.vue'
-import { siteImageSrc } from '../../../features/content/editor/rich-text-image'
-import type { MediaAssetSummary } from '../../../features/content/model/media-asset'
+import { siteImageSrc } from '../../../features/content/editor/richTextImage'
+import type { MediaAssetSummary } from '../../../features/media/model/asset'
 
 const props = defineProps<{
   asset: MediaAssetSummary

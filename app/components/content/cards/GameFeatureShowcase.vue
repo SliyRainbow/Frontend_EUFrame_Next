@@ -4,8 +4,8 @@ import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
@@ -15,7 +15,7 @@ import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
-import { createTransitionInteraction } from '../../../utils/ui-motion'
+import { createTransitionInteraction } from '../../../utils/uiMotion'
 
 const props = withDefaults(defineProps<{ items: GameCardData[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()

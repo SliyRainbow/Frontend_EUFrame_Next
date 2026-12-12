@@ -8,33 +8,34 @@ import { useArticleActions } from '../../composables/content/useArticleActions'
 import { useArticleComments } from '../../composables/content/useArticleComments'
 import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useSeo } from '../../composables/ui/useSeo'
-import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
-import type { GalleryDetailDTO } from '../../features/content/model/gallery-detail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/article-detail'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/content-gallery-detail'
+import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
+import type { GalleryDetailDTO } from '../../features/content/model/galleryDetail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
+import { fetchContentArticle } from '../../features/content/api/article'
+import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/galleryDetail'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
   setArticleLike
-} from '../../features/content/api/article-actions'
+} from '../../features/content/api/articleActions'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
 import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
+import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
 import GalleryImageCollection from '../../components/content/detail/GalleryImageCollection.vue'
-import RichTextContent from '../../components/common/RichTextContent.vue'
+import RichTextContent from '../../components/shared/RichTextContent.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
-import ReportDialog from '../../components/common/ReportDialog.vue'
+import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
@@ -43,7 +44,7 @@ const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -138,7 +139,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: () => detail.value.commentCount,
-  onLoginRequired: () => { void goToAuthPage('login') },
+  onLoginRequired: () => { void openAuthDialog('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
@@ -209,7 +210,8 @@ const contentDownload = useContentDownload()
           </RichTextContent>
           <EmptyState v-else compact icon="i-lucide-file-text" :message="t('gallery.detail.emptyBody')" />
 
-          <ContentTagList v-if="detail.tags.length" class="mt-5" :tags="detail.tags" />
+          <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="gallery-detail-taxonomy" class="mt-5" :terms="detail.taxonomy" section-path="/gallery" />
+          <ContentTagList v-if="detail.tags.length" :class="detail.taxonomy?.length ? 'mt-3' : 'mt-5'" :tags="detail.tags" />
         </section>
 
       </template>

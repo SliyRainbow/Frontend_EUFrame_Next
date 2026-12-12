@@ -2,11 +2,11 @@ import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useContentFeedInvalidation } from '../content/useContentFeed'
-import { fetchInterestProfile } from '../../features/recommendation/api/recommendation-explanation'
-import { markNotInterested } from '../../features/recommendation/api/not-interested'
-import type { ContentTagRef } from '../../features/content/model/content-tag'
+import { fetchInterestProfile } from '../../features/recommendation/api/explanation'
+import { markNotInterested } from '../../features/recommendation/api/notInterested'
+import type { ContentTagRef } from '../../features/content/model/tag'
 import type { InterestProfile, InterestProfileTag } from '../../features/recommendation/model/recommendation'
-import { compareDecimalIds, reinsert } from '../../utils/list-order'
+import { compareDecimalIds, reinsert } from '../../utils/listOrder'
 
 /** 与服务端画像同一个顺序：权重从高到低，同分 id 小的在前。 */
 function strongestFirst(left: InterestProfileTag, right: InterestProfileTag): number {

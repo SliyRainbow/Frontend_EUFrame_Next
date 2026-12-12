@@ -19,7 +19,9 @@ export const GAME_LIMITS = {
   releases: 20,
   packagesPerRelease: 20,
   packages: 100,
-  linksPerRelease: 10
+  linksPerRelease: 10,
+  media: 20,
+  videos: 6
 } as const
 
 /** 文件名里独立的词：前后不是字母或数字。\b 会把下划线算进词里，Game_x64 就认不出来 */

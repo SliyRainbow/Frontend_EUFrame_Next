@@ -11,11 +11,17 @@ import MusicTrackEditor from './MusicTrackEditor.vue'
 import VideoEpisodeEditor from './VideoEpisodeEditor.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import UnsavedChangesGuard from '../../ui/UnsavedChangesGuard.vue'
-import type { ContentDraft } from '../../../features/content/model/content-draft'
-import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/content-type-icons'
+import type { ContentDraft } from '../../../features/content/model/draft'
+import {
+  draftDownloadResources,
+  updateAssetDownloadPolicy,
+  updateBatchAssetDownloadPolicies,
+  type DownloadPolicy
+} from '../../../features/content/model/downloadSettings'
+import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
 import { useContentEditor, type UseContentEditorOptions } from '../../../composables/content/useContentEditor'
 import { useSiteSettings } from '../../../composables/system/useSiteSettings'
-import { resolveErrorMessage } from '../../../utils/error-message'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const props = defineProps<{
   initialDraft: ContentDraft
@@ -116,6 +122,21 @@ async function discardRevision() {
     // 同一个提示条报告失败，冲突时状态栏提示载入最新版本
   }
 }
+
+function setAssetDownloadPolicy(assetId: string, policy: DownloadPolicy) {
+  draft.value.downloads = updateAssetDownloadPolicy(draft.value, assetId, policy)
+}
+
+function setBatchAssetDownloadPolicies(assetIds: string[], policy: DownloadPolicy) {
+  draft.value.downloads = updateBatchAssetDownloadPolicies(draft.value, assetIds, policy)
+}
+
+function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
+  draft.value.downloads = {
+    resources: draftDownloadResources(draft.value).map(({ attached: _, ...item }) => item),
+    ebookPolicy
+  }
+}
 </script>
 
 <template>
@@ -164,15 +185,21 @@ async function discardRevision() {
 
         <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
 
-        <ArticleDownloadSettings :draft="draft" @update:settings="draft.downloads = $event" />
-
-        <VideoEpisodeEditor v-if="draft.type === 'VIDEO'" v-model:episodes="draft.video.episodes" />
+        <VideoEpisodeEditor
+          v-if="draft.type === 'VIDEO'"
+          v-model:episodes="draft.video.episodes"
+          :issues="validationIssues"
+          :download-settings="draft.downloads"
+          @update:download-policy="setAssetDownloadPolicy"
+        />
         <MusicTrackEditor
           v-else-if="draft.type === 'MUSIC'"
           v-model:album-title="draft.music.albumTitle"
           v-model:album-artist="draft.music.albumArtist"
           v-model:release-date="draft.music.releaseDate"
           v-model:tracks="draft.music.tracks"
+          :download-settings="draft.downloads"
+          @update:download-policy="setAssetDownloadPolicy"
         />
         <GalleryImageEditor
           v-else-if="draft.type === 'GALLERY'"
@@ -181,15 +208,22 @@ async function discardRevision() {
           v-model:layout="draft.gallery.layout"
           v-model:cover-asset-id="draft.coverAssetId"
           :issues="validationIssues"
+          :download-settings="draft.downloads"
+          @update:download-policy="setAssetDownloadPolicy"
+          @update:batch-download-policy="setBatchAssetDownloadPolicies"
         />
         <GameContentEditor
           v-else-if="draft.type === 'GAME'"
           v-model:developer="draft.game.developer"
           v-model:engine="draft.game.engine"
           v-model:release-date="draft.game.releaseDate"
+          v-model:media="draft.game.media"
+          v-model:cover-asset-id="draft.coverAssetId"
           v-model:releases="draft.game.releases"
           :issues="validationIssues"
           :link-hosts="linkHosts"
+          :download-settings="draft.downloads"
+          @update:download-policy="setAssetDownloadPolicy"
         />
         <LiteratureChaptersEditor
           v-else-if="draft.type === 'LITERATURE'"
@@ -197,7 +231,13 @@ async function discardRevision() {
           :article-id="draft.id"
           :issues="validationIssues"
           :published="published"
+          :ebook-policy="draft.downloads?.ebookPolicy ?? 'ALLOW'"
+          @update:ebook-policy="setEbookDownloadPolicy"
         />
+
+        <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
+
+        <ArticleDownloadSettings :draft="draft" @update:settings="draft.downloads = $event" />
       </fieldset>
 
       <p v-if="errorMessage && !conflict && !needsReload" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
@@ -222,10 +262,10 @@ async function discardRevision() {
     />
 
     <ModalDialog :open="confirmingDiscard" data-testid="editor-discard-dialog" icon="i-lucide-undo-2" :title="t('creator.editor.notice.confirmDiscardTitle')" @close="confirmingDiscard = false">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.editor.notice.confirmDiscard') }}</p>
+      <p class="ui-dialog-lead">{{ t('creator.editor.notice.confirmDiscard') }}</p>
       <template #actions>
-        <md-text-button @click="confirmingDiscard = false">{{ t('creator.editor.notice.cancel') }}</md-text-button>
-        <md-filled-button data-testid="editor-discard-confirm" @click="discardRevision">{{ t('creator.editor.notice.confirmDiscardAction') }}</md-filled-button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingDiscard = false">{{ t('creator.editor.notice.cancel') }}</button>
+        <button type="button" data-testid="editor-discard-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="discardRevision">{{ t('creator.editor.notice.confirmDiscardAction') }}</button>
       </template>
     </ModalDialog>
     <UnsavedChangesGuard :dirty="dirty" />

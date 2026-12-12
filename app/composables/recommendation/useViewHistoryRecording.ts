@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
-import { recordArticleView } from '../../features/recommendation/api/view-history'
+import { recordArticleView } from '../../features/recommendation/api/viewHistory'
 import { VIEW_DWELL_MS } from '../../features/recommendation/model/recommendation'
 
 export interface ViewHistoryRecordingOptions {

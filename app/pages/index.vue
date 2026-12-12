@@ -2,14 +2,17 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { useSeo } from '../composables/ui/useSeo'
+import { useReducedMotion } from '../composables/ui/useReducedMotion'
+import { useRequestScope } from '../composables/ui/useRequestScope'
 import { useTabScrollMemory } from '../composables/ui/useTabScrollMemory'
+import { scrollMainTo, suspendScrollAnchoring } from '../utils/scrollNavigation'
 import { useContentFeed, type ContentFeedHandle } from '../composables/content/useContentFeed'
-import { useFeedRevalidation } from '../composables/content/useFeedRevalidation'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useUserTheme } from '../composables/theme/useUserTheme'
-import { initialFeed, visibleFeeds } from '../features/theme/model/theme-layout'
+import { initialFeed, visibleFeeds } from '../features/theme/model/layout'
 import { fetchRecommendations } from '../features/recommendation/api/recommendations'
 import type { Fetcher } from '../services/http'
+import HomeChannelTabIcon from '../components/content/home/HomeChannelTabIcon.vue'
 import HomeFeedPanel from '../components/content/home/HomeFeedPanel.vue'
 import HomeFollowingPanel from '../components/content/home/HomeFollowingPanel.vue'
 import InterestOnboarding from '../components/recommendation/InterestOnboarding.vue'
@@ -34,10 +37,10 @@ type FeedChannel = 'recommended' | 'latest'
  */
 type ChannelKey = FeedChannel | 'following'
 
-const CHANNEL_TABS: Record<ChannelKey, { testId: string; icon: string; labelKey: string }> = {
-  recommended: { testId: 'home-recommended-button', icon: 'i-lucide-sparkles', labelKey: 'home.recommended' },
-  latest: { testId: 'home-latest-button', icon: 'i-lucide-clock-3', labelKey: 'home.latest' },
-  following: { testId: 'home-following-button', icon: 'i-lucide-users', labelKey: 'home.following' }
+const CHANNEL_TABS: Record<ChannelKey, { testId: string; labelKey: string }> = {
+  recommended: { testId: 'home-recommended-button', labelKey: 'home.recommended' },
+  latest: { testId: 'home-latest-button', labelKey: 'home.latest' },
+  following: { testId: 'home-following-button', labelKey: 'home.following' }
 }
 
 /**
@@ -52,6 +55,12 @@ const heroImage = computed(() => hero.value.image ?? '/home/hero.png')
 
 // 频道选择也进入 Nuxt state：返回首页时恢复用户上次浏览的 tab
 const activeTab = useState<ChannelKey>('home-active-feed-tab', () => initialFeed(homeLayout.value.feeds))
+/** 用户每次点击频道按钮递增序号以触发对应频道的语义微动效，首屏水合保持 0 不自动播放。 */
+const tabBurstSeq = reactive<Record<ChannelKey, number>>({
+  recommended: 0,
+  latest: 0,
+  following: 0
+})
 /**
  * 三个标签共用首页这一个滚动容器：各记各的位置，切回来还在原处（见 useTabScrollMemory）。
  * 在旧面板淡出、新面板显示出来之后才还原，否则还原的是旧面板的高度。
@@ -62,8 +71,6 @@ const scrollMemory = useTabScrollMemory<ChannelKey>('home-feed-tab-scroll', {
 })
 
 const TRANSITION_MS = 300
-/** 标签栏吸顶检测的偏移：滚动容器上内边距那么多（见 setupStickyObserver） */
-const STICKY_OFFSET_PX = 16
 const panelPhase = reactive<Record<ChannelKey, 'shown' | 'fading' | 'hidden'>>({
   recommended: activeTab.value === 'recommended' ? 'shown' : 'hidden',
   latest: activeTab.value === 'latest' ? 'shown' : 'hidden',
@@ -122,20 +129,15 @@ const feeds: Record<FeedChannel, ContentFeedHandle> = {
 const auth = useAuthSession()
 watch(auth.sessionKey, () => {
   scrollMemory.forget()
+  snapScrollToStickyThreshold()
   const id = activeTab.value
   if (isFeedChannel(id)) void feeds[id].loadInitial()
 }, { flush: 'post' })
 
 /** 兴趣引导里选好了：服务端已作废旧的推荐，这里按新兴趣重取第一页。 */
 function reloadRecommended() {
+  snapScrollToStickyThreshold()
   void recommendedFeed.loadInitial()
-}
-
-const recommendedRevalidation = useFeedRevalidation(recommendedFeed, { active: () => activeTab.value === 'recommended' })
-const latestRevalidation = useFeedRevalidation(latestFeed, { active: () => activeTab.value === 'latest' })
-const revalidations: Record<FeedChannel, { revalidate: () => Promise<void> }> = {
-  recommended: recommendedRevalidation,
-  latest: latestRevalidation
 }
 
 /**
@@ -144,21 +146,27 @@ const revalidations: Record<FeedChannel, { revalidate: () => Promise<void> }> = 
  * 较新的一次换一换会让旧的作废（reshuffle 自己保证），这里只管按钮的转圈。
  */
 const shuffling = ref(false)
+const refreshSpinning = ref(false)
 const shuffleSequence = ref(0)
+const reducedMotion = useReducedMotion()
+const shuffleRequests = useRequestScope(() => `${auth.sessionKey.value}:${activeTab.value}`)
 const canShuffle = computed(() => activeTab.value === 'recommended')
 /** 登录的人在「推荐」旁多一个推荐设置入口：个性化开关、兴趣标签、不想看的内容都从那里进。 */
 const canManageRecommendations = computed(() => canShuffle.value && auth.isAuthenticated.value)
 const activeShuffling = computed(() => canShuffle.value && shuffling.value)
+const activeRefreshBusy = computed(() => canShuffle.value && (refreshSpinning.value || shuffling.value))
 
-/** 关注频道的取数由面板按登录态自理，公共频道则在这里预热。 */
+/** 关注频道的取数由面板按登录态自理，公共频道在首次进入或身份失效后按需拉取，保持已渲染浏览快照稳定。 */
 async function ensureChannelLoaded(id: ChannelKey) {
   if (!isFeedChannel(id)) return
   await feeds[id].ensureLoaded()
-  await revalidations[id].revalidate()
 }
 
 async function selectTab(id: ChannelKey) {
-  if (id === activeTab.value) return
+  if (id === activeTab.value) {
+    tabBurstSeq[id]++
+    return
+  }
   const from = currentVisibleChannel()
   if (from === id) {
     if (panelHideTimer) {
@@ -167,12 +175,14 @@ async function selectTab(id: ChannelKey) {
     }
     panelPhase[id] = 'shown'
     activeTab.value = id
+    tabBurstSeq[id]++
     await ensureChannelLoaded(id)
     return
   }
   // 数据层立即切换：activeTab 驱动加载/高亮/active 状态，与动画并行
   scrollMemory.remember(from)
   activeTab.value = id
+  tabBurstSeq[id]++
   void ensureChannelLoaded(id)
   panelPhase[from] = 'fading'
   if (panelHideTimer) clearTimeout(panelHideTimer)
@@ -189,15 +199,48 @@ async function selectTab(id: ChannelKey) {
   }, TRANSITION_MS)
 }
 
+/** 若滚动位置已越过标签栏吸顶阈值，则归位至吸顶线以便从首行展示新批次；未越过头图时保持不动。 */
+function snapScrollToStickyThreshold() {
+  const container = scrollContainer()
+  const stuckTop = stuckScrollTop()
+  if (container && container.scrollTop > stuckTop) {
+    container.scrollTop = stuckTop
+  }
+}
+
 async function shuffleRecommended() {
   const sequence = ++shuffleSequence.value
-  shuffling.value = true
+  const request = shuffleRequests.begin(true)
+  refreshSpinning.value = true
+  const container = scrollContainer()
+  const stuckTop = stuckScrollTop()
+  const restoreAnchoring = container ? suspendScrollAnchoring(container, request.signal) : undefined
+
   try {
+    // 已深滚越过吸顶线时，对齐分区页交互：先保持原列表高度平滑上滚至精确吸顶位（零头图漏缝），抵达后再切骨架洗牌
+    if (container && container.scrollTop > stuckTop + 1) {
+      if (container.scrollHeight > container.clientHeight) {
+        const arrived = await scrollMainTo(container, stuckTop, {
+          signal: request.signal,
+          reducedMotion: reducedMotion.value
+        })
+        if (!arrived || !request.current()) return
+      } else {
+        container.scrollTop = stuckTop
+      }
+    }
+    if (!request.current()) return
+    shuffling.value = true
     await recommendedFeed.reshuffle()
   } catch {
     // 失败时保留当前这一批；提示由全局 http 钩子负责
   } finally {
-    if (shuffleSequence.value === sequence) shuffling.value = false
+    restoreAnchoring?.()
+    request.finish()
+    if (shuffleSequence.value === sequence) {
+      shuffling.value = false
+      refreshSpinning.value = false
+    }
   }
 }
 
@@ -210,19 +253,30 @@ watch(tabs, (shown) => {
 // main 滚动容器顶部，避免 scroll 监听和手工坐标计算。
 const channelPanelStuck = ref(false)
 const channelPanelSentinel = ref<HTMLElement | null>(null)
+const channelPanelRef = ref<HTMLElement | null>(null)
 let stickyObserver: IntersectionObserver | null = null
 
 function scrollContainer(): HTMLElement | null {
   return channelPanelSentinel.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
 }
 
-/** 标签栏刚好吸顶时的 scrollTop：哨兵刚滚出容器顶部偏移线的那一刻，与下面的吸顶检测同一个口径。 */
+/**
+ * 标签栏精确吸顶时的 scrollTop：标签栏通过负 top（-top-4 / sm:-top-5）抵消滚动容器上内边距，
+ * 吸顶位置直接贴合滚动视口上沿（gap = 0），因此需滚过哨兵底边及标签栏自身上外边距（mt-2），不留头图缝隙。
+ */
 function stuckScrollTop(): number {
   const sentinel = channelPanelSentinel.value
   const container = scrollContainer()
   if (!sentinel || !container) return 0
-  const sentinelTop = sentinel.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
-  return Math.max(0, Math.ceil(sentinelTop - STICKY_OFFSET_PX + sentinel.offsetHeight))
+  const panelMarginTop = channelPanelRef.value && typeof getComputedStyle === 'function'
+    ? (Number.parseFloat(getComputedStyle(channelPanelRef.value).marginTop) || 0)
+    : 0
+  const sentinelBottom = sentinel.getBoundingClientRect().top
+    - container.getBoundingClientRect().top
+    - container.clientTop
+    + container.scrollTop
+    + sentinel.offsetHeight
+  return Math.max(0, Math.ceil(sentinelBottom + panelMarginTop))
 }
 
 function setupStickyObserver() {
@@ -231,7 +285,7 @@ function setupStickyObserver() {
     ([entry]) => {
       if (entry) channelPanelStuck.value = !entry.isIntersecting
     },
-    { root: scrollContainer(), threshold: 0, rootMargin: `-${STICKY_OFFSET_PX}px 0px 0px 0px` }
+    { root: scrollContainer(), threshold: 0, rootMargin: '-1px 0px 0px 0px' }
   )
   stickyObserver.observe(channelPanelSentinel.value)
 }
@@ -245,16 +299,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div data-testid="home-root">
-    <div data-testid="home-hero-frame" class="-m-4 sm:-m-5">
-      <!-- Sheet pull-up：hero 固定在滚动背景，content surface 以负 margin 覆盖。 -->
+    <div data-testid="home-hero-frame" class="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5 lg:-mx-8">
+      <!-- 氛围头图：背景 100% 铺满主区，内部标题文字对齐下方 96rem 居中内容列。 -->
       <section
         v-if="hero.display !== 'HIDDEN'"
         data-testid="home-hero"
         :data-display="hero.display"
         :data-custom-image="hero.image ? 'true' : undefined"
         :class="[
-          'sticky -top-4 z-0 flex flex-col justify-end overflow-hidden bg-slate-900 px-6 text-white sm:-top-5 sm:px-10',
-          hero.display === 'COMPACT' ? 'h-36 pb-10 sm:h-44 sm:pb-12' : 'h-60 pb-12 sm:h-72 sm:pb-14'
+          'relative flex flex-col justify-end overflow-hidden bg-slate-900 px-4 text-white sm:px-5 lg:px-8',
+          hero.display === 'COMPACT' ? 'h-36 pb-6 sm:h-44 sm:pb-8' : 'h-52 pb-8 sm:h-64 sm:pb-10'
         ]"
       >
         <img
@@ -269,7 +323,7 @@ onBeforeUnmount(() => {
         >
         <!-- 自己换的横幅图照原样显示，底部压一层暗色渐变托住白字 -->
         <div v-if="hero.image" data-testid="home-hero-scrim" aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-        <div class="relative">
+        <div class="relative mx-auto w-full max-w-[96rem]">
           <h1 data-testid="home-hero-title" class="text-3xl font-black tracking-tight sm:text-4xl">
             {{ hero.title ?? t('home.heroTitle') }}
           </h1>
@@ -278,32 +332,46 @@ onBeforeUnmount(() => {
           </p>
         </div>
       </section>
+    </div>
 
+    <div
+      data-testid="home-content-surface"
+      class="relative z-10"
+    >
+      <div ref="channelPanelSentinel" data-testid="home-channel-sentinel" aria-hidden="true" class="h-px w-full" />
       <div
-        data-testid="home-content-surface"
+        ref="channelPanelRef"
+        data-testid="home-channel-panel"
         :class="[
-          'relative z-10 bg-slate-50 px-4 dark:bg-slate-950 sm:px-5',
-          hero.display === 'HIDDEN' ? '' : '-mt-6 sm:-mt-8'
+          'sticky -top-4 z-30 -mx-4 border-b bg-[var(--md-sys-color-surface)] px-4 transition-[border-color] duration-150 sm:-top-5 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8',
+          hero.display === 'HIDDEN' ? '' : 'mt-2',
+          channelPanelStuck ? 'border-[var(--md-sys-color-outline-variant)]' : 'border-transparent'
         ]"
+        :data-stuck="String(channelPanelStuck)"
       >
-        <div ref="channelPanelSentinel" data-testid="home-channel-sentinel" aria-hidden="true" class="h-px w-full" />
-        <div
-          data-testid="home-channel-panel"
-          class="sticky -top-4 z-30 -mx-4 mt-2 flex h-12 items-center justify-between gap-2 bg-[var(--md-sys-color-surface)] px-4 sm:-top-5 sm:-mx-5 sm:h-14 sm:px-5"
-          :data-stuck="String(channelPanelStuck)"
-        >
-          <div data-testid="home-channel-tabs" class="inline-flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-2">
+        <div class="mx-auto flex h-12 w-full max-w-[96rem] items-center justify-between gap-2 sm:h-14">
+          <div
+            data-testid="home-channel-tabs"
+            role="group"
+            class="home-channel-tabs inline-flex h-full min-w-0 items-center gap-1 overflow-x-auto sm:gap-2"
+          >
             <button
               v-for="tab in tabs"
               :key="tab.id"
               :data-testid="tab.testId"
+              :data-channel="tab.id"
               type="button"
-              class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold transition hover:bg-white/70 hover:text-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300 sm:px-4"
-              :class="tab.id === activeTab ? 'bg-blue-50 font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-300' : 'text-slate-500'"
+              :aria-pressed="tab.id === activeTab"
+              class="home-channel-tab relative inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold sm:px-4"
               @click="selectTab(tab.id)"
             >
-              <UIcon v-if="tab.icon" :name="tab.icon" class="size-4" :class="tab.id === 'recommended' ? 'text-orange-500' : ''" />
-              {{ t(tab.labelKey) }}
+              <md-ripple />
+              <HomeChannelTabIcon
+                :channel="tab.id"
+                :active="tab.id === activeTab"
+                :burst-seq="tabBurstSeq[tab.id]"
+              />
+              <span>{{ t(tab.labelKey) }}</span>
             </button>
           </div>
 
@@ -312,30 +380,34 @@ onBeforeUnmount(() => {
               v-if="canManageRecommendations"
               to="/account/recommendation"
               data-testid="home-manage-recommendations"
-              class="inline-flex size-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-white/70 hover:text-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300"
+              class="home-toolbar-action relative inline-flex size-10 items-center justify-center overflow-hidden rounded-full"
               :aria-label="t('home.manageRecommendations')"
               :title="t('home.manageRecommendations')"
             >
+              <md-ripple />
               <UIcon name="i-lucide-sliders-horizontal" class="size-4" />
             </NuxtLink>
             <button
               v-if="canShuffle"
               data-testid="home-refresh-button"
               type="button"
-              class="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-slate-500 transition hover:bg-white/70 hover:text-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300"
-              :aria-busy="activeShuffling"
+              class="home-toolbar-action relative inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold"
+              :aria-busy="activeRefreshBusy"
               @click="shuffleRecommended"
             >
+              <md-ripple />
               <UIcon
-                :name="activeShuffling ? 'i-lucide-loader-2' : 'i-lucide-refresh-cw'"
+                name="i-lucide-refresh-cw"
                 class="size-4"
-                :class="activeShuffling ? 'animate-spin' : ''"
+                :class="activeRefreshBusy ? 'animate-spin' : ''"
               />
               <span class="sr-only sm:not-sr-only">{{ t('home.refresh') }}</span>
             </button>
           </div>
         </div>
+      </div>
 
+      <div class="mx-auto w-full max-w-[96rem]">
         <div
           v-show="panelPhase.recommended !== 'hidden'"
           data-testid="home-feed-stage-recommended"
@@ -390,11 +462,58 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.home-channel-tabs {
+  scrollbar-width: none;
+}
+.home-channel-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.home-channel-tab,
+.home-toolbar-action {
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  --md-ripple-hover-color: var(--md-sys-color-on-surface);
+  --md-ripple-pressed-color: var(--md-sys-color-primary);
+  transition:
+    color var(--ui-duration-fast) var(--md-motion-emphasized),
+    background-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    transform 100ms var(--md-motion-emphasized);
+}
+.home-channel-tab:active {
+  transform: scale(0.96);
+}
+.home-channel-tab[aria-pressed='false']:hover,
+.home-toolbar-action:hover {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+.home-channel-tab[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  --md-ripple-hover-color: var(--md-sys-color-on-secondary-container);
+  --md-ripple-pressed-color: var(--md-sys-color-on-secondary-container);
+}
+
 .is-panel-entering {
-  animation: euframe-panel-fade-in 300ms ease-out both;
+  animation: euframe-panel-fade-in 300ms var(--md-motion-emphasized-decelerate) both;
 }
 @keyframes euframe-panel-fade-in {
-  from { opacity: 0 }
-  to { opacity: 1 }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-channel-tab,
+  .home-toolbar-action {
+    transition: none;
+  }
+  .home-channel-tab:active {
+    transform: none;
+  }
+  .is-panel-entering {
+    animation: none;
+  }
 }
 </style>

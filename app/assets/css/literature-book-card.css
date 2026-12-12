@@ -11,8 +11,14 @@
 
 .literature-book-card__cover {
   width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 10rem;
+  aspect-ratio: 3 / 4;
+  max-height: 16rem;
+}
+
+@container literature-book (max-width: 14.5rem) {
+  .literature-book-card__cover {
+    max-height: none;
+  }
 }
 
 .literature-book-card__meta {
@@ -28,7 +34,8 @@
 
 @container literature-book (min-width: 18rem) {
   .literature-book-card__layout {
-    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.875rem;
   }
 
   .literature-book-card__cover {

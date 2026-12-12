@@ -5,8 +5,8 @@ import IconButton from '../../ui/IconButton.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import type { VideoCardData } from '../../../types/content'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
@@ -252,12 +252,31 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
   color: var(--md-sys-color-on-primary-container);
   overflow: hidden;
 }
-.video-feature-carousel__footer { display: flex; min-width: 0; align-items: center; gap: 0.75rem; }
-.video-feature-carousel__thumbnails { display: none; min-width: 0; flex: 1; max-width: 40rem; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
-.video-feature-carousel__thumbnail { position: relative; min-width: 0; min-height: 2.5rem; max-height: 3.75rem; overflow: hidden; aspect-ratio: 16 / 9; border-radius: var(--md-sys-shape-medium); --carousel-progress-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-surface-container-high); cursor: pointer; outline: 3px solid transparent; outline-offset: -3px; }
+.video-feature-carousel__footer { display: flex; min-width: 0; align-items: center; gap: 0.75rem; padding: 0 1rem 1rem; }
+.video-feature-carousel__thumbnails { display: grid; min-width: 0; flex: 1; max-width: 40rem; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; }
+.video-feature-carousel__thumbnail {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2rem;
+  max-height: 3.75rem;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--md-sys-shape-small);
+  --carousel-progress-radius: var(--md-sys-shape-small);
+  background: var(--md-sys-color-surface-container-high);
+  cursor: pointer;
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+  transition: opacity 200ms ease;
+}
 .video-feature-carousel__thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.video-feature-carousel__thumbnail :deep([data-testid="content-cover-placeholder"] > *) { width: 1.125rem; height: 1.125rem; }
 .video-feature-carousel__thumbnail[aria-pressed="true"] { --carousel-progress-color: var(--md-sys-color-primary); }
-.video-feature-carousel__controls { display: flex; min-width: 0; align-items: center; justify-content: flex-end; }
+.video-feature-carousel__controls { display: flex; min-width: 0; flex-shrink: 0; align-items: center; justify-content: flex-end; }
 .video-feature-carousel__cover-link:focus-visible,
 .video-feature-carousel__title-link:focus-visible,
 .video-feature-carousel__watch:focus-visible,
@@ -270,6 +289,26 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
 .video-cover-enter-active { z-index: 1; }
 .video-cover-enter-from { opacity: 0; transform: translateX(calc(var(--video-hero-direction) * 1.5rem)) scale(1.025); }
 .video-cover-leave-to { opacity: 0; transform: translateX(calc(var(--video-hero-direction) * -1rem)) scale(1.01); }
+@container video-feature (max-width: 39.999rem) {
+  .video-feature-carousel__viewport:has(+ .video-feature-carousel__footer) .video-feature-carousel__story { padding-bottom: 0.75rem; }
+  .video-feature-carousel__thumbnail[aria-pressed="true"] {
+    padding: 3px;
+    background: var(--video-hero-scrim);
+  }
+  .video-feature-carousel__thumbnail[aria-pressed="true"] img { border-radius: 5px; }
+  .video-feature-carousel__thumbnail[aria-pressed="true"] :deep([data-testid="content-cover-placeholder"]) {
+    inset: 3px;
+    border-radius: 5px;
+    background: var(--md-sys-color-surface-container-high);
+  }
+  .video-feature-carousel__thumbnail[aria-pressed="false"] { opacity: 0.56; }
+  .video-feature-carousel__thumbnail[aria-pressed="false"]:not(:focus-visible) {
+    outline: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+    outline-offset: -1px;
+  }
+  .video-feature-carousel__thumbnail[aria-pressed="false"]:hover,
+  .video-feature-carousel__thumbnail[aria-pressed="false"]:focus-visible { opacity: 1; }
+}
 @container video-feature (min-width: 40rem) {
   .video-feature-carousel__viewport { --video-feature-min-height: clamp(22rem, calc((100svh - 10rem) * 0.62), 36rem); min-height: var(--video-feature-min-height); }
   .video-feature-carousel__artwork,
@@ -287,7 +326,9 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
   .video-feature-carousel__summary.ef-shimmer { height: 4.5rem; }
   .video-feature-carousel__watch { position: relative; inset: auto; flex-shrink: 0; }
   .video-feature-carousel__footer { position: absolute; z-index: 3; inset: auto 0 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; padding: 0 2.5rem; }
-  .video-feature-carousel__thumbnails { display: grid; }
+  .video-feature-carousel__thumbnails { gap: 0.5rem; }
+  .video-feature-carousel__thumbnail { min-height: 2.5rem; border-radius: var(--md-sys-shape-medium); --carousel-progress-radius: var(--md-sys-shape-medium); }
+  .video-feature-carousel__thumbnail :deep([data-testid="content-cover-placeholder"] > *) { width: 1.5rem; height: 1.5rem; }
 }
 @media (min-width: 80rem) {
   @container video-feature (min-width: 40rem) {
@@ -302,6 +343,7 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
 }
 @media (prefers-reduced-motion: reduce) {
   .video-feature-carousel__title-link,
+  .video-feature-carousel__thumbnail,
   .video-cover-enter-active,
   .video-cover-leave-active { transition: none; }
   .video-feature-carousel__text { animation: none; }

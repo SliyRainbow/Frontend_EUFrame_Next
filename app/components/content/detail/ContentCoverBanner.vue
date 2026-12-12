@@ -5,8 +5,8 @@
  * 没有封面或图片加载失败时整块不显示，不拿占位图充数。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 
 const props = withDefaults(defineProps<{
   url: string

@@ -2,8 +2,8 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
 import type { LiteratureBookData } from '../../../types/content'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { vImageFailure } from '../../../utils/image-failure'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
 const props = withDefaults(defineProps<{ items: LiteratureBookData[]; activeIndex: number; loading?: boolean }>(), { loading: false })

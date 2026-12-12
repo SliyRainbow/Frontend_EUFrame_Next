@@ -1,13 +1,14 @@
-import { computed, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, watch, type Ref } from 'vue'
 import { createError, useAsyncData, useRequestFetch } from '#imports'
 import { ApiError } from '../../services/http'
+import { useBootRefreshPending } from '../auth/useAuthSession'
 import {
   randomFeedSeed,
   type CursorPageDTO,
   type ContentFeedRequest,
   type ContentFeedItem
-} from '../../features/content/model/content-feed'
-import { fetchContentFeed, type ContentFeedFetcher } from '../../features/content/api/content-feed'
+} from '../../features/content/model/feed'
+import { fetchContentFeed, type ContentFeedFetcher } from '../../features/content/api/feed'
 import {
   CLIENT_TTL_MS,
   CONTENT_FEED_ASYNC_PREFIX,
@@ -32,7 +33,7 @@ import {
   type ContentFeedSnapshotData,
   type FeedFingerprint,
   type FeedRegistryEntry
-} from './content-feed-runtime'
+} from './feedRuntime'
 
 export interface ContentFeedFetchContext {
   signal: AbortSignal
@@ -140,6 +141,8 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     }
   }
 
+  const bootRefreshPending = useBootRefreshPending()
+  const shouldImmediateFetch = options.immediate !== false && !bootRefreshPending.value
   const asyncDataKey = `${CONTENT_FEED_ASYNC_PREFIX}${key}`
   let initialGeneration: number | undefined
   const asyncData = useAsyncData<ContentFeedSnapshotData>(
@@ -156,7 +159,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
       // changes, enter the page immediately and let the feed resolve behind its skeleton
       // instead of keeping the router pending until the API response arrives.
       lazy: true,
-      immediate: options.immediate !== false,
+      immediate: shouldImmediateFetch,
       dedupe: 'defer',
       default: emptySnapshot,
       getCachedData: (_asyncKey: string, _nuxtApp: unknown, context: { cause: string }) => {
@@ -176,9 +179,26 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     }
   )
 
+  // 当 SSR 检测到存在会话提示但访问令牌已过期时，保持骨架屏等待客户端静默续期落定后再单次拉取，消除「先出游客封面再切登录封面」闪烁。
+  if (isClient() && options.immediate !== false && bootRefreshPending.value) {
+    const stopBootWatch = watch(() => bootRefreshPending.value, (pending) => {
+      if (pending) return
+      stopBootWatch()
+      queueMicrotask(() => {
+        const current = ensureFingerprint()
+        if (!current.loaded && !runtime.initialPromise) {
+          void ensureLoaded()
+        }
+      })
+    }, { flush: 'post' })
+    if (getCurrentScope()) onScopeDispose(stopBootWatch)
+  }
+
   function startInitial(clearFirst: boolean): Promise<void> {
     ensureFingerprint()
-    if (runtime.initialPromise) return runtime.initialPromise
+    if (runtime.initialPromise && initialGeneration === runtime.generation) {
+      return runtime.initialPromise
+    }
 
     const generation = advanceGeneration(runtime)
     const entry = ensureFingerprint()
@@ -313,19 +333,36 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     // eslint-disable-next-line prefer-const -- the promise clears its own registry slot in finally
     promise = (async () => {
       try {
-        const page = await fetchPage(cursor, controller.signal)
+        let activePage = await fetchPage(cursor, controller.signal)
         if (runtime.generation !== generation) return
-        const current = ensureFingerprint()
+        let current = ensureFingerprint()
         if (runtime.generation !== generation) return
-        if (page.batchId !== undefined && page.batchId !== current.batchId) {
-          writeSnapshot(snapshotFromPage(page), generation)
-          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
-          return
+        const rebuiltBatch = activePage.batchId !== undefined && activePage.batchId !== current.batchId
+        let mergedItems = mergeUniqueItems(current.items, activePage.items)
+        let continuationGuard = 0
+        // 服务端因点赞、收藏、关注或不感兴趣作废旧推荐会话后，翻页会按新信号重建批次并从新批次起点返回；
+        // 保留当前视口已渲染条目并按 id 去重追加（若重排首片与已浏览前缀完全重合则自动推进至未见分片），杜绝翻页时整屏卡片突变闪烁。
+        while (
+          rebuiltBatch
+          && mergedItems.length === current.items.length
+          && activePage.hasMore
+          && activePage.nextCursor
+          && continuationGuard < 3
+        ) {
+          continuationGuard += 1
+          activePage = await fetchPage(activePage.nextCursor, controller.signal)
+          if (runtime.generation !== generation) return
+          current = ensureFingerprint()
+          if (runtime.generation !== generation) return
+          mergedItems = mergeUniqueItems(current.items, activePage.items)
         }
         Object.assign(current, {
-          items: mergeUniqueItems(current.items, page.items),
-          nextCursor: page.nextCursor,
-          hasMore: page.hasMore,
+          items: mergedItems,
+          nextCursor: activePage.nextCursor,
+          hasMore: activePage.hasMore,
+          ...(activePage.seed !== undefined ? { seed: activePage.seed } : {}),
+          ...(activePage.personalized !== undefined ? { personalized: activePage.personalized } : {}),
+          ...(activePage.batchId !== undefined ? { batchId: activePage.batchId } : {}),
           loaded: true,
           invalidated: false,
           updatedAt: Date.now(),

@@ -9,7 +9,7 @@ import {
   updateContentArticle,
   type ContentAuthoringOptions,
   type ContentWriteResponse
-} from '../../features/content/api/content-authoring'
+} from '../../features/content/api/authoring'
 import {
   carryOverLocalDraftState,
   cloneContentDraft,
@@ -21,7 +21,7 @@ import {
   type ContentDraftValidationContext,
   type ContentDraftValidationIssue,
   type ContentWriteStatus
-} from '../../features/content/model/content-draft'
+} from '../../features/content/model/draft'
 
 export interface UseContentEditorOptions extends ContentAuthoringOptions {
   initialDraft: ContentDraft

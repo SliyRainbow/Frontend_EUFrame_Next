@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { GalleryImageDraft } from '../../../features/content/model/content-draft'
+import type { GalleryImageDraft } from '../../../features/content/model/draft'
 
 const props = defineProps<{
   image: GalleryImageDraft

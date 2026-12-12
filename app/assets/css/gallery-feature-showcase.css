@@ -1,6 +1,7 @@
 /* 桌面保留画带，手机用一张主图与周围小图组成拼图墙；骨架共用尺寸。 */
 .gallery-feature { container: gallery-feature / inline-size; display: grid; min-width: 0; gap: 0.5rem; }
 .gallery-feature__viewport { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-block: 0.25rem; }
+.gallery-feature__viewport::-webkit-scrollbar { display: none; }
 .gallery-feature__track { --gallery-feature-gap: 0.75rem; --gallery-feature-transition: 400ms; --gallery-preview-share: 0.18; --gallery-feature-card-width: calc((100cqw - var(--gallery-feature-gap)) * var(--gallery-preview-share)); --gallery-active-card-width: calc((100cqw - var(--gallery-feature-gap)) * 0.82); --gallery-feature-height: clamp(17rem, min(85cqw, calc((100svh - 8rem) * 0.56)), 24rem); position: relative; display: flex; width: max-content; min-width: 100%; align-items: stretch; gap: var(--gallery-feature-gap); overflow-x: clip; }
 /* Clip the final composition once; the caption gradient covers fractional edges. */
 .gallery-feature__entry { --gallery-corner: var(--md-sys-shape-extra-large); position: relative; display: flex; width: var(--gallery-feature-card-width); min-width: 0; min-height: var(--gallery-feature-height); flex: 0 0 auto; flex-direction: column; justify-content: flex-end; overflow: visible; border-radius: var(--gallery-corner); clip-path: inset(0 round var(--gallery-corner)); background: var(--ef-content-card-media); transition: width var(--gallery-feature-transition) var(--md-motion-emphasized); }

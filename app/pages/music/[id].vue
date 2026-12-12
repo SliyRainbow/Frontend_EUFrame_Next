@@ -4,30 +4,30 @@ import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useMusicDetail } from '../../composables/content/useMusicDetail'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
-import type { AudioPlayerController } from '../../composables/content/useAudioPlayer'
+import type { AudioPlayerController } from '../../composables/music/useAudioPlayer'
 import { useArticleActions } from '../../composables/content/useArticleActions'
 import { useArticleComments } from '../../composables/content/useArticleComments'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
 import { useSeo } from '../../composables/ui/useSeo'
-import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
-import type { MusicDetailDTO } from '../../features/content/model/music-detail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type FetchArticleDetailOptions, type ArticleDetailFetcher } from '../../features/content/api/article-detail'
-import { fetchContentArticle } from '../../features/content/api/content-article'
+import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
+import type { MusicDetailDTO } from '../../features/content/model/musicDetail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type FetchArticleDetailOptions, type ArticleDetailFetcher } from '../../features/content/api/articleDetail'
+import { fetchContentArticle } from '../../features/content/api/article'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
   setArticleLike
-} from '../../features/content/api/article-actions'
-import { mapContentArticleToMusicDetail } from '../../features/content/presentation/content-music-detail'
+} from '../../features/content/api/articleActions'
+import { mapContentArticleToMusicDetail } from '../../features/content/presentation/musicDetail'
 import MusicPlayer from '../../components/content/music/MusicPlayer.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../components/common/ReportDialog.vue'
+import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
@@ -43,7 +43,7 @@ import { useViewHistoryRecording } from '../../composables/recommendation/useVie
 
 const { t } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -206,7 +206,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: commentCount,
-  onLoginRequired: () => { void goToAuthPage('login') },
+  onLoginRequired: () => { void openAuthDialog('login') },
   onCountChange: delta => bumpActionCount('comment', delta),
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
@@ -266,6 +266,7 @@ const contentDownload = useContentDownload()
           :title="detail.title"
           :artist="detail.artist"
           :album="detail.album"
+          :release-date="detail.releaseDate"
           :cover-url="detail.coverUrl"
           :tracks="detail.audioSources"
           :lyrics-source="activeLyrics"

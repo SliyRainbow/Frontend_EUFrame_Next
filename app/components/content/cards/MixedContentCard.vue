@@ -13,8 +13,8 @@ import {
   mapContentToLiteratureBook,
   mapContentToMusicTrack,
   mapContentToVideoCard
-} from '../../../features/content/presentation/content-feed-mappers'
-import type { ContentFeedItem } from '../../../features/content/model/content-feed'
+} from '../../../features/content/presentation/feedMappers'
+import type { ContentFeedItem } from '../../../features/content/model/feed'
 
 const props = defineProps<{ item: ContentFeedItem; feedback?: RecommendationCardFeedback; flush?: boolean }>()
 
@@ -41,7 +41,7 @@ const musicData = computed(() => mapContentToMusicTrack(props.item, 0))
 </script>
 
 <template>
-  <div data-testid="mixed-content-card" class="isolate min-w-0 break-inside-avoid rounded-[var(--md-sys-shape-extra-large)]" :class="flush ? '' : 'mb-3'">
+  <div data-testid="mixed-content-card" class="isolate min-w-0 break-inside-avoid" :class="flush ? '' : 'mb-3'">
     <ContentFeedbackCard :item="item" :feedback="feedback">
       <VideoCard v-if="variant === 'video'" :data="videoData" />
       <LiteratureBookCard v-else-if="variant === 'literature'" :data="literatureData" />

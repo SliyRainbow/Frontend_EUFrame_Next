@@ -7,20 +7,20 @@ import { useArticleActions } from '../../composables/content/useArticleActions'
 import { useArticleComments } from '../../composables/content/useArticleComments'
 import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useSeo } from '../../composables/ui/useSeo'
-import { richTextToPlainText } from '../../features/content/presentation/rich-text-sanitizer'
-import type { GameDetailView } from '../../features/content/model/game-detail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/article-detail'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import { mapContentArticleToGameDetail } from '../../features/content/presentation/content-game-detail'
+import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
+import type { GameDetailView } from '../../features/content/model/gameDetail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
+import { fetchContentArticle } from '../../features/content/api/article'
+import { mapContentArticleToGameDetail } from '../../features/content/presentation/gameDetail'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
   setArticleLike
-} from '../../features/content/api/article-actions'
+} from '../../features/content/api/articleActions'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
 import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
@@ -28,14 +28,14 @@ import ContentDetailHeader from '../../components/content/detail/ContentDetailHe
 import GameDetailHero from '../../components/content/detail/GameDetailHero.vue'
 import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
-import { summarizeGameInfo } from '../../features/content/presentation/content-game-info'
-import RichTextContent from '../../components/common/RichTextContent.vue'
+import { summarizeGameInfo } from '../../features/content/presentation/gameInfo'
+import RichTextContent from '../../components/shared/RichTextContent.vue'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../components/common/ReportDialog.vue'
+import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import { useGameDownloadLinks } from '../../composables/content/useGameDownloadLinks'
@@ -45,7 +45,7 @@ const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -140,7 +140,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: () => detail.value.commentCount,
-  onLoginRequired: () => { void goToAuthPage('login') },
+  onLoginRequired: () => { void openAuthDialog('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
@@ -199,7 +199,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
           :views="detail.views"
           :likes="actionCount('like') ?? detail.likes"
         />
-        <GameDetailHero :url="detail.coverUrl" :title="detail.title" :info="gameInfo" />
+        <GameDetailHero :url="detail.coverUrl" :media="detail.media" :title="detail.title" :info="gameInfo" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <!-- 与视频、音乐详情页同一种白色区块，分类与标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
         <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">

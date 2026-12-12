@@ -35,6 +35,7 @@
 .game-showcase__stats > span { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.25rem; }
 .game-showcase__sidebar { display: none; min-width: 0; flex-direction: column; gap: 0.5rem; }
 .game-showcase__choices { position: relative; display: none; min-width: 0; gap: 0.5rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.game-showcase__choices::-webkit-scrollbar { display: none; }
 .game-showcase__choice { position: relative; display: grid; width: min(48cqw, 15rem); min-width: 0; height: 3.5rem; flex: 0 0 auto; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.5rem; overflow: hidden; border-radius: var(--md-sys-shape-large); color: var(--md-sys-color-on-surface); text-align: start; cursor: pointer; scroll-snap-align: start; transition: background-color 200ms ease; }
 .game-showcase__choice.is-active { background: var(--md-sys-color-surface-container); }
 .game-showcase__choice-progress { --carousel-progress-color: var(--md-sys-color-surface-container-highest); }

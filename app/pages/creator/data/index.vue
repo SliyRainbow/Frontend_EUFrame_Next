@@ -6,8 +6,9 @@ import { definePageMeta, useI18n, useRouter } from '#imports'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
 import CreatorOverviewCharts from '../../../components/creator/CreatorOverviewCharts.vue'
 import CreatorInteractionChart from '../../../components/creator/CreatorInteractionChart.vue'
+import CreatorWorkCover from '../../../components/creator/CreatorWorkCover.vue'
 import { useCreatorDashboard } from '../../../composables/content/useCreatorDashboard'
-import { resolveCreatorWorkRoute } from '../../../features/content/presentation/article-detail-route'
+import { resolveCreatorWorkRoute } from '../../../features/content/presentation/articleDetailRoute'
 import { useSeo } from '../../../composables/ui/useSeo'
 
 
@@ -81,8 +82,9 @@ onMounted(() => { void reload() })
             <p class="mt-0.5 text-xs text-slate-500">{{ t('creator.data.top.description') }}</p>
           </div>
           <div v-if="dashboard.topItems.length" class="space-y-4 p-4">
-            <button v-for="(item, index) in dashboard.topItems" :key="item.id" type="button" class="grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openTopWork(item)">
+            <button v-for="(item, index) in dashboard.topItems" :key="item.id" type="button" class="grid w-full grid-cols-[1.5rem_auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openTopWork(item)">
               <span class="text-center text-xs font-bold text-slate-400">{{ index + 1 }}</span>
+              <CreatorWorkCover :cover-url="item.coverUrl" :type="item.type" size="sm" :test-id="`creator-data-top-cover-${item.id}`" />
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-3">
                   <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</p>
@@ -99,12 +101,17 @@ onMounted(() => { void reload() })
         </section>
       </div>
 
-      <section data-testid="creator-data-methodology" class="border-l-4 border-amber-400 bg-amber-50 px-4 py-3 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+      <section
+        data-testid="creator-data-methodology"
+        class="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)] px-4 py-3.5 text-[var(--md-sys-color-on-surface)]"
+      >
         <div class="flex items-start gap-3">
-          <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" />
-          <div>
-            <h2 class="text-sm font-bold">{{ t('creator.data.methodology.title') }}</h2>
-            <p class="mt-1 text-xs leading-5 opacity-80">{{ t('creator.data.methodology.description') }}</p>
+          <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+            <UIcon name="i-lucide-info" class="size-4" />
+          </span>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold leading-5">{{ t('creator.data.methodology.title') }}</h2>
+            <p class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.data.methodology.description') }}</p>
           </div>
         </div>
       </section>

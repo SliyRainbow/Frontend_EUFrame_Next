@@ -2,8 +2,8 @@ import { ref, shallowRef, watch } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useContentFeedInvalidation } from '../content/useContentFeed'
-import { fetchNotInterestedOptions } from '../../features/recommendation/api/recommendation-explanation'
-import { markNotInterested, undoNotInterested } from '../../features/recommendation/api/not-interested'
+import { fetchNotInterestedOptions } from '../../features/recommendation/api/explanation'
+import { markNotInterested, undoNotInterested } from '../../features/recommendation/api/notInterested'
 import { reportRecommendationExposure } from '../../features/recommendation/api/recommendations'
 import type {
   NotInterestedOptions,

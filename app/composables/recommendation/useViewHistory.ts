@@ -2,7 +2,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { clearViewHistory, fetchViewHistory, removeViewHistoryEntry } from '../../features/recommendation/api/view-history'
+import { clearViewHistory, fetchViewHistory, removeViewHistoryEntry } from '../../features/recommendation/api/viewHistory'
 import type { ViewHistoryEntry } from '../../features/recommendation/model/recommendation'
 
 const PAGE_SIZE = 20

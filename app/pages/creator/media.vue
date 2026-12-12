@@ -7,9 +7,9 @@ import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
 import MediaAssetPreview from '../../components/content/editor/MediaAssetPreview.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import UMdSelect from '../../components/UMdSelect.vue'
-import { useMediaLibrary } from '../../composables/content/useMediaLibrary'
+import { useMediaLibrary } from '../../composables/media/useMediaLibrary'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { MediaAssetKind, MediaAssetStatus, MediaAssetSummary } from '../../features/content/model/media-asset'
+import type { MediaAssetKind, MediaAssetStatus, MediaAssetSummary } from '../../features/media/model/asset'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 const { t, locale } = useI18n()
@@ -88,18 +88,36 @@ function date(value: string) { return new Intl.DateTimeFormat(locale.value, { da
     <div v-if="nextCursor" class="text-center">
       <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">{{ t('creator.mediaLibrary.loadMore') }}</md-outlined-button>
     </div>
-    <ModalDialog :open="Boolean(selected)" :title="t(`creator.mediaLibrary.${action}`)" data-testid="media-manage-dialog" @close="close">
-      <form id="media-manage-form" class="space-y-3" @submit.prevent="confirm">
-        <template v-if="action === 'rename'">
-          <md-outlined-text-field :value="filename" :label="t('creator.mediaLibrary.filename')" maxlength="255" required :disabled="mutating" class="w-full" data-testid="media-filename" @input="filename = ($event.target as HTMLInputElement).value" />
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.extensionHint') }}</p>
-        </template>
-        <p v-else class="break-words text-sm leading-6">{{ t('creator.mediaLibrary.deleteConfirm', { name: selected?.originalFilename }) }}</p>
-        <p v-if="actionError" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ actionError }}</p>
+    <ModalDialog :open="Boolean(selected)" :icon="action === 'rename' ? 'i-lucide-pencil' : 'i-lucide-trash-2'" :title="t(`creator.mediaLibrary.${action}`)" data-testid="media-manage-dialog" @close="close">
+      <form id="media-manage-form" class="ui-dialog-form" @submit.prevent="confirm">
+        <div v-if="action === 'rename'" class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('creator.mediaLibrary.filename') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="filename"
+              type="text"
+              maxlength="255"
+              required
+              :disabled="mutating"
+              :placeholder="t('creator.mediaLibrary.filename')"
+              data-testid="media-filename"
+              class="ui-dialog-field__input"
+            >
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t('creator.mediaLibrary.extensionHint') }}</p>
+        </div>
+        <p v-else class="ui-dialog-lead break-words">{{ t('creator.mediaLibrary.deleteConfirm', { name: selected?.originalFilename }) }}</p>
+        <p v-if="actionError" role="alert" class="ui-dialog-error">{{ actionError }}</p>
       </form>
       <template #actions>
-        <md-text-button :disabled="mutating" @click="close">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="media-manage-confirm" :disabled="mutating || (action === 'rename' && !filename.trim())" @click="confirm">{{ mutating ? t('common.loading') : t(`creator.mediaLibrary.${action}`) }}</md-filled-button>
+        <button type="button" :disabled="mutating" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          data-testid="media-manage-confirm"
+          :disabled="mutating || (action === 'rename' && !filename.trim())"
+          :class="['ui-dialog-btn', action === 'delete' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
+          @click="confirm"
+        >{{ mutating ? t('common.loading') : t(`creator.mediaLibrary.${action}`) }}</button>
       </template>
     </ModalDialog>
   </div>

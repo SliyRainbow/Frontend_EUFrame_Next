@@ -8,10 +8,10 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ContentRecommendationCard from '../content/detail/ContentRecommendationCard.vue'
-import { mapContentToRecommendation } from '../../features/content/presentation/content-feed-mappers'
+import { mapContentToRecommendation } from '../../features/content/presentation/feedMappers'
 import type { ViewHistoryEntry } from '../../features/recommendation/model/recommendation'
 import type { ContentRecommendationItem } from '../../types/content'
-import { describeCalendarDay } from '../../utils/relative-time'
+import { describeCalendarDay } from '../../utils/relativeTime'
 
 const props = defineProps<{
   entries: ViewHistoryEntry[]

@@ -8,33 +8,34 @@ import { useArticleActions } from '../../../composables/content/useArticleAction
 import { useArticleComments } from '../../../composables/content/useArticleComments'
 import { useContentAuthorActions } from '../../../composables/content/useContentAuthorActions'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { richTextToPlainText } from '../../../features/content/presentation/rich-text-sanitizer'
-import type { LiteratureDetailDTO } from '../../../features/content/model/literature-detail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../../features/content/api/article-detail'
-import { fetchContentArticle } from '../../../features/content/api/content-article'
-import { mapContentArticleToLiteratureDetail } from '../../../features/content/presentation/content-literature-detail'
+import { richTextToPlainText } from '../../../features/content/presentation/richTextSanitizer'
+import type { LiteratureDetailDTO } from '../../../features/content/model/literatureDetail'
+import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../../features/content/api/articleDetail'
+import { fetchContentArticle } from '../../../features/content/api/article'
+import { mapContentArticleToLiteratureDetail } from '../../../features/content/presentation/literatureDetail'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
   setArticleLike
-} from '../../../features/content/api/article-actions'
+} from '../../../features/content/api/articleActions'
 import ContentDetailLayout from '../../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../../components/content/detail/ContentRatingGate.vue'
 import { useViewHistoryRecording } from '../../../composables/recommendation/useViewHistoryRecording'
 import ContentDetailHeader from '../../../components/content/detail/ContentDetailHeader.vue'
 import LiteratureReadingGuide from '../../../components/content/detail/LiteratureReadingGuide.vue'
 import ContentTagList from '../../../components/content/detail/ContentTagList.vue'
-import RichTextContent from '../../../components/common/RichTextContent.vue'
+import ContentTaxonomyList from '../../../components/content/detail/ContentTaxonomyList.vue'
+import RichTextContent from '../../../components/shared/RichTextContent.vue'
 import ArticleActionRail from '../../../components/content/common/ArticleActionRail.vue'
 import AuthorCompactBar from '../../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../../components/content/detail/AuthorProfileCard.vue'
 import ContentRecommendationList from '../../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../../components/common/ReportDialog.vue'
+import ReportDialog from '../../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../../components/content/detail/ContentDownloadDialog.vue'
@@ -43,7 +44,7 @@ const { t } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const apiBase = computed(() => config.public.apiBase as string | undefined)
@@ -145,7 +146,7 @@ const {
   isAuthenticated,
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: () => detail.value.commentCount,
-  onLoginRequired: () => { void goToAuthPage('login') },
+  onLoginRequired: () => { void openAuthDialog('login') },
   onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
@@ -204,8 +205,9 @@ const contentDownload = useContentDownload({ identity: id })
         />
         <LiteratureReadingGuide v-if="showCover || detail.chapters.length" :work="detail" :show-cover="showCover" @cover-error="coverFailed = true" />
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
-        <section v-if="hasIntro || detail.tags.length" id="literature-intro" data-testid="literature-intro" class="scroll-mt-24 space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
+        <section v-if="hasIntro || detail.taxonomy?.length || detail.tags.length" id="literature-intro" data-testid="literature-intro" class="scroll-mt-24 space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <RichTextContent v-if="hasIntro" :html="detail.bodyHtml" variant="reading" />
+          <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="literature-detail-taxonomy" :terms="detail.taxonomy" section-path="/literature" />
           <ContentTagList v-if="detail.tags.length" data-testid="literature-detail-tags" :tags="detail.tags" />
         </section>
         <section v-if="!detail.chapters.length" id="literature-toc" data-testid="literature-toc-section" class="min-w-0 scroll-mt-24 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">

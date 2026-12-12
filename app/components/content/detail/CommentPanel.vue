@@ -6,20 +6,20 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import type { ArticleCommentView } from '../../../features/content/api/article-detail'
+import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useMentionDraft, type DraftMention } from '../../../composables/content/useMentionDraft'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import MentionPicker from '../editor/MentionPicker.vue'
-import SmileyPicker from '../../common/SmileyPicker.vue'
+import SmileyPicker from '../../shared/SmileyPicker.vue'
 
 const props = defineProps<{
   comments: ArticleCommentView[]
@@ -101,7 +101,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { isAuthenticated, currentUser } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 
 const draft = ref('')
 const errorMessage = ref('')
@@ -149,13 +149,13 @@ const locatedTargetId = ref('')
 const lastTargetLoadRequestKey = ref('')
 
 function handleInputClick() {
-  if (creationAllowed.value && !isAuthenticated.value) void goToAuthPage('login')
+  if (creationAllowed.value && !isAuthenticated.value) void openAuthDialog('login')
 }
 
 function insertSmiley(code: string) {
   if (!creationAllowed.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   draft.value += code
@@ -165,7 +165,7 @@ function submit() {
   if (!creationAllowed.value) return
   errorMessage.value = ''
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   const text = draft.value.trim()
@@ -225,7 +225,7 @@ function insertCodeFence() {
 function startReply(rootCommentId: string) {
   if (!creationAllowed.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   // 切换：如果已经在回复同一个根评论 → 收起；否则切到新的根评论
@@ -248,7 +248,7 @@ function submitReply(rootCommentId: string, replyToUserId: string) {
 
 function handleLike(comment: ArticleCommentView) {
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   if (likingSet.value.has(comment.id)) return
@@ -347,15 +347,38 @@ watch(
       {{ t(`${prefix}.comments.closed`) }}
     </p>
 
-    <!-- 主输入框：输入区在上、工具条在下，工具条与提交按钮同处一个边框内 -->
-    <div data-testid="comment-input-row" class="mb-6 flex gap-3">
+    <!-- 主输入框：未登录且允许评论时渲染全局统一的禁用引导条；已登录或全局关闭时渲染标准编辑框 -->
+    <div
+      data-testid="comment-input-row"
+      class="mb-6 flex gap-3"
+      :class="{ 'items-center': !isAuthenticated && creationAllowed }"
+    >
       <div v-if="isAuthenticated && currentUserAvatarUrl" data-testid="comment-input-avatar" class="size-11 shrink-0 overflow-hidden rounded-full">
         <img loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
       </div>
       <div v-else data-testid="comment-input-avatar-fallback" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
         <UIcon name="i-lucide-user" class="size-5" />
       </div>
+
       <div
+        v-if="!isAuthenticated && creationAllowed"
+        data-testid="comment-guest-prompt"
+        class="comment-guest-bar min-w-0 flex-1"
+      >
+        <span>{{ t('common.commentEditor.guestPrefix') }}</span>
+        <button
+          type="button"
+          data-testid="comment-guest-login"
+          class="comment-guest-login"
+          @click="openAuthDialog('login')"
+        >
+          {{ t('common.commentEditor.guestLogin') }}
+        </button>
+        <span>{{ t('common.commentEditor.guestSuffix') }}</span>
+      </div>
+
+      <div
+        v-else
         data-testid="comment-composer"
         :class="[
           'min-w-0 flex-1 rounded-xl border transition-colors',
@@ -409,7 +432,7 @@ watch(
         </ul>
 
         <div class="flex items-center gap-1 px-2.5 pb-2">
-          <SmileyPicker :disabled="!creationAllowed" @select="insertSmiley" />
+          <SmileyPicker v-if="creationAllowed" :disabled="!creationAllowed" @select="insertSmiley" />
           <!-- 贴图与代码块跟着 multiline 走：论坛回复与文章评论都开，两边能力一致 -->
           <template v-if="multiline && isAuthenticated">
             <button
@@ -556,6 +579,54 @@ watch(
 </template>
 
 <style scoped>
+/* 未登录全局评论禁用引导条：隐藏表情与发布工具栏，仅保留居中登录动作入口。 */
+.comment-guest-bar {
+  display: flex;
+  min-height: 3.125rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 48%, transparent);
+  background: var(--md-sys-color-surface-container);
+  padding: 0.5rem 1rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.875rem;
+  cursor: not-allowed;
+  user-select: none;
+}
+
+.comment-guest-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-sys-shape-small, 8px);
+  background: var(--md-sys-color-primary);
+  padding: 0.1875rem 0.6875rem;
+  color: var(--md-sys-color-on-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease;
+}
+
+.comment-guest-login:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-primary) 10%, var(--md-sys-color-primary));
+}
+
+.comment-guest-login:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-guest-login {
+    transition: none;
+  }
+}
+
 /* 提交按钮跟着编辑器工具栏的 32px 节奏走：md-filled-button 默认 40px 会把整行撑高 */
 .comment-submit {
   --md-filled-button-container-height: 2rem;

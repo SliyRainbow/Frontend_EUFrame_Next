@@ -1,9 +1,9 @@
 import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
-import { useMediaUpload } from './useMediaUpload'
-import { batchUploadSlots } from '../../runtime/media-upload-slots.client'
-import type { UploadTask } from '../../runtime/media-upload.client'
-import type { MediaUploadTaskStatus } from '../../features/content/model/media-upload'
-import { checkUpload } from '../../utils/upload-policy'
+import { useMediaUpload } from '../media/useMediaUpload'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
+import type { UploadTask } from '../../runtime/mediaUpload.client'
+import type { MediaUploadTaskStatus } from '../../features/media/model/upload'
+import { checkUpload } from '../../utils/uploadPolicy'
 import { useUploadPolicy } from '../system/useUploadPolicy'
 
 export interface GalleryUploadView {

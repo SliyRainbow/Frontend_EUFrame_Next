@@ -1,12 +1,12 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { createEmptyGameDetail, type GameDetailView } from '../../features/content/model/game-detail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/article-detail'
+import { createEmptyGameDetail, type GameDetailView } from '../../features/content/model/gameDetail'
+import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
 import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import type { fetchArticleComments } from '../../features/content/api/article-actions'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
-import { mapContentArticleToGameDetail } from '../../features/content/presentation/content-game-detail'
+import { fetchContentArticle } from '../../features/content/api/article'
+import type { fetchArticleComments } from '../../features/content/api/articleActions'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
+import { mapContentArticleToGameDetail } from '../../features/content/presentation/gameDetail'
 import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 
 async function fetchCanonicalGameDetail(id: string, options: FetchArticleDetailOptions = {}) {

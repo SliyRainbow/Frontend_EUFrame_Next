@@ -1,9 +1,9 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import { setFollowing } from '../../features/user/api/follow'
-import type { ArticleAuthorView } from '../../features/content/api/article-detail'
+import type { ArticleAuthorView } from '../../features/content/api/articleDetail'
 import { fetchUserProfile } from '../../features/user/api/profile'
-import { useAuthNavigation } from '../auth/useAuthNavigation'
+import { useAuthDialog } from '../auth/useAuthDialog'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -21,7 +21,7 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
   const { t } = useI18n()
   const router = useRouter()
   const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
-  const { goToAuthPage } = useAuthNavigation()
+  const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const followBusy = ref(false)
   const identity = computed(() => JSON.stringify([detail.value.author.id, sessionKey.value]))
@@ -30,7 +30,7 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
   watch(identity, () => { followBusy.value = false }, { flush: 'sync' })
 
   async function handleFollowToggle() {
-    if (!isAuthenticated.value) return goToAuthPage('login')
+    if (!isAuthenticated.value) return openAuthDialog('login')
     const authorId = detail.value.author.id
     if (!authorId || followBusy.value) return
     followBusy.value = true
@@ -59,7 +59,7 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
   }
 
   function handleDirectMessage() {
-    if (!isAuthenticated.value) return goToAuthPage('login')
+    if (!isAuthenticated.value) return openAuthDialog('login')
     const author = detail.value.author
     if (!author.id) return
     void router.push({ path: '/messages', query: { with: author.id, name: author.nickname || '' } })

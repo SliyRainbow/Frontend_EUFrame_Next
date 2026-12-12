@@ -8,7 +8,7 @@ import {
   fetchMutedTags,
   restoreAllDismissedArticles,
   undoNotInterested
-} from '../../features/recommendation/api/not-interested'
+} from '../../features/recommendation/api/notInterested'
 import type {
   DismissedArticle,
   DismissedArticlePage,
@@ -16,7 +16,7 @@ import type {
   MutedTag,
   NotInterestedTarget
 } from '../../features/recommendation/model/recommendation'
-import { newestFirst, reinsert } from '../../utils/list-order'
+import { newestFirst, reinsert } from '../../utils/listOrder'
 
 const ARTICLE_PAGE_SIZE = 20
 

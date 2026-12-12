@@ -8,9 +8,9 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
-import { formatCount } from '../../features/content/presentation/content-feed-mappers'
+import { formatCount } from '../../features/content/presentation/feedMappers'
 import LevelBadge from '../shared/LevelBadge.vue'
 
 const { t } = useI18n()

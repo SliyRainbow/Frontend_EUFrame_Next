@@ -1,11 +1,11 @@
 import { computed, onScopeDispose, ref, watch, type Ref, type ShallowRef } from 'vue'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
-import { useMediaUpload } from './useMediaUpload'
-import { batchUploadSlots } from '../../runtime/media-upload-slots.client'
-import type { UploadTask } from '../../runtime/media-upload.client'
-import { siteImageContent } from '../../features/content/editor/rich-text-image'
-import { checkUpload } from '../../utils/upload-policy'
+import { useMediaUpload } from '../media/useMediaUpload'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
+import type { UploadTask } from '../../runtime/mediaUpload.client'
+import { siteImageContent } from '../../features/content/editor/richTextImage'
+import { checkUpload } from '../../utils/uploadPolicy'
 import { useUploadPolicy } from '../system/useUploadPolicy'
 
 export interface RichTextImageUploadView {

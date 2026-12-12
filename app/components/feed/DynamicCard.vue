@@ -14,10 +14,10 @@ import { useI18n } from '#imports'
 import type { UMdMenuItem } from '../UMdMenu.vue'
 import DynamicTopicBody from './DynamicTopicBody.vue'
 import DynamicWorkAttachment from './DynamicWorkAttachment.vue'
-import { formatCount } from '../../features/content/presentation/content-feed-mappers'
-import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
-import { followingEntryHref, type FollowingEntry } from '../../features/feed/model/following-timeline'
-import { formatRelativeTime } from '../../utils/relative-time'
+import { formatCount } from '../../features/content/presentation/feedMappers'
+import { resolveArticleDetailRoute } from '../../features/content/presentation/articleDetailRoute'
+import { followingEntryHref, type FollowingEntry } from '../../features/feed/model/followingTimeline'
+import { formatRelativeTime } from '../../utils/relativeTime'
 
 const props = defineProps<{
   entry: FollowingEntry

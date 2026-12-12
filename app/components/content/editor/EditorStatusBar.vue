@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import type { ContentDraftStatus, ContentRevisionStatus } from '../../../features/content/model/content-draft'
+import type { ContentDraftStatus, ContentRevisionStatus } from '../../../features/content/model/draft'
 
 withDefaults(defineProps<{
   status: ContentDraftStatus

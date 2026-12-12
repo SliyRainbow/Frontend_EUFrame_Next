@@ -1,0 +1,225 @@
+/* 音乐卡「内嵌唱片头舱（Album Header Capsule）」样式：
+   - 桌面端保留左封套+微露哑光黑胶+右侧垂直居中标题的横排辨识结构，封套按卡宽自适应放大至 80~92px（面积约翻倍），
+     兼顾封面画作细节与右侧长歌名可读性；
+   - 移动端窄双列（<= 14.5rem）采用 83% 大方封套 + 右侧 17% 半露哑光黑胶 + 下方全宽双行标题，
+     统一双端黑胶视觉基因并均衡双列高度；
+   - 不渲染伪播放按钮或虚假进度条，仅在确有音频时长时显示时长角标；下半部无简介时自然收紧。 */
+.music-mini-card__capsule {
+  --music-cover-size: clamp(5rem, 30cqi, 5.75rem);
+  --music-vinyl-peek: clamp(0.8125rem, 5.2cqi, 1rem);
+  --music-vinyl-size: calc(var(--music-cover-size) * 0.9);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem 0.5rem 0.5rem;
+  overflow: hidden;
+}
+
+.music-mini-card__ambient {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  max-width: none;
+  object-fit: cover;
+  filter: blur(24px) saturate(1.15);
+  opacity: 0.2;
+  pointer-events: none;
+  transform: translateZ(0);
+}
+
+.dark .music-mini-card__ambient {
+  opacity: 0.16;
+}
+
+.music-mini-card__ambient-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ef-content-card-media) 55%, transparent) 0%,
+    color-mix(in srgb, var(--ef-content-card-media) 88%, transparent) 52%,
+    color-mix(in srgb, var(--ef-content-card-media) 94%, transparent) 100%
+  );
+  pointer-events: none;
+}
+
+/* 左上自适应封套（80~92px）+ 右侧微露黑胶盘组合 */
+.music-mini-card__disc-unit {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: calc(var(--music-cover-size) + var(--music-vinyl-peek));
+  height: var(--music-cover-size);
+}
+
+.music-mini-card__cover {
+  --md3-card-inset: 18px;
+  position: relative;
+  z-index: 2;
+  width: var(--music-cover-size);
+  height: var(--music-cover-size);
+  aspect-ratio: 1 / 1;
+  box-shadow: 2px 0 8px -2px rgb(15 23 42 / 0.16);
+}
+
+.dark .music-mini-card__cover {
+  box-shadow: 2px 0 10px -2px rgb(0 0 0 / 0.45);
+}
+
+.music-mini-card__vinyl {
+  position: absolute;
+  top: 50%;
+  right: 0.0625rem;
+  z-index: 1;
+  width: var(--music-vinyl-size);
+  height: var(--music-vinyl-size);
+  border-radius: 9999px;
+  background-color: #24222b;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  transform: translate3d(0, -50%, 0);
+  transition: transform 280ms var(--md-motion-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.dark .music-mini-card__vinyl {
+  background-color: #14131a;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.15),
+    0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
+@media (hover: hover) {
+  .group:hover .music-mini-card__vinyl {
+    transform: translate3d(0.22rem, -50%, 0);
+  }
+}
+
+.music-mini-card__vinyl::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  pointer-events: none;
+}
+
+.music-mini-card__vinyl-label {
+  position: absolute;
+  inset: 33%;
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-primary-container);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+
+/* 唱片舱右侧：标题垂直居中，头舱加高后桌面端最多展示 3 行，减少长歌名过早截断 */
+.music-mini-card__track-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--music-cover-size);
+  gap: 0.25rem;
+}
+
+/* 移动端窄双列（<= 14.5rem）：切换为上「83% 方封套 + 右侧 17% 哑光黑胶」+ 下全宽双行标题，
+   隐藏模糊底衬以保持纯平清爽，同时延续桌面端黑胶辨识度并均衡双列高度。 */
+@container (max-width: 14.5rem) {
+  .music-mini-card__capsule {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4375rem;
+    padding: 0;
+    overflow: visible;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    border-radius: 0 !important;
+  }
+
+  .music-mini-card__ambient,
+  .music-mini-card__ambient-veil {
+    display: none;
+  }
+
+  .music-mini-card__disc-unit {
+    width: 100%;
+    height: auto;
+  }
+
+  .music-mini-card__cover {
+    --md3-card-inset: 7px;
+    width: 83%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    background-color: var(--ef-content-card-media);
+    box-shadow:
+      3px 0 10px -2px rgb(15 23 42 / 0.18),
+      inset 0 0 0 1px rgb(15 23 42 / 0.06);
+  }
+
+  .dark .music-mini-card__cover {
+    background-color: var(--ef-content-card-media);
+    box-shadow:
+      3px 0 12px -2px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+
+  .music-mini-card__vinyl {
+    top: 50%;
+    right: 0.125rem;
+    width: 76%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      0 0 0 1px rgb(15 23 42 / 0.06);
+  }
+
+  .dark .music-mini-card__vinyl {
+    background-color: #16151d;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  @media (hover: hover) {
+    .group:hover .music-mini-card__vinyl {
+      transform: translate3d(0.125rem, -50%, 0);
+    }
+  }
+
+  .music-mini-card__track-head {
+    min-height: 0;
+    padding: 0 0.1875rem;
+    gap: 0.25rem;
+  }
+
+  [data-testid="music-mini-card-rank"] {
+    left: 0.375rem;
+    top: 0.375rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.6875rem;
+  }
+
+  [data-testid="music-mini-card-duration"] {
+    right: 0.375rem;
+    bottom: 0.375rem;
+    padding: 0.125rem 0.3125rem;
+    border-radius: 0.3125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-mini-card__vinyl {
+    transition: none;
+  }
+
+  .group:hover .music-mini-card__vinyl {
+    transform: translate3d(0, -50%, 0);
+  }
+}

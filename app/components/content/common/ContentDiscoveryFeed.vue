@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import type { ContentType } from '../../../features/content/api/content-taxonomy'
-import { CONTENT_CARD_GRID_CLASSES } from '../../../features/content/presentation/content-card-layout'
+import type { ContentType } from '../../../features/content/api/taxonomy'
+import { CONTENT_CARD_GRID_CLASSES } from '../../../features/content/presentation/cardLayout'
 import { useContentDiscovery } from '../../../composables/content/useContentDiscovery'
 import { useContentDiscoveryFeed } from '../../../composables/content/useContentDiscoveryFeed'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
@@ -11,8 +11,8 @@ import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { useRequestScope, type ScopedRequest } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
-import { scrollMainToWithCalibration } from '../../../utils/scroll-calibration'
-import { scrollMainTo, suspendScrollAnchoring } from '../../../utils/scroll-navigation'
+import { scrollMainToWithCalibration } from '../../../utils/scrollCalibration'
+import { scrollMainTo, suspendScrollAnchoring } from '../../../utils/scrollNavigation'
 import ContentFeedHeader from './ContentFeedHeader.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
@@ -29,16 +29,34 @@ const props = defineProps<{
   feed?: ContentFeedHandle
 }>()
 const { t } = useI18n()
-const { category, sort, section } = useContentDiscovery(props.type)
-const catalogueDestination = computed(() => ({ path: section.path, query: {
-  ...(category.value ? { category: category.value } : {}), sort: 'latest'
-} }))
+const { category, sort } = useContentDiscovery(props.type)
 const size = props.type === 'MUSIC' ? 12 : props.type === 'GALLERY' ? 24 : 20
 const feed = props.feed ?? useContentDiscoveryFeed(props.type, size)
 const root = ref<HTMLElement | null>(null)
 useRecommendationImpressions(root, () => feed.items.value)
 const resultsElement = ref<HTMLElement | null>(null)
 const headerAnchor = ref<HTMLElement | null>(null)
+const stickySentinel = ref<HTMLElement | null>(null)
+const headerStuck = ref(false)
+let stickyObserver: IntersectionObserver | null = null
+
+onMounted(() => {
+  const sentinel = stickySentinel.value
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return
+  const container = sentinel.closest<HTMLElement>('[data-testid="app-content"]')
+  stickyObserver = new IntersectionObserver(
+    ([entry]) => {
+      if (entry) headerStuck.value = !entry.isIntersecting
+    },
+    { root: container, threshold: 0, rootMargin: '-1px 0px 0px 0px' }
+  )
+  stickyObserver.observe(sentinel)
+})
+
+onBeforeUnmount(() => {
+  stickyObserver?.disconnect()
+  stickyObserver = null
+})
 const grid = ref<HTMLElement | null>(null)
 const refreshing = ref(false)
 const { sessionKey } = useAuthSession()
@@ -134,42 +152,36 @@ async function loadMore(continueWindow = false) {
 <template>
   <section ref="root" data-testid="content-discovery-feed" :data-type="type" class="min-w-0">
     <div ref="resultsElement" data-testid="content-discovery-results" class="relative min-w-0">
-      <span ref="headerAnchor" class="pointer-events-none absolute left-0 top-0 size-px" aria-hidden="true" />
+      <div data-testid="content-feed-intro" class="mx-auto mb-1 w-full max-w-[96rem]">
+        <h2 data-testid="content-feed-heading" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">{{ t(`contentDiscovery.titles.${type}`) }}</h2>
+        <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`contentDiscovery.descriptions.${type}`) }}</p>
+      </div>
+      <span ref="headerAnchor" class="pointer-events-none block h-0 w-full" aria-hidden="true" />
+      <div ref="stickySentinel" aria-hidden="true" class="h-px w-full" />
       <ContentFeedHeader
         :type="type"
         :refreshing="refreshing"
-        class="sticky -top-4 z-30 -mx-4 mb-4 bg-[var(--md-sys-color-surface)] px-4 py-3 sm:-top-5 sm:-mx-5 sm:px-5"
+        :stuck="headerStuck"
         @navigate="scrollToResults"
         @refresh="refreshFeed"
       />
-      <LoadErrorState v-if="feed.error.value && !feed.items.value.length" data-testid="content-discovery-error" :message="t('contentDiscovery.loadFailed')" :pending="feed.pending.value" @retry="feed.loadInitial" />
-      <div v-else-if="!feed.loaded.value && !feed.items.value.length" data-testid="content-discovery-skeleton" :class="layout" aria-hidden="true">
-        <component :is="skeleton" v-for="index in 12" :key="index" />
-      </div>
-      <div v-else-if="!feed.items.value.length">
-        <EmptyState :message="t(sort === 'recommended' ? 'contentDiscovery.emptyRecommendations' : category ? 'taxonomy.emptyInCategory' : 'contentDiscovery.empty')" />
-        <div v-if="sort === 'recommended'" class="flex justify-center">
-          <NuxtLink data-testid="content-discovery-catalogue" :to="catalogueDestination" class="ui-action ui-action--tonal">{{ t('contentDiscovery.browseCatalogue') }}</NuxtLink>
+      <div class="mx-auto w-full max-w-[96rem]">
+        <LoadErrorState v-if="feed.error.value && !feed.items.value.length" data-testid="content-discovery-error" :message="t('contentDiscovery.loadFailed')" :pending="feed.pending.value" @retry="feed.loadInitial" />
+        <div v-else-if="!feed.loaded.value && !feed.items.value.length" data-testid="content-discovery-skeleton" :class="layout" aria-hidden="true">
+          <component :is="skeleton" v-for="index in 12" :key="index" />
         </div>
-      </div>
-      <template v-else>
-        <div ref="grid" data-testid="content-discovery-grid" :class="layout">
-          <MixedContentCard v-for="item in feed.items.value" :key="item.id" :item="item" flush />
-          <component :is="skeleton" v-for="index in (feed.loadingMore.value ? 6 : 0)" :key="'loading-' + index" />
+        <div v-else-if="!feed.items.value.length">
+          <EmptyState plain :message="t(sort === 'recommended' ? 'contentDiscovery.emptyRecommendations' : category ? 'taxonomy.emptyInCategory' : 'contentDiscovery.empty')" />
         </div>
-        <LoadErrorState v-if="failedAction || feed.error.value" data-testid="content-discovery-load-more-error" compact :message="t('contentDiscovery.loadFailed')" :pending="feed.loadingMore.value || refreshing" @retry="failedAction === 'more' ? loadMore() : refreshFeed()" />
-        <InfiniteScrollSentinel v-else data-testid="content-discovery-sentinel" silent-loading :has-more="feed.hasMore.value" :loading-more="feed.loadingMore.value" :auto-load="!feed.autoLoadExhausted.value" @load-more="loadMore()" @continue="loadMore(true)">
-          <template v-if="sort === 'recommended'" #end>
-            <div data-testid="content-discovery-recommendation-end" class="flex flex-col items-center gap-3">
-              <p>{{ t('contentDiscovery.recommendationEnd') }}</p>
-              <div class="flex flex-wrap justify-center gap-2">
-                <button type="button" data-testid="content-discovery-next-batch" class="ui-action ui-action--tonal" :disabled="refreshing" @click="refreshFeed">{{ t('contentDiscovery.shuffle') }}</button>
-                <NuxtLink data-testid="content-discovery-catalogue" :to="catalogueDestination" class="ui-action ui-action--tonal">{{ t('contentDiscovery.browseCatalogue') }}</NuxtLink>
-              </div>
-            </div>
-          </template>
-        </InfiniteScrollSentinel>
-      </template>
+        <template v-else>
+          <div ref="grid" data-testid="content-discovery-grid" :class="layout">
+            <MixedContentCard v-for="item in feed.items.value" :key="item.id" :item="item" flush />
+            <component :is="skeleton" v-for="index in (feed.loadingMore.value ? 6 : 0)" :key="'loading-' + index" />
+          </div>
+          <LoadErrorState v-if="failedAction || feed.error.value" data-testid="content-discovery-load-more-error" compact :message="t('contentDiscovery.loadFailed')" :pending="feed.loadingMore.value || refreshing" @retry="failedAction === 'more' ? loadMore() : refreshFeed()" />
+          <InfiniteScrollSentinel v-else data-testid="content-discovery-sentinel" silent-loading :has-more="feed.hasMore.value" :loading-more="feed.loadingMore.value" :auto-load="!feed.autoLoadExhausted.value" @load-more="loadMore()" @continue="loadMore(true)" />
+        </template>
+      </div>
     </div>
   </section>
 </template>

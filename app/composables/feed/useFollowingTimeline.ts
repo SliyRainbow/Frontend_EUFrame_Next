@@ -6,8 +6,8 @@
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import { useNuxtApp, useRequestFetch, useRuntimeConfig, useState } from '#imports'
-import { setArticleLike } from '../../features/content/api/article-actions'
-import { fetchFollowingTimeline, fetchSuggestedCreators } from '../../features/feed/api/following-timeline'
+import { setArticleLike } from '../../features/content/api/articleActions'
+import { fetchFollowingTimeline, fetchSuggestedCreators } from '../../features/feed/api/followingTimeline'
 import {
   followingEntryAuthorId,
   followingEntryKey,
@@ -16,7 +16,7 @@ import {
   type FollowingFilter,
   type FollowingTimelinePage,
   type SuggestedCreator
-} from '../../features/feed/model/following-timeline'
+} from '../../features/feed/model/followingTimeline'
 import { setForumTopicFavorite } from '../../features/forum/api/forum'
 import type { Fetcher } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'

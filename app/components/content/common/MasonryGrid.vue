@@ -8,12 +8,13 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import type { ComponentPublicInstance } from 'vue'
-import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/content-card-layout'
+import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
 
 interface CellLayout {
   top: number
   left: number
   width: number
+  col: number
   primed: boolean
 }
 
@@ -48,6 +49,7 @@ const initialLayoutReady = ref(false)
  */
 const suppressTransition = ref(false)
 const feedEntering = ref(false)
+const activeCols = ref(1)
 
 let resizeObserver: ResizeObserver | null = null
 let rafId: number | null = null
@@ -57,6 +59,19 @@ let lastObservedWidth = 0
 let lastWidth = 0
 let lastCols = 0
 let layoutRun = 0
+let pendingSidebarRelayout = false
+let lastRealKeys: string[] = []
+
+function isSidebarTransitioning(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning === 'true'
+}
+
+function handleSidebarTransitionEnd() {
+  if (!pendingSidebarRelayout && (containerRef.value?.clientWidth ?? 0) === lastWidth) return
+  pendingSidebarRelayout = false
+  layoutRun++
+  scheduleRelayout()
+}
 
 function key(id: string | number): string { return String(id) }
 
@@ -118,15 +133,22 @@ function setCellRef(id: string | number, el: Element | ComponentPublicInstance |
 }
 
 function handleResize(entries: ResizeObserverEntry[]) {
+  if (isSidebarTransitioning()) {
+    pendingSidebarRelayout = true
+    return
+  }
   const width = containerRef.value?.clientWidth ?? 0
-  let changed = width !== lastObservedWidth
+  let changed = Math.abs(width - lastObservedWidth) >= 0.5
   lastObservedWidth = width
-  for (const { target } of entries) {
+  for (const entry of entries) {
+    const { target } = entry
     if (!(target instanceof HTMLElement)) continue
     const id = target.dataset.masonryCell
     if (id === undefined || cellRefs.get(id) !== target) continue
-    const height = target.offsetHeight || target.getBoundingClientRect().height
-    if (height !== measuredHeights.get(id)) {
+    const boxHeight = entry.borderBoxSize?.[0]?.blockSize
+    const height = (boxHeight && boxHeight > 0) ? boxHeight : (target.offsetHeight || target.getBoundingClientRect().height)
+    const previous = measuredHeights.get(id)
+    if (previous === undefined || Math.abs(height - previous) >= 1) {
       measuredHeights.set(id, height)
       changed = true
     }
@@ -145,6 +167,7 @@ function relayout() {
   lastObservedWidth = width
   const run = ++layoutRun
   const cols = pickColumns(width)
+  activeCols.value = cols
   const colWidth = (width - props.gap * (cols - 1)) / cols
   const isColsChanged = cols !== lastCols
   const isResize = width !== lastWidth || isColsChanged
@@ -170,15 +193,21 @@ function relayout() {
       // 上一轮可能在 priming 前被 items 更新打断；新 pass 需要接手把它 prime。
       if (!existing.primed) newKeys.add(k)
     } else {
-      layout[k] = { top: 0, left: 0, width: colWidth, primed: false }
+      layout[k] = { top: 0, left: 0, width: colWidth, col: 0, primed: false }
       newKeys.add(k)
     }
     seenKeys.add(k)
   }
-  let realItemRemoved = false
+  const currentRealKeys: string[] = []
+  for (const item of props.items) {
+    const k = key(item.id)
+    if (!k.includes('_skel_')) currentRealKeys.push(k)
+  }
+  const isPrefixExtension = lastRealKeys.every((prevKey, index) => currentRealKeys[index] === prevKey)
+  lastRealKeys = currentRealKeys
+
   for (const k of Object.keys(layout)) {
     if (!seenKeys.has(k)) {
-      if (!k.startsWith('__skel_')) realItemRemoved = true
       delete layout[k]
       const element = cellRefs.get(k)
       if (element) resizeObserver?.unobserve(element)
@@ -187,7 +216,7 @@ function relayout() {
       assignedCols.delete(k)
     }
   }
-  if (realItemRemoved) {
+  if (!isPrefixExtension) {
     assignedCols.clear()
   }
 
@@ -195,16 +224,17 @@ function relayout() {
   // 老卡如果高度没变（aspect-ratio 占位生效），重算结果跟上次一致 → DOM 不抖。
   nextTick(() => {
     if (run !== layoutRun) return
-    if (!containerRef.value) return
+    const containerEl = containerRef.value
+    if (!containerEl) return
 
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
+    const forceFullMeasure = !initialLayoutReady.value || isColsChanged || newKeys.size > 0
+    const containerTop = !forceFullMeasure ? containerEl.getBoundingClientRect().top : 0
     const heights = new Array(cols).fill(0)
     const placed = new Set<string>()
     let allCellsMeasured = seenKeys.size > 0
     for (const item of props.items) {
       const k = key(item.id)
-      // 防御重复 id：v-for 用 :key=item.id 时 DOM 上只渲染一份，但循环遍历会把
-      // 同一张卡的高度累加两次到 colHeights → 那一列虚增 → 后续卡全填别列 → 大空白。
-      // 命中重复时直接跳过，留 console.warn 给调用方排查数据源。
       if (placed.has(k)) {
         if (import.meta.dev) console.warn(`[MasonryGrid] duplicate id "${k}" in items, skipping`)
         continue
@@ -215,8 +245,14 @@ function relayout() {
         allCellsMeasured = false
         continue
       }
-      const cellHeight = el.offsetHeight || el.getBoundingClientRect().height
-      measuredHeights.set(k, cellHeight)
+      const cached = measuredHeights.get(k)
+      let cellHeight: number
+      if (!forceFullMeasure && cached && cached > 0 && (containerTop + entry.top + cached < -900 || containerTop + entry.top > vh + 900)) {
+        cellHeight = cached
+      } else {
+        cellHeight = el.offsetHeight || el.getBoundingClientRect().height
+        measuredHeights.set(k, cellHeight)
+      }
       if (cellHeight <= 0) {
         allCellsMeasured = false
         continue
@@ -229,6 +265,7 @@ function relayout() {
         }
         assignedCols.set(k, targetCol)
       }
+      entry.col = targetCol
       entry.top = heights[targetCol]
       entry.left = targetCol * (colWidth + props.gap)
       heights[targetCol] = entry.top + cellHeight + props.gap
@@ -281,6 +318,9 @@ function scheduleRelayout() {
 }
 
 onMounted(async () => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+  }
   await nextTick()
   const container = containerRef.value
   if (!container) return
@@ -311,10 +351,14 @@ watch(
 
 onBeforeUnmount(() => {
   layoutRun++
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+  }
   resizeObserver?.disconnect()
   cellRefs.clear()
   measuredHeights.clear()
   assignedCols.clear()
+  lastRealKeys = []
   if (rafId !== null) cancelAnimationFrame(rafId)
   if (revealTargets.length) {
     gsap.killTweensOf(revealTargets)
@@ -335,7 +379,11 @@ defineExpose({ relayout })
       suppressTransition ? 'is-suppress-transition' : '',
       feedEntering ? 'masonry-feed-entering' : ''
     ]"
-    :style="{ height: containerHeight + 'px' }"
+    :style="{
+      height: containerHeight + 'px',
+      '--masonry-cols': String(activeCols),
+      '--masonry-gap': gap + 'px'
+    }"
   >
     <TransitionGroup name="masonry-cell">
       <div
@@ -348,7 +396,8 @@ defineExpose({ relayout })
         :style="{
           top: (layout[String(item.id)]?.top ?? 0) + 'px',
           left: (layout[String(item.id)]?.left ?? 0) + 'px',
-          width: (layout[String(item.id)]?.width ?? 0) + 'px'
+          width: (layout[String(item.id)]?.width ?? 0) + 'px',
+          '--cell-col': String(layout[String(item.id)]?.col ?? 0)
         }"
       >
         <slot :item="item" :index="idx" />
@@ -363,6 +412,7 @@ defineExpose({ relayout })
    - cell 卸载（loadMore 骨架被替换）：TransitionGroup 加 leave-to → opacity 0，原位淡出 */
 .masonry-cell {
   opacity: 0;
+  contain: layout style;
   transition: opacity 280ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 .masonry-cell.is-primed {

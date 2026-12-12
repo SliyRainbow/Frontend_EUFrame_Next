@@ -1,13 +1,13 @@
 import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
 import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
-import { createEmptyMusicDetail, type MusicDetailDTO } from '../../features/content/model/music-detail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/article-detail'
+import { createEmptyMusicDetail, type MusicDetailDTO } from '../../features/content/model/musicDetail'
+import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
 import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/content-article'
-import type { fetchArticleComments } from '../../features/content/api/article-actions'
-import { mapContentArticleToMusicDetail } from '../../features/content/presentation/content-music-detail'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/related-content'
+import { fetchContentArticle } from '../../features/content/api/article'
+import type { fetchArticleComments } from '../../features/content/api/articleActions'
+import { mapContentArticleToMusicDetail } from '../../features/content/presentation/musicDetail'
+import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
 
 async function fetchCanonicalMusicDetail(id: string, options: FetchArticleDetailOptions = {}) {
   const article = await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal })

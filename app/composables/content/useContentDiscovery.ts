@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRoute } from '#imports'
-import type { ContentType } from '../../features/content/api/content-taxonomy'
+import type { ContentType } from '../../features/content/api/taxonomy'
 import { useContentCategory } from './useContentCategory'
 
 /** 分区内容流的分类与排序以路由为准，刷新和前进后退保持相同筛选。 */

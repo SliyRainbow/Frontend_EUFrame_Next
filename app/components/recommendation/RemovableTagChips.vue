@@ -6,7 +6,7 @@
  * 读屏软件听到的 × 说明同样由调用方给，因为两组的意思不一样。
  */
 import { useI18n } from '#imports'
-import type { ContentTagRef } from '../../features/content/model/content-tag'
+import type { ContentTagRef } from '../../features/content/model/tag'
 
 defineProps<{
   tags: readonly ContentTagRef[]

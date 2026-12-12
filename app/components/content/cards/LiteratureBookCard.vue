@@ -2,7 +2,8 @@
 /** 文学卡片按自身宽度调整布局，与骨架共用封面比例和宽度断点。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import type { LiteratureBookData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
@@ -21,6 +22,13 @@ const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
 const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
 const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
+const readingTimeText = computed(() => {
+  const minutes = props.data.readingMinutes
+  if (!minutes || minutes <= 0) return ''
+  if (minutes < 60) return t('pages.literature.readingMinutes', { count: minutes })
+  return t('pages.literature.readingHours', { count: (minutes / 60).toFixed(1).replace(/\.0$/, '') })
+})
+
 const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.id)}`)
 </script>
 
@@ -33,16 +41,16 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
     <div class="literature-book-card__layout">
       <div
         data-testid="literature-book-card-cover"
-        class="literature-book-card__cover relative self-start overflow-hidden bg-[var(--ef-content-card-media)]"
+        class="literature-book-card__cover relative self-start overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-inset ring-black/6 dark:ring-white/8"
       >
         <img
           v-if="hasCover"
+          v-image-failure="() => { coverFailed = true }"
           decoding="async"
           class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
           :src="coverUrl"
           :alt="data.title"
           loading="lazy"
-          @error="coverFailed = true"
         >
         <ContentCoverPlaceholder v-else kind="literature" :title="data.title" />
         <span
@@ -52,7 +60,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
         >{{ String(rank).padStart(2, '0') }}</span>
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div class="flex min-w-0 flex-1 flex-col gap-1">
         <h3
           data-testid="literature-book-card-title"
           :title="data.title"
@@ -61,7 +69,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
 
         <ContentCardSummary data-testid="literature-book-card-summary" :text="data.summary" />
 
-        <div v-if="data.words || data.readingMinutes > 0" data-testid="literature-book-card-facts" class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+        <div v-if="data.words || readingTimeText" data-testid="literature-book-card-facts" class="flex min-w-0 flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
           <span
             v-if="data.words"
             class="inline-flex min-w-0 max-w-full items-center gap-1"
@@ -70,29 +78,29 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
             <span class="truncate tabular-nums">{{ data.words }}</span>
           </span>
           <span
-            v-if="data.readingMinutes > 0"
+            v-if="readingTimeText"
             class="inline-flex min-w-0 max-w-full items-center gap-1"
           >
             <UIcon name="i-lucide-clock-3" class="size-3 shrink-0" />
-            <span class="truncate tabular-nums">{{ t('pages.literature.readingMinutes', { count: data.readingMinutes }) }}</span>
+            <span class="truncate tabular-nums">{{ readingTimeText }}</span>
           </span>
         </div>
-        <ContentCardTags :tags="data.tags" />
+        <ContentCardTags :tags="data.tags" class="mt-1.5" />
 
         <div
           data-testid="literature-book-card-meta"
-          class="literature-book-card__meta mt-auto min-w-0 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400"
+          class="literature-book-card__meta mt-auto min-w-0 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400"
         >
           <span data-testid="literature-book-card-author" :title="data.author" class="flex min-w-0 items-center gap-1.5">
             <img
               v-if="hasAvatar"
+              v-image-failure="() => { avatarFailed = true }"
               decoding="async"
               data-testid="literature-book-card-avatar"
               class="size-5 shrink-0 rounded-full object-cover"
               :src="avatarUrl"
               :alt="data.author"
               loading="lazy"
-              @error="avatarFailed = true"
             >
             <span
               v-else

@@ -1,27 +1,28 @@
 <script setup lang="ts">
 /**
- * 音乐播放进度与传输控制条（页内播放器与全屏沉浸播放层共用）。
+ * 音乐播放进度与传输控制栏组件（供详情页内嵌播放器与全屏沉浸播放层复用）。
  *
- * 遵循 Material Design 3 Expressive 媒体控制规范：
- * - 进度条使用 `MusicSeekBar` 正弦波形轨道，拖拽期间仅移动游标，释放时提交跳转；
- * - 主播放键在暂停态（正圆）与播放态（圆角方枕 Squircle）之间平滑形变；
- * - 循环、列表与静音开关共享一致的 `secondary-container` 激活色阶，宽容器下展示平滑音量推子。
+ * 遵循 Material Design 3 媒体交互规范：
+ * - 进度条使用 `MusicSeekBar` 波形轨道，拖拽过程仅更新预览时间，释放后提交跳转；
+ * - 主播放按钮采用零阴影实色填充，圆角以按钮尺寸的精确半宽作为起点插值至柔和圆角方枕（避免 `999px` 超界裁剪导致的过渡空窗与跳变卡顿）；
+ * - 循环、列表与静音等辅助切换控件统一采用 `secondary-container` 胶囊高亮反馈。
  */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import type { AudioPlayerController } from '../../../composables/content/useAudioPlayer'
-import { numberOf, selectedOf } from '../../../utils/control-value'
-import { formatPlaybackTime } from '../../../utils/playback-time'
+import type { AudioPlayerController } from '../../../composables/music/useAudioPlayer'
+import { numberOf, selectedOf } from '../../../utils/controlValue'
+import { formatPlaybackTime } from '../../../utils/playbackTime'
 import MusicSeekBar from './MusicSeekBar.vue'
 
 const props = withDefaults(defineProps<{
   player: AudioPlayerController
-  /** 当前展示的播放秒数与总时长；未接管全局队列时由上层传入 0 与首曲时长。 */
+  /** 当前展示的播放进度（秒）；未接管全局队列时由上层传入 0。 */
   currentTime: number
+  /** 当前曲目总时长（秒）。 */
   duration: number
   playing: boolean
   trackCount: number
-  /** 是否允许拖动进度：全局播放器正在播放其他作品时禁用拖拽，防止误改当前播放曲目。 */
+  /** 是否允许拖动进度条；全局播放器正在播放其他作品时禁用拖拽以避免误操作。 */
   seekable?: boolean
   size?: 'regular' | 'large'
 }>(), { seekable: true, size: 'regular' })
@@ -75,7 +76,7 @@ function changeMute(event: Event) {
       <div class="music-controls__side">
         <md-icon-button
           data-testid="music-repeat"
-          class="music-controls__repeat"
+          class="music-controls__toggle"
           :class="{ 'is-on': player.repeat.value !== 'off' }"
           :aria-label="repeatLabel"
           :title="repeatLabel"
@@ -126,6 +127,8 @@ function changeMute(event: Event) {
         <slot name="end" />
         <md-icon-button
           data-testid="music-mute"
+          class="music-controls__toggle"
+          :class="{ 'is-on': player.muted.value }"
           toggle
           :selected="player.muted.value"
           :aria-label="t('music.player.mute')"
@@ -150,114 +153,169 @@ function changeMute(event: Event) {
 </template>
 
 <style scoped>
-.music-controls { container-type: inline-size; }
+.music-controls {
+  container-type: inline-size;
+}
+
 .music-controls md-icon-button:not(:defined) {
   display: inline-grid;
   width: 2.5rem;
   height: 2.5rem;
   place-items: center;
 }
+
 .music-controls md-slider:not(:defined) {
   height: 2.5rem;
   visibility: hidden;
 }
+
 .music-controls__times {
   display: flex;
   justify-content: space-between;
   margin-top: -0.375rem;
-  padding-inline: 1.125rem;
+  padding-inline: 0.375rem;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
+
 .music-controls__buttons {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.25rem;
+  margin-top: 0.125rem;
 }
-.music-controls__side { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
-.music-controls__side--end { justify-content: flex-end; }
-.music-controls__transport { display: flex; align-items: center; gap: 0.75rem; }
-.music-controls__repeat {
+
+.music-controls__side {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.music-controls__side--end {
+  justify-content: flex-end;
+}
+
+.music-controls__transport {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.music-controls__toggle {
   border-radius: var(--md-sys-shape-full);
-  transition: background-color 180ms ease;
+  transition: background-color 160ms var(--md-motion-emphasized);
 }
-.music-controls__repeat.is-on {
+
+.music-controls__toggle.is-on {
   background: var(--md-sys-color-secondary-container);
   --md-icon-button-icon-color: var(--md-sys-color-on-secondary-container);
   --md-icon-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
   --md-icon-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
   --md-icon-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-icon-button-selected-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-icon-button-selected-hover-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-icon-button-selected-focus-icon-color: var(--md-sys-color-on-secondary-container);
+  --md-icon-button-selected-pressed-icon-color: var(--md-sys-color-on-secondary-container);
 }
+
 .music-controls__skip {
-  --md-icon-button-icon-size: 30px;
-  --md-icon-button-state-layer-width: 46px;
-  --md-icon-button-state-layer-height: 46px;
+  --md-icon-button-icon-size: 28px;
+  --md-icon-button-state-layer-width: 44px;
+  --md-icon-button-state-layer-height: 44px;
   --md-icon-button-icon-color: var(--md-sys-color-on-surface);
 }
+
+/*
+ * 主播放按钮几何过渡必须以精确半宽 `calc(var(--play-btn-size) / 2)` 作为正圆起点：
+ * 若使用 `999px` 等超大圆角令牌，浏览器在 `999px -> 半宽` 区间内视觉保持正圆不变，
+ * 会将全部可见形变压缩到末尾数毫秒而产生明显跳变卡顿。按压反馈仅作用于合成层 `scale`，不与圆角插值竞争。
+ */
 .music-controls__play {
+  --play-btn-size: 3.375rem;
   position: relative;
   display: inline-grid;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: var(--play-btn-size);
+  height: var(--play-btn-size);
   place-items: center;
   overflow: hidden;
   border: 0;
-  border-radius: 1.75rem;
+  border-radius: calc(var(--play-btn-size) / 2);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent);
   cursor: pointer;
   --md-ripple-hover-color: var(--md-sys-color-on-primary);
   --md-ripple-pressed-color: var(--md-sys-color-on-primary);
   transition:
-    border-radius 280ms var(--md-motion-emphasized),
-    transform 160ms var(--md-motion-emphasized),
-    box-shadow 220ms ease;
+    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
 }
+
+.music-controls__play :deep(md-ripple) {
+  border-radius: inherit;
+}
+
 .music-controls__play.is-playing {
-  border-radius: 1.0625rem;
+  border-radius: calc(var(--play-btn-size) * 0.34);
 }
+
 .music-controls__play:active {
   transform: scale(0.95);
-  border-radius: 0.875rem;
 }
+
+.music-controls__play:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
 .music-controls__play-icon {
-  width: 1.875rem;
-  height: 1.875rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
-.music-controls__volume { display: none; width: 6.25rem; min-inline-size: 0; }
+
+.music-controls__volume {
+  display: none;
+  width: 6.5rem;
+  min-inline-size: 0;
+  margin-inline-end: -0.625rem;
+}
+
 @container (min-width: 31rem) {
-  .music-controls__volume { display: inline-flex; }
+  .music-controls__volume {
+    display: inline-flex;
+  }
 }
+
 @container (min-width: 40rem) {
-  .music-controls__volume { width: 7.25rem; }
+  .music-controls__volume {
+    width: 7.5rem;
+  }
 }
-.music-controls--large .music-controls__transport { gap: 1.5rem; }
+
+.music-controls--large .music-controls__transport {
+  gap: 1.25rem;
+}
+
 .music-controls--large .music-controls__skip {
-  --md-icon-button-icon-size: 38px;
-  --md-icon-button-state-layer-width: 56px;
-  --md-icon-button-state-layer-height: 56px;
+  --md-icon-button-icon-size: 36px;
+  --md-icon-button-state-layer-width: 54px;
+  --md-icon-button-state-layer-height: 54px;
 }
+
 .music-controls--large .music-controls__play {
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 2.25rem;
+  --play-btn-size: 4.5rem;
 }
-.music-controls--large .music-controls__play.is-playing {
-  border-radius: 1.375rem;
-}
-.music-controls--large .music-controls__play:active {
-  border-radius: 1.125rem;
-}
+
 .music-controls--large .music-controls__play-icon {
-  width: 2.375rem;
-  height: 2.375rem;
+  width: 2.25rem;
+  height: 2.25rem;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .music-controls__repeat,
+  .music-controls__toggle,
   .music-controls__play {
     transition: none;
   }

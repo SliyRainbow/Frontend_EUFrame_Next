@@ -1,6 +1,6 @@
 import { onMounted, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
-import type { VideoDanmakuDTO } from '../../features/content/model/video-detail'
-import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../features/content/api/video-episode-danmaku'
+import type { VideoDanmakuDTO } from '../../features/content/model/videoDetail'
+import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../features/content/api/videoEpisodeDanmaku'
 
 const WINDOW_MS = 120_000
 

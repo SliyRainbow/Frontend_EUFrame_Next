@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{ src?: string | null; loading?: 'eager' | 'lazy' }>(), { src: null, loading: 'lazy' })
 const avatarUrl = computed(() => safeImageUrl(props.src))

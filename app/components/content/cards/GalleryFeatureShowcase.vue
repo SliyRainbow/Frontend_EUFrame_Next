@@ -11,7 +11,7 @@ import ContentCoverToolbar from '../common/ContentCoverToolbar.vue'
 import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
-import { parseCssDurationMs } from '../../../utils/ui-motion'
+import { parseCssDurationMs } from '../../../utils/uiMotion'
 
 const props = withDefaults(defineProps<{ items: GalleryCardData[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()

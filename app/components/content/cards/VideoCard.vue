@@ -5,7 +5,8 @@
  * 封面保持视频比例，标签支持展开；悬停和键盘聚焦遵循共享卡片交互规范。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import type { VideoCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
@@ -33,7 +34,7 @@ watch(() => props.data.avatarUrl, () => {
 <template>
   <div
     data-testid="video-card"
-    class="group relative flex h-full min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]"
+    class="group relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)]"
   >
     <NuxtLink data-testid="video-card-link" :to="detailHref" :aria-label="data.title" class="absolute inset-0 z-10 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />
     <div
@@ -42,13 +43,13 @@ watch(() => props.data.avatarUrl, () => {
     >
       <img
         v-if="hasCover"
+        v-image-failure="() => { coverFailed = true }"
         decoding="async"
         data-testid="video-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
         :src="coverUrl"
         :alt="data.title"
         loading="lazy"
-        @error="coverFailed = true"
       >
       <ContentCoverPlaceholder v-else kind="video" :title="data.title" />
       <span
@@ -56,7 +57,7 @@ watch(() => props.data.avatarUrl, () => {
         data-testid="video-card-rank"
         class="absolute left-2 top-2 rounded-[20px] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 text-xs font-black tabular-nums text-[var(--md-sys-color-on-surface)] backdrop-blur"
       >{{ String(rank).padStart(2, '0') }}</span>
-      <!-- 时长未知就不画角标：空串的黑色小药丸、或者假的 00:00，都比没有更糟 -->
+      <!-- 仅在存在有效媒体时长时渲染时长角标 -->
       <span
         v-if="data.duration"
         data-testid="video-card-duration"
@@ -70,21 +71,21 @@ watch(() => props.data.avatarUrl, () => {
         class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
       >{{ data.title }}</h3>
       <ContentCardSummary data-testid="video-card-summary" :text="data.summary" />
-      <ContentCardTags :tags="data.tags" />
+      <ContentCardTags :tags="data.tags" class="mt-1.5" />
       <div
         data-testid="video-card-meta"
         :title="data.uploader"
-        class="content-card-meta mt-auto flex min-w-0 items-center gap-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400"
+        class="content-card-meta mt-auto flex min-w-0 items-center gap-1.5 pt-1 text-[11px] text-slate-500 dark:text-slate-400"
       >
         <img
           v-if="hasAvatar"
+          v-image-failure="() => { avatarFailed = true }"
           decoding="async"
           data-testid="video-card-avatar"
           class="size-5 shrink-0 rounded-full object-cover"
           :src="avatarUrl"
           :alt="data.uploader"
           loading="lazy"
-          @error="avatarFailed = true"
         >
         <span
           v-else

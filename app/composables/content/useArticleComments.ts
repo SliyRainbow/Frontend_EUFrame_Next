@@ -6,11 +6,11 @@ import {
   postArticleComment,
   setCommentLike,
   type ArticleCommentSort
-} from '../../features/content/api/article-actions'
-import type { ArticleCommentView } from '../../features/content/api/article-detail'
-import { commentTextToHtml } from '../../utils/comment-html'
+} from '../../features/content/api/articleActions'
+import type { ArticleCommentView } from '../../features/content/api/articleDetail'
+import { commentTextToHtml } from '../../utils/commentHtml'
 import { ApiError } from '../../services/http'
-import { ApiProblemCode } from '../../services/api-problem-code'
+import { ApiProblemCode } from '../../services/apiProblemCode'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 

@@ -7,12 +7,13 @@
  * 标签自然换行；内容较多时图片随卡片增高，标签搜索与作品导航保持独立。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import type { GalleryCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardSummary from '../common/ContentCardSummary.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
-import { getGalleryCoverAspectRatio } from '../../../features/content/presentation/content-card-layout'
+import { getGalleryCoverAspectRatio } from '../../../features/content/presentation/cardLayout'
 
 const props = defineProps<{ data: GalleryCardData }>()
 const summary = computed(() => props.data.summary?.trim() ?? '')
@@ -51,13 +52,13 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
     <div data-testid="gallery-card-media" class="gallery-card__media relative bg-[var(--ef-content-card-media)]">
       <img
         v-if="hasCover"
+        v-image-failure="() => { coverFailed = true }"
         decoding="async"
         data-testid="gallery-card-cover"
         class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
         :src="coverUrl"
         :alt="data.title"
         loading="lazy"
-        @error="coverFailed = true"
       >
       <ContentCoverPlaceholder v-else kind="gallery" :title="data.title" />
     </div>
@@ -74,20 +75,20 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
         class="gallery-card__description min-w-0 space-y-1.5"
       >
         <ContentCardSummary data-testid="gallery-card-summary" class="gallery-card__summary" :text="summary" />
-        <div v-if="tags.length" data-testid="gallery-card-tags" class="gallery-card__tags">
+        <div v-if="tags.length" data-testid="gallery-card-tags" class="gallery-card__tags mt-1.5">
           <ContentCardTags :key="data.id" :tags="tags" @open-change="tagsOpen = $event" />
         </div>
       </div>
       <div class="flex min-w-0 items-center gap-1.5 text-xs">
         <img
           v-if="hasAvatar"
+          v-image-failure="() => { avatarFailed = true }"
           decoding="async"
           data-testid="gallery-card-avatar"
           class="size-4 shrink-0 rounded-full object-cover"
           :src="avatarUrl"
           :alt="data.author"
           loading="lazy"
-          @error="avatarFailed = true"
         >
         <span
           v-else
