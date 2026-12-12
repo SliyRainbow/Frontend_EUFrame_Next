@@ -18,9 +18,9 @@ import {
   HERO_PICK_CHANNELS,
   MAX_CHANNEL_HERO_PICKS,
   MAX_HERO_RECOMMENDATION_LENGTH
-} from '../../../features/content/api/channel-hero-picks'
-import type { ContentType } from '../../../features/content/api/content-taxonomy'
-import type { AdminContentItem } from '../../../features/content/model/content-review'
+} from '../../../features/content/api/channelHeroPicks'
+import type { ContentType } from '../../../features/content/api/taxonomy'
+import type { AdminContentItem } from '../../../features/content/model/review'
 
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
 
@@ -102,10 +102,11 @@ function confirmDiscardAndProceed() {
 }
 
 function onSelectCandidate(work: AdminContentItem) {
-  const added = state.addCandidate(work)
-  if (added && state.isFull.value) {
-    state.closePicker()
-  }
+  state.addCandidate(work)
+}
+
+function onDeselectCandidate(articleId: string) {
+  state.removeCandidate(articleId)
 }
 
 watch(() => route.query.type, (rawType) => {
@@ -374,23 +375,25 @@ watch(() => route.query.type, (rawType) => {
       @update:keyword="state.keyword.value = $event"
       @search="state.searchCandidates"
       @select="onSelectCandidate"
+      @deselect="onDeselectCandidate"
     />
 
     <ModalDialog
       :open="pendingNavigation !== null"
+      icon="i-lucide-triangle-alert"
       :title="t(`${NS}.discardDialog.title`)"
       @close="pendingNavigation = null"
     >
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t(`${NS}.discardDialog.message`) }}
       </p>
       <template #actions>
-        <md-text-button type="button" @click="pendingNavigation = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="pendingNavigation = null">
           {{ t('admin.common.cancel') }}
-        </md-text-button>
-        <md-filled-button type="button" data-testid="hero-picks-confirm-discard" @click="confirmDiscardAndProceed">
+        </button>
+        <button type="button" data-testid="hero-picks-confirm-discard" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDiscardAndProceed">
           {{ t(`${NS}.discardDialog.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 

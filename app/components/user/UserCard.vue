@@ -3,8 +3,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../shared/LevelBadge.vue'
-import { safeImageUrl } from '../../utils/safe-url'
-import type { UserCardData } from '../../features/user/model/user-card'
+import { safeImageUrl } from '../../utils/safeUrl'
+import type { UserCardData } from '../../features/user/model/card'
 
 const props = defineProps<{ data: UserCardData }>()
 const { t } = useI18n()

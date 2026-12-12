@@ -7,11 +7,11 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { ArticleTypedContent, GameDownloadLink, GamePackage } from '../../../../features/content/model/content-article'
-import type { ContentDownloadsView, DownloadPolicy } from '../../../../features/content/model/content-download-settings'
+import type { ArticleTypedContent, GameDownloadLink, GamePackage } from '../../../../features/content/model/article'
+import type { ContentDownloadsView, DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import { linkHost } from '../../../../features/content/model/game'
-import { formatFileSize } from '../../../../utils/file-size'
-import { safeImageUrl } from '../../../../utils/safe-url'
+import { formatFileSize } from '../../../../utils/fileSize'
+import { safeImageUrl } from '../../../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   content: Extract<ArticleTypedContent, { kind: 'GAME' }>

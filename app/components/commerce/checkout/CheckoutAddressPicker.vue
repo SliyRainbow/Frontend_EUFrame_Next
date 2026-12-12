@@ -7,8 +7,8 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { formatAddressLine, type ShippingAddress } from '../../../features/commerce/model/shipping-address'
-import { maskPhone } from '../../../features/commerce/presentation/shipping-address'
+import { formatAddressLine, type ShippingAddress } from '../../../features/commerce/model/shippingAddress'
+import { maskPhone } from '../../../features/commerce/presentation/shippingAddress'
 
 const props = defineProps<{
   addresses: ShippingAddress[]

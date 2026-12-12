@@ -1,8 +1,8 @@
 /** 内容权限页的私有请求状态：读取当前高级通行证及可兑换套餐。 */
 import { ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
-import { fetchPassOverview } from '../../features/content-pass/api/content-pass'
-import type { PassOverview } from '../../features/content-pass/model/content-pass'
+import { fetchPassOverview } from '../../features/content-pass/api/contentPass'
+import type { PassOverview } from '../../features/content-pass/model/contentPass'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { ApiError } from '../../services/http'

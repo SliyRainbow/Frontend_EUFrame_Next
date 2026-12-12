@@ -54,28 +54,23 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-recommendation-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.settings.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('recommendation.settings.description') }}
-      </p>
-    </header>
+  <section data-testid="account-recommendation-page" class="ef-account-panel flex flex-col gap-5 p-5 sm:p-6">
+    <h1 class="sr-only">{{ t('recommendation.settings.title') }}</h1>
 
-    <section class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5">
+    <section class="ef-account-subcard px-4 py-4 sm:px-5">
       <RecommendationPrivacySwitch
         privacy-key="personalizedEnabled"
         :setting="privacy.setting.value"
         :saving="privacy.saving.value"
         @change="privacy.update"
       />
-      <details data-testid="recommendation-explanation" class="group mt-3 border-t border-[var(--md-sys-color-outline-variant)] pt-3">
+      <details data-testid="recommendation-explanation" class="group mt-3.5 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
         <summary class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-[var(--md-sys-color-primary)]">
           <UIcon name="i-lucide-info" class="size-4" />
           {{ t('recommendation.settings.howItWorks') }}
           <UIcon name="i-lucide-chevron-down" class="size-4 transition group-open:rotate-180" />
         </summary>
-        <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        <ul class="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
           <li v-for="key in EXPLANATION_KEYS" :key="key">{{ t(key) }}</li>
         </ul>
       </details>
@@ -84,18 +79,20 @@ useSeo({
     <nav
       data-testid="account-recommendation-entries"
       :aria-label="t('recommendation.settings.title')"
-      class="divide-y divide-[var(--md-sys-color-outline-variant)] overflow-hidden rounded-[var(--md-sys-shape-large)]"
+      class="ef-account-subcard divide-y divide-slate-200/70 overflow-hidden dark:divide-slate-700/60"
     >
       <NuxtLink
         v-for="entry in ENTRIES"
         :key="entry.key"
         :to="entry.to"
         :data-testid="`account-recommendation-entry-${entry.key}`"
-        class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-[var(--md-sys-color-surface-container-low)] sm:px-5"
+        class="flex items-center gap-3.5 px-4 py-4 transition hover:bg-[var(--ef-content-card-media)] sm:px-5"
       >
-        <UIcon :name="entry.icon" class="size-5 shrink-0 text-[var(--md-sys-color-primary)]" />
+        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+          <UIcon :name="entry.icon" class="size-5" />
+        </span>
         <span class="min-w-0 flex-1 space-y-0.5">
-          <span class="block text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t(entry.labelKey) }}</span>
+          <span class="block text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t(entry.labelKey) }}</span>
           <span class="block text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t(entry.hintKey) }}</span>
         </span>
         <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />

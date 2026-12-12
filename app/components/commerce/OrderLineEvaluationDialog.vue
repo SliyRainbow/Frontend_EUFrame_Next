@@ -8,13 +8,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import EvaluationStars from './EvaluationStars.vue'
+import OrderLineThumbnail from './OrderLineThumbnail.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { ApiError } from '../../services/http'
-import { submitEvaluation } from '../../features/commerce/api/product-evaluation'
+import { submitEvaluation } from '../../features/commerce/api/productEvaluation'
 import {
   EVALUATION_CONTENT_MAX_LENGTH,
   EVALUATION_MAX_IMAGES,
@@ -22,11 +23,15 @@ import {
 } from '../../features/commerce/model/evaluation'
 import type { OrderLine } from '../../features/commerce/model/order'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   orderId: string
   /** 正在评价的那一行；null 即对话框关闭。 */
   line: OrderLine | null
-}>()
+  /** 内嵌于订单详情弹窗中切换显示，不额外叠加第二层弹窗。 */
+  embedded?: boolean
+}>(), {
+  embedded: false
+})
 
 const emit = defineEmits<{
   close: []
@@ -132,7 +137,120 @@ async function submit() {
 </script>
 
 <template>
+  <div v-if="embedded && line" data-testid="order-evaluation-dialog" class="flex flex-col">
+    <div class="flex items-center gap-3.5 border-b border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3.5 dark:border-slate-800">
+      <OrderLineThumbnail :src="line.imageUrl" :alt="line.productTitle" size="md" fallback-icon="i-lucide-package" />
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</p>
+        <p v-if="line.skuName" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.orders.lineSku') }}：{{ line.skuName }}
+        </p>
+      </div>
+    </div>
+
+    <div class="space-y-4 p-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.evaluation.score') }}</span>
+        <EvaluationStars v-model:score="score" editable size="lg" />
+        <span data-testid="order-evaluation-score-name" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ score ? t(`pages.market.evaluations.scoreNames.${score}`) : t('pages.orders.evaluation.scoreRequired') }}
+        </span>
+      </div>
+
+      <div class="ui-dialog-field-group">
+        <label class="ui-dialog-field-label" for="order-eval-content-embedded">{{ t('pages.orders.evaluation.content') }}</label>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            id="order-eval-content-embedded"
+            rows="3"
+            data-testid="order-evaluation-content"
+            :placeholder="t('pages.orders.evaluation.contentPlaceholder')"
+            :value="content"
+            :maxlength="EVALUATION_CONTENT_MAX_LENGTH"
+            class="ui-dialog-field__input"
+            @input="content = valueFromEvent($event)"
+          />
+        </div>
+      </div>
+
+      <section class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.photos') }}</h3>
+          <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ imageUrls.length }} / {{ EVALUATION_MAX_IMAGES }}</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <div
+            v-for="(url, index) in imageUrls"
+            :key="url"
+            :data-testid="`order-evaluation-photo-${index}`"
+            class="relative size-20 overflow-hidden rounded-xl bg-[var(--ef-content-card-surface)]"
+          >
+            <img v-if="safeImageUrl(url)" loading="lazy" decoding="async" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
+            <button
+              type="button"
+              :data-testid="`order-evaluation-photo-remove-${index}`"
+              :aria-label="t('pages.orders.evaluation.removePhoto', { index: index + 1 })"
+              class="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+              @click="removeImage(index)"
+            >
+              <UIcon name="i-lucide-x" class="size-3" />
+            </button>
+          </div>
+          <button
+            v-if="remainingSlots > 0"
+            type="button"
+            data-testid="order-evaluation-add-photo"
+            :disabled="uploading || undefined"
+            class="grid size-20 place-items-center rounded-xl border border-dashed border-slate-300 text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:opacity-60 dark:border-slate-700"
+            :aria-label="t('pages.orders.evaluation.addPhoto')"
+            @click="fileInput?.click()"
+          >
+            <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-5', uploading && 'animate-spin']" />
+          </button>
+          <input
+            ref="fileInput"
+            type="file"
+            :accept="imageAccept"
+            multiple
+            class="hidden"
+            data-testid="order-evaluation-file"
+            @change="pickImages"
+          >
+        </div>
+      </section>
+
+      <label class="flex items-start gap-2.5 rounded-2xl bg-[var(--ef-content-card-surface)]/55 px-3.5 py-2.5 text-sm text-[var(--md-sys-color-on-surface)]">
+        <md-checkbox
+          data-testid="order-evaluation-anonymous"
+          :checked="anonymous || undefined"
+          @change="anonymous = ($event.target as HTMLInputElement).checked"
+        />
+        <span>
+          {{ t('pages.orders.evaluation.anonymous') }}
+          <span class="block text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.anonymousHint') }}</span>
+        </span>
+      </label>
+    </div>
+
+    <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-[var(--ef-content-card-surface)]/35 px-5 py-3.5 dark:border-slate-800">
+      <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.finalHint') }}</span>
+      <div class="ml-auto flex items-center gap-2">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          data-testid="order-evaluation-submit"
+          :disabled="!canSubmit"
+          class="ui-dialog-btn ui-dialog-btn--primary"
+          @click="submit"
+        >
+          {{ submitting ? t('pages.orders.evaluation.submitting') : t('pages.orders.evaluation.submit') }}
+        </button>
+      </div>
+    </footer>
+  </div>
+
   <ModalDialog
+    v-else-if="!embedded"
     :open="line !== null"
     :title="t('pages.orders.evaluation.title')"
     icon="i-lucide-message-square-heart"
@@ -156,17 +274,21 @@ async function submit() {
         </span>
       </div>
 
-      <md-outlined-text-field
-        class="w-full"
-        type="textarea"
-        rows="4"
-        data-testid="order-evaluation-content"
-        :label="t('pages.orders.evaluation.content')"
-        :placeholder="t('pages.orders.evaluation.contentPlaceholder')"
-        :value="content"
-        :maxlength="EVALUATION_CONTENT_MAX_LENGTH"
-        @input="content = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-field-group">
+        <label class="ui-dialog-field-label" for="order-eval-content-modal">{{ t('pages.orders.evaluation.content') }}</label>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            id="order-eval-content-modal"
+            rows="4"
+            data-testid="order-evaluation-content"
+            :placeholder="t('pages.orders.evaluation.contentPlaceholder')"
+            :value="content"
+            :maxlength="EVALUATION_CONTENT_MAX_LENGTH"
+            class="ui-dialog-field__input"
+            @input="content = valueFromEvent($event)"
+          />
+        </div>
+      </div>
 
       <section class="space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -229,14 +351,16 @@ async function submit() {
 
     <template #actions>
       <span class="mr-auto self-center text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.finalHint') }}</span>
-      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
         data-testid="order-evaluation-submit"
-        :disabled="!canSubmit || undefined"
+        :disabled="!canSubmit"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="submit"
       >
         {{ submitting ? t('pages.orders.evaluation.submitting') : t('pages.orders.evaluation.submit') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

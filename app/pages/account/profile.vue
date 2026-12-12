@@ -12,8 +12,8 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { UserUpdatePayload } from '../../features/user/api/profile'
-import { validateUsername } from '../../features/user/model/account-validation'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { validateUsername } from '../../features/user/model/accountValidation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 definePageMeta({})
 
@@ -159,6 +159,14 @@ const selectClass = inputClass + ' appearance-none pr-10'
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t('account.profile.editable.subtitle') }}</p>
       </header>
 
+      <div v-if="!profile && pending" data-testid="account-profile-skeleton" class="space-y-4" aria-hidden="true">
+        <div v-for="row in 6" :key="row" :class="fieldRowClass">
+          <div class="ef-shimmer h-4 w-14 rounded" />
+          <div class="ef-shimmer h-11 w-full rounded-xl" />
+        </div>
+      </div>
+
+      <template v-else>
       <div class="space-y-4">
         <!-- 用户名 -->
         <div v-if="profile?.username !== undefined" :class="fieldRowClass">
@@ -305,10 +313,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>
       </div>
+      </template>
     </form>
-
-    <p v-if="!profile && pending" class="text-center text-sm text-slate-400">
-      {{ t('common.loading') }}
-    </p>
   </section>
 </template>

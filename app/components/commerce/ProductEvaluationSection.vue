@@ -67,13 +67,13 @@ const showSkeleton = computed(() =>
       <div
         v-if="evaluations.summary.value && evaluations.summary.value.averageScore !== null"
         data-testid="product-evaluations-score"
-        class="flex items-center gap-3"
+        class="flex items-center gap-2.5"
       >
-        <span class="text-2xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
+        <span class="text-2xl leading-none font-bold tabular-nums text-[var(--md-sys-color-primary)]">
           {{ evaluations.summary.value.averageScore.toFixed(1) }}
         </span>
         <EvaluationStars :score="roundedScore" size="md" />
-        <span v-if="rate !== null" data-testid="product-evaluations-rate" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        <span v-if="rate !== null" data-testid="product-evaluations-rate" class="text-sm leading-none tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('pages.market.evaluations.positiveRate', { rate }) }}
         </span>
       </div>

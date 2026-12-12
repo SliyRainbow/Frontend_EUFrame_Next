@@ -86,6 +86,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const hasMore = computed(() => replyPage.value?.hasMore ?? false)
 
   const related = ref<ForumTopicSummary[]>([])
+  const relatedPending = ref(false)
   const repliesPending = ref(false)
   const submitting = ref(false)
   /** 正在请求中的互斥互动动作；按 key 记录，避免评分时收藏按钮也进入 busy 态。 */
@@ -104,6 +105,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     replySort.value = 'asc'
     authorOnly.value = false
     related.value = []
+    relatedPending.value = false
     repliesPending.value = false
     submitting.value = false
     togglingAction.value = null
@@ -117,13 +119,17 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   async function loadRelated() {
     if (!isValidId(id.value)) return
     const request = relatedRequests.begin(true)
+    relatedPending.value = true
     try {
       const result = await fetchRelatedForumTopics(id.value, 5, { apiBase, signal: request.signal })
       if (request.current()) related.value = result
     } catch (failure) {
       // 相关帖子属于辅助内容，失败或取消时保留正文，不触发全局错误提示。
       if (failure instanceof ApiError) failure.silent = true
-    } finally { request.finish() }
+    } finally {
+      if (request.current()) relatedPending.value = false
+      request.finish()
+    }
   }
 
   /** A successful write can update only the view that initiated it; cancellation never rolls it back. */
@@ -398,6 +404,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     replies,
     highlightedReplies,
     related: computed(() => related.value),
+    relatedPending: computed(() => relatedPending.value),
     hasMore,
     pending,
     repliesPending: computed(() => repliesPending.value),

@@ -5,8 +5,8 @@ import UIcon from '../UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import { hasPrice, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { productDiscountLabel } from '../../features/commerce/presentation/promotion'
-import { safeImageUrl } from '../../utils/safe-url'
-import { vImageFailure } from '../../utils/image-failure'
+import { safeImageUrl } from '../../utils/safeUrl'
+import { vImageFailure } from '../../utils/imageFailure'
 
 const props = defineProps<{ product: StorefrontProduct }>()
 const { t } = useI18n()

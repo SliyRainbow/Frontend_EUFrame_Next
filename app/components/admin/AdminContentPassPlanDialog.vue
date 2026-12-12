@@ -7,15 +7,15 @@ import ListingFields from './system-shop/ListingFields.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/content-pass-admin'
-import { durationLabel } from '../../features/system-shop/presentation/wallet-price'
+import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/admin'
+import { durationLabel } from '../../features/system-shop/presentation/walletPrice'
 import {
   emptyPassPlanForm,
   passPlanDraftOf,
   passPlanFormOf,
   passPlanFormProblem,
   type PassPlanForm
-} from '../../features/content-pass/model/plan-form'
+} from '../../features/content-pass/model/planForm'
 
 const props = defineProps<{
   open: boolean
@@ -102,10 +102,10 @@ async function save() {
     </ListingFields>
 
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button data-testid="admin-content-pass-plan-save" :disabled="saving || undefined" @click="save">
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" data-testid="admin-content-pass-plan-save" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--primary" @click="save">
         {{ t('common.save') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

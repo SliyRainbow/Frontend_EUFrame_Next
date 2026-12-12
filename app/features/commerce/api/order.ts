@@ -1,12 +1,12 @@
-import type { PaymentForm } from '../model/payment-form'
-import type { OnlinePaymentChannel } from './payment-channels'
+import type { PaymentForm } from '../model/paymentForm'
+import type { OnlinePaymentChannel } from './paymentChannels'
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher, requestResource, type ResourceRequest } from '../../../services/http'
 import {
   mapOrder,
   mapOrderEvent,
   type OrderApiView,
   type OrderEventApiRecord
-} from './order-mapping'
+} from './orderMapping'
 import type { OrderQuote } from '../model/checkout'
 import type { Order, OrderEvent, OrderStatus, PaymentMethod } from '../model/order'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'

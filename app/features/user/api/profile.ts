@@ -4,12 +4,12 @@
  * 公开响应仅包含获准披露的字段，资料和密码更新提交显式修改项；邮箱变更使用独立验证流程。
  */
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapAppearance, type AppearanceApiView } from '../../decoration/api/decoration'
 import type { Appearance } from '../../decoration/model/decoration'
 import { mapActiveTheme, type ActiveThemeApiView } from '../../theme/api/theme'
-import type { ThemeSettings } from '../../theme/model/theme-settings'
+import type { ThemeSettings } from '../../theme/model/settings'
 
 /** 账号状态：ACTIVE 以外是封禁或系统占位账号（承接老站游客评论的「历史访客」），没有公开主页 */
 export type AccountStanding = 'ACTIVE' | 'BANNED' | 'SYSTEM'

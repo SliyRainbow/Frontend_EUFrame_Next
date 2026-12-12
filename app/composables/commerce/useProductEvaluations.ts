@@ -5,7 +5,7 @@ import {
   fetchEvaluationSummary,
   fetchProductEvaluations,
   type EvaluationPage
-} from '../../features/commerce/api/product-evaluation'
+} from '../../features/commerce/api/productEvaluation'
 import type { EvaluationFilter, EvaluationSummary, PublicEvaluation } from '../../features/commerce/model/evaluation'
 
 export interface UseProductEvaluationsOptions {

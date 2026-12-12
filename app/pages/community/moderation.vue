@@ -17,7 +17,7 @@ import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { fetchModerationQueue } from '../../features/forum/api/forum-moderation'
+import { fetchModerationQueue } from '../../features/forum/api/moderation'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 
 const { t } = useI18n()

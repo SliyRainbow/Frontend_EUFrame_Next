@@ -16,7 +16,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { fetchReturnAddress, saveReturnAddress } from '../../features/commerce/api/merchant-after-sale'
+import { fetchReturnAddress, saveReturnAddress } from '../../features/commerce/api/merchantAfterSale'
 import {
   ADDRESS_DETAIL_MAX_LENGTH,
   POSTAL_CODE_MAX_LENGTH,
@@ -26,7 +26,7 @@ import {
   isReturnAddressComplete,
   normalizeReturnAddress,
   type ReturnAddress
-} from '../../features/commerce/model/return-address'
+} from '../../features/commerce/model/returnAddress'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
 

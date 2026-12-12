@@ -9,10 +9,10 @@ import { useI18n } from '#imports'
 import MediaAssetLibraryDialog from '../content/editor/MediaAssetLibraryDialog.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
-import type { MediaAssetSummary } from '../../features/content/model/media-asset'
-import { mediaAssetContentUrl } from '../../utils/media-asset-url'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { safeImageUrl } from '../../utils/safe-url'
+import type { MediaAssetSummary } from '../../features/media/model/asset'
+import { mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -131,46 +131,50 @@ function clearImage() {
 
     <ModalDialog
       :open="dialogOpen"
+      icon="i-lucide-image-plus"
       max-width="28rem"
       :title="t('merchant.products.editor.skuImage.dialogTitle')"
       :data-testid="`${testId}-dialog`"
       @close="dialogOpen = false"
     >
-      <div class="space-y-4">
-        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">
           {{ t('merchant.products.editor.skuImage.dialogHint') }}
         </p>
 
         <div class="flex flex-wrap gap-2">
-          <md-filled-tonal-button
+          <button
             type="button"
             :data-testid="`${testId}-upload`"
-            :disabled="uploading || undefined"
+            :disabled="uploading"
+            class="ui-dialog-btn ui-dialog-btn--tonal"
             @click="triggerUpload"
           >
             {{ uploading ? t('common.loading') : t('merchant.products.editor.skuImage.uploadLocal') }}
-          </md-filled-tonal-button>
-          <md-outlined-button
+          </button>
+          <button
             type="button"
             :data-testid="`${testId}-library`"
-            :disabled="uploading || undefined"
+            :disabled="uploading"
+            class="ui-dialog-btn ui-dialog-btn--text"
             @click="openMediaLibrary"
           >
             {{ t('merchant.products.editor.skuImage.pickFromLibrary') }}
-          </md-outlined-button>
-          <md-text-button
+          </button>
+          <button
             v-if="modelValue"
             type="button"
             :data-testid="`${testId}-clear`"
-            :disabled="uploading || undefined"
+            :disabled="uploading"
+            class="ui-dialog-btn ui-dialog-btn--text !text-[var(--md-sys-color-error)]"
             @click="clearImage"
           >
             {{ t('merchant.products.editor.skuImage.clear') }}
-          </md-text-button>
+          </button>
         </div>
 
         <div v-if="validGalleryUrls.length" class="space-y-2 border-t border-[var(--md-sys-color-outline-variant)]/55 pt-3">
-          <p class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          <p class="ui-dialog-field-label m-0">
             {{ t('merchant.products.editor.skuImage.pickFromGallery') }}
           </p>
           <div class="grid grid-cols-5 gap-2">
@@ -192,11 +196,11 @@ function clearImage() {
           </div>
         </div>
 
-        <p v-if="error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ error }}</p>
+        <p v-if="error" role="alert" class="ui-dialog-error">{{ error }}</p>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="dialogOpen = false">{{ t('common.cancel') }}</md-text-button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">{{ t('common.cancel') }}</button>
       </template>
     </ModalDialog>
 

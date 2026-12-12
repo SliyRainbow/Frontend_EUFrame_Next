@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import MerchantAvatar from './MerchantAvatar.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 
 const props = withDefaults(defineProps<{
   merchantId: string
@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
 }>(), { summary: null, productId: undefined, showVisit: true })
 const { t } = useI18n()
 const { isAuthenticated } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const shopPath = computed(() => `/market/shops/${encodeURIComponent(props.merchantId)}`)
 const contactPath = computed(() => {
   const query = new URLSearchParams({ shop: props.merchantId })
@@ -26,7 +26,7 @@ const contactPath = computed(() => {
 function contact(event: MouseEvent, navigate: (event: MouseEvent) => unknown) {
   if (isAuthenticated.value) return navigate(event)
   event.preventDefault()
-  void goToAuthPage('login', { redirect: contactPath.value })
+  void openAuthDialog('login', { redirect: contactPath.value })
 }
 </script>
 

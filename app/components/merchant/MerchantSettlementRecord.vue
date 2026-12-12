@@ -7,7 +7,7 @@ import { useI18n } from '#imports'
 import { compareAmounts } from '../../utils/amount'
 import type { Settlement } from '../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../features/commerce/presentation/order'
-import { commissionRateLabel, moneyLabel, pointsLabel } from '../../features/commerce/presentation/merchant-finance'
+import { commissionRateLabel, moneyLabel, pointsLabel } from '../../features/commerce/presentation/merchantFinance'
 
 defineProps<{ settlement: Settlement }>()
 

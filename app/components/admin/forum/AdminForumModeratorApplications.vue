@@ -14,13 +14,13 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { formatMessageTime } from '../../../utils/message-time'
+import { formatMessageTime } from '../../../utils/messageTime'
 import {
   fetchAdminForumModeratorApplications,
   handleAdminForumModeratorApplication,
   type AdminForumApplicationStatus,
   type AdminForumModeratorApplication
-} from '../../../features/forum/api/forum-admin'
+} from '../../../features/forum/api/admin'
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -193,35 +193,41 @@ onMounted(() => { void load() })
         : t('admin.forum.applications.approveTitle')"
       @close="deciding = null"
     >
-      <p class="mb-3 text-sm">
-        {{ t('admin.forum.applications.decisionHint', {
-          user: deciding?.target.displayName ?? '',
-          board: deciding?.target.boardName ?? ''
-        }) }}
-      </p>
-      <md-outlined-text-field
-        class="w-full"
-        type="textarea"
-        rows="3"
-        data-testid="admin-forum-application-note"
-        :label="t('admin.forum.applications.note')"
-        :value="note"
-        maxlength="500"
-        @input="note = (($event.target as EventTarget & { value?: string }).value ?? '')"
-      />
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">
+          {{ t('admin.forum.applications.decisionHint', {
+            user: deciding?.target.displayName ?? '',
+            board: deciding?.target.boardName ?? ''
+          }) }}
+        </p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.applications.note') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="note"
+              rows="3"
+              data-testid="admin-forum-application-note"
+              :placeholder="t('admin.forum.applications.note')"
+              maxlength="500"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+      </div>
 
       <template #actions>
-        <md-text-button type="button" @click="deciding = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deciding = null">
           {{ t('admin.forum.boards.form.cancel') }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
           type="button"
           data-testid="admin-forum-application-confirm"
           :disabled="saving"
+          :class="['ui-dialog-btn', deciding?.decision === 'reject' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
           @click="confirmDecision"
         >
           {{ t('admin.forum.boards.form.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

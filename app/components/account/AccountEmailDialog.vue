@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * 更换（或第一次绑定）账号邮箱：验证码发到新邮箱，确认时输入当前密码。
- * 邮箱能用来找回密码，只凭一个没退出的登录就能换掉它，等于把账号送了出去，所以要当前密码。
+ * 账号邮箱绑定与更换弹窗：向目标新邮箱发送验证码，并在提交时校验当前登录密码以防止会话劫持后篡改找回凭据。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
@@ -10,9 +9,9 @@ import VerificationCodeField from '../auth/VerificationCodeField.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { changeAccountEmail, requestEmailChangeCode } from '../../features/account/api/account-email'
-import { validateEmail, validateVerificationCode } from '../../features/user/model/account-validation'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { changeAccountEmail, requestEmailChangeCode } from '../../features/account/api/email'
+import { validateEmail, validateVerificationCode } from '../../features/user/model/accountValidation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const DIALOG = 'account.security.emailDialog'
 
@@ -41,7 +40,7 @@ watch(() => props.open, (open) => {
   error.value = ''
 })
 
-// 倒计时只管刚发过的那个邮箱：改了邮箱可以马上给新地址发
+// 修改目标邮箱地址时重置发送冷却计时，允许立即向新地址发送验证码。
 watch(email, () => cooldown.reset())
 
 function showError(err: unknown) {
@@ -97,24 +96,24 @@ async function confirm() {
     :open="open" data-testid="account-email-dialog" icon="i-lucide-mail"
     :title="t(binding ? `${DIALOG}.bindTitle` : `${DIALOG}.title`)" @close="emit('close')"
   >
-    <form id="account-email-form" class="space-y-3" @submit.prevent="confirm">
-      <p class="m-0 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.hint`) }}</p>
-      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-        <span class="grid place-items-center"><UIcon name="i-lucide-mail" class="size-5" /></span>
-        <input v-model="email" data-testid="account-email-new" type="email" autocomplete="email" :placeholder="t(`${DIALOG}.newEmail`)" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100">
+    <form id="account-email-form" class="ui-dialog-form" @submit.prevent="confirm">
+      <p class="ui-dialog-lead">{{ t(`${DIALOG}.hint`) }}</p>
+      <label class="ui-dialog-field ui-dialog-field--with-icon">
+        <span class="ui-dialog-field__icon"><UIcon name="i-lucide-mail" class="size-5" /></span>
+        <input v-model="email" data-testid="account-email-new" type="email" autocomplete="email" :placeholder="t(`${DIALOG}.newEmail`)" class="ui-dialog-field__input">
       </label>
       <VerificationCodeField v-model="code" test-id="account-email-code" :remaining="cooldown.remaining.value" :sending="sending" @send="sendCode" />
-      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-        <span class="grid place-items-center"><UIcon name="i-lucide-lock-keyhole" class="size-5" /></span>
-        <input v-model="password" data-testid="account-email-password" type="password" autocomplete="current-password" :placeholder="t(`${DIALOG}.currentPassword`)" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100">
+      <label class="ui-dialog-field ui-dialog-field--with-icon">
+        <span class="ui-dialog-field__icon"><UIcon name="i-lucide-lock-keyhole" class="size-5" /></span>
+        <input v-model="password" data-testid="account-email-password" type="password" autocomplete="current-password" :placeholder="t(`${DIALOG}.currentPassword`)" class="ui-dialog-field__input">
       </label>
-      <p v-if="error" data-testid="account-email-error" class="m-0 text-sm text-red-500">{{ error }}</p>
+      <p v-if="error" data-testid="account-email-error" class="ui-dialog-error">{{ error }}</p>
     </form>
     <template #actions>
-      <button type="button" class="h-10 rounded-full px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" @click="emit('close')">
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
         {{ t(`${DIALOG}.cancel`) }}
       </button>
-      <button type="submit" form="account-email-form" data-testid="account-email-confirm" :disabled="busy" class="h-10 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60">
+      <button type="submit" form="account-email-form" data-testid="account-email-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary">
         {{ busy ? t(`${DIALOG}.saving`) : t(`${DIALOG}.confirm`) }}
       </button>
     </template>

@@ -6,8 +6,8 @@ import {
   performSignIn
 } from '../../features/user/api/growth'
 import type { Fetcher } from '../../services/http'
-import { useCheckInClientRuntime } from '../../runtime/check-in.client'
-import { useCheckInStore } from '../../stores/check-in'
+import { useCheckInClientRuntime } from '../../runtime/checkIn.client'
+import { useCheckInStore } from '../../stores/checkIn'
 import { useAuthSession } from '../auth/useAuthSession'
 
 export interface UseCheckInOptions {

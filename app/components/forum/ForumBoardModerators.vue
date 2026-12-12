@@ -9,11 +9,11 @@
 import { computed, ref, toRef } from 'vue'
 import { useAsyncData, useI18n, useRuntimeConfig } from '#imports'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
-import { fetchBoardModerators, type ForumBoardModerator } from '../../features/forum/api/forum-moderation'
+import { fetchBoardModerators, type ForumBoardModerator } from '../../features/forum/api/moderation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = defineProps<{ boardSlug: string }>()
 

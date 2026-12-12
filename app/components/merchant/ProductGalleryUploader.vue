@@ -1,50 +1,89 @@
 <script setup lang="ts">
 /**
- * 商品主图可视化网格上传与排序组件。
+ * 商品主图与主图视频一体化网格上传组件。
  *
- * 统一「封面主图」与「商品图册」为同一组有序图片：第 1 张自动作为商品封面（coverUrl），
- * 支持本地多文件上传、从个人媒体库多选添加、设为首图及左右调序。
+ * 将可选的单条主图介绍视频与有序商品主图（最多 20 张，第 1 张自动作为封面 coverUrl）收纳于同一方格网格，
+ * 上传与「从我的文件选择」入口直接内聚在对应添加方格及已传媒体悬浮栏内，避免顶部工具栏与网格入口重复。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import MediaAssetLibraryDialog from '../content/editor/MediaAssetLibraryDialog.vue'
+import ShowcaseVideoPlayer from '../media/ShowcaseVideoPlayer.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { useMediaUpload } from '../../composables/media/useMediaUpload'
+import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
-import type { MediaAssetSummary } from '../../features/content/model/media-asset'
+import type { MediaAssetKind, MediaAssetSummary } from '../../features/media/model/asset'
 import { PRODUCT_MAX_IMAGES } from '../../features/commerce/model/product'
-import { extractMediaAssetId, mediaAssetContentUrl } from '../../utils/media-asset-url'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { safeImageUrl } from '../../utils/safe-url'
+import { extractMediaAssetId, mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   modelValue: string[]
+  videoUrl?: string
+  productTitle?: string
   disabled?: boolean
 }>(), {
+  videoUrl: '',
+  productTitle: '',
   disabled: false
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string[]]
+  'update:videoUrl': [value: string]
   'uploading-change': [uploading: boolean]
 }>()
 
 const { t } = useI18n()
-const { upload, accept } = useFileUpload()
+const { upload, accept: imageAccept } = useFileUpload()
+const policy = useUploadPolicy()
+const videoUploader = useMediaUpload({ storage: null })
 
 const fileInput = ref<HTMLInputElement | null>(null)
+const videoFileInput = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
-const pendingUploads = ref(0)
+const libraryKind = ref<MediaAssetKind>('IMAGE')
+const videoPreviewOpen = ref(false)
+const imageDragOver = ref(false)
+const videoDragOver = ref(false)
+const pendingImageUploads = ref(0)
 const uploadError = ref<string | null>(null)
 const brokenUrls = ref<Record<string, boolean>>({})
 
 const remainingSlots = computed(() => Math.max(0, PRODUCT_MAX_IMAGES - props.modelValue.length))
-const canAddMore = computed(() => remainingSlots.value > 0 && !props.disabled)
-const isUploading = computed(() => pendingUploads.value > 0)
+const canAddMoreImages = computed(() => remainingSlots.value > 0 && !props.disabled)
 
-watch(isUploading, (val) => {
+const activeVideoTask = computed(() => videoUploader.tasks.value[0] ?? null)
+const isImageUploading = computed(() => pendingImageUploads.value > 0)
+const isVideoUploading = computed(() => videoUploader.activeCount.value > 0)
+const isAnyUploading = computed(() => isImageUploading.value || isVideoUploading.value)
+
+watch(isAnyUploading, (val) => {
   emit('uploading-change', val)
 })
 
-const usedAssetIds = computed(() => {
+const videoAccept = computed(() => policy.accept('video'))
+const videoUploadClosed = computed(() => policy.closed('video'))
+const canEditVideo = computed(() => !props.disabled && !isVideoUploading.value)
+
+const safeVideoSrc = computed(() => safeMediaUrl(props.videoUrl))
+const videoPosterSrc = computed(() => {
+  const first = props.modelValue[0]
+  return first ? previewSrc(first) : ''
+})
+
+const rulesSummary = computed(() => {
+  const parts: string[] = []
+  const imgHint = policy.hint('siteImage')
+  const vidHint = policy.hint('video')
+  if (imgHint) parts.push(`${t('merchant.products.editor.gallery.imageRulePrefix')}${imgHint}`)
+  if (vidHint) parts.push(`${t('merchant.products.editor.gallery.videoRulePrefix')}${vidHint}`)
+  return parts.join(' · ')
+})
+
+const usedImageAssetIds = computed(() => {
   const ids: string[] = []
   for (const url of props.modelValue) {
     const id = extractMediaAssetId(url)
@@ -52,6 +91,15 @@ const usedAssetIds = computed(() => {
   }
   return ids
 })
+
+const usedVideoAssetIds = computed(() => {
+  const id = extractMediaAssetId(props.videoUrl)
+  return id ? [id] : []
+})
+
+const activeUsedIds = computed(() =>
+  libraryKind.value === 'VIDEO' ? usedVideoAssetIds.value : usedImageAssetIds.value
+)
 
 function appendUniqueUrls(urls: string[]) {
   const next = [...props.modelValue]
@@ -64,20 +112,18 @@ function appendUniqueUrls(urls: string[]) {
   emit('update:modelValue', next)
 }
 
-function triggerLocalUpload() {
-  if (!canAddMore.value) return
+function triggerLocalImageUpload() {
+  if (!canAddMoreImages.value || isImageUploading.value) return
   uploadError.value = null
   fileInput.value?.click()
 }
 
-async function onFilesSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  const selected = Array.from(input.files ?? []).slice(0, remainingSlots.value)
-  input.value = ''
+async function uploadImageBatch(files: File[]) {
+  const selected = files.slice(0, remainingSlots.value)
   if (!selected.length) return
 
   uploadError.value = null
-  pendingUploads.value += selected.length
+  pendingImageUploads.value += selected.length
   const uploaded: string[] = []
 
   for (const file of selected) {
@@ -87,25 +133,112 @@ async function onFilesSelected(event: Event) {
     } catch (err) {
       uploadError.value = resolveErrorMessage(err, t, 'merchant.products.editor.gallery.uploadFailed')
     } finally {
-      pendingUploads.value = Math.max(0, pendingUploads.value - 1)
+      pendingImageUploads.value = Math.max(0, pendingImageUploads.value - 1)
     }
   }
 
   if (uploaded.length) appendUniqueUrls(uploaded)
 }
 
-function openLibrary() {
-  if (!canAddMore.value) return
+function onImageFilesSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const selected = Array.from(input.files ?? [])
+  input.value = ''
+  if (selected.length) void uploadImageBatch(selected)
+}
+
+function onImageDrop(event: DragEvent) {
+  imageDragOver.value = false
+  if (!canAddMoreImages.value || isImageUploading.value) return
+  const dropped = Array.from(event.dataTransfer?.files ?? [])
+  if (dropped.length) void uploadImageBatch(dropped)
+}
+
+function triggerLocalVideoUpload() {
+  if (!canEditVideo.value || videoUploadClosed.value) return
   uploadError.value = null
+  videoFileInput.value?.click()
+}
+
+async function startVideoUpload(file: File) {
+  if (!canEditVideo.value) return
+  const problem = policy.problem(file, 'video')
+  if (problem) {
+    uploadError.value = problem
+    return
+  }
+  uploadError.value = null
+  videoUploader.clearFinished()
+  const task = videoUploader.createTask(file, 'VIDEO')
+  try {
+    await task.start()
+    const assetId = task.completion?.assetId
+    if (task.status === 'completed' && assetId) {
+      emit('update:videoUrl', mediaAssetContentUrl(assetId))
+      videoUploader.removeTask(task)
+    } else if (task.status !== 'canceled') {
+      uploadError.value = resolveErrorMessage(task.error, t, 'merchant.products.editor.video.uploadFailed')
+      videoUploader.removeTask(task)
+    }
+  } catch (err) {
+    if (task.status !== 'canceled') {
+      uploadError.value = resolveErrorMessage(err, t, 'merchant.products.editor.video.uploadFailed')
+    }
+    videoUploader.removeTask(task)
+  }
+}
+
+function onVideoFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void startVideoUpload(file)
+}
+
+function onVideoDrop(event: DragEvent) {
+  videoDragOver.value = false
+  if (!canEditVideo.value || videoUploadClosed.value) return
+  const file = event.dataTransfer?.files?.[0]
+  if (file) void startVideoUpload(file)
+}
+
+function cancelVideoUpload() {
+  const current = activeVideoTask.value
+  if (current) videoUploader.removeTask(current.task)
+}
+
+function removeVideo() {
+  if (!canEditVideo.value) return
+  uploadError.value = null
+  videoPreviewOpen.value = false
+  emit('update:videoUrl', '')
+}
+
+function openImageLibrary() {
+  if (!canAddMoreImages.value) return
+  uploadError.value = null
+  libraryKind.value = 'IMAGE'
+  libraryOpen.value = true
+}
+
+function openVideoLibrary() {
+  if (!canEditVideo.value) return
+  uploadError.value = null
+  libraryKind.value = 'VIDEO'
   libraryOpen.value = true
 }
 
 function onLibrarySelectMany(assets: MediaAssetSummary[]) {
+  if (libraryKind.value !== 'IMAGE') return
   appendUniqueUrls(assets.map(asset => mediaAssetContentUrl(asset.id)))
 }
 
 function onLibrarySelectSingle(asset: MediaAssetSummary) {
-  appendUniqueUrls([mediaAssetContentUrl(asset.id)])
+  if (libraryKind.value === 'VIDEO') {
+    emit('update:videoUrl', mediaAssetContentUrl(asset.id))
+  } else {
+    appendUniqueUrls([mediaAssetContentUrl(asset.id)])
+  }
 }
 
 function setAsCover(index: number) {
@@ -146,44 +279,125 @@ function markBroken(url: string) {
 
 <template>
   <div data-testid="product-gallery-uploader" class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-          {{ t('merchant.products.editor.gallery.title') }}
-          <span class="ml-1.5 text-xs font-normal tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-            ({{ modelValue.length }} / {{ PRODUCT_MAX_IMAGES }})
-          </span>
-        </h3>
-        <p class="mt-0.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('merchant.products.editor.gallery.hint', { max: PRODUCT_MAX_IMAGES }) }}
-        </p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="product-gallery-upload-btn"
-          :disabled="!canAddMore || undefined"
-          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
-          @click="triggerLocalUpload"
+    <div>
+      <h3 class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        <span>{{ t('merchant.products.editor.gallery.title') }}</span>
+        <span class="text-xs font-normal tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+          ({{ modelValue.length }} / {{ PRODUCT_MAX_IMAGES }})
+        </span>
+        <span
+          v-if="safeVideoSrc"
+          class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-secondary-container)]"
         >
-          <UIcon name="i-lucide-upload" class="size-3.5" />
-          {{ isUploading ? t('merchant.products.editor.gallery.uploadingCount', { count: pendingUploads }) : t('merchant.products.editor.gallery.uploadLocal') }}
-        </button>
-        <button
-          type="button"
-          data-testid="product-gallery-library-btn"
-          :disabled="!canAddMore || undefined"
-          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
-          @click="openLibrary"
-        >
-          <UIcon name="i-lucide-images" class="size-3.5" />
-          {{ t('merchant.products.editor.gallery.pickFromLibrary') }}
-        </button>
-      </div>
+          {{ t('merchant.products.editor.video.configuredBadge') }}
+        </span>
+      </h3>
+      <p class="mt-0.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('merchant.products.editor.gallery.hint', { max: PRODUCT_MAX_IMAGES }) }}
+      </p>
     </div>
 
-    <div class="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+      <!-- 主图视频方格（上传中） -->
+      <div
+        v-if="isVideoUploading && activeVideoTask"
+        data-testid="product-video-uploading-card"
+        class="flex aspect-square flex-col items-center justify-center gap-2 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-primary)]/60 bg-[var(--md-sys-color-surface-container)] p-3 text-center"
+      >
+        <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-[var(--md-sys-color-primary)]" />
+        <span class="w-full truncate text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface)]">
+          {{ Math.round(activeVideoTask.progress) }}%
+        </span>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]">
+          <div
+            class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-[width] duration-200"
+            :style="{ width: `${Math.min(100, Math.max(4, activeVideoTask.progress))}%` }"
+          />
+        </div>
+        <button
+          type="button"
+          data-testid="product-video-cancel-upload"
+          class="cursor-pointer text-[11px] font-medium text-[var(--md-sys-color-error)] hover:underline"
+          @click="cancelVideoUpload"
+        >
+          {{ t('merchant.products.editor.video.cancelUpload') }}
+        </button>
+      </div>
+
+      <!-- 主图视频方格（已配置） -->
+      <div
+        v-else-if="safeVideoSrc"
+        data-testid="product-video-preview-card"
+        class="group relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-primary)]/70 bg-black"
+      >
+        <img
+          v-if="videoPosterSrc"
+          :src="videoPosterSrc"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class="size-full object-cover opacity-80"
+        >
+        <div
+          v-else
+          class="grid size-full place-items-center bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]"
+          aria-hidden="true"
+        >
+          <UIcon name="i-lucide-film" class="size-7 opacity-70" />
+        </div>
+
+        <button
+          type="button"
+          data-testid="product-video-open-preview"
+          :aria-label="t('merchant.products.editor.video.previewTitle')"
+          class="absolute inset-0 grid cursor-pointer place-items-center bg-black/20 transition-colors hover:bg-black/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+          @click="videoPreviewOpen = true"
+        >
+          <span class="grid size-10 place-items-center rounded-full border border-white/30 bg-black/65 text-white shadow-sm backdrop-blur-xs transition-transform group-hover:scale-105">
+            <UIcon name="i-lucide-play" class="ml-0.5 size-4 fill-current" />
+          </span>
+        </button>
+
+        <span class="pointer-events-none absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs">
+          {{ t('merchant.products.editor.video.tileBadge') }}
+        </span>
+
+        <div
+          v-if="!disabled"
+          class="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pt-5 pb-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+        >
+          <div class="flex items-center gap-1">
+            <button
+              v-if="!videoUploadClosed"
+              type="button"
+              data-testid="product-video-upload-btn"
+              class="cursor-pointer rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/35"
+              @click="triggerLocalVideoUpload"
+            >
+              {{ t('merchant.products.editor.video.replaceUploadShort') }}
+            </button>
+            <button
+              type="button"
+              data-testid="product-video-library-btn"
+              class="cursor-pointer rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/35"
+              @click="openVideoLibrary"
+            >
+              {{ t('merchant.products.editor.video.pickShort') }}
+            </button>
+          </div>
+          <button
+            type="button"
+            data-testid="product-video-remove-btn"
+            :aria-label="t('merchant.products.editor.video.remove')"
+            class="grid size-6 cursor-pointer place-items-center rounded text-white transition-colors hover:bg-[var(--md-sys-color-error)]"
+            @click="removeVideo"
+          >
+            <UIcon name="i-lucide-trash-2" class="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <!-- 商品主图方格列表 -->
       <div
         v-for="(url, index) in modelValue"
         :key="`${index}-${url}`"
@@ -273,22 +487,82 @@ function markBroken(url: string) {
         </div>
       </div>
 
-      <button
-        v-if="canAddMore"
-        type="button"
+      <!-- 添加商品图片方格（上半区直传 / 拖放，底栏从我的文件选择） -->
+      <div
+        v-if="canAddMoreImages"
         data-testid="merchant-product-image-add-tile"
-        class="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--md-sys-shape-medium)] border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]/60 p-3 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-primary-container)]/20 hover:text-[var(--md-sys-color-primary)]"
-        @click="triggerLocalUpload"
+        class="flex aspect-square flex-col overflow-hidden rounded-[var(--md-sys-shape-medium)] border border-dashed transition-colors"
+        :class="imageDragOver
+          ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/25'
+          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]/50'"
+        @dragover.prevent="imageDragOver = true"
+        @dragleave.prevent="imageDragOver = false"
+        @drop.prevent="onImageDrop"
       >
-        <span
-          v-if="isUploading"
-          class="size-5 animate-spin rounded-full border-2 border-current border-r-transparent"
-          aria-hidden="true"
-        />
-        <UIcon v-else name="i-lucide-plus" class="size-6" />
-        <span>{{ isUploading ? t('merchant.products.editor.gallery.uploadingCount', { count: pendingUploads }) : t('merchant.products.editor.gallery.uploadLocal') }}</span>
-      </button>
+        <button
+          type="button"
+          data-testid="product-gallery-upload-btn"
+          :disabled="isImageUploading || undefined"
+          class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-2 text-center text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-primary-container)]/15 hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-60"
+          @click="triggerLocalImageUpload"
+        >
+          <span
+            v-if="isImageUploading"
+            class="size-5 animate-spin rounded-full border-2 border-current border-r-transparent"
+            aria-hidden="true"
+          />
+          <UIcon v-else name="i-lucide-image-plus" class="size-5" />
+          <span>{{ isImageUploading ? t('merchant.products.editor.gallery.uploadingCount', { count: pendingImageUploads }) : t('merchant.products.editor.gallery.uploadLocal') }}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="product-gallery-library-btn"
+          class="flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1 border-t border-dashed border-[var(--md-sys-color-outline-variant)]/75 px-2 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-secondary-container)]/50 hover:text-[var(--md-sys-color-on-secondary-container)]"
+          @click="openImageLibrary"
+        >
+          <UIcon name="i-lucide-folder-open" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ t('merchant.products.editor.gallery.pickFromLibrary') }}</span>
+        </button>
+      </div>
+
+      <!-- 添加主图视频方格（未配置时并列展示：上半区直传 / 拖放，底栏从我的文件选择） -->
+      <div
+        v-if="!safeVideoSrc && !isVideoUploading && !disabled"
+        data-testid="product-video-dropzone"
+        class="flex aspect-square flex-col overflow-hidden rounded-[var(--md-sys-shape-medium)] border border-dashed transition-colors"
+        :class="videoDragOver
+          ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/25'
+          : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]/40'"
+        @dragover.prevent="videoDragOver = true"
+        @dragleave.prevent="videoDragOver = false"
+        @drop.prevent="onVideoDrop"
+      >
+        <button
+          type="button"
+          data-testid="product-video-upload-btn"
+          :disabled="videoUploadClosed || undefined"
+          class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-2 text-center text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-primary-container)]/15 hover:text-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-50"
+          @click="triggerLocalVideoUpload"
+        >
+          <UIcon name="i-lucide-clapperboard" class="size-5" />
+          <span class="leading-tight">{{ t('merchant.products.editor.video.uploadLocal') }}</span>
+          <span class="text-[11px] font-normal opacity-75">{{ t('merchant.products.editor.video.optionalBadge') }}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="product-video-library-btn"
+          class="flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1 border-t border-dashed border-[var(--md-sys-color-outline-variant)]/75 px-2 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-secondary-container)]/50 hover:text-[var(--md-sys-color-on-secondary-container)]"
+          @click="openVideoLibrary"
+        >
+          <UIcon name="i-lucide-folder-open" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ t('merchant.products.editor.video.pickFromLibrary') }}</span>
+        </button>
+      </div>
     </div>
+
+    <p v-if="rulesSummary" class="text-[11px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]/85">
+      {{ rulesSummary }}
+    </p>
 
     <p v-if="uploadError" role="alert" data-testid="product-gallery-upload-error" class="text-xs text-[var(--md-sys-color-error)]">
       {{ uploadError }}
@@ -298,21 +572,54 @@ function markBroken(url: string) {
       ref="fileInput"
       type="file"
       multiple
-      :accept="accept"
+      :accept="imageAccept"
       class="hidden"
       data-testid="product-gallery-file-input"
-      @change="onFilesSelected"
+      @change="onImageFilesSelected"
+    >
+
+    <input
+      ref="videoFileInput"
+      type="file"
+      :accept="videoAccept"
+      class="hidden"
+      data-testid="product-video-file-input"
+      @change="onVideoFileSelected"
     >
 
     <MediaAssetLibraryDialog
       v-model:open="libraryOpen"
-      kind="IMAGE"
-      multiple
-      :max="remainingSlots"
-      :used-ids="usedAssetIds"
-      purpose="add"
+      :kind="libraryKind"
+      :multiple="libraryKind === 'IMAGE'"
+      :max="libraryKind === 'IMAGE' ? remainingSlots : 1"
+      :used-ids="activeUsedIds"
+      :purpose="libraryKind === 'IMAGE' ? 'add' : 'select'"
       @select="onLibrarySelectSingle"
       @select-many="onLibrarySelectMany"
     />
+
+    <ModalDialog
+      :open="videoPreviewOpen && Boolean(safeVideoSrc)"
+      :title="t('merchant.products.editor.video.previewTitle')"
+      icon="i-lucide-clapperboard"
+      max-width="46rem"
+      data-testid="product-video-preview-dialog"
+      @close="videoPreviewOpen = false"
+    >
+      <div v-if="safeVideoSrc" class="aspect-video w-full overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-black">
+        <ShowcaseVideoPlayer
+          :src="safeVideoSrc"
+          :poster="videoPosterSrc || undefined"
+          :title="productTitle || t('merchant.products.editor.video.previewTitle')"
+          :active="videoPreviewOpen"
+          test-id-prefix="merchant-product-video"
+        />
+      </div>
+      <template #actions>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="videoPreviewOpen = false">
+          {{ t('common.close') }}
+        </button>
+      </template>
+    </ModalDialog>
   </div>
 </template>

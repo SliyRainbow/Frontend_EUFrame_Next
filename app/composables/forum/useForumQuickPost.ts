@@ -6,12 +6,12 @@ import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useFileUpload } from '../ui/useFileUpload'
 import { useRequestScope } from '../ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { FORUM_SUBJECT_MAX_LENGTH } from '../../features/forum/model/forum-subject'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { FORUM_SUBJECT_MAX_LENGTH } from '../../features/forum/model/subject'
 import { createForumTopic, type ForumBoard, type ForumTopicDetail, type ForumTopicType } from '../../features/forum/api/forum'
 import {
   canPostToForumBoard, forumTitleError, quickPostPayload, QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT
-} from '../../features/forum/model/forum-topic-writing'
+} from '../../features/forum/model/topicWriting'
 
 interface QuickPostImage {
   id: number

@@ -18,7 +18,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
-import type { ModeratorRevisionPayload } from '../../../features/content/api/content-review'
+import type { ModeratorRevisionPayload } from '../../../features/content/api/review'
 import {
   reviewedArticle,
   type AdminContentItem,
@@ -26,7 +26,7 @@ import {
   type ModerationAction,
   type ModerationReason,
   type ReviewQueueItem
-} from '../../../features/content/model/content-review'
+} from '../../../features/content/model/review'
 import { ApiError } from '../../../services/http'
 import { isValidId, routeParamId } from '../../../utils/id'
 

@@ -5,7 +5,7 @@
  */
 import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import SmileyText from '../../common/SmileyText.vue'
+import SmileyText from '../../shared/SmileyText.vue'
 import EvaluationStars from '../../commerce/EvaluationStars.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import {
@@ -38,10 +38,6 @@ watch(() => props.evaluation, (target) => {
   reason.value = ''
 }, { immediate: true })
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function applyPreset(preset: string) {
   reason.value = t(`${NS}.presets.${preset}`)
 }
@@ -62,7 +58,7 @@ function submit() {
     data-testid="admin-evaluations-hide-dialog"
     @close="emit('close')"
   >
-    <div v-if="shown" class="grid min-w-0 gap-4">
+    <div v-if="shown" class="ui-dialog-form">
       <blockquote class="m-0 space-y-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <span class="font-semibold text-[var(--md-sys-color-on-surface)]">
@@ -82,12 +78,12 @@ function submit() {
         </p>
       </blockquote>
 
-      <p class="m-0 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead !mb-0 !text-xs">
         {{ t(`${NS}.hideHint`) }}
       </p>
 
-      <div class="space-y-1.5">
-        <span class="block text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+      <div class="flex flex-col gap-1.5">
+        <span class="ui-dialog-field-label">
           {{ t(`${NS}.presetsLabel`) }}
         </span>
         <md-chip-set :aria-label="t(`${NS}.presetsLabel`)">
@@ -101,33 +97,36 @@ function submit() {
         </md-chip-set>
       </div>
 
-      <md-outlined-text-field
-        class="w-full"
-        data-testid="admin-evaluations-reason"
-        type="textarea"
-        :rows="3"
-        :label="t(`${NS}.reason`)"
-        :supporting-text="t(`${NS}.reasonHint`)"
-        :value="reason"
-        required
-        :maxlength="EVALUATION_HIDE_REASON_MAX_LENGTH"
-        @input="reason = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${NS}.reason`) }}</span>
+        <label class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            v-model="reason"
+            data-testid="admin-evaluations-reason"
+            rows="3"
+            required
+            :maxlength="EVALUATION_HIDE_REASON_MAX_LENGTH"
+            :placeholder="t(`${NS}.reason`)"
+            class="ui-dialog-field__input"
+          />
+        </label>
+        <p class="ui-dialog-field__hint m-0">{{ t(`${NS}.reasonHint`) }}</p>
+      </div>
     </div>
 
     <template #actions>
-      <md-text-button type="button" @click="emit('close')">
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
         {{ t('common.cancel') }}
-      </md-text-button>
-      <md-filled-button
+      </button>
+      <button
         type="button"
-        class="ui-danger-action"
+        class="ui-dialog-btn ui-dialog-btn--danger"
         data-testid="admin-evaluations-hide-confirm"
-        :disabled="!reason.trim() || props.busy || undefined"
+        :disabled="!reason.trim() || props.busy"
         @click="submit"
       >
         {{ t(`${NS}.hide`) }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

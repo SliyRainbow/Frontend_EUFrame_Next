@@ -3,7 +3,7 @@
  * 系统商城后台上架表单的共用字段（装扮、内容通行证套餐）：名称与简介在上，标价、时长、上下架与排序在下；
  * 各自的字段（装扮的外观、套餐的分级）放进默认插槽，夹在两者之间。
  *
- * 只认整份表单：每改一项交回一份新的（保留调用方表单里的其余字段）。校验在 system-shop/model/listing-form，
+ * 只认整份表单：每改一项交回一份新的（保留调用方表单里的其余字段）。校验在 system-shop/model/listingForm，
  * 这里只按传进来的那一处错误标红。
  */
 import { useI18n } from '#imports'
@@ -13,7 +13,7 @@ import {
   MAX_PRICE_POINTS,
   NAME_MAX_LENGTH,
   type ListingForm
-} from '../../../features/system-shop/model/listing-form'
+} from '../../../features/system-shop/model/listingForm'
 
 const props = defineProps<{
   form: T
@@ -52,84 +52,115 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
 </script>
 
 <template>
-  <div class="space-y-4">
-    <md-outlined-text-field
-      class="w-full"
-      :data-testid="`${testIdPrefix}-name`"
-      :label="t(`${PREFIX}.form.name`)"
-      :value="form.name"
-      :readonly="nameReadonly || undefined"
-      :maxlength="NAME_MAX_LENGTH"
-      :error="problem === 'name' || undefined"
-      :error-text="errorText('name', { max: NAME_MAX_LENGTH })"
-      @input="field('name', textOf($event))"
-    />
-    <md-outlined-text-field
-      class="w-full"
-      type="textarea"
-      rows="2"
-      :data-testid="`${testIdPrefix}-description`"
-      :label="t(`${PREFIX}.form.description`)"
-      :value="form.description"
-      :maxlength="DESCRIPTION_MAX_LENGTH"
-      @input="field('description', textOf($event))"
-    />
+  <div class="ui-dialog-form">
+    <div class="ui-dialog-field-group">
+      <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.name`) }}</span>
+      <label class="ui-dialog-field">
+        <input
+          type="text"
+          :data-testid="`${testIdPrefix}-name`"
+          :value="form.name"
+          :readonly="nameReadonly || undefined"
+          :maxlength="NAME_MAX_LENGTH"
+          :placeholder="t(`${PREFIX}.form.name`)"
+          :aria-invalid="problem === 'name' || undefined"
+          class="ui-dialog-field__input"
+          @input="field('name', textOf($event))"
+        >
+      </label>
+      <p v-if="problem === 'name'" class="ui-dialog-error">{{ errorText('name', { max: NAME_MAX_LENGTH }) }}</p>
+    </div>
+
+    <div class="ui-dialog-field-group">
+      <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.description`) }}</span>
+      <label class="ui-dialog-field ui-dialog-field--textarea">
+        <textarea
+          rows="2"
+          :data-testid="`${testIdPrefix}-description`"
+          :value="form.description"
+          :maxlength="DESCRIPTION_MAX_LENGTH"
+          :placeholder="t(`${PREFIX}.form.description`)"
+          class="ui-dialog-field__input"
+          @input="field('description', textOf($event))"
+        />
+      </label>
+    </div>
 
     <slot />
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      <md-outlined-text-field
-        :data-testid="`${testIdPrefix}-price-points`"
-        :label="t(`${PREFIX}.form.pricePoints`)"
-        inputmode="numeric"
-        :value="form.pricePoints"
-        :error="problem === 'pricePoints' || undefined"
-        :error-text="errorText('pricePoints', { max: MAX_PRICE_POINTS })"
-        @input="field('pricePoints', textOf($event))"
-      />
-      <md-outlined-text-field
-        :data-testid="`${testIdPrefix}-price-amount`"
-        :label="t(`${PREFIX}.form.priceAmount`)"
-        inputmode="decimal"
-        :value="form.priceAmount"
-        :error="problem === 'priceAmount' || undefined"
-        :error-text="errorText('priceAmount')"
-        @input="field('priceAmount', textOf($event))"
-      />
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.pricePoints`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            type="text"
+            inputmode="numeric"
+            :data-testid="`${testIdPrefix}-price-points`"
+            :value="form.pricePoints"
+            :placeholder="t(`${PREFIX}.form.pricePoints`)"
+            :aria-invalid="problem === 'pricePoints' || undefined"
+            class="ui-dialog-field__input"
+            @input="field('pricePoints', textOf($event))"
+          >
+        </label>
+        <p v-if="problem === 'pricePoints'" class="ui-dialog-error">{{ errorText('pricePoints', { max: MAX_PRICE_POINTS }) }}</p>
+      </div>
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.priceAmount`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            type="text"
+            inputmode="decimal"
+            :data-testid="`${testIdPrefix}-price-amount`"
+            :value="form.priceAmount"
+            :placeholder="t(`${PREFIX}.form.priceAmount`)"
+            :aria-invalid="problem === 'priceAmount' || undefined"
+            class="ui-dialog-field__input"
+            @input="field('priceAmount', textOf($event))"
+          >
+        </label>
+        <p v-if="problem === 'priceAmount'" class="ui-dialog-error">{{ errorText('priceAmount') }}</p>
+      </div>
     </div>
     <p
       :data-testid="`${testIdPrefix}-price-hint`"
-      class="text-xs leading-relaxed"
-      :class="problem === 'priceRequired' ? 'text-[var(--md-sys-color-error)]' : 'text-[var(--md-sys-color-on-surface-variant)]'"
+      class="ui-dialog-field__hint m-0 leading-relaxed"
+      :class="problem === 'priceRequired' ? '!text-[var(--md-sys-color-error)]' : ''"
     >
       {{ t(`${PREFIX}.form.priceHint`) }}
     </p>
 
     <slot name="duration">
-    <div class="grid items-center gap-4 sm:grid-cols-2">
-      <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
-        <md-checkbox
-          :data-testid="`${testIdPrefix}-permanent`"
-          :checked="form.permanent || undefined"
-          @change="field('permanent', checkedOf($event))"
-        />
-        {{ t(`${PREFIX}.form.permanent`) }}
-      </label>
-      <md-outlined-text-field
-        v-if="!form.permanent"
-        :data-testid="`${testIdPrefix}-duration`"
-        :label="t(`${PREFIX}.form.durationDays`)"
-        inputmode="numeric"
-        :value="form.durationDays"
-        :error="problem === 'duration' || undefined"
-        :error-text="errorText('duration', { max: MAX_DURATION_DAYS })"
-        @input="field('durationDays', textOf($event))"
-      />
-    </div>
-
+      <div class="grid items-center gap-3 sm:grid-cols-2">
+        <label class="flex items-center gap-2 px-0.5 text-sm text-[var(--md-sys-color-on-surface)]">
+          <md-checkbox
+            :data-testid="`${testIdPrefix}-permanent`"
+            :checked="form.permanent || undefined"
+            @change="field('permanent', checkedOf($event))"
+          />
+          {{ t(`${PREFIX}.form.permanent`) }}
+        </label>
+        <div v-if="!form.permanent" class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.durationDays`) }}</span>
+          <label class="ui-dialog-field">
+            <input
+              type="text"
+              inputmode="numeric"
+              :data-testid="`${testIdPrefix}-duration`"
+              :value="form.durationDays"
+              :placeholder="t(`${PREFIX}.form.durationDays`)"
+              :aria-invalid="problem === 'duration' || undefined"
+              class="ui-dialog-field__input"
+              @input="field('durationDays', textOf($event))"
+            >
+          </label>
+          <p v-if="problem === 'duration'" class="ui-dialog-error">{{ errorText('duration', { max: MAX_DURATION_DAYS }) }}</p>
+        </div>
+      </div>
     </slot>
-    <div class="grid items-center gap-4 sm:grid-cols-2">
-      <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
+
+    <div class="grid items-center gap-3 sm:grid-cols-2">
+      <label class="flex items-center gap-2 px-0.5 text-sm text-[var(--md-sys-color-on-surface)]">
         <md-switch
           :data-testid="`${testIdPrefix}-listed`"
           :selected="form.listed || undefined"
@@ -137,15 +168,22 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
         />
         {{ t(`${PREFIX}.form.listed`) }}
       </label>
-      <md-outlined-text-field
-        :data-testid="`${testIdPrefix}-sort-order`"
-        :label="t(`${PREFIX}.form.sortOrder`)"
-        inputmode="numeric"
-        :value="form.sortOrder"
-        :error="problem === 'sortOrder' || undefined"
-        :error-text="errorText('sortOrder')"
-        @input="field('sortOrder', textOf($event))"
-      />
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.sortOrder`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            type="text"
+            inputmode="numeric"
+            :data-testid="`${testIdPrefix}-sort-order`"
+            :value="form.sortOrder"
+            :placeholder="t(`${PREFIX}.form.sortOrder`)"
+            :aria-invalid="problem === 'sortOrder' || undefined"
+            class="ui-dialog-field__input"
+            @input="field('sortOrder', textOf($event))"
+          >
+        </label>
+        <p v-if="problem === 'sortOrder'" class="ui-dialog-error">{{ errorText('sortOrder') }}</p>
+      </div>
     </div>
   </div>
 </template>

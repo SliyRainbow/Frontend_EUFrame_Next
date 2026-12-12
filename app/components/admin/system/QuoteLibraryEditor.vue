@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import { SITE_QUOTE_LIMITS, type SiteQuote } from '../../../features/system/model/site-quotes'
+import { SITE_QUOTE_LIMITS, type SiteQuote } from '../../../features/system/model/siteQuotes'
 
 const props = defineProps<{ modelValue: SiteQuote[], disabled: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [entries: SiteQuote[]] }>()

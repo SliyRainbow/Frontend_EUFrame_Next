@@ -15,7 +15,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { fetchRecommendationMetrics } from '../../../features/recommendation/api/recommendation-metrics-admin'
+import { fetchRecommendationMetrics } from '../../../features/recommendation/api/metricsAdmin'
 import {
   RECOMMENDATION_REASON_CHANNELS,
   type DailyReasonMetrics,

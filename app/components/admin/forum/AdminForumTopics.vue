@@ -25,7 +25,7 @@ import {
   reviewAdminForumTopic,
   type AdminForumTopicItem,
   type AdminForumTopicStatus
-} from '../../../features/forum/api/forum-admin'
+} from '../../../features/forum/api/admin'
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
@@ -254,10 +254,6 @@ function formatDate(iso: string | null | undefined): string {
     : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(d)
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 onMounted(() => { void load(1) })
 
 defineExpose({ reload: () => load(page.value) })
@@ -436,33 +432,36 @@ defineExpose({ reload: () => load(page.value) })
       :title="t('admin.forum.topics.rejectTitle')"
       @close="rejecting = null"
     >
-      <div class="space-y-3">
-        <p class="m-0 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ rejecting?.title }}</p>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-forum-reject-reason"
-          type="textarea"
-          :rows="3"
-          :label="t('admin.forum.topics.rejectPlaceholder')"
-          :value="rejectReason"
-          :maxlength="500"
-          @input="rejectReason = valueFromEvent($event)"
-        />
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead truncate">{{ rejecting?.title }}</p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.topics.rejectPlaceholder') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="rejectReason"
+              data-testid="admin-forum-reject-reason"
+              rows="3"
+              :placeholder="t('admin.forum.topics.rejectPlaceholder')"
+              maxlength="500"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="rejecting = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">
           {{ t('admin.forum.boards.form.cancel') }}
-        </md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        </button>
+        <button
           type="button"
           data-testid="admin-forum-reject-confirm"
           :disabled="busyId !== null"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           @click="confirmReject"
         >
           {{ t('admin.forum.topics.actions.reject') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

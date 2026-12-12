@@ -7,7 +7,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useContentFeedInvalidation } from '../../../composables/content/useContentFeed'
-import { fetchEditorRecommendation, saveEditorRecommendation, type EditorRecommendation } from '../../../features/content/api/editor-recommendation'
+import { fetchEditorRecommendation, saveEditorRecommendation, type EditorRecommendation } from '../../../features/content/api/editorRecommendation'
 import { ApiError } from '../../../services/http'
 
 const props = defineProps<{ article: { id: string; title: string } | null }>()
@@ -79,23 +79,36 @@ watch(() => props.article?.id, () => {
 }, { immediate: true })
 </script>
 
-<!-- Material Web uses native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog :open="article !== null" data-testid="editor-recommendation-dialog" :title="t(`${key}.title`)" icon="i-lucide-message-square-heart" max-width="32rem" @close="!saving && emit('close')">
-    <div class="grid gap-4">
-      <p class="text-sm font-semibold">{{ shownTitle }}</p>
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${key}.hint`) }}</p>
+    <div class="ui-dialog-form">
+      <p class="m-0 px-0.5 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ shownTitle }}</p>
+      <p class="ui-dialog-lead">{{ t(`${key}.hint`) }}</p>
       <div v-if="loading" class="ef-shimmer h-32 rounded-lg" aria-hidden="true" />
       <LoadErrorState v-else-if="loadError" :message="loadError" compact @retry="load" />
       <template v-else-if="detail">
-        <md-outlined-text-field data-testid="editor-recommendation-text" type="textarea" :label="t(`${key}.label`)" :rows="4" :maxlength="300" :disabled="saving" :value="text" @input="text = ($event.target as HTMLInputElement).value" />
-        <md-text-button v-if="conflict" data-testid="editor-recommendation-reload" @click="load">{{ t(`${key}.reload`) }}</md-text-button>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${key}.label`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="text"
+              data-testid="editor-recommendation-text"
+              rows="4"
+              maxlength="300"
+              :disabled="saving"
+              :placeholder="t(`${key}.label`)"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+        <div v-if="conflict" class="flex justify-start">
+          <button type="button" data-testid="editor-recommendation-reload" class="ui-dialog-btn ui-dialog-btn--tonal" @click="load">{{ t(`${key}.reload`) }}</button>
+        </div>
       </template>
     </div>
     <template #actions>
-      <md-text-button :disabled="saving" @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button data-testid="editor-recommendation-save" :disabled="loading || saving || !detail || conflict || text.length > 300" @click="save">{{ t('common.save') }}</md-filled-button>
+      <button type="button" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--primary" data-testid="editor-recommendation-save" :disabled="loading || saving || !detail || conflict || text.length > 300" @click="save">{{ t('common.save') }}</button>
     </template>
   </ModalDialog>
 </template>

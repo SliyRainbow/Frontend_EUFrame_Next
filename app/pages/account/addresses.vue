@@ -18,7 +18,7 @@ import {
   fetchMyAddresses,
   markAddressDefault,
   updateAddress
-} from '../../features/commerce/api/shipping-address'
+} from '../../features/commerce/api/shippingAddress'
 import {
   ADDRESS_DETAIL_MAX_LENGTH,
   POSTAL_CODE_MAX_LENGTH,
@@ -29,7 +29,7 @@ import {
   isAddressInputComplete,
   type ShippingAddress,
   type ShippingAddressInput
-} from '../../features/commerce/model/shipping-address'
+} from '../../features/commerce/model/shippingAddress'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -153,14 +153,12 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-addresses-page" class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="space-y-1.5">
-        <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.addresses.title') }}</h1>
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('account.addresses.description') }}
-        </p>
-      </div>
+  <section data-testid="account-addresses-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="sr-only">{{ t('account.addresses.title') }}</h1>
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.addresses.description') }}
+      </p>
       <md-filled-button data-testid="account-addresses-create" @click="openCreate">
         {{ t('account.addresses.create') }}
       </md-filled-button>
@@ -172,6 +170,8 @@ useSeo({
 
     <EmptyState
       v-else-if="addresses.length === 0"
+      plain
+      icon="i-lucide-map-pin"
       data-testid="account-addresses-empty"
       :message="t('account.addresses.empty')"
     />
@@ -181,27 +181,40 @@ useSeo({
         v-for="address in addresses"
         :key="address.id"
         :data-testid="`account-address-${address.id}`"
-        class="flex flex-wrap items-start justify-between gap-3 rounded-[var(--md-sys-shape-large)] p-4"
+        class="ef-account-subcard flex flex-wrap items-start justify-between gap-4 p-4 transition"
+        :class="address.defaultAddress ? 'ring-1 ring-[var(--md-sys-color-primary)]/30' : ''"
       >
-        <div class="space-y-1 text-sm">
-          <p class="flex flex-wrap items-center gap-2 font-semibold text-[var(--md-sys-color-on-surface)]">
-            {{ address.receiverName }}
-            <span class="font-normal text-[var(--md-sys-color-on-surface-variant)]">{{ address.receiverPhone }}</span>
-            <span
-              v-if="address.defaultAddress"
-              data-testid="account-address-default-badge"
-              class="rounded-full bg-[var(--md-sys-color-primary-container)] px-2 py-0.5 text-xs font-normal text-[var(--md-sys-color-on-primary-container)]"
-            >
-              {{ t('account.addresses.default') }}
-            </span>
-          </p>
-          <p class="text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(address) }}</p>
-          <p v-if="address.postalCode" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('account.addresses.postalCode') }} {{ address.postalCode }}
-          </p>
+        <div class="flex min-w-0 items-start gap-3.5">
+          <span
+            :class="[
+              'grid size-10 shrink-0 place-items-center rounded-xl',
+              address.defaultAddress
+                ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                : 'bg-[var(--ef-content-card-media)] text-[var(--md-sys-color-on-surface-variant)]'
+            ]"
+          >
+            <UIcon name="i-lucide-map-pin" class="size-5" />
+          </span>
+          <div class="min-w-0 space-y-1 text-sm">
+            <p class="flex flex-wrap items-center gap-2 font-semibold text-[var(--md-sys-color-on-surface)]">
+              <span>{{ address.receiverName }}</span>
+              <span class="font-mono text-xs font-normal tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ address.receiverPhone }}</span>
+              <span
+                v-if="address.defaultAddress"
+                data-testid="account-address-default-badge"
+                class="rounded-full bg-[var(--md-sys-color-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]"
+              >
+                {{ t('account.addresses.default') }}
+              </span>
+            </p>
+            <p class="leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(address) }}</p>
+            <p v-if="address.postalCode" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('account.addresses.postalCode') }} {{ address.postalCode }}
+            </p>
+          </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="ml-auto flex flex-wrap items-center gap-1">
           <md-text-button
             v-if="!address.defaultAddress"
             :data-testid="`account-address-set-default-${address.id}`"
@@ -223,120 +236,196 @@ useSeo({
     <ModalDialog
       :open="dialogOpen"
       data-testid="account-address-dialog"
+      icon="i-lucide-map-pin"
       :title="editing ? t('account.addresses.editTitle') : t('account.addresses.createTitle')"
       max-width="32rem"
       @close="dialogOpen = false"
     >
-      <form class="space-y-4" @submit.prevent="submitForm">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <md-outlined-text-field
-            data-testid="account-address-receiver-name"
-            :label="t('account.addresses.receiverName')"
-            :value="form.receiverName"
-            required
-            :maxlength="RECEIVER_NAME_MAX_LENGTH"
-            @input="form.receiverName = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            data-testid="account-address-receiver-phone"
-            :label="t('account.addresses.receiverPhone')"
-            :value="form.receiverPhone"
-            required
-            :maxlength="RECEIVER_PHONE_MAX_LENGTH"
-            @input="form.receiverPhone = valueFromEvent($event)"
-          />
+      <form id="account-address-form" class="space-y-3.5" @submit.prevent="submitForm">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="ui-dialog-field-group">
+            <label class="ui-dialog-field-label" for="addr-receiver-name">
+              {{ t('account.addresses.receiverName') }}
+            </label>
+            <div class="ui-dialog-field ui-dialog-field--with-icon">
+              <span class="ui-dialog-field__icon"><UIcon name="i-lucide-user" class="size-4.5" /></span>
+              <input
+                id="addr-receiver-name"
+                data-testid="account-address-receiver-name"
+                type="text"
+                autocomplete="name"
+                required
+                :maxlength="RECEIVER_NAME_MAX_LENGTH"
+                :placeholder="t('account.addresses.receiverName')"
+                :value="form.receiverName"
+                class="ui-dialog-field__input"
+                @input="form.receiverName = valueFromEvent($event)"
+              >
+            </div>
+          </div>
+
+          <div class="ui-dialog-field-group">
+            <label class="ui-dialog-field-label" for="addr-receiver-phone">
+              {{ t('account.addresses.receiverPhone') }}
+            </label>
+            <div class="ui-dialog-field ui-dialog-field--with-icon">
+              <span class="ui-dialog-field__icon"><UIcon name="i-lucide-phone" class="size-4.5" /></span>
+              <input
+                id="addr-receiver-phone"
+                data-testid="account-address-receiver-phone"
+                type="tel"
+                autocomplete="tel"
+                required
+                :maxlength="RECEIVER_PHONE_MAX_LENGTH"
+                :placeholder="t('account.addresses.receiverPhone')"
+                :value="form.receiverPhone"
+                class="ui-dialog-field__input tabular-nums"
+                @input="form.receiverPhone = valueFromEvent($event)"
+              >
+            </div>
+          </div>
         </div>
 
         <!-- 省/市/区分三项采集：拆开存才能按省统计、对接快递面单；区级可空（直辖市只有两级） -->
-        <div class="grid gap-4 sm:grid-cols-3">
-          <md-outlined-text-field
-            data-testid="account-address-province"
-            :label="t('account.addresses.province')"
-            :value="form.province"
-            required
-            :maxlength="REGION_MAX_LENGTH"
-            @input="form.province = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            data-testid="account-address-city"
-            :label="t('account.addresses.city')"
-            :value="form.city"
-            required
-            :maxlength="REGION_MAX_LENGTH"
-            @input="form.city = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            data-testid="account-address-district"
-            :label="t('account.addresses.district')"
-            :value="form.district ?? ''"
-            :maxlength="REGION_MAX_LENGTH"
-            @input="form.district = valueFromEvent($event)"
-          />
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div class="ui-dialog-field-group">
+            <label class="ui-dialog-field-label" for="addr-province">{{ t('account.addresses.province') }}</label>
+            <div class="ui-dialog-field">
+              <input
+                id="addr-province"
+                data-testid="account-address-province"
+                type="text"
+                required
+                :maxlength="REGION_MAX_LENGTH"
+                :placeholder="t('account.addresses.province')"
+                :value="form.province"
+                class="ui-dialog-field__input"
+                @input="form.province = valueFromEvent($event)"
+              >
+            </div>
+          </div>
+
+          <div class="ui-dialog-field-group">
+            <label class="ui-dialog-field-label" for="addr-city">{{ t('account.addresses.city') }}</label>
+            <div class="ui-dialog-field">
+              <input
+                id="addr-city"
+                data-testid="account-address-city"
+                type="text"
+                required
+                :maxlength="REGION_MAX_LENGTH"
+                :placeholder="t('account.addresses.city')"
+                :value="form.city"
+                class="ui-dialog-field__input"
+                @input="form.city = valueFromEvent($event)"
+              >
+            </div>
+          </div>
+
+          <div class="ui-dialog-field-group">
+            <label class="ui-dialog-field-label" for="addr-district">{{ t('account.addresses.district') }}</label>
+            <div class="ui-dialog-field">
+              <input
+                id="addr-district"
+                data-testid="account-address-district"
+                type="text"
+                :maxlength="REGION_MAX_LENGTH"
+                :placeholder="t('account.addresses.district')"
+                :value="form.district ?? ''"
+                class="ui-dialog-field__input"
+                @input="form.district = valueFromEvent($event)"
+              >
+            </div>
+          </div>
         </div>
 
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="account-address-detail"
-          type="textarea"
-          :rows="2"
-          :label="t('account.addresses.detail')"
-          :value="form.detail"
-          required
-          :maxlength="ADDRESS_DETAIL_MAX_LENGTH"
-          @input="form.detail = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="account-address-postal-code"
-          :label="t('account.addresses.postalCode')"
-          :value="form.postalCode ?? ''"
-          :maxlength="POSTAL_CODE_MAX_LENGTH"
-          @input="form.postalCode = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <label class="ui-dialog-field-label" for="addr-detail">{{ t('account.addresses.detail') }}</label>
+          <div class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              id="addr-detail"
+              data-testid="account-address-detail"
+              rows="2"
+              required
+              :maxlength="ADDRESS_DETAIL_MAX_LENGTH"
+              :placeholder="t('account.addresses.detail')"
+              :value="form.detail"
+              class="ui-dialog-field__input"
+              @input="form.detail = valueFromEvent($event)"
+            />
+          </div>
+        </div>
 
-        <label class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface)]">
+        <div class="ui-dialog-field-group">
+          <label class="ui-dialog-field-label" for="addr-postal-code">{{ t('account.addresses.postalCode') }}</label>
+          <div class="ui-dialog-field ui-dialog-field--with-icon">
+            <span class="ui-dialog-field__icon"><UIcon name="i-lucide-mailbox" class="size-4.5" /></span>
+            <input
+              id="addr-postal-code"
+              data-testid="account-address-postal-code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="postal-code"
+              :maxlength="POSTAL_CODE_MAX_LENGTH"
+              :placeholder="t('account.addresses.postalCode')"
+              :value="form.postalCode ?? ''"
+              class="ui-dialog-field__input tabular-nums"
+              @input="form.postalCode = valueFromEvent($event)"
+            >
+          </div>
+        </div>
+
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2.5 text-sm text-[var(--md-sys-color-on-surface)]">
           <md-checkbox
             data-testid="account-address-make-default"
             :checked="form.makeDefault || undefined"
             @change="form.makeDefault = ($event.target as HTMLInputElement).checked"
           />
-          {{ t('account.addresses.setAsDefault') }}
+          <span>{{ t('account.addresses.setAsDefault') }}</span>
         </label>
-
-        <div class="flex justify-end gap-2">
-          <md-outlined-button type="button" @click="dialogOpen = false">{{ t('common.cancel') }}</md-outlined-button>
-          <md-filled-button
-            data-testid="account-address-submit"
-            type="submit"
-            :disabled="!formReady || saving || undefined"
-          >
-            {{ t('common.save') }}
-          </md-filled-button>
-        </div>
       </form>
+
+      <template #actions>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          data-testid="account-address-submit"
+          type="submit"
+          form="account-address-form"
+          :disabled="!formReady || saving"
+          class="ui-dialog-btn ui-dialog-btn--primary"
+        >
+          {{ saving ? t('common.saving') : t('common.save') }}
+        </button>
+      </template>
     </ModalDialog>
 
     <ModalDialog
       :open="deleting !== null"
       data-testid="account-address-delete-dialog"
+      icon="i-lucide-trash-2"
       :title="t('account.addresses.deleteTitle')"
+      max-width="24rem"
       @close="deleting = null"
     >
-      <div class="space-y-4">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('account.addresses.deleteHint') }}
-        </p>
-        <div class="flex justify-end gap-2">
-          <md-outlined-button type="button" @click="deleting = null">{{ t('common.cancel') }}</md-outlined-button>
-          <md-filled-button
-            data-testid="account-address-delete-confirm"
-            :disabled="busyId !== null || undefined"
-            @click="confirmDelete"
-          >
-            {{ t('account.addresses.delete') }}
-          </md-filled-button>
-        </div>
-      </div>
+      <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.addresses.deleteHint') }}
+      </p>
+      <template #actions>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          data-testid="account-address-delete-confirm"
+          :disabled="busyId !== null"
+          class="ui-dialog-btn ui-dialog-btn--danger"
+          @click="confirmDelete"
+        >
+          {{ t('account.addresses.delete') }}
+        </button>
+      </template>
     </ModalDialog>
   </section>
 </template>

@@ -6,7 +6,7 @@
  *
  * <p>标价、付款方式与钱够不够的判断与内容通行证共用，见 features/system-shop。</p>
  */
-import type { WalletPaymentMethod, WalletPriced } from '../../system-shop/model/wallet-price'
+import type { WalletPaymentMethod, WalletPriced } from '../../system-shop/model/walletPrice'
 
 /** 装扮种类：每种各占一个穿戴槽位，每人每种至多穿一件。 */
 export type DecorationKind = 'AVATAR_FRAME' | 'USER_TITLE'

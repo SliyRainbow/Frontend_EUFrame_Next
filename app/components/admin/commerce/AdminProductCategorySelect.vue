@@ -8,7 +8,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { AdminProductCategory } from '../../../features/commerce/model/category'
-import { assignableCategories } from '../../../features/commerce/model/product-category-admin'
+import { assignableCategories } from '../../../features/commerce/model/productCategoryAdmin'
 
 const props = defineProps<{
   /** 选中的分类 id；空串表示「不分类」。 */

@@ -5,8 +5,8 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useFeedback } from '../ui/useFeedback'
 import { ApiError } from '../../services/http'
-import type { AdminUserUpdatePayload, AdminWalletUpdatePayload } from '../../features/user/api/user-admin'
-import { adjustAdminUserGrowth, type AdminGrowthAdjustPayload, type AdminGrowthAdjustType } from '../../features/user/api/growth-admin'
+import type { AdminUserUpdatePayload, AdminWalletUpdatePayload } from '../../features/user/api/admin'
+import { adjustAdminUserGrowth, type AdminGrowthAdjustPayload, type AdminGrowthAdjustType } from '../../features/user/api/growthAdmin'
 import { isValidId } from '../../utils/id'
 
 interface ProfileForm {

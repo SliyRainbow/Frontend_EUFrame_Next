@@ -21,20 +21,20 @@ import {
   fetchAdminAfterSale,
   retryAfterSaleRefund,
   upholdAfterSale
-} from '../../../features/commerce/api/after-sale-admin'
+} from '../../../features/commerce/api/afterSaleAdmin'
 import {
   AFTER_SALE_TEXT_MAX_LENGTH,
   platformCanDecide,
   type AfterSale,
   type AfterSaleDetail,
   type Refund
-} from '../../../features/commerce/model/after-sale'
+} from '../../../features/commerce/model/afterSale'
 import {
   closingNote,
   hasReturnInfo,
   merchantRejectionNote,
   refundRetryState
-} from '../../../features/commerce/model/after-sale-admin'
+} from '../../../features/commerce/model/afterSaleAdmin'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../../utils/amount'
 
@@ -114,10 +114,6 @@ async function load(id: string) {
     if (request.current()) loading.value = false
     request.finish()
   }
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function enter(next: Exclude<Step, 'view'>) {
@@ -265,19 +261,21 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         <template v-else>{{ t(`${PAGE}.retry.hint`) }}</template>
       </p>
 
-      <md-outlined-text-field
-        v-if="step !== 'retry'"
-        class="w-full"
-        data-testid="admin-after-sale-note"
-        type="textarea"
-        :rows="4"
-        :label="t(`${PAGE}.${step}.note`)"
-        :supporting-text="t(`${PAGE}.${step}.noteHint`)"
-        :required="step === 'deny' || undefined"
-        :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
-        :value="note"
-        @input="note = valueFromEvent($event)"
-      />
+      <div v-if="step !== 'retry'" class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${PAGE}.${step}.note`) }}</span>
+        <label class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            v-model="note"
+            data-testid="admin-after-sale-note"
+            rows="4"
+            :required="step === 'deny' || undefined"
+            :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+            :placeholder="t(`${PAGE}.${step}.note`)"
+            class="ui-dialog-field__input"
+          />
+        </label>
+        <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.${step}.noteHint`) }}</p>
+      </div>
     </div>
 
     <div v-else class="space-y-5 text-sm" data-testid="admin-after-sale-view">
@@ -454,36 +452,39 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
 
     <template #actions>
       <template v-if="afterSale && step !== 'view'">
-        <md-text-button data-testid="admin-after-sale-back" :disabled="busy || undefined" @click="back">
+        <button type="button" data-testid="admin-after-sale-back" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--text" @click="back">
           {{ t(`${PAGE}.back`) }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
+          type="button"
           data-testid="admin-after-sale-confirm"
-          :class="step === 'deny' ? 'ui-danger-action' : undefined"
-          :disabled="busy || !noteValid || undefined"
+          :class="['ui-dialog-btn', step === 'deny' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
+          :disabled="busy || !noteValid"
           @click="confirm"
         >
           {{ confirmLabel }}
-        </md-filled-button>
+        </button>
       </template>
       <template v-else>
-        <md-text-button data-testid="admin-after-sale-close" @click="close">{{ t(`${PAGE}.close`) }}</md-text-button>
+        <button type="button" data-testid="admin-after-sale-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t(`${PAGE}.close`) }}</button>
         <template v-if="canDecide">
-          <md-outlined-button data-testid="admin-after-sale-deny" :disabled="busy || undefined" @click="enter('deny')">
+          <button type="button" data-testid="admin-after-sale-deny" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="enter('deny')">
             {{ t(`${PAGE}.deny.action`) }}
-          </md-outlined-button>
-          <md-filled-button data-testid="admin-after-sale-uphold" :disabled="busy || undefined" @click="enter('uphold')">
+          </button>
+          <button type="button" data-testid="admin-after-sale-uphold" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="enter('uphold')">
             {{ t(`${PAGE}.uphold.action`) }}
-          </md-filled-button>
+          </button>
         </template>
-        <md-filled-button
+        <button
           v-if="retryState === 'retry'"
+          type="button"
           data-testid="admin-after-sale-retry"
-          :disabled="busy || undefined"
+          :disabled="busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="enter('retry')"
         >
           {{ t(`${PAGE}.retry.action`) }}
-        </md-filled-button>
+        </button>
       </template>
     </template>
   </ModalDialog>

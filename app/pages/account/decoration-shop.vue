@@ -22,7 +22,7 @@ import {
   type Ownership
 } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { durationLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
+import { durationLabel, priceSummary } from '../../features/system-shop/presentation/walletPrice'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -67,22 +67,20 @@ onMounted(() => { void wardrobe.load() })
 </script>
 
 <template>
-  <section data-testid="decoration-shop-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('decoration.shop.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('decoration.shop.description') }}</p>
+  <section data-testid="decoration-shop-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
+    <header class="flex flex-wrap items-center gap-3">
+      <h1 class="sr-only">{{ t('decoration.shop.title') }}</h1>
+      <div data-testid="decoration-shop-kinds" class="flex flex-wrap gap-2">
+        <md-filter-chip
+          v-for="value in DECORATION_KINDS"
+          :key="value"
+          :data-testid="`decoration-shop-kind-${value.toLowerCase()}`"
+          :label="kindLabel(value, t)"
+          :selected="kind === value || undefined"
+          @click="chooseKind(value)"
+        />
+      </div>
     </header>
-
-    <div data-testid="decoration-shop-kinds" class="flex flex-wrap gap-2">
-      <md-filter-chip
-        v-for="value in DECORATION_KINDS"
-        :key="value"
-        :data-testid="`decoration-shop-kind-${value.toLowerCase()}`"
-        :label="kindLabel(value, t)"
-        :selected="kind === value || undefined"
-        @click="chooseKind(value)"
-      />
-    </div>
 
     <div v-if="shop.pending.value && !shop.items.value.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
       <div v-for="index in 6" :key="index" class="ef-shimmer h-56 rounded-[var(--ef-card-radius-xl)]" />
@@ -91,7 +89,7 @@ onMounted(() => { void wardrobe.load() })
       {{ t('decoration.shop.loadFailed') }}
       <md-text-button @click="shop.reload()">{{ t('common.retry') }}</md-text-button>
     </div>
-    <EmptyState v-else-if="!shop.items.value.length" :message="t('decoration.shop.empty')" />
+    <EmptyState v-else-if="!shop.items.value.length" plain icon="i-lucide-shopping-bag" :message="t('decoration.shop.empty')" />
     <template v-else>
       <div data-testid="decoration-shop-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <DecorationCard

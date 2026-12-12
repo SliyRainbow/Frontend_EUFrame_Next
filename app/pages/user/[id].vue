@@ -10,24 +10,24 @@
  */
 import { computed, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
-import ProfileHero from '../../components/shared/ProfileHero.vue'
+import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import ReportDialog from '../../components/common/ReportDialog.vue'
-import SmileyText from '../../components/common/SmileyText.vue'
+import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
 import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
-import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
 import ProductCard from '../../components/commerce/ProductCard.vue'
 import ProductCardSkeleton from '../../components/commerce/ProductCardSkeleton.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import MixedContentCardSkeleton from '../../components/content/skeletons/MixedContentCardSkeleton.vue'
-import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
+import UserCommentCard from '../../components/user/UserCommentCard.vue'
+import UserTopicCard from '../../components/user/UserTopicCard.vue'
+import UserTopicCardSkeleton from '../../components/user/UserTopicCardSkeleton.vue'
 import UserCardSkeleton from '../../components/user/UserCardSkeleton.vue'
 import UserCard from '../../components/user/UserCard.vue'
 import CardList from '../../components/content/common/CardList.vue'
 import type { UserProfileVO } from '../../features/user/api/profile'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
@@ -35,11 +35,9 @@ import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl } from '../../utils/safe-url'
-import { resolveArticleDetailRoute } from '../../features/content/presentation/article-detail-route'
 import { totalFavoriteCount } from '../../features/user/api/profile'
-import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/content-card-layout'
-import type { UserContentItem } from '../../features/content/api/user-content'
+import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/cardLayout'
+import type { UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
@@ -53,7 +51,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { currentUser, isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
@@ -303,16 +301,11 @@ function hasMoreFavoriteKind(): boolean {
   }
 }
 
-function commentRoute(articleType: string, articleId: string | number, commentId: string | number) {
-  const path = resolveArticleDetailRoute(articleType, articleId)
-  return path ? { path, query: { comment: String(commentId) }, hash: `#comment-${commentId}` } : null
-}
-
 /** 按按钮上显示的状态说要哪一种；先改过去，失败改回（提示由全局 http 钩子负责） */
 async function onFollowToggle() {
   if (!profile.value || followBusy.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   const before = profile.value.followed ?? false
@@ -338,7 +331,7 @@ function goAccount() {
 function onMessage() {
   if (!profile.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   void router.push({
@@ -349,9 +342,24 @@ function onMessage() {
 </script>
 
 <template>
-  <div data-testid="user-home" class="mx-auto w-full max-w-6xl">
-    <div v-if="pending && !profile" class="py-16 text-center text-sm text-slate-400">
-      {{ t('common.loading') }}
+  <div data-testid="user-home" class="mx-auto w-full max-w-[88rem]">
+    <div v-if="pending && !profile" data-testid="user-home-skeleton" aria-hidden="true" class="space-y-4">
+      <div class="overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
+        <div class="ef-shimmer h-44 w-full sm:h-56" />
+        <div class="flex flex-col items-center gap-4 px-6 pb-6 sm:flex-row sm:items-end">
+          <div class="ef-shimmer -mt-12 size-24 shrink-0 rounded-full ring-4 ring-[var(--md-sys-color-surface-container-low)] sm:-mt-16 sm:size-32" />
+          <div class="flex-1 space-y-2.5 pb-1">
+            <div class="ef-shimmer h-6 w-40 rounded-full" />
+            <div class="ef-shimmer h-3.5 w-60 rounded-full" />
+            <div class="ef-shimmer h-3.5 w-72 rounded-full" />
+          </div>
+        </div>
+      </div>
+      <div class="ef-account-panel p-5">
+        <div class="content-card-columns">
+          <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
+        </div>
+      </div>
     </div>
 
     <LoadErrorState v-else-if="error && !profile" data-testid="user-profile-error" :message="t('userHome.loadFailed')" :pending="pending" @retry="refresh()" />
@@ -366,7 +374,7 @@ function onMessage() {
             <button
               v-if="isSelf"
               type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
               @click="goAccount"
             >
               <UIcon name="i-lucide-settings" class="size-3.5" />
@@ -378,10 +386,10 @@ function onMessage() {
                 data-testid="user-home-follow"
                 :disabled="followBusy"
                 :aria-pressed="profile.followed ? 'true' : 'false'"
-                class="inline-flex h-9 items-center gap-1.5 rounded-md border px-4 text-sm font-semibold transition disabled:cursor-not-allowed"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition disabled:cursor-not-allowed"
                 :class="profile.followed
-                  ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                  : 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200'"
+                  ? 'border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
+                  : 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-92'"
                 @click="onFollowToggle"
               >
                 <UIcon :name="profile.followed ? 'i-lucide-user-check' : 'i-lucide-user-plus'" class="size-3.5" />
@@ -389,7 +397,7 @@ function onMessage() {
               </button>
               <button
                 type="button"
-                class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
                 @click="onMessage"
               >
                 <UIcon name="i-lucide-mail" class="size-3.5" />
@@ -398,7 +406,7 @@ function onMessage() {
               <button
                 type="button"
                 data-testid="user-home-report"
-                class="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
+                class="inline-flex size-9 items-center justify-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]"
                 :title="t('report.action')"
                 :aria-label="t('report.action')"
                 @click="report.open({ targetType: 'USER', targetId: String(userId ?? ''), label: profile.nickname })"
@@ -410,17 +418,19 @@ function onMessage() {
         </template>
       </ProfileHero>
 
-      <section v-if="!restricted" data-testid="user-home-content" class="mt-5 rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900">
-        <nav class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 dark:border-slate-800">
+      <section v-if="!restricted" data-testid="user-home-content" class="mt-4 overflow-hidden rounded-[var(--md-sys-shape-extra-large)]">
+        <nav class="flex gap-2 overflow-x-auto px-4 pt-4 pb-1 sm:px-6 sm:pt-5" role="tablist">
           <button
             v-for="tab in tabs"
             :key="tab.key"
             type="button"
+            role="tab"
+            :aria-selected="activeTab === tab.key ? 'true' : 'false'"
             :class="[
-              'inline-flex h-12 shrink-0 items-center gap-1.5 px-4 text-sm font-semibold transition',
+              'inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors',
               activeTab === tab.key
-                ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-300'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-highest)]'
             ]"
             :data-testid="`user-home-tab-${tab.key}`"
             @click="selectTab(tab.key)"
@@ -430,10 +440,10 @@ function onMessage() {
             <span
               v-if="tabCount(tab.key) !== null"
               :class="[
-                'inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
+                'inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[0.6875rem] font-bold tabular-nums',
                 activeTab === tab.key
-                  ? 'bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                  ? 'bg-[var(--md-sys-color-on-primary)]/20 text-[var(--md-sys-color-on-primary)]'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
               ]"
             >
               {{ tabCount(tab.key) }}
@@ -448,7 +458,7 @@ function onMessage() {
         <div
           v-if="activeTab === 'favorites' && isSelf"
           data-testid="user-home-favorite-kinds"
-          class="flex gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800"
+          class="flex gap-2 px-4 pt-2.5 pb-0 sm:px-6"
         >
           <button
             v-for="kind in FAVORITE_KINDS"
@@ -457,10 +467,10 @@ function onMessage() {
             :data-testid="`user-home-favorite-kind-${kind}`"
             :aria-pressed="favoriteKind === kind ? 'true' : 'false'"
             :class="[
-              'inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold transition',
+              'inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition-colors',
               favoriteKind === kind
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-800'
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
             ]"
             @click="selectFavoriteKind(kind)"
           >
@@ -469,10 +479,10 @@ function onMessage() {
         </div>
 
         <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
-        <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4">
+        <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4 sm:px-6 sm:pb-6 sm:pt-4">
           <EmptyState v-if="socialListPrivate" plain :message="t(`userHome.privateList.${activeTab}`)" />
           <template v-else-if="showTabSkeleton">
-            <div v-if="panelKind === 'comments'" class="space-y-3">
+            <div v-if="panelKind === 'comments'" class="grid gap-3.5 lg:grid-cols-2">
               <CommentItemSkeleton v-for="i in 4" :key="i" />
             </div>
             <CardList v-else-if="panelKind === 'followers'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
@@ -481,8 +491,8 @@ function onMessage() {
             <div v-else-if="panelKind === 'products'" class="product-grid">
               <ProductCardSkeleton v-for="i in 8" :key="i" />
             </div>
-            <div v-else-if="panelKind === 'topics'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
-              <ForumTopicItemSkeleton v-for="i in 5" :key="i" />
+            <div v-else-if="panelKind === 'topics'" class="grid gap-3.5 lg:grid-cols-2">
+              <UserTopicCardSkeleton v-for="i in 4" :key="i" />
             </div>
             <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
             <div v-else class="content-card-columns">
@@ -510,12 +520,13 @@ function onMessage() {
               </template>
             </MasonryGrid>
 
-            <!-- 帖子行组件，点击直达帖子详情；发布的帖子与收藏的帖子共用 -->
-            <div v-else-if="panelKind === 'topics'" class="divide-y divide-slate-50 dark:divide-slate-800/60">
-              <ForumTopicItem
+            <!-- 个人主页动态与帖子收藏共用双列 MD3 动态卡：动态页去重本人头像，收藏页展示原作者 -->
+            <div v-else-if="panelKind === 'topics'" data-testid="user-home-topics-grid" class="grid gap-3.5 lg:grid-cols-2">
+              <UserTopicCard
                 v-for="r in (activeSlot.items.value as ForumTopicSummary[])"
                 :key="r.id"
                 :topic="r"
+                :show-author="activeTab === 'favorites'"
               />
             </div>
 
@@ -528,47 +539,25 @@ function onMessage() {
               />
             </div>
 
-            <ul v-else-if="panelKind === 'comments'" class="space-y-3">
-              <li
-                v-for="c in (activeSlot.items.value as import('../../features/content/api/user-content').UserCommentVO[])"
+            <div v-else-if="panelKind === 'comments'" data-testid="user-home-comments-grid" class="grid gap-3.5 lg:grid-cols-2">
+              <UserCommentCard
+                v-for="c in (activeSlot.items.value as UserCommentVO[])"
                 :key="c.id"
-                class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
-              >
-                <div data-testid="user-comment-item" class="relative flex gap-3">
-                  <NuxtLink
-                    v-if="commentRoute(c.articleType, c.articleId, c.id)"
-                    :to="commentRoute(c.articleType, c.articleId, c.id)!"
-                    data-testid="user-comment-link"
-                    class="absolute inset-0 rounded-md"
-                    :aria-label="c.articleTitle"
-                  />
-                  <div class="min-w-0 flex-1 space-y-1.5">
-                    <p class="line-clamp-3 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="c.content" /></p>
-                    <p class="text-xs text-slate-400">
-                      {{ t('userHome.commentOn') }}「{{ c.articleTitle }}」 · {{ c.createTime?.slice(0, 10) }}
-                    </p>
-                  </div>
-                  <img
-                    v-if="c.articleCover"
-                    loading="lazy"
-                    decoding="async"
-                    :src="safeImageUrl(c.articleCover)"
-                    :alt="c.articleTitle"
-                    class="size-16 shrink-0 rounded-md object-cover"
-                  >
-                </div>
-              </li>
-            </ul>
+                :comment="c"
+                :author-name="profile.nickname || profile.username"
+                :author-avatar="profile.avatar"
+              />
+            </div>
 
             <CardList v-else-if="panelKind === 'followers'" :items="(activeSlot.items.value as UserProfileVO[])" variant="grid" grid-gap-class="gap-5" data-testid="user-home-people">
               <template #default="{ item }"><UserCard :data="item" /></template>
             </CardList>
 
-            <div v-if="hasMoreActive" class="mt-4 flex justify-center">
+            <div v-if="hasMoreActive" class="mt-5 flex justify-center">
               <button
                 type="button"
                 data-testid="user-home-load-more"
-                class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                class="inline-flex h-9 items-center justify-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)] disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="activeSlot.pending.value"
                 @click="loadMoreActive"
               >

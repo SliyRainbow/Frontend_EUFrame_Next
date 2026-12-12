@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
-import { adminSettingsFor } from '../../../config/admin-settings-catalog'
+import { adminSettingsFor } from '../../../config/adminSettingsCatalog'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 

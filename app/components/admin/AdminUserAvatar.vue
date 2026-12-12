@@ -6,7 +6,7 @@
  * 使其可直接嵌入链接内部而不污染链接的可访问文本与文本断言。
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   src: string | null | undefined

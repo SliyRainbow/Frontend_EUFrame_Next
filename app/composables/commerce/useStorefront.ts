@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useAsyncData, useRuntimeConfig } from '#imports'
 import { useRequestScope } from '../ui/useRequestScope'
-import { AUTO_LOAD_MAX_ITEMS } from '../content/content-feed-runtime'
+import { AUTO_LOAD_MAX_ITEMS } from '../content/feedRuntime'
 import { ApiError } from '../../services/http'
 import {
   fetchStorefrontCategories,

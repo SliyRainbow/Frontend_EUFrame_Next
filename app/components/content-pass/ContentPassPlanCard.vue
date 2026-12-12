@@ -2,13 +2,13 @@
 /** 高级通行证套餐卡片：显示时长、价格、兑换结果或不可兑换原因。 */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { PassPlanOffer } from '../../features/content-pass/model/content-pass'
+import type { PassPlanOffer } from '../../features/content-pass/model/contentPass'
 import {
   planActionLabel,
   ratingHint,
   unavailableLabel
-} from '../../features/content-pass/presentation/content-pass'
-import { durationLabel, expiryLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
+} from '../../features/content-pass/presentation/contentPass'
+import { durationLabel, expiryLabel, priceSummary } from '../../features/system-shop/presentation/walletPrice'
 
 const props = defineProps<{ offer: PassPlanOffer }>()
 

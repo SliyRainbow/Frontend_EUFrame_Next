@@ -7,10 +7,9 @@ import { nextTick, ref } from 'vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import SearchField from '../../ui/SearchField.vue'
-import AdminStatusBadge from '../AdminStatusBadge.vue'
-import { MAX_CHANNEL_HERO_PICKS } from '../../../features/content/api/channel-hero-picks'
-import type { ContentType } from '../../../features/content/api/content-taxonomy'
-import type { AdminContentItem } from '../../../features/content/model/content-review'
+import { MAX_CHANNEL_HERO_PICKS } from '../../../features/content/api/channelHeroPicks'
+import type { ContentType } from '../../../features/content/api/taxonomy'
+import type { AdminContentItem } from '../../../features/content/model/review'
 
 const props = defineProps<{
   open: boolean
@@ -28,6 +27,7 @@ const emit = defineEmits<{
   'update:keyword': [value: string]
   search: [keyword: string]
   select: [item: AdminContentItem]
+  deselect: [articleId: string]
 }>()
 
 const { t } = useI18n()
@@ -37,12 +37,17 @@ const candidatesList = ref<HTMLElement | null>(null)
 async function selectCandidate(work: AdminContentItem) {
   emit('select', work)
   await nextTick()
-  // 添加按钮会被已选标记替换，将焦点留在候选列表，方便继续选择或按 Esc 退出。
+  // 切换为“已选入”按钮后保持焦点在列表容器，方便继续选择或按 Esc 退出。
+  candidatesList.value?.focus({ preventScroll: true })
+}
+
+async function deselectCandidate(articleId: string) {
+  emit('deselect', articleId)
+  await nextTick()
   candidatesList.value?.focus({ preventScroll: true })
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="props.open"
@@ -54,8 +59,8 @@ async function selectCandidate(work: AdminContentItem) {
     data-testid="hero-picks-candidate-dialog"
     @close="emit('close')"
   >
-    <div class="space-y-4">
-      <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+    <div class="ui-dialog-form">
+      <p class="ui-dialog-lead">
         {{ t(`${NS}.description`, { max: MAX_CHANNEL_HERO_PICKS }) }}
       </p>
 
@@ -63,21 +68,20 @@ async function selectCandidate(work: AdminContentItem) {
         <SearchField
           :model-value="props.keyword"
           :placeholder="t(`${NS}.searchPlaceholder`)"
-          :clear-label="t('admin.common.clearSearch')"
           test-id="hero-picks-candidate-search"
-          class="min-w-0 flex-1"
+          class="!max-w-none min-w-0 flex-1"
           @update:model-value="emit('update:keyword', $event)"
-          @submit="emit('search', $event)"
-          @clear="emit('search', '')"
+          @search="emit('search', $event)"
         />
-        <md-filled-tonal-button
+        <button
           type="button"
           :disabled="props.searching"
           data-testid="hero-picks-candidate-search-submit"
+          class="ui-dialog-btn ui-dialog-btn--tonal"
           @click="emit('search', props.keyword)"
         >
           {{ t(`${NS}.searchAction`) }}
-        </md-filled-tonal-button>
+        </button>
       </div>
 
       <p v-if="props.full" class="rounded-xl bg-[var(--md-sys-color-secondary-container)]/60 px-3.5 py-2.5 text-xs text-[var(--md-sys-color-on-secondary-container)]">
@@ -131,23 +135,28 @@ async function selectCandidate(work: AdminContentItem) {
           </div>
 
           <div class="shrink-0">
-            <AdminStatusBadge
+            <button
               v-if="props.pickedIds.has(work.id)"
-              size="sm"
-              tone="info"
-              :label="t(`${NS}.alreadyPicked`)"
+              type="button"
+              class="ui-dialog-btn ui-dialog-btn--text min-w-[6.75rem]"
+              aria-pressed="true"
               :data-testid="`hero-picks-picked-badge-${work.id}`"
-            />
-            <md-filled-tonal-button
+              @click="deselectCandidate(work.id)"
+            >
+              <UIcon name="i-lucide-check" class="size-4" />
+              {{ t(`${NS}.alreadyPicked`) }}
+            </button>
+            <button
               v-else
               type="button"
+              class="ui-dialog-btn ui-dialog-btn--tonal min-w-[6.75rem]"
               :disabled="props.full"
               :data-testid="`hero-picks-select-${work.id}`"
               @click="selectCandidate(work)"
             >
-              <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
+              <UIcon name="i-lucide-plus" class="size-4" />
               {{ t(`${NS}.select`) }}
-            </md-filled-tonal-button>
+            </button>
           </div>
         </li>
       </ul>

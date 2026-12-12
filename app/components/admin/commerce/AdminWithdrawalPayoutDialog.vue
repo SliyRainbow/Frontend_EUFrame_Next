@@ -18,8 +18,8 @@ import {
   markWithdrawalPaid,
   rejectWithdrawal,
   startWithdrawalPayout
-} from '../../../features/commerce/api/withdrawal-admin'
-import { fetchMerchantFunds } from '../../../features/commerce/api/merchant-admin'
+} from '../../../features/commerce/api/withdrawalAdmin'
+import { fetchMerchantFunds } from '../../../features/commerce/api/merchantAdmin'
 import {
   PAYMENT_REFERENCE_MAX_LENGTH,
   WITHDRAWAL_REJECT_REASON_MAX_LENGTH,
@@ -185,10 +185,6 @@ function close() {
   emit('close')
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 /** 登记与驳回：成功提示、重拉、关掉；页面过时了同样重拉并关掉；别的失败留在这一步可以改了再试。 */
 async function finish(action: (id: string, signal: AbortSignal) => Promise<AdminWithdrawal>, doneKey: string) {
   const target = payout.value?.withdrawal
@@ -351,16 +347,21 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         >
           {{ t(`${PAGE}.payout.paid.consequence`) }}
         </p>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-withdrawal-payout-reference"
-          :label="t(`${PAGE}.payout.paid.reference`)"
-          :supporting-text="t(`${PAGE}.payout.paid.referenceHint`, { max: PAYMENT_REFERENCE_MAX_LENGTH })"
-          required
-          :maxlength="PAYMENT_REFERENCE_MAX_LENGTH"
-          :value="reference"
-          @input="reference = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.payout.paid.reference`) }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="reference"
+              type="text"
+              data-testid="admin-withdrawal-payout-reference"
+              :placeholder="t(`${PAGE}.payout.paid.reference`)"
+              required
+              :maxlength="PAYMENT_REFERENCE_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            >
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.payout.paid.referenceHint`, { max: PAYMENT_REFERENCE_MAX_LENGTH }) }}</p>
+        </div>
       </template>
 
       <!-- 驳回：只有钱确实没转出去才行；原因写给店主 -->
@@ -372,66 +373,73 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
           <p class="font-semibold">{{ t(`${PAGE}.payout.rejectWarning`) }}</p>
           <p>{{ t(`${PAGE}.reject.consequence`) }}</p>
         </div>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-withdrawal-payout-reason"
-          type="textarea"
-          :rows="3"
-          :label="t(`${PAGE}.reject.reason`)"
-          :supporting-text="t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH })"
-          required
-          :maxlength="WITHDRAWAL_REJECT_REASON_MAX_LENGTH"
-          :value="reason"
-          @input="reason = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.reject.reason`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="reason"
+              data-testid="admin-withdrawal-payout-reason"
+              rows="3"
+              :placeholder="t(`${PAGE}.reject.reason`)"
+              required
+              :maxlength="WITHDRAWAL_REJECT_REASON_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            />
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}</p>
+        </div>
       </template>
     </div>
 
     <template #actions>
       <template v-if="step === 'confirm'">
-        <md-text-button data-testid="admin-withdrawal-payout-cancel" @click="close">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="admin-withdrawal-payout-claim" :disabled="busy || undefined" @click="claim">
+        <button type="button" data-testid="admin-withdrawal-payout-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="admin-withdrawal-payout-claim" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="claim">
           {{ t(`${PAGE}.payout.claim`) }}
-        </md-filled-button>
+        </button>
       </template>
-      <md-text-button v-else-if="step === 'loading'" data-testid="admin-withdrawal-payout-close" @click="close">
+      <button v-else-if="step === 'loading'" type="button" data-testid="admin-withdrawal-payout-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
         {{ t(`${PAGE}.payout.close`) }}
-      </md-text-button>
+      </button>
       <template v-else-if="step === 'payout'">
-        <md-text-button data-testid="admin-withdrawal-payout-close" @click="close">{{ t(`${PAGE}.payout.close`) }}</md-text-button>
-        <md-outlined-button
-          class="ui-danger-action-outlined"
+        <button type="button" data-testid="admin-withdrawal-payout-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t(`${PAGE}.payout.close`) }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-withdrawal-payout-to-reject"
-          :disabled="busy || undefined"
+          :disabled="busy"
           @click="enter('reject')"
         >
           {{ t(`${PAGE}.payout.toReject`) }}
-        </md-outlined-button>
-        <md-filled-button data-testid="admin-withdrawal-payout-to-paid" :disabled="busy || undefined" @click="enter('paid')">
+        </button>
+        <button type="button" data-testid="admin-withdrawal-payout-to-paid" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="enter('paid')">
           {{ t(`${PAGE}.payout.toPaid`) }}
-        </md-filled-button>
+        </button>
       </template>
       <template v-else>
-        <md-text-button data-testid="admin-withdrawal-payout-back" :disabled="busy || undefined" @click="back">
+        <button type="button" data-testid="admin-withdrawal-payout-back" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--text" @click="back">
           {{ t(`${PAGE}.payout.back`) }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
           v-if="step === 'paid'"
+          type="button"
           data-testid="admin-withdrawal-payout-submit"
-          :disabled="!referenceValid || busy || undefined"
+          :disabled="!referenceValid || busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="submitPaid"
         >
           {{ t(`${PAGE}.payout.paid.confirm`) }}
-        </md-filled-button>
-        <md-filled-button
+        </button>
+        <button
           v-else
-          class="ui-danger-action"
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-withdrawal-payout-submit"
-          :disabled="!reasonValid || busy || undefined"
+          :disabled="!reasonValid || busy"
           @click="submitReject"
         >
           {{ t(`${PAGE}.reject.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </template>
   </ModalDialog>

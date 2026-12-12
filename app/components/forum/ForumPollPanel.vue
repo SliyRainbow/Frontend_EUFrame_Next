@@ -2,7 +2,7 @@
 /** 投票面板：未投时展示可选项，已投/已截止/未登录时展示结果条。 */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import { formatMessageTime } from '../../utils/message-time'
+import { formatMessageTime } from '../../utils/messageTime'
 import type { ForumPoll } from '../../features/forum/api/forum'
 
 const props = defineProps<{

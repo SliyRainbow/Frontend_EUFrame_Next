@@ -15,8 +15,8 @@ import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { fetchMyAfterSales } from '../../../features/commerce/api/after-sale'
-import type { AfterSale } from '../../../features/commerce/model/after-sale'
+import { fetchMyAfterSales } from '../../../features/commerce/api/afterSale'
+import type { AfterSale } from '../../../features/commerce/model/afterSale'
 import {
   afterSaleDeadlineHint,
   afterSaleRefundValue,
@@ -24,7 +24,7 @@ import {
   afterSaleStatusTone,
   formatAfterSaleTime,
   refundValueLabel
-} from '../../../features/commerce/presentation/after-sale'
+} from '../../../features/commerce/presentation/afterSale'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -84,73 +84,79 @@ onMounted(() => { void load() })
 </script>
 
 <template>
-  <div data-testid="after-sales-page">
-    <header class="space-y-1">
-      <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.description') }}</p>
-    </header>
+  <div data-testid="after-sales-page" class="flex flex-col gap-4">
+    <h1 class="sr-only">{{ t('pages.afterSales.title') }}</h1>
 
-    <LoadErrorState v-if="loadFailed" data-testid="after-sales-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sales-retry" @retry="load" />
+    <section v-if="loadFailed || !loaded || !afterSales.length" class="ef-account-panel p-5 sm:p-6">
+      <LoadErrorState v-if="loadFailed" data-testid="after-sales-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sales-retry" @retry="load" />
+      <div v-else-if="!loaded" data-testid="after-sales-skeleton" class="space-y-3" aria-hidden="true">
+        <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />
+      </div>
+      <EmptyState v-else plain icon="i-lucide-undo-2" :message="t('pages.afterSales.empty')" />
+    </section>
 
-    <div v-else-if="!loaded" data-testid="after-sales-skeleton" class="mt-4 space-y-3" aria-hidden="true">
-      <div v-for="index in 3" :key="index" class="ef-shimmer h-28 w-full rounded-[var(--md-sys-shape-large)]" />
-    </div>
-
-    <EmptyState v-else-if="!afterSales.length" :message="t('pages.afterSales.empty')" />
-
-    <section v-else class="mt-4 space-y-3">
+    <section v-if="loaded && !loadFailed && afterSales.length" class="space-y-4">
       <article
         v-for="afterSale in afterSales"
         :key="afterSale.id"
         :data-testid="`after-sales-card-${afterSale.id}`"
-        class="relative rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)] p-4 transition-colors hover:bg-[var(--md-sys-color-surface-container-low)]"
+        class="ef-account-panel group relative overflow-hidden transition hover:ring-1 hover:ring-[var(--md-sys-color-primary)]/25"
       >
         <!-- 整卡可点：盖住整张卡片的链接（真标签，见 ContentRecommendationCard），不必把卡片内容包进链接里 -->
         <NuxtLink
           :to="`/account/after-sales/${afterSale.id}`"
           :data-testid="`after-sales-detail-${afterSale.id}`"
-          class="absolute inset-0 rounded-[var(--md-sys-shape-large)]"
+          class="absolute inset-0 z-10 rounded-[var(--md-sys-shape-extra-large)]"
           :aria-label="t('pages.afterSales.orderNo', { no: afterSale.orderNo })"
         />
-        <header class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.orderNo', { no: afterSale.orderNo }) }}</span>
-          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}</span>
+        <header class="flex flex-wrap items-center gap-2.5 border-b border-slate-100 px-5 py-3.5 text-sm dark:border-slate-800">
+          <span class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}</span>
+          <span class="hidden text-slate-300 dark:text-slate-700 sm:inline" aria-hidden="true">·</span>
+          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.orderNoLabel') }} <span class="font-mono tabular-nums">{{ afterSale.orderNo }}</span></span>
           <span
             :data-testid="`after-sales-status-${afterSale.id}`"
-            class="ml-auto inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
+            class="ml-auto inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
             :class="afterSaleStatusTone(afterSale.status)"
           >
             {{ afterSaleStatusLabel(afterSale.status, 'buyer', t) }}
           </span>
         </header>
-        <p class="mt-2 line-clamp-2 break-words text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }} · {{ afterSale.reason }}
-        </p>
-        <p
-          v-if="afterSaleDeadlineHint(afterSale, 'buyer', locale, t)"
-          :data-testid="`after-sales-deadline-${afterSale.id}`"
-          class="mt-1.5 text-xs text-amber-700 dark:text-amber-300"
-        >
-          {{ afterSaleDeadlineHint(afterSale, 'buyer', locale, t) }}
-        </p>
-        <footer class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ refundValueLabel(afterSaleRefundValue(afterSale), t) }}</span>
-          <time class="text-xs text-[var(--md-sys-color-on-surface-variant)]" :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time>
-          <span class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--md-sys-color-primary)]" aria-hidden="true">
-            {{ t('pages.afterSales.detail') }}<UIcon name="i-lucide-chevron-right" class="size-3.5" />
-          </span>
+
+        <div class="space-y-2.5 px-5 py-4">
+          <p class="line-clamp-2 break-words text-sm text-[var(--md-sys-color-on-surface)]">
+            <span class="font-semibold">{{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}</span> · <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ afterSale.reason }}</span>
+          </p>
+          <p
+            v-if="afterSaleDeadlineHint(afterSale, 'buyer', locale, t)"
+            :data-testid="`after-sales-deadline-${afterSale.id}`"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+          >
+            <UIcon name="i-lucide-clock" class="size-3.5 shrink-0" />
+            <span>{{ afterSaleDeadlineHint(afterSale, 'buyer', locale, t) }}</span>
+          </p>
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-3 border-t border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3 text-sm dark:border-slate-800">
+          <time class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]" :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time>
+          <div class="ml-auto flex items-center gap-4">
+            <span class="text-base font-bold tabular-nums text-[var(--md-sys-color-primary)]">{{ refundValueLabel(afterSaleRefundValue(afterSale), t) }}</span>
+            <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-primary)] transition group-hover:translate-x-0.5" aria-hidden="true">
+              {{ t('pages.afterSales.detail') }}<UIcon name="i-lucide-chevron-right" class="size-3.5" />
+            </span>
+          </div>
         </footer>
       </article>
     </section>
 
-    <PaginationBar
-      v-if="totalPages > 1"
-      class="mt-4"
-      :current="page"
-      :total-pages="totalPages"
-      :total-elements="totalElements"
-      :disabled="pending"
-      @change="changePage"
-    />
+    <div v-if="totalPages > 1" class="ef-account-panel px-5 py-3.5">
+      <PaginationBar
+        embedded
+        :current="page"
+        :total-pages="totalPages"
+        :total-elements="totalElements"
+        :disabled="pending"
+        @change="changePage"
+      />
+    </div>
   </div>
 </template>

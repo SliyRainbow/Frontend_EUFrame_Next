@@ -12,7 +12,7 @@ import {
   withdrawalMoments,
   withdrawalStatusLabel,
   withdrawalStatusTone
-} from '../../features/commerce/presentation/merchant-finance'
+} from '../../features/commerce/presentation/merchantFinance'
 
 defineProps<{
   withdrawal: Withdrawal

@@ -8,11 +8,11 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useWalletPayment } from '../../composables/system-shop/useWalletPayment'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { isStalePassOfferError, purchasePass } from '../../features/content-pass/api/content-pass'
-import type { MyPass, PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/content-pass'
-import { ratingHint } from '../../features/content-pass/presentation/content-pass'
-import { isInsufficientFundsError } from '../../features/system-shop/api/wallet-errors'
-import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
+import { isStalePassOfferError, purchasePass } from '../../features/content-pass/api/contentPass'
+import type { MyPass, PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/contentPass'
+import { ratingHint } from '../../features/content-pass/presentation/contentPass'
+import { isInsufficientFundsError } from '../../features/system-shop/api/walletErrors'
+import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/walletPrice'
 import { ApiError } from '../../services/http'
 
 const props = defineProps<{
@@ -174,16 +174,16 @@ async function buy() {
     </div>
 
     <template #actions>
-      <md-filled-button v-if="receipt" data-testid="content-pass-purchase-close" @click="emit('close')">
+      <button v-if="receipt" type="button" data-testid="content-pass-purchase-close" class="ui-dialog-btn ui-dialog-btn--primary" @click="emit('close')">
         {{ t('contentPass.purchase.close') }}
-      </md-filled-button>
+      </button>
       <template v-else>
-        <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="content-pass-purchase-confirm" :disabled="!canBuy || undefined" @click="buy">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="content-pass-purchase-confirm" :disabled="!canBuy" class="ui-dialog-btn ui-dialog-btn--primary" @click="buy">
           {{ busy
             ? t('systemShop.paying')
             : t('systemShop.confirm', { price: offer && payment.method.value ? priceLabel(offer, payment.method.value, t) : '' }) }}
-        </md-filled-button>
+        </button>
       </template>
     </template>
   </ModalDialog>

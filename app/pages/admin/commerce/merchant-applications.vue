@@ -25,8 +25,8 @@ import {
   fetchMerchantApplications,
   rejectMerchantApplication,
   type MerchantApplicationReviewItem
-} from '../../../features/commerce/api/merchant-application-review'
-import type { MerchantApplicationStatus } from '../../../features/commerce/model/merchant-application'
+} from '../../../features/commerce/api/merchantApplicationReview'
+import type { MerchantApplicationStatus } from '../../../features/commerce/model/merchantApplication'
 
 definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
 
@@ -71,11 +71,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'review', label: t('admin.merchantApplications.columns.review'), width: '15rem' },
   { key: 'actions', label: t('admin.merchantApplications.columns.actions'), width: '15.5rem', align: 'right' }
 ])
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function load() {
   const request = reads.begin(true)
@@ -321,39 +316,46 @@ onMounted(() => { void load() })
         </dl>
       </div>
       <template #actions>
-        <md-text-button @click="viewing = null">{{ t('admin.products.detail.close') }}</md-text-button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="viewing = null">{{ t('admin.products.detail.close') }}</button>
       </template>
     </ModalDialog>
 
     <ModalDialog
       :open="rejecting !== null"
+      icon="i-lucide-circle-x"
       :title="t('admin.merchantApplications.rejectTitle')"
       @close="rejecting = null"
     >
-      <p class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('admin.merchantApplications.rejectHint') }}
-      </p>
-      <md-outlined-text-field
-        class="w-full"
-        data-testid="admin-merchant-reject-reason"
-        type="textarea"
-        :rows="4"
-        :label="t('admin.merchantApplications.rejectReason')"
-        :value="rejectReason"
-        required
-        :maxlength="500"
-        @input="rejectReason = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">
+          {{ t('admin.merchantApplications.rejectHint') }}
+        </p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.merchantApplications.rejectReason') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="rejectReason"
+              data-testid="admin-merchant-reject-reason"
+              rows="4"
+              :placeholder="t('admin.merchantApplications.rejectReason')"
+              required
+              maxlength="500"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+      </div>
       <template #actions>
-        <md-text-button @click="rejecting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-merchant-reject-confirm"
-          :disabled="!rejectReason.trim() || busyId !== null || undefined"
+          :disabled="!rejectReason.trim() || busyId !== null"
           @click="confirmReject"
         >
           {{ t('admin.merchantApplications.reject') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

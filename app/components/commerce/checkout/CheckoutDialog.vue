@@ -18,7 +18,7 @@ import PaymentChannelPicker from '../PaymentChannelPicker.vue'
 import MerchantAvatar from '../MerchantAvatar.vue'
 import QuantityStepper from '../QuantityStepper.vue'
 import { useCheckout, type CheckoutBlocker, type CheckoutSource } from '../../../composables/commerce/useCheckout'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import {
   lineAmount,
   linePoints,
@@ -235,15 +235,16 @@ function blockerMessage(blocker: CheckoutBlocker): string {
           <strong data-testid="checkout-payable" class="ml-1 text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">{{ payableLabel }}</strong>
         </p>
       </div>
-      <md-text-button class="self-center" @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
-        class="self-center"
+      <button type="button" data-testid="checkout-cancel" class="ui-dialog-btn ui-dialog-btn--text self-center" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
+        class="ui-dialog-btn ui-dialog-btn--primary self-center"
         data-testid="checkout-submit"
-        :disabled="!checkout.canSubmit.value || undefined"
+        :disabled="!checkout.canSubmit.value"
         @click="checkout.submit"
       >
         {{ checkout.submitting.value ? t('pages.checkout.submitting') : t('pages.checkout.submit') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

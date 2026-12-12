@@ -6,7 +6,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { MODERATION_REASON_CODES, type ModerationAction, type ModerationReason } from '../../../features/content/model/content-review'
+import { MODERATION_REASON_CODES, type ModerationAction, type ModerationReason } from '../../../features/content/model/review'
 
 const MAX_REASON_LENGTH = 500
 const DIALOG = 'admin.content.review.reasonDialog'
@@ -42,10 +42,6 @@ watch(() => props.action, (action) => {
   reason.value = props.initialReason || ''
 }, { immediate: true })
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function confirm() {
   const trimmed = reason.value.trim()
   if (!trimmed || !reasonCode.value || props.busy) return
@@ -53,38 +49,56 @@ function confirm() {
 }
 </script>
 
-<!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="action !== null" data-testid="review-reason-dialog" :icon="ICONS[shown]"
     :title="t(`${DIALOG}.${shown}.title`)" max-width="32rem" @close="emit('close')"
   >
-    <div class="grid min-w-0 gap-5">
-      <p class="m-0 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+    <div class="ui-dialog-form">
+      <p class="ui-dialog-lead">
         {{ t(`${DIALOG}.${hintKey}.hint`, { title: subjectTitle }) }}
       </p>
-      <md-outlined-select
-        data-testid="review-reason-code" :label="t(`${DIALOG}.category`)" :value="reasonCode" menu-positioning="fixed"
-        @change="reasonCode = valueFromEvent($event)"
-      >
-        <md-select-option v-for="code in codes" :key="code" :value="code">
-          <div slot="headline">{{ t(`${DIALOG}.codes.${code}`) }}</div>
-        </md-select-option>
-      </md-outlined-select>
-      <md-outlined-text-field
-        data-testid="review-reason-text" type="textarea" :label="t(`${DIALOG}.reason`)" required :rows="4" :maxlength="MAX_REASON_LENGTH"
-        :value="reason" :placeholder="t(`${DIALOG}.reasonPlaceholder`)" @input="reason = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${DIALOG}.category`) }}</span>
+        <label class="ui-dialog-field ui-dialog-field--select">
+          <select
+            v-model="reasonCode"
+            data-testid="review-reason-code"
+            :aria-label="t(`${DIALOG}.category`)"
+            class="ui-dialog-field__input"
+          >
+            <option v-for="code in codes" :key="code" :value="code">
+              {{ t(`${DIALOG}.codes.${code}`) }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${DIALOG}.reason`) }}</span>
+        <label class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            v-model="reason"
+            data-testid="review-reason-text"
+            rows="4"
+            required
+            :maxlength="MAX_REASON_LENGTH"
+            :placeholder="t(`${DIALOG}.reasonPlaceholder`)"
+            class="ui-dialog-field__input"
+          />
+        </label>
+      </div>
     </div>
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t(`${DIALOG}.cancel`) }}</md-text-button>
-      <md-filled-button
-        data-testid="review-reason-confirm" :class="{ 'ui-danger-action': shown !== 'reject' }"
-        :disabled="busy || !reason.trim()" @click="confirm"
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t(`${DIALOG}.cancel`) }}</button>
+      <button
+        type="button"
+        data-testid="review-reason-confirm"
+        :class="['ui-dialog-btn', shown !== 'reject' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
+        :disabled="busy || !reason.trim()"
+        @click="confirm"
       >
         {{ t(`${DIALOG}.${shown}.confirm`) }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

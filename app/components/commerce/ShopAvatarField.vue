@@ -13,7 +13,7 @@ import { useI18n } from '#imports'
 import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import MerchantAvatar from './MerchantAvatar.vue'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const props = defineProps<{
   /** 店铺自己设的头像地址；空串表示没设。 */

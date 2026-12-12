@@ -10,10 +10,10 @@ import { useI18n } from '#imports'
 import MaterialChart from '../charts/MaterialChart.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import { chartColorToken, type ChartColorRole, type ChartDatum } from '../../features/analytics/model/chart'
-import type { MerchantOrderSummary } from '../../features/commerce/api/merchant-order'
+import type { MerchantOrderSummary } from '../../features/commerce/api/merchantOrder'
 import type { OrderStatus } from '../../features/commerce/model/order'
 import type { MerchantFunds } from '../../features/commerce/model/settlement'
-import { moneyLabel } from '../../features/commerce/presentation/merchant-finance'
+import { moneyLabel } from '../../features/commerce/presentation/merchantFinance'
 import { normalizeAmount } from '../../utils/amount'
 
 const props = defineProps<{

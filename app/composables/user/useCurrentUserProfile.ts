@@ -4,11 +4,11 @@
  * 身份变化时使缓存和旧请求失效；sessionStorage 只保存经过白名单筛选的展示字段。
  */
 import { useRuntimeConfig, useState } from '#imports'
-import { toErrorMessage } from '../../utils/error-message'
+import { toErrorMessage } from '../../utils/errorMessage'
 import { onMounted, watch } from 'vue'
 import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../features/user/api/profile'
 import type { Appearance } from '../../features/decoration/model/decoration'
-import type { ThemeSettings } from '../../features/theme/model/theme-settings'
+import type { ThemeSettings } from '../../features/theme/model/settings'
 import { useAuthSession } from '../auth/useAuthSession'
 
 /**

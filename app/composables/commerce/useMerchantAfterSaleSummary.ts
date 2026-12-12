@@ -7,9 +7,9 @@
  */
 import { computed } from 'vue'
 import { useRuntimeConfig } from '#imports'
-import { fetchMerchantAfterSales } from '../../features/commerce/api/merchant-after-sale'
+import { fetchMerchantAfterSales } from '../../features/commerce/api/merchantAfterSale'
 import { useSessionResource } from '../auth/useSessionResource'
-import type { AfterSaleStatus } from '../../features/commerce/model/after-sale'
+import type { AfterSaleStatus } from '../../features/commerce/model/afterSale'
 
 /** 店主要动手的两种状态。 */
 export type MerchantAfterSaleTodoStatus = Extract<AfterSaleStatus, 'REQUESTED' | 'RETURN_SHIPPED'>

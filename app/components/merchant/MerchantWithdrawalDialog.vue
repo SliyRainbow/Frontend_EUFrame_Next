@@ -16,7 +16,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { isWithdrawalStale, requestWithdrawal } from '../../features/commerce/api/merchant-finance'
+import { isWithdrawalStale, requestWithdrawal } from '../../features/commerce/api/merchantFinance'
 import {
   withdrawalAmountProblem,
   type MerchantFunds,
@@ -28,7 +28,7 @@ import {
   fullWithdrawalAmount,
   maskedAccountLabel,
   moneyLabel
-} from '../../features/commerce/presentation/merchant-finance'
+} from '../../features/commerce/presentation/merchantFinance'
 
 const props = defineProps<{
   open: boolean
@@ -80,11 +80,6 @@ function fillAll() {
   amount.value = fullWithdrawalAmount(props.funds.availableAmount)
 }
 
-/** Material Web 的输入事件取值；与站内其它表单一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 async function submit() {
   if (!canSubmit.value) return
   const request = requests.begin()
@@ -119,19 +114,19 @@ async function submit() {
     data-testid="merchant-withdrawal-dialog"
     @close="emit('close')"
   >
-    <div class="space-y-4">
+    <div class="ui-dialog-form">
       <section
         data-testid="merchant-withdrawal-account"
         class="space-y-0.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-sm"
       >
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.to`) }}</p>
-        <p class="font-medium text-[var(--md-sys-color-on-surface)]">
+        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.to`) }}</p>
+        <p class="m-0 font-medium text-[var(--md-sys-color-on-surface)]">
           {{ maskedAccountLabel(account.method, account.accountMask, account.bankName, t) }}
         </p>
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.holder`, { name: account.holderName }) }}</p>
+        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.holder`, { name: account.holderName }) }}</p>
       </section>
 
-      <dl class="grid grid-cols-2 gap-3 text-sm">
+      <dl class="grid grid-cols-2 gap-3 px-0.5 text-sm">
         <div data-testid="merchant-withdrawal-available">
           <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.available`) }}</dt>
           <dd class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.availableAmount, t) }}</dd>
@@ -142,45 +137,55 @@ async function submit() {
         </div>
       </dl>
 
-      <div class="space-y-1">
-        <div class="flex items-start gap-2">
-          <md-outlined-text-field
-            class="min-w-0 flex-1"
-            inputmode="decimal"
-            autocomplete="off"
-            prefix-text="¥"
-            data-testid="merchant-withdrawal-amount"
-            :label="t(`${DIALOG}.amount`)"
-            :value="amount"
-            :error="problemMessage !== null || undefined"
-            @input="amount = valueFromEvent($event)"
-          />
-          <md-text-button type="button" class="mt-2 shrink-0" data-testid="merchant-withdrawal-all" @click="fillAll">
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${DIALOG}.amount`) }}</span>
+        <div class="flex items-center gap-2">
+          <label class="ui-dialog-field ui-dialog-field--with-icon min-w-0 flex-1">
+            <span class="ui-dialog-field__icon text-sm font-semibold">¥</span>
+            <input
+              v-model="amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              data-testid="merchant-withdrawal-amount"
+              :placeholder="t(`${DIALOG}.amount`)"
+              :aria-invalid="problemMessage !== null || undefined"
+              class="ui-dialog-field__input"
+            >
+          </label>
+          <button
+            type="button"
+            data-testid="merchant-withdrawal-all"
+            class="ui-dialog-btn ui-dialog-btn--tonal !h-12 !rounded-[var(--md-sys-shape-medium)]"
+            @click="fillAll"
+          >
             {{ t(`${DIALOG}.all`) }}
-          </md-text-button>
+          </button>
         </div>
         <p
           v-if="problemMessage"
           role="alert"
           data-testid="merchant-withdrawal-problem"
-          class="text-xs text-[var(--md-sys-color-error)]"
+          class="ui-dialog-error"
         >
           {{ problemMessage }}
         </p>
       </div>
 
-      <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.hint`) }}</p>
+      <p class="ui-dialog-field__hint m-0">{{ t(`${DIALOG}.hint`) }}</p>
     </div>
 
     <template #actions>
-      <md-text-button type="button" @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
         data-testid="merchant-withdrawal-submit"
-        :disabled="!canSubmit || undefined"
+        :disabled="!canSubmit"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="submit"
       >
         {{ submitting ? t(`${DIALOG}.submitting`) : t(`${DIALOG}.submit`) }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

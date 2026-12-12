@@ -9,14 +9,14 @@ import {
   ADMIN_REFUNDS_BADGE_KEY,
   ADMIN_REPORTS_BADGE_KEY,
   ADMIN_WITHDRAWALS_BADGE_KEY
-} from '../../config/admin-navigation'
-import { fetchReviewQueue } from '../../features/content/api/content-review'
-import { fetchModerationComments } from '../../features/content/api/comment-moderation'
-import { fetchMerchantApplications } from '../../features/commerce/api/merchant-application-review'
-import { fetchAdminProducts } from '../../features/commerce/api/product-review'
-import { fetchAdminAfterSales } from '../../features/commerce/api/after-sale-admin'
-import { fetchAdminRefunds } from '../../features/commerce/api/refund-admin'
-import { fetchAdminWithdrawals } from '../../features/commerce/api/withdrawal-admin'
+} from '../../config/adminNavigation'
+import { fetchReviewQueue } from '../../features/content/api/review'
+import { fetchModerationComments } from '../../features/content/api/commentModeration'
+import { fetchMerchantApplications } from '../../features/commerce/api/merchantApplicationReview'
+import { fetchAdminProducts } from '../../features/commerce/api/productReview'
+import { fetchAdminAfterSales } from '../../features/commerce/api/afterSaleAdmin'
+import { fetchAdminRefunds } from '../../features/commerce/api/refundAdmin'
+import { fetchAdminWithdrawals } from '../../features/commerce/api/withdrawalAdmin'
 import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'

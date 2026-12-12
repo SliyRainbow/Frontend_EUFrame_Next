@@ -1,12 +1,12 @@
 import { changeAccountPassword } from '../../features/user/api/profile'
 import { computed, reactive, ref } from 'vue'
-import { useColorMode, useI18n, useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useSiteSettings } from '../system/useSiteSettings'
 import { useFeedback } from '../ui/useFeedback'
 import { useSeo } from '../ui/useSeo'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { validatePassword } from '../../features/user/model/account-validation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { validatePassword } from '../../features/user/model/accountValidation'
 
 interface PasswordForm {
   oldPassword: string
@@ -14,24 +14,22 @@ interface PasswordForm {
   confirmPassword: string
 }
 
+export type SecurityCheckKey = 'password' | 'email' | 'phone' | 'qq'
+
 interface SecurityScore {
   score: number
   level: 'low' | 'medium' | 'high'
-  missing: Array<'phone' | 'email' | 'qq' | 'password'>
+  missing: SecurityCheckKey[]
 }
 
-interface ShieldPalette {
-  leftTop: string
-  leftBottom: string
-  rightTop: string
-  rightBottom: string
-  divider: string
+export interface SecurityCheckItem {
+  key: SecurityCheckKey
+  labelKey: string
+  done: boolean
 }
 
 export function useAccountSecurityPage() {
   const { t } = useI18n()
-  const colorMode = useColorMode()
-  const isDark = computed(() => colorMode.value === 'dark')
   const { profile } = useCurrentUserProfile()
   const apiBase = useRuntimeConfig().public.apiBase as string
   const siteSettings = useSiteSettings()
@@ -87,53 +85,32 @@ export function useAccountSecurityPage() {
     return { score, level, missing }
   })
 
-  const heroBgClass = computed(() => ({
-    low: 'from-amber-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]',
-    medium: 'from-orange-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]',
-    high: 'from-red-50/70 via-rose-50/50 to-rose-100/40 dark:from-[var(--md-sys-color-surface-container-low)] dark:via-[var(--md-sys-color-surface-container)] dark:to-[var(--md-sys-color-surface-container-high)]'
-  }[security.value.level]))
-
-  const heroDecorImage = computed(() => {
-    const dot = isDark.value ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)'
-    const glowA = ({
-      low: 'rgba(251,191,36,0.18)',
-      medium: 'rgba(251,146,60,0.20)',
-      high: 'rgba(248,113,113,0.22)'
-    } as const)[security.value.level]
-    const glowB = ({
-      low: 'rgba(244,114,182,0.10)',
-      medium: 'rgba(244,114,182,0.12)',
-      high: 'rgba(244,63,94,0.15)'
-    } as const)[security.value.level]
+  const securityChecks = computed<SecurityCheckItem[]>(() => {
+    const currentProfile = profile.value
     return [
-      `radial-gradient(circle, ${dot} 1px, transparent 1.5px)`,
-      `radial-gradient(circle at 18% 28%, ${glowA}, transparent 55%)`,
-      `radial-gradient(circle at 82% 72%, ${glowB}, transparent 55%)`
-    ].join(', ')
+      { key: 'password', labelKey: 'account.security.settings.password.label', done: true },
+      { key: 'email', labelKey: 'account.security.settings.email.label', done: Boolean(currentProfile?.email) },
+      { key: 'phone', labelKey: 'account.security.settings.phone.label', done: Boolean(currentProfile?.phone) },
+      { key: 'qq', labelKey: 'account.security.social.qq.label', done: Boolean(currentProfile?.qqBound) }
+    ]
   })
 
-  const shieldColors = computed<ShieldPalette>(() => ({
-    low: {
-      leftTop: '#fbbf24', leftBottom: '#f59e0b',
-      rightTop: '#f97316', rightBottom: '#ea580c',
-      divider: '#ffffff'
-    },
-    medium: {
-      leftTop: '#fb923c', leftBottom: '#f97316',
-      rightTop: '#f97316', rightBottom: '#c2410c',
-      divider: '#ffffff'
-    },
-    high: {
-      leftTop: '#f87171', leftBottom: '#ef4444',
-      rightTop: '#ef4444', rightBottom: '#b91c1c',
-      divider: '#ffffff'
-    }
+  const riskTagClass = computed(() => ({
+    low: 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]',
+    medium: 'bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]',
+    high: 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
   }[security.value.level]))
 
-  const riskTagClass = computed(() => ({
-    low: 'bg-rose-500 text-white',
-    medium: 'bg-orange-500 text-white',
-    high: 'bg-red-600 text-white'
+  const riskRingColor = computed(() => (
+    security.value.level === 'high'
+      ? 'var(--md-sys-color-error)'
+      : 'var(--md-sys-color-primary)'
+  ))
+
+  const riskIcon = computed(() => ({
+    low: 'i-lucide-shield-check',
+    medium: 'i-lucide-shield',
+    high: 'i-lucide-shield-alert'
   }[security.value.level]))
 
   const riskLabel = computed(() => {
@@ -141,8 +118,10 @@ export function useAccountSecurityPage() {
     return t(`account.security.hero.risk${level.charAt(0).toUpperCase()}${level.slice(1)}`)
   })
 
+  const firstMissingKind = computed<SecurityCheckKey | null>(() => security.value.missing[0] ?? null)
+
   const firstMissingActionKey = computed(() => {
-    const missing = security.value.missing[0]
+    const missing = firstMissingKind.value
     if (!missing) return null
     return ({
       phone: 'account.security.hero.bindPhone',
@@ -215,11 +194,12 @@ export function useAccountSecurityPage() {
     passwordError,
     canSubmit,
     security,
-    heroBgClass,
-    heroDecorImage,
-    shieldColors,
+    securityChecks,
     riskTagClass,
+    riskRingColor,
+    riskIcon,
     riskLabel,
+    firstMissingKind,
     firstMissingActionKey,
     maskedEmail,
     maskedPhone,

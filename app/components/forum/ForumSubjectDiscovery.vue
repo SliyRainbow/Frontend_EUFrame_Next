@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import { useForumSubjectSearch } from '../../composables/forum/useForumSubjectSearch'
-import { forumSubjectRoute, FORUM_SUBJECT_MAX_LENGTH, type ForumSubject } from '../../features/forum/model/forum-subject'
+import { forumSubjectRoute, FORUM_SUBJECT_MAX_LENGTH, type ForumSubject } from '../../features/forum/model/subject'
 
 const props = withDefaults(defineProps<{ items: ForumSubject[]; loaded?: boolean; pending: boolean; error: unknown; activeId: string | null }>(), { loaded: true })
 const emit = defineEmits<{ retry: [] }>()

@@ -15,7 +15,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useSeo } from '../../composables/ui/useSeo'
 import { DECORATION_KINDS, wardrobeByKind, type WardrobeItem } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { expiryLabel } from '../../features/system-shop/presentation/wallet-price'
+import { expiryLabel } from '../../features/system-shop/presentation/walletPrice'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -42,13 +42,8 @@ onMounted(() => { void wardrobe.load() })
 </script>
 
 <template>
-  <section data-testid="account-decorations-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('decoration.wardrobe.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('decoration.wardrobe.description') }}
-      </p>
-    </header>
+  <section data-testid="account-decorations-page" class="ef-account-panel flex flex-col gap-5 p-5 sm:p-6">
+    <h1 class="sr-only">{{ t('decoration.wardrobe.title') }}</h1>
 
     <div v-if="wardrobe.failed.value" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t('decoration.wardrobe.loadFailed') }}
@@ -59,6 +54,8 @@ onMounted(() => { void wardrobe.load() })
     </div>
     <EmptyState
       v-else-if="!wardrobe.items.value.length"
+      plain
+      icon="i-lucide-sparkles"
       data-testid="account-decorations-empty"
       :message="t('decoration.wardrobe.empty')"
     />

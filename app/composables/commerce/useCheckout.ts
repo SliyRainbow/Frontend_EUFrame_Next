@@ -1,6 +1,6 @@
-import { submitPaymentForm } from '../../features/commerce/api/payment-submit'
-import type { PaymentForm } from '../../features/commerce/model/payment-form'
-import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
+import { submitPaymentForm } from '../../features/commerce/api/paymentSubmit'
+import type { PaymentForm } from '../../features/commerce/model/paymentForm'
+import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import { useFeedback } from '../ui/useFeedback'
@@ -18,7 +18,7 @@ import {
   type PayResult,
   type QuoteInput
 } from '../../features/commerce/api/order'
-import { fetchMyAddresses } from '../../features/commerce/api/shipping-address'
+import { fetchMyAddresses } from '../../features/commerce/api/shippingAddress'
 import type { CartItem } from '../../features/commerce/model/cart'
 import {
   applyQuotes,
@@ -33,11 +33,11 @@ import {
   type CheckoutWallet,
   type OrderQuote
 } from '../../features/commerce/model/checkout'
-import type { ShippingAddress } from '../../features/commerce/model/shipping-address'
+import type { ShippingAddress } from '../../features/commerce/model/shippingAddress'
 import { purchaseLimit, skuInStock, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { ApiError } from '../../services/http'
 import { normalizeAmount } from '../../utils/amount'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 /** 结算从哪来：购物车勾选，或商品页的立即购买（弹窗里还能换规格、改数量）。 */
 export type CheckoutSource =

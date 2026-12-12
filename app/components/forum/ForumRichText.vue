@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import RichTextContent from '../common/RichTextContent.vue'
-import { forumHiddenRuleLabels } from '../../features/forum/presentation/hidden-content'
+import RichTextContent from '../shared/RichTextContent.vue'
+import { forumHiddenRuleLabels } from '../../features/forum/presentation/hiddenContent'
 
 defineProps<{
   html: string | null | undefined

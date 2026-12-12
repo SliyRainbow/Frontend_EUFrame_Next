@@ -2,7 +2,7 @@
 import { useI18n } from '#imports'
 import { computed, ref, watch } from 'vue'
 import type { ShopContact } from '../../features/commerce/model/shop'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 const props = defineProps<{ contact: ShopContact }>()
 defineEmits<{ insertProduct: [] }>()
 const { t } = useI18n()

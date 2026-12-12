@@ -14,7 +14,7 @@ import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantW
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { createProductWorkspace, type ProductWorkspaceInput } from '../../../features/commerce/api/merchant-product'
+import { createProductWorkspace, type ProductWorkspaceInput } from '../../../features/commerce/api/merchantProduct'
 import { ApiError } from '../../../services/http'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })

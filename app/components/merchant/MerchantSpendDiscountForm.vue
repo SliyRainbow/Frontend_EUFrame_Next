@@ -19,7 +19,7 @@ import {
   cancelSpendDiscount,
   fetchSpendDiscount,
   saveSpendDiscount
-} from '../../features/commerce/api/merchant-promotion'
+} from '../../features/commerce/api/merchantPromotion'
 import {
   SPEND_DISCOUNT_MAX_TIERS,
   promotionStatus,
@@ -28,7 +28,7 @@ import {
   type SpendDiscountTier
 } from '../../features/commerce/model/promotion'
 import { spendDiscountTiersLabel } from '../../features/commerce/presentation/promotion'
-import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/local-date-time'
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/localDateTime'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
 

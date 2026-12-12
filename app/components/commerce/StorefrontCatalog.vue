@@ -17,7 +17,7 @@ import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useSt
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { childCategories, rootCategories, type StorefrontSort } from '../../features/commerce/model/storefront'
-import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefront-category'
+import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
 
 const props = defineProps<{ merchantId?: string; discovery?: StorefrontDiscoveryHandle }>()
 const merchantId = computed(() => props.merchantId ?? null)
@@ -65,7 +65,7 @@ async function requestMore(continueWindow = false) {
   }
 }
 
-/** 改一项筛选，其余原样保留：换分类不该把用户挑好的排序和关键词一起清掉。 */
+/** 局部合并路由查询参数，切换单个筛选维度时保留当前排序与关键词状态。 */
 function applyQuery(patch: Record<string, string | null>) {
   const next = { ...route.query }
   for (const [key, value] of Object.entries(patch)) {
@@ -76,8 +76,8 @@ function applyQuery(patch: Record<string, string | null>) {
 }
 
 /**
- * 子分类行锚定的根分类：选中根时是它自己；选中子分类时是它的父分类——
- * 点进子分类后子行不能消失，否则用户回不到"该根下全部"。
+ * 解析当前子分类栏归属的根分类 ID：选中根分类时返回其自身，选中子分类时返回其父级根分类，
+ * 以便用户在子分类视图下仍可切换同级分类或返回该根分类全集。
  */
 const selectedRootId = computed(() => {
   const id = categoryId.value
@@ -198,10 +198,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
           <md-filled-tonal-button type="submit">{{ t('pages.market.shop.searchButton') }}</md-filled-tonal-button>
         </form>
 
-        <!--
-          搜索态提示条：顶栏搜完跳回来，页面上得有个地方说明"你现在看的是筛过的结果"，
-          并且给一个一键回到完整货架的出口——否则买家只能靠清 URL 或后退。
-        -->
+        <!-- 关键词筛选状态横幅：指示当前处于搜索过滤视图，并提供清除关键词返回全量商品列表的操作入口 -->
         <div
           v-if="keyword"
           data-testid="market-keyword-banner"
@@ -325,10 +322,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
         </div>
 
         <section class="mt-3">
-          <!--
-            判据是「还没拿到数据」而不是「正在加载」：SSR 阶段 pending 就是 false，
-            用 pending 判会让首屏直接渲染成一个空网格。
-          -->
+          <!-- 以 loaded 与列表非空作为首屏判据，避免 SSR 初始阶段 pending 为 false 时闪现空白网格 -->
           <div
             v-if="!storefront.loaded.value && !storefront.items.value.length && !storefront.error.value"
             data-testid="market-skeleton"
@@ -345,10 +339,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
           />
 
           <template v-else-if="storefront.items.value.length">
-            <!--
-              两列起步而不是单列：手机上商品卡是正方形封面 + 两行文字，单列一屏只放得下一件半，
-              货架感全无。列数比内容页多一档也是同理——买东西是扫视，不是逐条阅读。
-            -->
+            <!-- 商品网格在窄屏默认采用双列起步排布，并内联衔接追加分页骨架卡片以保持网格连续性 -->
             <div
               :key="shelfMotionKey"
               data-testid="market-grid"
@@ -356,7 +347,6 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
               :class="{ 'product-grid--animated': shelfTransitioned }"
             >
               <ProductCard v-for="product in storefront.items.value" :key="product.id" :data="product" />
-              <!-- 追加页的骨架与真实卡片同在一个网格里，续得上，不会出现整片空缝 -->
               <ProductCardSkeleton
                 v-for="index in (storefront.loadingMore.value ? 5 : 0)"
                 :key="`loading-${index}`"
@@ -384,7 +374,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
 <style scoped>
 .storefront-catalog { container: product-catalog / inline-size; }
 .storefront-catalog__content { display: flex; flex-direction: column; gap: 1rem; }
-.storefront-categories { position: relative; isolation: isolate; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding-bottom: 1rem; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.storefront-categories { position: relative; isolation: isolate; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
 .storefront-categories__indicator,
 .storefront-sort__indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-secondary-container); will-change: transform, width, height; }
 .storefront-categories__indicator--animated,
@@ -409,7 +399,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
   from { opacity: 0; transform: translate3d(0, .5rem, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@container product-catalog (max-width: 40rem) { .storefront-categories { flex-wrap: nowrap; overflow-x: auto; padding: .25rem .125rem .75rem; } .storefront-category { flex: none; } }
+@container product-catalog (max-width: 40rem) { .storefront-categories { flex-wrap: nowrap; overflow-x: auto; padding: .25rem .125rem; } .storefront-category { flex: none; } }
 @media (prefers-reduced-motion: reduce) {
   .storefront-categories__indicator--animated,
   .storefront-sort__indicator--animated,

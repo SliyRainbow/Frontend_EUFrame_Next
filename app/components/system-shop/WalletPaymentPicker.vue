@@ -8,8 +8,8 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { WalletPaymentOption } from '../../composables/system-shop/useWalletPayment'
-import type { WalletFunds, WalletPaymentMethod, WalletPriced } from '../../features/system-shop/model/wallet-price'
-import { fundsLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
+import type { WalletFunds, WalletPaymentMethod, WalletPriced } from '../../features/system-shop/model/walletPrice'
+import { fundsLabel, priceLabel } from '../../features/system-shop/presentation/walletPrice'
 
 const props = defineProps<{
   priced: WalletPriced

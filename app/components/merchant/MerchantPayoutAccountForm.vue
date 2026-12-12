@@ -17,7 +17,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { savePayoutAccount } from '../../features/commerce/api/merchant-finance'
+import { savePayoutAccount } from '../../features/commerce/api/merchantFinance'
 import {
   PAYOUT_ACCOUNT_NO_MAX_LENGTH,
   PAYOUT_BANK_NAME_MAX_LENGTH,
@@ -25,7 +25,7 @@ import {
   type PayoutAccount,
   type PayoutMethod
 } from '../../features/commerce/model/settlement'
-import { payoutMethodLabel } from '../../features/commerce/presentation/merchant-finance'
+import { payoutMethodLabel } from '../../features/commerce/presentation/merchantFinance'
 
 const props = defineProps<{
   open: boolean
@@ -88,11 +88,6 @@ function methodKey(value: PayoutMethod): string {
   return value.toLowerCase()
 }
 
-/** Material Web 的输入事件取值；与站内其它表单一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 async function submit() {
   if (!ready.value || saving.value) return
   const request = requests.begin()
@@ -130,19 +125,19 @@ async function submit() {
     data-testid="merchant-payout-account-dialog"
     @close="emit('close')"
   >
-    <form data-testid="merchant-payout-account-form" class="space-y-4" @submit.prevent="submit">
-      <section class="space-y-2">
-        <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${FORM}.method`) }}</h3>
+    <form id="merchant-payout-account-form" data-testid="merchant-payout-account-form" class="ui-dialog-form" @submit.prevent="submit">
+      <section class="flex flex-col gap-2">
+        <span class="ui-dialog-field-label">{{ t(`${FORM}.method`) }}</span>
         <div role="radiogroup" :aria-label="t(`${FORM}.method`)" class="grid gap-2 sm:grid-cols-2">
           <label
             v-for="option in METHODS"
             :key="option"
             :data-testid="`merchant-payout-account-method-${methodKey(option)}`"
             :class="[
-              'flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border px-3 py-2.5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]',
+              'flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border px-3 py-2.5 transition-colors hover:bg-[var(--md-sys-color-surface-container-lowest)]',
               option === method
-                ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)]'
-                : 'border-[var(--md-sys-color-outline-variant)]'
+                ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-lowest)]'
+                : 'border-transparent bg-[var(--md-sys-color-surface-container-lowest)]/75'
             ]"
           >
             <md-radio
@@ -155,61 +150,80 @@ async function submit() {
             <span class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ payoutMethodLabel(option, t) }}</span>
           </label>
         </div>
-        <p data-testid="merchant-payout-account-method-hint" class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        <p data-testid="merchant-payout-account-method-hint" class="ui-dialog-field__hint m-0">
           {{ t(`${FORM}.methodHint.${methodKey(method)}`) }}
         </p>
       </section>
 
-      <md-outlined-text-field
-        class="w-full"
-        required
-        autocomplete="name"
-        data-testid="merchant-payout-account-holder"
-        :label="t(`${FORM}.holderName.${methodKey(method)}`)"
-        :value="holderName"
-        :maxlength="PAYOUT_HOLDER_NAME_MAX_LENGTH"
-        @input="holderName = valueFromEvent($event)"
-      />
-      <md-outlined-text-field
-        class="w-full"
-        required
-        autocomplete="off"
-        data-testid="merchant-payout-account-no"
-        :label="t(`${FORM}.accountNo.${methodKey(method)}`)"
-        :value="accountNo"
-        :maxlength="PAYOUT_ACCOUNT_NO_MAX_LENGTH"
-        @input="accountNo = valueFromEvent($event)"
-      />
-      <div v-if="isBankCard" class="space-y-1">
-        <md-outlined-text-field
-          class="w-full"
-          required
-          data-testid="merchant-payout-account-bank"
-          :label="t(`${FORM}.bankName`)"
-          :value="bankName"
-          :maxlength="PAYOUT_BANK_NAME_MAX_LENGTH"
-          @input="bankName = valueFromEvent($event)"
-        />
-        <p v-if="bankMissing" data-testid="merchant-payout-account-bank-required" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${FORM}.holderName.${methodKey(method)}`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            v-model="holderName"
+            type="text"
+            required
+            autocomplete="name"
+            data-testid="merchant-payout-account-holder"
+            :aria-label="t(`${FORM}.holderName.${methodKey(method)}`)"
+            :placeholder="t(`${FORM}.holderName.${methodKey(method)}`)"
+            :maxlength="PAYOUT_HOLDER_NAME_MAX_LENGTH"
+            class="ui-dialog-field__input"
+          >
+        </label>
+      </div>
+
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${FORM}.accountNo.${methodKey(method)}`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            v-model="accountNo"
+            type="text"
+            required
+            autocomplete="off"
+            data-testid="merchant-payout-account-no"
+            :aria-label="t(`${FORM}.accountNo.${methodKey(method)}`)"
+            :placeholder="t(`${FORM}.accountNo.${methodKey(method)}`)"
+            :maxlength="PAYOUT_ACCOUNT_NO_MAX_LENGTH"
+            class="ui-dialog-field__input"
+          >
+        </label>
+      </div>
+
+      <div v-if="isBankCard" class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${FORM}.bankName`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            v-model="bankName"
+            type="text"
+            required
+            data-testid="merchant-payout-account-bank"
+            :placeholder="t(`${FORM}.bankName`)"
+            :maxlength="PAYOUT_BANK_NAME_MAX_LENGTH"
+            class="ui-dialog-field__input"
+          >
+        </label>
+        <p v-if="bankMissing" data-testid="merchant-payout-account-bank-required" class="ui-dialog-field__hint m-0">
           {{ t(`${FORM}.bankRequired`) }}
         </p>
       </div>
 
       <div class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
-        <p v-if="account" data-testid="merchant-payout-account-reenter">{{ t(`${FORM}.reenter`) }}</p>
-        <p data-testid="merchant-payout-account-notice">{{ t(`${FORM}.notice`) }}</p>
+        <p v-if="account" data-testid="merchant-payout-account-reenter" class="m-0">{{ t(`${FORM}.reenter`) }}</p>
+        <p data-testid="merchant-payout-account-notice" class="m-0">{{ t(`${FORM}.notice`) }}</p>
       </div>
     </form>
 
     <template #actions>
-      <md-text-button type="button" @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
         data-testid="merchant-payout-account-save"
-        :disabled="!ready || saving || undefined"
+        :disabled="!ready || saving"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="submit"
       >
         {{ saving ? t(`${FORM}.saving`) : t(`${FORM}.save`) }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

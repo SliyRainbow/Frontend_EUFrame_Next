@@ -6,8 +6,8 @@
  * 加入选项在下方标签表格的每一行上做——选项本来就是从标签里挑的。
  */
 import { useI18n } from '#imports'
-import type { ContentTagRef } from '../../../features/content/model/content-tag'
-import { MAX_INTEREST_OPTIONS } from '../../../features/recommendation/api/interest-option-admin'
+import type { ContentTagRef } from '../../../features/content/model/tag'
+import { MAX_INTEREST_OPTIONS } from '../../../features/recommendation/api/interestOptionAdmin'
 
 const props = defineProps<{
   options: ContentTagRef[]

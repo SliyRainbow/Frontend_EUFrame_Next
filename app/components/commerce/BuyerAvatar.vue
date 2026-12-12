@@ -5,7 +5,7 @@
  * 用于商户订单列表与订单详情面板展示下单买家头像；在图片完成解码前及加载失败时保持显示昵称首字或默认图标，避免出现空白圆圈。
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   src: string | null | undefined

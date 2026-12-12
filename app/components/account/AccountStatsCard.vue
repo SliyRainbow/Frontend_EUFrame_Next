@@ -57,7 +57,7 @@ function cells(p: UserProfileVO | null): StatCell[] {
 <template>
   <article
     data-testid="account-stats"
-    class="rounded-[var(--md-sys-shape-extra-large)] bg-white px-4 py-4 dark:bg-slate-900"
+    class="ef-account-panel px-4 py-4"
   >
     <!-- 五项一行：等宽 grid，不用管换行对齐的问题 -->
     <div class="grid grid-cols-5">
@@ -76,20 +76,20 @@ function cells(p: UserProfileVO | null): StatCell[] {
           v-if="cell.to"
           :to="cell.to"
           :data-testid="`account-stat-${cell.key}`"
-          class="flex min-w-0 flex-col items-center rounded-lg py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+          class="flex min-w-0 flex-col items-center rounded-xl py-1 transition hover:bg-[var(--ef-content-card-surface)]"
         >
           <!-- tabular-nums：数字等宽，五格基线才不会因为 1 比 0 窄而参差 -->
-          <span class="text-base font-black tabular-nums text-slate-900 dark:text-slate-100">{{ cell.value }}</span>
-          <span class="mt-0.5 text-xs text-slate-400">{{ t(cell.labelKey) }}</span>
+          <span class="text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">{{ cell.value }}</span>
+          <span class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(cell.labelKey) }}</span>
         </NuxtLink>
         <!-- 没有去处的（获赞，以及 profile 还没到的时候）保持静态：看着能点却没反应更糟 -->
         <div
           v-else
           :data-testid="`account-stat-${cell.key}`"
-          class="flex min-w-0 flex-col items-center rounded-lg py-1"
+          class="flex min-w-0 flex-col items-center rounded-xl py-1"
         >
-          <span class="text-base font-black tabular-nums text-slate-900 dark:text-slate-100">{{ cell.value }}</span>
-          <span class="mt-0.5 text-xs text-slate-400">{{ t(cell.labelKey) }}</span>
+          <span class="text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">{{ cell.value }}</span>
+          <span class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(cell.labelKey) }}</span>
         </div>
       </template>
     </div>

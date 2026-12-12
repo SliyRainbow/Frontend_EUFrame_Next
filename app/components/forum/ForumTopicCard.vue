@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
-import { formatContentDate } from '../../features/content/presentation/content-detail-presentation'
-import { safeImageUrl } from '../../utils/safe-url'
-import { vImageFailure } from '../../utils/image-failure'
+import { formatContentDate } from '../../features/content/presentation/detailPresentation'
+import { safeImageUrl } from '../../utils/safeUrl'
+import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import ForumSubjectLink from './ForumSubjectLink.vue'
 

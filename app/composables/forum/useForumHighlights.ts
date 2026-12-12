@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
 import { ApiError, type Fetcher } from '../../services/http'
-import { fetchForumHighlights } from '../../features/forum/api/forum-highlights'
-import type { ForumHighlight } from '../../features/forum/model/forum-highlight'
+import { fetchForumHighlights } from '../../features/forum/api/highlights'
+import type { ForumHighlight } from '../../features/forum/model/highlight'
 
 /** 首页精选只读取公开可见内容；其加载与失败由社区首页统一协调。 */
 export function useForumHighlights() {

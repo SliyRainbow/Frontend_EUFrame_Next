@@ -5,7 +5,7 @@
  * 统一处理订单快照图片的 URL 安全过滤与加载异常降级，供商户订单、买家订单及管理后台订单共用。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   src?: string | null
@@ -43,7 +43,7 @@ const iconClasses = computed(() => {
 <template>
   <div
     data-testid="order-line-thumbnail"
-    class="relative shrink-0 overflow-hidden border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container)]"
+    class="relative shrink-0 overflow-hidden bg-[var(--ef-content-card-media)] ring-1 ring-inset ring-black/6 dark:ring-white/10"
     :class="sizeClasses"
   >
     <img

@@ -7,31 +7,37 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import OrderPrice from './OrderPrice.vue'
 import type { Order } from '../../features/commerce/model/order'
-import { orderChargeLabels } from '../../features/commerce/presentation/order'
+import { orderChargePrices } from '../../features/commerce/presentation/order'
 
 const props = defineProps<{ order: Order }>()
 
 const { t } = useI18n()
-const labels = computed(() => orderChargeLabels(props.order, t))
+const charges = computed(() => orderChargePrices(props.order))
 </script>
 
 <template>
   <dl data-testid="order-amount-summary" class="space-y-1 text-sm">
-    <div class="flex justify-between gap-4">
+    <div class="flex items-baseline justify-between gap-4">
       <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.charges.goods') }}</dt>
-      <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ labels.goods }}</dd>
+      <dd class="font-medium tabular-nums text-[var(--md-sys-color-on-surface)]">
+        <OrderPrice v-bind="charges.goods" />
+      </dd>
     </div>
-    <div v-if="labels.discount" class="flex justify-between gap-4">
+    <div v-if="charges.discount" class="flex items-baseline justify-between gap-4">
       <dt class="text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t(labels.discountCashOnly ? 'pages.orders.charges.discountCashOnly' : 'pages.orders.charges.discount') }}
+        {{ t(charges.discountCashOnly ? 'pages.orders.charges.discountCashOnly' : 'pages.orders.charges.discount') }}
       </dt>
-      <dd data-testid="order-amount-discount" class="tabular-nums text-[var(--md-sys-color-error)]">−{{ labels.discount }}</dd>
+      <dd data-testid="order-amount-discount" class="font-medium tabular-nums text-[var(--md-sys-color-error)]">
+        <OrderPrice v-bind="charges.discount" prefix="−" />
+      </dd>
     </div>
-    <div class="flex justify-between gap-4">
+    <div class="flex items-baseline justify-between gap-4">
       <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.charges.shipping') }}</dt>
       <dd data-testid="order-amount-shipping" class="tabular-nums text-[var(--md-sys-color-on-surface)]">
-        {{ labels.shipping ?? t('pages.orders.charges.freeShipping') }}
+        <OrderPrice v-if="charges.shipping" v-bind="charges.shipping" />
+        <template v-else>{{ t('pages.orders.charges.freeShipping') }}</template>
       </dd>
     </div>
   </dl>

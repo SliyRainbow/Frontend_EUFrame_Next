@@ -4,8 +4,8 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/content-article'
-import { summarizeRevisionChanges, type ReviewChange } from '../../../features/content/model/content-review-changes'
+import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/article'
+import { summarizeRevisionChanges, type ReviewChange } from '../../../features/content/model/reviewChanges'
 
 const props = defineProps<{ current: ContentArticleDetail, proposed: ContentArticleDetail }>()
 

@@ -11,13 +11,13 @@ import {
   fetchUserArticles,
   type UserCommentVO,
   type UserContentItem
-} from '../../features/content/api/user-content'
+} from '../../features/content/api/userContent'
 import {
   fetchMyFavoriteForumTopics,
   fetchUserForumTopics,
   type ForumTopicSummary
 } from '../../features/forum/api/forum'
-import { fetchMyFavoriteProducts } from '../../features/commerce/api/product-favorite'
+import { fetchMyFavoriteProducts } from '../../features/commerce/api/productFavorite'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 import { fetchFollowers, fetchFollowing } from '../../features/user/api/follow'
 import type { UserProfileVO } from '../../features/user/api/profile'

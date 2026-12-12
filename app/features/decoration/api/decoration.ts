@@ -1,7 +1,7 @@
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import {
   NO_APPEARANCE,
   type Appearance,
@@ -10,7 +10,7 @@ import {
   type PurchaseReceipt,
   type WardrobeItem
 } from '../model/decoration'
-import type { WalletPaymentMethod } from '../../system-shop/model/wallet-price'
+import type { WalletPaymentMethod } from '../../system-shop/model/walletPrice'
 
 /**
  * 系统商城的用户侧接口：逛货架、看别人穿着什么（对游客开放），以及我的衣柜、购买、穿戴（要登录）。

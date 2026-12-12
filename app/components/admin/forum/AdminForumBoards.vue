@@ -22,7 +22,7 @@ import {
   type AdminForumBoardCategory,
   type AdminForumPostAccess,
   type AdminForumViewAccess
-} from '../../../features/forum/api/forum-admin'
+} from '../../../features/forum/api/admin'
 
 /** 与后端 V28 的 CHECK 约束一一对应 */
 const VIEW_ACCESS: readonly AdminForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'VIP']
@@ -160,15 +160,6 @@ async function save() {
   }
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-function numberFromEvent(event: Event): number {
-  const value = Number(valueFromEvent(event))
-  return Number.isFinite(value) ? value : 0
-}
-
 onMounted(() => { void load() })
 </script>
 
@@ -262,121 +253,152 @@ onMounted(() => { void load() })
       :title="editing === 'create' ? t('admin.forum.boards.form.createTitle') : t('admin.forum.boards.form.editTitle')"
       @close="editing = null"
     >
-      <div class="grid gap-4">
-          <md-outlined-text-field
-            class="w-full"
-            data-testid="admin-forum-board-slug"
-            :label="t('admin.forum.boards.form.slug')"
-            :value="form.slug"
-            :disabled="editing !== 'create'"
-            maxlength="64"
-            :supporting-text="t('admin.forum.boards.form.slugPlaceholder')"
-            @input="form.slug = valueFromEvent($event).trim()"
-          />
-          <md-outlined-text-field
-            class="w-full"
-            data-testid="admin-forum-board-name"
-            :label="t('admin.forum.boards.form.name')"
-            :value="form.name"
-            required
-            maxlength="64"
-            @input="form.name = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            class="w-full"
-            :label="t('admin.forum.boards.form.description')"
-            :value="form.description"
-            maxlength="255"
-            @input="form.description = valueFromEvent($event)"
-          />
-          <div class="grid grid-cols-2 gap-4">
-            <md-outlined-text-field
-              class="w-full"
-              :label="t('admin.forum.boards.form.icon')"
-              :value="form.icon"
-              maxlength="128"
-              placeholder="i-lucide-coffee"
-              @input="form.icon = valueFromEvent($event).trim()"
-            />
-            <md-outlined-text-field
-              class="w-full"
-              type="number"
-              :label="t('admin.forum.boards.form.sort')"
-              :value="String(form.sort)"
-              min="0"
-              max="100000"
-              @input="form.sort = numberFromEvent($event)"
-            />
+      <div class="ui-dialog-form">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.slug') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.trim="form.slug"
+              type="text"
+              data-testid="admin-forum-board-slug"
+              :placeholder="t('admin.forum.boards.form.slugPlaceholder')"
+              :disabled="editing !== 'create'"
+              maxlength="64"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.name') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="form.name"
+              type="text"
+              data-testid="admin-forum-board-name"
+              :placeholder="t('admin.forum.boards.form.name')"
+              required
+              maxlength="64"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.description') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="form.description"
+              type="text"
+              :placeholder="t('admin.forum.boards.form.description')"
+              maxlength="255"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.icon') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model.trim="form.icon"
+                type="text"
+                maxlength="128"
+                placeholder="i-lucide-coffee"
+                class="ui-dialog-field__input"
+              >
+            </label>
           </div>
-          <div class="grid grid-cols-2 gap-4">
-            <md-outlined-select
-              class="w-full"
-              menu-positioning="fixed"
-              data-testid="admin-forum-board-category"
-              :label="t('admin.forum.boards.form.category')"
-              :value="form.categoryId"
-              @change="form.categoryId = valueFromEvent($event)"
-            >
-              <md-select-option value="">
-                <div slot="headline">{{ t('admin.forum.boards.uncategorized') }}</div>
-              </md-select-option>
-              <md-select-option v-for="option in categories" :key="option.id" :value="option.id">
-                <div slot="headline">{{ option.name }}</div>
-              </md-select-option>
-            </md-outlined-select>
-            <md-outlined-select
-              class="w-full"
-              menu-positioning="fixed"
-              :label="t('admin.forum.boards.form.status')"
-              :value="form.status"
-              @change="form.status = valueFromEvent($event) === 'HIDDEN' ? 'HIDDEN' : 'ACTIVE'"
-            >
-              <md-select-option v-for="option in (['ACTIVE', 'HIDDEN'] as const)" :key="option" :value="option">
-                <div slot="headline">{{ t(`admin.forum.boards.status.${option}`) }}</div>
-              </md-select-option>
-            </md-outlined-select>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.sort') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model.number="form.sort"
+                type="number"
+                :placeholder="t('admin.forum.boards.form.sort')"
+                min="0"
+                max="100000"
+                class="ui-dialog-field__input"
+              >
+            </label>
           </div>
-          <!-- 阅读门槛不达标的人连帖子都不列出来；发帖门槛只挡发帖 -->
-          <div class="grid grid-cols-2 gap-4">
-            <md-outlined-select
-              class="w-full"
-              menu-positioning="fixed"
-              data-testid="admin-forum-board-view-access"
-              :label="t('admin.forum.boards.form.viewAccess')"
-              :value="form.viewAccess"
-              @change="form.viewAccess = valueFromEvent($event) as AdminForumViewAccess"
-            >
-              <md-select-option v-for="option in VIEW_ACCESS" :key="option" :value="option">
-                <div slot="headline">{{ t(`admin.forum.boards.viewAccess.${option}`) }}</div>
-              </md-select-option>
-            </md-outlined-select>
-            <md-outlined-select
-              class="w-full"
-              menu-positioning="fixed"
-              data-testid="admin-forum-board-post-access"
-              :label="t('admin.forum.boards.form.postAccess')"
-              :value="form.postAccess"
-              @change="form.postAccess = valueFromEvent($event) as AdminForumPostAccess"
-            >
-              <md-select-option v-for="option in POST_ACCESS" :key="option" :value="option">
-                <div slot="headline">{{ t(`admin.forum.boards.postAccess.${option}`) }}</div>
-              </md-select-option>
-            </md-outlined-select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.category') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="form.categoryId"
+                data-testid="admin-forum-board-category"
+                :aria-label="t('admin.forum.boards.form.category')"
+                class="ui-dialog-field__input"
+              >
+                <option value="">{{ t('admin.forum.boards.uncategorized') }}</option>
+                <option v-for="option in categories" :key="option.id" :value="option.id">{{ option.name }}</option>
+              </select>
+            </label>
           </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.status') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="form.status"
+                :aria-label="t('admin.forum.boards.form.status')"
+                class="ui-dialog-field__input"
+              >
+                <option v-for="option in (['ACTIVE', 'HIDDEN'] as const)" :key="option" :value="option">
+                  {{ t(`admin.forum.boards.status.${option}`) }}
+                </option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <!-- 阅读门槛不达标的人连帖子都不列出来；发帖门槛只挡发帖 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.viewAccess') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="form.viewAccess"
+                data-testid="admin-forum-board-view-access"
+                :aria-label="t('admin.forum.boards.form.viewAccess')"
+                class="ui-dialog-field__input"
+              >
+                <option v-for="option in VIEW_ACCESS" :key="option" :value="option">
+                  {{ t(`admin.forum.boards.viewAccess.${option}`) }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.forum.boards.form.postAccess') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="form.postAccess"
+                data-testid="admin-forum-board-post-access"
+                :aria-label="t('admin.forum.boards.form.postAccess')"
+                class="ui-dialog-field__input"
+              >
+                <option v-for="option in POST_ACCESS" :key="option" :value="option">
+                  {{ t(`admin.forum.boards.postAccess.${option}`) }}
+                </option>
+              </select>
+            </label>
+          </div>
+        </div>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="editing = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">
           {{ t('admin.forum.boards.form.cancel') }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
           type="button"
           data-testid="admin-forum-board-save"
           :disabled="saving || !form.name.trim()"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="save"
         >
           {{ t('admin.forum.boards.form.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 

@@ -31,7 +31,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
-import { isAfterSalePendingError } from '../../../features/commerce/api/merchant-order'
+import { isAfterSalePendingError } from '../../../features/commerce/api/merchantOrder'
 import {
   canShip,
   formatShippingAddress,
@@ -88,11 +88,6 @@ function selectFilter(filter: OrderStatus | null, event: Event) {
     return
   }
   void orders.filterBy(filter)
-}
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 // ---------------------------------------------------------------------------
@@ -383,50 +378,66 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
 
     <ModalDialog
       :open="shipping !== null"
+      icon="i-lucide-truck"
       data-testid="merchant-ship-dialog"
       :title="t('merchant.orders.shipDialog.title')"
       @close="shipping = null"
     >
-      <form class="space-y-4" @submit.prevent="confirmShip">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <form id="merchant-ship-form" class="ui-dialog-form" @submit.prevent="confirmShip">
+        <p class="ui-dialog-lead">
           {{ t('merchant.orders.shipDialog.hint') }}
         </p>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="merchant-ship-carrier"
-          :label="t('merchant.orders.shipDialog.carrier')"
-          :value="shipForm.carrier"
-          required
-          @input="shipForm.carrier = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="merchant-ship-tracking-no"
-          :label="t('merchant.orders.shipDialog.trackingNo')"
-          :value="shipForm.trackingNo"
-          required
-          @input="shipForm.trackingNo = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="merchant-ship-note"
-          type="textarea"
-          :rows="2"
-          :label="t('merchant.orders.shipDialog.note')"
-          :value="shipForm.note"
-          @input="shipForm.note = valueFromEvent($event)"
-        />
-        <div class="flex justify-end gap-2">
-          <md-outlined-button type="button" @click="shipping = null">{{ t('common.cancel') }}</md-outlined-button>
-          <md-filled-button
-            data-testid="merchant-ship-confirm"
-            type="submit"
-            :disabled="!shipFormReady || orders.busyId.value !== null || undefined"
-          >
-            {{ t('merchant.orders.shipDialog.confirm') }}
-          </md-filled-button>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.orders.shipDialog.carrier') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="shipForm.carrier"
+              type="text"
+              data-testid="merchant-ship-carrier"
+              :placeholder="t('merchant.orders.shipDialog.carrier')"
+              required
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.orders.shipDialog.trackingNo') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="shipForm.trackingNo"
+              type="text"
+              data-testid="merchant-ship-tracking-no"
+              :placeholder="t('merchant.orders.shipDialog.trackingNo')"
+              required
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.orders.shipDialog.note') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="shipForm.note"
+              data-testid="merchant-ship-note"
+              rows="2"
+              :placeholder="t('merchant.orders.shipDialog.note')"
+              class="ui-dialog-field__input"
+            />
+          </label>
         </div>
       </form>
+      <template #actions>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="shipping = null">{{ t('common.cancel') }}</button>
+        <button
+          data-testid="merchant-ship-confirm"
+          type="button"
+          :disabled="!shipFormReady || orders.busyId.value !== null"
+          class="ui-dialog-btn ui-dialog-btn--primary"
+          @click="confirmShip"
+        >
+          {{ t('merchant.orders.shipDialog.confirm') }}
+        </button>
+      </template>
     </ModalDialog>
 
     <SideSheet

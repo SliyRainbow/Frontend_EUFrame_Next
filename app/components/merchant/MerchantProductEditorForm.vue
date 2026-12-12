@@ -12,7 +12,7 @@ import ProductCategoryPicker from '../commerce/ProductCategoryPicker.vue'
 import ProductAttributeEditor from './ProductAttributeEditor.vue'
 import ProductGalleryUploader from './ProductGalleryUploader.vue'
 import ProductSkuWorkspaceSection from './ProductSkuWorkspaceSection.vue'
-import type { ProductWorkspaceInput } from '../../features/commerce/api/merchant-product'
+import type { ProductWorkspaceInput } from '../../features/commerce/api/merchantProduct'
 import {
   buildProductWorkspacePayload,
   createProductWorkspaceDraft,
@@ -20,7 +20,7 @@ import {
   validateProductWorkspaceDraft,
   type ProductVariantMode,
   type ProductWorkspaceDraft
-} from '../../features/commerce/model/merchant-product-editor'
+} from '../../features/commerce/model/merchantProductEditor'
 import {
   isPlatformDecision,
   merchantMayList,
@@ -177,6 +177,8 @@ function submitAndList() {
 
       <ProductGalleryUploader
         v-model="draft.imageUrls"
+        v-model:video-url="draft.videoUrl"
+        :product-title="draft.title"
         :disabled="submitting"
         @uploading-change="galleryUploading = $event"
       />

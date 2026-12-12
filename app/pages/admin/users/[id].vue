@@ -18,9 +18,9 @@ import UserSanctionPanel from '../../../components/admin/users/UserSanctionPanel
 import { useAdminUserDetailPage } from '../../../composables/admin/useAdminUserDetailPage'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { routeParamId } from '../../../utils/id'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { ACCOUNT_STATUS } from '../../../features/user/api/user-admin'
+import { ACCOUNT_STATUS } from '../../../features/user/api/admin'
 
 definePageMeta({
   layout: 'admin',

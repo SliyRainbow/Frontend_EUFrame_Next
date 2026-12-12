@@ -22,7 +22,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import {
   SHOP_DISPLAY_NAME_MAX_LENGTH,
   SHOP_SUMMARY_MAX_LENGTH
-} from '../../features/commerce/model/merchant-workspace'
+} from '../../features/commerce/model/merchantWorkspace'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 

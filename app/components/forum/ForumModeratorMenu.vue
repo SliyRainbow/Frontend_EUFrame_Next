@@ -16,7 +16,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import type { ForumTopicModerationAction } from '../../features/forum/api/forum-moderation'
+import type { ForumTopicModerationAction } from '../../features/forum/api/moderation'
 import type { ForumTopicDetail } from '../../features/forum/api/forum'
 
 const props = defineProps<{ topic: ForumTopicDetail }>()

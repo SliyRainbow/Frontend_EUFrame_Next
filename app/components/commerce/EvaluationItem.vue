@@ -2,13 +2,13 @@
 /**
  * 店面和商户工作台共用的公开评价展示。
  *
- * 匿名评价不展示作者，系统默认好评单独标识；商品信息和回复区域由选项及插槽提供。
+ * 匿名评价隐去作者并展示匿名图标；非匿名的系统默认好评正常展示买家头像与昵称，并附带默认好评标识与说明。
  */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import EvaluationStars from './EvaluationStars.vue'
 import EvaluationPhotos from './EvaluationPhotos.vue'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { formatEvaluationDate } from '../../features/commerce/presentation/evaluation'
 import type { PublicEvaluation } from '../../features/commerce/model/evaluation'
 
@@ -22,12 +22,15 @@ const { t, locale } = useI18n()
 const avatarFailed = ref(false)
 const avatarUrl = computed(() => (avatarFailed.value ? '' : safeImageUrl(props.evaluation.author?.avatar ?? null)))
 const authorName = computed(() => {
+  if (props.evaluation.author?.displayName) return props.evaluation.author.displayName
+  if (props.evaluation.anonymous) return t('pages.market.evaluations.anonymous')
   if (props.evaluation.systemDefault) return t('pages.market.evaluations.systemDefault')
-  return props.evaluation.author?.displayName ?? t('pages.market.evaluations.anonymous')
+  return t('pages.market.evaluations.anonymous')
 })
 const placeholderIcon = computed(() => {
-  if (props.evaluation.systemDefault) return 'i-lucide-badge-check'
-  return props.evaluation.author ? 'i-lucide-user' : 'i-lucide-venetian-mask'
+  if (props.evaluation.author) return 'i-lucide-user'
+  if (props.evaluation.anonymous) return 'i-lucide-venetian-mask'
+  return props.evaluation.systemDefault ? 'i-lucide-badge-check' : 'i-lucide-venetian-mask'
 })
 </script>
 
@@ -39,10 +42,17 @@ const placeholderIcon = computed(() => {
     </span>
 
     <div class="min-w-0 flex-1 space-y-2">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span data-testid="evaluation-author" class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ authorName }}</span>
         <EvaluationStars :score="evaluation.score" />
-        <time class="text-xs text-[var(--md-sys-color-on-surface-variant)]" :datetime="evaluation.createdAt">
+        <span
+          v-if="evaluation.systemDefault && evaluation.author"
+          data-testid="evaluation-default-badge"
+          class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] leading-none text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('pages.market.evaluations.systemDefault') }}
+        </span>
+        <time class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]" :datetime="evaluation.createdAt">
           {{ formatEvaluationDate(evaluation.createdAt, locale) }}
         </time>
       </div>

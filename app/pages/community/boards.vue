@@ -10,7 +10,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { ForumBoard } from '../../features/forum/api/forum'
-import { groupForumBoards } from '../../features/forum/presentation/forum-board-groups'
+import { groupForumBoards } from '../../features/forum/presentation/boardGroups'
 
 const { t } = useI18n()
 useSeo({

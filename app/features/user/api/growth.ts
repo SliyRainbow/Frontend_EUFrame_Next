@@ -3,7 +3,7 @@
  *
  * 请求复用共享 HTTP 配置，业务状态由签到和成长组合函数维护。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 
 export interface SignInCalendarVO {
   year: number
@@ -78,11 +78,17 @@ export interface GrowthStatsVO {
 export interface GrowthServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
   /**
    * 已登录用户的 token（不带 "Bearer " 前缀）。
    * Cookie 鉴权改造后大多数情况不传——后端从 cookie 读 user。保留兼容非浏览器调用方。
    */
   token?: string
+}
+
+export interface ExperienceLogsRequest {
+  page?: number
+  size?: number
 }
 
 export interface PublicGrowthServiceOptions {
@@ -144,5 +150,24 @@ export async function fetchLevelRules(options: PublicGrowthServiceOptions = {}):
       buildOptions({ apiBase: options.apiBase, token: options.token })
     ),
     'api.user.fetchLevelRules'
+  )
+}
+
+export async function fetchExperienceLogs(
+  request: ExperienceLogsRequest,
+  options: GrowthServiceOptions = {}
+): Promise<SpringPage<GrowthExpLogVO>> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  return unwrap(
+    () => fetcher<SpringPage<GrowthExpLogVO>>(
+      '/api/v1/growth/experience-logs',
+      buildOptions({
+        apiBase: options.apiBase,
+        token: options.token,
+        signal: options.signal,
+        query: { page: request.page, size: request.size }
+      })
+    ),
+    'api.user.fetchExperienceLogs'
   )
 }

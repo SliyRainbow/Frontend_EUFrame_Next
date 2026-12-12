@@ -1,9 +1,9 @@
 import { computed, type Ref } from 'vue'
 import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
-import { fetchForumSubjects, fetchForumSubject } from '../../features/forum/api/forum-subjects'
+import { fetchForumSubjects, fetchForumSubject } from '../../features/forum/api/subjects'
 import { ApiError, type Fetcher } from '../../services/http'
-import type { ForumSubject } from '../../features/forum/model/forum-subject'
+import type { ForumSubject } from '../../features/forum/model/subject'
 
 interface SubjectSnapshot {
   owner: string

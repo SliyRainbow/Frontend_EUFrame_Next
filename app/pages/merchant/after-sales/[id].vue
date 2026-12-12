@@ -25,20 +25,20 @@ import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { isAfterSaleConflict } from '../../../features/commerce/api/after-sale'
+import { isAfterSaleConflict } from '../../../features/commerce/api/afterSale'
 import {
   approveAfterSale,
   fetchMerchantAfterSale,
   isReturnAddressMissingError,
   receiveAfterSaleReturn,
   rejectAfterSale
-} from '../../../features/commerce/api/merchant-after-sale'
+} from '../../../features/commerce/api/merchantAfterSale'
 import {
   AFTER_SALE_TEXT_MAX_LENGTH,
   merchantCanAnswer,
   merchantCanReceiveReturn,
   type AfterSaleDetail
-} from '../../../features/commerce/model/after-sale'
+} from '../../../features/commerce/model/afterSale'
 import {
   afterSaleDeadlineHint,
   afterSaleRefundValue,
@@ -49,7 +49,7 @@ import {
   refundRouteLabel,
   refundValueLabel,
   resolutionAuthor
-} from '../../../features/commerce/presentation/after-sale'
+} from '../../../features/commerce/presentation/afterSale'
 import { routeParamId } from '../../../utils/id'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
@@ -149,11 +149,6 @@ function confirmReceive() {
   void act(signal => receiveAfterSaleReturn(afterSaleId.value, { apiBase, signal }), 'merchant.afterSales.receive.done')
 }
 
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 /** 「¥79.80（退回买家的余额）」：确认框里说清楚退多少、退到哪。 */
 const refundSummary = computed(() => {
   const sale = afterSale.value
@@ -222,9 +217,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
           <NuxtLink
             :to="`/merchant/orders?orderId=${encodeURIComponent(afterSale.orderId)}`"
             data-testid="merchant-after-sale-order"
-            class="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline sm:text-sm"
+            class="inline-flex items-center gap-1 text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline sm:text-sm"
           >
-            {{ t('merchant.afterSales.order', { no: afterSale.orderNo }) }}
+            <span>{{ t('merchant.afterSales.orderLabel') }} <span class="font-mono tabular-nums">{{ afterSale.orderNo }}</span></span>
             <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" />
           </NuxtLink>
         </div>
@@ -341,70 +336,75 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
     <ModalDialog
       :open="dialog === 'approve'"
+      icon="i-lucide-circle-check"
       :title="t('merchant.afterSales.approve.title')"
       data-testid="merchant-after-sale-approve-dialog"
       @close="dialog = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ afterSale?.type === 'RETURN_AND_REFUND'
           ? t('merchant.afterSales.approve.returnAndRefund')
           : t('merchant.afterSales.approve.refundOnly', { refund: refundSummary }) }}
       </p>
       <template #actions>
-        <md-text-button @click="dialog = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="merchant-after-sale-approve-confirm" :disabled="busy || undefined" @click="confirmApprove">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="merchant-after-sale-approve-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmApprove">
           {{ t('merchant.afterSales.approve.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
     <ModalDialog
       :open="dialog === 'reject'"
+      icon="i-lucide-circle-x"
       :title="t('merchant.afterSales.reject.title')"
       max-width="32rem"
       data-testid="merchant-after-sale-reject-dialog"
       @close="dialog = null"
     >
-      <div class="space-y-3">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.afterSales.reject.hint') }}</p>
-        <md-outlined-text-field
-          class="w-full"
-          type="textarea"
-          rows="4"
-          required
-          data-testid="merchant-after-sale-reject-note"
-          :label="t('merchant.afterSales.reject.note')"
-          :placeholder="t('merchant.afterSales.reject.placeholder')"
-          :value="rejectNote"
-          :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
-          @input="rejectNote = valueFromEvent($event)"
-        />
-        <p class="text-right text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('pages.afterSales.request.reasonCount', { count: rejectNote.trim().length, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
-        </p>
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">{{ t('merchant.afterSales.reject.hint') }}</p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.afterSales.reject.note') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="rejectNote"
+              rows="4"
+              required
+              data-testid="merchant-after-sale-reject-note"
+              :placeholder="t('merchant.afterSales.reject.placeholder')"
+              :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            />
+          </label>
+          <p class="ui-dialog-field__hint m-0 text-right tabular-nums">
+            {{ t('pages.afterSales.request.reasonCount', { count: rejectNote.trim().length, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
+          </p>
+        </div>
       </div>
       <template #actions>
-        <md-text-button @click="dialog = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="merchant-after-sale-reject-confirm" :disabled="!rejectReady || busy || undefined" @click="confirmReject">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="merchant-after-sale-reject-confirm" :disabled="!rejectReady || busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmReject">
           {{ t('merchant.afterSales.reject.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
     <ModalDialog
       :open="dialog === 'receive'"
+      icon="i-lucide-package-check"
       :title="t('merchant.afterSales.receive.title')"
       data-testid="merchant-after-sale-receive-dialog"
       @close="dialog = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t('merchant.afterSales.receive.hint', { refund: refundSummary }) }}
       </p>
       <template #actions>
-        <md-text-button @click="dialog = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="merchant-after-sale-receive-confirm" :disabled="busy || undefined" @click="confirmReceive">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="merchant-after-sale-receive-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmReceive">
           {{ t('merchant.afterSales.receive.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </section>

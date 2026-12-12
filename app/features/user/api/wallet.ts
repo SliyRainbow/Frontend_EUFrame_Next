@@ -9,7 +9,8 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type SpringPage } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { WalletRechargeStatus } from '../../commerce/api/wallet-recharge'
+
+export type WalletRechargeStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CLOSED' | 'FAILED'
 
 export type WalletTransactionType = 'BALANCE' | 'POINTS'
 

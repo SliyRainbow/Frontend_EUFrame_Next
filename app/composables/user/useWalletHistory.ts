@@ -12,6 +12,9 @@ interface WalletHistoryState {
   error: unknown
 }
 
+/** 单页展示 8 条资产流水，保证首屏连同概览卡片与底栏分页器可在一屏内完整浏览。 */
+export const WALLET_HISTORY_PAGE_SIZE = 8
+
 /** Per-view wallet history. Tab caches and pending reads never survive a session change. */
 export function useWalletHistory(selectedTab: MaybeRefOrGetter<WalletTransactionType> = 'BALANCE') {
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
@@ -29,7 +32,7 @@ export function useWalletHistory(selectedTab: MaybeRefOrGetter<WalletTransaction
     const owner = currentUser.value?.id
     states[tab] = { page: states[tab].current === page ? states[tab].page : null, current: page, pending: true, error: null }
     try {
-      const result = await fetchWalletHistory({ page, size: 20, type: tab }, { apiBase, signal: request.signal })
+      const result = await fetchWalletHistory({ page, size: WALLET_HISTORY_PAGE_SIZE, type: tab }, { apiBase, signal: request.signal })
       if (!request.current()) return false
       if (result.content.some(row => row.userId !== owner)) throw new Error('Wallet response ownership mismatch')
       states[tab].page = result

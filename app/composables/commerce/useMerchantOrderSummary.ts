@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { useRuntimeConfig } from '#imports'
-import { fetchMerchantOrderSummary, type MerchantOrderSummary } from '../../features/commerce/api/merchant-order'
+import { fetchMerchantOrderSummary, type MerchantOrderSummary } from '../../features/commerce/api/merchantOrder'
 import { useSessionResource } from '../auth/useSessionResource'
 import type { OrderStatus } from '../../features/commerce/model/order'
 

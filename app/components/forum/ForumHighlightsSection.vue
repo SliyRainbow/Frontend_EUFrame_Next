@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ForumHighlightCarousel from './ForumHighlightCarousel.vue'
-import type { ForumHighlight } from '../../features/forum/model/forum-highlight'
+import type { ForumHighlight } from '../../features/forum/model/highlight'
 
 defineProps<{ items: ForumHighlight[]; loading: boolean }>()
 </script>

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { ForumBoard, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
-import { groupForumBoards } from '../../features/forum/presentation/forum-board-groups'
+import { groupForumBoards } from '../../features/forum/presentation/boardGroups'
 
 const props = withDefaults(defineProps<{
   boards: ForumBoard[]

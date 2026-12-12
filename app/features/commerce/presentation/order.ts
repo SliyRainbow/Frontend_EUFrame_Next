@@ -50,6 +50,70 @@ function chargeCurrencies(order: Order): { cash: boolean; points: boolean } {
   return cash || points ? { cash, points } : { cash: true, points: true }
 }
 
+export interface OrderPriceValue {
+  amount: string | null
+  points: number | null
+  combined?: boolean
+}
+
+export function orderLineTotalPrice(line: OrderLine): OrderPriceValue {
+  return {
+    amount: line.unitPriceAmount === null ? null : line.lineTotalAmount,
+    points: line.unitPricePoints === null ? null : line.lineTotalPoints
+  }
+}
+
+export function orderTotalPrice(order: Order): OrderPriceValue {
+  const cash = isCashPayable(order)
+  const points = isPointsPayable(order)
+  if (cash || points) {
+    return {
+      amount: cash ? order.totalAmount : null,
+      points: points ? order.totalPoints : null
+    }
+  }
+  return {
+    amount: !isZeroAmount(order.totalAmount) ? order.totalAmount : null,
+    points: order.totalPoints > 0 ? order.totalPoints : null,
+    combined: true
+  }
+}
+
+export interface OrderChargePrices {
+  goods: OrderPriceValue
+  discount: OrderPriceValue | null
+  discountCashOnly: boolean
+  shipping: OrderPriceValue | null
+}
+
+export function orderChargePrices(order: Order): OrderChargePrices {
+  const { cash, points } = chargeCurrencies(order)
+  const goodsAmount = sumAmounts(order.lines.map((line) => (line.unitPriceAmount === null ? null : line.lineTotalAmount)))
+  const goodsPoints = order.lines.reduce((sum, line) => sum + (line.unitPricePoints === null ? 0 : line.lineTotalPoints), 0)
+  const shippingAmount = cash && !isZeroAmount(order.shippingAmount) ? order.shippingAmount : null
+  const shippingPoints = points && order.shippingPoints > 0 ? order.shippingPoints : null
+  const discounted = cash && !isZeroAmount(order.discountAmount)
+  return {
+    goods: { amount: cash ? goodsAmount ?? '0' : null, points: points ? goodsPoints : null },
+    discount: discounted ? { amount: order.discountAmount, points: null } : null,
+    discountCashOnly: discounted && points,
+    shipping: shippingAmount === null && shippingPoints === null ? null : { amount: shippingAmount, points: shippingPoints }
+  }
+}
+
+/** 是否存在运费或满减差额（即「商品总额 ≠ 最终实付/应付」）；包邮且无优惠时无需重复罗列相等的商品金额。 */
+export function hasOrderChargeAdjustment(order: Order): boolean {
+  const charges = orderChargePrices(order)
+  return charges.discount !== null || charges.shipping !== null
+}
+
+/** 按支付状态区分金额文案：已付称「实付款」，待付称「应付款」，未付即取消称「订单金额」。 */
+export function orderAmountLabelKey(order: Pick<Order, 'paidAt' | 'status'>): string {
+  if (order.paidAt) return 'pages.orders.paidAmount'
+  if (order.status === 'PENDING_PAYMENT') return 'pages.orders.payableAmount'
+  return 'pages.orders.orderAmount'
+}
+
 export function orderChargeLabels(order: Order, t: Translate): OrderChargeLabels {
   const { cash, points } = chargeCurrencies(order)
   const goodsAmount = sumAmounts(order.lines.map((line) => (line.unitPriceAmount === null ? null : line.lineTotalAmount)))

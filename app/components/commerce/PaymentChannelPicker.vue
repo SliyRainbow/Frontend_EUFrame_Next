@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { fetchPaymentChannels, type OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
+import { fetchPaymentChannels, type OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 
 const props = withDefaults(defineProps<{ modelValue: OnlinePaymentChannel | null; disabled?: boolean; deferred?: boolean }>(), { disabled: false, deferred: false })

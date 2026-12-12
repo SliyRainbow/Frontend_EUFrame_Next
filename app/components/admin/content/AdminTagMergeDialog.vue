@@ -10,10 +10,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import SearchField from '../../ui/SearchField.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { fetchAdminContentTags } from '../../../features/content/api/content-tag-admin'
+import { fetchAdminContentTags } from '../../../features/content/api/tagAdmin'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import type { AdminContentTag, ContentTagRef } from '../../../features/content/model/content-tag'
+import type { AdminContentTag, ContentTagRef } from '../../../features/content/model/tag'
 
 const props = defineProps<{
   /** 要并掉的标签；null 时关闭 */
@@ -88,8 +88,8 @@ async function search(value: string) {
     max-width="32rem"
     @close="emit('close')"
   >
-    <div v-if="source" class="space-y-4">
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+    <div v-if="source" class="ui-dialog-form">
+      <p class="ui-dialog-lead">
         {{ t('admin.contentTags.merge.hint') }}
       </p>
       <SearchField
@@ -113,29 +113,30 @@ async function search(value: string) {
           <UIcon v-if="selected?.id === tag.id" slot="end" name="i-lucide-check" />
         </md-list-item>
       </md-list>
-      <p v-else-if="searched && !searching" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <p v-else-if="searched && !searching" class="ui-dialog-lead !mb-0">
         {{ t('admin.contentTags.merge.noCandidates') }}
       </p>
 
       <p
         v-if="selected"
         data-testid="admin-tag-merge-consequence"
-        class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]"
+        class="m-0 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]"
       >
         {{ t('admin.contentTags.merge.consequence', { alias: source.name, canonical: selected.name, count: source.usageCount }) }}
       </p>
-
-      <div class="flex justify-end gap-2">
-        <md-outlined-button type="button" @click="emit('close')">{{ t('common.cancel') }}</md-outlined-button>
-        <md-filled-button
-          data-testid="admin-tag-merge-confirm"
-          :disabled="!selected || merging || undefined"
-          @click="selected && emit('confirm', selected)"
-        >
-          {{ t('admin.contentTags.merge.confirm') }}
-        </md-filled-button>
-      </div>
     </div>
+    <template #actions>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
+        data-testid="admin-tag-merge-confirm"
+        :disabled="!selected || merging"
+        class="ui-dialog-btn ui-dialog-btn--primary"
+        @click="selected && emit('confirm', selected)"
+      >
+        {{ t('admin.contentTags.merge.confirm') }}
+      </button>
+    </template>
   </ModalDialog>
 </template>
 

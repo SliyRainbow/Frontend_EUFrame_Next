@@ -18,7 +18,7 @@ import { useInterestProfile } from '../../../composables/recommendation/useInter
 import { useInterests } from '../../../composables/recommendation/useInterests'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
-import type { ContentTagRef } from '../../../features/content/model/content-tag'
+import type { ContentTagRef } from '../../../features/content/model/tag'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -58,7 +58,7 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-interests-page" class="space-y-5">
+  <section data-testid="account-interests-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <AccountSubpageHeader
       back-to="/account/recommendation"
       :back-label="t('recommendation.settings.back')"
@@ -68,7 +68,7 @@ useSeo({
 
     <section
       data-testid="account-interests-declared"
-      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
+      class="ef-account-subcard px-4 py-4 sm:px-5"
     >
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.declared') }}</h2>
@@ -101,7 +101,7 @@ useSeo({
 
     <section
       data-testid="account-interests-inferred"
-      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
+      class="ef-account-subcard px-4 py-4 sm:px-5"
     >
       <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.inferred') }}</h2>
       <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.interests.inferredHint') }}</p>

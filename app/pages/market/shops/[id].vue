@@ -15,7 +15,7 @@ useSeo({ title: () => shop.value?.displayName ?? t('pages.market.shop.title'), d
 </script>
 
 <template>
-  <div data-testid="storefront-shop-page" class="space-y-6">
+  <div data-testid="storefront-shop-page" class="mx-auto w-full max-w-[96rem] space-y-6">
     <LoadErrorState v-if="error" :message="t(error.statusCode === 404 ? 'pages.market.shop.notFound' : 'pages.market.shop.loadFailed')" :retryable="error.statusCode !== 404" :pending="pending" @retry="refresh()" />
     <template v-else-if="shop">
       <StorefrontShopHeader :merchant-id="shop.id" :name="shop.displayName" :avatar-url="shop.avatarUrl" :summary="shop.summary" :show-visit="false" />

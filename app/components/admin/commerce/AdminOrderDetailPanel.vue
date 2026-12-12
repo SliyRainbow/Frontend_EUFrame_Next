@@ -19,8 +19,8 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { fetchAdminOrder } from '../../../features/commerce/api/order-admin'
-import type { AdminOrderDetail } from '../../../features/commerce/model/order-admin'
+import { fetchAdminOrder } from '../../../features/commerce/api/orderAdmin'
+import type { AdminOrderDetail } from '../../../features/commerce/model/orderAdmin'
 import {
   formatShippingAddress,
   isCashPayable,
@@ -28,7 +28,7 @@ import {
   type Order,
   type OrderLine
 } from '../../../features/commerce/model/order'
-import type { AfterSale, Refund } from '../../../features/commerce/model/after-sale'
+import type { AfterSale, Refund } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../../utils/amount'
 import { isValidId } from '../../../utils/id'

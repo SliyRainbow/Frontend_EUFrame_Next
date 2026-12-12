@@ -9,7 +9,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
-import { sendAdminTestMail, type MailTestResult } from '../../../features/system/api/system-admin'
+import { sendAdminTestMail, type MailTestResult } from '../../../features/system/api/admin'
 
 const PANEL = 'admin.system.mailTest'
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

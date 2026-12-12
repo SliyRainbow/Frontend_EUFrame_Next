@@ -21,8 +21,8 @@ import { useAdminUsers } from '../../../composables/admin/useAdminUsers'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
-import { ACCOUNT_STATUS } from '../../../features/user/api/user-admin'
-import type { AdminUserView } from '../../../features/user/api/user-admin'
+import { ACCOUNT_STATUS } from '../../../features/user/api/admin'
+import type { AdminUserView } from '../../../features/user/api/admin'
 
 definePageMeta({
   layout: 'admin',

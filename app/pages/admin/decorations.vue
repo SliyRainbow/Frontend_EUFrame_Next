@@ -19,10 +19,10 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { deleteCatalogItem, fetchCatalog, type CatalogItem } from '../../features/decoration/api/decoration-admin'
+import { deleteCatalogItem, fetchCatalog, type CatalogItem } from '../../features/decoration/api/admin'
 import { DECORATION_KINDS, type DecorationKind } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { durationLabel, priceSummary } from '../../features/system-shop/presentation/wallet-price'
+import { durationLabel, priceSummary } from '../../features/system-shop/presentation/walletPrice'
 
 definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
 
@@ -256,14 +256,14 @@ onMounted(() => { void load() })
       data-testid="admin-decorations-delete-dialog"
       @close="deleting = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">
+      <p class="ui-dialog-lead">
         {{ t('admin.decorations.deleteConfirm', { name: deleting?.name ?? '' }) }}
       </p>
       <template #actions>
-        <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button class="ui-danger-action" data-testid="admin-decorations-delete-confirm" :disabled="deletingBusy || undefined" @click="confirmDelete">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="admin-decorations-delete-confirm" :disabled="deletingBusy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDelete">
           {{ t('admin.decorations.delete') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

@@ -18,6 +18,8 @@ export interface StorefrontProduct {
   subtitle: string | null
   description: string | null
   coverUrl: string | null
+  /** 商品详情首屏主图介绍视频地址；未配置或列表卡片响应中为 null。 */
+  videoUrl: string | null
   /**
    * 商品图册，顺序即商户排的展示顺序，首图通常与 `coverUrl` 同一张。
    *

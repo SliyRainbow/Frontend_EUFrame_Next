@@ -3,7 +3,7 @@ import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { ShopOffers } from '../model/promotion'
 import type { ProductCategoryOption, StorefrontDiscovery, StorefrontProduct, StorefrontSort } from '../model/storefront'
-import { mapShippingPolicy, mapSpendDiscount } from './merchant-promotion'
+import { mapShippingPolicy, mapSpendDiscount } from './merchantPromotion'
 
 /**
  * 店面接口。
@@ -66,10 +66,11 @@ export async function fetchStorefrontDiscovery(options: StorefrontRequestOptions
  * 曾经没做这层归一：详情页带出去的 skuId 是字符串、详情接口回来的 sku.id 是数字，
  * 结算页 `===` 比较永远落空，直接表现成"没有可结算的商品"。
  */
-export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' | 'categoryId' | 'skus' | 'minPriceAmount' | 'originalAmount' | 'skuCount' | 'imageUrls' | 'attributes' | 'productDiscount'> & {
+export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' | 'categoryId' | 'videoUrl' | 'skus' | 'minPriceAmount' | 'originalAmount' | 'skuCount' | 'imageUrls' | 'attributes' | 'productDiscount'> & {
   id: ApiId
   merchantId: ApiId
   categoryId: ApiId | null
+  videoUrl?: StorefrontProduct['videoUrl'] | null
   /** BigDecimal 线上是 JSON number：进模型前归一成字符串 */
   minPriceAmount: ApiAmount
   originalAmount?: ApiAmount
@@ -101,6 +102,7 @@ export function mapStorefrontProduct(wire: StorefrontProductWire): StorefrontPro
     id: normalizeId(wire.id, 'storefront product id'),
     merchantId: normalizeId(wire.merchantId, 'storefront product merchant id'),
     categoryId: wire.categoryId == null ? null : normalizeId(wire.categoryId, 'storefront product category id'),
+    videoUrl: wire.videoUrl ?? null,
     minPriceAmount: normalizeAmount(wire.minPriceAmount),
     originalAmount: normalizeAmount(wire.originalAmount),
     skuCount: wire.skuCount ?? 0,

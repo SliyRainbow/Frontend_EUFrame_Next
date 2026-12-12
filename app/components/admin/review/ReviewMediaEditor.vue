@@ -6,13 +6,13 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
-import { useMediaUpload } from '../../../composables/content/useMediaUpload'
+import { useMediaUpload } from '../../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import type { UploadCategoryKey } from '../../../types/system'
-import { fileExtension, uploadCategoryOfMediaKind } from '../../../utils/upload-policy'
-import type { ReviewMediaItem } from '../../../features/content/model/content-review'
-import type { ModeratorAttachmentPayload, ModeratorMediaReplacementPayload } from '../../../features/content/api/content-review'
-import { resolveErrorMessage } from '../../../utils/error-message'
+import { fileExtension, uploadCategoryOfMediaKind } from '../../../utils/uploadPolicy'
+import type { ReviewMediaItem } from '../../../features/content/model/review'
+import type { ModeratorAttachmentPayload, ModeratorMediaReplacementPayload } from '../../../features/content/api/review'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const REFERENCE_COLLAPSE_LIMIT = 6
 

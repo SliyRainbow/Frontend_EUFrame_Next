@@ -11,7 +11,7 @@ import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useForumQuickPost } from '../../composables/forum/useForumQuickPost'
 import { useAutoGrowTextarea } from '../../composables/ui/useAutoGrowTextarea'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
-import { QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/forum-topic-writing'
+import { QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/topicWriting'
 import type { ForumBoard, ForumTopicDetail } from '../../features/forum/api/forum'
 
 const props = withDefaults(defineProps<{ boards: ForumBoard[]; activeBoard: string | null; boardsPending: boolean; activeSubject?: string }>(), { activeSubject: '' })

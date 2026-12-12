@@ -27,7 +27,7 @@ import {
   deleteCategory,
   fetchAdminCategories,
   updateCategory
-} from '../../../features/commerce/api/category-admin'
+} from '../../../features/commerce/api/categoryAdmin'
 import {
   CATEGORY_DESCRIPTION_MAX_LENGTH,
   CATEGORY_NAME_MAX_LENGTH,
@@ -103,16 +103,6 @@ const formIsValid = computed(() =>
   && form.value.displayName.trim().length <= CATEGORY_NAME_MAX_LENGTH
   && form.value.description.length <= CATEGORY_DESCRIPTION_MAX_LENGTH
 )
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-function numberFromEvent(event: Event): number {
-  const value = Number(valueFromEvent(event))
-  return Number.isFinite(value) ? value : 0
-}
 
 function handleError(error: unknown) {
   // 页面已用 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
@@ -364,73 +354,91 @@ onMounted(() => { void load() })
       data-testid="admin-categories-form-dialog"
       @close="editing = null"
     >
-      <div class="space-y-4">
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-categories-form-slug"
-          :label="t('admin.categories.form.slug')"
-          :value="form.slug"
-          required
-          :error="slugInvalid"
-          :error-text="slugInvalid ? t('admin.categories.form.slugInvalid') : ''"
-          :supporting-text="t('admin.categories.form.slugHint')"
-          @input="form.slug = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-categories-form-name"
-          :label="t('admin.categories.form.displayName')"
-          :value="form.displayName"
-          required
-          :maxlength="CATEGORY_NAME_MAX_LENGTH"
-          @input="form.displayName = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-categories-form-description"
-          type="textarea"
-          :rows="3"
-          :label="t('admin.categories.form.description')"
-          :value="form.description"
-          :maxlength="CATEGORY_DESCRIPTION_MAX_LENGTH"
-          @input="form.description = valueFromEvent($event)"
-        />
-        <md-outlined-select
-          class="w-full"
-          menu-positioning="fixed"
-          data-testid="admin-categories-form-parent"
-          :label="t('admin.categories.form.parent')"
-          :value="form.parentId"
-          @change="form.parentId = valueFromEvent($event)"
-        >
-          <md-select-option value=""><div slot="headline">{{ t('admin.categories.form.root') }}</div></md-select-option>
-          <md-select-option
-            v-for="option in parentOptions"
-            :key="option.id"
-            :value="option.id"
-          >
-            <div slot="headline">{{ option.displayName }}</div>
-          </md-select-option>
-        </md-outlined-select>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-categories-form-position"
-          type="number"
-          :label="t('admin.categories.form.position')"
-          :value="String(form.position)"
-          min="0"
-          @input="form.position = numberFromEvent($event)"
-        />
+      <div class="ui-dialog-form">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.categories.form.slug') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="form.slug"
+              type="text"
+              data-testid="admin-categories-form-slug"
+              :placeholder="t('admin.categories.form.slug')"
+              required
+              :aria-invalid="slugInvalid || undefined"
+              class="ui-dialog-field__input"
+            >
+          </label>
+          <p v-if="slugInvalid" class="ui-dialog-error">{{ t('admin.categories.form.slugInvalid') }}</p>
+          <p v-else class="ui-dialog-field__hint m-0">{{ t('admin.categories.form.slugHint') }}</p>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.categories.form.displayName') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="form.displayName"
+              type="text"
+              data-testid="admin-categories-form-name"
+              :placeholder="t('admin.categories.form.displayName')"
+              required
+              :maxlength="CATEGORY_NAME_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.categories.form.description') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="form.description"
+              data-testid="admin-categories-form-description"
+              rows="3"
+              :placeholder="t('admin.categories.form.description')"
+              :maxlength="CATEGORY_DESCRIPTION_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.categories.form.parent') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="form.parentId"
+                data-testid="admin-categories-form-parent"
+                :aria-label="t('admin.categories.form.parent')"
+                class="ui-dialog-field__input"
+              >
+                <option value="">{{ t('admin.categories.form.root') }}</option>
+                <option v-for="option in parentOptions" :key="option.id" :value="option.id">{{ option.displayName }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.categories.form.position') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model.number="form.position"
+                type="number"
+                data-testid="admin-categories-form-position"
+                :placeholder="t('admin.categories.form.position')"
+                min="0"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+        </div>
       </div>
       <template #actions>
-        <md-text-button @click="editing = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-categories-form-confirm"
-          :disabled="!formIsValid || saving || undefined"
+          :disabled="!formIsValid || saving"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmForm"
         >
           {{ t('common.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
@@ -441,19 +449,20 @@ onMounted(() => { void load() })
       data-testid="admin-categories-delete-dialog"
       @close="deleting = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t('admin.categories.deleteHint', { name: deleting?.displayName ?? '' }) }}
       </p>
       <template #actions>
-        <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-categories-delete-confirm"
-          :disabled="busyId !== null || undefined"
+          :disabled="busyId !== null"
           @click="confirmDelete"
         >
           {{ t('admin.categories.delete') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

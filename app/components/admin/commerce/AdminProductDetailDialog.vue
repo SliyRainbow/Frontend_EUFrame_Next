@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import RichTextContent from '../../common/RichTextContent.vue'
+import RichTextContent from '../../shared/RichTextContent.vue'
+import ShowcaseVideoPlayer from '../../media/ShowcaseVideoPlayer.vue'
 /**
- * 商品审核详情，展示图册、规格、参数及正文。
+ * 商品审核详情，展示主图视频、图册、规格、参数及正文。
  *
  * 图片可打开原图检查；处置按钮发出事件，由页面统一执行操作和刷新。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
 import { formatOrderTime, priceOptionsLabel } from '../../../features/commerce/presentation/order'
 import type { AdminProduct, ProductSku } from '../../../features/commerce/model/product'
 
@@ -42,6 +43,7 @@ const images = computed<string[]>(() => {
 })
 const mainImage = computed(() => images.value[0] ?? '')
 const otherImages = computed(() => images.value.slice(1))
+const videoSrc = computed(() => safeMediaUrl(props.product?.videoUrl))
 
 watch(() => props.product?.id, () => {
   failedImages.value = new Set()
@@ -89,6 +91,23 @@ function stockLabel(sku: ProductSku): string {
 
       <div class="grid gap-6 md:grid-cols-[18rem_minmax(0,1fr)]">
         <div class="space-y-2">
+          <div
+            v-if="videoSrc"
+            data-testid="admin-product-detail-video-box"
+            class="relative aspect-video w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-black"
+          >
+            <ShowcaseVideoPlayer
+              :src="videoSrc"
+              :poster="mainImage || undefined"
+              :title="product.title"
+              :active="false"
+              test-id-prefix="admin-product-detail-video"
+            />
+            <span class="pointer-events-none absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
+              {{ t('admin.products.detail.showcaseVideo') }}
+            </span>
+          </div>
+
           <div class="relative aspect-square w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)]">
             <a
               v-if="mainImage"
@@ -211,22 +230,26 @@ function stockLabel(sku: ProductSku): string {
     </div>
 
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t('admin.products.detail.close') }}</md-text-button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('admin.products.detail.close') }}</button>
       <template v-if="product?.status === 'IN_REVIEW'">
-        <md-outlined-button
+        <button
+          type="button"
           data-testid="admin-product-detail-reject"
-          :disabled="busy || undefined"
+          :disabled="busy"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           @click="decide('reject')"
         >
           {{ t('admin.products.reject') }}
-        </md-outlined-button>
-        <md-filled-button
+        </button>
+        <button
+          type="button"
           data-testid="admin-product-detail-approve"
-          :disabled="busy || undefined"
+          :disabled="busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="decide('approve')"
         >
           {{ t('admin.products.approve') }}
-        </md-filled-button>
+        </button>
       </template>
     </template>
   </ModalDialog>

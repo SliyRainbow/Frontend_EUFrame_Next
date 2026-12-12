@@ -5,12 +5,12 @@
 import { computed, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
-import ProfileHero from '../shared/ProfileHero.vue'
+import ProfileHero from '../user/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { UserProfileVO } from '../../features/user/api/profile'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const props = defineProps<{
   profile: UserProfileVO | null

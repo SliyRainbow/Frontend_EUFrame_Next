@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /**
- * 购物车：按商户分组的淘宝式购物车。
+ * 购物车页面：按所属商户分组展示商品条目。
  *
- * 选中是前端本地状态（见 useCart），「去结算」在本页弹出确认订单（CheckoutDialog），
- * 把选中的条目直接交给它——不再跳去单独的结算页。
- *
- * 失效条目（商品下架/删除、规格停用）置灰、标原因、不可勾选：
- * 它们买不了，选了也只会被后端拒绝。
+ * 勾选状态由前端 `useCart` 维护，触发结算时在当前页唤起 `CheckoutDialog` 并传入当前已选条目的快照；
+ * 已下架、删除或规格停用的失效条目禁用勾选并展示不可购买原因。
  */
 import { onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
@@ -20,7 +17,7 @@ import type { CheckoutSource } from '../../composables/commerce/useCheckout'
 import { useCart } from '../../composables/commerce/useCart'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useSeo } from '../../composables/ui/useSeo'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { cartLineAmount, cartLinePoints, type CartItem } from '../../features/commerce/model/cart'
 import { MAX_PURCHASE_QUANTITY } from '../../features/commerce/model/storefront'
 
@@ -66,14 +63,14 @@ watch(sessionKey, () => {
 </script>
 
 <template>
-  <div data-testid="cart-page">
+  <div data-testid="cart-page" class="mx-auto w-full max-w-[80rem]">
     <PageHeader
       icon="i-lucide-shopping-cart"
       :title="t('pages.cart.title')"
       :description="t('pages.cart.description')"
     />
 
-    <!-- 骨架只在"还没加载出结果"时出现；失败要画出错误态而不是永远卡骨架 -->
+    <!-- 仅在首次加载尚未完成且未发生错误时展示骨架屏；请求失败时切换为可重试错误态 -->
     <div v-if="!cart.loaded.value && !cart.failed.value" data-testid="cart-skeleton" class="mt-4 space-y-3" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
@@ -90,7 +87,7 @@ watch(sessionKey, () => {
         class="mt-4 overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface)]"
       >
         <header class="flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2.5">
-          <!-- 失效商品没有店可归：留一个中性的图标，不画头像 -->
+          <!-- 无关联商户的失效商品分组使用通用店铺图标占位 -->
           <UIcon v-if="group.merchantId === ''" name="i-lucide-store" class="size-4 text-[var(--md-sys-color-on-surface-variant)]" />
           <MerchantAvatar v-else :src="group.merchantAvatarUrl" :name="group.merchantName" size="sm" />
           <span class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">

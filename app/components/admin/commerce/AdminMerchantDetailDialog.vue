@@ -21,8 +21,8 @@ import {
   fetchAdminMerchant,
   fetchMerchantEvents,
   fetchMerchantFunds
-} from '../../../features/commerce/api/merchant-admin'
-import type { AdminMerchant, MerchantEvent, MerchantTier } from '../../../features/commerce/model/merchant-admin'
+} from '../../../features/commerce/api/merchantAdmin'
+import type { AdminMerchant, MerchantEvent, MerchantTier } from '../../../features/commerce/model/merchantAdmin'
 import type { MerchantFunds } from '../../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../../utils/amount'
@@ -270,7 +270,7 @@ function time(iso: string | null): string {
       </section>
     </div>
     <template #actions>
-      <md-text-button data-testid="admin-merchant-detail-close" @click="emit('close')">{{ t(`${PAGE}.detail.close`) }}</md-text-button>
+      <button type="button" data-testid="admin-merchant-detail-close" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t(`${PAGE}.detail.close`) }}</button>
     </template>
   </ModalDialog>
 </template>

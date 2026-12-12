@@ -10,16 +10,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../../components/content/common/PageHeader.vue'
-import SmileyText from '../../../components/common/SmileyText.vue'
+import SmileyText from '../../../components/shared/SmileyText.vue'
 import AdminStatusBadge from '../../../components/admin/AdminStatusBadge.vue'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
-import { MUTE_DURATION_OPTIONS, muteUser } from '../../../features/moderation/api/sanction-admin'
-import { deleteAdminForumReply, hideAdminForumTopic } from '../../../features/forum/api/forum-admin'
-import { deleteModerationComment } from '../../../features/content/api/comment-moderation'
+import { MUTE_DURATION_OPTIONS, muteUser } from '../../../features/moderation/api/sanctionAdmin'
+import { deleteAdminForumReply, hideAdminForumTopic } from '../../../features/forum/api/admin'
+import { deleteModerationComment } from '../../../features/content/api/commentModeration'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -30,7 +30,7 @@ import {
   handleAdminReport,
   type AdminReportItem,
   type AdminReportStatus
-} from '../../../features/moderation/api/report-admin'
+} from '../../../features/moderation/api/reportAdmin'
 import type { ReportTargetType } from '../../../features/moderation/api/reports'
 
 definePageMeta({ layout: 'admin', middleware: ['admin'] })
@@ -251,10 +251,6 @@ async function confirmHandle() {
   }
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function formatDate(value: string | null): string {
   if (!value) return ''
   const date = new Date(value)
@@ -430,7 +426,7 @@ onMounted(() => { void load(1) })
       :title="t('admin.reports.handleTitle')"
       @close="handling = null"
     >
-      <div class="space-y-3">
+      <div class="ui-dialog-form">
         <div v-if="handling" class="space-y-2 rounded-xl bg-[var(--md-sys-color-surface-container)] p-3 text-xs">
           <div class="flex flex-wrap items-center gap-2">
             <AdminStatusBadge size="sm" tone="neutral" :label="t(`admin.reports.targetType.${handling.report.targetType}`)" />
@@ -458,7 +454,7 @@ onMounted(() => { void load(1) })
         <div
           v-if="targetAction"
           data-testid="admin-report-target-action"
-          class="rounded-xl p-3"
+          class="rounded-xl bg-[var(--md-sys-color-surface-container)]/60 p-3"
         >
           <label class="flex items-center gap-2 text-sm">
             <md-checkbox
@@ -474,28 +470,31 @@ onMounted(() => { void load(1) })
         </div>
         <p v-else-if="reviewDeskLink" class="m-0 flex items-center justify-between gap-2 text-sm">
           <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.reports.articleHint') }}</span>
-          <md-text-button data-testid="admin-report-review-desk" :href="reviewDeskLink" target="_blank">
+          <a data-testid="admin-report-review-desk" :href="reviewDeskLink" target="_blank" class="ui-dialog-btn ui-dialog-btn--tonal !h-8 !px-3 !text-xs">
             {{ t('admin.reports.openReviewDesk') }}
-          </md-text-button>
+          </a>
         </p>
 
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-report-note"
-          type="textarea"
-          :rows="3"
-          :label="noteRequired ? t('admin.reports.noteRequired') : t('admin.reports.notePlaceholder')"
-          :required="noteRequired"
-          :value="note"
-          :maxlength="500"
-          @input="note = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ noteRequired ? t('admin.reports.noteRequired') : t('admin.reports.notePlaceholder') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="note"
+              data-testid="admin-report-note"
+              rows="3"
+              :required="noteRequired"
+              :maxlength="500"
+              :placeholder="noteRequired ? t('admin.reports.noteRequired') : t('admin.reports.notePlaceholder')"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
 
         <!-- 处置动作：受理时可顺手禁言作者，让举报闭环，而不是只把工单标成已处理 -->
         <div
           v-if="canMuteAuthor"
           data-testid="admin-report-mute"
-          class="rounded-xl p-3"
+          class="rounded-xl bg-[var(--md-sys-color-surface-container)]/60 p-3"
         >
           <label class="flex items-center gap-2 text-sm">
             <md-checkbox
@@ -518,24 +517,25 @@ onMounted(() => { void load(1) })
         </div>
         <p
           v-else-if="handling?.report.targetAuthorMuted"
-          class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+          class="ui-dialog-field__hint m-0"
         >
           {{ t('admin.reports.alreadyMuted') }}
         </p>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="handling = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="handling = null">
           {{ t('admin.common.cancel') }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
           type="button"
           data-testid="admin-report-confirm"
           :disabled="busyId !== null || (noteRequired && !note.trim())"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmHandle"
         >
           {{ t('admin.common.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import type { WalletRecharge } from '../../features/commerce/api/wallet-recharge'
+import type { WalletRecharge } from '../../features/commerce/api/walletRecharge'
 import { formatOrderTime } from '../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../utils/amount'
 

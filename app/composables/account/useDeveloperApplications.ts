@@ -4,7 +4,7 @@ import { deleteApplication, listApplications, registerApplication, rotateApplica
   type ApplicationCredential, type DeveloperApplication } from '../../features/developer/api/applications'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 export function useDeveloperApplications() {
   const { t } = useI18n()

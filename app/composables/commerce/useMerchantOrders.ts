@@ -6,7 +6,7 @@ import {
   type MerchantOrder,
   type MerchantOrderPage,
   type ShipOrderInput
-} from '../../features/commerce/api/merchant-order'
+} from '../../features/commerce/api/merchantOrder'
 import type { Order, OrderStatus } from '../../features/commerce/model/order'
 import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'

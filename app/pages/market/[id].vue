@@ -10,7 +10,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ProductEvaluationSection from '../../components/commerce/ProductEvaluationSection.vue'
 import ProductImageGallery from '../../components/commerce/ProductImageGallery.vue'
 import ProductPrice from '../../components/commerce/ProductPrice.vue'
-import RichTextContent from '../../components/common/RichTextContent.vue'
+import RichTextContent from '../../components/shared/RichTextContent.vue'
 import CheckoutDialog from '../../components/commerce/checkout/CheckoutDialog.vue'
 import ProductPricingPanel from '../../components/commerce/ProductPricingPanel.vue'
 import StorefrontShopHeader from '../../components/commerce/StorefrontShopHeader.vue'
@@ -20,19 +20,19 @@ import { useStorefrontProduct } from '../../composables/commerce/useStorefrontPr
 import { useCartAddAnimation } from '../../composables/commerce/useCartAddAnimation'
 import { useProductEvaluations } from '../../composables/commerce/useProductEvaluations'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useFooterActionsTarget } from '../../composables/ui/useFooterDock'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { addCartItem } from '../../features/commerce/api/cart'
 import {
   favoriteProduct,
   fetchFavoritedProductIds,
   unfavoriteProduct
-} from '../../features/commerce/api/product-favorite'
+} from '../../features/commerce/api/productFavorite'
 import { ApiError } from '../../services/http'
 import { purchaseLimit, skuInStock, type ProductSku } from '../../features/commerce/model/storefront'
 
@@ -45,7 +45,7 @@ const purchaseElement = ref<HTMLElement | null>(null)
 const purchaseFitsViewport = ref(false)
 const evaluations = useProductEvaluations()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -114,7 +114,7 @@ async function addToCart(event: MouseEvent) {
   if (!sku || !canPurchase.value || addingToCart.value) return
   // 未登录用户通过统一认证入口保留返回路径。
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   addingToCart.value = true
@@ -155,7 +155,7 @@ async function toggleFavorite() {
   const product = detail.product.value
   if (!product || togglingFavorite.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   togglingFavorite.value = true
@@ -183,7 +183,7 @@ function buyNow() {
   const product = detail.product.value
   if (!sku || !product || !canPurchase.value) return
   if (!isAuthenticated.value) {
-    void goToAuthPage('login')
+    void openAuthDialog('login')
     return
   }
   checkoutSource.value = { kind: 'direct', product, skuId: sku.id, quantity: quantity.value }
@@ -226,7 +226,7 @@ useSeo({
 </script>
 
 <template>
-  <div data-testid="market-detail-page" class="product-page w-full">
+  <div data-testid="market-detail-page" class="product-page mx-auto w-full max-w-[84rem]">
     <LoadErrorState v-if="detail.failed.value" :message="t('common.loadFailed')" :pending="detail.pending.value" retry-test-id="market-detail-retry" @retry="loadProduct" />
     <div v-else-if="!detail.product.value" data-testid="market-detail-skeleton" class="product-layout" aria-hidden="true">
       <div class="product-visual space-y-5">
@@ -256,6 +256,7 @@ useSeo({
           :product-id="detail.product.value.id"
           :title="detail.product.value.title"
           :cover-url="detail.product.value.coverUrl"
+          :video-url="detail.product.value.videoUrl"
           :image-urls="detail.product.value.imageUrls"
           :sku-id="detail.selectedSkuId.value"
           :sku-image-url="detail.selectedSku.value ? skuImageShown(detail.selectedSku.value) : null"
@@ -279,10 +280,12 @@ useSeo({
             </header>
           </template>
           <template #rating>
-            <button v-if="ratingSummary" type="button" data-testid="market-detail-rating" class="inline-flex items-center gap-1.5 py-1 text-sm text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)]" @click="scrollToEvaluations">
-              <UIcon name="i-mdi-star" class="size-4 text-[var(--md-custom-color-rating)]" aria-hidden="true" />
-              <span class="font-semibold tabular-nums">{{ ratingSummary.averageScore?.toFixed(1) }}</span>
-              <span>{{ t('pages.market.evaluations.summaryLink', { count: ratingSummary.total }) }}</span>
+            <button v-if="ratingSummary" type="button" data-testid="market-detail-rating" class="inline-flex items-center gap-1.5 py-1 text-sm leading-none text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)]" @click="scrollToEvaluations">
+              <UIcon name="i-mdi-star" class="size-4 shrink-0 -translate-y-[0.5px] text-[var(--md-custom-color-rating)]" aria-hidden="true" />
+              <span class="inline-flex items-baseline gap-1.5 leading-none">
+                <span class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ ratingSummary.averageScore?.toFixed(1) }}</span>
+                <span class="tabular-nums">{{ t('pages.market.evaluations.summaryLink', { count: ratingSummary.total }) }}</span>
+              </span>
             </button>
           </template>
         </ProductPricingPanel>
@@ -314,19 +317,49 @@ useSeo({
                 :data-testid="`market-detail-sku-${sku.id}`"
                 :disabled="!skuInStock(sku) || !sku.active"
                 :aria-pressed="detail.selectedSkuId.value === sku.id"
-                :class="['product-sku', { 'product-sku--selected': detail.selectedSkuId.value === sku.id, 'product-sku--image': hasSkuImages && skuViewMode === 'grid' }]"
+                :class="[
+                  'product-sku',
+                  {
+                    'product-sku--selected': detail.selectedSkuId.value === sku.id && skuInStock(sku) && sku.active,
+                    'product-sku--sold-out': !skuInStock(sku) || !sku.active,
+                    'product-sku--image': hasSkuImages && skuViewMode === 'grid'
+                  }
+                ]"
                 @click="detail.selectSku(sku.id)"
               >
-                <span v-if="hasSkuImages && skuViewMode === 'grid'" class="product-sku__image">
+                <span v-if="hasSkuImages && skuViewMode === 'grid'" class="product-sku__image relative">
                   <img v-if="skuImageShown(sku)" :src="skuImageShown(sku)!" alt="" class="size-full object-contain" loading="lazy" @error="failedSkuImages.add(sku.id)">
                   <UIcon v-else name="i-lucide-package" class="size-6 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
+                  <span
+                    v-if="!skuInStock(sku)"
+                    class="pointer-events-none absolute inset-x-1.5 bottom-1.5 mx-auto w-fit max-w-full truncate rounded-full bg-black/68 px-2 py-0.5 text-[11px] leading-tight font-medium text-white backdrop-blur-xs"
+                  >
+                    {{ t('pages.market.card.soldOut') }}
+                  </span>
                 </span>
-                <span class="min-w-0 space-y-0.5">
+
+                <span v-if="hasSkuImages && skuViewMode === 'grid'" class="min-w-0 space-y-0.5">
                   <span class="block break-words text-sm font-medium">{{ sku.displayName }}</span>
                   <ProductPrice v-if="detail.product.value.skus.length > 1" :amount="sku.acceptsMoney ? sku.priceAmount : null" :points="sku.acceptsPoints ? sku.pricePoints : null" class="text-xs text-[var(--md-sys-color-on-surface-variant)]" />
-                  <span v-if="!skuInStock(sku)" class="block text-xs">{{ t('pages.market.card.soldOut') }}</span>
                 </span>
-                <UIcon v-if="detail.selectedSkuId.value === sku.id" data-testid="market-detail-sku-check" name="i-lucide-check" class="product-sku__check size-4 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+                <span v-else class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span class="break-words text-sm font-medium">{{ sku.displayName }}</span>
+                  <ProductPrice v-if="detail.product.value.skus.length > 1" :amount="sku.acceptsMoney ? sku.priceAmount : null" :points="sku.acceptsPoints ? sku.pricePoints : null" class="text-xs text-[var(--md-sys-color-on-surface-variant)]" />
+                  <span
+                    v-if="!skuInStock(sku)"
+                    class="inline-flex shrink-0 items-center rounded-full bg-[var(--md-sys-color-surface-container-highest)] px-2 py-0.5 text-[11px] leading-none font-medium text-[var(--md-sys-color-on-surface-variant)]"
+                  >
+                    {{ t('pages.market.card.soldOut') }}
+                  </span>
+                </span>
+
+                <UIcon
+                  v-if="detail.selectedSkuId.value === sku.id && skuInStock(sku) && sku.active"
+                  data-testid="market-detail-sku-check"
+                  name="i-lucide-check"
+                  class="product-sku__check size-4 shrink-0 text-[var(--md-sys-color-primary)]"
+                  aria-hidden="true"
+                />
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -382,8 +415,8 @@ useSeo({
   align-items: center;
   gap: .5rem;
   max-width: 100%;
-  min-height: 2.75rem;
-  padding: .625rem 1rem;
+  min-height: 2.5rem;
+  padding: .5rem .875rem;
   border: 1px solid transparent;
   border-radius: var(--md-sys-shape-small);
   background: var(--md-sys-color-surface-container-low);
@@ -393,7 +426,8 @@ useSeo({
 }
 .product-sku:hover:not(:disabled), .product-sku--selected { border-color: var(--md-sys-color-primary); }
 .product-sku--selected { background: color-mix(in srgb, var(--md-sys-color-primary-container) 40%, var(--md-sys-color-surface)); }
-.product-sku:disabled { opacity: .5; cursor: not-allowed; }
+.product-sku--sold-out { border-style: dashed; border-color: var(--md-sys-color-outline-variant); background: transparent; color: var(--md-sys-color-on-surface-variant); }
+.product-sku:disabled { opacity: .65; cursor: not-allowed; }
 .product-sku:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .product-skus--images { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); }
 .product-sku--image { flex-direction: column; align-items: stretch; padding: .5rem; text-align: center; }
@@ -426,17 +460,17 @@ useSeo({
 .product-actions--docked > :last-child { grid-column: 1; grid-row: 1; }
 .product-section { padding: 1.5rem 0; scroll-margin-top: 1.5rem; }
 .product-section + .product-section { border-top: 1px solid var(--md-sys-color-outline-variant); }
-@container product (max-width: 44rem) {
+@container product (max-width: 41.999rem) {
   .product-purchase { --product-panel-inset: 1rem; }
 }
-@container product (min-width: 44rem) {
+@container product (min-width: 42rem) {
   .product-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: 'visual purchase' 'details purchase'; grid-template-rows: auto 1fr; }
   .product-purchase--sticky { position: sticky; top: 0; }
   .product-gallery-skeleton { grid-template-columns: 4.5rem minmax(0, 1fr); }
   .product-gallery-skeleton > :first-child { grid-area: 1 / 2; }
   .product-gallery-skeleton > :last-child { grid-area: 1 / 1; flex-direction: column; }
 }
-@container product (min-width: 44rem) and (max-width: 52rem) {
+@container product (min-width: 42rem) and (max-width: 52rem) {
   .product-actions:not(.product-actions--docked) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .product-actions:not(.product-actions--docked) > :last-child { grid-column: 1 / -1; justify-self: end; }
 }

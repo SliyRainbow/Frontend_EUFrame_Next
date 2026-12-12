@@ -16,7 +16,7 @@ import AdminListToolbar, { type AdminToolbarTab } from '../../../components/admi
 import AdminStatusBadge from '../../../components/admin/AdminStatusBadge.vue'
 import AdminUserAvatar from '../../../components/admin/AdminUserAvatar.vue'
 import EvaluationHideDialog from '../../../components/admin/commerce/EvaluationHideDialog.vue'
-import SmileyText from '../../../components/common/SmileyText.vue'
+import SmileyText from '../../../components/shared/SmileyText.vue'
 import DataTable, { type AdminTableColumn } from '../../../components/admin/DataTable.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import EvaluationStars from '../../../components/commerce/EvaluationStars.vue'
@@ -27,13 +27,13 @@ import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { isValidId, routeParamId } from '../../../utils/id'
 import {
   fetchAdminEvaluations,
   hideEvaluation,
   unhideEvaluation
-} from '../../../features/commerce/api/evaluation-moderation'
+} from '../../../features/commerce/api/evaluationModeration'
 import { formatEvaluationDate } from '../../../features/commerce/presentation/evaluation'
 import type {
   EvaluationModerationFocus,

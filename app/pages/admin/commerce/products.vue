@@ -13,7 +13,7 @@ import DataTable, { type AdminTableColumn } from '../../../components/admin/Data
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import AdminProductDetailDialog from '../../../components/admin/commerce/AdminProductDetailDialog.vue'
 import AdminProductCategorySelect from '../../../components/admin/commerce/AdminProductCategorySelect.vue'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -27,10 +27,10 @@ import {
   reinstateProduct,
   rejectProduct,
   suspendProduct
-} from '../../../features/commerce/api/product-review'
-import { fetchAdminCategories } from '../../../features/commerce/api/category-admin'
+} from '../../../features/commerce/api/productReview'
+import { fetchAdminCategories } from '../../../features/commerce/api/categoryAdmin'
 import type { AdminProductCategory } from '../../../features/commerce/model/category'
-import { initialCategoryChoice } from '../../../features/commerce/model/product-category-admin'
+import { initialCategoryChoice } from '../../../features/commerce/model/productCategoryAdmin'
 import {
   PRODUCT_SUBTITLE_MAX_LENGTH,
   PRODUCT_TITLE_MAX_LENGTH,
@@ -107,11 +107,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'review', label: t('admin.products.columns.review'), width: '13.5rem' },
   { key: 'actions', label: t('admin.products.columns.actions'), width: '21rem', align: 'right' }
 ])
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function load() {
   const request = reads.begin(true)
@@ -453,76 +448,99 @@ onMounted(() => { void load() })
     <!-- 驳回 / 强制下架：两者都必须填理由，商户拿不到理由就只能反复盲目重交 -->
     <ModalDialog
       :open="reasonTarget !== null"
+      icon="i-lucide-circle-x"
       :title="reasonAction === 'reject' ? t('admin.products.rejectTitle') : t('admin.products.suspendTitle')"
       data-testid="admin-products-reason-dialog"
       @close="reasonTarget = null"
     >
-      <p class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        {{ reasonAction === 'reject' ? t('admin.products.rejectHint') : t('admin.products.suspendHint') }}
-      </p>
-      <md-outlined-text-field
-        class="w-full"
-        data-testid="admin-products-reason"
-        type="textarea"
-        :rows="4"
-        :label="t('admin.products.reason')"
-        :value="reason"
-        required
-        :maxlength="500"
-        @input="reason = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">
+          {{ reasonAction === 'reject' ? t('admin.products.rejectHint') : t('admin.products.suspendHint') }}
+        </p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.products.reason') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="reason"
+              data-testid="admin-products-reason"
+              rows="4"
+              :placeholder="t('admin.products.reason')"
+              required
+              maxlength="500"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+      </div>
       <template #actions>
-        <md-text-button @click="reasonTarget = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="reasonTarget = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-products-reason-confirm"
-          :disabled="!reason.trim() || busyId !== null || undefined"
+          :disabled="!reason.trim() || busyId !== null"
           @click="confirmReason"
         >
           {{ t('admin.products.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
     <!-- 管理员修改：权威操作，不改状态、不触发重新审核 -->
     <ModalDialog
       :open="editing !== null"
+      icon="i-lucide-pencil"
       max-width="56rem"
       :title="t('admin.products.editTitle')"
       data-testid="admin-products-edit-dialog"
       @close="editing = null"
     >
-      <p class="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('admin.products.editHint') }}
-      </p>
-      <div class="space-y-4">
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-products-edit-title"
-          :label="t('admin.products.fields.title')"
-          :value="editForm.title"
-          required
-          :maxlength="PRODUCT_TITLE_MAX_LENGTH"
-          @input="editForm.title = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          :label="t('admin.products.fields.subtitle')"
-          :value="editForm.subtitle"
-          :maxlength="PRODUCT_SUBTITLE_MAX_LENGTH"
-          @input="editForm.subtitle = valueFromEvent($event)"
-        />
-        <section class="space-y-2">
-          <h3 class="text-sm font-semibold">{{ t('admin.products.fields.description') }}</h3>
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">
+          {{ t('admin.products.editHint') }}
+        </p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.products.fields.title') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="editForm.title"
+              type="text"
+              data-testid="admin-products-edit-title"
+              :placeholder="t('admin.products.fields.title')"
+              required
+              :maxlength="PRODUCT_TITLE_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.products.fields.subtitle') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="editForm.subtitle"
+              type="text"
+              :placeholder="t('admin.products.fields.subtitle')"
+              :maxlength="PRODUCT_SUBTITLE_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <section class="flex flex-col gap-2">
+          <h3 class="ui-dialog-field-label m-0">{{ t('admin.products.fields.description') }}</h3>
           <ContentRichTextEditor v-if="editing" v-model="editForm.description" :max-length="300000" images="preserve" test-id="admin-product-description" />
         </section>
-        <md-outlined-text-field
-          class="w-full"
-          :label="t('admin.products.fields.coverUrl')"
-          :value="editForm.coverUrl"
-          :maxlength="500"
-          @input="editForm.coverUrl = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.products.fields.coverUrl') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="editForm.coverUrl"
+              type="text"
+              :placeholder="t('admin.products.fields.coverUrl')"
+              maxlength="500"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
         <div class="space-y-2" data-testid="admin-products-edit-category">
           <p v-if="categoriesLoading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('admin.products.category.loading') }}
@@ -553,36 +571,40 @@ onMounted(() => { void load() })
         </div>
       </div>
       <template #actions>
-        <md-text-button @click="editing = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-products-edit-confirm"
-          :disabled="!editForm.title.trim() || categoriesLoading || busyId !== null || undefined"
+          :disabled="!editForm.title.trim() || categoriesLoading || busyId !== null"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmEdit"
         >
           {{ t('common.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
     <ModalDialog
       :open="deleting !== null"
+      icon="i-lucide-trash-2"
       :title="t('admin.products.deleteTitle')"
       data-testid="admin-products-delete-dialog"
       @close="deleting = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t('admin.products.deleteHint', { title: deleting?.title ?? '' }) }}
       </p>
       <template #actions>
-        <md-text-button @click="deleting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-products-delete-confirm"
-          :disabled="busyId !== null || undefined"
+          :disabled="busyId !== null"
           @click="confirmDelete"
         >
           {{ t('admin.products.delete') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

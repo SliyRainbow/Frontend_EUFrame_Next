@@ -22,11 +22,11 @@ import {
   fetchAdminRefunds,
   resolveRefund,
   returnUnappliedPayment
-} from '../../../features/commerce/api/refund-admin'
-import { fetchRefundsDue } from '../../../features/commerce/api/order-admin'
-import { REFUND_RESOLUTION_NOTE_MAX_LENGTH, type Refund } from '../../../features/commerce/model/after-sale'
-import { refundConclusions, type RefundConclusion } from '../../../features/commerce/model/after-sale-admin'
-import type { CashPayment } from '../../../features/commerce/model/order-admin'
+} from '../../../features/commerce/api/refundAdmin'
+import { fetchRefundsDue } from '../../../features/commerce/api/orderAdmin'
+import { REFUND_RESOLUTION_NOTE_MAX_LENGTH, type Refund } from '../../../features/commerce/model/afterSale'
+import { refundConclusions, type RefundConclusion } from '../../../features/commerce/model/afterSaleAdmin'
+import type { CashPayment } from '../../../features/commerce/model/orderAdmin'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../../utils/amount'
 import { routeParamId } from '../../../utils/id'
@@ -162,10 +162,6 @@ function switchTab(next: string) {
   totalElements.value = 0
   void router.replace({ query: { ...route.query, tab: value === 'unknown' ? undefined : value } })
   void load(1)
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function money(amount: string | null): string {
@@ -529,28 +525,33 @@ onMounted(() => { void load(1) })
           </p>
         </div>
 
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-refunds-resolve-note"
-          type="textarea"
-          :rows="3"
-          :label="t(`${PAGE}.resolve.note`)"
-          :supporting-text="t(`${PAGE}.resolve.noteHint`, { max: REFUND_RESOLUTION_NOTE_MAX_LENGTH })"
-          required
-          :maxlength="REFUND_RESOLUTION_NOTE_MAX_LENGTH"
-          :value="resolutionNote"
-          @input="resolutionNote = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.resolve.note`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="resolutionNote"
+              data-testid="admin-refunds-resolve-note"
+              rows="3"
+              required
+              :maxlength="REFUND_RESOLUTION_NOTE_MAX_LENGTH"
+              :placeholder="t(`${PAGE}.resolve.note`)"
+              class="ui-dialog-field__input"
+            />
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.resolve.noteHint`, { max: REFUND_RESOLUTION_NOTE_MAX_LENGTH }) }}</p>
+        </div>
       </div>
       <template #actions>
-        <md-text-button @click="resolving = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="resolving = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-refunds-resolve-confirm"
-          :disabled="!resolutionValid || busy || undefined"
+          :disabled="!resolutionValid || busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmResolve"
         >
           {{ t(`${PAGE}.resolve.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
@@ -584,14 +585,16 @@ onMounted(() => { void load(1) })
         </dl>
       </div>
       <template #actions>
-        <md-text-button @click="returning = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="returning = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-refunds-return-confirm"
-          :disabled="busy || undefined"
+          :disabled="busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmReturn"
         >
           {{ t(`${PAGE}.due.returnConfirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </section>

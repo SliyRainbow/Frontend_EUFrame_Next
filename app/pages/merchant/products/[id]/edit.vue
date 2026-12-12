@@ -20,7 +20,7 @@ import {
   fetchMyProduct,
   updateProductWorkspace,
   type ProductWorkspaceInput
-} from '../../../../features/commerce/api/merchant-product'
+} from '../../../../features/commerce/api/merchantProduct'
 import { merchantMayEdit, type Product } from '../../../../features/commerce/model/product'
 import { ApiError } from '../../../../services/http'
 import { routeParamId } from '../../../../utils/id'

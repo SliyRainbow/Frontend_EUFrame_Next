@@ -22,7 +22,7 @@ import { useMerchantProducts } from '../../../composables/commerce/useMerchantPr
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
-import type { SkuInput } from '../../../features/commerce/api/merchant-product'
+import type { SkuInput } from '../../../features/commerce/api/merchantProduct'
 import {
   isPlatformDecision,
   merchantMayDelete,
@@ -32,7 +32,7 @@ import {
   type ProductSku,
   type ProductStatus
 } from '../../../features/commerce/model/product'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
@@ -551,30 +551,29 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
       max-width="28rem"
       @close="deletingProduct = null"
     >
-      <div v-if="deletingProduct" class="space-y-5">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('merchant.products.delete.confirmHint', { title: deletingProduct.title }) }}
-        </p>
-        <div class="flex justify-end gap-2">
-          <md-outlined-button
-            type="button"
-            data-testid="merchant-products-delete-cancel"
-            :disabled="shop.busyId.value !== null || undefined"
-            @click="deletingProduct = null"
-          >
-            {{ t('common.cancel') }}
-          </md-outlined-button>
-          <md-filled-button
-            type="button"
-            class="ui-danger-action"
-            data-testid="merchant-products-delete-confirm"
-            :disabled="shop.busyId.value !== null || undefined"
-            @click="confirmDeleteProduct"
-          >
-            {{ t('merchant.products.delete.confirm') }}
-          </md-filled-button>
-        </div>
-      </div>
+      <p v-if="deletingProduct" class="ui-dialog-lead">
+        {{ t('merchant.products.delete.confirmHint', { title: deletingProduct.title }) }}
+      </p>
+      <template #actions>
+        <button
+          type="button"
+          data-testid="merchant-products-delete-cancel"
+          :disabled="shop.busyId.value !== null"
+          class="ui-dialog-btn ui-dialog-btn--text"
+          @click="deletingProduct = null"
+        >
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          data-testid="merchant-products-delete-confirm"
+          :disabled="shop.busyId.value !== null"
+          class="ui-dialog-btn ui-dialog-btn--danger"
+          @click="confirmDeleteProduct"
+        >
+          {{ t('merchant.products.delete.confirm') }}
+        </button>
+      </template>
     </ModalDialog>
   </section>
 </template>

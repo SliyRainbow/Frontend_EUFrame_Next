@@ -19,10 +19,10 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { fetchSettlementSummary } from '../../features/commerce/api/merchant-finance'
+import { fetchSettlementSummary } from '../../features/commerce/api/merchantFinance'
 import type { OrderStatus } from '../../features/commerce/model/order'
 import type { MerchantFunds } from '../../features/commerce/model/settlement'
-import { moneyLabel } from '../../features/commerce/presentation/merchant-finance'
+import { moneyLabel } from '../../features/commerce/presentation/merchantFinance'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 

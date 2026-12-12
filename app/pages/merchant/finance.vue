@@ -30,7 +30,7 @@ import {
   fetchWithdrawals,
   isWithdrawalStale,
   type MerchantFinancePage
-} from '../../features/commerce/api/merchant-finance'
+} from '../../features/commerce/api/merchantFinance'
 import {
   withdrawalBlocker,
   type MerchantFunds,
@@ -42,7 +42,7 @@ import {
   moneyLabel,
   payoutMethodLabel,
   pointsLabel
-} from '../../features/commerce/presentation/merchant-finance'
+} from '../../features/commerce/presentation/merchantFinance'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
@@ -535,18 +535,19 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
     <ModalDialog
       :open="cancelling !== null"
+      icon="i-lucide-undo-2"
       :title="t(`${PAGE}.withdrawals.cancel.title`)"
       data-testid="merchant-finance-cancel-dialog"
       @close="cancelling = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t(`${PAGE}.withdrawals.cancel.hint`, { amount: moneyLabel(cancelling?.amount ?? null, t) }) }}
       </p>
       <template #actions>
-        <md-text-button @click="cancelling = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="merchant-finance-cancel-confirm" :disabled="cancelBusy || undefined" @click="confirmCancel">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="merchant-finance-cancel-confirm" :disabled="cancelBusy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmCancel">
           {{ t(`${PAGE}.withdrawals.cancel.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </section>

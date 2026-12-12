@@ -3,9 +3,9 @@
  * 自己现在的通行证：哪个分级、放开到哪、到什么时候、怎么来的。没有或已过期时说清楚现在能看什么。
  */
 import { useI18n } from '#imports'
-import type { MyPass } from '../../features/content-pass/model/content-pass'
-import { methodLabel } from '../../features/content-pass/presentation/content-pass'
-import { expiryLabel } from '../../features/system-shop/presentation/wallet-price'
+import type { MyPass } from '../../features/content-pass/model/contentPass'
+import { methodLabel } from '../../features/content-pass/presentation/contentPass'
+import { expiryLabel } from '../../features/system-shop/presentation/walletPrice'
 
 defineProps<{ pass: MyPass | null }>()
 
@@ -15,7 +15,7 @@ const { t, locale } = useI18n()
 <template>
   <section
     data-testid="content-pass-status"
-    class="flex flex-wrap items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5"
+    class="ef-account-subcard flex flex-wrap items-center gap-4 p-5"
   >
     <div
       :class="[

@@ -4,7 +4,7 @@ import {
   changeProductSkuActive, createProduct, deleteMyProduct, delistProduct, fetchMyProducts, removeProductSku,
   saveProductSku, submitProductForListing, updateProduct,
   type ProductListingInput, type ProductPage, type SkuInput
-} from '../../features/commerce/api/merchant-product'
+} from '../../features/commerce/api/merchantProduct'
 import type { Product, ProductStatus } from '../../features/commerce/model/product'
 import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'

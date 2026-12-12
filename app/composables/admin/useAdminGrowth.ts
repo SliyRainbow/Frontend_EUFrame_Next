@@ -22,7 +22,7 @@ import {
   type AdminLevelRule,
   type AdminSignInConfig,
   type AdminTaskRule
-} from '../../features/user/api/growth-admin'
+} from '../../features/user/api/growthAdmin'
 
 export function useAdminGrowth() {
   const config = useRuntimeConfig()

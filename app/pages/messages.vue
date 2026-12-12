@@ -5,14 +5,14 @@ import ShopConversationContext from '../components/commerce/ShopConversationCont
 import { watch } from 'vue'
 import { navigateTo } from '#imports'
 import PageHeader from '../components/content/common/PageHeader.vue'
-import SmileyPicker from '../components/common/SmileyPicker.vue'
-import SmileyText from '../components/common/SmileyText.vue'
-import { useMessagesPage } from '../composables/messaging/useMessagesPage'
+import SmileyPicker from '../components/shared/SmileyPicker.vue'
+import SmileyText from '../components/shared/SmileyText.vue'
+import { useMessagesPage } from '../composables/message/useMessagesPage'
 import { useAuthSession } from '../composables/auth/useAuthSession'
-import { useNotifications } from '../composables/messaging/useNotifications'
-import { safeImageUrl } from '../utils/safe-url'
-import { notificationDestination } from '../features/message/presentation/notification-destination'
-import { commerceNotificationDetails } from '../features/message/presentation/notification-details'
+import { useNotifications } from '../composables/message/useNotifications'
+import { safeImageUrl } from '../utils/safeUrl'
+import { notificationDestination } from '../features/message/presentation/notificationDestination'
+import { commerceNotificationDetails } from '../features/message/presentation/notificationDetails'
 import { collapseSmilies } from '../utils/smilies'
 import type { NotificationItem } from '../features/message/api/notifications'
 
@@ -20,7 +20,7 @@ const {
   t,
   center,
   isAuthenticated,
-  goToAuthPage,
+  openAuthDialog,
   activeTab,
   draft,
   shopContact,
@@ -92,7 +92,7 @@ async function openNotification(item: NotificationItem) {
         data-testid="messages-guest-login"
         type="button"
         class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500"
-        @click="goToAuthPage('login')"
+        @click="openAuthDialog('login')"
       >
         {{ t('messages.guestLogin') }}
       </button>
@@ -383,10 +383,10 @@ async function openNotification(item: NotificationItem) {
             >
               <div
                 :class="[
-                  'max-w-[75%] rounded-2xl px-3 py-2 text-sm transition-opacity duration-300',
+                  'max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm transition-opacity duration-300',
                   msg.senderId === myId
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+                    ? 'rounded-br-md bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                    : 'rounded-bl-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]',
                   msg.pending ? 'opacity-70' : 'opacity-100'
                 ]"
               >
@@ -394,7 +394,7 @@ async function openNotification(item: NotificationItem) {
                 <p
                   :class="[
                     'mt-1 flex items-center gap-1 text-[10px]',
-                    msg.senderId === myId ? 'justify-end text-blue-100/80' : 'text-slate-400'
+                    msg.senderId === myId ? 'justify-end opacity-75' : 'text-[var(--md-sys-color-on-surface-variant)]'
                   ]"
                 >
                   <span>{{ formatTime(msg.createdAt) }}</span>

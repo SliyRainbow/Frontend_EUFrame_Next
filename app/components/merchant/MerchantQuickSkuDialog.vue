@@ -7,7 +7,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
-import type { SkuInput } from '../../features/commerce/api/merchant-product'
+import type { SkuInput } from '../../features/commerce/api/merchantProduct'
 import type { Product, ProductSku } from '../../features/commerce/model/product'
 
 const props = defineProps<{
@@ -35,32 +35,37 @@ watch(() => [props.product?.id, props.sku?.id], () => {
   stockQuantity.value = props.sku?.stockQuantity == null ? '' : String(props.sku.stockQuantity)
 }, { immediate: true })
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
+function trimmedText(value: string | number | null | undefined): string {
+  return String(value ?? '').trim()
 }
 
 const ready = computed(() => {
-  const hasCash = Boolean(priceAmount.value.trim()) && Number(priceAmount.value.trim()) > 0
-  const hasPoints = Boolean(pricePoints.value.trim()) && Number(pricePoints.value.trim()) > 0
-  const stockTrimmed = stockQuantity.value.trim()
+  const cash = trimmedText(priceAmount.value)
+  const points = trimmedText(pricePoints.value)
+  const original = trimmedText(originalAmount.value)
+  const stockTrimmed = trimmedText(stockQuantity.value)
+  const hasCash = Boolean(cash) && Number(cash) > 0
+  const hasPoints = Boolean(points) && Number(points) > 0
   const validStock = Boolean(stockTrimmed) && /^\d+$/.test(stockTrimmed) && Number(stockTrimmed) >= 0
-  const validOriginal = !originalAmount.value.trim() || (
-    hasCash && Number(originalAmount.value.trim()) >= Number(priceAmount.value.trim())
-  )
+  const validOriginal = !original || (hasCash && Number(original) >= Number(cash))
   return (hasCash || hasPoints) && validStock && validOriginal
 })
 
 function submit() {
   if (!props.product || !props.sku || !ready.value || props.busy) return
+  const cash = trimmedText(priceAmount.value)
+  const points = trimmedText(pricePoints.value)
+  const original = trimmedText(originalAmount.value)
+  const stock = trimmedText(stockQuantity.value)
   emit('save', props.product.id, {
     skuId: props.sku.id,
     skuCode: props.sku.skuCode,
     displayName: props.sku.displayName,
     imageUrl: props.sku.imageUrl,
-    priceAmount: priceAmount.value.trim() || null,
-    pricePoints: pricePoints.value.trim() ? Number(pricePoints.value.trim()) : null,
-    originalAmount: originalAmount.value.trim() || null,
-    stockQuantity: Number(stockQuantity.value.trim()),
+    priceAmount: cash || null,
+    pricePoints: points ? Number(points) : null,
+    originalAmount: original || null,
+    stockQuantity: Number(stock),
     position: props.sku.position
   })
 }
@@ -69,77 +74,95 @@ function submit() {
 <template>
   <ModalDialog
     :open="Boolean(product && sku)"
+    icon="i-lucide-tags"
     max-width="30rem"
     :title="t('merchant.products.quickSku.title')"
     data-testid="merchant-quick-sku-dialog"
     @close="emit('close')"
   >
-    <form class="space-y-4" @submit.prevent="submit">
+    <form id="merchant-quick-sku-form" class="ui-dialog-form" @submit.prevent="submit">
       <div v-if="product && sku" class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5 text-xs">
-        <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ product.title }}</p>
-        <p class="mt-0.5 text-[var(--md-sys-color-on-surface-variant)]">{{ sku.displayName }}</p>
+        <p class="m-0 font-semibold text-[var(--md-sys-color-on-surface)]">{{ product.title }}</p>
+        <p class="m-0 mt-0.5 text-[var(--md-sys-color-on-surface-variant)]">{{ sku.displayName }}</p>
       </div>
 
-      <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t('merchant.products.quickSku.hint') }}
       </p>
 
-      <div class="grid gap-3.5 sm:grid-cols-2">
-        <md-outlined-text-field
-          data-testid="merchant-quick-sku-amount"
-          :label="t('merchant.products.fields.priceAmount')"
-          :value="priceAmount"
-          type="number"
-          step="0.01"
-          min="0.01"
-          @input="priceAmount = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          data-testid="merchant-quick-sku-points"
-          :label="t('merchant.products.fields.pricePoints')"
-          :value="pricePoints"
-          type="number"
-          step="1"
-          min="1"
-          @input="pricePoints = valueFromEvent($event)"
-        />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.products.fields.priceAmount') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="priceAmount"
+              data-testid="merchant-quick-sku-amount"
+              type="text"
+              inputmode="decimal"
+              :placeholder="t('merchant.products.fields.priceAmount')"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.products.fields.pricePoints') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="pricePoints"
+              data-testid="merchant-quick-sku-points"
+              type="text"
+              inputmode="numeric"
+              :placeholder="t('merchant.products.fields.pricePoints')"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
       </div>
 
-      <div class="grid gap-3.5 sm:grid-cols-2">
-        <md-outlined-text-field
-          data-testid="merchant-quick-sku-original"
-          :label="t('merchant.products.fields.originalAmount')"
-          :value="originalAmount"
-          type="number"
-          step="0.01"
-          min="0.01"
-          @input="originalAmount = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          data-testid="merchant-quick-sku-stock"
-          :label="t('merchant.products.fields.stockQuantity')"
-          :value="stockQuantity"
-          type="number"
-          step="1"
-          min="0"
-          required
-          @input="stockQuantity = valueFromEvent($event)"
-        />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.products.fields.originalAmount') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="originalAmount"
+              data-testid="merchant-quick-sku-original"
+              type="text"
+              inputmode="decimal"
+              :placeholder="t('merchant.products.fields.originalAmount')"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.products.fields.stockQuantity') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="stockQuantity"
+              data-testid="merchant-quick-sku-stock"
+              type="text"
+              inputmode="numeric"
+              required
+              :placeholder="t('merchant.products.fields.stockQuantity')"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
       </div>
     </form>
 
     <template #actions>
-      <md-text-button type="button" :disabled="busy || undefined" @click="emit('close')">
+      <button type="button" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
         {{ t('common.cancel') }}
-      </md-text-button>
-      <md-filled-button
+      </button>
+      <button
         type="button"
         data-testid="merchant-quick-sku-save"
-        :disabled="!ready || busy || undefined"
+        :disabled="!ready || busy"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="submit"
       >
         {{ t('common.save') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

@@ -12,7 +12,7 @@ import { useMerchantApplication } from '../../composables/commerce/useMerchantAp
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchant-application'
+import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchantApplication'
 
 definePageMeta({
   middleware: 'auth'
@@ -115,9 +115,9 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-merchant-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.merchant.title') }}</h1>
+  <section data-testid="account-merchant-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
+    <header class="space-y-1">
+      <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.merchant.title') }}</h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ workspace.isMerchant.value ? t('account.merchant.credential.subtitle') : t('account.merchant.description') }}
       </p>
@@ -128,8 +128,8 @@ useSeo({
       <md-text-button data-testid="account-merchant-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
     </div>
     <div v-else-if="!merchant.loaded.value && !workspace.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
-      <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-extra-large)]" />
-      <div class="ef-shimmer h-56 w-full rounded-[var(--md-sys-shape-extra-large)]" />
+      <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
+      <div class="ef-shimmer h-56 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
     <template v-else>
@@ -137,7 +137,7 @@ useSeo({
       <article
         v-if="workspace.isMerchant.value && workspace.workspace.value"
         data-testid="account-merchant-credential"
-        class="relative overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6 text-[var(--md-sys-color-on-surface)]"
+        class="ef-account-subcard relative overflow-hidden p-5 sm:p-6 text-[var(--md-sys-color-on-surface)]"
       >
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--md-sys-color-outline-variant)] pb-4">
           <div class="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-primary)]">
@@ -145,8 +145,8 @@ useSeo({
             <span>{{ t('account.merchant.credential.badge') }}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <span class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {{ t('account.merchant.credential.serialNo', { id: workspace.workspace.value.merchantId }) }}
+            <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('account.merchant.credential.serialNoLabel') }} <span class="font-mono tabular-nums">#{{ workspace.workspace.value.merchantId }}</span>
             </span>
             <span :class="['inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold', shopStatusTone]">
               {{ shopStatusLabel }}
@@ -238,7 +238,7 @@ useSeo({
       <form
         v-if="merchant.canSubmit.value && !workspace.isMerchant.value"
         data-testid="account-merchant-form"
-        class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6"
+        class="ef-account-subcard space-y-4 p-5 sm:p-6"
         @submit.prevent="handleSubmit"
       >
         <md-outlined-text-field

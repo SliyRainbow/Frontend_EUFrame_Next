@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import { forumSubjectRoute } from '../../features/forum/model/forum-subject'
+import { forumSubjectRoute } from '../../features/forum/model/subject'
 
 defineProps<{ id: string; name: string }>()
 const { t } = useI18n()

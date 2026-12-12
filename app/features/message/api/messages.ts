@@ -5,7 +5,7 @@
  */
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import { decodeTransportText } from '../../../utils/html-escape'
+import { decodeTransportText } from '../../../utils/htmlEscape'
 
 /** 历史命名保留：消息域的 fetcher 类型其实就是通用 Fetcher，给老调用方一个稳定 import 名。 */
 export type MessageFetcher = Fetcher

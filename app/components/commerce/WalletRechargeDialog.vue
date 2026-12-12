@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
-import { isRechargeAmount } from '../../features/commerce/model/recharge-settings'
+import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
+import { isRechargeAmount } from '../../features/commerce/model/rechargeSettings'
 import { formatMoneyAmount } from '../../utils/amount'
 import ModalDialog from '../ui/ModalDialog.vue'
 import PaymentChannelPicker from './PaymentChannelPicker.vue'
@@ -47,12 +47,24 @@ function submit() {
           ><span class="text-xs">¥</span>{{ preset }}</button>
         </div>
       </fieldset>
-      <md-outlined-text-field
-        class="w-full" data-testid="account-wallet-recharge-amount"
-        type="text" inputmode="decimal" :disabled="busy || undefined"
-        :label="t('account.wallet.recharge.amount')" :supporting-text="t('account.wallet.recharge.amountHint')"
-        :value="amount" @input="amount = ($event.target as HTMLInputElement).value.trim()"
-      />
+      <div class="ui-dialog-field-group">
+        <label class="ui-dialog-field-label" for="wallet-recharge-amount">{{ t('account.wallet.recharge.amount') }}</label>
+        <div class="ui-dialog-field ui-dialog-field--with-icon">
+          <span class="ui-dialog-field__icon text-base font-semibold">¥</span>
+          <input
+            id="wallet-recharge-amount"
+            data-testid="account-wallet-recharge-amount"
+            type="text"
+            inputmode="decimal"
+            :disabled="busy"
+            :placeholder="t('account.wallet.recharge.amount')"
+            :value="amount"
+            class="ui-dialog-field__input tabular-nums"
+            @input="amount = ($event.target as HTMLInputElement).value.trim()"
+          >
+        </div>
+        <p class="ui-dialog-field__hint m-0">{{ t('account.wallet.recharge.amountHint') }}</p>
+      </div>
       <PaymentChannelPicker v-if="open" v-model="channel" :disabled="busy" />
       <aside v-if="recharge.notice" class="recharge-notice">
         <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" />
@@ -63,10 +75,13 @@ function submit() {
       </aside>
     </div>
     <template #actions>
-      <md-filled-button
-        class="w-full" data-testid="account-wallet-recharge-confirm"
-        :disabled="!valid || !channel || busy || undefined" @click="submit"
-      >{{ formatted ? t('account.wallet.recharge.payAmount', { amount: formatted }) : t('account.wallet.recharge.confirm') }}</md-filled-button>
+      <button
+        type="button"
+        class="ui-dialog-btn ui-dialog-btn--primary w-full"
+        data-testid="account-wallet-recharge-confirm"
+        :disabled="!valid || !channel || busy"
+        @click="submit"
+      >{{ formatted ? t('account.wallet.recharge.payAmount', { amount: formatted }) : t('account.wallet.recharge.confirm') }}</button>
     </template>
   </ModalDialog>
 </template>

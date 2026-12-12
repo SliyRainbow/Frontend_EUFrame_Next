@@ -19,7 +19,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { ApiError } from '../../services/http'
 import { fetchMyTheme, resetMyTheme, saveMyTheme, type MyTheme } from '../../features/theme/api/theme'
-import { parseThemeFile, THEME_FILE_MAX_BYTES, THEME_FILE_NAME, themeFileOf } from '../../features/theme/model/theme-file'
+import { parseThemeFile, THEME_FILE_MAX_BYTES, THEME_FILE_NAME, themeFileOf } from '../../features/theme/model/file'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -145,9 +145,9 @@ watch(editor.open, (open) => { if (!open) void load() })
 </script>
 
 <template>
-  <section data-testid="account-theme-page" class="space-y-5">
-    <header class="space-y-1.5">
-      <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.title') }}</h1>
+  <section data-testid="account-theme-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
+    <header>
+      <h1 class="sr-only">{{ t('theme.page.title') }}</h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.description') }}</p>
     </header>
 
@@ -159,9 +159,14 @@ watch(editor.open, (open) => { if (!open) void load() })
     <div
       v-else-if="!mine"
       data-testid="account-theme-empty"
-      class="flex flex-col items-start gap-3 rounded-[var(--md-sys-shape-large)] border border-dashed border-[var(--md-sys-color-outline-variant)] p-6"
+      class="ef-account-subcard flex flex-col items-start gap-4 p-5 sm:p-6"
     >
-      <p class="text-sm text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.empty') }}</p>
+      <div class="flex items-start gap-3">
+        <span class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+          <UIcon name="i-lucide-palette" class="size-5" />
+        </span>
+        <p class="self-center text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.empty') }}</p>
+      </div>
       <div class="flex flex-wrap gap-2">
         <md-filled-button data-testid="account-theme-create" :disabled="editor.busy.value || undefined" @click="editor.start()">
           {{ t('theme.page.create') }}
@@ -205,16 +210,16 @@ watch(editor.open, (open) => { if (!open) void load() })
       </div>
     </template>
 
-    <aside class="space-y-1 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+    <aside class="ef-account-subcard space-y-1 p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
       <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.safetyTitle') }}</p>
       <p>{{ t('theme.page.safety') }}</p>
     </aside>
 
     <ModalDialog :open="confirmingReset" data-testid="account-theme-remove-dialog" icon="i-lucide-trash-2" :title="t('theme.page.removeTitle')" @close="confirmingReset = false">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.removeMessage') }}</p>
+      <p class="ui-dialog-lead">{{ t('theme.page.removeMessage') }}</p>
       <template #actions>
-        <md-text-button @click="confirmingReset = false">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="account-theme-remove-confirm" @click="reset">{{ t('theme.page.remove') }}</md-filled-button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="account-theme-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="reset">{{ t('theme.page.remove') }}</button>
       </template>
     </ModalDialog>
   </section>

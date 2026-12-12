@@ -22,13 +22,13 @@ import { useSeo } from '../../../composables/ui/useSeo'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { fetchMerchantAfterSales } from '../../../features/commerce/api/merchant-after-sale'
+import { fetchMerchantAfterSales } from '../../../features/commerce/api/merchantAfterSale'
 import {
   merchantCanAnswer,
   merchantCanReceiveReturn,
   type AfterSale,
   type AfterSaleStatus
-} from '../../../features/commerce/model/after-sale'
+} from '../../../features/commerce/model/afterSale'
 import {
   afterSaleDeadlineHint,
   afterSaleRefundValue,
@@ -36,7 +36,7 @@ import {
   afterSaleStatusTone,
   formatAfterSaleTime,
   refundValueLabel
-} from '../../../features/commerce/presentation/after-sale'
+} from '../../../features/commerce/presentation/afterSale'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 

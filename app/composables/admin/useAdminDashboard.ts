@@ -6,10 +6,10 @@ import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../features/admin/api/dashboard'
-import { fetchReviewQueue } from '../../features/content/api/content-review'
-import type { ReviewQueueItem } from '../../features/content/model/content-review'
-import { fetchAdminUsers, type AdminUserView } from '../../features/user/api/user-admin'
-import { toErrorMessage } from '../../utils/error-message'
+import { fetchReviewQueue } from '../../features/content/api/review'
+import type { ReviewQueueItem } from '../../features/content/model/review'
+import { fetchAdminUsers, type AdminUserView } from '../../features/user/api/admin'
+import { toErrorMessage } from '../../utils/errorMessage'
 
 export function useAdminDashboard() {
   const config = useRuntimeConfig()

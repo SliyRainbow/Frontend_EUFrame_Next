@@ -12,7 +12,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { cancelProductDiscount, fetchProductDiscount, saveProductDiscount } from '../../features/commerce/api/merchant-promotion'
+import { cancelProductDiscount, fetchProductDiscount, saveProductDiscount } from '../../features/commerce/api/merchantPromotion'
 import {
   PRODUCT_DISCOUNT_MAX_DAYS,
   PRODUCT_DISCOUNT_NAME_MAX_LENGTH,
@@ -22,7 +22,7 @@ import {
   tenthsFromRate,
   type ProductDiscount
 } from '../../features/commerce/model/promotion'
-import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/local-date-time'
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/localDateTime'
 
 const props = defineProps<{
   /** 要设折扣的商品；null 即关闭。 */
@@ -62,10 +62,6 @@ const problem = computed(() => !ongoing.value && !fromLocalDateTimeInput(endsAt.
 const status = computed(() => (current.value
   ? promotionStatus(current.value.startsAt, current.value.endsAt, new Date())
   : null))
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function selectedFromEvent(event: Event): boolean {
   return (event.target as EventTarget & { selected?: boolean }).selected === true
@@ -164,8 +160,8 @@ async function end() {
     data-testid="merchant-product-discount-dialog"
     @close="close"
   >
-    <div class="space-y-4">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+    <div class="ui-dialog-form">
+      <p class="m-0 px-0.5 text-sm font-medium text-[var(--md-sys-color-on-surface)]">
         {{ product?.title }}
         <span
           v-if="status"
@@ -173,66 +169,79 @@ async function end() {
           class="ml-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
         >{{ t(`merchant.promotions.status.${status}`) }}</span>
       </p>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="ui-dialog-lead">
         {{ t('merchant.promotions.productDiscount.hint', { days: PRODUCT_DISCOUNT_MAX_DAYS }) }}
       </p>
 
       <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.productDiscount.loadFailed')" :retryable="Boolean(product)" @retry="product && load(product.id)" />
       <div v-else-if="!loaded" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
       <template v-else>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="merchant-product-discount-name"
-          :label="t('merchant.promotions.productDiscount.name')"
-          :value="name"
-          :maxlength="PRODUCT_DISCOUNT_NAME_MAX_LENGTH"
-          @input="name = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="merchant-product-discount-tenths"
-          :label="t('merchant.promotions.productDiscount.tenths')"
-          :suffix-text="t('merchant.promotions.productDiscount.tenthsSuffix')"
-          :value="tenths"
-          inputmode="decimal"
-          :error="problem === 'rate' || undefined"
-          :error-text="problem === 'rate' ? t('merchant.promotions.productDiscount.errors.rate') : undefined"
-          @input="tenths = valueFromEvent($event)"
-        />
-        <label class="flex cursor-pointer items-center gap-3 text-sm text-[var(--md-sys-color-on-surface)]">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.promotions.productDiscount.name') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="name"
+              type="text"
+              data-testid="merchant-product-discount-name"
+              :placeholder="t('merchant.promotions.productDiscount.name')"
+              :maxlength="PRODUCT_DISCOUNT_NAME_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('merchant.promotions.productDiscount.tenths') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="tenths"
+              type="text"
+              inputmode="decimal"
+              data-testid="merchant-product-discount-tenths"
+              :placeholder="t('merchant.promotions.productDiscount.tenths')"
+              :aria-invalid="problem === 'rate' || undefined"
+              class="ui-dialog-field__input"
+            >
+            <span class="shrink-0 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.promotions.productDiscount.tenthsSuffix') }}</span>
+          </label>
+          <p v-if="problem === 'rate'" class="ui-dialog-error">{{ t('merchant.promotions.productDiscount.errors.rate') }}</p>
+        </div>
+        <label class="flex cursor-pointer items-center gap-3 px-0.5 text-sm text-[var(--md-sys-color-on-surface)]">
           <md-switch data-testid="merchant-product-discount-ongoing" :selected="ongoing" @change="ongoing = selectedFromEvent($event)" />
           {{ t('merchant.promotions.productDiscount.ongoing') }}
         </label>
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-3.5 sm:grid-cols-2">
           <DateTimeField v-model="startsAt" test-id="merchant-product-discount-starts-at" :label="t('merchant.promotions.productDiscount.startsAt')" />
           <DateTimeField v-if="!ongoing" v-model="endsAt" test-id="merchant-product-discount-ends-at" :label="t('merchant.promotions.productDiscount.endsAt')" />
         </div>
         <p
           v-if="problem && problem !== 'rate'"
           data-testid="merchant-product-discount-problem"
-          class="text-sm text-[var(--md-sys-color-error)]"
+          class="ui-dialog-error"
         >{{ t(`merchant.promotions.productDiscount.errors.${problem}`, { days: PRODUCT_DISCOUNT_MAX_DAYS }) }}</p>
       </template>
     </div>
 
     <template #actions>
-      <md-text-button
+      <button
         v-if="current"
-        class="mr-auto"
+        type="button"
+        class="ui-dialog-btn ui-dialog-btn--text mr-auto !text-[var(--md-sys-color-error)]"
         data-testid="merchant-product-discount-end"
-        :disabled="busy || undefined"
+        :disabled="busy"
         @click="end"
       >
         {{ t('merchant.promotions.productDiscount.end') }}
-      </md-text-button>
-      <md-text-button @click="close">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
+      </button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
         data-testid="merchant-product-discount-save"
-        :disabled="!loaded || problem !== null || busy || undefined"
+        :disabled="!loaded || problem !== null || busy"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="save"
       >
         {{ t('merchant.promotions.productDiscount.save') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

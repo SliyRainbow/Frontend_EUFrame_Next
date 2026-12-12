@@ -35,9 +35,9 @@ import {
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { forumTitleError, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/forum-topic-writing'
-import { forumHiddenRuleLabels } from '../../features/forum/presentation/hidden-content'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { forumTitleError, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/topicWriting'
+import { forumHiddenRuleLabels } from '../../features/forum/presentation/hiddenContent'
 
 const props = defineProps<{
   /** 编辑既有帖子；缺省为新建。 */
@@ -107,13 +107,36 @@ const postingRestrictionReason = computed<string | null>(() => {
 const hasContent = computed(() => content.value.replace(/<[^>]*>/g, '').trim().length > 0)
 const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
 const VIEW_ACCESS_OPTIONS: ForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'REPLY', 'VIP']
+const viewAccessOptions = computed(() => VIEW_ACCESS_OPTIONS.map(option => ({
+  value: option,
+  label: t(`forum.editor.viewAccessOptions.${option}`)
+})))
 const POLL_KINDS: ForumPollKind[] = ['SINGLE', 'MULTIPLE', 'PK']
+const POLL_KIND_ICONS: Record<ForumPollKind, string> = {
+  SINGLE: 'i-lucide-circle-dot',
+  MULTIPLE: 'i-lucide-check-check',
+  PK: 'i-lucide-swords'
+}
+const POLL_MAX_OPTIONS = 8
 const POLL_DURATIONS = [
   { value: 0, labelKey: 'forum.editor.pollDurations.forever' },
   { value: 1, labelKey: 'forum.editor.pollDurations.d1' },
   { value: 7, labelKey: 'forum.editor.pollDurations.d7' },
   { value: 30, labelKey: 'forum.editor.pollDurations.d30' }
 ]
+const pollDurationOptions = computed(() => [
+  ...(existingDeadline.value ? [{ value: 'keep', label: t('forum.editor.pollDurations.keep') }] : []),
+  ...POLL_DURATIONS.map(duration => ({ value: String(duration.value), label: t(duration.labelKey) }))
+])
+
+function onPollDurationChange(next: string) {
+  if (next === 'keep') {
+    pollDuration.value = 'keep'
+    return
+  }
+  const parsed = Number.parseInt(next, 10)
+  if (Number.isFinite(parsed)) pollDuration.value = parsed
+}
 
 function addPollOption() {
   if (pollOptions.value.length < 8) pollOptions.value = [...pollOptions.value, '']
@@ -371,8 +394,6 @@ const submitLabel = computed(() => {
   if (!editing.value || isDraftTarget.value) return t('forum.editor.submit')
   return t('forum.editor.updateSubmit')
 })
-
-const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]'
 </script>
 
 <template>
@@ -415,7 +436,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
         <div class="forum-fields-layout">
           <div class="forum-fields-primary">
             <label class="forum-field-title block space-y-1.5">
-              <span class="text-sm font-medium">{{ t('creator.editor.title') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
+              <span class="block text-sm font-medium leading-5">{{ t('creator.editor.title') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
               <input
                 v-model="title"
                 data-testid="editor-title"
@@ -427,7 +448,7 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             </label>
 
             <div class="forum-field-body space-y-1.5">
-              <span class="text-sm font-medium">{{ t('creator.editor.body') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
+              <span class="block text-sm font-medium leading-5">{{ t('creator.editor.body') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
               <ClientOnly>
                 <ContentRichTextEditor v-model="content" :max-length="300000" :preserved-hidden-rules="forumHiddenRuleLabels" mentions test-id="editor-content" />
                 <template #fallback>
@@ -437,45 +458,148 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
                 </template>
               </ClientOnly>
             </div>
+
+            <!-- 投票：未开启时仅为单行紧凑开关条；发布后不可修改，编辑非草稿时隐藏 -->
+            <div
+              v-if="!structureLocked"
+              data-testid="forum-poll-card"
+              class="forum-field-poll rounded-xl transition-colors"
+              :class="pollEnabled
+                ? 'space-y-3.5 border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-low)] p-4'
+                : 'border border-[var(--md-sys-color-outline-variant)]/50 bg-[var(--md-sys-color-surface-container-low)]/60 px-3.5 py-2.5'"
+            >
+              <label class="flex cursor-pointer items-center justify-between gap-3">
+                <span class="flex min-w-0 items-center gap-2">
+                  <UIcon name="i-lucide-vote" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" />
+                  <span class="shrink-0 text-sm font-medium leading-5 text-[var(--md-sys-color-on-surface)]">{{ t('forum.editor.pollLabel') }}</span>
+                  <span class="truncate text-xs leading-4 text-[var(--md-sys-color-on-surface-variant)]" :class="{ 'hidden sm:inline': !pollEnabled }">{{ t('forum.editor.pollHint') }}</span>
+                </span>
+
+                <span class="relative inline-flex h-6 w-11 shrink-0 items-center">
+                  <input
+                    v-model="pollEnabled"
+                    type="checkbox"
+                    data-testid="editor-poll-toggle"
+                    class="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
+                  >
+                  <span
+                    aria-hidden="true"
+                    class="pointer-events-none inline-flex h-6 w-11 items-center rounded-full border-2 p-0.5 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--md-sys-color-primary)] peer-focus-visible:ring-offset-2"
+                    :class="pollEnabled
+                      ? 'justify-end border-transparent bg-[var(--md-sys-color-primary)]'
+                      : 'justify-start border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-highest)]'"
+                  >
+                    <span
+                      class="grid place-items-center rounded-full transition-all"
+                      :class="pollEnabled
+                        ? 'size-4 bg-[var(--md-sys-color-on-primary)] text-[var(--md-sys-color-primary)]'
+                        : 'ml-0.5 size-3.5 bg-[var(--md-sys-color-outline)] text-transparent'"
+                    >
+                      <UIcon v-if="pollEnabled" name="i-lucide-check" class="size-2.5" />
+                    </span>
+                  </span>
+                </span>
+              </label>
+
+              <div v-if="pollEnabled" class="space-y-3.5 border-t border-[var(--md-sys-color-outline-variant)]/50 pt-3.5">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                  <div class="space-y-1">
+                    <span class="block text-xs font-medium leading-4 text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.pollModeLabel') }}</span>
+                    <div
+                      role="radiogroup"
+                      :aria-label="t('forum.editor.pollModeLabel')"
+                      class="inline-flex h-10 items-center rounded-lg bg-[var(--md-sys-color-surface-container-high)] p-1"
+                    >
+                      <button
+                        v-for="kind in POLL_KINDS"
+                        :key="kind"
+                        type="button"
+                        role="radio"
+                        :aria-checked="pollKind === kind"
+                        :data-testid="`editor-poll-kind-${kind.toLowerCase()}`"
+                        class="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
+                        :class="pollKind === kind
+                          ? 'bg-[var(--md-sys-color-primary-container)] font-semibold text-[var(--md-sys-color-on-primary-container)]'
+                          : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'"
+                        @click="pollKind = kind"
+                      >
+                        <UIcon :name="POLL_KIND_ICONS[kind]" class="size-3.5" />
+                        {{ t(`forum.editor.pollKind.${kind}`) }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="w-full sm:w-44">
+                    <UMdSelect
+                      size="sm"
+                      :model-value="String(pollDuration)"
+                      :options="pollDurationOptions"
+                      :label="t('forum.editor.pollDuration')"
+                      test-id="editor-poll-duration"
+                      @update:model-value="onPollDurationChange"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div
+                    v-for="(option, index) in pollOptions"
+                    :key="index"
+                    class="flex h-11 items-center gap-2 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2.5 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular-nums"
+                      :class="pollKind === 'PK'
+                        ? (index === 0
+                          ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                          : 'bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]')
+                        : 'bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]'"
+                    >
+                      {{ pollKind === 'PK' ? (index === 0 ? 'A' : 'B') : index + 1 }}
+                    </span>
+                    <input
+                      v-model="pollOptions[index]"
+                      type="text"
+                      maxlength="64"
+                      :placeholder="t('forum.editor.pollOptionPlaceholder', { no: index + 1 })"
+                      class="h-full min-w-0 flex-1 bg-transparent text-sm outline-none"
+                    >
+                    <button
+                      v-if="pollOptions.length > 2"
+                      type="button"
+                      class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-error)]"
+                      :title="t('forum.editor.pollRemoveOption', { no: index + 1 })"
+                      :aria-label="t('forum.editor.pollRemoveOption', { no: index + 1 })"
+                      @click="removePollOption(index)"
+                    >
+                      <UIcon name="i-lucide-x" class="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    v-if="pollKind !== 'PK' && pollOptions.length < POLL_MAX_OPTIONS"
+                    type="button"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] transition-opacity hover:opacity-90"
+                    @click="addPollOption"
+                  >
+                    <UIcon name="i-lucide-plus" class="size-3.5" />
+                    {{ t('forum.editor.pollAddOption') }}
+                  </button>
+                  <span class="ml-auto text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('forum.editor.pollOptionsCount', { count: pollOptions.length, max: pollKind === 'PK' ? 2 : POLL_MAX_OPTIONS }) }}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <aside class="forum-fields-secondary">
-            <div class="forum-field-board">
-              <UMdSelect
-                :model-value="board"
-                :options="boardOptions"
-                :label="t('forum.editor.board')"
-                :disabled="structureLocked"
-                test-id="editor-board"
-                @update:model-value="board = $event"
-              />
-            </div>
-
-            <div class="forum-field-type space-y-1.5">
-              <span class="text-sm font-medium">{{ t('forum.editor.type') }}</span>
-              <div class="flex h-11 gap-2">
-                <button
-                  v-for="option in (['DISCUSSION', 'QUESTION'] as const)"
-                  :key="option"
-                  type="button"
-                  :data-testid="`editor-type-${option.toLowerCase()}`"
-                  :disabled="structureLocked"
-                  :class="[
-                    'flex-1 rounded-lg text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                    type === option
-                      ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
-                      : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
-                  ]"
-                  @click="type = option"
-                >
-                  {{ option === 'QUESTION' ? t('forum.editor.typeQuestion') : t('forum.editor.typeDiscussion') }}
-                </button>
-              </div>
-            </div>
-
-            <!-- 封面：仅图片（与老站的幻灯/视频封面不同，新系统刻意收窄） -->
+            <!-- 封面：仅图片（与其余五类投稿编辑器保持一致，置于右栏顶部与左栏标题基线对齐） -->
             <div class="forum-field-cover space-y-1.5">
-              <span class="text-sm font-medium">{{ t('forum.editor.cover') }}</span>
+              <span class="block text-sm font-medium leading-5">{{ t('forum.editor.cover') }}</span>
               <input ref="coverFileInput" type="file" :accept="coverAccept" class="sr-only" @change="onCoverPicked">
 
               <div v-if="coverImage" class="overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
@@ -524,13 +648,58 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
               </div>
             </div>
 
+            <div class="forum-field-board">
+              <UMdSelect
+                size="md"
+                :model-value="board"
+                :options="boardOptions"
+                :label="t('forum.editor.board')"
+                :disabled="structureLocked"
+                test-id="editor-board"
+                @update:model-value="board = $event"
+              />
+            </div>
+
+            <div class="forum-field-type space-y-1.5">
+              <span class="block text-sm font-medium leading-5">{{ t('forum.editor.type') }}</span>
+              <div class="flex h-11 gap-2">
+                <button
+                  v-for="option in (['DISCUSSION', 'QUESTION'] as const)"
+                  :key="option"
+                  type="button"
+                  :data-testid="`editor-type-${option.toLowerCase()}`"
+                  :disabled="structureLocked"
+                  :class="[
+                    'flex-1 rounded-lg text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                    type === option
+                      ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
+                      : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
+                  ]"
+                  @click="type = option"
+                >
+                  {{ option === 'QUESTION' ? t('forum.editor.typeQuestion') : t('forum.editor.typeDiscussion') }}
+                </button>
+              </div>
+            </div>
+
+            <div class="forum-field-access">
+              <UMdSelect
+                size="md"
+                :model-value="viewAccess"
+                :options="viewAccessOptions"
+                :label="t('forum.editor.viewAccess')"
+                test-id="editor-view-access"
+                @update:model-value="viewAccess = $event as ForumViewAccess"
+              />
+            </div>
+
             <div class="forum-field-topic block space-y-1.5">
-              <span class="text-sm font-medium">{{ t('forum.editor.topicLabel') }}</span>
+              <span class="block text-sm font-medium leading-5">{{ t('forum.editor.topicLabel') }}</span>
               <div><ForumSubjectPicker v-model="topicName" :disabled="!canWrite" /></div>
             </div>
 
-            <div class="forum-field-tags space-y-2">
-              <label for="forum-editor-tag-input" class="text-sm font-medium">{{ t('forum.editor.tagsLabel') }}</label>
+            <div class="forum-field-tags space-y-1.5">
+              <label for="forum-editor-tag-input" class="block text-sm font-medium leading-5">{{ t('forum.editor.tagsLabel') }}</label>
               <div class="flex gap-2">
                 <input
                   id="forum-editor-tag-input"
@@ -569,100 +738,6 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
             </div>
           </aside>
         </div>
-      </section>
-
-      <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
-
-      <section class="space-y-5">
-        <header>
-          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('forum.editor.settingsSection') }}</h2>
-          <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.settingsHint') }}</p>
-        </header>
-
-        <!-- 阅读权限 -->
-        <div class="space-y-1.5">
-          <span class="text-sm font-medium">{{ t('forum.editor.viewAccess') }}</span>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="option in VIEW_ACCESS_OPTIONS"
-              :key="option"
-              type="button"
-              :data-testid="`editor-access-${option.toLowerCase()}`"
-              :class="[
-                'h-9 rounded-full px-3.5 text-sm transition-colors',
-                viewAccess === option
-                  ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
-                  : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
-              ]"
-              @click="viewAccess = option"
-            >
-              {{ t(`forum.editor.viewAccessOptions.${option}`) }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 投票：发布后不可修改，编辑非草稿时整块隐藏 -->
-        <div v-if="!structureLocked" class="rounded-lg p-3 sm:p-4">
-          <label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <input v-model="pollEnabled" type="checkbox" data-testid="editor-poll-toggle" class="size-4 accent-[var(--md-sys-color-primary)]">
-            {{ t('forum.editor.pollLabel') }}
-          </label>
-          <div v-if="pollEnabled" class="mt-4 space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                v-for="kind in POLL_KINDS"
-                :key="kind"
-                type="button"
-                :class="[
-                  'h-8 rounded-full px-3 text-xs transition-colors',
-                  pollKind === kind
-                    ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]'
-                    : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
-                ]"
-                @click="pollKind = kind"
-              >
-                {{ t(`forum.editor.pollKind.${kind}`) }}
-              </button>
-              <span class="ml-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.pollDuration') }}</span>
-              <select v-model="pollDuration" :aria-label="t('forum.editor.pollDuration')" class="h-8 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2 text-xs outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]">
-                <option v-if="existingDeadline" value="keep">{{ t('forum.editor.pollDurations.keep') }}</option>
-                <option v-for="duration in POLL_DURATIONS" :key="duration.value" :value="duration.value">
-                  {{ t(duration.labelKey) }}
-                </option>
-              </select>
-            </div>
-            <div class="max-w-xl space-y-2">
-              <div v-for="(option, index) in pollOptions" :key="index" class="flex items-center gap-2">
-                <input
-                  v-model="pollOptions[index]"
-                  type="text"
-                  maxlength="64"
-                  :placeholder="t('forum.editor.pollOptionPlaceholder', { no: index + 1 })"
-                  :class="inputClass"
-                >
-                <button
-                  v-if="pollOptions.length > 2"
-                  type="button"
-                  class="grid size-9 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-error)]"
-                  :aria-label="t('forum.editor.coverRemove')"
-                  @click="removePollOption(index)"
-                >
-                  <UIcon name="i-lucide-x" class="size-4" />
-                </button>
-              </div>
-              <button
-                v-if="pollKind !== 'PK' && pollOptions.length < 8"
-                type="button"
-                class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)]"
-                @click="addPollOption"
-              >
-                <UIcon name="i-lucide-plus" class="size-4" />
-                {{ t('forum.editor.pollAddOption') }}
-              </button>
-            </div>
-          </div>
-        </div>
-
         <p v-if="formError" data-testid="editor-error" role="alert" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
           <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
           {{ formError }}
@@ -720,12 +795,14 @@ const inputClass = 'h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-contai
 }
 
 .forum-field-title { order: 1; }
-.forum-field-board { order: 2; }
-.forum-field-type { order: 3; }
-.forum-field-cover { order: 4; }
-.forum-field-topic { order: 5; }
-.forum-field-tags { order: 6; }
-.forum-field-body { order: 7; }
+.forum-field-cover { order: 2; }
+.forum-field-board { order: 3; }
+.forum-field-type { order: 4; }
+.forum-field-access { order: 5; }
+.forum-field-topic { order: 6; }
+.forum-field-tags { order: 7; }
+.forum-field-body { order: 8; }
+.forum-field-poll { order: 9; }
 
 @media (min-width: 1024px) {
   .forum-fields-layout {

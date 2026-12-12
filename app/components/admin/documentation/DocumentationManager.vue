@@ -22,7 +22,6 @@ const {
 
 const categoriesDialogOpen = ref(false)
 
-const valueOf = (event: Event) => (event.target as HTMLInputElement).value
 const categoryTabs = computed(() => [
   { key: '', label: t('documentation.all') },
   ...categories.value.map(category => ({ key: category.id, label: category.title }))
@@ -215,54 +214,64 @@ function closeCategoriesModal() {
       :close-label="t('documentation.close')"
       @close="closeCategoriesModal"
     >
-      <form v-if="categoryOpen" class="space-y-4" @submit.prevent="saveCategory()">
-        <md-outlined-text-field
-          data-testid="document-category-title"
-          :value.prop="categoryForm.title"
-          :disabled.prop="saving"
-          :label="t('documentation.titleLabel')"
-          maxlength="100"
-          required
-          class="w-full"
-          @input="categoryForm.title = valueOf($event)"
-        />
-        <md-outlined-text-field
-          data-testid="document-category-slug"
-          :value.prop="categoryForm.slug"
-          :disabled.prop="saving || Boolean(categoryId)"
-          :label="t('documentation.slug')"
-          maxlength="80"
-          required
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
-          class="w-full"
-          @input="categoryForm.slug = valueOf($event)"
-        />
-        <md-outlined-text-field
-          :value.prop="categoryForm.description"
-          :disabled.prop="saving"
-          :label="t('documentation.description')"
-          type="textarea"
-          maxlength="300"
-          class="w-full"
-          @input="categoryForm.description = valueOf($event)"
-        />
-        <md-outlined-text-field
-          :value.prop="String(categoryForm.position)"
-          :disabled.prop="saving"
-          :label="t('documentation.position')"
-          type="number"
-          min="0"
-          required
-          class="w-full"
-          @input="categoryForm.position = Number(valueOf($event))"
-        />
-        <div class="flex justify-end gap-2 pt-2">
-          <md-text-button type="button" :disabled.prop="saving" @click="categoryOpen = false">
-            {{ categoriesDialogOpen ? t('documentation.backToCategories') : t('documentation.cancel') }}
-          </md-text-button>
-          <md-filled-button data-testid="document-category-save" type="submit" :disabled.prop="saving">
-            {{ t('documentation.saveCategory') }}
-          </md-filled-button>
+      <form v-if="categoryOpen" id="document-category-form" class="ui-dialog-form" @submit.prevent="saveCategory()">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('documentation.titleLabel') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="categoryForm.title"
+              type="text"
+              data-testid="document-category-title"
+              :disabled="saving"
+              :placeholder="t('documentation.titleLabel')"
+              maxlength="100"
+              required
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('documentation.slug') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="categoryForm.slug"
+              type="text"
+              data-testid="document-category-slug"
+              :disabled="saving || Boolean(categoryId)"
+              :placeholder="t('documentation.slug')"
+              maxlength="80"
+              required
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('documentation.description') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="categoryForm.description"
+              rows="2"
+              :disabled="saving"
+              :placeholder="t('documentation.description')"
+              maxlength="300"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('documentation.position') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.number="categoryForm.position"
+              type="number"
+              :disabled="saving"
+              :placeholder="t('documentation.position')"
+              min="0"
+              required
+              class="ui-dialog-field__input"
+            >
+          </label>
         </div>
       </form>
 
@@ -313,14 +322,24 @@ function closeCategoriesModal() {
         </ul>
       </div>
 
-      <template v-if="!categoryOpen" #actions>
-        <md-text-button type="button" @click="closeCategoriesModal">
-          {{ t('documentation.close') }}
-        </md-text-button>
-        <md-filled-button data-testid="document-category-new" type="button" :disabled.prop="saving || loading" @click="editCategory()">
-          <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
-          {{ t('documentation.newCategory') }}
-        </md-filled-button>
+      <template #actions>
+        <template v-if="categoryOpen">
+          <button type="button" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--text" @click="categoryOpen = false">
+            {{ categoriesDialogOpen ? t('documentation.backToCategories') : t('documentation.cancel') }}
+          </button>
+          <button data-testid="document-category-save" type="button" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--primary" @click="saveCategory()">
+            {{ t('documentation.saveCategory') }}
+          </button>
+        </template>
+        <template v-else>
+          <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="closeCategoriesModal">
+            {{ t('documentation.close') }}
+          </button>
+          <button data-testid="document-category-new" type="button" :disabled="saving || loading" class="ui-dialog-btn ui-dialog-btn--primary" @click="editCategory()">
+            <UIcon name="i-lucide-plus" class="size-4" />
+            {{ t('documentation.newCategory') }}
+          </button>
+        </template>
       </template>
     </ModalDialog>
 

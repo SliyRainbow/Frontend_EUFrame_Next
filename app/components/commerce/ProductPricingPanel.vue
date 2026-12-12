@@ -9,7 +9,7 @@ import UIcon from '../UIcon.vue'
 import { useShopOffers } from '../../composables/commerce/useShopOffers'
 import type { ProductSku } from '../../features/commerce/model/product'
 import type { ActiveProductDiscount } from '../../features/commerce/model/promotion'
-import { productPricing } from '../../features/commerce/presentation/product-pricing'
+import { productPricing } from '../../features/commerce/presentation/productPricing'
 import { countdownLabel, countdownParts, productDiscountLabel, shippingOfferLabel, spendDiscountTiersLabel } from '../../features/commerce/presentation/promotion'
 import { formatOrderTime, priceOptionsLabel } from '../../features/commerce/presentation/order'
 

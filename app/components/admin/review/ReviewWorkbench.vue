@@ -16,8 +16,8 @@ import {
   reviewedArticle,
   type ContentReviewDetail,
   type ModerationAction
-} from '../../../features/content/model/content-review'
-import type { ModeratorRevisionPayload } from '../../../features/content/api/content-review'
+} from '../../../features/content/model/review'
+import type { ModeratorRevisionPayload } from '../../../features/content/api/review'
 
 const props = withDefaults(defineProps<{
   detail: ContentReviewDetail

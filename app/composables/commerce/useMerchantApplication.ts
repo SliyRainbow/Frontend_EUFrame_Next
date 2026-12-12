@@ -5,8 +5,8 @@ import {
   submitMerchantApplication,
   withdrawMerchantApplication,
   type SubmitMerchantApplicationInput
-} from '../../features/commerce/api/merchant-application'
-import { canReapply, type MerchantApplication } from '../../features/commerce/model/merchant-application'
+} from '../../features/commerce/api/merchantApplication'
+import { canReapply, type MerchantApplication } from '../../features/commerce/model/merchantApplication'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 

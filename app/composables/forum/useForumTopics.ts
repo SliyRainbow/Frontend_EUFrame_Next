@@ -2,7 +2,7 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { useAsyncData, useRequestFetch, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { AUTO_LOAD_MAX_ITEMS } from '../content/content-feed-runtime'
+import { AUTO_LOAD_MAX_ITEMS } from '../content/feedRuntime'
 import { ApiError, type Fetcher } from '../../services/http'
 import {
   fetchForumTopics,

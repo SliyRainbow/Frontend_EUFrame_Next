@@ -11,7 +11,7 @@ import {
   fetchStorageAdapters, fetchStorageDeliveryModes, fetchStorageLocations, saveStorageLocation, testStorageLocation,
   type SaveStorageLocation, type StorageAdapterDescriptor, type StorageAdapterField, type StorageDeliveryMode,
   type StorageLocation
-} from '../../../features/system/api/storage-admin'
+} from '../../../features/system/api/storageAdmin'
 import StorageFieldGroup from './StorageFieldGroup.vue'
 
 /** 只有经媒体网关交付时才用得上交付地址 */

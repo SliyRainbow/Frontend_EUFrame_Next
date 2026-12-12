@@ -19,6 +19,7 @@ export const PRODUCT_TITLE_MAX_LENGTH = 120
 export const PRODUCT_SUBTITLE_MAX_LENGTH = 200
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 300_000
 export const PRODUCT_COVER_URL_MAX_LENGTH = 500
+export const PRODUCT_VIDEO_URL_MAX_LENGTH = 500
 export const SKU_CODE_MAX_LENGTH = 64
 export const SKU_NAME_MAX_LENGTH = 80
 /** 规格图 URL 上限，与封面同列宽；规格图可空（没图的规格回退到商品封面展示）。 */
@@ -77,6 +78,8 @@ export interface Product {
   /** 经服务端净化的商品详情 HTML。 */
   description: string | null
   coverUrl: string | null
+  /** 商品主图介绍视频地址；未配置时为 null。 */
+  videoUrl: string | null
   /** 商品图册，顺序即展示顺序；首图通常与 `coverUrl` 同一张。 */
   imageUrls: string[]
   /** 商品参数表。 */

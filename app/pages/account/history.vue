@@ -17,7 +17,7 @@ import { useRecommendationPrivacy } from '../../composables/recommendation/useRe
 import { useViewHistory } from '../../composables/recommendation/useViewHistory'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 
 definePageMeta({ middleware: 'auth' })
@@ -58,14 +58,12 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-history-page" class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="space-y-1.5">
-        <h1 class="text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.history.title') }}</h1>
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('account.history.description') }}
-        </p>
-      </div>
+  <section data-testid="account-history-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="sr-only">{{ t('account.history.title') }}</h1>
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.history.description') }}
+      </p>
       <md-outlined-button
         data-testid="account-history-clear"
         :disabled="!history.canClear.value || navigationDisabled || undefined"
@@ -75,7 +73,7 @@ useSeo({
       </md-outlined-button>
     </header>
 
-    <div class="rounded-[var(--md-sys-shape-large)] px-4 py-3.5 sm:px-5">
+    <div class="ef-account-subcard px-4 py-3.5 sm:px-5">
       <RecommendationPrivacySwitch
         privacy-key="historyEnabled"
         :setting="privacy.setting.value"
@@ -100,6 +98,8 @@ useSeo({
     </div>
     <EmptyState
       v-else-if="history.loaded.value && history.entries.value.length === 0"
+      plain
+      icon="i-lucide-history"
       data-testid="account-history-empty"
       :message="t('account.history.empty')"
     />
@@ -110,8 +110,13 @@ useSeo({
         @remove="history.remove"
       />
     </template>
-    <nav v-if="history.loaded.value && (history.page.value > 1 || history.hasMore.value)" data-testid="account-history-pagination" :aria-label="t('account.history.pagination')" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span>{{ t('account.history.page', { page: history.page.value }) }}</span>
+    <nav
+      v-if="history.loaded.value && (history.page.value > 1 || history.hasMore.value)"
+      data-testid="account-history-pagination"
+      :aria-label="t('account.history.pagination')"
+      class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm text-[var(--md-sys-color-on-surface-variant)] dark:border-slate-800"
+    >
+      <span class="text-xs font-medium sm:text-sm">{{ t('account.history.page', { page: history.page.value }) }}</span>
       <div class="flex gap-2">
         <md-outlined-button data-testid="account-history-previous" :disabled="navigationDisabled || history.page.value <= 1 || undefined" @click="changePage(history.page.value - 1)">{{ t('common.pagination.prev') }}</md-outlined-button>
         <md-outlined-button data-testid="account-history-next" :disabled="navigationDisabled || !history.hasMore.value || undefined" @click="changePage(history.page.value + 1)">{{ t('common.pagination.next') }}</md-outlined-button>
@@ -121,24 +126,28 @@ useSeo({
     <ModalDialog
       :open="confirmingClear"
       data-testid="account-history-clear-dialog"
+      icon="i-lucide-trash-2"
       :title="t('account.history.clearTitle')"
+      max-width="24rem"
       @close="confirmingClear = false"
     >
-      <div class="space-y-4">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('account.history.clearHint') }}
-        </p>
-        <div class="flex justify-end gap-2">
-          <md-outlined-button type="button" @click="confirmingClear = false">{{ t('common.cancel') }}</md-outlined-button>
-          <md-filled-button
-            data-testid="account-history-clear-confirm"
-            :disabled="history.clearing.value || undefined"
-            @click="confirmClear"
-          >
-            {{ t('account.history.clear') }}
-          </md-filled-button>
-        </div>
-      </div>
+      <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.history.clearHint') }}
+      </p>
+      <template #actions>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingClear = false">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          data-testid="account-history-clear-confirm"
+          :disabled="history.clearing.value"
+          class="ui-dialog-btn ui-dialog-btn--danger"
+          @click="confirmClear"
+        >
+          {{ t('account.history.clear') }}
+        </button>
+      </template>
     </ModalDialog>
   </section>
 </template>

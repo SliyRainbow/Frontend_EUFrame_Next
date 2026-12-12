@@ -13,7 +13,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { fetchShippingPolicy, saveShippingPolicy } from '../../features/commerce/api/merchant-promotion'
+import { fetchShippingPolicy, saveShippingPolicy } from '../../features/commerce/api/merchantPromotion'
 import {
   shippingPolicyFromForm,
   shippingPolicyProblem,

@@ -24,7 +24,7 @@ import {
   isAfterSaleConflict,
   shipAfterSaleReturn,
   withdrawAfterSale
-} from '../../../features/commerce/api/after-sale'
+} from '../../../features/commerce/api/afterSale'
 import {
   buyerCanEscalate,
   buyerCanShipReturn,
@@ -34,7 +34,7 @@ import {
   RETURN_TRACKING_NO_MAX_LENGTH,
   type AfterSaleDetail,
   type AfterSaleStatus
-} from '../../../features/commerce/model/after-sale'
+} from '../../../features/commerce/model/afterSale'
 import {
   afterSaleDeadlineHint,
   afterSaleRefundValue,
@@ -44,7 +44,7 @@ import {
   refundExplanation,
   refundValueLabel,
   resolutionAuthor
-} from '../../../features/commerce/presentation/after-sale'
+} from '../../../features/commerce/presentation/afterSale'
 import { routeParamId } from '../../../utils/id'
 
 definePageMeta({ middleware: 'auth' })
@@ -210,249 +210,278 @@ onMounted(() => { void load() })
 
 <template>
   <div data-testid="after-sale-detail-page" class="space-y-4 pb-4">
-    <nav class="flex items-center justify-between gap-3">
+    <nav v-if="!afterSale" class="ef-account-panel flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
       <md-text-button data-testid="after-sale-detail-back" @click="navigateTo('/account/after-sales')">
         <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-arrow-left" class="size-4" />{{ t('pages.afterSales.back') }}</span>
       </md-text-button>
-      <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.detailTitle') }}</span>
+      <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.detailTitle') }}</span>
     </nav>
 
     <LoadErrorState v-if="loadFailed" data-testid="after-sale-detail-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sale-detail-retry" @retry="load" />
 
     <div v-if="!afterSale && !loadFailed" data-testid="after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
-      <div class="ef-shimmer h-36 w-full rounded-2xl" />
-      <div class="grid gap-4 sm:grid-cols-2"><div class="ef-shimmer h-40 rounded-2xl" /><div class="ef-shimmer h-40 rounded-2xl" /></div>
+      <div class="ef-shimmer h-36 w-full rounded-[var(--md-sys-shape-extra-large)]" />
+      <div class="ef-shimmer h-64 w-full rounded-[var(--md-sys-shape-extra-large)]" />
     </div>
 
     <template v-if="detail && afterSale">
-      <header class="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-5 sm:p-6">
-        <div class="flex items-start gap-4">
-          <div
-            class="grid size-12 shrink-0 place-items-center rounded-2xl"
-            :class="settled ? 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]' : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'"
-          >
-            <UIcon :name="STATUS_ICONS[afterSale.status]" class="size-6" />
-          </div>
-          <div class="min-w-0">
-            <h1 data-testid="after-sale-detail-status" class="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
-              {{ afterSaleStatusLabel(afterSale.status, 'buyer', t) }}
-            </h1>
-            <p class="mt-1.5 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ afterSaleStatusHint(afterSale.status, 'buyer', t) }}</p>
-            <p v-if="deadlineText" data-testid="after-sale-detail-deadline" class="mt-1.5 text-sm leading-6 text-amber-700 dark:text-amber-300">
-              {{ deadlineText }}
-            </p>
-          </div>
-        </div>
-        <div v-if="buyerCanEscalate(afterSale) || buyerCanWithdraw(afterSale)" class="mt-5 flex flex-wrap items-center gap-2">
-          <md-filled-tonal-button
-            v-if="buyerCanEscalate(afterSale)"
-            data-testid="after-sale-detail-escalate"
-            :disabled="busy || undefined"
-            @click="confirming = 'escalate'"
-          >
-            {{ t('pages.afterSales.escalate.action') }}
-          </md-filled-tonal-button>
-          <md-text-button
-            v-if="buyerCanWithdraw(afterSale)"
-            data-testid="after-sale-detail-withdraw"
-            :disabled="busy || undefined"
-            @click="confirming = 'withdraw'"
-          >
-            {{ t('pages.afterSales.withdraw.action') }}
+      <!-- 卡片一：顶部返回栏 + 状态与操作 + 店主/平台答复 + 寄回物流 -->
+      <header class="ef-account-panel overflow-hidden">
+        <nav class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-slate-800">
+          <md-text-button data-testid="after-sale-detail-back" @click="navigateTo('/account/after-sales')">
+            <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-arrow-left" class="size-4" />{{ t('pages.afterSales.back') }}</span>
           </md-text-button>
-        </div>
-      </header>
+          <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.detailTitle') }}</span>
+        </nav>
 
-      <!-- 店主拒绝的原因、平台的裁定理由或系统关闭的说明：买家最想知道的那句话，紧跟在状态下面 -->
-      <section
-        v-if="afterSale.resolutionNote"
-        data-testid="after-sale-detail-resolution"
-        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
-      >
-        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ resolutionLabel }}</h2>
-        <p class="mt-2 whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
-      </section>
+        <div class="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6">
+          <div class="flex min-w-0 items-start gap-3.5 sm:gap-4">
+            <div
+              class="grid size-11 shrink-0 place-items-center rounded-2xl sm:size-12"
+              :class="settled ? 'bg-[var(--ef-content-card-surface)] text-[var(--md-sys-color-on-surface-variant)]' : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'"
+            >
+              <UIcon :name="STATUS_ICONS[afterSale.status]" class="size-5 sm:size-6" />
+            </div>
+            <div class="min-w-0">
+              <h1 data-testid="after-sale-detail-status" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-xl">
+                {{ afterSaleStatusLabel(afterSale.status, 'buyer', t) }}
+              </h1>
+              <p class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm sm:leading-6">{{ afterSaleStatusHint(afterSale.status, 'buyer', t) }}</p>
+              <p v-if="deadlineText" data-testid="after-sale-detail-deadline" class="mt-1 text-xs leading-5 text-amber-700 sm:text-sm sm:leading-6 dark:text-amber-300">
+                {{ deadlineText }}
+              </p>
+            </div>
+          </div>
 
-      <!-- 要寄回：寄到哪（可一键复制）+ 寄出后填运单号 -->
-      <section
-        v-if="buyerCanShipReturn(afterSale)"
-        data-testid="after-sale-detail-ship-return"
-        class="space-y-4 rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
-      >
-        <div v-if="afterSale.returnReceiverAddress" data-testid="after-sale-detail-return-address" class="space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnAddress.title') }}</h2>
-            <md-text-button data-testid="after-sale-detail-copy-address" @click="copyReturnAddress">
-              <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-copy" class="size-4" />{{ t('pages.afterSales.returnAddress.copy') }}</span>
+          <div v-if="buyerCanEscalate(afterSale) || buyerCanWithdraw(afterSale)" class="flex flex-wrap items-center gap-2">
+            <md-filled-tonal-button
+              v-if="buyerCanEscalate(afterSale)"
+              data-testid="after-sale-detail-escalate"
+              :disabled="busy || undefined"
+              @click="confirming = 'escalate'"
+            >
+              {{ t('pages.afterSales.escalate.action') }}
+            </md-filled-tonal-button>
+            <md-text-button
+              v-if="buyerCanWithdraw(afterSale)"
+              data-testid="after-sale-detail-withdraw"
+              :disabled="busy || undefined"
+              @click="confirming = 'withdraw'"
+            >
+              {{ t('pages.afterSales.withdraw.action') }}
             </md-text-button>
           </div>
-          <dl class="space-y-1.5 text-sm">
-            <div class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.receiver') }}</dt>
-              <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverName }}</dd>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.phone') }}</dt>
-              <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverPhone }}</dd>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
-              <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverAddress }}</dd>
-            </div>
-          </dl>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.hint') }}</p>
         </div>
 
-        <form class="space-y-3 border-t border-[var(--md-sys-color-outline-variant)] pt-4" @submit.prevent="submitShipReturn">
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.shipReturn.title') }}</h2>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.shipReturn.hint') }}</p>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <md-outlined-text-field
-              class="w-full"
-              data-testid="after-sale-detail-return-carrier"
-              :label="t('pages.afterSales.shipReturn.carrier')"
-              :value="shipForm.carrier"
-              :maxlength="RETURN_CARRIER_MAX_LENGTH"
-              required
-              @input="shipForm.carrier = valueFromEvent($event)"
-            />
-            <md-outlined-text-field
-              class="w-full"
-              data-testid="after-sale-detail-return-tracking-no"
-              :label="t('pages.afterSales.shipReturn.trackingNo')"
-              :value="shipForm.trackingNo"
-              :maxlength="RETURN_TRACKING_NO_MAX_LENGTH"
-              required
-              @input="shipForm.trackingNo = valueFromEvent($event)"
-            />
-          </div>
-          <md-filled-button
-            data-testid="after-sale-detail-return-submit"
-            type="submit"
-            :disabled="!shipFormReady || busy || undefined"
-          >
-            {{ t('pages.afterSales.shipReturn.submit') }}
-          </md-filled-button>
-        </form>
-      </section>
+        <!-- 店主拒绝的原因、平台的裁定理由或系统关闭的说明：紧跟在状态下面 -->
+        <section
+          v-if="afterSale.resolutionNote"
+          data-testid="after-sale-detail-resolution"
+          class="border-t border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3.5 sm:px-6 dark:border-slate-800"
+        >
+          <h2 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ resolutionLabel }}</h2>
+          <p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
+        </section>
 
-      <!-- 已经寄回：运单号与寄往的地址 -->
-      <section
-        v-if="afterSale.returnTrackingNo"
-        data-testid="after-sale-detail-return-shipment"
-        class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
-      >
-        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnShipment.title') }}</h2>
-        <dl class="mt-3 space-y-1.5 text-sm">
-          <div class="flex flex-wrap gap-2">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.tracking') }}</dt>
-            <dd class="text-[var(--md-sys-color-on-surface)]">
-              <TrackingLink :carrier="afterSale.returnCarrier" :tracking-no="afterSale.returnTrackingNo" />
-            </dd>
+        <!-- 要寄回：寄到哪（可一键复制）+ 寄出后填运单号 -->
+        <section
+          v-if="buyerCanShipReturn(afterSale)"
+          data-testid="after-sale-detail-ship-return"
+          class="space-y-4 border-t border-slate-100 px-5 py-4 sm:px-6 dark:border-slate-800"
+        >
+          <div v-if="afterSale.returnReceiverAddress" data-testid="after-sale-detail-return-address" class="space-y-2 rounded-2xl bg-[var(--ef-content-card-surface)] p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnAddress.title') }}</h2>
+              <md-text-button data-testid="after-sale-detail-copy-address" @click="copyReturnAddress">
+                <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-copy" class="size-4" />{{ t('pages.afterSales.returnAddress.copy') }}</span>
+              </md-text-button>
+            </div>
+            <dl class="space-y-1 text-xs sm:text-sm">
+              <div class="flex flex-wrap gap-2">
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.receiver') }}</dt>
+                <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverName }}</dd>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.phone') }}</dt>
+                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverPhone }}</dd>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
+                <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverAddress }}</dd>
+              </div>
+            </dl>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.hint') }}</p>
           </div>
-          <div v-if="afterSale.returnShippedAt" class="flex flex-wrap gap-2">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.shippedAt') }}</dt>
-            <dd class="text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.returnShippedAt">{{ formatAfterSaleTime(afterSale.returnShippedAt, locale) }}</time></dd>
-          </div>
-          <div v-if="afterSale.returnReceiverAddress" class="flex flex-wrap gap-2">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
-            <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">
-              {{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone }} · {{ afterSale.returnReceiverAddress }}
-            </dd>
-          </div>
-        </dl>
-      </section>
 
-      <div class="grid items-start gap-4 sm:grid-cols-2">
+          <form class="space-y-3" @submit.prevent="submitShipReturn">
+            <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.shipReturn.title') }}</h2>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.shipReturn.hint') }}</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <md-outlined-text-field
+                class="w-full"
+                data-testid="after-sale-detail-return-carrier"
+                :label="t('pages.afterSales.shipReturn.carrier')"
+                :value="shipForm.carrier"
+                :maxlength="RETURN_CARRIER_MAX_LENGTH"
+                required
+                @input="shipForm.carrier = valueFromEvent($event)"
+              />
+              <md-outlined-text-field
+                class="w-full"
+                data-testid="after-sale-detail-return-tracking-no"
+                :label="t('pages.afterSales.shipReturn.trackingNo')"
+                :value="shipForm.trackingNo"
+                :maxlength="RETURN_TRACKING_NO_MAX_LENGTH"
+                required
+                @input="shipForm.trackingNo = valueFromEvent($event)"
+              />
+            </div>
+            <md-filled-button
+              data-testid="after-sale-detail-return-submit"
+              type="submit"
+              :disabled="!shipFormReady || busy || undefined"
+            >
+              {{ t('pages.afterSales.shipReturn.submit') }}
+            </md-filled-button>
+          </form>
+        </section>
+
+        <!-- 已经寄回：运单号与寄往的地址 -->
+        <section
+          v-if="afterSale.returnTrackingNo"
+          data-testid="after-sale-detail-return-shipment"
+          class="border-t border-slate-100 px-5 py-3.5 sm:px-6 dark:border-slate-800"
+        >
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnShipment.title') }}</h2>
+          <dl class="mt-2 space-y-1 text-xs sm:text-sm">
+            <div class="flex flex-wrap gap-2">
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.tracking') }}</dt>
+              <dd class="text-[var(--md-sys-color-on-surface)]">
+                <TrackingLink :carrier="afterSale.returnCarrier" :tracking-no="afterSale.returnTrackingNo" />
+              </dd>
+            </div>
+            <div v-if="afterSale.returnShippedAt" class="flex flex-wrap gap-2">
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.shippedAt') }}</dt>
+              <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.returnShippedAt">{{ formatAfterSaleTime(afterSale.returnShippedAt, locale) }}</time></dd>
+            </div>
+            <div v-if="afterSale.returnReceiverAddress" class="flex flex-wrap gap-2">
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
+              <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">
+                {{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone }} · {{ afterSale.returnReceiverAddress }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </header>
+
+      <!-- 卡片二：退款金额与记录 + 双栏紧凑申请信息与售后进度 -->
+      <div class="ef-account-panel overflow-hidden">
         <section
           data-testid="after-sale-detail-refund"
-          class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
+          class="border-b border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-4 sm:px-6 dark:border-slate-800"
           aria-labelledby="after-sale-refund-heading"
         >
-          <h2 id="after-sale-refund-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.refund.title') }}</h2>
-          <p v-if="refundValue" data-testid="after-sale-detail-refund-value" class="mt-3 text-2xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
-            {{ refundValueLabel(refundValue, t) }}
-          </p>
-          <p v-if="refundValue" data-testid="after-sale-detail-refund-route" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            {{ refundExplanation(afterSale.paymentMethod, refundValue, t) }}
-          </p>
-          <div v-if="detail.refunds.length" class="mt-4 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
-            <h3 class="mb-3 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.refunds.title') }}</h3>
+          <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h2 id="after-sale-refund-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.refund.title') }}</h2>
+              <p v-if="refundValue" data-testid="after-sale-detail-refund-route" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">
+                {{ refundExplanation(afterSale.paymentMethod, refundValue, t) }}
+              </p>
+            </div>
+            <p v-if="refundValue" data-testid="after-sale-detail-refund-value" class="text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)] sm:text-2xl">
+              {{ refundValueLabel(refundValue, t) }}
+            </p>
+          </div>
+          <div v-if="detail.refunds.length" class="mt-3.5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+            <h3 class="mb-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.refunds.title') }}</h3>
             <AfterSaleRefundList :refunds="detail.refunds" />
           </div>
         </section>
 
-        <section
-          data-testid="after-sale-detail-info"
-          class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
-          aria-labelledby="after-sale-info-heading"
-        >
-          <h2 id="after-sale-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.info.title') }}</h2>
-          <dl class="mt-4 space-y-3 text-sm">
-            <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.type') }}</dt>
-              <dd data-testid="after-sale-detail-type" class="mt-1 text-[var(--md-sys-color-on-surface)]">{{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.reason') }}</dt>
-              <dd data-testid="after-sale-detail-reason" class="mt-1 whitespace-pre-line break-words text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.createdAt') }}</dt>
-              <dd class="mt-1 text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time></dd>
-            </div>
-            <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.order') }}</dt>
-              <dd class="mt-1">
-                <NuxtLink
-                  :to="`/account/orders/${afterSale.orderId}`"
-                  data-testid="after-sale-detail-order"
-                  class="break-all font-mono text-xs text-[var(--md-sys-color-primary)] hover:underline"
-                >
-                  {{ afterSale.orderNo }}
-                </NuxtLink>
-              </dd>
-            </div>
-            <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.shop') }}</dt>
-              <dd class="mt-1 text-[var(--md-sys-color-on-surface)]">{{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
+        <div class="grid sm:grid-cols-2 sm:divide-x sm:divide-slate-100 dark:sm:divide-slate-800">
+          <section
+            data-testid="after-sale-detail-info"
+            class="p-5 sm:px-6"
+            aria-labelledby="after-sale-info-heading"
+          >
+            <h2 id="after-sale-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.info.title') }}</h2>
+            <dl class="mt-3.5 space-y-2.5 text-xs sm:text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.type') }}</dt>
+                <dd data-testid="after-sale-detail-type" class="text-[var(--md-sys-color-on-surface)]">{{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}</dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.reason') }}</dt>
+                <dd data-testid="after-sale-detail-reason" class="whitespace-pre-line break-words text-right text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.createdAt') }}</dt>
+                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.order') }}</dt>
+                <dd class="min-w-0">
+                  <NuxtLink
+                    :to="`/account/orders/${afterSale.orderId}`"
+                    data-testid="after-sale-detail-order"
+                    class="inline-flex items-center gap-1 break-all font-mono text-xs font-medium text-[var(--md-sys-color-primary)] no-underline transition hover:opacity-80"
+                  >
+                    <span>{{ afterSale.orderNo }}</span>
+                    <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0" />
+                  </NuxtLink>
+                </dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.shop') }}</dt>
+                <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}</dd>
+              </div>
+            </dl>
+          </section>
 
-      <AfterSaleTimeline :events="detail.timeline" perspective="buyer" :hidden-notes="shownNotes" />
+          <AfterSaleTimeline
+            :events="detail.timeline"
+            perspective="buyer"
+            :hidden-notes="shownNotes"
+            embedded
+            class="border-t border-slate-100 dark:border-slate-800 sm:border-t-0"
+          />
+        </div>
+      </div>
     </template>
 
     <ModalDialog
       :open="confirming === 'withdraw'"
+      icon="i-lucide-undo-2"
       :title="t('pages.afterSales.withdraw.title')"
+      max-width="24rem"
       data-testid="after-sale-withdraw-dialog"
       @close="confirming = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('pages.afterSales.withdraw.hint', { max: MAX_AFTER_SALE_REQUESTS_PER_ORDER }) }}
       </p>
       <template #actions>
-        <md-text-button @click="confirming = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="after-sale-withdraw-confirm" :disabled="busy || undefined" @click="confirmWithdraw">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="after-sale-withdraw-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmWithdraw">
           {{ t('pages.afterSales.withdraw.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
     <ModalDialog
       :open="confirming === 'escalate'"
+      icon="i-lucide-scale"
       :title="t('pages.afterSales.escalate.title')"
+      max-width="24rem"
       data-testid="after-sale-escalate-dialog"
       @close="confirming = null"
     >
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.escalate.hint') }}</p>
+      <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.escalate.hint') }}</p>
       <template #actions>
-        <md-text-button @click="confirming = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="after-sale-escalate-confirm" :disabled="busy || undefined" @click="confirmEscalate">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="after-sale-escalate-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmEscalate">
           {{ t('pages.afterSales.escalate.confirm') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

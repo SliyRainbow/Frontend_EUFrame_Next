@@ -19,22 +19,22 @@ import ReviewDownloadEditor, {
   type ModeratorGameLinkItem
 } from './ReviewDownloadEditor.vue'
 import ReviewMediaEditor from './ReviewMediaEditor.vue'
-import type { ContentArticleDetail, LiteratureChapterEntry } from '../../../features/content/model/content-article'
-import type { DownloadPolicy } from '../../../features/content/model/content-download-settings'
-import type { ContentReviewDetail, ReviewMediaItem } from '../../../features/content/model/content-review'
+import type { ContentArticleDetail, LiteratureChapterEntry } from '../../../features/content/model/article'
+import type { DownloadPolicy } from '../../../features/content/model/downloadSettings'
+import type { ContentReviewDetail, ReviewMediaItem } from '../../../features/content/model/review'
 import {
   fetchReviewChapter,
   type ModeratorAttachmentPayload,
   type ModeratorChapterRevisionPayload,
   type ModeratorMediaReplacementPayload,
   type ModeratorRevisionPayload
-} from '../../../features/content/api/content-review'
+} from '../../../features/content/api/review'
 import {
   fetchContentTaxonomy,
   type ContentTaxonomyDimension,
   type ContentTaxonomyTerm
-} from '../../../features/content/api/content-taxonomy'
-import { resolveErrorMessage } from '../../../utils/error-message'
+} from '../../../features/content/api/taxonomy'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 interface ChapterEditState {
   originalTitle: string
@@ -64,7 +64,7 @@ const EDITOR = 'admin.content.review.moderatorEditor'
 const INSPECTOR = 'admin.content.review.inspector'
 const MAX_TAGS = 30
 const ATTACHMENT_ROLES = new Set(['ATTACHMENT', 'SOURCE', 'DOWNLOAD', 'PROMOTION'])
-const RATING_VALUES: ReadonlyArray<ContentArticleDetail['rating']> = ['GENERAL', 'TEEN', 'MATURE', 'ADULT']
+const RATING_VALUES: ReadonlyArray<ContentArticleDetail['rating']> = ['GENERAL', 'TEEN', 'ADULT']
 const VISIBILITY_VALUES: ReadonlyArray<ContentArticleDetail['visibility']> = ['PUBLIC', 'MEMBERS_ONLY', 'PRIVATE', 'UNLISTED']
 const GALLERY_LAYOUTS: ReadonlyArray<GalleryLayoutStyle> = ['MASONRY', 'GRID', 'SLIDESHOW']
 

@@ -6,8 +6,8 @@
  * 那是支付通道的原话，买家与店主看了也做不了什么，平台在后台对着它核对。</p>
  */
 import { useI18n } from '#imports'
-import type { Refund, RefundStatus } from '../../features/commerce/model/after-sale'
-import { formatAfterSaleTime, refundValueLabel } from '../../features/commerce/presentation/after-sale'
+import type { Refund, RefundStatus } from '../../features/commerce/model/afterSale'
+import { formatAfterSaleTime, refundValueLabel } from '../../features/commerce/presentation/afterSale'
 
 defineProps<{ refunds: Refund[] }>()
 

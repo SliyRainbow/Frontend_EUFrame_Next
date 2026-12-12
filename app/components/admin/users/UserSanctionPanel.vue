@@ -18,7 +18,7 @@ import {
   muteUser,
   unmuteUser,
   type AdminSanctionRecord
-} from '../../../features/moderation/api/sanction-admin'
+} from '../../../features/moderation/api/sanctionAdmin'
 
 const REASON_MAX_LENGTH = 500
 const HISTORY_LIMIT = 20

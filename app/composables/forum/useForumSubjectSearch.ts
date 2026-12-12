@@ -2,10 +2,10 @@ import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { fetchForumSubjects } from '../../features/forum/api/forum-subjects'
-import type { ForumSubject } from '../../features/forum/model/forum-subject'
+import { fetchForumSubjects } from '../../features/forum/api/subjects'
+import type { ForumSubject } from '../../features/forum/model/subject'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 /** 交互式话题搜索：输入防抖，关闭及账号变化立即取消，旧结果不能覆盖新的输入。 */
 export function useForumSubjectSearch(query: Ref<string>, open: Ref<boolean>) {

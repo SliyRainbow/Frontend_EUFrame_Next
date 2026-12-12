@@ -17,8 +17,9 @@ import ForumSubjectLink from '../../../components/forum/ForumSubjectLink.vue'
 import ForumBoardCard from '../../../components/forum/ForumBoardCard.vue'
 import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkeleton.vue'
 import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
+import ForumRelatedTopicsCard from '../../../components/forum/ForumRelatedTopicsCard.vue'
 import ForumTopicDetailSkeleton from '../../../components/forum/ForumTopicDetailSkeleton.vue'
-import ReportDialog from '../../../components/common/ReportDialog.vue'
+import ReportDialog from '../../../components/moderation/ReportDialog.vue'
 import { submitReport, type ReportReason } from '../../../features/moderation/api/reports'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.vue'
 import ForumModeratorMenu from '../../../components/forum/ForumModeratorMenu.vue'
@@ -34,12 +35,12 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import type { ForumReply } from '../../../features/forum/api/forum'
-import { commentHtmlToText, commentTextToHtml } from '../../../utils/comment-html'
-import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../../../features/content/api/article-detail'
-import { formatContentDate } from '../../../features/content/presentation/content-detail-presentation'
-import { formatMessageTime } from '../../../utils/message-time'
+import { commentHtmlToText, commentTextToHtml } from '../../../utils/commentHtml'
+import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../../../features/content/api/articleDetail'
+import { formatContentDate } from '../../../features/content/presentation/detailPresentation'
+import { formatMessageTime } from '../../../utils/messageTime'
 import { routeParamId, isValidId } from '../../../utils/id'
-import { safeImageUrl } from '../../../utils/safe-url'
+import { safeImageUrl } from '../../../utils/safeUrl'
 
 const route = useRoute()
 const router = useRouter()
@@ -61,7 +62,7 @@ watch(topicId, (value) => {
 
 // 首屏加载由 useForumTopic 内部的 useAsyncData 接管：SSR 直出、客户端跳转由骨架屏兜底
 const {
-  topic, replies, highlightedReplies, related, hasMore, pending, repliesPending, submitting, togglingAction,
+  topic, replies, highlightedReplies, related, relatedPending, hasMore, pending, repliesPending, submitting, togglingAction,
   likingReplyIds, expandingReplyIds, error, replySort,
   refresh, reloadReplies, loadMoreReplies, expandChildren, submitReply, toggleFavorite,
   toggleReplyLike, accept, markAccepted, syncReplyHighlight, votePoll,
@@ -193,7 +194,7 @@ const authorView = computed<ArticleAuthorView>(() => {
   return {
     id: fallback?.id ?? '',
     nickname: profile?.nickname ?? fallback?.displayName ?? '',
-    level: profile?.level ?? 0,
+    level: profile?.level ?? fallback?.level ?? 0,
     bio: profile?.bio ?? '',
     avatarUrl: profile?.avatar ?? fallback?.avatarUrl ?? '',
     coverUrl: profile?.banner ?? '',
@@ -236,6 +237,7 @@ function toCommentView(reply: ForumReply): ArticleCommentView {
     userId: reply.author.id,
     author: reply.author.displayName,
     avatarUrl: reply.author.avatarUrl,
+    ...(typeof reply.author.level === 'number' ? { authorLevel: reply.author.level } : {}),
     content: commentHtmlToText(reply.contentHtml),
     contentHtml: reply.contentHtml,
     postedAt: formatMessageTime(reply.createdAt),
@@ -662,7 +664,11 @@ const typeBadge = computed(() => {
           />
         </div>
 
-        <div v-if="board || (topic && !boardsLoaded) || related.length" data-testid="forum-topic-context" class="space-y-5">
+        <div
+          v-if="board || (topic && !boardsLoaded) || related.length || (relatedPending && !topic?.contentMasked)"
+          data-testid="forum-topic-context"
+          class="space-y-5"
+        >
           <ForumBoardCard
             v-if="board"
             :board="board"
@@ -671,27 +677,11 @@ const typeBadge = computed(() => {
           />
           <ForumBoardCardSkeleton v-else-if="topic && !boardsLoaded" />
 
-          <section
-            v-if="related.length"
-            data-testid="forum-related"
-            class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-3 dark:bg-slate-900"
-          >
-            <h2 class="px-2 pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('forum.topic.related') }}</h2>
-            <div class="mt-1.5">
-              <NuxtLink
-                v-for="item in related"
-                :key="item.id"
-                :to="`/community/topic/${item.id}`"
-                class="block rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
-              >
-                <p class="line-clamp-2 text-sm text-slate-700 dark:text-slate-200">{{ item.title }}</p>
-                <p class="mt-1 text-xs text-slate-400">
-                  {{ t('forum.stats.replies', { count: item.replyCount }) }}
-                  · {{ formatMessageTime(item.lastReplyAt) }}
-                </p>
-              </NuxtLink>
-            </div>
-          </section>
+          <ForumRelatedTopicsCard
+            v-if="related.length || (relatedPending && !topic?.contentMasked)"
+            :items="related"
+            :loading="relatedPending && !related.length"
+          />
         </div>
 
       </template>

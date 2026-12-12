@@ -12,27 +12,34 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
+import OrderLineThumbnail from './OrderLineThumbnail.vue'
+import OrderPrice from './OrderPrice.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { isAfterSaleConflict, requestAfterSale } from '../../features/commerce/api/after-sale'
+import { isAfterSaleConflict, requestAfterSale } from '../../features/commerce/api/afterSale'
 import {
   AFTER_SALE_TEXT_MAX_LENGTH,
   MAX_AFTER_SALE_REQUESTS_PER_ORDER,
   type AfterSale,
   type AfterSaleType
-} from '../../features/commerce/model/after-sale'
+} from '../../features/commerce/model/afterSale'
 import type { Order } from '../../features/commerce/model/order'
-import { orderRefundValue, refundExplanation } from '../../features/commerce/presentation/after-sale'
+import { orderRefundValue, refundExplanation } from '../../features/commerce/presentation/afterSale'
+import { orderTotalPrice } from '../../features/commerce/presentation/order'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   open: boolean
   order: Order
   /** 这张单现在允许的类型，页面按 afterSaleTypesFor 算好；为空时对话框不该被打开。 */
   types: AfterSaleType[]
   /** 这张单还能申请几次（含这一次）。 */
   remaining: number
-}>()
+  /** 内嵌于订单详情弹窗中切换显示，不额外叠加第二层弹窗。 */
+  embedded?: boolean
+}>(), {
+  embedded: false
+})
 
 const emit = defineEmits<{
   close: []
@@ -112,7 +119,133 @@ async function submit() {
 </script>
 
 <template>
+  <div v-if="embedded && open" data-testid="after-sale-request-dialog" class="flex min-w-0 flex-col overflow-x-hidden">
+    <!-- 顶部关联商品与退回金额快照条：与订单详情视图共享同一视觉语言，过渡自然不跳戏 -->
+    <div class="flex items-center gap-3 border-b border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3 dark:border-slate-800">
+      <OrderLineThumbnail
+        v-if="order.lines[0]"
+        :src="order.lines[0].imageUrl"
+        :alt="order.lines[0].productTitle"
+        size="sm"
+        fallback-icon="i-lucide-package"
+      />
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ order.lines[0]?.productTitle ?? order.orderNo }}
+          <span v-if="order.lines.length > 1" class="ml-1 text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">
+            ({{ t('pages.orders.itemCount', { count: order.lines.reduce((s, l) => s + l.quantity, 0) }) }})
+          </span>
+        </p>
+        <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <span v-if="order.merchantName">{{ order.merchantName }} · </span><span class="font-mono tabular-nums">{{ order.orderNo }}</span>
+        </p>
+      </div>
+      <div class="shrink-0 text-right">
+        <span class="block text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.paidAmount') }}</span>
+        <OrderPrice v-bind="orderTotalPrice(order)" class="text-base font-bold text-[var(--md-sys-color-primary)]" />
+      </div>
+    </div>
+
+    <div class="space-y-3.5 px-5 py-4">
+      <section class="space-y-1.5">
+        <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.typeLabel') }}</h3>
+        <div
+          role="radiogroup"
+          :aria-label="t('pages.afterSales.request.typeLabel')"
+          :class="types.length > 1 ? 'grid gap-2.5 sm:grid-cols-2' : 'space-y-2'"
+        >
+          <label
+            v-for="option in types"
+            :key="option"
+            :data-testid="`after-sale-request-type-${typeKey(option)}`"
+            :class="[
+              'flex cursor-pointer items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 transition-colors',
+              option === type
+                ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/30'
+                : 'border-slate-200/80 bg-[var(--ef-content-card-surface)]/40 hover:bg-[var(--ef-content-card-surface)] dark:border-slate-800'
+            ]"
+          >
+            <md-radio
+              name="after-sale-request-type"
+              class="mt-0.5 shrink-0"
+              :aria-label="t(`pages.afterSales.type.${typeKey(option)}`)"
+              :checked="option === type || undefined"
+              @change="type = option"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ t(`pages.afterSales.type.${typeKey(option)}`) }}
+              </span>
+              <span class="mt-0.5 block text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`pages.afterSales.typeHint.${typeKey(option)}`) }}
+              </span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="ui-dialog-field-group">
+        <div class="flex items-center justify-between gap-2">
+          <label class="ui-dialog-field-label" for="after-sale-reason-embedded">{{ t('pages.afterSales.request.reason') }}</label>
+          <span
+            data-testid="after-sale-request-reason-count"
+            class="text-xs tabular-nums"
+            :class="reasonLength > AFTER_SALE_TEXT_MAX_LENGTH ? 'text-[var(--md-sys-color-error)]' : 'text-[var(--md-sys-color-on-surface-variant)]'"
+          >
+            {{ t('pages.afterSales.request.reasonCount', { count: reasonLength, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
+          </span>
+        </div>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            id="after-sale-reason-embedded"
+            rows="3"
+            required
+            data-testid="after-sale-request-reason"
+            :placeholder="t('pages.afterSales.request.reasonPlaceholder')"
+            :value="reason"
+            :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+            class="ui-dialog-field__input"
+            @input="reason = valueFromEvent($event)"
+          />
+        </div>
+      </div>
+
+      <section
+        v-if="refundText"
+        data-testid="after-sale-request-refund"
+        class="flex items-start gap-2.5 rounded-2xl bg-[var(--ef-content-card-surface)]/60 px-3.5 py-2.5 text-xs"
+      >
+        <div class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+          <UIcon name="i-lucide-undo-2" class="size-3.5" />
+        </div>
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ refundText }}</p>
+          <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.wholeOrder') }}</p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-[var(--ef-content-card-surface)]/35 px-5 py-3 dark:border-slate-800">
+      <p data-testid="after-sale-request-remaining" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.afterSales.request.remaining', { max: MAX_AFTER_SALE_REQUESTS_PER_ORDER, count: remaining }) }}
+      </p>
+      <div class="ml-auto flex items-center gap-2">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          data-testid="after-sale-request-submit"
+          :disabled="!canSubmit"
+          class="ui-dialog-btn ui-dialog-btn--primary"
+          @click="submit"
+        >
+          {{ submitting ? t('pages.afterSales.request.submitting') : t('pages.afterSales.request.submit') }}
+        </button>
+      </div>
+    </footer>
+  </div>
+
   <ModalDialog
+    v-else-if="!embedded"
     :open="open"
     :title="t('pages.afterSales.request.title')"
     icon="i-lucide-heart-handshake"
@@ -154,22 +287,30 @@ async function submit() {
         </div>
       </section>
 
-      <div class="space-y-1">
-        <md-outlined-text-field
-          class="w-full"
-          type="textarea"
-          rows="4"
-          required
-          data-testid="after-sale-request-reason"
-          :label="t('pages.afterSales.request.reason')"
-          :placeholder="t('pages.afterSales.request.reasonPlaceholder')"
-          :value="reason"
-          :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
-          @input="reason = valueFromEvent($event)"
-        />
-        <p data-testid="after-sale-request-reason-count" class="text-right text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('pages.afterSales.request.reasonCount', { count: reasonLength, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
-        </p>
+      <div class="ui-dialog-field-group">
+        <div class="flex items-center justify-between gap-2">
+          <label class="ui-dialog-field-label" for="after-sale-reason-modal">{{ t('pages.afterSales.request.reason') }}</label>
+          <span
+            data-testid="after-sale-request-reason-count"
+            class="text-xs tabular-nums"
+            :class="reasonLength > AFTER_SALE_TEXT_MAX_LENGTH ? 'text-[var(--md-sys-color-error)]' : 'text-[var(--md-sys-color-on-surface-variant)]'"
+          >
+            {{ t('pages.afterSales.request.reasonCount', { count: reasonLength, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
+          </span>
+        </div>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            id="after-sale-reason-modal"
+            rows="4"
+            required
+            data-testid="after-sale-request-reason"
+            :placeholder="t('pages.afterSales.request.reasonPlaceholder')"
+            :value="reason"
+            :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+            class="ui-dialog-field__input"
+            @input="reason = valueFromEvent($event)"
+          />
+        </div>
       </div>
 
       <section
@@ -188,14 +329,16 @@ async function submit() {
     </div>
 
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button
+        type="button"
         data-testid="after-sale-request-submit"
-        :disabled="!canSubmit || undefined"
+        :disabled="!canSubmit"
+        class="ui-dialog-btn ui-dialog-btn--primary"
         @click="submit"
       >
         {{ submitting ? t('pages.afterSales.request.submitting') : t('pages.afterSales.request.submit') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

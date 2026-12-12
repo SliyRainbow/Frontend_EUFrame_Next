@@ -21,13 +21,13 @@ import {
   fetchAdminTaxonomy,
   updateAdminTaxonomyDimension,
   updateAdminTaxonomyTerm
-} from '../../../features/content/api/content-taxonomy-admin'
+} from '../../../features/content/api/taxonomyAdmin'
 import type {
   ContentTaxonomyDimension,
   ContentTaxonomyTerm,
   ContentType,
   TaxonomySelectionMode
-} from '../../../features/content/api/content-taxonomy'
+} from '../../../features/content/api/taxonomy'
 
 interface FlattenedTermRow {
   term: ContentTaxonomyTerm
@@ -308,13 +308,6 @@ async function saveTerm() {
 }
 
 // ---- Material Web 事件取值 ----
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-function numberFromEvent(event: Event): number {
-  const value = Number(valueFromEvent(event))
-  return Number.isFinite(value) ? value : 0
-}
 function selectedFromEvent(event: Event): boolean {
   return (event.target as EventTarget & { selected?: boolean }).selected ?? false
 }
@@ -559,83 +552,110 @@ onMounted(() => { void load() })
       max-width="32rem"
       @close="editingDimension = null"
     >
-      <p class="mb-3 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.taxonomy.newDimensionHint') }}</p>
-      <div class="grid gap-4">
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-taxonomy-dimension-key"
-          :label="t('admin.taxonomy.key')"
-          :value="dimensionForm.key"
-          :disabled="editingDimension !== 'create'"
-          maxlength="64"
-          @input="dimensionForm.key = valueFromEvent($event).trim()"
-        />
-        <div class="grid grid-cols-2 gap-4">
-          <md-outlined-text-field
-            class="w-full"
-            data-testid="admin-taxonomy-dimension-name-zh"
-            :label="t('admin.taxonomy.nameZh')"
-            :value="dimensionForm.nameZh"
-            required
-            maxlength="100"
-            @input="dimensionForm.nameZh = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            class="w-full"
-            :label="t('admin.taxonomy.nameEn')"
-            :value="dimensionForm.nameEn"
-            required
-            maxlength="100"
-            @input="dimensionForm.nameEn = valueFromEvent($event)"
-          />
+      <div class="ui-dialog-form">
+        <p class="ui-dialog-lead">{{ t('admin.taxonomy.newDimensionHint') }}</p>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.taxonomy.key') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.trim="dimensionForm.key"
+              type="text"
+              data-testid="admin-taxonomy-dimension-key"
+              :placeholder="t('admin.taxonomy.key')"
+              :disabled="editingDimension !== 'create'"
+              maxlength="64"
+              class="ui-dialog-field__input"
+            >
+          </label>
         </div>
-        <md-outlined-text-field
-          class="w-full"
-          type="textarea"
-          rows="2"
-          :label="t('admin.taxonomy.descriptionField')"
-          :value="dimensionForm.description"
-          maxlength="1000"
-          @input="dimensionForm.description = valueFromEvent($event)"
-        />
-        <div class="grid grid-cols-2 gap-4">
-          <md-outlined-select
-            class="w-full"
-            menu-positioning="fixed"
-            data-testid="admin-taxonomy-dimension-mode"
-            :label="t('admin.taxonomy.selectionMode')"
-            :value="dimensionForm.selectionMode"
-            @change="dimensionForm.selectionMode = valueFromEvent($event) === 'SINGLE' ? 'SINGLE' : 'MULTI'"
-          >
-            <md-select-option value="MULTI"><div slot="headline">{{ t('admin.taxonomy.multi') }}</div></md-select-option>
-            <md-select-option value="SINGLE"><div slot="headline">{{ t('admin.taxonomy.single') }}</div></md-select-option>
-          </md-outlined-select>
-          <md-outlined-text-field
-            class="w-full"
-            type="number"
-            :label="t('admin.taxonomy.position')"
-            :value="String(dimensionForm.position)"
-            min="0"
-            max="1000000"
-            @input="dimensionForm.position = numberFromEvent($event)"
-          />
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.nameZh') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model="dimensionForm.nameZh"
+                type="text"
+                data-testid="admin-taxonomy-dimension-name-zh"
+                :placeholder="t('admin.taxonomy.nameZh')"
+                required
+                maxlength="100"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.nameEn') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model="dimensionForm.nameEn"
+                type="text"
+                data-testid="admin-taxonomy-dimension-name-en"
+                :placeholder="t('admin.taxonomy.nameEn')"
+                required
+                maxlength="100"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
         </div>
-        <label class="flex cursor-pointer items-center gap-3 text-sm">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.taxonomy.descriptionField') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="dimensionForm.description"
+              rows="2"
+              :placeholder="t('admin.taxonomy.descriptionField')"
+              maxlength="1000"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.selectionMode') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="dimensionForm.selectionMode"
+                data-testid="admin-taxonomy-dimension-mode"
+                :aria-label="t('admin.taxonomy.selectionMode')"
+                class="ui-dialog-field__input"
+              >
+                <option value="MULTI">{{ t('admin.taxonomy.multi') }}</option>
+                <option value="SINGLE">{{ t('admin.taxonomy.single') }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.position') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model.number="dimensionForm.position"
+                type="number"
+                :placeholder="t('admin.taxonomy.position')"
+                min="0"
+                max="1000000"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+        </div>
+        <label class="flex cursor-pointer items-center gap-3 px-0.5 text-sm">
           <md-switch :selected="dimensionForm.active" @change="dimensionForm.active = selectedFromEvent($event)" />
           {{ t('admin.taxonomy.active') }}
         </label>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="editingDimension = null">{{ t('admin.common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editingDimension = null">{{ t('admin.common.cancel') }}</button>
+        <button
           type="button"
           data-testid="admin-taxonomy-dimension-save"
           :disabled="saving || !dimensionForm.key.trim() || !dimensionForm.nameZh.trim() || !dimensionForm.nameEn.trim()"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="saveDimension"
         >
           {{ t('admin.common.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
@@ -648,89 +668,115 @@ onMounted(() => { void load() })
       max-width="32rem"
       @close="editingTerm = null"
     >
-      <div class="grid gap-4">
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-taxonomy-term-key"
-          :label="t('admin.taxonomy.key')"
-          :value="termForm.key"
-          :disabled="!!editingTerm?.term"
-          maxlength="64"
-          @input="termForm.key = valueFromEvent($event).trim()"
-        />
-        <div class="grid grid-cols-2 gap-4">
-          <md-outlined-text-field
-            class="w-full"
-            data-testid="admin-taxonomy-term-name-zh"
-            :label="t('admin.taxonomy.nameZh')"
-            :value="termForm.nameZh"
-            required
-            maxlength="100"
-            @input="termForm.nameZh = valueFromEvent($event)"
-          />
-          <md-outlined-text-field
-            class="w-full"
-            :label="t('admin.taxonomy.nameEn')"
-            :value="termForm.nameEn"
-            required
-            maxlength="100"
-            @input="termForm.nameEn = valueFromEvent($event)"
-          />
-        </div>
-        <md-outlined-text-field
-          class="w-full"
-          type="textarea"
-          rows="2"
-          :label="t('admin.taxonomy.descriptionField')"
-          :value="termForm.description"
-          maxlength="1000"
-          @input="termForm.description = valueFromEvent($event)"
-        />
-        <div class="grid grid-cols-2 gap-4">
-          <md-outlined-select
-            v-if="editingTerm"
-            class="w-full"
-            menu-positioning="fixed"
-            data-testid="admin-taxonomy-term-parent"
-            :label="t('admin.taxonomy.parent')"
-            :value="termForm.parentId"
-            @change="termForm.parentId = valueFromEvent($event)"
-          >
-            <md-select-option value=""><div slot="headline">{{ t('admin.taxonomy.root') }}</div></md-select-option>
-            <md-select-option
-              v-for="option in parentOptions(editingTerm.dimension, editingTerm.term)"
-              :key="option.id"
-              :value="option.id"
+      <div class="ui-dialog-form">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.taxonomy.key') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.trim="termForm.key"
+              type="text"
+              data-testid="admin-taxonomy-term-key"
+              :placeholder="t('admin.taxonomy.key')"
+              :disabled="!!editingTerm?.term"
+              maxlength="64"
+              class="ui-dialog-field__input"
             >
-              <div slot="headline">{{ option.nameZh }}</div>
-            </md-select-option>
-          </md-outlined-select>
-          <md-outlined-text-field
-            class="w-full"
-            type="number"
-            :label="t('admin.taxonomy.position')"
-            :value="String(termForm.position)"
-            min="0"
-            max="1000000"
-            @input="termForm.position = numberFromEvent($event)"
-          />
+          </label>
         </div>
-        <label class="flex cursor-pointer items-center gap-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.nameZh') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model="termForm.nameZh"
+                type="text"
+                data-testid="admin-taxonomy-term-name-zh"
+                :placeholder="t('admin.taxonomy.nameZh')"
+                required
+                maxlength="100"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.nameEn') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model="termForm.nameEn"
+                type="text"
+                data-testid="admin-taxonomy-term-name-en"
+                :placeholder="t('admin.taxonomy.nameEn')"
+                required
+                maxlength="100"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.taxonomy.descriptionField') }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="termForm.description"
+              rows="2"
+              :placeholder="t('admin.taxonomy.descriptionField')"
+              maxlength="1000"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div v-if="editingTerm" class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.parent') }}</span>
+            <label class="ui-dialog-field ui-dialog-field--select">
+              <select
+                v-model="termForm.parentId"
+                data-testid="admin-taxonomy-term-parent"
+                :aria-label="t('admin.taxonomy.parent')"
+                class="ui-dialog-field__input"
+              >
+                <option value="">{{ t('admin.taxonomy.root') }}</option>
+                <option
+                  v-for="option in parentOptions(editingTerm.dimension, editingTerm.term)"
+                  :key="option.id"
+                  :value="option.id"
+                >
+                  {{ option.nameZh }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <div class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.taxonomy.position') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                v-model.number="termForm.position"
+                type="number"
+                :placeholder="t('admin.taxonomy.position')"
+                min="0"
+                max="1000000"
+                class="ui-dialog-field__input"
+              >
+            </label>
+          </div>
+        </div>
+        <label class="flex cursor-pointer items-center gap-3 px-0.5 text-sm">
           <md-switch :selected="termForm.active" @change="termForm.active = selectedFromEvent($event)" />
           {{ t('admin.taxonomy.active') }}
         </label>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="editingTerm = null">{{ t('admin.common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editingTerm = null">{{ t('admin.common.cancel') }}</button>
+        <button
           type="button"
           data-testid="admin-taxonomy-term-save"
           :disabled="saving || !termForm.key.trim() || !termForm.nameZh.trim() || !termForm.nameEn.trim()"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="saveTerm"
         >
           {{ t('admin.common.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </section>

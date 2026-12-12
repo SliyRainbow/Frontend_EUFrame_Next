@@ -5,7 +5,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import { useForumSubjectSearch } from '../../composables/forum/useForumSubjectSearch'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { FORUM_SUBJECT_MAX_LENGTH } from '../../features/forum/model/forum-subject'
+import { FORUM_SUBJECT_MAX_LENGTH } from '../../features/forum/model/subject'
 
 const props = withDefaults(defineProps<{ modelValue: string; disabled?: boolean }>(), { disabled: false })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -49,11 +49,11 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
     <span class="truncate">{{ modelValue || t('forum.editor.topicLabel') }}</span>
     <md-ripple :disabled="disabled" />
   </button>
-  <ModalDialog :open="open" :title="t('forum.subject.choose')" closable data-testid="forum-subject-dialog" @close="open = false">
-    <form class="forum-subject-dialog" @submit.prevent="name && choose(name)">
-      <label class="forum-subject-dialog__label">
-        <span>{{ t('forum.subject.searchOrCreate') }}</span>
-        <span class="forum-subject-dialog__field">
+  <ModalDialog :open="open" icon="i-lucide-hash" :title="t('forum.subject.choose')" closable data-testid="forum-subject-dialog" @close="open = false">
+    <form class="ui-dialog-form" @submit.prevent="name && choose(name)">
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t('forum.subject.searchOrCreate') }}</span>
+        <label class="ui-dialog-field">
           <UIcon name="i-lucide-search" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
           <input
             ref="queryInput"
@@ -63,10 +63,11 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
             :placeholder="t('forum.subject.search')"
             data-testid="forum-subject-query"
             autocomplete="off"
+            class="ui-dialog-field__input"
           >
           <span class="forum-subject-dialog__counter" aria-hidden="true">{{ query.length }}/{{ FORUM_SUBJECT_MAX_LENGTH }}</span>
-        </span>
-      </label>
+        </label>
+      </div>
       <LoadErrorState v-if="error" compact :message="error" :pending="pending" @retry="retry" />
       <div v-else-if="pending" class="forum-subject-dialog__list" aria-hidden="true">
         <div v-for="i in 3" :key="i" class="ef-shimmer h-11 rounded-[var(--md-sys-shape-medium)]" />
@@ -92,8 +93,8 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
       <p v-if="name" class="forum-subject-dialog__hint">{{ t('forum.subject.creationHint') }}</p>
     </form>
     <template #actions>
-      <md-text-button v-if="modelValue" data-testid="forum-subject-clear" @click="choose('')">{{ t('forum.subject.clear') }}</md-text-button>
-      <md-filled-button :disabled="!name || disabled" data-testid="forum-subject-confirm" @click="choose(name)">{{ t('forum.subject.useName') }}</md-filled-button>
+      <button v-if="modelValue" type="button" data-testid="forum-subject-clear" class="ui-dialog-btn ui-dialog-btn--text" @click="choose('')">{{ t('forum.subject.clear') }}</button>
+      <button type="button" :disabled="!name || disabled" data-testid="forum-subject-confirm" class="ui-dialog-btn ui-dialog-btn--primary" @click="choose(name)">{{ t('forum.subject.useName') }}</button>
     </template>
   </ModalDialog>
 </template>
@@ -122,26 +123,6 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 .forum-subject-picker:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .forum-subject-picker:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.forum-subject-dialog { display: grid; gap: 0.875rem; }
-.forum-subject-dialog__label { display: grid; gap: 0.5rem; font-size: 0.8125rem; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
-.forum-subject-dialog__field {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: var(--md-sys-shape-medium);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-lowest);
-  padding: 0.5rem 0.75rem;
-  color: var(--md-sys-color-on-surface);
-  transition: border-color var(--ui-duration-fast) var(--md-motion-emphasized), box-shadow var(--ui-duration-fast) var(--md-motion-emphasized);
-}
-:global(.dark) .forum-subject-dialog__field { background: var(--md-sys-color-surface); }
-.forum-subject-dialog__field:focus-within {
-  border-color: var(--md-sys-color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
-}
-.forum-subject-dialog__field input { min-width: 0; flex: 1; background: transparent; font-size: 0.875rem; font-weight: 400; outline: none; }
 .forum-subject-dialog__counter { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
 .forum-subject-dialog__list { display: grid; gap: 0.375rem; max-height: 15rem; overflow-y: auto; }
@@ -196,7 +177,6 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 .forum-subject-dialog__hint { font-size: 0.75rem; line-height: 1.5; color: var(--md-sys-color-on-surface-variant); }
 @media (prefers-reduced-motion: reduce) {
   .forum-subject-picker,
-  .forum-subject-dialog__field,
   .forum-subject-dialog__option { transition: none; }
 }
 </style>

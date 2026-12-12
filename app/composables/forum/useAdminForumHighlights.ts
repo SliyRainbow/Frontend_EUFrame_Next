@@ -3,10 +3,10 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
-import { fetchForumHighlightSlots, saveForumHighlightSlots } from '../../features/forum/api/forum-highlights'
-import { fetchAdminForumTopics, type AdminForumTopicItem } from '../../features/forum/api/forum-admin'
-import type { ForumHighlightSlot, ForumHighlightWrite } from '../../features/forum/model/forum-highlight'
+import { resolveErrorMessage } from '../../utils/errorMessage'
+import { fetchForumHighlightSlots, saveForumHighlightSlots } from '../../features/forum/api/highlights'
+import { fetchAdminForumTopics, type AdminForumTopicItem } from '../../features/forum/api/admin'
+import type { ForumHighlightSlot, ForumHighlightWrite } from '../../features/forum/model/highlight'
 
 /** 管理员的整组编辑状态；保存响应直接成为下一版本，冲突时保留本地内容。 */
 export function useAdminForumHighlights() {

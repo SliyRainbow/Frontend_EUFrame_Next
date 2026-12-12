@@ -14,12 +14,12 @@ import {
   MAX_CHANNEL_HERO_PICKS,
   saveChannelHeroPicks,
   type ChannelHeroPickItem
-} from '../../features/content/api/channel-hero-picks'
-import { fetchAdminContentList } from '../../features/content/api/content-review'
-import type { ContentType } from '../../features/content/api/content-taxonomy'
-import type { AdminContentItem } from '../../features/content/model/content-review'
+} from '../../features/content/api/channelHeroPicks'
+import { fetchAdminContentList } from '../../features/content/api/review'
+import type { ContentType } from '../../features/content/api/taxonomy'
+import type { AdminContentItem } from '../../features/content/model/review'
 import { ApiError } from '../../services/http'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 function defaultSlotCount(type: ContentType): number {
   return type === 'VIDEO' || type === 'MUSIC' ? 5 : 6
@@ -213,6 +213,14 @@ export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') 
     renumber()
   }
 
+  function removeCandidate(articleId: string): boolean {
+    if (saving.value || pending.value) return false
+    const index = items.value.findIndex(item => item.articleId === articleId)
+    if (index === -1) return false
+    removePick(index)
+    return true
+  }
+
   function removePick(index: number) {
     if (saving.value || pending.value || index < 0 || index >= items.value.length) return
     items.value = items.value.filter((_, idx) => idx !== index)
@@ -303,6 +311,7 @@ export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') 
     closePicker,
     searchCandidates,
     addCandidate,
+    removeCandidate,
     movePick,
     removePick,
     updateRecommendation,

@@ -6,7 +6,7 @@
  * 当前页用 aria-current 标出。高亮与左栏菜单同一套颜色。
  */
 import { useI18n } from '#imports'
-import type { AccountSubPage } from '../../config/account-navigation'
+import type { AccountSubPage } from '../../config/accountNavigation'
 
 defineProps<{
   pages: readonly AccountSubPage[]
@@ -20,7 +20,11 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <nav data-testid="account-section-tabs" :aria-label="label" class="mb-4 flex gap-1 overflow-x-auto">
+  <nav
+    data-testid="account-section-tabs"
+    :aria-label="label"
+    class="ef-account-panel mb-4 flex items-center gap-1.5 overflow-x-auto p-2"
+  >
     <NuxtLink
       v-for="page in pages"
       :key="page.key"
@@ -31,7 +35,7 @@ const { t } = useI18n()
         'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition',
         page.key === active
           ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
-          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--ef-content-card-surface)] hover:text-[var(--md-sys-color-on-surface)]'
       ]"
     >
       {{ t(page.labelKey) }}

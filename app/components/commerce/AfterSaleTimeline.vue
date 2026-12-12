@@ -8,20 +8,22 @@
  * 每笔退款的细节看退款记录。</p>
  */
 import { useI18n } from '#imports'
-import type { AfterSaleEvent } from '../../features/commerce/model/after-sale'
+import type { AfterSaleEvent } from '../../features/commerce/model/afterSale'
 import {
   afterSaleStatusLabel,
   formatAfterSaleTime,
   type AfterSalePerspective
-} from '../../features/commerce/presentation/after-sale'
+} from '../../features/commerce/presentation/afterSale'
 
 const props = withDefaults(defineProps<{
   events: AfterSaleEvent[]
   perspective: AfterSalePerspective
   /** 页面别处已经展示过的话，时间线里不再重复。 */
   hiddenNotes?: ReadonlyArray<string | null>
+  embedded?: boolean
 }>(), {
-  hiddenNotes: () => []
+  hiddenNotes: () => [],
+  embedded: false
 })
 
 const { t, locale } = useI18n()
@@ -45,27 +47,27 @@ function visibleNote(event: AfterSaleEvent): string | null {
 <template>
   <section
     data-testid="after-sale-timeline"
-    class="rounded-2xl bg-[var(--md-sys-color-surface)] p-5"
+    :class="embedded ? 'p-5 sm:px-6' : 'ef-account-panel p-5'"
     aria-labelledby="after-sale-timeline-heading"
   >
     <h2 id="after-sale-timeline-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
       {{ t('pages.afterSales.timeline.title') }}
     </h2>
-    <ol v-if="events.length" class="mt-5">
+    <ol v-if="events.length" :class="embedded ? 'mt-3.5' : 'mt-5'">
       <li
         v-for="(event, index) in events"
         :key="index"
         data-testid="after-sale-event"
-        class="relative ml-1 border-l border-[var(--md-sys-color-outline-variant)] pb-5 pl-5 last:border-transparent last:pb-0"
+        class="relative ml-1 border-l border-slate-200 pb-4 pl-4 last:border-transparent last:pb-0 dark:border-slate-700"
       >
         <span
-          class="absolute -left-[5px] top-1.5 size-2 rounded-full"
-          :class="index === events.length - 1 ? 'bg-[var(--md-sys-color-primary)]' : 'bg-[var(--md-sys-color-outline)]'"
+          class="absolute -left-[4.5px] top-1.5 size-2 rounded-full"
+          :class="index === events.length - 1 ? 'bg-[var(--md-sys-color-primary)]' : 'bg-slate-300 dark:bg-slate-600'"
           aria-hidden="true"
         />
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ title(event) }}</p>
-        <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          <time :datetime="event.createdAt">{{ formatAfterSaleTime(event.createdAt, locale) }}</time>
+        <p class="text-xs font-medium text-[var(--md-sys-color-on-surface)] sm:text-sm">{{ title(event) }}</p>
+        <p class="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <time class="tabular-nums" :datetime="event.createdAt">{{ formatAfterSaleTime(event.createdAt, locale) }}</time>
           <span data-testid="after-sale-event-actor">{{ t(`pages.afterSales.actor.${event.actor.toLowerCase()}`) }}</span>
         </p>
         <p
@@ -77,6 +79,6 @@ function visibleNote(event: AfterSaleEvent): string | null {
         </p>
       </li>
     </ol>
-    <p v-else class="mt-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.timeline.empty') }}</p>
+    <p v-else class="mt-3.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">{{ t('pages.afterSales.timeline.empty') }}</p>
   </section>
 </template>

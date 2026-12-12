@@ -8,12 +8,12 @@
  */
 import { computed, getCurrentScope, onScopeDispose, watch } from 'vue'
 import { useRequestFetch, useRuntimeConfig, useState } from '#imports'
-import { fetchMyShop, updateShopProfile } from '../../features/commerce/api/merchant-workspace'
+import { fetchMyShop, updateShopProfile } from '../../features/commerce/api/merchantWorkspace'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useSessionResource } from '../auth/useSessionResource'
 import { useRequestScope, type ScopedRequest } from '../ui/useRequestScope'
 import type { Fetcher } from '../../services/http'
-import type { MerchantWorkspace, ShopProfileInput } from '../../features/commerce/model/merchant-workspace'
+import type { MerchantWorkspace, ShopProfileInput } from '../../features/commerce/model/merchantWorkspace'
 
 export interface UseMerchantWorkspaceOptions {
   /** 测试注入用；生产走默认 fetcher。 */

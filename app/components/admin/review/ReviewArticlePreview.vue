@@ -10,17 +10,17 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import RichTextContent from '../../common/RichTextContent.vue'
+import RichTextContent from '../../shared/RichTextContent.vue'
 import GalleryImageCollection from '../../content/detail/GalleryImageCollection.vue'
 import MusicPlayer from '../../content/music/MusicPlayer.vue'
 import VideoPlayerPanel from '../../content/detail/VideoPlayerPanel.vue'
 import ReviewGamePreview from './preview/ReviewGamePreview.vue'
 import ReviewLiteraturePreview from './preview/ReviewLiteraturePreview.vue'
-import { createNativeAudioAdapter, useAudioPlayer } from '../../../composables/content/useAudioPlayer'
-import type { ContentArticleDetail } from '../../../features/content/model/content-article'
-import { mapGalleryImages } from '../../../features/content/presentation/content-gallery-detail'
-import { mapContentArticleToMusicDetail } from '../../../features/content/presentation/content-music-detail'
-import { mapContentArticleToVideoDetail, playerForEpisode } from '../../../features/content/presentation/content-video-detail'
+import { createNativeAudioAdapter, useAudioPlayer } from '../../../composables/music/useAudioPlayer'
+import type { ContentArticleDetail } from '../../../features/content/model/article'
+import { mapGalleryImages } from '../../../features/content/presentation/galleryDetail'
+import { mapContentArticleToMusicDetail } from '../../../features/content/presentation/musicDetail'
+import { mapContentArticleToVideoDetail, playerForEpisode } from '../../../features/content/presentation/videoDetail'
 
 const props = withDefaults(defineProps<{
   article: ContentArticleDetail
@@ -84,6 +84,7 @@ watch(episode, () => {
           :title="article.title"
           :artist="music.artist"
           :album="music.album"
+          :release-date="music.releaseDate"
           :cover-url="music.coverUrl"
           :tracks="music.audioSources"
           :lyrics-source="musicLyrics"

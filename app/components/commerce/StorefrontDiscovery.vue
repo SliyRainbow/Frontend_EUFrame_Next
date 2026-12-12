@@ -10,8 +10,8 @@ import { useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import type { StorefrontDiscovery, StorefrontProduct } from '../../features/commerce/model/storefront'
-import { safeImageUrl } from '../../utils/safe-url'
-import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefront-category'
+import { safeImageUrl } from '../../utils/safeUrl'
+import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
 
 const { t } = useI18n()
 const props = defineProps<{ data: StorefrontDiscovery | null }>()

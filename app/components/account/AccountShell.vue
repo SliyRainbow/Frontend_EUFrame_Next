@@ -17,11 +17,12 @@ import AccountSectionTabs from './AccountSectionTabs.vue'
 import AccountStatsCard from './AccountStatsCard.vue'
 import AccountWalletCard from './AccountWalletCard.vue'
 import {
+  ACCOUNT_WALLET_ITEM,
   accountRouteSegment,
   isOnAccountMenuItem,
   resolveAccountMenuItem,
   type AccountMenuItem
-} from '../../config/account-navigation'
+} from '../../config/accountNavigation'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 
@@ -54,7 +55,7 @@ function backToHub() {
 </script>
 
 <template>
-  <section data-testid="account-shell" class="mx-auto w-full max-w-6xl space-y-4">
+  <section data-testid="account-shell" class="mx-auto w-full max-w-[88rem] space-y-4">
     <!-- hero：移动端在子页时隐藏，桌面端始终显示 -->
     <div :class="[isAccountHub ? 'block' : 'hidden lg:block']">
       <AccountHero :profile="profile" />
@@ -68,7 +69,12 @@ function backToHub() {
         ]"
       >
         <AccountStatsCard :profile="profile" />
-        <AccountWalletCard :profile="profile" @open="openWallet" />
+        <AccountWalletCard
+          :profile="profile"
+          :active="activeItem.key === 'wallet'"
+          @open="openWallet"
+          @navigate="navigate(ACCOUNT_WALLET_ITEM)"
+        />
         <AccountMenu :active="activeItem.key" @navigate="navigate" />
       </aside>
 

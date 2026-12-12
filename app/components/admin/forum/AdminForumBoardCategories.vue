@@ -17,7 +17,7 @@ import {
   fetchAdminForumBoardCategories,
   updateAdminForumBoardCategory,
   type AdminForumBoardCategory
-} from '../../../features/forum/api/forum-admin'
+} from '../../../features/forum/api/admin'
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -120,15 +120,6 @@ async function confirmRemove() {
   }
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-function numberFromEvent(event: Event): number {
-  const value = Number(valueFromEvent(event))
-  return Number.isFinite(value) ? value : 0
-}
-
 onMounted(() => { void load() })
 </script>
 
@@ -173,49 +164,63 @@ onMounted(() => { void load() })
       :title="editing === 'create' ? t('admin.forum.categories.form.createTitle') : t('admin.forum.categories.form.editTitle')"
       @close="editing = null"
     >
-      <div class="grid gap-4">
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-forum-category-slug"
-          :label="t('admin.forum.categories.form.slug')"
-          :value="form.slug"
-          :disabled="editing !== 'create'"
-          maxlength="64"
-          :supporting-text="t('admin.forum.categories.form.slugPlaceholder')"
-          @input="form.slug = valueFromEvent($event).trim()"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-forum-category-name"
-          :label="t('admin.forum.categories.form.name')"
-          :value="form.name"
-          required
-          maxlength="64"
-          @input="form.name = valueFromEvent($event)"
-        />
-        <md-outlined-text-field
-          class="w-full"
-          type="number"
-          :label="t('admin.forum.categories.form.sort')"
-          :value="String(form.sort)"
-          min="0"
-          max="100000"
-          @input="form.sort = numberFromEvent($event)"
-        />
+      <div class="ui-dialog-form">
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.categories.form.slug') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.trim="form.slug"
+              type="text"
+              data-testid="admin-forum-category-slug"
+              :placeholder="t('admin.forum.categories.form.slugPlaceholder')"
+              :disabled="editing !== 'create'"
+              maxlength="64"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.categories.form.name') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model="form.name"
+              type="text"
+              data-testid="admin-forum-category-name"
+              :placeholder="t('admin.forum.categories.form.name')"
+              required
+              maxlength="64"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t('admin.forum.categories.form.sort') }}</span>
+          <label class="ui-dialog-field">
+            <input
+              v-model.number="form.sort"
+              type="number"
+              :placeholder="t('admin.forum.categories.form.sort')"
+              min="0"
+              max="100000"
+              class="ui-dialog-field__input"
+            >
+          </label>
+        </div>
       </div>
 
       <template #actions>
-        <md-text-button type="button" @click="editing = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">
           {{ t('admin.forum.boards.form.cancel') }}
-        </md-text-button>
-        <md-filled-button
+        </button>
+        <button
           type="button"
           data-testid="admin-forum-category-save"
           :disabled="saving || !form.name.trim()"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="save"
         >
           {{ t('admin.forum.boards.form.save') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
@@ -226,22 +231,22 @@ onMounted(() => { void load() })
       :title="t('admin.forum.categories.deleteTitle')"
       @close="removing = null"
     >
-      <p class="text-sm">
+      <p class="ui-dialog-lead">
         {{ t('admin.forum.categories.deleteHint', { name: removing?.name ?? '', count: removing?.boardCount ?? 0 }) }}
       </p>
       <template #actions>
-        <md-text-button type="button" @click="removing = null">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="removing = null">
           {{ t('admin.forum.boards.form.cancel') }}
-        </md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        </button>
+        <button
           type="button"
           data-testid="admin-forum-category-delete-confirm"
           :disabled="saving"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           @click="confirmRemove"
         >
           {{ t('admin.forum.categories.delete') }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </div>

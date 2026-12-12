@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { submitPaymentForm } from '../../features/commerce/api/payment-submit'
+import { submitPaymentForm } from '../../features/commerce/api/paymentSubmit'
 import WalletRechargeDialog from '../../components/commerce/WalletRechargeDialog.vue'
-import type { OnlinePaymentChannel } from '../../features/commerce/api/payment-channels'
+import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
 
 import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
@@ -22,9 +22,9 @@ import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { ApiError } from '../../services/http'
-import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/wallet-recharge'
+import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/walletRecharge'
 import { formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
-import { rechargePayNoFromReturn } from '../../features/commerce/model/recharge-return'
+import { rechargePayNoFromReturn } from '../../features/commerce/model/rechargeReturn'
 
 definePageMeta({
   middleware: 'auth',
@@ -270,14 +270,14 @@ function amountTone(amount: string | number) {
     <!-- 顶部两张操作卡 -->
     <div class="grid gap-4 sm:grid-cols-2">
       <!-- 余额卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
+      <article class="ef-account-panel p-5">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.balance') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">¥ {{ balanceDisplay }}</div>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex h-8 items-center rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              class="inline-flex h-8 items-center rounded-full bg-[var(--ef-content-card-surface)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
               @click="showComingSoon"
             >
               {{ t('account.wallet.actions.withdraw') }}
@@ -285,7 +285,7 @@ function amountTone(amount: string | number) {
             <button
               type="button"
               data-testid="account-wallet-recharge"
-              class="inline-flex h-8 items-center rounded-full bg-blue-600 px-3 text-sm font-semibold text-white transition hover:bg-blue-500 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]"
+              class="inline-flex h-8 items-center rounded-full bg-[var(--md-sys-color-primary)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-primary)] transition hover:opacity-90"
               @click="rechargeOpen = true"
             >
               {{ t('account.wallet.actions.recharge') }}
@@ -295,7 +295,7 @@ function amountTone(amount: string | number) {
       </article>
 
       <!-- 积分卡 -->
-      <article class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
+      <article class="ef-account-panel p-5">
         <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.points') }}</div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -304,7 +304,7 @@ function amountTone(amount: string | number) {
           </div>
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            class="inline-flex h-8 items-center rounded-full bg-[var(--ef-content-card-surface)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
             @click="showComingSoon"
           >
             {{ t('account.wallet.actions.buyPoints') }}
@@ -315,7 +315,7 @@ function amountTone(amount: string | number) {
     </div>
 
     <!-- 余额记录包含充值状态，积分记录按需加载。 -->
-    <section ref="historySection" class="scroll-mt-5 rounded-[var(--md-sys-shape-extra-large)] bg-white dark:bg-slate-900">
+    <section ref="historySection" class="ef-account-panel scroll-mt-5 overflow-hidden">
       <header class="flex items-center gap-6 border-b border-slate-100 px-5 dark:border-slate-800">
         <button
           v-for="tab in tabs"
@@ -337,35 +337,47 @@ function amountTone(amount: string | number) {
             class="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"
           />
         </button>
+        <span
+          v-if="totalElements > 0"
+          class="ml-auto rounded-full bg-[var(--ef-content-card-surface)] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ totalElements }}
+        </span>
       </header>
 
-      <div class="p-5">
+      <div class="px-5 py-3.5">
         <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
-        <div v-if="pending && !items.length" class="space-y-3" aria-hidden="true"><div v-for="item in 4" :key="item" class="ef-shimmer h-16 rounded-xl" /></div>
+        <div v-else-if="(!currentState.page || pending) && !items.length" data-testid="wallet-history-skeleton" class="space-y-2.5 py-0.5" aria-hidden="true">
+          <div v-for="item in 4" :key="item" class="ef-shimmer h-14 rounded-xl" />
+        </div>
         <EmptyState v-else-if="!items.length" plain icon="i-lucide-wallet" :message="t('account.wallet.history.empty')" />
         <ul v-else data-testid="wallet-records" class="divide-y divide-slate-100 dark:divide-slate-800">
-          <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3">
+          <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
             <div class="min-w-0 flex-1">
-              <div class="truncate text-sm text-slate-700 dark:text-slate-200">{{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}</div>
-              <p v-if="row.recharge" class="mt-1 break-all text-xs text-slate-400">{{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}</p>
-              <div class="mt-0.5 text-xs text-slate-400">{{ new Date(row.createTime).toLocaleString(locale) }}</div>
+              <div class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}</div>
+              <p v-if="row.recharge" class="mt-0.5 break-all text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}</p>
+              <div class="mt-0.5 text-xs tabular-nums text-slate-400">{{ row.createTime ? new Date(row.createTime).toLocaleString(locale) : '—' }}</div>
             </div>
             <span :class="['shrink-0 font-mono text-sm font-bold tabular-nums', row.amount === null ? 'text-slate-500' : amountTone(row.amount)]">
               {{ row.amount === null ? formatMoneyAmount(row.recharge?.amount ?? '0') : formatAmount(row.type, row.amount) }}
             </span>
           </li>
         </ul>
-
-        <div v-if="totalPages > 1" class="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <PaginationBar
-            :current="currentState.current"
-            :total-pages="totalPages"
-            :total-elements="totalElements"
-            :disabled="pending"
-            @change="goToPage"
-          />
-        </div>
       </div>
+
+      <footer
+        v-if="totalPages > 1"
+        class="border-t border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3 dark:border-slate-800"
+      >
+        <PaginationBar
+          embedded
+          :current="currentState.current"
+          :total-pages="totalPages"
+          :total-elements="totalElements"
+          :disabled="pending"
+          @change="goToPage"
+        />
+      </footer>
     </section>
 
     <!-- "即将开放" toast -->

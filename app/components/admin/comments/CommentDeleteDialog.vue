@@ -5,14 +5,14 @@
  */
 import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import SmileyText from '../../common/SmileyText.vue'
+import SmileyText from '../../shared/SmileyText.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import {
   COMMENT_DELETE_REASON_MAX_LENGTH,
   COMMENT_DELETE_REASON_PRESETS,
   repliesRemovedWith,
   type ModerationComment
-} from '../../../features/content/model/comment-moderation'
+} from '../../../features/content/model/commentModeration'
 
 const DIALOG = 'admin.comments.deleteDialog'
 
@@ -35,10 +35,6 @@ watch(() => props.comment, (comment) => {
   reason.value = ''
 }, { immediate: true })
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function fillPreset(preset: string) {
   reason.value = t(`${DIALOG}.presets.${preset}`)
 }
@@ -55,7 +51,7 @@ function confirm() {
     :open="comment !== null" data-testid="comment-delete-dialog" icon="i-lucide-trash-2"
     :title="t(`${DIALOG}.title`)" max-width="32rem" @close="emit('close')"
   >
-    <div v-if="shown" class="grid min-w-0 gap-4">
+    <div v-if="shown" class="ui-dialog-form">
       <blockquote class="m-0 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
         <p class="m-0 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ shown.authorName }}</p>
         <p class="m-0 mt-1 line-clamp-4 whitespace-pre-line break-words text-sm leading-6">
@@ -75,20 +71,33 @@ function confirm() {
           :label="t(`${DIALOG}.presets.${preset}`)" @click="fillPreset(preset)"
         />
       </md-chip-set>
-      <md-outlined-text-field
-        data-testid="comment-delete-reason" type="textarea" :label="t(`${DIALOG}.reason`)" required :rows="3"
-        :maxlength="COMMENT_DELETE_REASON_MAX_LENGTH" :value="reason" :supporting-text="t(`${DIALOG}.reasonHint`)"
-        @input="reason = valueFromEvent($event)"
-      />
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${DIALOG}.reason`) }}</span>
+        <label class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            v-model="reason"
+            data-testid="comment-delete-reason"
+            rows="3"
+            required
+            :maxlength="COMMENT_DELETE_REASON_MAX_LENGTH"
+            :placeholder="t(`${DIALOG}.reason`)"
+            class="ui-dialog-field__input"
+          />
+        </label>
+        <p class="ui-dialog-field__hint m-0">{{ t(`${DIALOG}.reasonHint`) }}</p>
+      </div>
     </div>
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t('admin.common.cancel') }}</md-text-button>
-      <md-filled-button
-        data-testid="comment-delete-confirm" class="ui-danger-action"
-        :disabled="busy || !reason.trim()" @click="confirm"
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('admin.common.cancel') }}</button>
+      <button
+        type="button"
+        data-testid="comment-delete-confirm"
+        class="ui-dialog-btn ui-dialog-btn--danger"
+        :disabled="busy || !reason.trim()"
+        @click="confirm"
       >
         {{ t(`${DIALOG}.confirm`) }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

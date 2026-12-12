@@ -8,13 +8,13 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
-import { useMediaUpload } from '../../../composables/content/useMediaUpload'
+import { useMediaUpload } from '../../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
-import type { ContentArticleType } from '../../../features/content/model/content-article'
-import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../features/content/model/content-download-settings'
+import type { ContentArticleType } from '../../../features/content/model/article'
+import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../features/content/model/downloadSettings'
 import type { UploadCategoryKey } from '../../../types/system'
-import { resolveErrorMessage } from '../../../utils/error-message'
-import { fileExtension } from '../../../utils/upload-policy'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
+import { fileExtension } from '../../../utils/uploadPolicy'
 
 export interface ModeratorDownloadResourceItem {
   assetId: string

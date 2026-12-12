@@ -14,7 +14,7 @@ import {
   type WalletFunds,
   type WalletPaymentMethod,
   type WalletPriced
-} from '../../features/system-shop/model/wallet-price'
+} from '../../features/system-shop/model/walletPrice'
 import { normalizeAmount } from '../../utils/amount'
 
 export interface WalletPaymentOption {

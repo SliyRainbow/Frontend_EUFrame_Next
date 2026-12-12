@@ -16,7 +16,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
-import { createCatalogItem, updateCatalogItem, type CatalogItem } from '../../features/decoration/api/decoration-admin'
+import { createCatalogItem, updateCatalogItem, type CatalogItem } from '../../features/decoration/api/admin'
 import {
   TITLE_MAX_LENGTH,
   catalogDraftOf,
@@ -24,10 +24,10 @@ import {
   catalogFormProblem,
   emptyCatalogForm,
   type CatalogForm
-} from '../../features/decoration/model/catalog-form'
+} from '../../features/decoration/model/catalogForm'
 import { DECORATION_KINDS, type DecorationKind } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const props = defineProps<{
   open: boolean
@@ -157,48 +157,58 @@ async function save() {
         </p>
 
         <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-decoration">
-          <div v-if="kind === 'AVATAR_FRAME'" class="space-y-2">
-            <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('admin.decorations.form.image') }}</p>
-            <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.decorations.form.imageHint') }}</p>
+          <div v-if="kind === 'AVATAR_FRAME'" class="flex flex-col gap-2">
+            <span class="ui-dialog-field-label">{{ t('admin.decorations.form.image') }}</span>
+            <p class="ui-dialog-field__hint m-0 leading-relaxed">{{ t('admin.decorations.form.imageHint') }}</p>
             <div class="flex flex-wrap items-center gap-2">
-              <md-outlined-button type="button" data-testid="admin-decoration-upload" :disabled="uploader.uploading.value || undefined" @click="pickImage">
+              <button type="button" data-testid="admin-decoration-upload" :disabled="uploader.uploading.value" class="ui-dialog-btn ui-dialog-btn--tonal" @click="pickImage">
                 {{ uploader.uploading.value ? t('admin.decorations.form.uploading') : t(form.imageUrl ? 'admin.decorations.form.changeImage' : 'admin.decorations.form.uploadImage') }}
-              </md-outlined-button>
+              </button>
               <input ref="fileInput" type="file" class="hidden" :accept="uploader.accept.value" @change="onImagePicked">
             </div>
-            <p v-if="uploadError" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ uploadError }}</p>
-            <p v-else-if="shownProblem === 'image'" class="text-xs text-[var(--md-sys-color-error)]">{{ t('admin.decorations.errors.image') }}</p>
+            <p v-if="uploadError" role="alert" class="ui-dialog-error">{{ uploadError }}</p>
+            <p v-else-if="shownProblem === 'image'" class="ui-dialog-error">{{ t('admin.decorations.errors.image') }}</p>
           </div>
 
-          <md-outlined-text-field
-            v-if="kind === 'USER_TITLE'"
-            class="w-full"
-            data-testid="admin-decoration-title-text"
-            :label="t('admin.decorations.form.titleText')"
-            :value="form.titleText"
-            :maxlength="TITLE_MAX_LENGTH"
-            :error="shownProblem === 'title' || undefined"
-            :error-text="shownProblem === 'title' ? t('admin.decorations.errors.title', { max: TITLE_MAX_LENGTH }) : undefined"
-            @input="look('titleText', textOf($event))"
-          />
+          <div v-if="kind === 'USER_TITLE'" class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.decorations.form.titleText') }}</span>
+            <label class="ui-dialog-field">
+              <input
+                type="text"
+                data-testid="admin-decoration-title-text"
+                :value="form.titleText"
+                :maxlength="TITLE_MAX_LENGTH"
+                :placeholder="t('admin.decorations.form.titleText')"
+                :aria-invalid="shownProblem === 'title' || undefined"
+                class="ui-dialog-field__input"
+                @input="look('titleText', textOf($event))"
+              >
+            </label>
+            <p v-if="shownProblem === 'title'" class="ui-dialog-error">{{ t('admin.decorations.errors.title', { max: TITLE_MAX_LENGTH }) }}</p>
+          </div>
 
-          <div v-if="kind === 'USER_TITLE'" class="flex items-center gap-3">
-            <!-- 后台只用 Material 控件：颜色就地画一块色样，徽章的完整效果看右侧预览 -->
-            <span
-              data-testid="admin-decoration-color-swatch"
-              aria-hidden="true"
-              class="size-12 shrink-0 rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)]"
-              :style="{ backgroundColor: preview.color ?? 'transparent' }"
-            />
-            <md-outlined-text-field
-              class="w-full"
-              data-testid="admin-decoration-color"
-              :label="t('admin.decorations.form.titleColor')"
-              :value="form.color"
-              :error="shownProblem === 'color' || undefined"
-              :error-text="shownProblem === 'color' ? t('admin.decorations.errors.color') : undefined"
-              @input="look('color', textOf($event))"
-            />
+          <div v-if="kind === 'USER_TITLE'" class="ui-dialog-field-group">
+            <span class="ui-dialog-field-label">{{ t('admin.decorations.form.titleColor') }}</span>
+            <div class="flex items-center gap-3">
+              <span
+                data-testid="admin-decoration-color-swatch"
+                aria-hidden="true"
+                class="size-12 shrink-0 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]"
+                :style="{ backgroundColor: preview.color ?? 'transparent' }"
+              />
+              <label class="ui-dialog-field min-w-0 flex-1">
+                <input
+                  type="text"
+                  data-testid="admin-decoration-color"
+                  :value="form.color"
+                  :placeholder="t('admin.decorations.form.titleColor')"
+                  :aria-invalid="shownProblem === 'color' || undefined"
+                  class="ui-dialog-field__input"
+                  @input="look('color', textOf($event))"
+                >
+              </label>
+            </div>
+            <p v-if="shownProblem === 'color'" class="ui-dialog-error">{{ t('admin.decorations.errors.color') }}</p>
           </div>
         </ListingFields>
       </div>
@@ -212,10 +222,10 @@ async function save() {
     </div>
 
     <template #actions>
-      <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-      <md-filled-button data-testid="admin-decoration-save" :disabled="saving || uploader.uploading.value || undefined" @click="save">
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" data-testid="admin-decoration-save" :disabled="saving || uploader.uploading.value" class="ui-dialog-btn ui-dialog-btn--primary" @click="save">
         {{ t('common.save') }}
-      </md-filled-button>
+      </button>
     </template>
   </ModalDialog>
 </template>

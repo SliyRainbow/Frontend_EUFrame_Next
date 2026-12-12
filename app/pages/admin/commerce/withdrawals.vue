@@ -23,7 +23,7 @@ import {
   fetchAdminWithdrawals,
   isWithdrawalStale,
   rejectWithdrawal
-} from '../../../features/commerce/api/withdrawal-admin'
+} from '../../../features/commerce/api/withdrawalAdmin'
 import {
   WITHDRAWAL_REJECT_REASON_MAX_LENGTH,
   withdrawalAdminState,
@@ -233,10 +233,6 @@ async function confirmReject() {
   }
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function money(amount: string | null): string {
   return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
 }
@@ -443,29 +439,33 @@ onMounted(() => { void load() })
         >
           {{ t(`${PAGE}.reject.consequence`) }}
         </p>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-withdrawals-reject-reason"
-          type="textarea"
-          :rows="3"
-          :label="t(`${PAGE}.reject.reason`)"
-          :supporting-text="t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH })"
-          required
-          :maxlength="WITHDRAWAL_REJECT_REASON_MAX_LENGTH"
-          :value="rejectReason"
-          @input="rejectReason = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.reject.reason`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="rejectReason"
+              data-testid="admin-withdrawals-reject-reason"
+              rows="3"
+              required
+              :maxlength="WITHDRAWAL_REJECT_REASON_MAX_LENGTH"
+              :placeholder="t(`${PAGE}.reject.reason`)"
+              class="ui-dialog-field__input"
+            />
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}</p>
+        </div>
       </div>
       <template #actions>
-        <md-text-button @click="rejecting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
-          class="ui-danger-action"
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--danger"
           data-testid="admin-withdrawals-reject-confirm"
-          :disabled="!rejectValid || busy || undefined"
+          :disabled="!rejectValid || busy"
           @click="confirmReject"
         >
           {{ t(`${PAGE}.reject.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
   </section>

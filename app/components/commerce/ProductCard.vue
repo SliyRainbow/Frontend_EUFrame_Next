@@ -5,7 +5,7 @@ import { useI18n } from '#imports'
 import MerchantAvatar from './MerchantAvatar.vue'
 import ProductPrice from './ProductPrice.vue'
 import UIcon from '../UIcon.vue'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 import { hasPrice, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { productDiscountLabel } from '../../features/commerce/presentation/promotion'
 

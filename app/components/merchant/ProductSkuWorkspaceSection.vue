@@ -13,7 +13,7 @@ import {
   createEmptySkuRow,
   type ProductVariantMode,
   type SkuDraftRow
-} from '../../features/commerce/model/merchant-product-editor'
+} from '../../features/commerce/model/merchantProductEditor'
 import {
   PRODUCT_MAX_SKUS,
   SKU_CODE_MAX_LENGTH,

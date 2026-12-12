@@ -17,7 +17,7 @@ useSeo({
 </script>
 
 <template>
-  <div data-testid="market-page" class="storefront-home space-y-6">
+  <div data-testid="market-page" class="storefront-home mx-auto w-full max-w-[96rem] space-y-6">
     <h1 class="sr-only">{{ t('pages.market.title') }}</h1>
     <StorefrontCatalog :discovery="showDiscovery ? discovery : undefined" />
   </div>

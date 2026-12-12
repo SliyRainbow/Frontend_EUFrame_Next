@@ -5,8 +5,8 @@ import CarouselPagination from '../content/common/CarouselPagination.vue'
 import { useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
-import { vImageFailure } from '../../utils/image-failure'
-import type { ForumHighlight } from '../../features/forum/model/forum-highlight'
+import { vImageFailure } from '../../utils/imageFailure'
+import type { ForumHighlight } from '../../features/forum/model/highlight'
 
 const props = withDefaults(defineProps<{ items: ForumHighlight[]; loading?: boolean }>(), { loading: false })
 const { t } = useI18n()

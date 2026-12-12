@@ -36,7 +36,7 @@ useSeo({
 </script>
 
 <template>
-  <section data-testid="account-not-interested-page" class="space-y-5">
+  <section data-testid="account-not-interested-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <AccountSubpageHeader
       back-to="/account/recommendation"
       :back-label="t('recommendation.settings.back')"
@@ -45,7 +45,7 @@ useSeo({
     />
 
     <NotInterestedLists
-      class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
+      class="ef-account-subcard px-4 py-4 sm:px-5"
       :tags="lists.tags.value"
       :authors="lists.authors.value"
       :articles="lists.articles.value"

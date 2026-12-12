@@ -8,13 +8,13 @@ import {
   fetchAdminUploadCategories,
   saveAdminSystemConfig,
   type AdminUploadCategory
-} from '../../../features/system/api/system-admin'
+} from '../../../features/system/api/admin'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
-import { uploadSizeLabel } from '../../../utils/upload-policy'
+import { uploadSizeLabel } from '../../../utils/uploadPolicy'
 import type { UploadCategoryKey } from '../../../types/system'
 
 const CONFIG_KEY = 'upload_policy'

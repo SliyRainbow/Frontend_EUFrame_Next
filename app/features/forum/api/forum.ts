@@ -37,6 +37,7 @@ export interface ForumAuthor {
   id: string
   displayName: string
   avatarUrl: string
+  level?: number | null
 }
 
 export interface ForumLabel {

@@ -6,13 +6,13 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import VideoEpisodeList from '../../content/detail/VideoEpisodeList.vue'
-import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/content-article'
-import type { ContentReviewDetail, ReviewEvent, ReviewMediaItem } from '../../../features/content/model/content-review'
+import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/article'
+import type { ContentReviewDetail, ReviewEvent, ReviewMediaItem } from '../../../features/content/model/review'
 import { GAME_PLATFORMS } from '../../../features/content/model/game'
-import type { VideoEpisodeDTO } from '../../../features/content/model/video-detail'
-import { mapContentArticleToVideoDetail } from '../../../features/content/presentation/content-video-detail'
-import { safeImageUrl } from '../../../utils/safe-url'
-import { formatFileSize } from '../../../utils/file-size'
+import type { VideoEpisodeDTO } from '../../../features/content/model/videoDetail'
+import { mapContentArticleToVideoDetail } from '../../../features/content/presentation/videoDetail'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { formatFileSize } from '../../../utils/fileSize'
 
 interface InspectorSpecItem {
   key: string

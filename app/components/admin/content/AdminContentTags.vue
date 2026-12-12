@@ -25,13 +25,13 @@ import {
   fetchAdminContentTags,
   fetchContentTagAliases,
   removeContentTagAlias
-} from '../../../features/content/api/content-tag-admin'
+} from '../../../features/content/api/tagAdmin'
 import {
   fetchInterestOptions,
   MAX_INTEREST_OPTIONS,
   saveInterestOptions
-} from '../../../features/recommendation/api/interest-option-admin'
-import type { AdminContentTag, AdminContentTagPage, ContentTagRef } from '../../../features/content/model/content-tag'
+} from '../../../features/recommendation/api/interestOptionAdmin'
+import type { AdminContentTag, AdminContentTagPage, ContentTagRef } from '../../../features/content/model/tag'
 
 const PAGE_SIZE = 20
 

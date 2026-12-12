@@ -18,10 +18,10 @@ import { useWalletPayment } from '../../composables/system-shop/useWalletPayment
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { equipDecoration, isDecorationPriceChangedError, purchaseDecoration } from '../../features/decoration/api/decoration'
-import { isInsufficientFundsError } from '../../features/system-shop/api/wallet-errors'
+import { isInsufficientFundsError } from '../../features/system-shop/api/walletErrors'
 import type { DecorationItem, Ownership, PurchaseReceipt } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/wallet-price'
+import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/walletPrice'
 import { ApiError } from '../../services/http'
 
 const props = defineProps<{
@@ -167,18 +167,18 @@ async function wearNow() {
 
     <template #actions>
       <template v-if="receipt">
-        <md-text-button @click="emit('close')">{{ t('decoration.purchase.later') }}</md-text-button>
-        <md-filled-button data-testid="decoration-purchase-wear" :disabled="busy || undefined" @click="wearNow">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('decoration.purchase.later') }}</button>
+        <button type="button" data-testid="decoration-purchase-wear" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="wearNow">
           {{ t('decoration.purchase.wearNow') }}
-        </md-filled-button>
+        </button>
       </template>
       <template v-else>
-        <md-text-button @click="emit('close')">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button data-testid="decoration-purchase-confirm" :disabled="!canBuy || undefined" @click="buy">
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="decoration-purchase-confirm" :disabled="!canBuy" class="ui-dialog-btn ui-dialog-btn--primary" @click="buy">
           {{ busy
             ? t('systemShop.paying')
             : t('systemShop.confirm', { price: item && payment.method.value ? priceLabel(item, payment.method.value, t) : '' }) }}
-        </md-filled-button>
+        </button>
       </template>
     </template>
   </ModalDialog>

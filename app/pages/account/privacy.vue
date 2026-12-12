@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import { useAccountPrivacy, type PrivacySwitchKey } from '../../composables/account/useAccountPrivacy'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { ProfileVisibility } from '../../features/account/api/user-privacy'
+import type { ProfileVisibility } from '../../features/account/api/userPrivacy'
 
 const { t } = useI18n()
 const privacy = useAccountPrivacy()
@@ -20,16 +20,15 @@ function toggle(key: PrivacySwitchKey, event: Event) {
 </script>
 
 <template>
-  <section data-testid="account-privacy" class="@container rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
-    <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.tabs.privacy') }}</h2>
-    <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.privacy.description') }}</p>
+  <section data-testid="account-privacy" class="ef-account-panel @container p-5 sm:p-6">
+    <h1 class="sr-only">{{ t('account.tabs.privacy') }}</h1>
 
-    <div v-if="privacy.pending.value" data-testid="privacy-skeleton" class="mt-6 grid gap-x-10 gap-y-6 @min-[600px]:grid-cols-2" aria-hidden="true">
+    <div v-if="privacy.pending.value" data-testid="privacy-skeleton" class="grid gap-x-10 gap-y-6 @min-[600px]:grid-cols-2" aria-hidden="true">
       <div v-for="key in keys" :key="key" class="flex h-14 items-center justify-between gap-4">
         <div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-8 w-12 rounded-full" />
       </div>
     </div>
-    <div v-else class="mt-6 grid gap-x-10 gap-y-6 @min-[600px]:grid-cols-2">
+    <div v-else class="grid gap-x-10 gap-y-6 @min-[600px]:grid-cols-2">
       <label v-for="key in keys" :key="key" class="flex min-w-0 items-start justify-between gap-4">
         <span class="min-w-0">
           <span class="block text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`account.privacy.${key}`) }}</span>

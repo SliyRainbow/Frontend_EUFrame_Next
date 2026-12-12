@@ -28,7 +28,7 @@ import {
   fetchMerchantTiers,
   reactivateMerchant,
   suspendMerchant
-} from '../../../features/commerce/api/merchant-admin'
+} from '../../../features/commerce/api/merchantAdmin'
 import {
   MERCHANT_REASON_MAX_LENGTH,
   commissionPercent,
@@ -40,7 +40,7 @@ import {
   type AdminMerchant,
   type MerchantStatus,
   type MerchantTier
-} from '../../../features/commerce/model/merchant-admin'
+} from '../../../features/commerce/model/merchantAdmin'
 import { isValidId, routeParamId } from '../../../utils/id'
 
 definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
@@ -208,10 +208,6 @@ function closeDetail() {
   viewing.value = null
   viewingId.value = null
   void router.replace({ query: { ...route.query, id: undefined } })
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function checkedFromEvent(event: Event): boolean {
@@ -460,18 +456,21 @@ onMounted(() => {
           {{ t(`${PAGE}.actions.${acting.action}.hint`) }}
         </p>
 
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-merchants-reason"
-          type="textarea"
-          :rows="3"
-          :label="reasonRequired ? t(`${PAGE}.reasonRequired`) : t(`${PAGE}.reasonOptional`)"
-          :supporting-text="t(`${PAGE}.reasonHint`)"
-          :required="reasonRequired || undefined"
-          :maxlength="MERCHANT_REASON_MAX_LENGTH"
-          :value="reason"
-          @input="reason = valueFromEvent($event)"
-        />
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ reasonRequired ? t(`${PAGE}.reasonRequired`) : t(`${PAGE}.reasonOptional`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="reason"
+              data-testid="admin-merchants-reason"
+              rows="3"
+              :required="reasonRequired || undefined"
+              :maxlength="MERCHANT_REASON_MAX_LENGTH"
+              :placeholder="reasonRequired ? t(`${PAGE}.reasonRequired`) : t(`${PAGE}.reasonOptional`)"
+              class="ui-dialog-field__input"
+            />
+          </label>
+          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reasonHint`) }}</p>
+        </div>
 
         <label v-if="acting.action === 'CLOSE'" class="flex items-start gap-2">
           <md-checkbox
@@ -483,15 +482,16 @@ onMounted(() => {
         </label>
       </div>
       <template #actions>
-        <md-text-button @click="acting = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" data-testid="admin-merchants-action-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="acting = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-merchants-action-confirm"
-          :class="acting?.action === 'CLOSE' ? 'ui-danger-action' : undefined"
-          :disabled="!actionValid || busy || undefined"
+          :class="['ui-dialog-btn', acting?.action === 'CLOSE' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
+          :disabled="!actionValid || busy"
           @click="confirmAction"
         >
           {{ acting ? t(`${PAGE}.actions.${acting.action}.confirm`) : '' }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 
@@ -504,53 +504,59 @@ onMounted(() => {
       data-testid="admin-merchants-tier-dialog"
       @close="tiering = null"
     >
-      <div v-if="tiering" class="space-y-4 text-sm">
-        <p class="text-[var(--md-sys-color-on-surface-variant)]">
+      <div v-if="tiering" class="ui-dialog-form text-sm">
+        <p class="m-0 px-0.5 text-[var(--md-sys-color-on-surface-variant)]">
           {{ t(`${PAGE}.tier.current`, { tier: tierLabel(tiering), commission: commissionLabel(tiering.commissionRate) }) }}
         </p>
-        <p class="leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.tier.hint`) }}</p>
-        <p v-if="tiersFailed && !tiers.length" data-testid="admin-merchants-tiers-failed" class="text-[var(--md-sys-color-error)]">
+        <p class="ui-dialog-lead">{{ t(`${PAGE}.tier.hint`) }}</p>
+        <p v-if="tiersFailed && !tiers.length" data-testid="admin-merchants-tiers-failed" class="ui-dialog-error">
           {{ t(`${PAGE}.tier.loadFailed`) }}
         </p>
-        <md-outlined-select
-          v-else
-          class="w-full"
-          menu-positioning="fixed"
-          data-testid="admin-merchants-tier-select"
-          :label="t(`${PAGE}.tier.select`)"
-          :value="tierCode"
-          @change="tierCode = valueFromEvent($event)"
-        >
-          <md-select-option
-            v-for="tier in tierOptions"
-            :key="tier.code"
-            :value="tier.code"
-            :data-testid="`admin-merchants-tier-option-${tier.code}`"
-          >
-            <div slot="headline">{{ tier.displayName }} · {{ commissionLabel(tier.commissionRate) }}</div>
-            <div v-if="tier.description" slot="supporting-text">{{ tier.description }}</div>
-          </md-select-option>
-        </md-outlined-select>
-        <md-outlined-text-field
-          class="w-full"
-          data-testid="admin-merchants-tier-reason"
-          type="textarea"
-          :rows="2"
-          :label="t(`${PAGE}.reasonOptional`)"
-          :maxlength="MERCHANT_REASON_MAX_LENGTH"
-          :value="tierReason"
-          @input="tierReason = valueFromEvent($event)"
-        />
+        <div v-else class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.tier.select`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--select">
+            <select
+              v-model="tierCode"
+              data-testid="admin-merchants-tier-select"
+              :aria-label="t(`${PAGE}.tier.select`)"
+              class="ui-dialog-field__input"
+            >
+              <option
+                v-for="tier in tierOptions"
+                :key="tier.code"
+                :value="tier.code"
+                :data-testid="`admin-merchants-tier-option-${tier.code}`"
+              >
+                {{ tier.displayName }} · {{ commissionLabel(tier.commissionRate) }}{{ tier.description ? ` — ${tier.description}` : '' }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <div class="ui-dialog-field-group">
+          <span class="ui-dialog-field-label">{{ t(`${PAGE}.reasonOptional`) }}</span>
+          <label class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              v-model="tierReason"
+              data-testid="admin-merchants-tier-reason"
+              rows="2"
+              :placeholder="t(`${PAGE}.reasonOptional`)"
+              :maxlength="MERCHANT_REASON_MAX_LENGTH"
+              class="ui-dialog-field__input"
+            />
+          </label>
+        </div>
       </div>
       <template #actions>
-        <md-text-button @click="tiering = null">{{ t('common.cancel') }}</md-text-button>
-        <md-filled-button
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="tiering = null">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
           data-testid="admin-merchants-tier-confirm"
-          :disabled="!tierValid || busy || undefined"
+          :disabled="!tierValid || busy"
+          class="ui-dialog-btn ui-dialog-btn--primary"
           @click="confirmTier"
         >
           {{ t(`${PAGE}.tier.confirm`) }}
-        </md-filled-button>
+        </button>
       </template>
     </ModalDialog>
 

@@ -13,8 +13,8 @@ import {
   reviseContentByModerator,
   takeDownContent,
   type ModeratorRevisionPayload
-} from '../../features/content/api/content-review'
-import type { ContentReviewDetail, ModerationAction, ModerationReason } from '../../features/content/model/content-review'
+} from '../../features/content/api/review'
+import type { ContentReviewDetail, ModerationAction, ModerationReason } from '../../features/content/model/review'
 
 export function useReviewWorkbench() {
   const config = useRuntimeConfig()
