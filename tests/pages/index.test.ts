@@ -384,7 +384,8 @@ describe('IndexPage home channels', () => {
 
   it('does not refetch a channel whose first page is still fresh', async () => {
     // 推荐是 SSR 刚下发的；最新在点开时才第一次加载
-    recommendedFeed = { ...createFeed([content(1, '推荐缓存')]), updatedAt: ref(Date.now()) }
+    const recommendedUpdatedAt = ref(Date.now())
+    recommendedFeed = { ...createFeed([content(1, '推荐缓存')]), updatedAt: recommendedUpdatedAt }
     const latestLoaded = ref(false)
     const latestUpdatedAt = ref(0)
     latestFeed = {
@@ -404,7 +405,7 @@ describe('IndexPage home channels', () => {
     await nextTick()
 
     // 以前切过去会紧接着再取一遍刚取回的第一页；且即便快照已停留很久，切回窗口聚焦也绝不能静默换掉用户正在浏览的卡片
-    recommendedFeed.updatedAt.value = 1
+    recommendedUpdatedAt.value = 1
     window.dispatchEvent(new Event('focus'))
     document.dispatchEvent(new Event('visibilitychange'))
     await nextTick()

@@ -110,7 +110,7 @@ describe('growth service', () => {
   })
 
   describe('fetchExperienceLogs', () => {
-    it('forwards page and size to /api/v1/growth/experience-logs', async () => {
+    it('forwards page and size to /api/v1/growth/experience', async () => {
       const calls: Array<{ url: string; options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
@@ -128,7 +128,7 @@ describe('growth service', () => {
       const page = await fetchExperienceLogs({ page: 2, size: 10 }, { fetcher, token: 'tok' })
       expect(page.content).toHaveLength(1)
       expect(calls[0]).toEqual({
-        url: '/api/v1/growth/experience-logs',
+        url: '/api/v1/growth/experience',
         options: {
           retry: false,
           headers: { Authorization: 'Bearer tok' },

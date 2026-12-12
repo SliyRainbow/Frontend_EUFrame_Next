@@ -160,7 +160,7 @@ export async function fetchExperienceLogs(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   return unwrap(
     () => fetcher<SpringPage<GrowthExpLogVO>>(
-      '/api/v1/growth/experience-logs',
+      '/api/v1/growth/experience',
       buildOptions({
         apiBase: options.apiBase,
         token: options.token,

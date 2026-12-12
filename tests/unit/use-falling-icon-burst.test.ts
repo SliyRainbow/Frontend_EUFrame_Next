@@ -30,9 +30,11 @@ describe('useFallingIconBurst', () => {
       return rafCallbacks.length
     })
 
+    let burst!: ReturnType<typeof useFallingIconBurst>
     const Host = defineComponent({
       setup() {
-        return useFallingIconBurst({ iconSizePx: 20 })
+        burst = useFallingIconBurst({ iconSizePx: 20 })
+        return burst
       },
       template: '<span :ref="el => setTargetRef(\'recommended\', el)" />'
     })
@@ -45,11 +47,10 @@ describe('useFallingIconBurst', () => {
       height: 18
     } as DOMRect)
 
-    const vm = wrapper.vm as ReturnType<typeof useFallingIconBurst>
-    vm.spawnFallingIcon('recommended', 'i-mdi-creation')
+    burst.spawnFallingIcon('recommended', 'i-mdi-creation')
 
-    expect(vm.fallingIcons).toHaveLength(1)
-    expect(vm.fallingIcons[0]).toMatchObject({
+    expect(burst.fallingIcons.value).toHaveLength(1)
+    expect(burst.fallingIcons.value[0]).toMatchObject({
       key: 'recommended',
       icon: 'i-mdi-creation',
       x: 99,
@@ -62,13 +63,13 @@ describe('useFallingIconBurst', () => {
     for (let step = 1; step <= 10; step++) {
       rafCallbacks.shift()?.(1000 + step * 50)
     }
-    expect(vm.fallingIcons).toHaveLength(1)
-    expect(vm.fallingIcons[0]!.opacity).toBeLessThan(1)
+    expect(burst.fallingIcons.value).toHaveLength(1)
+    expect(burst.fallingIcons.value[0]!.opacity).toBeLessThan(1)
 
     for (let step = 11; step <= 20; step++) {
       rafCallbacks.shift()?.(1000 + step * 50)
     }
-    expect(vm.fallingIcons).toHaveLength(0)
+    expect(burst.fallingIcons.value).toHaveLength(0)
     wrapper.unmount()
   })
 })
