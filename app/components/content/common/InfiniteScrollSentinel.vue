@@ -10,7 +10,7 @@ import { useI18n } from '#imports'
 const props = withDefaults(defineProps<{
   hasMore: boolean
   loadingMore?: boolean
-  /** 提前多少像素触发，默认 960px（约提前一屏拉取下一页，给封面预加载留出余量） */
+  /** 提前多少像素触发，默认 200px */
   rootMarginPx?: number
   /** 触发后忽略后续 intersection 的窗口，默认 800ms */
   cooldownMs?: number
@@ -23,13 +23,16 @@ const props = withDefaults(defineProps<{
    * 为 `false` 时暂停自动翻页并渲染显式「继续加载」入口，用于限制单次连续无限滚动累积的 DOM 规模。
    */
   autoLoad?: boolean
+  /** 设为 `true` 时以 `app-content` 滚动容器作为观察根使 `rootMarginPx` 直接外扩容器视口（适用于首页长瀑布流提前预取）。 */
+  useScrollRoot?: boolean
   loadMoreTestId?: string
 }>(), {
   loadingMore: false,
-  rootMarginPx: 960,
+  rootMarginPx: 200,
   cooldownMs: 800,
   silentLoading: false,
   autoLoad: true,
+  useScrollRoot: false,
   loadMoreTestId: 'infinite-scroll-load-more'
 })
 
@@ -80,7 +83,9 @@ function setupObserver() {
   armed = true
   awaitingFinish = false
   lastIntersecting = false
-  const scrollRoot = sentinelRef.value.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+  const scrollRoot = props.useScrollRoot
+    ? (sentinelRef.value.closest<HTMLElement>('[data-testid="app-content"]') ?? null)
+    : undefined
   observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       lastIntersecting = entry.isIntersecting
@@ -92,7 +97,7 @@ function setupObserver() {
       requestNextPage()
     }
   }, {
-    root: scrollRoot,
+    ...(scrollRoot !== undefined ? { root: scrollRoot } : {}),
     rootMargin: `${props.rootMarginPx}px 0px`
   })
   observer.observe(sentinelRef.value)

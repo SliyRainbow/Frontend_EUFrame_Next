@@ -21,9 +21,10 @@ export async function openLoginDialog(page: Page): Promise<void> {
   await expect(dialog).toBeVisible()
 }
 
-/** 访问目标路由并在水合完成后确保登录弹窗处于打开状态。 */
+/** 通过统一认证弹窗查询参数进入登录态表单，避免在认证完成前提前以游客态请求目标路由。 */
 export async function gotoWithLoginDialog(page: Page, target = '/'): Promise<void> {
-  await page.goto(target)
+  const entry = target === '/' ? '/?auth=login' : `/?auth=login&redirect=${encodeURIComponent(target)}`
+  await page.goto(entry)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await openLoginDialog(page)
 }

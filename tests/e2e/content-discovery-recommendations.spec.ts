@@ -104,15 +104,15 @@ test('records only visible recommendations and retains the scope and batch for c
   expect(exposures.find(entry => entry.clicked)).toMatchObject({ batchId: firstBatch, articleIds: ['990000'], category: 'adventure' })
 })
 
-test('replaces obsolete pages when a recommendation batch expires during pagination', async ({ page }) => {
+test('preserves rendered cards and appends deduplicated items when a recommendation batch expires during pagination', async ({ page }) => {
   await mocks(page, 'GAME', { paginated: true })
   await signInRecommendationViewer(page, '/games?category=adventure')
   const cards = page.getByTestId('content-discovery-grid').getByTestId('content-feedback-card')
   await expect(cards).toHaveCount(20)
   await page.getByTestId('content-discovery-sentinel').scrollIntoViewIfNeeded()
-  await expect(cards.first()).toHaveAttribute('data-article-id', '990100')
-  await expect(cards).toHaveCount(20)
-  await expect(cards.filter({ has: page.locator('[href="/games/990000"]') })).toHaveCount(0)
+  await expect(cards).toHaveCount(40)
+  await expect(cards.first()).toHaveAttribute('data-article-id', '990000')
+  await expect(cards.nth(20)).toHaveAttribute('data-article-id', '990100')
   await expect(page.getByTestId('content-discovery-sentinel').getByTestId('infinite-scroll-end')).toHaveText('已经没有余粮啦，看看其他内容吧~')
 })
 

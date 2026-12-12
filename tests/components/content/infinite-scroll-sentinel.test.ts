@@ -85,18 +85,27 @@ describe('InfiniteScrollSentinel', () => {
     expect(wrapper.find('[data-testid="infinite-scroll-load-more"]').exists()).toBe(false)
   })
 
-  it('observes inside the app-content scroll container with a 960px prefetch margin by default', async () => {
+  it('uses the viewport root with a 200px margin by default and opts into the app-content scroll container when requested', async () => {
     const scroller = document.createElement('main')
     scroller.setAttribute('data-testid', 'app-content')
     document.body.append(scroller)
-    const wrapper = mount(InfiniteScrollSentinel, {
+    const defaultWrapper = mount(InfiniteScrollSentinel, {
       attachTo: scroller,
       props: { hasMore: true, silentLoading: true }
     })
     await flushPromises()
+    expect(lastObserverOptions?.root).toBeUndefined()
+    expect(lastObserverOptions?.rootMargin).toBe('200px 0px')
+    defaultWrapper.unmount()
+
+    const scopedWrapper = mount(InfiniteScrollSentinel, {
+      attachTo: scroller,
+      props: { hasMore: true, silentLoading: true, useScrollRoot: true, rootMarginPx: 640 }
+    })
+    await flushPromises()
     expect(lastObserverOptions?.root).toBe(scroller)
-    expect(lastObserverOptions?.rootMargin).toBe('960px 0px')
-    wrapper.unmount()
+    expect(lastObserverOptions?.rootMargin).toBe('640px 0px')
+    scopedWrapper.unmount()
     scroller.remove()
   })
 })

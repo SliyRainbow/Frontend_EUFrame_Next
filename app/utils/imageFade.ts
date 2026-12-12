@@ -15,6 +15,8 @@ export const IMAGE_FADE_IGNORE_ATTR = 'data-img-fade-ignore'
 /** 提前预热视口附近懒加载图片的距离（约 1.3 屏），避免滚入视线才开始跨网下载。 */
 const PREWARM_MARGIN = '1200px 0px'
 const APP_CONTENT_SELECTOR = '[data-testid="app-content"]'
+/** 富文本正文与评论插图保持净化器声明的原生懒加载语义，避免长图文详情一次性预取全部大图。 */
+const RICH_TEXT_BOUNDARY_SELECTOR = '[data-testid="article-rich-text"], .comment-rich'
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined'
@@ -109,7 +111,12 @@ export function observeImageFade(root: ParentNode & Node = document): () => void
     if (img.hasAttribute(IMAGE_FADE_IGNORE_ATTR)) return
     const isNew = !tracked.has(img)
     prepareImageFade(img, tracked)
-    if (isNew && !img.complete && img.getAttribute('loading') === 'lazy') {
+    if (
+      isNew
+      && !img.complete
+      && img.getAttribute('loading') === 'lazy'
+      && !img.closest(RICH_TEXT_BOUNDARY_SELECTOR)
+    ) {
       const scrollRoot = img.closest(APP_CONTENT_SELECTOR)
       getPrewarmObserver(scrollRoot)?.observe(img)
     }
