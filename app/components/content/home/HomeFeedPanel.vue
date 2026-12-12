@@ -480,6 +480,8 @@ async function continueMore() {
       v-if="active && showContent && !showLoadMoreError && !shuffling && !transitionSkeletonActive"
       :data-testid="`home-feed-sentinel-${channel}`"
       silent-loading
+      use-scroll-root
+      :root-margin-px="640"
       :has-more="feed.hasMore.value"
       :loading-more="feed.loadingMore.value"
       :auto-load="!feed.autoLoadExhausted.value"

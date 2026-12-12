@@ -38,24 +38,34 @@ const resultsElement = ref<HTMLElement | null>(null)
 const headerAnchor = ref<HTMLElement | null>(null)
 const stickySentinel = ref<HTMLElement | null>(null)
 const headerStuck = ref(false)
-let stickyObserver: IntersectionObserver | null = null
+let stickyContainer: HTMLElement | null = null
+let stickyResizeObserver: ResizeObserver | null = null
+
+function syncHeaderStuck() {
+  const sentinel = stickySentinel.value
+  const container = stickyContainer
+  if (!sentinel || !container) return
+  headerStuck.value = sentinel.getBoundingClientRect().bottom <= container.getBoundingClientRect().top + 0.5
+}
 
 onMounted(() => {
   const sentinel = stickySentinel.value
-  if (!sentinel || typeof IntersectionObserver === 'undefined') return
-  const container = sentinel.closest<HTMLElement>('[data-testid="app-content"]')
-  stickyObserver = new IntersectionObserver(
-    ([entry]) => {
-      if (entry) headerStuck.value = !entry.isIntersecting
-    },
-    { root: container, threshold: 0, rootMargin: '-1px 0px 0px 0px' }
-  )
-  stickyObserver.observe(sentinel)
+  if (!sentinel) return
+  stickyContainer = sentinel.closest<HTMLElement>('[data-testid="app-content"]')
+  if (!stickyContainer) return
+  stickyContainer.addEventListener('scroll', syncHeaderStuck, { passive: true })
+  if (typeof ResizeObserver !== 'undefined') {
+    stickyResizeObserver = new ResizeObserver(syncHeaderStuck)
+    stickyResizeObserver.observe(stickyContainer)
+  }
+  syncHeaderStuck()
 })
 
 onBeforeUnmount(() => {
-  stickyObserver?.disconnect()
-  stickyObserver = null
+  stickyContainer?.removeEventListener('scroll', syncHeaderStuck)
+  stickyContainer = null
+  stickyResizeObserver?.disconnect()
+  stickyResizeObserver = null
 })
 const grid = ref<HTMLElement | null>(null)
 const refreshing = ref(false)
@@ -156,8 +166,8 @@ async function loadMore(continueWindow = false) {
         <h2 data-testid="content-feed-heading" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">{{ t(`contentDiscovery.titles.${type}`) }}</h2>
         <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`contentDiscovery.descriptions.${type}`) }}</p>
       </div>
+      <div ref="stickySentinel" aria-hidden="true" class="pointer-events-none h-px w-full" />
       <span ref="headerAnchor" class="pointer-events-none block h-0 w-full" aria-hidden="true" />
-      <div ref="stickySentinel" aria-hidden="true" class="h-px w-full" />
       <ContentFeedHeader
         :type="type"
         :refreshing="refreshing"

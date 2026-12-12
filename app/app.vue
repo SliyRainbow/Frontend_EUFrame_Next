@@ -187,8 +187,10 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
        挂在 app 根防止跨布局重复实例化。 -->
   <UToaster />
   <!-- 全站唯一的登录弹窗：挂在 app 根，跨 layout / 跨路由都不会被卸载，
-       入口一律通过 useAuthDialog().openAuthDialog() 打开。 -->
-  <AuthDialog />
+       入口一律通过 useAuthDialog().openAuthDialog() 打开；仅客户端挂载以避免 SSR Teleport + Transition 水合失配。 -->
+  <ClientOnly>
+    <AuthDialog />
+  </ClientOnly>
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
   <MusicImmersiveOverlay />

@@ -20,4 +20,11 @@ describe('safe user-facing error selection', () => {
     const wrapped = new Error(api.message, { cause: api })
     expect(resolveErrorMessage(wrapped, t, 'fallback')).toBe('Request unavailable')
   })
+
+  it('falls back to localized copy instead of leaking transport diagnostics when SSR payload deserializes an H3 error without ApiError fields', () => {
+    const hydratedError = Object.assign(new Error('[GET] "/api/v1/recommendations?size=20": 502 Bad Gateway'), {
+      statusCode: 502
+    })
+    expect(resolveErrorMessage(hydratedError, t, 'fallback')).toBe('Please try again')
+  })
 })

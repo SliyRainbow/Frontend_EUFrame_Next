@@ -57,10 +57,15 @@ export function provideFooterDock(
     if (!frame) frame = window.requestAnimationFrame(updateScroll)
   }
 
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Tab') reveal()
+  }
+
   onMounted(() => {
     media = window.matchMedia('(max-width: 1023px)')
     resize()
     media.addEventListener('change', resize)
+    window.addEventListener('keydown', onKeydown)
     content.value?.addEventListener('scroll', onScroll, { passive: true })
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(measure)
@@ -74,6 +79,7 @@ export function provideFooterDock(
   watch(() => route.fullPath, reveal)
   onBeforeUnmount(() => {
     media?.removeEventListener('change', resize)
+    window.removeEventListener('keydown', onKeydown)
     content.value?.removeEventListener('scroll', onScroll)
     observer?.disconnect()
     actionsObserver?.disconnect()

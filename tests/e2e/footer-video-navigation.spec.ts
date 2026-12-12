@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { openLoginDialog } from '../fixtures/auth-dialog'
 import { expectCarouselControls, selectCarouselItem } from '../fixtures/carousel-controls'
 import { sampleTransition } from '../fixtures/css-transition'
 
@@ -76,6 +77,7 @@ test('footer shortcuts and authentication notices open readable handbook pages',
   for (const document of documents) await page.route(`**/api/v1/content/documents/${document.slug}`, route => fulfill(route, document))
   await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await openLoginDialog(page)
   const terms = page.getByTestId('auth-panel-terms')
   await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/user-agreement')
   await terms.getByRole('link', { name: '隐私政策' }).click()

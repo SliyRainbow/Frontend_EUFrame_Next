@@ -7,11 +7,22 @@ export function toErrorMessage(error: unknown, fallback: string): string {
 
 export type MessageTranslator = (key: string, values?: Record<string, unknown>) => string
 
-/** 传输层只携带 code，任何带 key 的错误都长这样。 */
+/** 传输层只携带 code，任何带 key 的错误都长这样；SSR 负载反序列化后的 NuxtError 通过 statusCode / data 保留状态。 */
 interface KeyedError {
   code?: string
   problem?: { detail?: unknown } | null
   cause?: unknown
+  data?: unknown
+  statusCode?: number
+}
+
+const TRANSPORT_DIAGNOSTIC_PATTERN = /^(?:\[[A-Z]+\]\s+|(?:FetchError|TypeError):\s*)|https?:\/\/|\bfetch failed\b|\bFailed to fetch\b|\bLoad failed\b|\bNetworkError\b/i
+
+function isTransportError(error: unknown, raw: string): boolean {
+  if (error && typeof error === 'object' && typeof (error as KeyedError).statusCode === 'number') {
+    return true
+  }
+  return TRANSPORT_DIAGNOSTIC_PATTERN.test(raw)
 }
 
 /**
@@ -25,18 +36,27 @@ interface KeyedError {
  */
 export function resolveErrorMessage(error: unknown, t: MessageTranslator, fallbackKey: string): string {
   let source = error as KeyedError | null
-  // Nuxt may wrap API errors; inspect a bounded cause chain without losing localization metadata.
+  // Nuxt may wrap API errors or serialize metadata under `data`; inspect a bounded chain without losing localization metadata.
   for (let depth = 0; depth < 3 && !source?.code && !source?.problem?.detail; depth++) {
-    if (!source?.cause || typeof source.cause !== 'object') break
-    source = source.cause as KeyedError
+    const next = source?.cause && typeof source.cause === 'object'
+      ? source.cause
+      : source?.data && typeof source.data === 'object'
+        ? source.data
+        : null
+    if (!next) break
+    source = next as KeyedError
   }
   const key = source?.code
-  const raw = error instanceof Error ? error.message.trim() : ''
+  const raw = error instanceof Error
+    ? error.message.trim()
+    : error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+      ? ((error as { message: string }).message).trim()
+      : ''
   const serverMessage = source?.problem?.detail
   if (typeof serverMessage === 'string' && serverMessage.trim() && serverMessage.trim() !== key) return serverMessage.trim()
   // message 等于 key 表示后端没给文案，unwrap 只是把 key 放进了 Error.message
-  // A fetch/network Error.message is not a localized backend message and may contain URLs.
-  if (!key && raw) return raw
+  // A fetch/network or SSR-deserialized HTTP diagnostic message is not localized copy and may contain internal URLs.
+  if (!key && raw && !isTransportError(error, raw)) return raw
   for (const candidate of [key, fallbackKey]) {
     if (!candidate) continue
     const translated = t(candidate)

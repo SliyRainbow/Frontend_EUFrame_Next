@@ -141,6 +141,19 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     }
   }
 
+  function toFeedAsyncError(error: unknown) {
+    if (error instanceof ApiError) {
+      return Object.assign(createError(error), {
+        statusCode: error.status || 500,
+        data: { code: error.code, problem: error.problem },
+        code: error.code,
+        problem: error.problem,
+        silent: error.silent
+      })
+    }
+    return createError(error instanceof Error ? error : String(error))
+  }
+
   const bootRefreshPending = useBootRefreshPending()
   const shouldImmediateFetch = options.immediate !== false && !bootRefreshPending.value
   const asyncDataKey = `${CONTENT_FEED_ASYNC_PREFIX}${key}`
@@ -149,10 +162,14 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
     asyncDataKey,
     async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
       const generation = initialGeneration ?? runtime.generation
-      const page = await fetchPage(undefined, context.signal)
-      const snapshot = snapshotFromPage(page)
-      writeSnapshot(snapshot, generation)
-      return snapshot
+      try {
+        const page = await fetchPage(undefined, context.signal)
+        const snapshot = snapshotFromPage(page)
+        writeSnapshot(snapshot, generation)
+        return snapshot
+      } catch (error) {
+        throw toFeedAsyncError(error)
+      }
     },
     {
       // The channel pages all provide dedicated skeleton states. On client-side route
@@ -264,7 +281,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
           writeSnapshot(snapshotFromPage(page), generation)
         }
       } catch (error) {
-        if (!isAbortError(error) && runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
+        if (!isAbortError(error) && runtime.generation === generation) asyncData.error.value = toFeedAsyncError(error)
       } finally {
         runtime.controllers.delete(controller)
         if (runtime.refreshPromise === promise) {
@@ -303,7 +320,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
       } catch (error) {
         // 被更新的一次换一换顶掉了：结果本来就不该写，也不算失败
         if (!isAbortError(error) && runtime.generation === generation) {
-          asyncData.error.value = createError(error instanceof Error ? error : String(error))
+          asyncData.error.value = toFeedAsyncError(error)
         }
         if (!isAbortError(error)) throw error
       } finally {
@@ -376,7 +393,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
           runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
           return
         }
-        if (runtime.generation === generation) asyncData.error.value = createError(error instanceof Error ? error : String(error))
+        if (runtime.generation === generation) asyncData.error.value = toFeedAsyncError(error)
         throw error
       } finally {
         runtime.controllers.delete(controller)

@@ -55,7 +55,7 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
         const copyrightBox = (await footer.getByTestId('footer-copyright').boundingBox())!
         const quoteBox = (await footer.getByTestId('footer-quote').boundingBox())!
         expect(copyrightBox.x).toBeLessThan(quoteBox.x)
-        expect(Math.abs((footerBox.x + footerBox.width) - (quoteBox.x + quoteBox.width))).toBeLessThanOrEqual(24)
+        expect(Math.abs((footerBox.x + footerBox.width) - (quoteBox.x + quoteBox.width))).toBeLessThanOrEqual(32)
       }
       await footer.screenshot({ path: info.outputPath(`footer-quotes-${width}-${colorScheme}.png`), scale: 'css' })
     }

@@ -330,20 +330,28 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
   await page.getByTestId('auth-login-account').fill('forum-review')
   await page.getByTestId('auth-login-password').fill('Password1234')
   await page.getByTestId('auth-login-submit').click()
+  await expect(page).toHaveURL(/\/user\/42\?tab=posts$/)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const [destination, title] of [['/user/42?tab=posts', '发布的讨论'], ['/user/42?tab=favorites&kind=topics', '收藏的讨论'], ['/community/moderation', '待审核的讨论']] as const) {
-    await page.evaluate(path => {
-      history.pushState({}, '', path)
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    }, destination)
-    const row = page.getByTestId('forum-topic-item').filter({ hasText: title })
+    if (!page.url().endsWith(destination)) {
+      await page.evaluate(path => {
+        history.pushState({}, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }, destination)
+    }
+    const isModeration = destination.includes('moderation')
+    const row = page.getByTestId(isModeration ? 'forum-topic-item' : 'user-topic-card').filter({ hasText: title })
     await expect(row).toBeVisible()
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
       await row.scrollIntoViewIfNeeded()
       expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
-      await expect(row.getByTestId('topic-reply-bubble')).toBeVisible()
-      await row.screenshot({ path: info.outputPath(`shared-${destination.includes('favorites') ? 'saved' : destination.includes('moderation') ? 'queue' : 'profile'}-${width}.png`), scale: 'css' })
+      if (isModeration) {
+        await expect(row.getByTestId('topic-reply-bubble')).toBeVisible()
+      } else {
+        await expect(row.locator('[aria-label*="回复"]')).toBeVisible()
+      }
+      await row.screenshot({ path: info.outputPath(`shared-${destination.includes('favorites') ? 'saved' : isModeration ? 'queue' : 'profile'}-${width}.png`), scale: 'css' })
     }
   }
 })
