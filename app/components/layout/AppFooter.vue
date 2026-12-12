@@ -19,7 +19,7 @@ const policeBeian = computed(() => site.value.policeBeian?.trim() || '')
 <template>
   <footer
     data-testid="app-footer"
-    class="app-footer grid min-h-12 shrink-0 items-center gap-x-6 gap-y-1 px-4 py-2 text-xs sm:px-5"
+    class="app-footer grid min-h-12 shrink-0 items-center gap-x-6 gap-y-1 px-4 py-2 text-xs sm:px-5 lg:px-8"
   >
     <div class="app-footer__identity flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-1 break-words">
       <span data-testid="footer-copyright">{{ copyright }}</span>
@@ -40,8 +40,7 @@ const policeBeian = computed(() => site.value.policeBeian?.trim() || '')
 <style scoped>
 .app-footer {
   grid-template-columns: auto minmax(0, 1fr);
-  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent);
-  background: var(--md-sys-color-surface);
+  background: transparent;
   color: var(--md-sys-color-on-surface-variant);
 }
 

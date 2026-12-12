@@ -12,9 +12,9 @@ import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/auth-service'
-import { validateEmail, validatePassword, validateVerificationCode } from '../../features/user/model/account-validation'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/authService'
+import { validateEmail, validatePassword, validateVerificationCode } from '../../features/user/model/accountValidation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const { t } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined

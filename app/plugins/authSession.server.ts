@@ -1,16 +1,17 @@
 /**
  * 使用当前 SSR 请求的访问 Cookie 预填会话及本人资料。
  *
- * 同一次资料响应供导航和账号页面共享；含账号数据的页面禁止共享缓存，认证失败交由客户端恢复流程处理。
+ * 同一次资料响应供导航和账号页面共享；含账号数据或待静默续期提示的页面禁止共享缓存，
+ * 当访问令牌缺席或已过期但携带 `euframe_session_hint` 时置位 `bootRefreshPending`，
+ * 避免 SSR 先按游客拉取并下发即将被客户端静默续期推翻的推荐卡片与封面。
  */
 import { setResponseHeader } from 'h3'
 import { useRequestEvent, useRequestHeaders, useState } from '#imports'
 import { useAuthSession } from '../composables/auth/useAuthSession'
-import { carriesAccessCookie } from '../services/auth/boot-refresh'
+import { carriesAccessCookie, carriesSessionHintCookie } from '../services/auth/bootRefresh'
 import { mapUserProfile, type UserProfileApiDTO, type UserProfileVO } from '../features/user/api/profile'
 
 interface MeResponse {
-
   message?: string
   data?: UserProfileApiDTO | null
 }
@@ -20,14 +21,23 @@ export default defineNuxtPlugin({
   enforce: 'pre',
   async setup() {
     const cookie = useRequestHeaders(['cookie']).cookie
-    // 游客没有会话可问：只带着主题、语言之类 cookie 的请求不必为它多打一次后端
-    if (!cookie || !carriesAccessCookie(cookie)) return
+    if (!cookie) return
 
-    // The SSR payload can contain account data even on a public route such as the home page.
+    const hasAccess = carriesAccessCookie(cookie)
+    const hasSessionHint = carriesSessionHintCookie(cookie)
+    // 纯游客没有会话可问：只带着主题、语言之类 cookie 的请求不必多打一次后端，也无需延后公开列表渲染
+    if (!hasAccess && !hasSessionHint) return
+
+    // The SSR payload can contain account data or session-recovery state even on a public route.
     const event = useRequestEvent()
     if (event) setResponseHeader(event, 'cache-control', 'private, no-store')
 
     const session = useAuthSession()
+    if (!hasAccess) {
+      session.bootRefreshPending.value = true
+      return
+    }
+
     // 同一个 useState key（与 useCurrentUserProfile 内部对齐）
     const profileState = useState<UserProfileVO | null>('current-user-profile', () => null)
 
@@ -56,7 +66,11 @@ export default defineNuxtPlugin({
         profileState.value = profile
       }
     } catch {
-      // 网络异常 / 401（令牌无效或已撤销）都按未登录处理，避免 SSR 失败拖垮整页渲染
+      // 网络异常 / 401（访问令牌已过期或已撤销）暂按未登录进入客户端启动静默刷新流程
+    }
+
+    if (!session.currentUser.value && hasSessionHint) {
+      session.bootRefreshPending.value = true
     }
   }
 })

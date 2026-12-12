@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { preloadRouteComponents, useI18n, useRouter } from '#imports'
+import { preloadRouteComponents, useI18n, useRoute, useRouter } from '#imports'
 import type { AppShellMode, LocaleCode, ThemeMode } from '../../types/layout'
-import { useAuthNavigation } from '../../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   collapsed: boolean
@@ -27,6 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
@@ -34,7 +35,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelId = `user-menu-panel-${useId()}`
 const { currentUser, isAuthenticated, isBackoffice, isAdministrator, logout } = useAuthSession()
 const { profile } = useCurrentUserProfile()
-const { goToAuthPage } = useAuthNavigation()
+const { openAuthDialog } = useAuthDialog()
 const merchantWorkspace = useMerchantWorkspace()
 const forumModeration = useForumModeration()
 const feedback = useFeedback()
@@ -147,12 +148,27 @@ const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
 
 function showAuth(mode: 'login' | 'register') {
   open.value = false
-  void goToAuthPage(mode)
+  openAuthDialog(mode)
+}
+
+function isProtectedUserRoute(path: string): boolean {
+  return props.mode !== 'public'
+    || path === '/account'
+    || path.startsWith('/account/')
+    || path === '/market/cart'
+    || path === '/market/checkout'
+    || path === '/market/orders'
+    || path.startsWith('/market/orders/')
 }
 
 async function signOut() {
   open.value = false
-  if (await logout()) feedback.success(t('feedback.actions.loggedOut'))
+  if (await logout()) {
+    feedback.success(t('feedback.actions.loggedOut'))
+    if (isProtectedUserRoute(route.path)) {
+      await router.replace('/')
+    }
+  }
 }
 </script>
 

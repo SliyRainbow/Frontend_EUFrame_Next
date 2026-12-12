@@ -4,8 +4,8 @@
  * 并发请求共享刷新任务，跨标签页同步会话代次；重放前核验会话，刷新拒绝时通知应用清理身份。
  */
 import { ApiError } from '../http'
-import { ApiProblemCode } from '../api-problem-code'
-import type { RefreshResult } from './auth-service'
+import { ApiProblemCode } from '../apiProblemCode'
+import type { RefreshResult } from './authService'
 
 export interface RefreshCoordinatorDeps {
   /** 实际调用 /api/v1/auth/refresh 的函数；单测注入桩。 */

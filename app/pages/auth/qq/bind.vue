@@ -2,10 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig, useSeoMeta } from '#imports'
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
-import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
-import { publishSessionChange } from '../../../services/auth/session-events'
-import { safeInternalRoute } from '../../../utils/safe-url'
-import { resolveErrorMessage } from '../../../utils/error-message'
+import { withSessionMutationLock } from '../../../services/auth/sessionMutationLock'
+import { publishSessionChange } from '../../../services/auth/sessionEvents'
+import { safeInternalRoute } from '../../../utils/safeUrl'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 definePageMeta({ layout: 'default' })
 useSeoMeta({ robots: 'noindex,nofollow', referrer: 'no-referrer' })

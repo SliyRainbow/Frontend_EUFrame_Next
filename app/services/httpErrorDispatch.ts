@@ -1,7 +1,7 @@
 /** 将 HTTP 错误映射为用户提示和会话操作，具体反馈方式由调用方提供。 */
 import type { ApiError } from './http'
-import { ApiProblemCode } from './api-problem-code'
-import { resolveErrorMessage } from '../utils/error-message'
+import { ApiProblemCode } from './apiProblemCode'
+import { resolveErrorMessage } from '../utils/errorMessage'
 
 export interface FeedbackLike {
   success(input?: unknown): void
@@ -14,7 +14,7 @@ export interface ErrorDispatchDeps {
   feedback: FeedbackLike
   isAuthenticated: { value: boolean }
   logout: () => void
-  goToAuthPage: (mode?: 'login' | 'register' | 'forgot-password') => unknown
+  openAuthDialog: (mode?: 'login' | 'register' | 'forgot-password') => unknown
   /** i18n.t —— 只用于查 fallback 文案 */
   t: (key: string) => string
 }
@@ -32,7 +32,7 @@ export function announceSessionEnded(deps: Pick<ErrorDispatchDeps, 'feedback' | 
 }
 
 export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): void {
-  const { feedback, isAuthenticated, logout, goToAuthPage, t } = deps
+  const { feedback, isAuthenticated, logout, openAuthDialog, t } = deps
 
   // auth.refresh_rejected（B6）：刷新令牌被拒（无效/已撤销/盗用后 family 撤销）。会话结束已由协调器清理并提示过
   // （announceSessionEnded），这里不再重复；会话在刷新途中换了人时协调器不清理，这里更不能替新会话登出。
@@ -58,7 +58,7 @@ export function dispatchHttpError(error: ApiError, deps: ErrorDispatchDeps): voi
       logout()
       if (!error.silent) {
         feedback.warning({ title: t('feedback.loginExpired') })
-        void goToAuthPage('login')
+        void openAuthDialog('login')
       }
     } else if (!error.silent) {
       feedback.warning({ title: t('feedback.loginRequired') })

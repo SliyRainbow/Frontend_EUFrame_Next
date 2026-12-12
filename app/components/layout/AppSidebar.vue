@@ -6,7 +6,7 @@ import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { AppShellMode, LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { safeImageUrl } from '../../utils/safe-url'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 /**
  * 侧栏。
@@ -190,14 +190,14 @@ const isDocumentationActive = computed(() =>
     data-testid="app-sidebar"
     :data-collapsed="String(collapsed)"
     :class="[
-      'relative z-50 flex h-full min-h-0 flex-col border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]',
+      'relative z-50 flex h-full min-h-0 flex-col bg-[var(--md-sys-color-surface-container-low)]',
       'overflow-hidden lg:overflow-visible'
     ]"
   >
     <div
       data-testid="sidebar-brand"
       :class="[
-        'sidebar-brand flex h-16 items-center overflow-hidden border-b border-[var(--md-sys-color-outline-variant)]',
+        'sidebar-brand flex h-16 items-center overflow-hidden',
         collapsed ? 'sidebar-brand--rail' : 'gap-2.5 px-4'
       ]"
     >
@@ -384,7 +384,7 @@ const isDocumentationActive = computed(() =>
         v-if="showSidebarFooterLinks"
         data-testid="sidebar-footer"
         :aria-label="t('footer.navigation')"
-        class="mt-auto border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)] pt-2.5"
+        class="mt-auto pt-2"
       >
         <NuxtLink
           data-testid="sidebar-docs"
@@ -553,25 +553,6 @@ const isDocumentationActive = computed(() =>
 
 .sidebar-scroll {
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--md-sys-color-primary) transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background-color: var(--md-sys-color-primary);
-  border-radius: 9999px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 82%, black);
 }
 
 .sidebar-detail-enter-active,

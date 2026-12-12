@@ -5,14 +5,15 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import AuthPanel from './AuthPanel.vue'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { safeInternalRoute } from '../../utils/safe-url'
+import { safeInternalRoute } from '../../utils/safeUrl'
 
 /** Application-level authentication dialog with an optional decorative image. */
 const { t } = useI18n()
 const route = useRoute()
-const { authDialog, closeAuthDialog, switchAuthMode } = useAuthDialog()
-const { currentUser } = useAuthSession()
+const { authDialog, closeAuthDialog, dismissAuthDialog, switchAuthMode, syncRouteAuthQuery } = useAuthDialog()
+const { currentUser, isAuthenticated, bootRefreshPending } = useAuthSession()
 
+const visible = computed(() => authDialog.value.open && !bootRefreshPending.value)
 const mode = computed(() => authDialog.value.mode)
 const modeKey = computed(() => mode.value === 'forgot-password' ? 'forgotPassword' : mode.value)
 const title = computed(() => t(`auth.modes.${modeKey.value}.title`))
@@ -29,12 +30,15 @@ function finishAuth() {
 watch(() => currentUser.value?.role, (role) => {
   if (role) finishAuth()
 })
-watch(() => route.fullPath, closeAuthDialog)
+watch(() => route.fullPath, () => {
+  if (syncRouteAuthQuery(route, isAuthenticated.value)) return
+  closeAuthDialog()
+})
 </script>
 
 <template>
   <ModalDialog
-    :open="authDialog.open"
+    :open="visible"
     :title="title"
     :header="false"
     :footer="false"
@@ -43,7 +47,7 @@ watch(() => route.fullPath, closeAuthDialog)
     max-width="56rem"
     :close-label="t('auth.close')"
     data-testid="auth-dialog"
-    @close="closeAuthDialog()"
+    @close="dismissAuthDialog()"
   >
     <div class="auth-split">
       <!-- Decorative image; excluded from the accessibility tree. -->

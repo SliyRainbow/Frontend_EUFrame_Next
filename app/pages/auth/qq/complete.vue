@@ -2,11 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { useI18n, useRoute, useRuntimeConfig, navigateTo, useSeoMeta } from '#imports'
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
-import { withSessionMutationLock } from '../../../services/auth/session-mutation-lock'
-import { publishSessionChange } from '../../../services/auth/session-events'
+import { withSessionMutationLock } from '../../../services/auth/sessionMutationLock'
+import { publishSessionChange } from '../../../services/auth/sessionEvents'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
-import { safeInternalRoute } from '../../../utils/safe-url'
+import { safeInternalRoute } from '../../../utils/safeUrl'
 
 const route = useRoute()
 const config = useRuntimeConfig()

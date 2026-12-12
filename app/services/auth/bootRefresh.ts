@@ -18,6 +18,14 @@ export function carriesAccessCookie(cookieHeader: string | undefined): boolean {
   return hasCookie(cookieHeader ?? '', ACCESS_COOKIE)
 }
 
+/**
+ * 服务端渲染识别请求是否携带会话存在性提示 cookie（纯函数，单测锁定）：
+ * 当访问令牌缺席或已过期而提示 cookie 仍在时，标记客户端即将执行静默续期，避免先下发即将被推翻的游客推荐流。
+ */
+export function carriesSessionHintCookie(cookieHeader: string | undefined): boolean {
+  return hasCookie(cookieHeader ?? '', SESSION_HINT_COOKIE)
+}
+
 /** 有提示 cookie 且当前无用户才尝试恢复（纯函数，单测锁定）。 */
 export function shouldAttemptBootRefresh(hasSessionHint: boolean, currentUser: unknown): boolean {
   return hasSessionHint && currentUser == null

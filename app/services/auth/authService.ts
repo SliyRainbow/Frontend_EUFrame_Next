@@ -4,9 +4,9 @@
  * 长期会话凭据由后端写入 HttpOnly Cookie；注册、登录及状态同步由会话组合函数协调。
  */
 import { requestNoContent, ApiError, toApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../http'
-import { isUnauthenticated } from '../api-problem-code'
+import { isUnauthenticated } from '../apiProblemCode'
 import type { ApiId } from '../../utils/id'
-import { withSessionMutationLock } from './session-mutation-lock'
+import { withSessionMutationLock } from './sessionMutationLock'
 
 /**
  * 后端角色枚举，与 euframe-user 模块的 User.role 字段对齐。

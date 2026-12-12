@@ -4,10 +4,10 @@ import { preloadRouteComponents, useI18n, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useMessageCenter } from '../../composables/messaging/useMessageCenter'
+import { useMessageCenter } from '../../composables/message/useMessageCenter'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
-import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/theme-layout'
+import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/layout'
 import type { AppShellMode } from '../../types/layout'
 
 const { t } = useI18n()
@@ -86,7 +86,7 @@ onBeforeUnmount(stopPolling)
   -->
   <header
     data-testid="app-topbar"
-    class="relative z-[35] flex h-16 items-center gap-3 max-[389px]:gap-1.5 max-[359px]:gap-1 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4 max-[389px]:px-2.5 max-[359px]:px-2 sm:gap-4 sm:px-5"
+    class="relative z-[35] flex h-16 items-center gap-3 max-[389px]:gap-1.5 max-[359px]:gap-1 bg-[var(--md-sys-color-surface-container-low)] px-4 max-[389px]:px-2.5 max-[359px]:px-2 sm:gap-4 sm:px-5 lg:px-8"
   >
     <md-icon-button
       data-testid="topbar-mobile-menu"
@@ -139,7 +139,7 @@ onBeforeUnmount(stopPolling)
         <span
           v-if="hasUnread"
           data-testid="notification-badge"
-          class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--md-sys-color-error)] px-1 text-[10px] font-bold leading-none text-[var(--md-sys-color-on-error)] ring-2 ring-[var(--md-sys-color-surface)]"
+          class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--md-sys-color-error)] px-1 text-[10px] font-bold leading-none text-[var(--md-sys-color-on-error)] ring-2 ring-[var(--md-sys-color-surface-container-low)]"
         >
           {{ unreadTotal > 99 ? '99+' : unreadTotal }}
         </span>

@@ -5,18 +5,19 @@ import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOver
 import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
 import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
-import { evaluateRoutePolicy } from './features/system/model/site-policy'
-import { applyPendingLayoutScroll } from './utils/layout-scroll'
+import { evaluateRoutePolicy } from './features/system/model/sitePolicy'
+import { applyPendingLayoutScroll } from './utils/layoutScroll'
 import {
   animateCrossLayoutContentFallback,
   createSameLayoutPageTransition,
   isCrossLayoutNavigation,
   resolveRouteLayout,
   setupCrossLayoutViewTransition
-} from './utils/route-transition'
+} from './utils/routeTransition'
+import { buildAuthLandingRoute, useAuthDialog } from './composables/auth/useAuthDialog'
 import { useAuthSession } from './composables/auth/useAuthSession'
 import { useRecommendationCardFeedback } from './composables/recommendation/useRecommendationCardFeedback'
-import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/content-card-feedback-context'
+import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/cardFeedbackContext'
 
 /**
  * 同 layout 路由替换沿用 GSAP 淡出/进入；跨 layout 时禁用内层页面过渡，
@@ -31,6 +32,7 @@ const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
 const { isAuthenticated, isAdministrator } = useAuthSession()
+const { authDialog, dismissedPath, openAuthDialog } = useAuthDialog()
 provide(CONTENT_CARD_FEEDBACK, { feedback: useRecommendationCardFeedback(), enabled: isAuthenticated })
 
 if (import.meta.client) {
@@ -48,6 +50,13 @@ if (import.meta.client) {
       })
       if (decision.action === 'redirect') {
         void navigateTo(decision.to, { replace: true })
+      } else if (decision.action === 'auth') {
+        if (route.path !== decision.landingPath) {
+          void navigateTo(buildAuthLandingRoute(decision.redirect, decision.landingPath), { replace: true })
+          return
+        }
+        if (authDialog.value.open || dismissedPath.value === route.fullPath) return
+        openAuthDialog('login', { redirect: decision.redirect })
       }
     }
   )

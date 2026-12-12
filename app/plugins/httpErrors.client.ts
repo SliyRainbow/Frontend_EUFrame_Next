@@ -1,20 +1,20 @@
-/** Route API authentication failures to the shared feedback and auth-page flow. */
+/** 将 API 认证与权限异常分发至全局反馈提示与统一认证弹窗。 */
 import { registerHttpErrorHook } from '../services/http'
 import { useAuthSession } from '../composables/auth/useAuthSession'
-import { useAuthNavigation } from '../composables/auth/useAuthNavigation'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useFeedback } from '../composables/ui/useFeedback'
-import { dispatchHttpError } from '../services/http-error-dispatch'
+import { dispatchHttpError } from '../services/httpErrorDispatch'
 
 export default defineNuxtPlugin((nuxtApp) => {
   registerHttpErrorHook((error) => {
     nuxtApp.runWithContext(() => {
       const { invalidateSession, isAuthenticated } = useAuthSession()
-      const { goToAuthPage } = useAuthNavigation()
+      const { openAuthDialog } = useAuthDialog()
       const feedback = useFeedback()
       const i18n = (nuxtApp as { $i18n?: { t: (key: string) => string } }).$i18n
       const t = i18n?.t.bind(i18n) ?? ((key: string) => key)
 
-      dispatchHttpError(error, { feedback, isAuthenticated, logout: invalidateSession, goToAuthPage, t })
+      dispatchHttpError(error, { feedback, isAuthenticated, logout: invalidateSession, openAuthDialog, t })
     })
   })
 })

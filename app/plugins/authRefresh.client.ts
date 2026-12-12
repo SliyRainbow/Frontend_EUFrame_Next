@@ -4,16 +4,17 @@
  * 协调状态归当前 Nuxt 实例；刷新拒绝时清理本地会话并提示，服务端渲染不执行刷新。
  */
 import { useRuntimeConfig, useRoute, navigateTo } from '#imports'
-import { safeInternalRoute } from '../utils/safe-url'
+import { safeInternalRoute } from '../utils/safeUrl'
 import { registerRequestReplayer } from '../services/http'
-import { createRefreshCoordinator, type RefreshScope } from '../services/auth/refresh-coordinator'
-import { hasCurrentAccessSession, refreshSession } from '../services/auth/auth-service'
-import { withAutomaticRefreshLock } from '../services/auth/session-mutation-lock'
-import { hasSessionHintCookie, shouldAttemptBootRefresh, shouldSynchronizeSession } from '../services/auth/boot-refresh'
+import { createRefreshCoordinator, type RefreshScope } from '../services/auth/refreshCoordinator'
+import { hasCurrentAccessSession, refreshSession } from '../services/auth/authService'
+import { withAutomaticRefreshLock } from '../services/auth/sessionMutationLock'
+import { hasSessionHintCookie, shouldAttemptBootRefresh, shouldSynchronizeSession } from '../services/auth/bootRefresh'
+import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useFeedback } from '../composables/ui/useFeedback'
-import { announceSessionEnded } from '../services/http-error-dispatch'
-import { observeSessionChanges } from '../services/auth/session-events'
+import { announceSessionEnded } from '../services/httpErrorDispatch'
+import { observeSessionChanges } from '../services/auth/sessionEvents'
 
 const refreshScopes = new WeakMap<object, RefreshScope>()
 
@@ -54,17 +55,36 @@ export default defineNuxtPlugin((nuxtApp) => {
   if (import.meta.hot) import.meta.hot.dispose(() => { unregister(); coordinator.close(); unobserve() })
 
   nuxtApp.runWithContext(() => {
-    if (!shouldAttemptBootRefresh(hasSessionHintCookie(), session.currentUser.value)) return
+    if (!shouldAttemptBootRefresh(hasSessionHintCookie(), session.currentUser.value)) {
+      session.bootRefreshPending.value = false
+      return
+    }
+    session.bootRefreshPending.value = true
     void coordinator.refreshOnce().then(async (outcome) => {
       if (outcome !== 'refreshed') return
       const restored = await nuxtApp.runWithContext(() => session.fetchSession())
       if (!restored) return
       await nuxtApp.runWithContext(() => {
         const route = useRoute()
-        const target = typeof route.query.redirect === 'string' ? safeInternalRoute(route.query.redirect) : ''
-        // SSR may have redirected a protected page before browser-only refresh ran.
-        if (route.path === '/auth/login' && target) return navigateTo(target, { replace: true })
+        const { authDialog, closeAuthDialog, hasRouteAuthQuery } = useAuthDialog()
+        const pendingRedirect = authDialog.value.open
+          ? safeInternalRoute(authDialog.value.redirect)
+          : (hasRouteAuthQuery(route.query) && typeof route.query.redirect === 'string'
+              ? safeInternalRoute(route.query.redirect)
+              : '')
+        closeAuthDialog()
+        // 恢复会话后回到首屏因访问 Cookie 过期而被暂存的受保护目标路由，并清理一次性认证查询参数。
+        if (pendingRedirect && pendingRedirect !== route.fullPath) {
+          return navigateTo(pendingRedirect, { replace: true })
+        }
+        if (hasRouteAuthQuery(route.query)) {
+          return navigateTo(route.path || '/', { replace: true })
+        }
       })
-    }).catch(() => { /* Keep anonymous SSR state on transport failure; later requests may retry. */ })
+    }).catch(() => {
+      /* Keep anonymous SSR state on transport failure; later requests may retry. */
+    }).finally(() => {
+      session.bootRefreshPending.value = false
+    })
   })
 })

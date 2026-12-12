@@ -5,17 +5,17 @@ import AuthLoginForm from './AuthLoginForm.vue'
 import AuthRegisterForm from './AuthRegisterForm.vue'
 import AuthResetPasswordForm from './AuthResetPasswordForm.vue'
 import SocialBrandIcon from './SocialBrandIcon.vue'
-import { safeInternalRoute } from '../../utils/safe-url'
-import type { AuthPageMode } from '../../composables/auth/useAuthNavigation'
+import { safeInternalRoute } from '../../utils/safeUrl'
+import type { AuthMode } from '../../composables/auth/useAuthDialog'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { documentationRoutes } from '../../config/documentation'
 
-/** Shared forms for the authentication dialog and server-rendered auth pages. */
-const props = withDefaults(defineProps<{ mode: AuthPageMode; redirect?: string; standalone?: boolean }>(), {
-  redirect: '/', standalone: false
+/** Shared authentication forms hosted inside the application-level AuthDialog. */
+const props = withDefaults(defineProps<{ mode: AuthMode; redirect?: string }>(), {
+  redirect: '/'
 })
 
-const emit = defineEmits<{ success: []; modeChange: [mode: AuthPageMode] }>()
+const emit = defineEmits<{ success: []; modeChange: [mode: AuthMode] }>()
 
 const { t } = useI18n()
 const config = useRuntimeConfig()
@@ -93,8 +93,8 @@ function startQqLogin() {
 <template>
   <div data-testid="auth-panel" class="auth-panel">
     <header class="auth-panel__header">
-      <component :is="standalone ? 'h1' : 'h2'" :data-testid="standalone ? 'auth-page-title' : 'auth-panel-title'" class="auth-panel__title">{{ title }}</component>
-      <p :data-testid="standalone ? 'auth-page-subtitle' : 'auth-panel-subtitle'" class="auth-panel__subtitle">{{ subtitle }}</p>
+      <h2 data-testid="auth-panel-title" class="auth-panel__title">{{ title }}</h2>
+      <p data-testid="auth-panel-subtitle" class="auth-panel__subtitle">{{ subtitle }}</p>
     </header>
 
     <!-- Keep mode changes inside one measured container. -->

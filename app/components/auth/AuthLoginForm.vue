@@ -4,8 +4,8 @@ import { useI18n } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { validateLogin } from '../../features/user/model/account-validation'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { validateLogin } from '../../features/user/model/accountValidation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const account = ref('')
 const password = ref('')

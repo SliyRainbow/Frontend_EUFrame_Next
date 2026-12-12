@@ -10,9 +10,9 @@ import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { requestRegistrationCode } from '../../services/auth/auth-service'
-import { validateEmail, validateRegister, validateVerificationCode } from '../../features/user/model/account-validation'
-import { resolveErrorMessage } from '../../utils/error-message'
+import { requestRegistrationCode } from '../../services/auth/authService'
+import { validateEmail, validateRegister, validateVerificationCode } from '../../features/user/model/accountValidation'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const username = ref('')
 const nickname = ref('')

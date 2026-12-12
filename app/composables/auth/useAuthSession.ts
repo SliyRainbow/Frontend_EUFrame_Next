@@ -1,11 +1,20 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
-import type { AuthSessionDTO, AuthUserDTO, LoginRequestDTO, RegisterRequestDTO } from '../../services/auth/auth-service'
-import { fetchCurrentSession, fetchWebSocketTicket, loginWithPassword, logoutSession, registerAccount } from '../../services/auth/auth-service'
-import { publishSessionChange } from '../../services/auth/session-events'
+import type { AuthSessionDTO, AuthUserDTO, LoginRequestDTO, RegisterRequestDTO } from '../../services/auth/authService'
+import { fetchCurrentSession, fetchWebSocketTicket, loginWithPassword, logoutSession, registerAccount } from '../../services/auth/authService'
+import { publishSessionChange } from '../../services/auth/sessionEvents'
 
 /** Cookie-backed session; state and cleanup hooks belong to the current Nuxt request/application. */
 export const AUTH_SESSION_STORAGE_KEY = 'euframe_auth_session'
+export const AUTH_BOOT_REFRESH_PENDING_KEY = 'auth-session-boot-refresh-pending'
+
+/**
+ * Tracks whether SSR detected an expired/absent access cookie alongside a valid `euframe_session_hint`
+ * cookie, meaning client boot is actively performing silent refresh recovery before viewer identity settles.
+ */
+export function useBootRefreshPending() {
+  return useState<boolean>(AUTH_BOOT_REFRESH_PENDING_KEY, () => false)
+}
 type LogoutHook = () => void
 const sessionHooks = new WeakMap<object, Set<LogoutHook>>()
 
@@ -37,21 +46,48 @@ export function useAuthSession() {
   const currentUser = useState<AuthUserDTO | null>('auth-session-user', () => null)
   const authToken = useState<string | null>('auth-session-token', () => null)
   const revision = useState<number>('auth-session-revision', () => 0)
+  /** Non-keyed concurrency epoch used to detect intervening session mutations during in-flight login or registration. */
+  const mutationEpoch = useState<number>('auth-session-mutation-epoch', () => 0)
+  const bootRefreshPending = useBootRefreshPending()
   const hooks = useSessionHooks()
+  const committing = ref(false)
+  let cachedSessionKey = `${revision.value}:${currentUser.value?.id ?? ''}:${currentUser.value?.role ?? ''}`
   const isAuthenticated = computed(() => currentUser.value !== null)
   const isBackoffice = computed(() => ['ADMIN', 'EDITOR'].includes(currentUser.value?.role ?? ''))
   const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
   // Changes even if a user logs out and logs back into the same account.
-  const sessionKey = computed(() => `${revision.value}:${currentUser.value?.id ?? ''}:${currentUser.value?.role ?? ''}`)
+  const sessionKey = computed(() => {
+    if (committing.value) return cachedSessionKey
+    cachedSessionKey = `${revision.value}:${currentUser.value?.id ?? ''}:${currentUser.value?.role ?? ''}`
+    return cachedSessionKey
+  })
+
+  /** Batches multi-ref session mutations so synchronous and post-flush `sessionKey` watchers fire once. */
+  function commitSessionMutation(mutate: () => void) {
+    void sessionKey.value
+    committing.value = true
+    try {
+      mutate()
+    } finally {
+      committing.value = false
+    }
+  }
 
   function replaceUser(user: AuthUserDTO | null) {
     const changed = user?.id !== currentUser.value?.id || user?.role !== currentUser.value?.role
-    currentUser.value = user
-    if (changed) {
+    if (!changed) {
+      currentUser.value = user
+      bootRefreshPending.value = false
+      return
+    }
+    commitSessionMutation(() => {
+      currentUser.value = user
+      bootRefreshPending.value = false
+      mutationEpoch.value += 1
       revision.value += 1
       authToken.value = null
-      notifySessionHooks(hooks)
-    }
+    })
+    notifySessionHooks(hooks)
   }
 
   async function fetchSession(): Promise<AuthUserDTO | null> {
@@ -73,6 +109,7 @@ export function useAuthSession() {
     // A login/logout hint invalidates even a same-account re-login. Ordinary focus only
     // probes the server: unchanged identity must not reset forms, pagination or media.
     if (externalChange) {
+      mutationEpoch.value += 1
       revision.value += 1
       authToken.value = null
       notifySessionHooks(hooks)
@@ -80,27 +117,45 @@ export function useAuthSession() {
     return fetchSession()
   }
 
-  async function refreshUserFromServer() {
-    const expected = sessionKey.value
+  /**
+   * Executes an authentication mutation (login or registration), resolves the authoritative
+   * user profile (including role), and commits reactive session state in a single atomic step
+   * so downstream `sessionKey` watchers trigger once on completion and zero times on failure.
+   */
+  async function establishSession(request: () => Promise<AuthSessionDTO>) {
+    const attemptEpoch = ++mutationEpoch.value
+    const baseRevision = revision.value
+    const session = await request()
+    if (mutationEpoch.value !== attemptEpoch || revision.value !== baseRevision) {
+      throw new Error('Authentication session changed')
+    }
+
+    let resolvedUser = session.user
     try {
       const fresh = await fetchCurrentSession({ apiBase })
-      if (sessionKey.value !== expected) return false
-      if (fresh) replaceUser(fresh)
-      return true
-    } catch {
-      return sessionKey.value === expected
+      if (mutationEpoch.value !== attemptEpoch || revision.value !== baseRevision) {
+        throw new Error('Authentication session changed')
+      }
+      if (fresh) resolvedUser = fresh
+    } catch (error) {
+      if (mutationEpoch.value !== attemptEpoch || revision.value !== baseRevision) {
+        throw new Error('Authentication session changed', { cause: error })
+      }
+      if (error instanceof Error && error.message === 'Authentication session changed') {
+        throw error
+      }
     }
-  }
 
-  async function establishSession(request: () => Promise<AuthSessionDTO>) {
-    const attempt = ++revision.value
-    const session = await request()
-    if (revision.value !== attempt) throw new Error('Authentication session changed')
-    replaceUser(session.user)
-    authToken.value = null
-    if (!await refreshUserFromServer()) throw new Error('Authentication session changed')
+    commitSessionMutation(() => {
+      currentUser.value = resolvedUser
+      bootRefreshPending.value = false
+      authToken.value = null
+      mutationEpoch.value += 1
+      revision.value += 1
+    })
+    notifySessionHooks(hooks)
     publishSessionChange()
-    return session.user
+    return resolvedUser
   }
 
   function login(payload: LoginRequestDTO) {
@@ -112,9 +167,13 @@ export function useAuthSession() {
   }
 
   function invalidateSession() {
-    revision.value += 1
-    currentUser.value = null
-    authToken.value = null
+    commitSessionMutation(() => {
+      mutationEpoch.value += 1
+      revision.value += 1
+      currentUser.value = null
+      bootRefreshPending.value = false
+      authToken.value = null
+    })
     cleanupLegacyStorage()
     notifySessionHooks(hooks)
   }
@@ -127,7 +186,10 @@ export function useAuthSession() {
       await logoutSession({ apiBase })
       // Reads started during logout may still carry the old cookie. Invalidate them
       // after the response clears it, without superseding a newer session change.
-      if (sessionKey.value === expected) revision.value += 1
+      if (sessionKey.value === expected) {
+        mutationEpoch.value += 1
+        revision.value += 1
+      }
       publishSessionChange()
       return true
     } catch { return false }
@@ -143,7 +205,7 @@ export function useAuthSession() {
   }
 
   return {
-    currentUser, authToken, sessionKey, isAuthenticated, isBackoffice, isAdmin,
+    currentUser, authToken, sessionKey, bootRefreshPending, isAuthenticated, isBackoffice, isAdmin,
     isAdministrator: isAdmin, fetchSession, ensureWebSocketTicket,
     login, register, logout, synchronizeSession, invalidateSession
   }

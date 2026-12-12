@@ -4,9 +4,9 @@ import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions } from '../../composables/content/useSearch'
 import { fetchSuggestions } from '../../features/search/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
-import { adminNavigationPages, navigationGroupsForAdmin } from '../../config/admin-navigation'
-import { adminSettingsCatalog } from '../../config/admin-settings-catalog'
-import { systemSettingsSchema } from '../../config/system-settings-schema'
+import { adminNavigationPages, navigationGroupsForAdmin } from '../../config/adminNavigation'
+import { adminSettingsCatalog } from '../../config/adminSettingsCatalog'
+import { systemSettingsSchema } from '../../config/systemSettingsSchema'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 
 const props = defineProps<{
@@ -119,6 +119,7 @@ const items = computed<SearchEntry[]>(() => (props.admin ? adminEntries.value : 
 const showAdminEmpty = computed(() => Boolean(props.admin && isOpen.value && keyword.value.trim() && items.value.length === 0))
 const showPanel = computed(() => isOpen.value && items.value.length > 0)
 const showMobileSuggestions = computed(() => mobileExpanded.value && items.value.length > 0)
+const adminDropdownOpen = computed(() => Boolean(props.admin && (showPanel.value || showAdminEmpty.value)))
 
 watch(keyword, (value) => {
   activeIndex.value = -1
@@ -285,7 +286,7 @@ defineExpose({ open: openMobile, close: closeMobile })
       v-if="admin"
       ref="inputRef"
       data-testid="topbar-search"
-      class="md-search-field w-full"
+      :class="['md-search-field w-full', adminDropdownOpen ? 'md-search-field--open' : '']"
       type="search"
       autocomplete="off"
       :placeholder="placeholder"
@@ -309,7 +310,7 @@ defineExpose({ open: openMobile, close: closeMobile })
         <UIcon name="i-mdi-close" />
       </md-icon-button>
     </md-filled-text-field>
-    <UIcon v-else name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+    <UIcon v-else name="i-lucide-search" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
     <input
       v-if="!admin"
       ref="inputRef"
@@ -319,7 +320,12 @@ defineExpose({ open: openMobile, close: closeMobile })
       type="search"
       autocomplete="off"
       :placeholder="placeholder"
-      class="topbar-search-input h-10 w-full rounded-xl bg-slate-100 pl-11 pr-12 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
+      :class="[
+        'topbar-search-input h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
+        showPanel
+          ? 'topbar-search-input--open rounded-t-[20px] rounded-b-none border-b-0 border-[var(--md-sys-color-outline-variant)]'
+          : 'rounded-full border-transparent focus:border-[var(--md-sys-color-outline-variant)]'
+      ]"
       @focus="openPanel"
       @input="openPanel"
       @keydown="onKeydown"
@@ -329,7 +335,7 @@ defineExpose({ open: openMobile, close: closeMobile })
       v-if="!admin && keyword"
       data-testid="topbar-search-clear"
       type="button"
-      class="absolute right-1 top-1/2 -translate-y-1/2"
+      class="absolute right-1 top-1/2 z-10 -translate-y-1/2"
       :aria-label="t('topbar.clearSearch')"
       @mousedown.prevent
       @click="clearSearch()"
@@ -339,7 +345,7 @@ defineExpose({ open: openMobile, close: closeMobile })
     <md-list
       v-if="showPanel && admin"
       data-testid="topbar-search-suggestions"
-      class="admin-search-results absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-[var(--md-sys-shape-large)]"
+      class="admin-search-results absolute left-0 right-0 top-full z-40 max-h-80 overflow-y-auto rounded-b-[20px] rounded-t-none border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]"
     >
       <md-list-item
         v-for="(item, index) in items"
@@ -357,19 +363,39 @@ defineExpose({ open: openMobile, close: closeMobile })
     <div
       v-else-if="showAdminEmpty"
       data-testid="topbar-search-empty"
-      class="admin-search-results absolute left-0 right-0 top-12 z-40 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+      class="admin-search-results absolute left-0 right-0 top-full z-40 rounded-b-[20px] rounded-t-none border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface-variant)]"
     >
       {{ t('topbar.adminSearchEmpty') }}
     </div>
-    <ul
+    <div
       v-else-if="showPanel"
-      data-testid="topbar-search-suggestions"
-      class="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 dark:border-slate-800 dark:bg-slate-900"
+      data-testid="topbar-search-dock"
+      class="absolute left-0 right-0 top-full z-40 overflow-hidden rounded-b-[20px] border border-t-0 border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[0_14px_28px_-8px_rgb(0_0_0/0.16)] dark:bg-[var(--md-sys-color-surface-container-high)] dark:shadow-[0_16px_32px_-8px_rgb(0_0_0/0.5)]"
     >
-      <li v-for="(item, index) in items" :key="item.id" :data-testid="`topbar-search-suggestion-${index}`" :class="['flex h-10 cursor-pointer items-center gap-2 px-3 text-[0.9375rem]', index === activeIndex ? 'bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-300' : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800']" @mouseenter="activeIndex = index" @mousedown.prevent="onPick(item)">
-        <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" /><span class="truncate">{{ item.label }}</span>
-      </li>
-    </ul>
+      <div aria-hidden="true" class="mx-3.5 border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]" />
+      <ul
+        data-testid="topbar-search-suggestions"
+        role="listbox"
+        class="topbar-search-list max-h-80 overflow-y-auto py-1.5"
+      >
+        <li
+          v-for="(item, index) in items"
+          :key="item.id"
+          :data-testid="`topbar-search-suggestion-${index}`"
+          :class="[
+            'mx-1.5 flex h-10 cursor-pointer items-center gap-[13px] rounded-xl pl-[7px] pr-3 text-[0.9375rem] transition-colors',
+            index === activeIndex
+              ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
+              : 'text-[var(--md-sys-color-on-surface)] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-[var(--md-sys-color-surface-container-highest)] dark:hover:text-[var(--md-sys-color-on-surface)]'
+          ]"
+          @mouseenter="activeIndex = index"
+          @mousedown.prevent="onPick(item)"
+        >
+          <UIcon name="i-lucide-search" class="size-4.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+          <span class="truncate">{{ item.label }}</span>
+        </li>
+      </ul>
+    </div>
   </div>
 
   <Teleport to="body">
@@ -428,7 +454,7 @@ defineExpose({ open: openMobile, close: closeMobile })
               type="search"
               autocomplete="off"
               :placeholder="placeholder"
-              class="topbar-search-input h-10 w-full rounded-xl bg-slate-100 pl-11 pr-12 text-[0.9375rem] outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
+              class="topbar-search-input h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none ring-blue-500/20 transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:ring-4 dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
               @keydown="onKeydown"
             >
             <md-icon-button
@@ -475,13 +501,34 @@ defineExpose({ open: openMobile, close: closeMobile })
 
 <style scoped>
 /* Material text fields already suppress this control inside their shadow root. */
+.topbar-search-input {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+.topbar-search-input:focus {
+  background-color: var(--ef-search-focus-bg);
+}
+
+.topbar-search-input--open,
+.topbar-search-input--open:focus {
+  background-color: var(--ef-search-open-bg);
+}
+
 .topbar-search-input::-webkit-search-cancel-button {
   display: none;
 }
 
+.topbar-search-input:focus-visible {
+  outline: none;
+}
+
+.topbar-search-list::-webkit-scrollbar-track {
+  margin-block: 6px 12px;
+}
+
 .admin-search-results {
   --md-list-container-color: var(--md-sys-color-surface-container-high);
-  box-shadow: 0 2px 6px 2px rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.3);
+  box-shadow: 0 14px 28px -8px rgb(0 0 0 / 0.24);
 }
 
 .admin-search-item--active { background: var(--md-sys-color-secondary-container); }

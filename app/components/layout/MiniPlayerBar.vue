@@ -15,8 +15,8 @@ const player = runtime.player
 const expanded = ref(false)
 const visible = computed(() => Boolean(runtime.meta.value) && runtime.queue.value.length > 0)
 const title = computed(() => player.activeTrack.value?.title || runtime.meta.value?.title || '')
-const artist = computed(() => runtime.meta.value?.artist ?? '')
-const coverUrl = computed(() => runtime.meta.value?.coverUrl ?? '')
+const artist = computed(() => player.activeTrack.value?.artist?.trim() || runtime.meta.value?.artist || '')
+const coverUrl = computed(() => player.activeTrack.value?.coverUrl?.trim() || runtime.meta.value?.coverUrl || '')
 const progress = computed(() => (player.duration.value > 0 ? Math.min(1, player.currentTime.value / player.duration.value) : 0))
 
 watch(visible, value => { if (!value) expanded.value = false })

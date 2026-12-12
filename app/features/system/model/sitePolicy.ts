@@ -33,7 +33,7 @@ function matchesPrefix(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`)
 }
 
-/** 解析前台路径对应的功能模块键；管理后台、账号中心、登录与文档路径返回 null。 */
+/** 解析前台路径对应的功能模块键；管理后台、账号中心、认证回调与文档路径返回 null。 */
 export function resolveRouteModuleKey(path: string): ModuleSettingKey | null {
   for (const entry of ROUTE_MODULE_PREFIXES) {
     if (matchesPrefix(path, entry.prefix)) return entry.module
@@ -41,12 +41,12 @@ export function resolveRouteModuleKey(path: string): ModuleSettingKey | null {
   return null
 }
 
-/** 维护模式下仍需放行的认证通道（供管理员登录、刷新或切换账号）。 */
+/** 维护模式下仍需放行的第三方认证回调与绑定路径（如 /auth/qq/*）。 */
 export function isMaintenanceExemptPath(path: string): boolean {
   return matchesPrefix(path, '/auth')
 }
 
-/** 关闭全站游客浏览后仍向未登录访客开放的登录与协议文档路径。 */
+/** 关闭全站游客浏览后仍向未登录访客开放的第三方认证回调与协议文档路径。 */
 export function isGuestExemptPath(path: string): boolean {
   return matchesPrefix(path, '/auth') || matchesPrefix(path, '/docs')
 }
@@ -71,7 +71,7 @@ export function shouldRenderMaintenanceView(input: {
   if (!input.settings.announcement.maintenanceMode) return false
   if (input.isAdministrator) return false
   if (isMaintenanceExemptPath(input.path)) return false
-  // 未登录访问 /admin/** 交给 admin 中间件跳登录页，以便管理员直接完成登录进入后台
+  // 未登录访问 /admin/** 交给认证守卫引导至维护页唤起登录弹窗，供管理员完成登录进入后台
   if (matchesPrefix(input.path, '/admin')) return false
   return true
 }
@@ -79,8 +79,10 @@ export function shouldRenderMaintenanceView(input: {
 export type RoutePolicyDecision =
   | { action: 'allow' }
   | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
+  /** 目标路由要求先完成身份认证；landingPath 指定无安全前置页时的公开承载路由。 */
+  | { action: 'auth', redirect: string, landingPath: '/' | '/docs' | typeof MAINTENANCE_ROUTE_PATH }
 
-/** 评估目标路由在当前站点设置与会话身份下是否允许进入或需重定向。 */
+/** 评估目标路由在当前站点设置与会话身份下是否允许进入、需重定向或需唤起认证弹窗。 */
 export function evaluateRoutePolicy(input: {
   path: string
   fullPath: string
@@ -92,7 +94,7 @@ export function evaluateRoutePolicy(input: {
   const { path, fullPath, redirectQuery, settings, isAuthenticated, isAdministrator } = input
   const onMaintenancePage = matchesPrefix(path, MAINTENANCE_ROUTE_PATH)
 
-  // 维护模式：超级管理员畅行；普通访客统一收敛至独立 /maintenance 路由（避免根组件条件卸载 NuxtPage）
+  // 维护模式：超级管理员畅行；普通访客统一收敛至独立 /maintenance 路由
   if (settings.announcement.maintenanceMode) {
     if (isAdministrator) {
       if (onMaintenancePage) {
@@ -104,7 +106,7 @@ export function evaluateRoutePolicy(input: {
       return { action: 'allow' }
     }
     if (matchesPrefix(path, '/admin') && !isAuthenticated) {
-      return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+      return { action: 'auth', redirect: fullPath, landingPath: MAINTENANCE_ROUTE_PATH }
     }
     return {
       action: 'redirect',
@@ -119,9 +121,9 @@ export function evaluateRoutePolicy(input: {
     return { action: 'redirect', to: resolveSafeMaintenanceReturnPath(redirectQuery) }
   }
 
-  // 全站游客浏览开关：未登录访客除认证与协议文档外统一引导登录
+  // 全站游客浏览开关：未登录访客除第三方认证回调与协议文档外统一收敛至公开文档承载页唤起登录弹窗
   if (!settings.registration.allowGuestBrowse && !isAuthenticated && !isGuestExemptPath(path)) {
-    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+    return { action: 'auth', redirect: fullPath, landingPath: '/docs' }
   }
 
   // 功能模块开关：已关闭的前台模块重定向回首页（不影响 /admin/**）
@@ -132,7 +134,7 @@ export function evaluateRoutePolicy(input: {
 
   // 社区论坛游客可见性开关
   if (matchesPrefix(path, '/community') && !settings.community.allowGuestView && !isAuthenticated) {
-    return { action: 'redirect', to: { path: '/auth/login', query: { redirect: fullPath } } }
+    return { action: 'auth', redirect: fullPath, landingPath: '/' }
   }
 
   return { action: 'allow' }

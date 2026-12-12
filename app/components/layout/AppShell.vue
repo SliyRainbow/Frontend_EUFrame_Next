@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
@@ -96,9 +96,66 @@ const sidebarWidthStyle = computed(() => ({
   '--footer-dock-visible-height': footerHidden.value ? '0px' : `${footerHeight.value}px`
 }))
 
+const shellElement = ref<HTMLElement | null>(null)
+let sidebarTransitionTimer: ReturnType<typeof setTimeout> | null = null
+let sidebarCulledElements: HTMLElement[] = []
+
+function clearSidebarCulledElements() {
+  for (const el of sidebarCulledElements) {
+    delete el.dataset.sidebarCulled
+  }
+  sidebarCulledElements = []
+}
+
+function cullOffscreenCardsForSidebarTransition() {
+  clearSidebarCulledElements()
+  const vh = window.innerHeight || 1080
+  const candidates = document.querySelectorAll<HTMLElement>('[data-masonry-cell].is-primed, .content-card-grid > *')
+  const toCull: HTMLElement[] = []
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect()
+    if (rect.bottom < -320 || rect.top > vh + 320) {
+      toCull.push(el)
+    }
+  }
+  for (const el of toCull) {
+    el.dataset.sidebarCulled = 'true'
+  }
+  sidebarCulledElements = toCull
+}
+
+function finishSidebarTransition() {
+  if (sidebarTransitionTimer !== null) {
+    clearTimeout(sidebarTransitionTimer)
+    sidebarTransitionTimer = null
+  }
+  clearSidebarCulledElements()
+  if (typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning) {
+    delete document.documentElement.dataset.sidebarTransitioning
+    window.dispatchEvent(new CustomEvent('euframe:sidebar-transition-end'))
+  }
+}
+
+function handleShellTransitionEnd(event: TransitionEvent) {
+  if (event.target === shellElement.value && event.propertyName === '--sidebar-width') {
+    finishSidebarTransition()
+  }
+}
+
 function toggleDesktopSidebar() {
+  if (typeof document !== 'undefined' && !isMobileViewport.value) {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!reduced) {
+      cullOffscreenCardsForSidebarTransition()
+      document.documentElement.dataset.sidebarTransitioning = 'true'
+      if (sidebarTransitionTimer !== null) clearTimeout(sidebarTransitionTimer)
+      sidebarTransitionTimer = setTimeout(finishSidebarTransition, 360)
+    }
+  }
   isCollapsed.value = !isCollapsed.value
 }
+
+onBeforeUnmount(finishSidebarTransition)
 
 /**
  * 功能模块开关 → 导航显隐。
@@ -151,17 +208,23 @@ function closeMobileSidebar() {
 
 <template>
   <div
+    ref="shellElement"
     data-testid="app-shell"
     :data-layout-scope="shellMode === 'public' ? 'default' : shellMode"
     :style="sidebarWidthStyle"
     :data-sidebar-collapsed="String(isCollapsed)"
     :class="[
-      'app-shell relative h-screen overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100',
+      'app-shell relative flex h-screen flex-col overflow-hidden bg-[var(--md-sys-color-surface-container-low)] text-slate-950 dark:text-slate-100',
       'lg:grid',
-      'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]'
+      'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]',
+      'lg:grid-rows-[auto_minmax(0,1fr)]'
     ]"
     @keydown.tab="revealFooter"
+    @transitionend="handleShellTransitionEnd"
   >
+    <div data-testid="global-announcement-region" class="shrink-0 lg:col-span-2">
+      <GlobalAnnouncement v-if="shellMode !== 'admin'" />
+    </div>
     <div data-testid="desktop-sidebar-region" class="relative z-50 hidden h-full min-h-0 lg:block">
       <AppSidebar
         :collapsed="isCollapsed"
@@ -182,7 +245,7 @@ function closeMobileSidebar() {
       data-testid="mobile-sidebar-drawer"
       :data-open="String(isMobileSidebarOpen)"
       :class="[
-        'fixed inset-y-0 left-0 z-50 h-full min-h-0 w-64 transition-transform duration-200 lg:hidden',
+        'fixed inset-y-0 left-0 z-50 h-full min-h-0 w-64 transition-transform duration-200 max-lg:shadow-2xl lg:hidden',
         isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       ]"
     >
@@ -196,10 +259,16 @@ function closeMobileSidebar() {
         @navigate="closeMobileSidebar"
       />
     </div>
-    <div data-testid="app-frame" class="app-frame relative flex h-screen min-w-0 flex-col">
-      <GlobalAnnouncement v-if="shellMode !== 'admin'" />
+    <div data-testid="app-frame" class="app-frame relative flex min-h-0 min-w-0 flex-1 flex-col lg:h-full">
       <AppTopbar :mode="shellMode" @toggle-mobile-sidebar="toggleMobileSidebar" />
-      <main ref="contentElement" data-testid="app-content" class="app-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-5">
+      <main
+        ref="contentElement"
+        data-testid="app-content"
+        :class="[
+          'app-content min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--md-sys-color-surface)] p-4 sm:p-5 lg:rounded-tl-2xl lg:px-8',
+          shellMode !== 'admin' ? 'lg:rounded-bl-2xl' : ''
+        ]"
+      >
         <slot />
         <div
           v-if="shellMode !== 'admin' && !isFullViewportMainRoute"
@@ -244,7 +313,7 @@ function closeMobileSidebar() {
 }
 .app-footer-dock {
   flex-shrink: 0;
-  background: var(--md-sys-color-surface);
+  background: var(--md-sys-color-surface-container-low);
 }
 .footer-actions:empty { display: none; }
 @media (max-width: 1023px) {
