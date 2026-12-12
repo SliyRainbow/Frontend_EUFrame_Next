@@ -5,12 +5,12 @@ import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from 
 
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof import('../fixtures/fake-media-upload')['createFakeMediaUpload']> | null }))
 
-vi.mock('../../app/composables/content/useMediaUpload', () => ({
+vi.mock('../../app/composables/media/useMediaUpload', () => ({
   useMediaUpload: () => fake.current!.handle
 }))
 
 // 名额是模块级单例，限流本身由 media-upload-slots.test.ts 覆盖；这里放开，免得上一个用例没传完的任务占着名额
-vi.mock('../../app/runtime/media-upload-slots.client', () => ({
+vi.mock('../../app/runtime/mediaUploadSlots.client', () => ({
   batchUploadSlots: { run: <T>(task: () => Promise<T>) => task() }
 }))
 

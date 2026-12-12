@@ -1,7 +1,7 @@
 import { httpFailure } from '../fixtures/api-problem'
 import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/search/api/search'
-import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/content-summary'
-import { mapContentToMusicTrack } from '../../app/features/content/presentation/content-feed-mappers'
+import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/summary'
+import { mapContentToMusicTrack } from '../../app/features/content/presentation/feedMappers'
 
 function content(id: number | string, type: ContentSummary['type'] = 'VIDEO'): ContentSummary {
   return {

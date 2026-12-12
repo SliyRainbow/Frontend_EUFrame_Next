@@ -4,13 +4,13 @@ import {
   authorizeMediaUploadPart,
   createMediaUploadSession,
   uploadProxyMediaPart
-} from '../../app/features/content/api/content-media-upload'
+} from '../../app/features/media/api/upload'
 import type {
   CompletionResult,
   MediaUploadRecoveryRecord,
   PartAuthorization,
   UploadSession
-} from '../../app/features/content/model/media-upload'
+} from '../../app/features/media/model/upload'
 import {
   calculateMediaPartRange,
   findPendingMediaUploads,
@@ -18,7 +18,7 @@ import {
   type MediaUploadApi,
   type MediaUploadXhr,
   type MediaUploadXhrFactory
-} from '../../app/runtime/media-upload.client'
+} from '../../app/runtime/mediaUpload.client'
 
 function session(overrides: Partial<UploadSession> = {}): UploadSession {
   return {

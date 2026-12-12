@@ -85,7 +85,8 @@ describe('内容卡片底色契约', () => {
     'app/components/content/cards/MusicMiniCard.vue',
     'app/components/content/skeletons/VideoCardSkeleton.vue',
     'app/components/content/skeletons/GameCardSkeleton.vue',
-    'app/components/content/skeletons/LiteratureBookCardSkeleton.vue'
+    'app/components/content/skeletons/LiteratureBookCardSkeleton.vue',
+    'app/components/content/skeletons/MusicMiniCardSkeleton.vue'
   ]
   const TOKEN_CLASS = 'bg-[var(--ef-content-card-surface)]'
   const css = readFileSync(resolve(projectRoot, 'app/assets/css/main.css'), 'utf8')

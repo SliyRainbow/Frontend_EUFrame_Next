@@ -1,6 +1,6 @@
 import { navigationGroups } from '../../app/config/navigation'
-import { creatorNavigationGroups } from '../../app/config/creator-navigation'
-import { CREATOR_PUBLISH_ACTIONS } from '../../app/config/creator-publish-actions'
+import { creatorNavigationGroups } from '../../app/config/creatorNavigation'
+import { CREATOR_PUBLISH_ACTIONS } from '../../app/config/creatorPublishActions'
 import zhCN from '../../app/i18n/locales/zh-CN'
 import enUS from '../../app/i18n/locales/en-US'
 

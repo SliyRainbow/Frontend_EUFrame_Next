@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
-import type { ArticleCommentView } from '../../../app/features/content/api/article-detail'
+import type { ArticleCommentView } from '../../../app/features/content/api/articleDetail'
 
 /**
  * 回复区的论坛专属能力：精彩回复、版主标记、楼中楼展开、多行编辑框。

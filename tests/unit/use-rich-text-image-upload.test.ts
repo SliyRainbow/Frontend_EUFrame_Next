@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef, type EffectScope } from 'vue'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { RichTextImage } from '../../app/features/content/editor/rich-text-image'
+import { RichTextImage } from '../../app/features/content/editor/richTextImage'
 import { createFakeMediaUpload, settleUploads } from '../fixtures/fake-media-upload'
 import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../app/composables/system/useSiteSettings'
 
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof import('../fixtures/fake-media-upload')['createFakeMediaUpload']> | null }))
 
-vi.mock('../../app/composables/content/useMediaUpload', () => ({
+vi.mock('../../app/composables/media/useMediaUpload', () => ({
   useMediaUpload: () => fake.current!.handle
 }))
 
-vi.mock('../../app/runtime/media-upload-slots.client', () => ({
+vi.mock('../../app/runtime/mediaUploadSlots.client', () => ({
   batchUploadSlots: { run: <T>(task: () => Promise<T>) => task() }
 }))
 

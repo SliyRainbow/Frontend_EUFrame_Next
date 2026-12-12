@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { observeSessionChanges, publishSessionChange, SESSION_CHANGE_STORAGE_KEY } from '../../app/services/auth/session-events'
+import { observeSessionChanges, publishSessionChange, SESSION_CHANGE_STORAGE_KEY } from '../../app/services/auth/sessionEvents'
 
 describe('cross-tab session invalidation', () => {
   it('does not treat this tab own completed login as another external change on focus', async () => {

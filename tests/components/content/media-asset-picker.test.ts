@@ -4,7 +4,7 @@ import MediaAssetField from '../../../app/components/content/editor/MediaAssetFi
 import MediaAssetLibraryDialog from '../../../app/components/content/editor/MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from '../../../app/components/content/editor/MediaAssetPreview.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
-import type { MediaAssetSummary } from '../../../app/features/content/model/media-asset'
+import type { MediaAssetSummary } from '../../../app/features/media/model/asset'
 import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const {
@@ -40,12 +40,12 @@ const {
   }
 })
 
-vi.mock('../../../app/features/content/api/content-media-assets', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../app/features/content/api/content-media-assets')>()
+vi.mock('../../../app/features/media/api/assets', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../app/features/media/api/assets')>()
   return { ...original, lookupMediaAssets }
 })
 
-vi.mock('../../../app/composables/content/useMediaUpload', async () => {
+vi.mock('../../../app/composables/media/useMediaUpload', async () => {
   const { ref } = await import('vue')
   return {
     useMediaUpload: () => ({
@@ -54,7 +54,7 @@ vi.mock('../../../app/composables/content/useMediaUpload', async () => {
   }
 })
 
-vi.mock('../../../app/composables/content/useMediaAssetCatalog', async () => {
+vi.mock('../../../app/composables/media/useMediaAssetCatalog', async () => {
   const { computed } = await import('vue')
   return {
     useMediaAssetCatalog: () => ({
@@ -71,7 +71,7 @@ vi.mock('../../../app/composables/content/useMediaAssetCatalog', async () => {
   }
 })
 
-vi.mock('../../../app/composables/content/useMediaAssetAccess', async () => {
+vi.mock('../../../app/composables/media/useMediaAssetAccess', async () => {
   const { ref } = await import('vue')
   return {
     useMediaAssetAccess: () => {

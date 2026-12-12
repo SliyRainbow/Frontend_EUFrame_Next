@@ -5,7 +5,7 @@ import {
   fetchCreatorWorks,
   type CreatorDashboard,
   type CreatorWorkItem
-} from '../../app/features/content/api/content-creator-dashboard'
+} from '../../app/features/content/api/creatorDashboard'
 import { useCreatorDashboard } from '../../app/composables/content/useCreatorDashboard'
 import { useCreatorWorks } from '../../app/composables/content/useCreatorWorks'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
@@ -17,6 +17,7 @@ const work: CreatorWorkItem = {
   status: 'DRAFT',
   title: 'Draft work',
   summary: null,
+  coverUrl: '/api/v1/media/9001/content',
   updatedAt: '2026-08-06T10:00:00Z',
   createdAt: '2026-08-05T10:00:00Z',
   views: 12,
@@ -57,6 +58,7 @@ describe('creator dashboard API', () => {
     const result = await fetchCreatorDashboard({ fetcher })
 
     expect(result.pendingItems[0]?.id).toBe('9223372036854775806')
+    expect(result.recentItems[0]?.coverUrl).toBe('/api/v1/media/9001/content')
     expect(typeof result.recentItems[0]?.id).toBe('string')
     expect(fetcher).toHaveBeenCalledWith('/api/v1/content/creator/dashboard', expect.objectContaining({ credentials: 'include' }))
   })
@@ -147,5 +149,52 @@ describe('creator dashboard page states', () => {
     expect(wrapper.find('[data-testid="creator-dashboard-empty"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="creator-summary"]').text()).toContain('0')
     expect(wrapper.find('[data-testid="creator-pending-items"]').exists()).toBe(false)
+  })
+
+  it('renders work cover thumbnails with fallback icons across creator dashboard and works pages', async () => {
+    const naturalWidth = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(320)
+    try {
+      const workWithoutCover: CreatorWorkItem = { ...work, id: '102', type: 'MUSIC', status: 'PUBLISHED', title: 'No cover track', coverUrl: null }
+      const populatedDashboard: CreatorDashboard = {
+        ...dashboard,
+        statusCounts: { DRAFT: 1, IN_REVIEW: 0, REJECTED: 0, PUBLISHED: 1, ARCHIVED: 0 },
+        recentItems: [work, workWithoutCover],
+        topItems: [work],
+        pendingItems: [work]
+      }
+      ;(globalThis as Record<string, unknown>).$fetch = vi.fn((url: string) => {
+        if (url === '/api/v1/content/creator/dashboard') return Promise.resolve({ data: populatedDashboard })
+        return Promise.resolve({ data: pageOf([work, workWithoutCover]) })
+      })
+
+      const stubs = {
+        NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+        UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+        CreatorOverviewCharts: { template: '<div data-testid="charts-stub" />' }
+      }
+      const { default: CreatorDashboardPage } = await import('../../app/pages/creator/index.vue')
+      const dashWrapper = mount(CreatorDashboardPage, { global: { stubs } })
+      await flushPromises()
+
+      expect(dashWrapper.get('[data-testid="creator-recent-cover-9223372036854775806-img"]').attributes('src')).toBe('/api/v1/media/9001/content')
+      expect(dashWrapper.find('[data-testid="creator-recent-cover-102-fallback"]').exists()).toBe(true)
+      expect(dashWrapper.get('[data-testid="creator-top-cover-9223372036854775806-img"]').attributes('src')).toBe('/api/v1/media/9001/content')
+
+      const { default: CreatorWorksPage } = await import('../../app/pages/creator/content/index.vue')
+      const worksWrapper = mount(CreatorWorksPage, { global: { stubs } })
+      await flushPromises()
+
+      const coverImg = worksWrapper.get('[data-testid="creator-work-cover-9223372036854775806-img"]')
+      expect(coverImg.attributes('src')).toBe('/api/v1/media/9001/content')
+      expect(worksWrapper.find('[data-testid="creator-work-cover-102-fallback"]').exists()).toBe(true)
+      // 非发布态作品保留禁用态查看按钮占位，确保整表操作列「编辑 / 查看 / 删除」纵向对齐
+      expect(worksWrapper.get('[data-testid="creator-work-view-disabled-9223372036854775806"]').attributes('disabled')).toBeDefined()
+      expect(worksWrapper.find('[data-testid="creator-work-view-102"]').exists()).toBe(true)
+
+      await coverImg.trigger('error')
+      expect(worksWrapper.find('[data-testid="creator-work-cover-9223372036854775806-fallback"]').exists()).toBe(true)
+    } finally {
+      naturalWidth.mockRestore()
+    }
   })
 })

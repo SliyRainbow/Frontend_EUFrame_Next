@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hasGameInfo, summarizeGameInfo } from '../../app/features/content/presentation/content-game-info'
-import type { GameReleaseView } from '../../app/features/content/model/game-detail'
+import { hasGameInfo, summarizeGameInfo } from '../../app/features/content/presentation/gameInfo'
+import type { GameReleaseView } from '../../app/features/content/model/gameDetail'
 
 function release(overrides: Partial<GameReleaseView> = {}): GameReleaseView {
   return { id: 'r1', versionName: '', releaseDate: '', notes: '', packages: [], links: [], ...overrides }

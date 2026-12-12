@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import GameDetailHero from '../../../app/components/content/detail/GameDetailHero.vue'
-import type { GameInfoSummary } from '../../../app/features/content/presentation/content-game-info'
+import type { GameInfoSummary } from '../../../app/features/content/presentation/gameInfo'
 
 const info: GameInfoSummary = { platforms: ['WINDOWS'], versions: ['1.4.0'], developer: 'Studio', engine: 'Godot', releaseDate: '2026/11/01' }
 const global = { stubs: { UIcon: true } }

@@ -7,14 +7,14 @@
  * - 抽成比例换算成百分数不经浮点；
  * - 编辑商品的分类：只给对买家可见的分类，当前分类不可选时预选「不分类」，线上 number id 也认得出。
  */
-import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../../app/features/commerce/model/after-sale'
+import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../../app/features/commerce/model/afterSale'
 import {
   closingNote,
   hasReturnInfo,
   merchantRejectionNote,
   refundConclusions,
   refundRetryState
-} from '../../app/features/commerce/model/after-sale-admin'
+} from '../../app/features/commerce/model/afterSaleAdmin'
 import {
   commissionPercent,
   merchantActionRequiresReason,
@@ -22,9 +22,9 @@ import {
   merchantCanClose,
   merchantCanReactivate,
   merchantCanSuspend
-} from '../../app/features/commerce/model/merchant-admin'
+} from '../../app/features/commerce/model/merchantAdmin'
 import type { AdminProductCategory } from '../../app/features/commerce/model/category'
-import { assignableCategories, initialCategoryChoice } from '../../app/features/commerce/model/product-category-admin'
+import { assignableCategories, initialCategoryChoice } from '../../app/features/commerce/model/productCategoryAdmin'
 
 function afterSale(overrides: Partial<AfterSale> = {}): AfterSale {
   return {

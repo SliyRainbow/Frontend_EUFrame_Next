@@ -10,8 +10,8 @@ import { normalizePublicSettings, useSiteSettings } from '../../../app/composabl
 import { ApiError } from '../../../app/services/http'
 
 const api = vi.hoisted(() => ({ requestPasswordResetCode: vi.fn(), resetPasswordWithCode: vi.fn() }))
-vi.mock('../../../app/services/auth/auth-service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/services/auth/auth-service')>()),
+vi.mock('../../../app/services/auth/authService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/services/auth/authService')>()),
   ...api
 }))
 

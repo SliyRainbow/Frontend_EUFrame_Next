@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapApiContentArticle, type ApiContentArticleDetail, type ApiMediaSource } from '../../app/features/content/api/content-article'
+import { mapApiContentArticle, type ApiContentArticleDetail, type ApiMediaSource } from '../../app/features/content/api/article'
 
 const archive = (id: number, url: string): ApiMediaSource => ({ id, url, mimeType: 'application/zip', byteSize: 10, durationMs: null, width: null, height: null })
 
@@ -9,7 +9,7 @@ const video = (id: number, url: string): ApiMediaSource => ({
 
 function base(content: ApiContentArticleDetail['content']): ApiContentArticleDetail {
   return {
-    id: 1, authorId: 2, type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'article', title: 'Article',
+    id: 1, authorId: 2, type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', title: 'Article',
     summary: null, bodyHtml: '<p>Body</p>', rating: 'GENERAL', publishedAt: '2026-07-18T12:00:00Z', updatedAt: '2026-07-18T12:00:00Z', version: 3,
     tags: ['tag'], cover: null, author: null, stats: { views: 1, likes: 2, comments: 3, favorites: 4 }, content
   }
@@ -106,7 +106,7 @@ describe('content article mapper', () => {
 
   it('maps game releases: orders releases and items, keeps upload names and skips files without a usable address', () => {
     const payload: ApiContentArticleDetail = {
-      id: 1, authorId: 2, type: 'GAME', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null, title: 'Game',
+      id: 1, authorId: 2, type: 'GAME', status: 'PUBLISHED', visibility: 'PUBLIC', title: 'Game',
       summary: null, bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-01T00:00:00Z', version: 1,
       tags: [], cover: null, author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
       content: {

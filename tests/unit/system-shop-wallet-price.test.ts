@@ -1,8 +1,8 @@
 /**
  * 系统商城共用的钱包标价：收哪几种付法、确认价怎么写、钱够不够（精确到分，不走浮点），以及价格、时长、有效期怎么写。
  */
-import { canAfford, confirmedPriceOf, paymentMethodsOf, type WalletPriced } from '../../app/features/system-shop/model/wallet-price'
-import { durationLabel, expiryLabel, fundsLabel, priceLabel, priceSummary } from '../../app/features/system-shop/presentation/wallet-price'
+import { canAfford, confirmedPriceOf, paymentMethodsOf, type WalletPriced } from '../../app/features/system-shop/model/walletPrice'
+import { durationLabel, expiryLabel, fundsLabel, priceLabel, priceSummary } from '../../app/features/system-shop/presentation/walletPrice'
 import { useI18n } from '#imports'
 
 function priced(overrides: Partial<WalletPriced> = {}): WalletPriced {

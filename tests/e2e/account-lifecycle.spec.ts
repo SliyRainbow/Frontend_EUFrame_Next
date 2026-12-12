@@ -6,7 +6,7 @@ test.use({ locale: 'zh-CN' })
 test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires disposable member accounts and opening wallet funds')
 
 async function field(page: Page, id: string, value: string) {
-  await page.getByTestId(id).locator('input, textarea').fill(value)
+  await page.locator(`[data-testid="${id}"]:is(input, textarea), [data-testid="${id}"] :is(input, textarea)`).fill(value)
 }
 
 async function action(page: Page, method: string, path: string, click: () => Promise<void>) {
@@ -112,8 +112,8 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await expect(orders).toHaveCount(0)
       await page.getByTestId('orders-filter-fulfilled').click()
       await expect(orders).toHaveCount(2)
-      await orders.first().locator('summary').click()
       await expect(orders.first()).toContainText('该笔订单兑换后的有效期')
+      await expect(orders.first().locator('md-text-button')).toContainText('查看详情')
       await page.screenshot({ path: info.outputPath('actual-pass-orders.png'), scale: 'css' })
 
       await page.goto('/account/wallet')

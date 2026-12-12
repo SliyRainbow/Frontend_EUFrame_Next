@@ -15,7 +15,7 @@ import {
   fetchMerchantTiers,
   reactivateMerchant,
   suspendMerchant
-} from '../../app/features/commerce/api/merchant-admin'
+} from '../../app/features/commerce/api/merchantAdmin'
 import type { Fetcher } from '../../app/services/http'
 
 function merchantWire(overrides: Record<string, unknown> = {}) {

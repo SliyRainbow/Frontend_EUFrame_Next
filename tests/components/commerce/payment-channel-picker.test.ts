@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PaymentChannelPicker from '../../../app/components/commerce/PaymentChannelPicker.vue'
 const channels = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/payment-channels', () => ({ fetchPaymentChannels: channels.fetch }))
+vi.mock('../../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: channels.fetch }))
 
 describe('online payment channel selection', () => {
   it('shows only server-enabled channels and lets the buyer choose WeChat', async () => {

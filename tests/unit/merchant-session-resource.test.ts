@@ -3,8 +3,8 @@ import { resetNuxtImportMocks } from '#imports'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import { useMerchantOrderSummary } from '../../app/composables/commerce/useMerchantOrderSummary'
 import { useMerchantAfterSaleSummary } from '../../app/composables/commerce/useMerchantAfterSaleSummary'
-import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
-import type { MerchantOrderSummary } from '../../app/features/commerce/api/merchant-order'
+import type { MerchantWorkspace } from '../../app/features/commerce/model/merchantWorkspace'
+import type { MerchantOrderSummary } from '../../app/features/commerce/api/merchantOrder'
 
 const session = { sessionKey: ref('A') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))

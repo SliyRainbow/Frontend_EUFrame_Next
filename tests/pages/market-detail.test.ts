@@ -40,6 +40,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     subtitle: '32 页横线本',
     description: '封面烫金，内页 80g 米黄道林纸。',
     coverUrl: 'https://cdn.example.com/cover.png',
+    videoUrl: null,
     imageUrls: [],
     attributes: [],
     originalPoints: null, originalAmount: null,
@@ -80,9 +81,9 @@ const authState = { isAuthenticated: ref(true), sessionKey: ref('buyer') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
   useAuthSession: () => authState
 }))
-const goToAuthPage = vi.fn()
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({
-  useAuthNavigation: () => ({ goToAuthPage })
+const openAuthDialog = vi.fn()
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({
+  useAuthDialog: () => ({ openAuthDialog })
 }))
 const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -97,7 +98,7 @@ const favoriteApi = {
   favoriteProduct: vi.fn(async (_id: string, _options: unknown) => true),
   unfavoriteProduct: vi.fn(async (_id: string, _options: unknown) => false)
 }
-vi.mock('../../app/features/commerce/api/product-favorite', () => ({
+vi.mock('../../app/features/commerce/api/productFavorite', () => ({
   fetchFavoritedProductIds: (ids: string[], options: unknown) =>
     favoriteApi.fetchFavoritedProductIds(ids, options),
   favoriteProduct: (id: string, options: unknown) => favoriteApi.favoriteProduct(id, options),
@@ -109,7 +110,7 @@ const evaluationApi = vi.hoisted(() => ({
   fetchEvaluationSummary: vi.fn(),
   fetchProductEvaluations: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/product-evaluation', () => evaluationApi)
+vi.mock('../../app/features/commerce/api/productEvaluation', () => evaluationApi)
 const shopApi = vi.hoisted(() => ({ fetchShopOffers: vi.fn() }))
 vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()), ...shopApi
@@ -145,7 +146,7 @@ describe('MarketDetailPage', () => {
     detail.selectedSkuId.value = 's1'
     detail.fetchProduct.mockClear()
     authState.isAuthenticated.value = true
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     cartApi.addCartItem.mockReset()
     favoriteApi.fetchFavoritedProductIds.mockReset()
     favoriteApi.fetchFavoritedProductIds.mockResolvedValue([])
@@ -215,7 +216,7 @@ describe('MarketDetailPage', () => {
 
     await wrapper.get('[data-testid="market-detail-add-cart"]').trigger('click')
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(cartApi.addCartItem).not.toHaveBeenCalled()
   })
 
@@ -243,7 +244,7 @@ describe('MarketDetailPage', () => {
 
     await wrapper.get('[data-testid="market-detail-buy"]').trigger('click')
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(wrapper.findComponent(CheckoutDialogStub).props('source')).toBeNull()
   })
 
@@ -567,7 +568,7 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-favorite"]').trigger('click')
     await flushPromises()
 
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(favoriteApi.favoriteProduct).not.toHaveBeenCalled()
   })
 

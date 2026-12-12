@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -72,7 +73,7 @@ async function setup(page: Page, reducedMotion: 'reduce' | 'no-preference' = 'no
       skuName: '默认', coverUrl: product.coverUrl, priceAmount: '10', pricePoints: null, quantity: route.request().postDataJSON().quantity,
       available: true, acceptsMoney: true, acceptsPoints: false, stockQuantity: 10, merchantName: '测试店铺', merchantAvatarUrl: null })
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(`/market/${productId}`)}`)
+  await gotoWithLoginDialog(page, `/market/${productId}`)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('cart-animation-buyer')
   await page.getByTestId('auth-login-password').fill('Password1234')

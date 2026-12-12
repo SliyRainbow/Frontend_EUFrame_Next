@@ -3,12 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import MessagesPage from '../../app/pages/messages.vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import { useMessageCenter } from '../../app/composables/messaging/useMessageCenter'
+import { useMessageCenter } from '../../app/composables/message/useMessageCenter'
 import type {
   MessageSocketClient,
   MessageSocketSendPayload,
   MessageSocketSubscriptionHandle
-} from '../../app/features/message/realtime/message-socket'
+} from '../../app/features/message/realtime/socket'
 import type {
   ChatMessageDTO,
   MessageFetcher
@@ -209,5 +209,41 @@ describe('MessagesPage deep link with ?with=', () => {
     expect(socket.sent).toHaveLength(1)
     expect(socket.sent[0]).toMatchObject({ receiverId: '42', content: expect.stringContaining('/market/101') })
     expect((wrapper.get('[data-testid="messages-chat-input"]').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('uses distinct semantic surface tokens for incoming and outgoing bubbles so peer messages stay visible on light surfaces', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Exist' } })
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': {
+        data: {
+          list: [
+            { id: '101', senderId: '42', receiverId: '10', content: '喵喵喵？', type: 1, createdAt: '2026-07-21T10:00:00Z', status: 2 },
+            { id: '102', senderId: '10', receiverId: '42', content: '你好喵', type: 1, createdAt: '2026-07-21T10:01:00Z', status: 2 }
+          ],
+          page: 0,
+          size: 30,
+          total: 2,
+          hasMore: false
+        }
+      },
+      '/api/v1/messages/conversations/42/read': { data: { updated: 1 } }
+    })
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    const peerBubble = wrapper.get('[data-testid="messages-bubble-101"] > div')
+    const selfBubble = wrapper.get('[data-testid="messages-bubble-102"] > div')
+    expect(peerBubble.classes()).not.toContain('bg-white')
+    expect(peerBubble.classes()).toContain('bg-[var(--md-sys-color-surface-container-high)]')
+    expect(selfBubble.classes()).toContain('bg-[var(--md-sys-color-primary)]')
+    expect(selfBubble.classes()).toContain('text-[var(--md-sys-color-on-primary)]')
+    wrapper.unmount()
   })
 })

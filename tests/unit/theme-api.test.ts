@@ -3,7 +3,7 @@
  * 读回来的设置与资料接口里带的「正在用的主题」都在边界上逐项把关，进页面的永远是合法的一份。
  */
 import { fetchMyTheme, mapActiveTheme, resetMyTheme, saveMyTheme } from '../../app/features/theme/api/theme'
-import { defaultThemeSettings, normalizeThemeSettings } from '../../app/features/theme/model/theme-settings'
+import { defaultThemeSettings, normalizeThemeSettings } from '../../app/features/theme/model/settings'
 import { mapUserProfile } from '../../app/features/user/api/profile'
 import type { Fetcher } from '../../app/services/http'
 

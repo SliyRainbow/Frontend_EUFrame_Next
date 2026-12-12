@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { createMusicPlayerRuntime } from '../../app/runtime/music-player.client'
-import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/music-detail'
-import type { AudioAdapter } from '../../app/composables/content/useAudioPlayer'
+import { createMusicPlayerRuntime } from '../../app/runtime/musicPlayer.client'
+import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/musicDetail'
+import type { AudioAdapter } from '../../app/composables/music/useAudioPlayer'
 
 class FakeAudioAdapter implements AudioAdapter {
   src = ''

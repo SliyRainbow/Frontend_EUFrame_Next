@@ -8,21 +8,21 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import AccountMerchantPage from '../../app/pages/account/merchant.vue'
-import type { MerchantApplication } from '../../app/features/commerce/model/merchant-application'
-import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
+import type { MerchantApplication } from '../../app/features/commerce/model/merchantApplication'
+import type { MerchantWorkspace } from '../../app/features/commerce/model/merchantWorkspace'
 
 const applicationApi = vi.hoisted(() => ({
   fetchMyMerchantApplication: vi.fn(),
   submitMerchantApplication: vi.fn(),
   withdrawMerchantApplication: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchant-application', () => applicationApi)
+vi.mock('../../app/features/commerce/api/merchantApplication', () => applicationApi)
 
 const workspaceApi = vi.hoisted(() => ({
   fetchMyShop: vi.fn(),
   updateShopProfile: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchant-workspace', () => workspaceApi)
+vi.mock('../../app/features/commerce/api/merchantWorkspace', () => workspaceApi)
 
 const authState = {
   isAuthenticated: ref(true),

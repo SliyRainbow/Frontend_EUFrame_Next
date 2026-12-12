@@ -7,7 +7,7 @@ import { resetNuxtImportMocks } from '#imports'
 import AvatarFrameOverlay from '../../../app/components/decoration/AvatarFrameOverlay.vue'
 import DecorationPreview from '../../../app/components/decoration/DecorationPreview.vue'
 import UserTitleBadge from '../../../app/components/decoration/UserTitleBadge.vue'
-import ProfileHero from '../../../app/components/shared/ProfileHero.vue'
+import ProfileHero from '../../../app/components/user/ProfileHero.vue'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
 

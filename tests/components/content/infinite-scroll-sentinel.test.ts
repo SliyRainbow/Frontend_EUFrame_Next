@@ -3,11 +3,14 @@ import InfiniteScrollSentinel from '../../../app/components/content/common/Infin
 
 describe('InfiniteScrollSentinel', () => {
   let reportIntersection: (intersecting: boolean) => void
+  let lastObserverOptions: IntersectionObserverInit | undefined
 
   beforeEach(() => {
     vi.useFakeTimers()
+    lastObserverOptions = undefined
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback: IntersectionObserverCallback) {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        lastObserverOptions = options
         reportIntersection = intersecting => callback(
           [{ isIntersecting: intersecting } as IntersectionObserverEntry],
           this as unknown as IntersectionObserver
@@ -80,5 +83,20 @@ describe('InfiniteScrollSentinel', () => {
     expect(wrapper.emitted('load-more')).toHaveLength(1)
     await wrapper.setProps({ loadingMore: true })
     expect(wrapper.find('[data-testid="infinite-scroll-load-more"]').exists()).toBe(false)
+  })
+
+  it('observes inside the app-content scroll container with a 960px prefetch margin by default', async () => {
+    const scroller = document.createElement('main')
+    scroller.setAttribute('data-testid', 'app-content')
+    document.body.append(scroller)
+    const wrapper = mount(InfiniteScrollSentinel, {
+      attachTo: scroller,
+      props: { hasMore: true, silentLoading: true }
+    })
+    await flushPromises()
+    expect(lastObserverOptions?.root).toBe(scroller)
+    expect(lastObserverOptions?.rootMargin).toBe('960px 0px')
+    wrapper.unmount()
+    scroller.remove()
   })
 })

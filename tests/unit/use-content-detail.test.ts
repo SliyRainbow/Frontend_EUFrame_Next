@@ -3,9 +3,9 @@ import { nextTick, ref } from 'vue'
 import { ContentDetailTimeoutError, useContentDetail } from '../../app/composables/content/useContentDetail'
 import { useGalleryDetail } from '../../app/composables/content/useGalleryDetail'
 import { useGameDetail } from '../../app/composables/content/useGameDetail'
-import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../app/features/content/model/gallery-detail'
-import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/game-detail'
-import type { ArticleCommentView } from '../../app/features/content/api/article-detail'
+import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../app/features/content/model/galleryDetail'
+import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/gameDetail'
+import type { ArticleCommentView } from '../../app/features/content/api/articleDetail'
 import type { ContentRecommendationItem } from '../../app/types/content'
 
 interface TestDetail {

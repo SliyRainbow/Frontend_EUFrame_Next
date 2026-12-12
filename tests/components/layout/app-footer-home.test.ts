@@ -77,31 +77,26 @@ describe('IndexPage', () => {
 
     expect(wrapper.get('[data-testid="home-root"]').classes()).not.toContain('space-y-5')
     expect(wrapper.get('[data-testid="home-hero-frame"]').classes()).toEqual(
-      expect.arrayContaining(['-m-4', 'sm:-m-5'])
+      expect.arrayContaining(['-mx-4', '-mt-4', 'sm:-mx-5', 'sm:-mt-5', 'lg:-mx-8'])
     )
     expect(wrapper.get('[data-testid="home-hero"]').text()).toContain('EUFRAME NEXT')
     expect(wrapper.get('[data-testid="home-hero"]').classes()).not.toContain('shadow-sm')
-    expect(wrapper.get('[data-testid="home-hero"]').classes()).not.toContain('h-52')
-    expect(wrapper.get('[data-testid="home-hero"]').classes()).not.toContain('h-64')
-    expect(wrapper.get('[data-testid="home-hero"]').classes()).toContain('sm:h-72')
     expect(wrapper.get('[data-testid="home-hero"]').classes()).toEqual(
-      expect.arrayContaining(['flex', 'flex-col', 'justify-end'])
+      expect.arrayContaining(['flex', 'flex-col', 'justify-end', 'sm:h-64'])
     )
     expect(wrapper.get('[data-testid="home-hero"]').classes()).not.toContain('pt-10')
     expect(wrapper.find('[data-testid="home-hero-transition"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).toEqual(
-      expect.arrayContaining(['bg-slate-50', 'dark:bg-slate-950'])
-    )
-    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('rounded-t-3xl')
-    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('sm:rounded-t-[2rem]')
+    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('bg-slate-50')
+    expect(wrapper.get('[data-testid="home-content-surface"]').classes()).not.toContain('-mt-6')
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('rounded-b-lg')
-    // The sticky tabs need an opaque theme surface so scrolling cards cannot show through.
+    // The sticky tabs need a full-bleed opaque theme surface so scrolling cards cannot show through.
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toEqual(
-      expect.arrayContaining(['sticky', 'bg-[var(--md-sys-color-surface)]'])
+      expect.arrayContaining(['sticky', '-mx-4', 'lg:-mx-8', 'bg-[var(--md-sys-color-surface)]', 'mt-2'])
     )
     expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).not.toContain('bg-slate-50/95')
-    expect(wrapper.get('[data-testid="home-channel-panel"]').classes()).toContain('mt-2')
-    expect(wrapper.get('[data-testid="home-recommended-button"]').classes()).toContain('bg-blue-50')
+    expect(wrapper.get('[data-testid="home-recommended-button"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="home-latest-button"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[data-testid="home-following-button"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.get('[data-testid="home-recommended-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-full', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-testid="home-latest-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-full', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-testid="home-following-button"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-full', 'text-[0.9375rem]']))

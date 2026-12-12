@@ -1,7 +1,7 @@
 import {
   createMessageSocketClient,
   type RawStompClientLike
-} from '../../app/features/message/realtime/message-socket'
+} from '../../app/features/message/realtime/socket'
 import type { ChatMessageDTO } from '../../app/features/message/api/messages'
 
 interface FakeSubscription {

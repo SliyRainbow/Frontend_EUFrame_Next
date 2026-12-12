@@ -14,8 +14,8 @@ import {
   fetchViewHistory,
   recordArticleView,
   removeViewHistoryEntry
-} from '../../app/features/recommendation/api/view-history'
-import { fetchPrivacySetting, updatePrivacySetting } from '../../app/features/recommendation/api/privacy-setting'
+} from '../../app/features/recommendation/api/viewHistory'
+import { fetchPrivacySetting, updatePrivacySetting } from '../../app/features/recommendation/api/privacySetting'
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {

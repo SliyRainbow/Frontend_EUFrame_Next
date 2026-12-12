@@ -14,8 +14,8 @@ import { ApiError } from '../../../app/services/http'
 import type { PayoutAccount } from '../../../app/features/commerce/model/settlement'
 
 const api = vi.hoisted(() => ({ requestWithdrawal: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchant-finance', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchant-finance')>()),
+vi.mock('../../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))
 

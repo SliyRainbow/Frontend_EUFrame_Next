@@ -7,7 +7,7 @@
  */
 import { mount } from '@vue/test-utils'
 import MixedContentCard from '../../../app/components/content/cards/MixedContentCard.vue'
-import type { ContentFeedItem } from '../../../app/features/content/model/content-feed'
+import type { ContentFeedItem } from '../../../app/features/content/model/feed'
 
 const global = {
   stubs: {

@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import GamesPage from '../../app/pages/games/index.vue'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/taxonomy'
 
 const feeds = vi.hoisted(() => {
   function makeFeed() {
@@ -25,7 +25,7 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({
 }))
 
 const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
-vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 
 function catalog(): ContentTaxonomyCatalog {
   return {
@@ -126,9 +126,9 @@ describe('GamesPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="games-showcase"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="empty-state"]').classes()).toContain('ui-empty-state--plain')
     expect(wrapper.text()).toContain('暂时没有匹配的推荐')
-    expect(wrapper.get('[data-testid="content-discovery-catalogue"]').text()).toBe('浏览完整目录')
+    expect(wrapper.find('[data-testid="content-discovery-catalogue"]').exists()).toBe(false)
   })
 
   it('keeps one server-filtered category grid with shared navigation', async () => {

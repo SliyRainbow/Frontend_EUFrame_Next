@@ -5,7 +5,7 @@
 import { effectScope, nextTick, ref, type EffectScope, type Ref } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useViewHistoryRecording, type ViewHistoryRecordingOptions } from '../../app/composables/recommendation/useViewHistoryRecording'
-import { recordArticleView } from '../../app/features/recommendation/api/view-history'
+import { recordArticleView } from '../../app/features/recommendation/api/viewHistory'
 import { VIEW_DWELL_MS } from '../../app/features/recommendation/model/recommendation'
 import { ApiError } from '../../app/services/http'
 
@@ -14,7 +14,7 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const session = { currentUser: ref<{ id: string } | null>(null) }
   return { useAuthSession: () => session }
 })
-vi.mock('../../app/features/recommendation/api/view-history', () => ({ recordArticleView: vi.fn() }))
+vi.mock('../../app/features/recommendation/api/viewHistory', () => ({ recordArticleView: vi.fn() }))
 
 const session = useAuthSession() as unknown as { currentUser: Ref<{ id: string } | null> }
 const record = vi.mocked(recordArticleView)

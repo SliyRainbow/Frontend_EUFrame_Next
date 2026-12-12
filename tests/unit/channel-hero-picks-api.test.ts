@@ -1,4 +1,4 @@
-import { fetchChannelHeroPicks, saveChannelHeroPicks } from '../../app/features/content/api/channel-hero-picks'
+import { fetchChannelHeroPicks, saveChannelHeroPicks } from '../../app/features/content/api/channelHeroPicks'
 import type { Fetcher } from '../../app/services/http'
 
 describe('channel hero picks API', () => {

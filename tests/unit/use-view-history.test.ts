@@ -8,7 +8,7 @@
 import { effectScope, nextTick, type Ref } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useViewHistory } from '../../app/composables/recommendation/useViewHistory'
-import { clearViewHistory, fetchViewHistory, removeViewHistoryEntry } from '../../app/features/recommendation/api/view-history'
+import { clearViewHistory, fetchViewHistory, removeViewHistoryEntry } from '../../app/features/recommendation/api/viewHistory'
 import type { ViewHistoryEntry, ViewHistoryPage } from '../../app/features/recommendation/model/recommendation'
 
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
@@ -16,7 +16,7 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const session = { isAuthenticated: ref(true), sessionKey: ref('1:7:USER') }
   return { useAuthSession: () => session }
 })
-vi.mock('../../app/features/recommendation/api/view-history', () => ({
+vi.mock('../../app/features/recommendation/api/viewHistory', () => ({
   fetchViewHistory: vi.fn(),
   removeViewHistoryEntry: vi.fn(),
   clearViewHistory: vi.fn()

@@ -20,7 +20,7 @@ const notInterestedApi = vi.hoisted(() => ({
   restoreAllDismissedArticles: vi.fn(),
   undoNotInterested: vi.fn()
 }))
-vi.mock('../../app/features/recommendation/api/not-interested', () => notInterestedApi)
+vi.mock('../../app/features/recommendation/api/notInterested', () => notInterestedApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

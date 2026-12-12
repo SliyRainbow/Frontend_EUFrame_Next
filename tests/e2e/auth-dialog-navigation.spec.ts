@@ -37,24 +37,28 @@ async function sidebar(page: Page) {
   return drawer
 }
 
-test('direct authentication links render on the server and preserve the return path through mode switches', async ({ page, context }) => {
+test('authentication opens as a dialog and preserves the return path through mode switches', async ({ page, context }) => {
   await mockSession(context)
-  const response = await page.goto('/auth/login?redirect=%2Fvideo%3Fsort%3Dlatest')
-  expect(await response!.text()).toContain('data-testid="auth-login-form"')
+  await page.goto('/video?sort=latest')
   await hydrate(page)
-  await expect(page.getByTestId('auth-page-title')).toBeVisible()
-  await page.getByTestId('auth-link-register').click()
-  await expect(page).toHaveURL(/\/auth\/register\?redirect=/)
-  await page.getByTestId('auth-link-login').click()
-  await page.getByTestId('auth-login-account').fill('auth-review')
-  await page.getByTestId('auth-login-password').fill('Password1234')
-  await page.getByTestId('auth-login-submit').click()
+  await (await sidebar(page)).getByTestId('user-menu-trigger').click()
+  await page.getByTestId('user-menu-login').click()
+  const dialog = page.getByTestId('auth-dialog')
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(/\/video\?sort=latest$/)
+  await dialog.getByTestId('auth-link-register').click()
+  await expect(dialog.getByTestId('auth-register-form')).toBeVisible()
+  await dialog.getByTestId('auth-link-login').click()
+  await dialog.getByTestId('auth-login-account').fill('auth-review')
+  await dialog.getByTestId('auth-login-password').fill('Password1234')
+  await dialog.getByTestId('auth-login-submit').click()
+  await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(/\/video\?sort=latest$/)
 })
 
 test('inline authentication stays on the current page and contains keyboard focus', async ({ page, context }, info) => {
   await mockSession(context)
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await hydrate(page)
   await (await sidebar(page)).locator('[data-nav-key="video"]').click()
   await expect(page).toHaveURL(/\/video$/)
@@ -90,7 +94,7 @@ test('inline authentication stays on the current page and contains keyboard focu
 
 test('sidebar collapse retains the same navigation element and centers its icons', async ({ page }, info) => {
   test.skip(info.project.name.includes('mobile'), 'Desktop navigation rail')
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await hydrate(page)
   const region = page.getByTestId('desktop-sidebar-region')
   const home = region.locator('[data-nav-key="home"]')
@@ -129,7 +133,7 @@ for (const channel of ['recommended', 'latest'] as const) {
       } } })
     })
 
-    await page.goto('/auth/login')
+    await page.goto('/docs')
     await hydrate(page)
     await (await sidebar(page)).locator('[data-nav-key="home"]').click()
     if (channel === 'latest') await page.getByTestId('home-latest-button').click()

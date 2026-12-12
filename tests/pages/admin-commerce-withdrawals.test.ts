@@ -24,13 +24,13 @@ const withdrawalApi = vi.hoisted(() => ({
   rejectWithdrawal: vi.fn()
 }))
 // isWithdrawalStale 用真的：409 / 404 算不算「页面过时了」正是要钉住的行为
-vi.mock('../../app/features/commerce/api/withdrawal-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/withdrawal-admin')>()),
+vi.mock('../../app/features/commerce/api/withdrawalAdmin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/withdrawalAdmin')>()),
   ...withdrawalApi
 }))
 
 const merchantApi = vi.hoisted(() => ({ fetchMerchantFunds: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-admin', () => merchantApi)
+vi.mock('../../app/features/commerce/api/merchantAdmin', () => merchantApi)
 
 const session = vi.hoisted(() => ({ userId: '1' as string | null }))
 vi.mock('../../app/composables/auth/useAuthSession', async () => {

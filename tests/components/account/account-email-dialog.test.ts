@@ -8,7 +8,7 @@ import AccountEmailDialog from '../../../app/components/account/AccountEmailDial
 import { ApiError } from '../../../app/services/http'
 
 const api = vi.hoisted(() => ({ requestEmailChangeCode: vi.fn(), changeAccountEmail: vi.fn() }))
-vi.mock('../../../app/features/account/api/account-email', () => api)
+vi.mock('../../../app/features/account/api/email', () => api)
 
 const global = {
   stubs: {

@@ -10,7 +10,7 @@ import {
   serializeThemeCookie,
   serializeThemeCookieDeletion,
   shouldDeleteThemeShadowCookie
-} from '../../app/utils/theme-cookie'
+} from '../../app/utils/themeCookie'
 
 describe('theme cookie persistence', () => {
   it('serializes a durable root cookie and adds Secure only for HTTPS', () => {

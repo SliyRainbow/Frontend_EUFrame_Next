@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mediaRequestCredentials } from '../../app/utils/media-file'
-import { MAX_SUBTITLE_PREVIEW_BYTES as MAX_SUBTITLE_BYTES, loadSubtitleBlobUrl } from '../../app/features/content/api/media-files'
+import { mediaRequestCredentials } from '../../app/utils/mediaFile'
+import { MAX_SUBTITLE_PREVIEW_BYTES as MAX_SUBTITLE_BYTES, loadSubtitleBlobUrl } from '../../app/features/media/api/files'
 
 const grants = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: grants.get }))
+vi.mock('../../app/features/media/api/assets', () => ({ getMediaAssetAccess: grants.get }))
 
 describe('media files read by script', () => {
   it('sends cookies to the site, where media is authorised and may continue to the gateway, and to no one else', () => {

@@ -111,4 +111,25 @@ describe('UMdSelect', () => {
     wrapper.unmount()
     vi.restoreAllMocks()
   })
+
+  it('accommodates 8 options without artificial 280px scrollbar truncation when viewport space permits', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 })
+    const eightOptions = Array.from({ length: 8 }, (_, i) => ({
+      value: `OPT_${i}`,
+      label: `Option ${i + 1}`
+    }))
+    const wrapper = mountSelect({ options: eightOptions, modelValue: 'OPT_0' })
+    const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+    vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 160, right: 320, bottom: 208, width: 220, height: 48, x: 100, y: 160, toJSON: () => ({})
+    } as DOMRect)
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    const listbox = wrapper.get('[role="listbox"]').element as HTMLElement
+    expect(Number.parseInt(listbox.style.maxHeight, 10)).toBeGreaterThanOrEqual(480)
+    expect(listbox.style.overflowY).toBe('hidden')
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
 })

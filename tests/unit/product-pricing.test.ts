@@ -1,4 +1,4 @@
-import { productPricing } from '../../app/features/commerce/presentation/product-pricing'
+import { productPricing } from '../../app/features/commerce/presentation/productPricing'
 import type { ProductSku } from '../../app/features/commerce/model/product'
 
 const sku: ProductSku = { id: '1', skuCode: null, displayName: '默认', imageUrl: null, priceAmount: '0.07', pricePoints: 1,

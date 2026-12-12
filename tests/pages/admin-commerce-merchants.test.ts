@@ -10,7 +10,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import MerchantsPage from '../../app/pages/admin/commerce/merchants.vue'
-import type { AdminMerchant, MerchantEvent, MerchantTier } from '../../app/features/commerce/model/merchant-admin'
+import type { AdminMerchant, MerchantEvent, MerchantTier } from '../../app/features/commerce/model/merchantAdmin'
 import type { MerchantFunds } from '../../app/features/commerce/model/settlement'
 import { ApiError } from '../../app/services/http'
 
@@ -25,7 +25,7 @@ const api = vi.hoisted(() => ({
   closeMerchant: vi.fn(),
   changeMerchantTier: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchant-admin', () => api)
+vi.mock('../../app/features/commerce/api/merchantAdmin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -205,7 +205,7 @@ describe('AdminCommerceMerchantsPage', () => {
     const ack = wrapper.get('[data-testid="admin-merchants-close-ack"]')
     ;(ack.element as HTMLElement & { checked: boolean }).checked = true
     await ack.trigger('change')
-    await wrapper.get('[data-testid="admin-merchants-action-dialog"]').find('md-text-button').trigger('click')
+    await wrapper.get('[data-testid="admin-merchants-action-cancel"]').trigger('click')
 
     await wrapper.get('[data-testid="admin-merchants-close-12"]').trigger('click')
     expect(wrapper.get('[data-testid="admin-merchants-close-ack"]').attributes('checked')).toBeUndefined()

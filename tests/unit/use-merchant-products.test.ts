@@ -6,7 +6,7 @@
  * 以及**前端有没有自作聪明去预判上架结果**——那个判断只属于后端。
  */
 import { useMerchantProducts } from '../../app/composables/commerce/useMerchantProducts'
-import type { ProductPage } from '../../app/features/commerce/api/merchant-product'
+import type { ProductPage } from '../../app/features/commerce/api/merchantProduct'
 import type { Product, ProductSku } from '../../app/features/commerce/model/product'
 import { effectScope } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
@@ -38,6 +38,7 @@ function product(overrides: Partial<Product> = {}): Product {
     subtitle: null,
     description: null,
     coverUrl: null,
+    videoUrl: null,
     imageUrls: [],
     attributes: [],
     status: 'DRAFT',

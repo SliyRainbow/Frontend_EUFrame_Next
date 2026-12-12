@@ -6,7 +6,7 @@ import {
   setArticleCollected,
   setArticleLike,
   setCommentLike
-} from '../../app/features/content/api/article-actions'
+} from '../../app/features/content/api/articleActions'
 
 describe('article actions API', () => {
   it('combines interaction and collection status', async () => {

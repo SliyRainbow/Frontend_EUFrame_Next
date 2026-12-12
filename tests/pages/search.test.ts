@@ -4,7 +4,7 @@ import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
 import type { SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/search/api/search'
-import type { ContentSummary } from '../../app/features/content/model/content-summary'
+import type { ContentSummary } from '../../app/features/content/model/summary'
 
 const searchState = vi.hoisted(() => ({
   pending: { value: false },

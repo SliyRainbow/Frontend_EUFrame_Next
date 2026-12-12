@@ -61,10 +61,12 @@ for (const kind of kinds) {
     await signInRecommendationViewer(page, `/${kind.path}?category=adventure`)
     await expect(page.getByTestId('content-discovery-grid').getByTestId('mixed-content-card')).toHaveCount(7)
     await expect(page.getByTestId('content-feed-category-all')).toHaveText('全部分类')
-    const end = page.getByTestId('content-discovery-recommendation-end')
+    const end = page.getByTestId('content-discovery-sentinel').getByTestId('infinite-scroll-end')
     await end.scrollIntoViewIfNeeded()
-    await expect(end).toContainText('本批推荐已浏览完')
-    await expect(page.getByTestId('content-discovery-catalogue')).toHaveAttribute('href', `/${kind.path}?category=adventure&sort=latest`)
+    await expect(end).toHaveText('已经没有余粮啦，看看其他内容吧~')
+    await expect(page.getByTestId('content-discovery-recommendation-end')).toHaveCount(0)
+    await expect(page.getByTestId('content-discovery-next-batch')).toHaveCount(0)
+    await expect(page.getByTestId('content-discovery-catalogue')).toHaveCount(0)
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme })
       for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
@@ -74,10 +76,9 @@ for (const kind of kinds) {
         await page.screenshot({ path: info.outputPath(`recommendation-end-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
       }
     }
-    await page.getByTestId('content-discovery-catalogue').click()
+    await page.getByTestId('content-feed-order-latest').click()
     await expect(page).toHaveURL(new RegExp(`/${kind.path}\\?category=adventure&sort=latest$`))
     await expect(page.getByTestId('content-discovery-grid').getByTestId('mixed-content-card')).toHaveCount(9)
-    await expect(page.getByTestId('content-discovery-recommendation-end')).toHaveCount(0)
     expect(requests.some(request => request.order === 'latest' && request.category === 'adventure')).toBe(true)
   })
 }
@@ -92,7 +93,7 @@ test('records only visible recommendations and retains the scope and batch for c
   expect(exposures.flatMap(entry => entry.articleIds)).not.toContain('990019')
   expect(exposures.every(entry => entry.batchId === firstBatch && entry.type === 'game' && entry.category === 'adventure')).toBe(true)
   await page.route('**/api/v1/content/articles/990000', route => fulfill(route, {
-    ...items('GAME', 0, 1)[0], status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null, bodyHtml: '', version: 1,
+    ...items('GAME', 0, 1)[0], status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', bodyHtml: '', version: 1,
     updatedAt: '2026-11-19T00:00:00Z', taxonomy: [], content: { kind: 'GAME', developer: '', engine: 'Godot', releaseDate: null, releases: [] }
   }))
   await page.route('**/api/v1/interaction/articles/990000/**', route => fulfill(route, { items: [], hasMore: false }))
@@ -112,13 +113,15 @@ test('replaces obsolete pages when a recommendation batch expires during paginat
   await expect(cards.first()).toHaveAttribute('data-article-id', '990100')
   await expect(cards).toHaveCount(20)
   await expect(cards.filter({ has: page.locator('[href="/games/990000"]') })).toHaveCount(0)
-  await expect(page.getByTestId('content-discovery-recommendation-end')).toBeVisible()
+  await expect(page.getByTestId('content-discovery-sentinel').getByTestId('infinite-scroll-end')).toHaveText('已经没有余粮啦，看看其他内容吧~')
 })
 
-test('an empty recommendation batch still offers the full category catalogue', async ({ page }) => {
+test('an empty recommendation batch shows a plain empty state and allows switching to latest via header', async ({ page }) => {
   await mocks(page, 'GAME', { empty: true })
   await signInRecommendationViewer(page, '/games?category=adventure')
   await expect(page.getByTestId('empty-state')).toContainText('暂时没有匹配的推荐')
-  await page.getByTestId('content-discovery-catalogue').click()
+  await expect(page.getByTestId('empty-state')).toHaveClass(/ui-empty-state--plain/)
+  await expect(page.getByTestId('content-discovery-catalogue')).toHaveCount(0)
+  await page.getByTestId('content-feed-order-latest').click()
   await expect(page.getByTestId('content-discovery-grid').getByTestId('mixed-content-card')).toHaveCount(9)
 })

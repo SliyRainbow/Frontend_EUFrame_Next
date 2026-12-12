@@ -53,7 +53,7 @@ async function background(page: Page) {
 }
 
 async function openMarket(page: Page) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) {
     await page.getByTestId('desktop-sidebar-region').locator('[data-nav-key="market"]').click()

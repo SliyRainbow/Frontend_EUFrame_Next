@@ -1,4 +1,4 @@
-import { decodeTransportText, escapeHtml } from '../../app/utils/html-escape'
+import { decodeTransportText, escapeHtml } from '../../app/utils/htmlEscape'
 
 it('decodes only the transport layer while preserving user-written entities and markup as text', () => {
   expect(decodeTransportText('&lt;b&gt;A &amp; B&lt;/b&gt; &amp;lt; &quot;x&quot; &#39;y&#39;'))

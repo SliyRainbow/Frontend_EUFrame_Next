@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import ReviewModeratorEditor from '../../../app/components/admin/review/ReviewModeratorEditor.vue'
-import type { ContentArticleDetail } from '../../../app/features/content/model/content-article'
-import type { ContentReviewDetail } from '../../../app/features/content/model/content-review'
-import type { ContentTaxonomyCatalog } from '../../../app/features/content/api/content-taxonomy'
+import type { ContentArticleDetail } from '../../../app/features/content/model/article'
+import type { ContentReviewDetail } from '../../../app/features/content/model/review'
+import type { ContentTaxonomyCatalog } from '../../../app/features/content/api/taxonomy'
 
 const global = {
   stubs: {
@@ -58,7 +58,7 @@ describe('ReviewModeratorEditor', () => {
     }))
 
     const gameArticle: ContentArticleDetail = {
-      id: '21', authorId: '9', type: 'GAME', status: 'IN_REVIEW', visibility: 'PUBLIC', slug: null,
+      id: '21', authorId: '9', type: 'GAME', status: 'IN_REVIEW', visibility: 'PUBLIC',
       title: '小马独立游戏', summary: '简介', bodyHtml: '<p>介绍</p>', rating: 'GENERAL',
       publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 4, tags: ['同人'],
       taxonomy: [{ dimensionKey: 'genre', dimensionNameZh: '题材', dimensionNameEn: 'Genre', termId: '17', termKey: 'rpg', termNameZh: '角色扮演', termNameEn: 'RPG' }],
@@ -123,7 +123,7 @@ describe('ReviewModeratorEditor', () => {
     await dateInput.trigger('input')
 
     const ratingSelect = wrapper.get('[data-testid="review-editor-rating"]')
-    ;(ratingSelect.element as HTMLSelectElement).value = 'MATURE'
+    ;(ratingSelect.element as HTMLSelectElement).value = 'TEEN'
     await ratingSelect.trigger('change')
 
     const visibilitySelect = wrapper.get('[data-testid="review-editor-visibility"]')
@@ -149,7 +149,7 @@ describe('ReviewModeratorEditor', () => {
     await wrapper.get('[data-testid="review-editor-save"]').trigger('click')
     expect(wrapper.emitted('save')?.[0]?.[0]).toEqual(expect.objectContaining({
       title: '小马独立游戏',
-      rating: 'MATURE',
+      rating: 'TEEN',
       visibility: 'MEMBERS_ONLY',
       taxonomyTermIds: ['18'],
       gameMetadata: {
@@ -176,7 +176,7 @@ describe('ReviewModeratorEditor', () => {
     }))
 
     const novelArticle: ContentArticleDetail = {
-      id: '21', authorId: '9', type: 'LITERATURE', status: 'IN_REVIEW', visibility: 'PUBLIC', slug: null,
+      id: '21', authorId: '9', type: 'LITERATURE', status: 'IN_REVIEW', visibility: 'PUBLIC',
       title: '长篇连载', summary: '小说简介', bodyHtml: '<p>导读</p>', rating: 'GENERAL',
       publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 4, tags: [], taxonomy: [],
       downloads: { ebookPolicy: 'ALLOW', ebookAllowed: true, resources: [] },

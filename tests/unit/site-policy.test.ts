@@ -5,7 +5,7 @@ import {
   resolveRouteModuleKey,
   resolveSafeMaintenanceReturnPath,
   shouldRenderMaintenanceView
-} from '../../app/features/system/model/site-policy'
+} from '../../app/features/system/model/sitePolicy'
 import type { PublicSiteSettings } from '../../app/types/system'
 
 function buildSettings(mutate?: (draft: PublicSiteSettings) => void): PublicSiteSettings {
@@ -33,7 +33,7 @@ describe('site-policy domain rules', () => {
 
     expect(shouldRenderMaintenanceView({ path: '/', settings, isAdministrator: false })).toBe(true)
     expect(shouldRenderMaintenanceView({ path: '/video/1', settings, isAdministrator: false })).toBe(true)
-    expect(shouldRenderMaintenanceView({ path: '/auth/login', settings, isAdministrator: false })).toBe(false)
+    expect(shouldRenderMaintenanceView({ path: '/auth/qq/complete', settings, isAdministrator: false })).toBe(false)
     expect(shouldRenderMaintenanceView({ path: '/admin/system', settings, isAdministrator: false })).toBe(false)
     expect(shouldRenderMaintenanceView({ path: '/', settings, isAdministrator: true })).toBe(false)
 
@@ -84,8 +84,9 @@ describe('site-policy domain rules', () => {
       isAuthenticated: false,
       isAdministrator: false
     })).toEqual({
-      action: 'redirect',
-      to: { path: '/auth/login', query: { redirect: '/admin/system?tab=1' } }
+      action: 'auth',
+      redirect: '/admin/system?tab=1',
+      landingPath: '/maintenance'
     })
   })
 
@@ -107,7 +108,7 @@ describe('site-policy domain rules', () => {
     expect(resolveSafeMaintenanceReturnPath('/maintenance?redirect=/')).toBe('/')
   })
 
-  it('redirects unauthenticated visitors to login when allowGuestBrowse is false except /auth and /docs', () => {
+  it('requires authentication and lands guests on the exempt /docs route when allowGuestBrowse is false except /auth and /docs', () => {
     const settings = buildSettings((draft) => {
       draft.registration.allowGuestBrowse = false
     })
@@ -119,8 +120,9 @@ describe('site-policy domain rules', () => {
       isAuthenticated: false,
       isAdministrator: false
     })).toEqual({
-      action: 'redirect',
-      to: { path: '/auth/login', query: { redirect: '/video/12' } }
+      action: 'auth',
+      redirect: '/video/12',
+      landingPath: '/docs'
     })
 
     expect(evaluateRoutePolicy({
@@ -167,7 +169,7 @@ describe('site-policy domain rules', () => {
     expect(isCreatorPublishTypeEnabled('VIDEO', settings.modules)).toBe(true)
   })
 
-  it('redirects guests from /community to login when community.allowGuestView is false', () => {
+  it('requires authentication for guests on /community when community.allowGuestView is false', () => {
     const settings = buildSettings((draft) => {
       draft.community.allowGuestView = false
     })
@@ -179,8 +181,9 @@ describe('site-policy domain rules', () => {
       isAuthenticated: false,
       isAdministrator: false
     })).toEqual({
-      action: 'redirect',
-      to: { path: '/auth/login', query: { redirect: '/community?category=2' } }
+      action: 'auth',
+      redirect: '/community?category=2',
+      landingPath: '/'
     })
 
     expect(evaluateRoutePolicy({

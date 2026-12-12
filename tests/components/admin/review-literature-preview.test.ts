@@ -4,7 +4,7 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import ReviewLiteraturePreview from '../../../app/components/admin/review/preview/ReviewLiteraturePreview.vue'
-import type { LiteratureChapterEntry } from '../../../app/features/content/model/content-article'
+import type { LiteratureChapterEntry } from '../../../app/features/content/model/article'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
 

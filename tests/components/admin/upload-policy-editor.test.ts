@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UploadPolicyEditor from '../../../app/components/admin/system/UploadPolicyEditor.vue'
-import type { AdminUploadCategory } from '../../../app/features/system/api/system-admin'
+import type { AdminUploadCategory } from '../../../app/features/system/api/admin'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 const site = vi.hoisted(() => ({ refresh: vi.fn(), broadcast: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 
-vi.mock('../../../app/features/system/api/system-admin', () => api)
+vi.mock('../../../app/features/system/api/admin', () => api)
 vi.mock('../../../app/composables/system/useSiteSettings', () => ({
   useSiteSettings: () => ({ refresh: site.refresh, loaded: ref(true), error: ref(null) }),
   broadcastSiteSettingsChanged: site.broadcast
@@ -24,8 +24,8 @@ const CATALOG: AdminUploadCategory[] = [
   { key: 'image', formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'], defaultMaxSizeMb: 25, ceilingMb: 1024 },
   { key: 'video', formats: ['mp4', 'webm'], defaultMaxSizeMb: 5120, ceilingMb: 20480 },
   { key: 'audio', formats: ['mp3', 'flac'], defaultMaxSizeMb: 1024, ceilingMb: 5120 },
-  { key: 'subtitle', formats: ['vtt', 'srt', 'ttml'], defaultMaxSizeMb: 10, ceilingMb: 50 },
-  { key: 'lyrics', formats: ['lrc', 'ttml', 'txt'], defaultMaxSizeMb: 10, ceilingMb: 50 },
+  { key: 'subtitle', formats: ['vtt', 'srt', 'ass', 'ssa'], defaultMaxSizeMb: 10, ceilingMb: 50 },
+  { key: 'lyrics', formats: ['lrc', 'txt'], defaultMaxSizeMb: 10, ceilingMb: 50 },
   { key: 'archive', formats: ['zip', '7z', 'rar', 'apk'], defaultMaxSizeMb: 2048, ceilingMb: 20480 },
   { key: 'document', formats: ['pdf', 'txt'], defaultMaxSizeMb: 100, ceilingMb: 1024 },
   // An older catalog must not recreate an independent avatar/banner size control.
@@ -91,7 +91,7 @@ describe('UploadPolicyEditor', () => {
     expect(selectedFormats(wrapper)).toEqual(['png', 'mp4'])
     expect(wrapper.get('[data-testid="upload-size-image"]').attributes('value')).toBe('30')
     expect(wrapper.find('[data-testid="upload-category-siteImage"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="upload-format-ttml"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="upload-format-txt"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="upload-category-image"]').text()).toContain('头像')
     expect(wrapper.get('[data-testid="upload-category-image"]').text()).toContain('Banner')
   })

@@ -50,7 +50,7 @@ describe('section content cards', () => {
     const gamePlaceholder = game.get('[data-testid="content-cover-placeholder"]')
     expect(gamePlaceholder.find('[data-icon="i-lucide-gamepad-2"]').exists()).toBe(true)
     expect(game.get('[data-testid="game-card-title"]').classes()).toContain('text-slate-900')
-    expect(game.get('[data-testid="game-card-thumb"]').classes()).toContain('aspect-video')
+    expect(game.get('[data-testid="game-card-thumb"]').classes()).toContain('aspect-[2/1]')
     expect(game.get('[data-testid="game-card-link"]').attributes('href')).toBe('/games/game-1')
     expect(literature.get('[data-testid="literature-book-card-link"]').attributes('href')).toBe('/literature/book-1')
   })
@@ -148,5 +148,93 @@ describe('section content cards', () => {
       }
     })
     expect(plainGame.find('[data-testid="game-card-rank"]').exists()).toBe(false)
+  })
+
+  it('renders a 2:1 capsule with value-driven spec bar and lazily crossfades screenshots on desktop hover', async () => {
+    vi.useFakeTimers()
+    const widthSpy = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800)
+    try {
+      const card = mount(GameCard, {
+        global,
+        props: {
+          data: {
+            id: 'game-capsule',
+            title: 'Starlight Quest',
+            summary: 'Adventure',
+            author: 'Studio',
+            coverUrl: '/cover.jpg',
+            ratio: '16:9',
+            thumbHue: 0,
+            engine: 'Godot 4',
+            platforms: ['WINDOWS', 'ANDROID', 'WEB'],
+            screenshots: ['/shot-1.jpg', '/shot-2.jpg', '/shot-3.jpg'],
+            tags: ['RPG'],
+            views: '10',
+            likes: '4',
+            ago: 'Today'
+          }
+        }
+      })
+
+      // 常态：显示按信息价值排布的贴底规格条，绝不预挂载实机图以节省首屏与移动端流量
+      expect(card.get('[data-testid="game-card-thumb"]').classes()).toContain('aspect-[2/1]')
+      expect(card.get('[data-testid="game-card-platforms"]').findAll('[data-icon]')).toHaveLength(3)
+      expect(card.get('[data-testid="game-card-engine"]').text()).toBe('Godot 4')
+      expect(card.find('[data-testid="game-card-shot-0"]').exists()).toBe(false)
+      expect(card.find('[data-testid="game-card-progress"]').exists()).toBe(false)
+
+      // 悬停停留 300ms 后才按需挂载实机图并启动轮播，首张图 @load 解码完成后淡入
+      await card.get('[data-testid="game-card"]').trigger('mouseenter')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(card.find('[data-testid="game-card-shot-0"]').exists()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(120)
+      const shot0 = card.get('[data-testid="game-card-shot-0"]')
+      expect(shot0.attributes('src')).toBe('/shot-1.jpg')
+      expect(shot0.attributes('data-img-fade-ignore')).toBeDefined()
+      expect(shot0.classes()).not.toContain('is-visible')
+      await shot0.trigger('load')
+      expect(shot0.classes()).toContain('is-visible')
+      expect(card.get('[data-testid="game-card-progress"]').findAll('.game-card__progress-seg')).toHaveLength(3)
+
+      // 1800ms 后轮播切换至第 2 张实机图
+      await vi.advanceTimersByTimeAsync(1800)
+      const shot1 = card.get('[data-testid="game-card-shot-1"]')
+      await shot1.trigger('load')
+      expect(shot1.classes()).toContain('is-visible')
+      expect(shot0.classes()).not.toContain('is-visible')
+
+      // 移开鼠标立即退出轮播并复位
+      await card.get('[data-testid="game-card"]').trigger('mouseleave')
+      expect(card.find('[data-testid="game-card-progress"]').exists()).toBe(false)
+      expect(shot1.classes()).not.toContain('is-visible')
+
+      // 既无支持平台也无引擎的纯资讯帖不渲染空壳贴底规格条
+      const minimal = mount(GameCard, {
+        global,
+        props: {
+          data: {
+            id: 'game-minimal',
+            title: 'Plain News',
+            summary: '',
+            author: 'News',
+            coverUrl: '/news.jpg',
+            ratio: '16:9',
+            thumbHue: 0,
+            engine: '',
+            platforms: [],
+            screenshots: [],
+            tags: [],
+            views: '1',
+            likes: '0',
+            ago: 'Today'
+          }
+        }
+      })
+      expect(minimal.find('[data-testid="game-card-spec-bar"]').exists()).toBe(false)
+    } finally {
+      widthSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

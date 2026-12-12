@@ -11,8 +11,8 @@ import SettingsSectionPage from '../../app/pages/admin/system/[section].vue'
 const sessionKey = ref('admin-a')
 
 const api = vi.hoisted(() => ({ fetchAllAdminSystemConfigs: vi.fn(), saveAdminSystemConfig: vi.fn() }))
-vi.mock('../../app/features/system/api/system-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/system/api/system-admin')>()),
+vi.mock('../../app/features/system/api/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/system/api/admin')>()),
   ...api
 }))
 

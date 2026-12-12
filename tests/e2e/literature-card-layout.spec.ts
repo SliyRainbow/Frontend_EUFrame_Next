@@ -38,7 +38,7 @@ async function checkCard(card: Locator) {
     const imageStyle = image ? getComputedStyle(image) : null
     const regions = [...element.querySelectorAll<HTMLElement>('[data-testid="literature-book-card-facts"], [data-testid="literature-book-card-meta"], [data-testid="content-card-tags"]')]
     return { narrow: bounds.width < 312, compact: element.clientWidth <= 232, stacked: title.top >= cover.bottom, beside: title.left >= cover.right,
-      titleWidth: title.width, coverHeight: cover.height, overflow: element.scrollWidth > element.clientWidth + 1,
+      titleWidth: title.width, coverWidth: cover.width, coverHeight: cover.height, overflow: element.scrollWidth > element.clientWidth + 1,
       regionOverflow: regions.some(region => region.scrollWidth > region.clientWidth + 1),
       statsRightGap: meta.right - stats.right, authorLeftGap: author.left - meta.left,
       sameMetaRow: Math.abs((author.top + author.bottom) / 2 - (stats.top + stats.bottom) / 2) < 1,
@@ -60,7 +60,15 @@ async function checkCard(card: Locator) {
   expect(geometry.coverFilled).toBe(true)
   expect(geometry.narrow ? geometry.stacked : geometry.beside).toBe(true)
   expect(geometry.titleWidth).toBeGreaterThan(100)
-  expect(geometry.coverHeight).toBeLessThanOrEqual(161)
+  if (geometry.compact) {
+    // 移动端双列恢复完整 3:4 竖版书封比例（不再裁成 4:3 横框）
+    expect(geometry.coverHeight).toBeGreaterThan(geometry.coverWidth * 1.2)
+    expect(geometry.coverHeight).toBeLessThanOrEqual(320)
+  } else if (geometry.narrow) {
+    expect(geometry.coverHeight).toBeLessThanOrEqual(260)
+  } else {
+    expect(geometry.coverHeight).toBeLessThanOrEqual(161)
+  }
   expect(geometry.titleHeight).toBeLessThanOrEqual(geometry.lineHeight * 2 + 1)
 }
 
@@ -74,7 +82,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/literature-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.route('**/literature-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await navigate(page, 'home')
   const waterfall = page.getByTestId('home-card-waterfall-recommended')

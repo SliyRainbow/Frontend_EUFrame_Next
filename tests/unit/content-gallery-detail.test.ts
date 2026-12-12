@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mapContentArticleToGalleryDetail } from '../../app/features/content/presentation/content-gallery-detail'
-import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
+import { mapContentArticleToGalleryDetail } from '../../app/features/content/presentation/galleryDetail'
+import type { ContentArticleDetail } from '../../app/features/content/model/article'
 
 function article(): ContentArticleDetail {
   return {
-    id: '64', authorId: '8', type: 'GALLERY', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'gallery',
+    id: '64', authorId: '8', type: 'GALLERY', status: 'PUBLISHED', visibility: 'PUBLIC',
     title: 'A Gallery', summary: 'A collection', bodyHtml: '<p>About</p>', rating: 'GENERAL',
     publishedAt: '2026-08-07T08:00:00Z', updatedAt: '2026-08-08T09:00:00Z', version: 2, tags: ['Illustration'], taxonomy: [],
     cover: { id: 'cover', url: '/cover.jpg', mimeType: 'image/jpeg', byteSize: 10, durationMs: null, width: 1200, height: 800 },

@@ -1,4 +1,4 @@
-import { deleteModerationComment, fetchModerationComments } from '../../app/features/content/api/comment-moderation'
+import { deleteModerationComment, fetchModerationComments } from '../../app/features/content/api/commentModeration'
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(data: unknown) {

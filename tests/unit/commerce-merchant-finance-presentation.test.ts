@@ -15,7 +15,7 @@ import {
   withdrawalMoments,
   withdrawalStatusLabel,
   withdrawalStatusTone
-} from '../../app/features/commerce/presentation/merchant-finance'
+} from '../../app/features/commerce/presentation/merchantFinance'
 
 const { t } = useI18n()
 

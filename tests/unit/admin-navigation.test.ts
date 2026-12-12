@@ -5,8 +5,8 @@ import {
   adminNavigationGroups,
   adminNavigationPages,
   navigationGroupsForAdmin
-} from '../../app/config/admin-navigation'
-import { adminSettingsCatalog } from '../../app/config/admin-settings-catalog'
+} from '../../app/config/adminNavigation'
+import { adminSettingsCatalog } from '../../app/config/adminSettingsCatalog'
 import zhCN from '../../app/i18n/locales/zh-CN'
 import enUS from '../../app/i18n/locales/en-US'
 

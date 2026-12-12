@@ -3,8 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import HeroPicksPage from '../../app/pages/admin/content/picks.vue'
 import { ApiError } from '../../app/services/http'
-import type { ChannelHeroPicksData } from '../../app/features/content/api/channel-hero-picks'
-import type { AdminContentItem } from '../../app/features/content/model/content-review'
+import type { ChannelHeroPicksData } from '../../app/features/content/api/channelHeroPicks'
+import type { AdminContentItem } from '../../app/features/content/model/review'
 
 const picksApi = vi.hoisted(() => ({
   HERO_PICK_CHANNELS: ['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME'] as const,
@@ -13,12 +13,12 @@ const picksApi = vi.hoisted(() => ({
   fetchChannelHeroPicks: vi.fn(),
   saveChannelHeroPicks: vi.fn()
 }))
-vi.mock('../../app/features/content/api/channel-hero-picks', () => picksApi)
+vi.mock('../../app/features/content/api/channelHeroPicks', () => picksApi)
 
 const reviewApi = vi.hoisted(() => ({
   fetchAdminContentList: vi.fn()
 }))
-vi.mock('../../app/features/content/api/content-review', () => reviewApi)
+vi.mock('../../app/features/content/api/review', () => reviewApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -146,6 +146,11 @@ describe('admin channel hero picks page', () => {
       expect.any(Object)
     )
 
+    await wrapper.get('[data-testid="hero-picks-select-101"]').trigger('click')
+    // 已选入状态本身是一个可点击按钮，支持在弹窗内直接取消选择并重新选入
+    expect(wrapper.find('[data-testid="hero-picks-picked-badge-101"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="hero-picks-picked-badge-101"]').trigger('click')
+    expect(wrapper.find('[data-testid="hero-picks-picked-badge-101"]').exists()).toBe(false)
     await wrapper.get('[data-testid="hero-picks-select-101"]').trigger('click')
     await wrapper.get(`[data-testid="hero-picks-select-${largeId}"]`).trigger('click')
 

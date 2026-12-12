@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import RichTextContent from '../../../app/components/common/RichTextContent.vue'
+import RichTextContent from '../../../app/components/shared/RichTextContent.vue'
 import ImageLightboxHost from '../../../app/components/content/common/ImageLightboxHost.vue'
 import ForumRichText from '../../../app/components/forum/ForumRichText.vue'
 import { useImageLightbox } from '../../../app/composables/ui/useImageLightbox'
@@ -93,7 +93,7 @@ describe('native reading disclosures', () => {
       global: { stubs: { UIcon: true } }
     })
 
-    expect(forumWrapper.get('blockquote [data-hide-locked="vip"]').text()).toBe('会员可见')
+    expect(forumWrapper.get('blockquote [data-hide-locked="vip"]').text()).toBe('有效通行证可见')
     const imgs = forumWrapper.findAll('blockquote img')
     expect(imgs).toHaveLength(2)
     await imgs[1]!.trigger('click')

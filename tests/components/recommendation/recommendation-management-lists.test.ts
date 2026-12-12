@@ -109,7 +109,7 @@ describe('InterestSelectionDialog', () => {
   it('drops a half-made choice when closed and reopened', async () => {
     const wrapper = mountDialog()
     await wrapper.get('[data-testid="interest-option-30"]').trigger('click')
-    await wrapper.get('md-outlined-button').trigger('click')
+    await wrapper.get('[data-testid="interest-selection-cancel"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
 
     await wrapper.setProps({ open: false })

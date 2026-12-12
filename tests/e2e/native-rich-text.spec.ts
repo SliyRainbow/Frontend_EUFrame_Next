@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -19,7 +20,7 @@ async function signIn(page: Page, context: BrowserContext, target: string) {
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await response(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(target)}`)
+  await gotoWithLoginDialog(page, target)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('native-author')
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -27,7 +28,7 @@ async function signIn(page: Page, context: BrowserContext, target: string) {
 }
 
 function article(bodyHtml: string) {
-  return { id: '678', authorId: '42', type: 'GAME', status: 'DRAFT', visibility: 'PUBLIC', slug: 'native-test',
+  return { id: '678', authorId: '42', type: 'GAME', status: 'DRAFT', visibility: 'PUBLIC',
     title: 'Native formatting', summary: '', bodyHtml, rating: 'GENERAL', version: 0, tags: [], taxonomy: [], cover: null,
     publishedAt: '2026-11-08T00:00:00Z', updatedAt: '2026-11-08T00:00:00Z',
     author: { id: '42', displayName: 'Native author', avatarUrl: null }, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },

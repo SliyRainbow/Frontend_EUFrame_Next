@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { withAutomaticRefreshLock, withSessionMutationLock } from '../../app/services/auth/session-mutation-lock'
+import { withAutomaticRefreshLock, withSessionMutationLock } from '../../app/services/auth/sessionMutationLock'
 
 afterEach(() => vi.unstubAllGlobals())
 

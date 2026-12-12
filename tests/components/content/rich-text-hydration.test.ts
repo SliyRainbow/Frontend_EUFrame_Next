@@ -4,9 +4,9 @@ import { transformSync } from 'esbuild'
 import * as Vue from 'vue'
 import * as serverRenderer from 'vue/server-renderer'
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc'
-import RichTextContent from '../../../app/components/common/RichTextContent.vue'
+import RichTextContent from '../../../app/components/shared/RichTextContent.vue'
 
-const filename = resolve(process.cwd(), 'app/components/common/RichTextContent.vue')
+const filename = resolve(process.cwd(), 'app/components/shared/RichTextContent.vue')
 const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
 const id = 'rich-text-hydration'
 const script = compileScript(descriptor, { id })

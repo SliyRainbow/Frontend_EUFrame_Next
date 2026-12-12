@@ -1,4 +1,4 @@
-import type { PaymentForm } from '../../app/features/commerce/model/payment-form'
+import type { PaymentForm } from '../../app/features/commerce/model/paymentForm'
 
 export function paymentForm(fields: Record<string, string> = {}): PaymentForm {
   return { action: 'https://pay.example.test/api/pay/submit', method: 'POST', fields: {

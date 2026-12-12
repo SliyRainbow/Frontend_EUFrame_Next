@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../app/features/content/api/video-episode-danmaku'
-import { fetchVideoEpisodeWatching, type VideoEpisodeStatsFetchOptions } from '../../app/features/content/api/video-episode-stats'
-import { mapContentArticleToVideoDetail } from '../../app/features/content/presentation/content-video-detail'
-import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
+import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../app/features/content/api/videoEpisodeDanmaku'
+import { fetchVideoEpisodeWatching, type VideoEpisodeStatsFetchOptions } from '../../app/features/content/api/videoEpisodeStats'
+import { mapContentArticleToVideoDetail } from '../../app/features/content/presentation/videoDetail'
+import type { ContentArticleDetail } from '../../app/features/content/model/article'
 
 describe('正式内容 episode danmaku', () => {
   it('loads history by episode id rather than article id', async () => {
@@ -48,7 +48,7 @@ describe('正式内容 episode danmaku', () => {
 
   it('maps multiple episodes and selects the first episode as player source', () => {
     const article: ContentArticleDetail = {
-      id: '1', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'video', title: 'Video',
+      id: '1', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', title: 'Video',
       summary: 'Summary', bodyHtml: '<p>Body</p>', rating: 'GENERAL', publishedAt: '2026-07-19T00:00:00Z',
       updatedAt: '2026-07-19T00:00:00Z', version: 3, tags: ['tag'], taxonomy: [], cover: null, author: null,
       stats: { views: 1, likes: 2, comments: 3, favorites: 4 },

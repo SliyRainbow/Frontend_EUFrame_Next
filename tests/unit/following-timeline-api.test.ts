@@ -5,7 +5,7 @@
  * 查看者的点赞/收藏状态原样带进模型；帖子的配图、封面、头像在进模型前过白名单；
  * kind 与载荷对不上的条目被丢掉而不是渲染成半张空卡；筛选、游标与页大小原样进 query。
  */
-import { fetchFollowingTimeline, fetchSuggestedCreators } from '../../app/features/feed/api/following-timeline'
+import { fetchFollowingTimeline, fetchSuggestedCreators } from '../../app/features/feed/api/followingTimeline'
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {

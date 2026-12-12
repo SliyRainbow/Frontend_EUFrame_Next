@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffChapterBodies, extractChapterParagraphs } from '../../app/features/content/presentation/content-literature-diff'
+import { diffChapterBodies, extractChapterParagraphs } from '../../app/features/content/presentation/literatureDiff'
 
 describe('content-literature-diff', () => {
   it('extracts normalized paragraphs and embedded image markers from chapter html', () => {

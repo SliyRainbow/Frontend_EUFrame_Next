@@ -4,7 +4,7 @@
  */
 import { mount } from '@vue/test-utils'
 import ReviewReasonDialog from '../../../app/components/admin/review/ReviewReasonDialog.vue'
-import { MODERATION_REASON_CODES } from '../../../app/features/content/model/content-review'
+import { MODERATION_REASON_CODES } from '../../../app/features/content/model/review'
 
 // Teleport 打桩后弹窗内容渲染在 wrapper 内
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' }, Teleport: true } }
@@ -20,7 +20,7 @@ describe('ReviewReasonDialog', () => {
     const wrapper = mount(ReviewReasonDialog, { props: { action: 'delete', subjectTitle: '长篇' }, global })
 
     expect(wrapper.text()).toContain('删除《长篇》')
-    expect(wrapper.findAll('md-select-option').map(option => option.attributes('value'))).toEqual([...MODERATION_REASON_CODES.delete])
+    expect(wrapper.findAll('option').map(option => option.attributes('value'))).toEqual([...MODERATION_REASON_CODES.delete])
     expect(wrapper.get('[data-testid="review-reason-confirm"]').attributes('disabled')).toBeDefined()
 
     await typeReason(wrapper, '  重复投稿  ')
@@ -39,8 +39,8 @@ describe('ReviewReasonDialog', () => {
     await wrapper.setProps({ action: null })
     await wrapper.setProps({ action: 'reject' })
     // 弹窗关上时内容已卸载，重新打开是新的输入框：绑定的值回到空
-    expect(wrapper.get('[data-testid="review-reason-text"]').attributes('value')).toBe('')
+    expect((wrapper.get('[data-testid="review-reason-text"]').element as HTMLTextAreaElement).value).toBe('')
     expect(wrapper.get('[data-testid="review-reason-confirm"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="review-reason-code"]').attributes('value')).toBe(MODERATION_REASON_CODES.reject[0])
+    expect((wrapper.get('[data-testid="review-reason-code"]').element as HTMLSelectElement).value).toBe(MODERATION_REASON_CODES.reject[0])
   })
 })

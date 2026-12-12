@@ -7,7 +7,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AddressesPage from '../../app/pages/account/addresses.vue'
-import type { ShippingAddress } from '../../app/features/commerce/model/shipping-address'
+import type { ShippingAddress } from '../../app/features/commerce/model/shippingAddress'
 
 const addressApi = vi.hoisted(() => ({
   fetchMyAddresses: vi.fn(),
@@ -16,7 +16,7 @@ const addressApi = vi.hoisted(() => ({
   markAddressDefault: vi.fn(),
   deleteAddress: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/shipping-address', () => addressApi)
+vi.mock('../../app/features/commerce/api/shippingAddress', () => addressApi)
 
 // ModalDialog 内容是 Teleport 出去的；打桩后才能在 wrapper 里查到
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }

@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import CreatorDistributionChart from '../../../app/components/creator/CreatorDistributionChart.vue'
 import CreatorOverviewCharts from '../../../app/components/creator/CreatorOverviewCharts.vue'
-import type { CreatorDashboard } from '../../../app/features/content/api/content-creator-dashboard'
+import type { CreatorDashboard } from '../../../app/features/content/api/creatorDashboard'
 
 const global = { stubs: { MaterialChart: { props: ['items', 'label'], template: '<div data-testid="chart" :aria-label="label" />' } } }
 

@@ -8,11 +8,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ContentPassPage from '../../app/pages/account/content-pass.vue'
-import type { PassOverview, PassPlanOffer } from '../../app/features/content-pass/model/content-pass'
+import type { PassOverview, PassPlanOffer } from '../../app/features/content-pass/model/contentPass'
 
 const api = vi.hoisted(() => ({ fetchPassOverview: vi.fn() }))
-vi.mock('../../app/features/content-pass/api/content-pass', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../app/features/content-pass/api/content-pass')>()),
+vi.mock('../../app/features/content-pass/api/contentPass', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../app/features/content-pass/api/contentPass')>()),
   ...api
 }))
 
@@ -47,7 +47,7 @@ describe('account content pass page', () => {
 
   it('shows a skeleton first, then my pass and every plan with what buying it would do', async () => {
     const overview: PassOverview = {
-      pass: { rating: 'MATURE', method: 'ADMIN_GRANT', grantedAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', active: true },
+      pass: { rating: 'ADULT', method: 'ADMIN_GRANT', grantedAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', active: true },
       plans: [
         plan({ id: '1', change: 'EXTEND', name: 'Premium', durationDays: 30 }),
         plan({ id: '2', change: 'EXTEND', name: 'Temporary', durationDays: 15 })

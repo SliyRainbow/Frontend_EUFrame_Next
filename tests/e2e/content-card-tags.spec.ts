@@ -86,7 +86,7 @@ test('card tags navigate independently from the work link with pointer and keybo
 
 test('home cards wrap tags naturally and reduce their count in narrow columns', async ({ page }, info) => {
   await mockContent(page)
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await navigateHome(page)
   const feed = page.getByTestId('home-card-waterfall-recommended')
@@ -206,7 +206,7 @@ for (const kind of kinds) {
   test(`${kind.type} section grid grows for inline tags and retains responsive columns`, async ({ page }, info) => {
     await mockContent(page)
     const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
-    await page.goto('/auth/login')
+    await page.goto('/docs')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     const sidebar = page.getByTestId('desktop-sidebar-region')
     if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${kind.route}"]`).click()
@@ -225,7 +225,7 @@ for (const kind of kinds) {
       const before = await media.boundingBox()
       const cols = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length)
       const panelWidth = await grid.evaluate(element => element.clientWidth)
-      const expectedCols = panelWidth >= 1464 ? 5 : panelWidth >= 1168 ? 4 : panelWidth >= 872 ? 3 : panelWidth >= 304 ? 2 : 1
+      const expectedCols = panelWidth >= 1168 ? 4 : panelWidth >= 872 ? 3 : panelWidth >= 304 ? 2 : 1
       expect(cols).toBe(expectedCols)
       const measureGridCards = () => grid.evaluate((gridEl, cardTestId) => {
         const gridTop = gridEl.getBoundingClientRect().top
@@ -282,7 +282,7 @@ test('mobile video skeleton and loaded cards both use one column without overflo
     return fulfill(route, { items: videos, hasMore: false, nextCursor: null, size: 8, seed: 1, personalized: false })
   })
   try {
-    await page.goto('/auth/login')
+    await page.goto('/docs')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     await page.getByTestId('topbar-mobile-menu').click()
     await page.getByTestId('mobile-sidebar-drawer').locator('[data-nav-key="video"]').click()

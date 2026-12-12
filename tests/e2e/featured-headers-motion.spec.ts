@@ -60,7 +60,7 @@ async function mockFeatured(page: Page, type: 'GAME' | 'GALLERY', limit?: number
 }
 
 async function openSection(page: Page, section: 'games' | 'gallery') {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true', { timeout: 10000 })
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${section}"]`).click()

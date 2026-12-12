@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import QqBindPage from '../../../app/pages/auth/qq/bind.vue'
 
-vi.mock('../../../app/services/auth/session-mutation-lock', () => ({
+vi.mock('../../../app/services/auth/sessionMutationLock', () => ({
   withSessionMutationLock: (operation: () => Promise<unknown>) => operation()
 }))
-vi.mock('../../../app/services/auth/session-events', () => ({ publishSessionChange: vi.fn() }))
+vi.mock('../../../app/services/auth/sessionEvents', () => ({ publishSessionChange: vi.fn() }))
 
 const ticket = 'a'.repeat(64)
 

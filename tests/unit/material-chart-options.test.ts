@@ -1,4 +1,4 @@
-import { materialChartOptions } from '../../app/features/analytics/presentation/material-chart-options'
+import { materialChartOptions } from '../../app/features/analytics/presentation/materialChartOptions'
 import { chartColorToken, type MaterialChartPalette } from '../../app/features/analytics/model/chart'
 
 const palette: MaterialChartPalette = { primary: '#d0bcff', secondary: '#ccc2dc', tertiary: '#efb8c8', success: '#9bd6a2', warning: '#e9c356', error: '#ffb4ab', outline: '#938f99', text: '#e6e0e9', muted: '#cac4d0', surface: '#2b2930', track: '#211f26', font: 'system-ui', radius: 8, reducedMotion: true }

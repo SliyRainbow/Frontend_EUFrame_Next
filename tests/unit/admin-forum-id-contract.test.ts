@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { grantAdminForumModerator, revokeAdminForumModerator, createAdminForumBoard, updateAdminForumBoard } from '../../app/features/forum/api/forum-admin'
+import { grantAdminForumModerator, revokeAdminForumModerator, createAdminForumBoard, updateAdminForumBoard } from '../../app/features/forum/api/admin'
 import { normalizeId } from '../../app/utils/id'
 
 describe('admin forum integer ID contract', () => {

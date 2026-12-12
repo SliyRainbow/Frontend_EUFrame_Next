@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, reactive, type EffectScope } from 'vue'
 import { useAuthSession, registerLogoutHook } from '../../app/composables/auth/useAuthSession'
 import { useAdminReportBadge } from '../../app/composables/admin/useAdminReportBadge'
-import { useMediaAssetAccess } from '../../app/composables/content/useMediaAssetAccess'
+import { useMediaAssetAccess } from '../../app/composables/media/useMediaAssetAccess'
 import { useCurrentUserProfile } from '../../app/composables/user/useCurrentUserProfile'
 import { useNavigationHistory } from '../../app/composables/ui/useNavigationHistory'
 import { useSiteSettings } from '../../app/composables/system/useSiteSettings'
-import type { AuthUserDTO } from '../../app/services/auth/auth-service'
+import type { AuthUserDTO } from '../../app/services/auth/authService'
 import type { UserProfileVO } from '../../app/features/user/api/profile'
-import type { MediaAssetAccess } from '../../app/features/content/model/media-asset'
+import type { MediaAssetAccess } from '../../app/features/media/model/asset'
 
 interface TestApp { state: Record<string, unknown> }
 const runtime = vi.hoisted(() => ({ app: { state: {} } as TestApp }))
@@ -29,11 +29,11 @@ vi.mock('#imports', async () => {
     }
   }
 })
-vi.mock('../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: api.media }))
-vi.mock('../../app/features/moderation/api/report-admin', () => ({ fetchAdminReportSummary: api.summary }))
-vi.mock('../../app/features/system/api/site-settings', () => ({ fetchPublicSiteSettings: api.settings }))
+vi.mock('../../app/features/media/api/assets', () => ({ getMediaAssetAccess: api.media }))
+vi.mock('../../app/features/moderation/api/reportAdmin', () => ({ fetchAdminReportSummary: api.summary }))
+vi.mock('../../app/features/system/api/siteSettings', () => ({ fetchPublicSiteSettings: api.settings }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchCurrentUserProfile: api.profile, updateUserProfile: api.update }))
-vi.mock('../../app/services/auth/auth-service', () => ({
+vi.mock('../../app/services/auth/authService', () => ({
   fetchCurrentSession: api.session, loginWithPassword: api.login, logoutSession: api.logout,
   fetchWebSocketTicket: api.ticket, registerAccount: vi.fn(), requestPasswordReset: vi.fn()
 }))

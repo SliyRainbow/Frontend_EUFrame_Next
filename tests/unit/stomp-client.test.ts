@@ -1,4 +1,4 @@
-import { createRawStompClient } from '../../app/services/stomp-client'
+import { createRawStompClient } from '../../app/services/stompClient'
 
 const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('@stomp/stompjs', () => ({ Client: class {

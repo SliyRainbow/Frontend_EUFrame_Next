@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Route } from '@playwright/test'
-import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
+import type { ApiContentArticleDetail } from '../../app/features/content/api/article'
+
+const trailerFixture = readFileSync(new URL('../fixtures/media/playback-fixture.mp4', import.meta.url))
 
 test.use({ locale: 'zh-CN' })
 const articleId = '984710'
@@ -10,17 +13,14 @@ function article(): ApiContentArticleDetail {
   const cover = { id: '984720', url: '/game-authored-cover.svg', mimeType: 'image/svg+xml', byteSize: 5772, durationMs: null, width: 1600, height: 900 }
   return {
     id: articleId, authorId: '42', type: 'GAME', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
-    slug: 'game-cover-preview', title: '星光旅行：与远方的朋友同行', summary: '一段关于友情与探索的冒险。',
+    title: '星光旅行：与远方的朋友同行', summary: '一段关于友情与探索的冒险。',
     bodyHtml: '<p>在宁静的小镇中寻找线索，与朋友一起开启新的旅程。</p>', version: 1,
     publishedAt: date, updatedAt: date, tags: ['冒险', '剧情'], taxonomy: [], cover,
     author: { id: '42', displayName: '游戏发布者', avatarUrl: null },
     stats: { views: 1280, likes: 36, comments: 0, favorites: 12 },
     content: {
       kind: 'GAME', developer: '星光工作室', engine: 'Godot', releaseDate: '2026-11-01',
-      media: [
-        { position: 0, label: '旧宣传片', source: { ...cover, id: '984721', url: '/legacy-game-trailer.mp4', mimeType: 'video/mp4' } },
-        { position: 1, label: '旧宣传截图', source: { ...cover, id: '984722', url: '/legacy-game-shot.svg' } }
-      ],
+      media: [],
       releases: [{
         id: '984730', versionName: '1.4.0', releaseDate: '2026-11-18', notes: '', position: 0, packages: [],
         links: [{ id: '984731', label: '官方发布页', platform: 'WINDOWS', host: 'example.com', position: 0, url: null, extractionCode: null }]
@@ -38,7 +38,18 @@ async function mockGame(page: Page, detail = article(), options: { gate?: Promis
   await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
   await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
   await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
-  await page.route('**/legacy-game-*', route => { promotionRequests++; return route.fulfill({ status: 404, body: '' }) })
+  await page.route('**/showcase-shot-*.svg', route => {
+    promotionRequests++
+    const label = route.request().url().includes('shot-1') ? 'SHOT-1' : 'SHOT-2'
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="100%" height="100%" fill="#263849"/><text x="10%" y="50%" fill="#a8e6cf" font-size="64">${label}</text></svg>`
+    })
+  })
+  await page.route('**/showcase-trailer.mp4', route => {
+    promotionRequests++
+    return route.fulfill({ status: 200, contentType: 'video/mp4', body: trailerFixture })
+  })
   await page.route('**/game-authored-cover.svg', route => {
     if (options.failCover?.()) return route.fulfill({ status: 404, body: '' })
     const [width, height] = options.size ?? [1600, 900]
@@ -48,7 +59,7 @@ async function mockGame(page: Page, detail = article(), options: { gate?: Promis
 }
 
 async function openGame(page: Page) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="games"]').click()
@@ -60,16 +71,57 @@ async function openGame(page: Page) {
   await expect(page).toHaveURL(new RegExp(`/games/${articleId}$`))
 }
 
-test('game details use the one authored cover and never request legacy promotional media', async ({ page }) => {
-  const requests = await mockGame(page)
+test('single-cover games render a clean hero without filmstrip controls while multi-media games render the showcase filmstrip', async ({ page }) => {
+  await mockGame(page)
   await openGame(page)
   await expect(page.getByTestId('game-detail-cover')).toHaveAttribute('src', '/game-authored-cover.svg')
   await expect(page.getByTestId('game-detail-cover')).toHaveJSProperty('naturalWidth', 1600)
+  await expect(page.getByTestId('game-showcase-filmstrip')).toHaveCount(0)
   await expect(page.getByTestId('game-detail-hero').locator('video')).toHaveCount(0)
   await expect(page.getByTestId('game-detail-hero').getByRole('button')).toHaveCount(1)
   await expect(page.getByTestId('game-detail-hero-info')).toContainText('Godot')
   await expect(page.getByTestId('game-detail-header')).not.toContainText('Godot')
-  expect(requests()).toBe(0)
+})
+
+test('multi-modal showcase orders trailers first, includes the authored cover once, keeps screenshots stationary and links to lightbox', async ({ page }) => {
+  const detail = article()
+  if (detail.content.kind !== 'GAME') throw new Error('Expected game fixture')
+  const cover = detail.cover!
+  detail.content.media = [
+    { position: 0, label: '实机战斗画面', source: { ...cover, id: '984722', url: '/showcase-shot-1.svg', mimeType: 'image/svg+xml' } },
+    { position: 1, label: '首发试玩宣传片', source: { ...cover, id: '984721', url: '/showcase-trailer.mp4', mimeType: 'video/mp4', durationMs: 18000 } },
+    { position: 2, label: '探索地图画面', source: { ...cover, id: '984723', url: '/showcase-shot-2.svg', mimeType: 'image/svg+xml' } }
+  ]
+  await mockGame(page, detail)
+  await openGame(page)
+
+  // 视频排最前，随后是投稿封面与两张实机截图，共 4 项
+  const filmstrip = page.getByTestId('game-showcase-filmstrip')
+  await expect(filmstrip).toBeVisible()
+  await expect(filmstrip.getByRole('tab')).toHaveCount(4)
+  await expect(page.getByTestId('game-showcase-counter')).toHaveText('1 / 4')
+  await expect(page.getByTestId('game-showcase-video-stage')).toBeVisible()
+
+  // 切换到第 2 项（投稿主封面），视频舞台卸载暂停，展示主封面图片
+  await page.getByTestId('game-showcase-thumb-1').click()
+  await expect(page.getByTestId('game-showcase-video-stage')).toHaveCount(0)
+  await expect(page.getByTestId('game-detail-cover')).toHaveAttribute('src', '/game-authored-cover.svg')
+  await expect(page.getByTestId('game-showcase-counter')).toHaveText('2 / 4')
+
+  // 切换到第 3 项（实机截图），显示说明胶囊，等待后静止不自动乱跳
+  await page.getByTestId('game-showcase-thumb-2').click()
+  await expect(page.getByTestId('game-detail-cover')).toHaveAttribute('src', '/showcase-shot-1.svg')
+  await expect(page.getByTestId('game-showcase-caption')).toHaveText('实机战斗画面')
+  await page.waitForTimeout(600)
+  await expect(page.getByTestId('game-showcase-counter')).toHaveText('3 / 4')
+
+  // 点击截图打开全屏灯箱，包含封面 + 2 张截图共 3 张图片且定位在第 2 张
+  await page.getByTestId('game-detail-cover').click()
+  const lightbox = page.getByTestId('game-detail-cover-preview')
+  await expect(lightbox).toBeVisible()
+  await expect(lightbox.getByTestId('image-lightbox-toggle')).toContainText('2 / 3')
+  await page.keyboard.press('Escape')
+  await expect(lightbox).toHaveCount(0)
 })
 
 test('cover and information share one responsive contour with matching loading geometry', async ({ page }, info) => {

@@ -7,7 +7,7 @@
  */
 import { effectScope } from 'vue'
 import { useProductEvaluations } from '../../app/composables/commerce/useProductEvaluations'
-import type { EvaluationPage } from '../../app/features/commerce/api/product-evaluation'
+import type { EvaluationPage } from '../../app/features/commerce/api/productEvaluation'
 import type {
   EvaluationFilter,
   EvaluationSummary,

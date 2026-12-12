@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
+import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 /**
@@ -48,11 +49,34 @@ describe('CommentPanel @ mentions', () => {
     expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(true)
   })
 
-  it('hides the mention button from guests', () => {
-    const session = useAuthSession() as unknown as { currentUser: { value: unknown } }
+  it('replaces the composer toolbar with a unified login prompt for guests and restores the composer once signed in', async () => {
+    const session = useAuthSession() as unknown as {
+      authToken: { value: string | null }
+      currentUser: { value: unknown }
+    }
+    session.authToken.value = null
     session.currentUser.value = null
+    const { authDialog } = useAuthDialog()
+
     const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+    const guestPrompt = wrapper.get('[data-testid="comment-guest-prompt"]')
+    expect(guestPrompt.text()).toContain('请先')
+    expect(guestPrompt.text()).toContain('登录')
+    expect(guestPrompt.text()).toContain('后发表评论')
+    expect(wrapper.find('[data-testid="comment-input"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="comment-submit"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="comment-guest-login"]').trigger('click')
+    expect(authDialog.value.open).toBe(true)
+
+    session.authToken.value = 'test-token'
+    session.currentUser.value = { id: 'me', nickname: '我', username: 'me' }
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="comment-guest-prompt"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="comment-input"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="comment-submit"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(true)
   })
 
   it('inserts the readable token and emits the picked user on submit', async () => {

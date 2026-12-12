@@ -12,7 +12,7 @@ import {
   markWithdrawalPaid,
   rejectWithdrawal,
   startWithdrawalPayout
-} from '../../app/features/commerce/api/withdrawal-admin'
+} from '../../app/features/commerce/api/withdrawalAdmin'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 function withdrawalWire(overrides: Record<string, unknown> = {}) {

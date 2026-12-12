@@ -250,4 +250,30 @@ describe('MasonryGrid', () => {
     expect(wrapper.findAll('[data-masonry-cell]')[0]!.attributes('style')).toContain('width: 219px')
     expect(wrapper.emitted('layout-ready')).toHaveLength(1)
   })
+
+  it('recomputes column assignments when reshuffle reorders existing ids while keeping columns sticky on append', async () => {
+    width = 500
+    heights.set('1', 120)
+    heights.set('2', 140)
+    const wrapper = mountGrid([{ id: 1 }, { id: 2 }])
+    await settleVue()
+    await runAllFrames()
+
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('left: 0px')
+    expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('left: 254px')
+
+    // 追加分页数据保持已有卡片所在列不变
+    await wrapper.setProps({ items: [{ id: 1 }, { id: 2 }, { id: 3 }] })
+    await settleVue()
+    await runAllFrames()
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('left: 0px')
+    expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('left: 254px')
+
+    // 换一换仅打乱同一批 ID 顺序（无元素删除）：重新按新顺序分配列，首项回到第 0 列
+    await wrapper.setProps({ items: [{ id: 2 }, { id: 1 }] })
+    await settleVue()
+    await runAllFrames()
+    expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('left: 0px')
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('left: 254px')
+  })
 })

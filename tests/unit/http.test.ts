@@ -4,7 +4,7 @@ import { httpFailure } from '../fixtures/api-problem'
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, registerHttpErrorHook, registerRequestReplayer, requestNoContent, unwrap, type ApiData } from '../../app/services/http'
-import { createRefreshCoordinator } from '../../app/services/auth/refresh-coordinator'
+import { createRefreshCoordinator } from '../../app/services/auth/refreshCoordinator'
 
 /** 钩子在下一个宏任务才收到通知：排在它后面的定时器回来时，该通知的都通知完了 */
 const flushErrorHooks = () => new Promise<void>(resolve => setTimeout(resolve, 0))

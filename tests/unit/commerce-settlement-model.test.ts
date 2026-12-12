@@ -10,7 +10,7 @@ import {
   mapWithdrawalPayout,
   mapWithdrawalPolicy,
   type MerchantFundsApiView
-} from '../../app/features/commerce/api/settlement-mapping'
+} from '../../app/features/commerce/api/settlementMapping'
 import {
   isWithdrawalPending,
   merchantCanCancelWithdrawal,

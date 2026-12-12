@@ -3,8 +3,8 @@
  * 小说里带着正文的章节就是改过正文的。
  */
 import { describe, expect, it } from 'vitest'
-import { summarizeRevisionChanges } from '../../app/features/content/model/content-review-changes'
-import type { ArticleTypedContent, ContentArticleDetail, MediaSource } from '../../app/features/content/model/content-article'
+import { summarizeRevisionChanges } from '../../app/features/content/model/reviewChanges'
+import type { ArticleTypedContent, ContentArticleDetail, MediaSource } from '../../app/features/content/model/article'
 
 function media(id: string): MediaSource {
   return { id, url: `/media/${id}`, mimeType: 'video/mp4', byteSize: 1, durationMs: 1000, width: null, height: null }
@@ -12,7 +12,7 @@ function media(id: string): MediaSource {
 
 function article(content: ArticleTypedContent, overrides: Partial<ContentArticleDetail> = {}): ContentArticleDetail {
   return {
-    id: '5', authorId: '9', type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
+    id: '5', authorId: '9', type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC',
     title: '标题', summary: '简介', bodyHtml: '<p>正文</p>', rating: 'GENERAL', publishedAt: null,
     updatedAt: '2026-09-27T00:00:00Z', version: 3, tags: ['小马'], taxonomy: [], cover: media('1'), author: null,
     stats: { views: 0, likes: 0, comments: 0, favorites: 0 }, content, ...overrides

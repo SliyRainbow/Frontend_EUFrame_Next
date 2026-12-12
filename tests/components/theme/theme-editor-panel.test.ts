@@ -10,7 +10,7 @@ import ThemeHomeSection from '../../../app/components/theme/sections/ThemeHomeSe
 import ThemeLayoutSection from '../../../app/components/theme/sections/ThemeLayoutSection.vue'
 import { useThemeEditor } from '../../../app/composables/theme/useThemeEditor'
 import { useUserTheme } from '../../../app/composables/theme/useUserTheme'
-import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../../app/features/theme/model/theme-settings'
+import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../../app/features/theme/model/settings'
 
 const api = vi.hoisted(() => ({ fetchMyTheme: vi.fn(), saveMyTheme: vi.fn(), resetMyTheme: vi.fn() }))
 vi.mock('../../../app/features/theme/api/theme', async importOriginal => ({

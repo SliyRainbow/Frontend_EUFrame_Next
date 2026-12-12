@@ -2,7 +2,7 @@
  * 波浪进度线的路径：两端正好落在给定的 x 上（圆头描边才对得上滑块和起点），振幅为 0 时是直线，
  * 起伏不超过振幅，相位走满一个波长与没走一样，相位增大整条波往左移（与 AOSP 相同）。
  */
-import { wavePath } from '../../app/utils/wave-path'
+import { wavePath } from '../../app/utils/wavePath'
 
 const SHAPE = { centerY: 20, waveLength: 40, amplitude: 3, phase: 0 }
 

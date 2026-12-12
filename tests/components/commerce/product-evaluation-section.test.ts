@@ -133,4 +133,34 @@ describe('ProductEvaluationSection', () => {
     await withMore.get('[data-testid="product-evaluations-more"]').trigger('click')
     expect(evaluations.loadMore).toHaveBeenCalled()
   })
+
+  it('displays buyer avatar and nickname on system-default positive evaluations while keeping anonymous ones masked', () => {
+    const defaultItem: PublicEvaluation = {
+      ...evaluation('901'),
+      content: null,
+      systemDefault: true,
+      anonymous: false,
+      author: { userId: '531', displayName: '悠然_时光', avatar: '/api/v1/media/9473/content' }
+    }
+    const anonymousItem: PublicEvaluation = {
+      ...evaluation('902'),
+      anonymous: true,
+      author: null
+    }
+    const wrapper = mount(ProductEvaluationSection, {
+      props: { evaluations: state({ items: [defaultItem, anonymousItem] }) },
+      global
+    })
+
+    const defaultCard = wrapper.get('[data-testid="evaluation-901"]')
+    expect(defaultCard.get('[data-testid="evaluation-author"]').text()).toBe('悠然_时光')
+    expect(defaultCard.get('img').attributes('src')).toBe('/api/v1/media/9473/content')
+    expect(defaultCard.get('[data-testid="evaluation-default-badge"]').text()).toBe('系统默认好评')
+    expect(defaultCard.get('[data-testid="evaluation-no-text"]').text()).toContain('系统默认给出好评')
+
+    const anonymousCard = wrapper.get('[data-testid="evaluation-902"]')
+    expect(anonymousCard.get('[data-testid="evaluation-author"]').text()).toBe('匿名买家')
+    expect(anonymousCard.find('img').exists()).toBe(false)
+    expect(anonymousCard.find('[data-testid="evaluation-default-badge"]').exists()).toBe(false)
+  })
 })

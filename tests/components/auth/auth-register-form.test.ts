@@ -7,8 +7,8 @@ import AuthRegisterForm from '../../../app/components/auth/AuthRegisterForm.vue'
 import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const api = vi.hoisted(() => ({ requestRegistrationCode: vi.fn() }))
-vi.mock('../../../app/services/auth/auth-service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/services/auth/auth-service')>()),
+vi.mock('../../../app/services/auth/authService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/services/auth/authService')>()),
   ...api
 }))
 

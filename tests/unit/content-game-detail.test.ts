@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mapContentArticleToGameDetail } from '../../app/features/content/presentation/content-game-detail'
-import type { ContentArticleDetail, GameRelease } from '../../app/features/content/model/content-article'
+import { mapContentArticleToGameDetail } from '../../app/features/content/presentation/gameDetail'
+import type { ContentArticleDetail, GameRelease } from '../../app/features/content/model/article'
 
 function release(overrides: Partial<GameRelease> = {}): GameRelease {
   return { id: 'r1', versionName: '1.2', releaseDate: '2026-08-05', notes: '修复存档', position: 0, packages: [], links: [], ...overrides }
@@ -8,7 +8,7 @@ function release(overrides: Partial<GameRelease> = {}): GameRelease {
 
 function article(releases: GameRelease[]): ContentArticleDetail {
   return {
-    id: '51', authorId: '7', type: 'GAME', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'game',
+    id: '51', authorId: '7', type: 'GAME', status: 'PUBLISHED', visibility: 'PUBLIC',
     title: 'A Great Game', summary: 'Adventure', bodyHtml: '<p>About the game</p>', rating: 'GENERAL',
     publishedAt: '2026-08-07T08:00:00Z', updatedAt: '2026-08-08T09:00:00Z', version: 3, tags: ['Adventure'], taxonomy: [],
     cover: { id: 'c', url: '/cover.jpg', mimeType: 'image/jpeg', byteSize: 10, durationMs: null, width: 1280, height: 720 },
@@ -86,14 +86,34 @@ describe('game detail presentation', () => {
     expect(mapContentArticleToGameDetail({ ...article([release({ packages })]), bodyHtml }).bodyHtml).toBe(bodyHtml)
   })
 
-  it('uses only the authored cover when legacy promotional images and videos exist', () => {
+  it('orders showcase trailers first, followed by the authored cover and deduplicated screenshots', () => {
     const source = article([release({ packages })])
     if (source.content.kind !== 'GAME') throw new Error('Unexpected fixture')
     source.content.media = [
       { position: 2, label: 'Trailer', source: { id: 'm2', url: '/api/v1/media/302/content', mimeType: 'video/mp4', byteSize: 100, durationMs: 20000, width: 1920, height: 1080 } },
       { position: 0, label: 'Screenshot', source: { id: 'm1', url: '/api/v1/media/301/content', mimeType: 'image/png', byteSize: 10, durationMs: null, width: 1920, height: 1080 } }
     ]
-    expect(mapContentArticleToGameDetail(source).coverUrl).toBe('/cover.jpg')
+    const detail = mapContentArticleToGameDetail(source)
+    expect(detail.coverUrl).toBe('/cover.jpg')
+    expect(detail.media.map(item => [item.kind, item.assetId, item.label, item.isCover ?? false])).toEqual([
+      ['video', 'm2', 'Trailer', false],
+      ['image', 'c', '', true],
+      ['image', 'm1', 'Screenshot', false]
+    ])
+    expect(detail.media[0]?.posterUrl).toBe('/cover.jpg')
+
+    // 若宣传截图已包含主封面同源资产，则原地保留、不重复追加第二张封面
+    source.content.media.unshift({
+      position: -1,
+      label: '主视觉',
+      source: { id: 'c', url: '/cover.jpg', mimeType: 'image/jpeg', byteSize: 10, durationMs: null, width: 1280, height: 720 }
+    })
+    const deduplicated = mapContentArticleToGameDetail(source)
+    expect(deduplicated.media.map(item => [item.kind, item.assetId, item.isCover ?? false])).toEqual([
+      ['video', 'm2', false],
+      ['image', 'c', true],
+      ['image', 'm1', false]
+    ])
   })
 
   it('shows only the cover without promotional media and leaves the body illustrations in place', () => {

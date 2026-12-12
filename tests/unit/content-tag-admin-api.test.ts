@@ -9,8 +9,8 @@ import {
   fetchAdminContentTags,
   fetchContentTagAliases,
   removeContentTagAlias
-} from '../../app/features/content/api/content-tag-admin'
-import { fetchInterestOptions, saveInterestOptions } from '../../app/features/recommendation/api/interest-option-admin'
+} from '../../app/features/content/api/tagAdmin'
+import { fetchInterestOptions, saveInterestOptions } from '../../app/features/recommendation/api/interestOptionAdmin'
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {

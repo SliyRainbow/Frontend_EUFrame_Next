@@ -11,8 +11,8 @@ import {
   isThemeImageUrl,
   normalizeThemeSettings,
   shortcutProblem
-} from '../../app/features/theme/model/theme-settings'
-import { parseThemeFile, themeFileOf } from '../../app/features/theme/model/theme-file'
+} from '../../app/features/theme/model/settings'
+import { parseThemeFile, themeFileOf } from '../../app/features/theme/model/file'
 
 describe('theme settings', () => {
   it('reads nothing as the site default', () => {
@@ -47,7 +47,7 @@ describe('theme settings', () => {
     expect(settings.home).toEqual({
       hero: { display: 'COMPACT', image: '/api/uploads/h.png', title: null, subtitle: null },
       feeds: { order: [], hidden: [], initial: 'latest' },
-      columns: 5
+      columns: 4
     })
   })
 

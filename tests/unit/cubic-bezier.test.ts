@@ -1,7 +1,7 @@
 /**
  * JS 版 cubic-bezier：端点固定，(0,0,1,1) 是直线，常见曲线的取值与 CSS 一致，Material 的减速曲线单调不越界。
  */
-import { cubicBezier, emphasizedDecelerate, standardDecelerate } from '../../app/utils/cubic-bezier'
+import { cubicBezier, emphasizedDecelerate, standardDecelerate } from '../../app/utils/cubicBezier'
 
 describe('cubicBezier', () => {
   it('pins both ends and clamps outside [0, 1]', () => {

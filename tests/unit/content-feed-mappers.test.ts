@@ -1,5 +1,5 @@
-import { mapContentToGalleryCard, mapContentToGameCard, mapContentToMusicTrack, mapContentToRecommendation, mapContentToVideoCard } from '../../app/features/content/presentation/content-feed-mappers'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
+import { mapContentToGalleryCard, mapContentToGameCard, mapContentToMusicTrack, mapContentToRecommendation, mapContentToVideoCard } from '../../app/features/content/presentation/feedMappers'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
 
 const baseContent: ContentFeedItem = {
   id: 42,
@@ -55,14 +55,27 @@ describe('content feed mappers', () => {
     expect(card.avatarUrl).toBeNull()
   })
 
-  it('maps game cards with stable fallback fields', () => {
-    const card = mapContentToGameCard({ ...baseContent, type: 'GAME', authorNickname: null, preview: { kind: 'GAME', engine: 'Unity' } })
+  it('maps game cards with stable fallback fields, trimmed engine, normalized platforms and deduplicated screenshots', () => {
+    const card = mapContentToGameCard({
+      ...baseContent,
+      type: 'GAME',
+      authorNickname: null,
+      preview: {
+        kind: 'GAME',
+        engine: '  Unity  ',
+        platforms: ['WEB', 'WINDOWS', 'OTHER', 'ANDROID'],
+        screenshots: ['/covers/backend-video.jpg', '/shot-1.jpg', 'javascript:alert(1)', '/shot-2.jpg', '/shot-2.jpg', '/shot-3.jpg', '/shot-4.jpg', '/shot-5.jpg']
+      }
+    })
 
     expect(card).toMatchObject({
       id: '42',
       title: '后端视频标题',
       author: '未知用户',
-      ratio: '16:9'
+      ratio: '16:9',
+      engine: 'Unity',
+      platforms: ['WINDOWS', 'ANDROID', 'WEB'],
+      screenshots: ['/shot-1.jpg', '/shot-2.jpg', '/shot-3.jpg', '/shot-4.jpg']
     })
     expect(card.thumbHue).toBeGreaterThanOrEqual(0)
     expect(card.thumbHue).toBeLessThan(360)

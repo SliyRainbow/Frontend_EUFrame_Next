@@ -7,8 +7,8 @@ import MailTestPanel from '../../../app/components/admin/system/MailTestPanel.vu
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ sendAdminTestMail: vi.fn() }))
-vi.mock('../../../app/features/system/api/system-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/system/api/system-admin')>()),
+vi.mock('../../../app/features/system/api/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/system/api/admin')>()),
   ...api
 }))
 

@@ -6,7 +6,7 @@
  */
 import { mount } from '@vue/test-utils'
 import DynamicWorkAttachment from '../../../app/components/feed/DynamicWorkAttachment.vue'
-import type { ContentFeedItem } from '../../../app/features/content/model/content-feed'
+import type { ContentFeedItem } from '../../../app/features/content/model/feed'
 
 const global = {
   stubs: {

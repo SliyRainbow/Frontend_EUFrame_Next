@@ -23,7 +23,7 @@ import {
   type CheckoutLine
 } from '../../app/features/commerce/model/checkout'
 import type { StorefrontProduct } from '../../app/features/commerce/model/storefront'
-import { maskPhone } from '../../app/features/commerce/presentation/shipping-address'
+import { maskPhone } from '../../app/features/commerce/presentation/shippingAddress'
 import { quoteForGroup, quotesForGroups } from '../fixtures/checkout-quotes'
 
 function cartItem(overrides: Partial<CartItem> = {}): CartItem {
@@ -50,7 +50,7 @@ function group(merchantId: string, lines: CheckoutLine[]): CheckoutGroup {
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
     id: '100', categoryId: null, title: '手办', subtitle: null, description: null,
-    coverUrl: 'https://cdn.example.com/cover.png', imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 2,
+    coverUrl: 'https://cdn.example.com/cover.png', videoUrl: null, imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 2,
     listedAt: null, merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: null, soldOut: false,
     productDiscount: null,
     skus: [

@@ -1,4 +1,4 @@
-import { MediaUploadProgress } from '../../app/features/content/model/media-upload-progress'
+import { MediaUploadProgress } from '../../app/features/media/model/uploadProgress'
 
 function clock(times: number[]) {
   let index = 0

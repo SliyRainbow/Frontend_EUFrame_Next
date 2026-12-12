@@ -14,7 +14,7 @@ const tasks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => ({ isAuthenticated, sessionKey }) }))
-vi.mock('../../app/runtime/media-upload.client', () => ({
+vi.mock('../../app/runtime/mediaUpload.client', () => ({
   UploadTask: class {
     status = 'idle'
     error: Error | null = null

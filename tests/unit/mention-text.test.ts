@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimMentions } from '../../app/utils/mention-tokens'
+import { claimMentions } from '../../app/utils/mentionTokens'
 import { splitSmileyText } from '../../app/utils/smilies'
 
 /**

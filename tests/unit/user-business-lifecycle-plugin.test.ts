@@ -7,7 +7,7 @@
  */
 import { effectScope, nextTick } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import lifecyclePlugin from '../../app/plugins/user-business-lifecycle.client'
+import lifecyclePlugin from '../../app/plugins/userBusinessLifecycle.client'
 
 // vi.hoisted 先于上面的 import 执行：插件模块求值时 defineNuxtPlugin 已经在了
 const stubs = vi.hoisted(() => {
@@ -23,7 +23,7 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const session = { currentUser, revision, sessionKey: computed(() => `${revision.value}:${currentUser.value?.id ?? ''}`) }
   return { useAuthSession: () => session }
 })
-vi.mock('../../app/composables/messaging/useMessageCenter', () => ({
+vi.mock('../../app/composables/message/useMessageCenter', () => ({
   useMessageCenter: () => ({ clearMessageCenter: vi.fn(), disconnect: vi.fn(async () => undefined), ensureReady: vi.fn() })
 }))
 vi.mock('../../app/composables/user/useCheckIn', () => ({ useCheckIn: () => ({ clearCalendar: vi.fn(), ensureReady: vi.fn() }) }))

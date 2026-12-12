@@ -3,8 +3,8 @@
  * 配色浅深各一份，图案背景也浅深各画一份；有整站背景时给出 &lt;html&gt; 上的标记。
  * 输出里不会出现能改动样式表结构的字符——种子、地址都在进来之前校验过。
  */
-import { themeStyle } from '../../app/features/theme/model/theme-style'
-import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../app/features/theme/model/theme-settings'
+import { themeStyle } from '../../app/features/theme/model/style'
+import { defaultThemeSettings, normalizeThemeSettings, type ThemeSettings } from '../../app/features/theme/model/settings'
 
 function settings(raw: Record<string, unknown>): ThemeSettings {
   return normalizeThemeSettings(raw)

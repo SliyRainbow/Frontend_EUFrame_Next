@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -42,7 +43,7 @@ async function login(page: Page, context: BrowserContext, target: string, role =
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(target)}`)
+  await gotoWithLoginDialog(page, target)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('document-editor')
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -174,8 +175,8 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   await page.screenshot({ path: info.outputPath('documentation-manager.png'), scale: 'css' })
   await page.getByTestId('document-categories-trigger').click()
   await page.getByTestId('document-category-new').click()
-  await page.getByTestId('document-category-title').locator('input').fill('资源管理')
-  await page.getByTestId('document-category-slug').locator('input').fill('resources')
+  await page.getByTestId('document-category-title').fill('资源管理')
+  await page.getByTestId('document-category-slug').fill('resources')
   await page.getByTestId('document-category-save').click()
   await expect(page.getByTestId('document-category-title')).toHaveCount(0)
   await expect(manager).toContainText('资源管理')

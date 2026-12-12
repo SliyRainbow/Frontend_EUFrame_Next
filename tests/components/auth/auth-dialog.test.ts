@@ -1,84 +1,115 @@
-/**
- * 登录弹窗：由全局状态驱动，标题跟着模式走；关掉就是关掉，不留下独立页面。
- */
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import AuthDialog from '../../../app/components/auth/AuthDialog.vue'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
-import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
-const global = {
-  stubs: {
-    UIcon: { props: ['name'], template: '<span :name="name" />' },
-    Teleport: true
-  }
+const sessionState = {
+  currentUser: ref<{ id: string, role: string } | null>(null),
+  isAuthenticated: ref(false),
+  bootRefreshPending: ref(false)
 }
 
-describe('AuthDialog', () => {
+vi.mock('../../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => sessionState
+}))
+
+const ModalDialogStub = defineComponent({
+  name: 'ModalDialog',
+  props: {
+    open: { type: Boolean, default: false }
+  },
+  emits: ['close'],
+  setup(props, { emit, slots }) {
+    return () => props.open
+      ? h('div', { 'data-testid': 'auth-dialog' }, [
+          h('button', { 'data-testid': 'stub-close', onClick: () => emit('close') }),
+          slots.default?.()
+        ])
+      : null
+  }
+})
+
+const AuthPanelStub = defineComponent({
+  name: 'AuthPanel',
+  props: {
+    mode: { type: String, required: true },
+    redirect: { type: String, default: '/' }
+  },
+  setup(props) {
+    return () => h('div', { 'data-testid': 'auth-panel-stub', 'data-mode': props.mode, 'data-redirect': props.redirect })
+  }
+})
+
+describe('AuthDialog component', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
-    useAuthDialog().closeAuthDialog()
-    useAuthSession().invalidateSession()
+    sessionState.currentUser.value = null
+    sessionState.isAuthenticated.value = false
+    sessionState.bootRefreshPending.value = false
+    const dialog = useAuthDialog()
+    dialog.closeAuthDialog()
+    dialog.dismissedPath.value = ''
   })
 
-  it('stays out of the DOM until an entry opens it', () => {
-    const wrapper = mount(AuthDialog, { global })
+  it('suppresses dialog presentation while silent boot refresh is pending and reveals it once refresh settles unauthenticated', async () => {
+    setMockRoute({ path: '/', query: { auth: 'login', redirect: '/creator/content' } })
+    sessionState.bootRefreshPending.value = true
+    const dialog = useAuthDialog()
+    dialog.openAuthDialog('login', { redirect: '/creator/content' })
+
+    const wrapper = mount(AuthDialog, {
+      global: {
+        stubs: { ModalDialog: ModalDialogStub, AuthPanel: AuthPanelStub }
+      }
+    })
+
+    expect(wrapper.find('[data-testid="auth-dialog"]').exists()).toBe(false)
+
+    sessionState.bootRefreshPending.value = false
+    await nextTick()
+    expect(wrapper.find('[data-testid="auth-dialog"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-panel-stub"]').attributes('data-redirect')).toBe('/creator/content')
+  })
+
+  it('keeps the dialog open when navigating to a landing URL carrying auth query and closes on regular navigation', async () => {
+    setMockRoute({ path: '/video', query: {} })
+    const dialog = useAuthDialog()
+    dialog.openAuthDialog('login', { redirect: '/video' })
+
+    const wrapper = mount(AuthDialog, {
+      global: {
+        stubs: { ModalDialog: ModalDialogStub, AuthPanel: AuthPanelStub }
+      }
+    })
+    expect(wrapper.find('[data-testid="auth-dialog"]').exists()).toBe(true)
+
+    setMockRoute({ path: '/', query: { auth: 'register', redirect: '/community' } })
+    await nextTick()
+    expect(wrapper.find('[data-testid="auth-dialog"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-panel-stub"]').attributes('data-mode')).toBe('register')
+    expect(wrapper.find('[data-testid="auth-panel-stub"]').attributes('data-redirect')).toBe('/community')
+
+    setMockRoute({ path: '/docs/terms', query: {} })
+    await nextTick()
     expect(wrapper.find('[data-testid="auth-dialog"]').exists()).toBe(false)
   })
 
-  it('renders the split layout with the illustration on the left and the form on the right', async () => {
-    const wrapper = mount(AuthDialog, { global })
+  it('navigates to the validated destination once user role settles after authentication', async () => {
+    setMockRoute({ path: '/', query: { auth: 'login', redirect: '/admin/users' } })
+    useAuthDialog().openAuthDialog('login', { redirect: '/admin/users' })
 
-    useAuthDialog().openAuthDialog('login', { redirect: '/community' })
+    mount(AuthDialog, {
+      global: {
+        stubs: { ModalDialog: ModalDialogStub, AuthPanel: AuthPanelStub }
+      }
+    })
+
+    sessionState.currentUser.value = { id: '1', role: 'ADMIN' }
+    sessionState.isAuthenticated.value = true
     await nextTick()
 
-    const dialog = wrapper.get('[data-testid="auth-dialog"]')
-    expect(dialog.attributes('role')).toBe('dialog')
-    // 左图：纯装饰，读屏跳过
-    const art = wrapper.get('[data-testid="auth-dialog-art"]')
-    expect(art.attributes('src')).toBe('/auth/panel.webp')
-    expect(art.element.closest('[aria-hidden="true"]')).toBeTruthy()
-    // 右栏：标题与登录表单
-    expect(wrapper.get('[data-testid="auth-panel-title"]').text()).toBe('欢迎回来')
-    expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
-  })
-
-  it('follows the mode and can be closed from its close button', async () => {
-    const dialog = useAuthDialog()
-    const wrapper = mount(AuthDialog, { global })
-
-    dialog.openAuthDialog('register')
-    await nextTick()
-    expect(wrapper.get('[data-testid="auth-panel-title"]').text()).toBe('创建账号')
-
-    await wrapper.get('.modal-dialog__close').trigger('click')
-    expect(dialog.authDialog.value.open).toBe(false)
-  })
-
-  it('waits for the role projection before resuming a protected destination', async () => {
-    setMockRoute({ path: '/video/678', query: {} })
-    mount(AuthDialog, { global })
-    const dialog = useAuthDialog()
-    const session = useAuthSession()
-    dialog.openAuthDialog('login', { redirect: '/admin' })
-    session.currentUser.value = { id: '42', username: 'editor', nickname: 'Editor', email: '', avatarUrl: '', avatarGradient: '', role: '' }
-    await nextTick()
-    expect(dialog.authDialog.value.open).toBe(true)
-    expect(navigateTo).not.toHaveBeenCalled()
-    session.currentUser.value = { ...session.currentUser.value, role: 'EDITOR' }
-    await nextTick()
-    expect(dialog.authDialog.value.open).toBe(false)
-    expect(navigateTo).toHaveBeenCalledWith('/admin', { replace: true })
-  })
-
-  it('clears a pending destination when the reader leaves the page', async () => {
-    setMockRoute({ path: '/video/678', query: {} })
-    mount(AuthDialog, { global })
-    const dialog = useAuthDialog()
-    dialog.openAuthDialog()
-    setMockRoute({ path: '/music/1' })
-    await nextTick()
-    expect(dialog.authDialog.value).toEqual({ open: false, mode: 'login', redirect: '' })
+    expect(useAuthDialog().authDialog.value.open).toBe(false)
+    expect(navigateTo).toHaveBeenCalledWith('/admin/users', { replace: true })
   })
 })

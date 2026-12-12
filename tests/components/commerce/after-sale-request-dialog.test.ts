@@ -11,12 +11,12 @@ import { resetNuxtImportMocks } from '#imports'
 import AfterSaleRequestDialog from '../../../app/components/commerce/AfterSaleRequestDialog.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { ApiError } from '../../../app/services/http'
-import type { AfterSaleType } from '../../../app/features/commerce/model/after-sale'
+import type { AfterSaleType } from '../../../app/features/commerce/model/afterSale'
 import type { Order } from '../../../app/features/commerce/model/order'
 
 const afterSaleApi = vi.hoisted(() => ({ requestAfterSale: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/commerce/api/after-sale')>()),
+vi.mock('../../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
 

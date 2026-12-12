@@ -4,7 +4,7 @@
  * 「昨天」「今年」按北京时间的日历判断，而不是运行环境的时区——
  * 服务端（可能是 UTC）与浏览器（东八区）必须算出同一个字符串，否则水合不匹配。
  */
-import { describeCalendarDay, formatRelativeTime } from '../../app/utils/relative-time'
+import { describeCalendarDay, formatRelativeTime } from '../../app/utils/relativeTime'
 
 const messages: Record<string, string> = {
   'common.relativeTime.justNow': '刚刚',

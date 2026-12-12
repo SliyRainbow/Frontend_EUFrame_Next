@@ -9,6 +9,8 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
     ? route.fulfill({ json: { data: null } }) : route.fallback())
   await target.route('**/api/v1/forum/moderation/scope', route => route.request().method() === 'GET'
     ? route.fulfill({ json: { data: { siteWide: false, boardSlugs: [] } } }) : route.fallback())
+  await target.route('**/api/v1/messages/conversations**', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { items: [], hasMore: false, nextCursor: null } } }) : route.fallback())
   // These UI contract tests do not own a real WS credential. A temporarily unavailable ticket
   // must leave the REST login usable; real sockets are exercised by the live presence/session suites.
   await target.route('**/api/v1/auth/socket/ticket', async route => {

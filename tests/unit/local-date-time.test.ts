@@ -1,7 +1,7 @@
 /**
  * 日期时间输入框（本地钟点）与 ISO 时刻互转：往返不丢分钟，空与非法都当没填。
  */
-import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../app/utils/local-date-time'
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../app/utils/localDateTime'
 
 describe('local date-time input', () => {
   it('round-trips a moment through the local wall clock to the minute', () => {

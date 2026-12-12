@@ -14,8 +14,8 @@ import {
   refundRouteLabel,
   refundValueLabel,
   resolutionAuthor
-} from '../../app/features/commerce/presentation/after-sale'
-import type { AfterSale, AfterSaleDetail, AfterSaleEvent } from '../../app/features/commerce/model/after-sale'
+} from '../../app/features/commerce/presentation/afterSale'
+import type { AfterSale, AfterSaleDetail, AfterSaleEvent } from '../../app/features/commerce/model/afterSale'
 
 const { t } = useI18n()
 const DUE = '2026-10-05T08:00:00Z'

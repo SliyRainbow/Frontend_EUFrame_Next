@@ -9,7 +9,7 @@ import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AfterSaleRefundList from '../../../app/components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../app/components/commerce/AfterSaleTimeline.vue'
-import type { AfterSaleEvent, Refund } from '../../../app/features/commerce/model/after-sale'
+import type { AfterSaleEvent, Refund } from '../../../app/features/commerce/model/afterSale'
 
 function event(overrides: Partial<AfterSaleEvent>): AfterSaleEvent {
   return { from: null, to: 'REQUESTED', actor: 'BUYER', actorId: '21', note: null, refundProgress: null, createdAt: '2026-10-01T08:00:00Z', ...overrides }

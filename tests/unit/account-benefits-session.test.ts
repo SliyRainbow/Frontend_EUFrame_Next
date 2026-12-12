@@ -4,11 +4,11 @@ import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useWardrobe } from '../../app/composables/decoration/useWardrobe'
 import { useContentPassOverview } from '../../app/composables/content-pass/useContentPassOverview'
 import type { WardrobeItem } from '../../app/features/decoration/model/decoration'
-import type { PassOverview } from '../../app/features/content-pass/model/content-pass'
+import type { PassOverview } from '../../app/features/content-pass/model/contentPass'
 
 const api = vi.hoisted(() => ({ fetchWardrobe: vi.fn(), equipDecoration: vi.fn(), fetchPassOverview: vi.fn(), setDecorations: vi.fn() }))
 vi.mock('../../app/features/decoration/api/decoration', () => ({ ...api, unequipDecoration: vi.fn() }))
-vi.mock('../../app/features/content-pass/api/content-pass', () => api)
+vi.mock('../../app/features/content-pass/api/contentPass', () => api)
 vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({ useCurrentUserProfile: () => ({ setDecorations: api.setDecorations }) }))
 
 function deferred<T>() {

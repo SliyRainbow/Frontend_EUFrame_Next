@@ -6,7 +6,7 @@ import { effectScope, nextTick, type Ref } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
 import { useRecommendationPrivacy } from '../../app/composables/recommendation/useRecommendationPrivacy'
-import { fetchPrivacySetting, updatePrivacySetting } from '../../app/features/recommendation/api/privacy-setting'
+import { fetchPrivacySetting, updatePrivacySetting } from '../../app/features/recommendation/api/privacySetting'
 import type { RecommendationPrivacySetting } from '../../app/features/recommendation/model/recommendation'
 
 vi.mock('../../app/composables/auth/useAuthSession', async () => {
@@ -18,7 +18,7 @@ vi.mock('../../app/composables/content/useContentFeed', () => {
   const invalidate = vi.fn()
   return { useContentFeedInvalidation: () => invalidate }
 })
-vi.mock('../../app/features/recommendation/api/privacy-setting', () => ({
+vi.mock('../../app/features/recommendation/api/privacySetting', () => ({
   fetchPrivacySetting: vi.fn(),
   updatePrivacySetting: vi.fn()
 }))

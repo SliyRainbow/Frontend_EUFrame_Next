@@ -1,5 +1,6 @@
 /**
- * 全屏播放：打开时才出现；有歌词才分栏显示歌词；Esc、收起按钮关闭；「查看作品」去作品页并收起；按钮接全站播放器。
+ * 全屏播放：打开时才出现；桌面端始终挂载右侧歌词舞台（纯音乐回退展示「纯音乐，请欣赏」），
+ * 移动端仅在有歌词时开放「封面 / 歌词」切换；Esc、收起按钮与作者胶囊均可优雅关闭。
  */
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
@@ -13,7 +14,7 @@ const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    MusicLyricsPanel: { props: ['trackId'], template: '<div data-testid="lyrics-stub" :data-track="trackId" />' },
+    MusicLyricsPanel: { props: ['trackId', 'source'], template: '<div data-testid="lyrics-stub" :data-track="trackId" :data-has-source="Boolean(source)" />' },
     Transition: false
   }
 }
@@ -37,7 +38,10 @@ describe('MusicImmersiveOverlay', () => {
     // 专辑名与作品标题相同，不重复写
     expect(overlay.text()).toContain('小马乐队')
     expect(overlay.text()).not.toContain('小马乐队 · 测试作品')
-    expect(overlay.find('[data-testid="lyrics-stub"]').exists()).toBe(false)
+    // 无歌词纯音乐场景：桌面端右侧歌词舞台照常挂载以渲染「纯音乐，请欣赏」，但移动端不展示空切换标签
+    expect(overlay.get('[data-testid="lyrics-stub"]').attributes('data-has-source')).toBe('false')
+    expect(overlay.find('[data-testid="music-immersive-pane-tabs"]').exists()).toBe(false)
+    expect(overlay.find('[data-testid="music-immersive-cover-switch"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -48,14 +52,19 @@ describe('MusicImmersiveOverlay', () => {
     const wrapper = mount(MusicImmersiveOverlay, { global })
     const overlay = wrapper.get('[data-testid="music-immersive-overlay"]')
     expect(overlay.get('[data-testid="lyrics-stub"]').attributes('data-track')).toBe('a')
-    // 默认停在第一屏封面态（不带 is-lyrics-pane），点击切换切入第二屏歌词态
+    // 默认停在第一屏封面态（不带 is-lyrics-pane），分段滑块亦停在左侧封面位
+    expect(overlay.find('.music-full__body').classes()).toContain('has-mobile-lyrics')
     expect(overlay.find('.music-full__body').classes()).not.toContain('is-lyrics-pane')
+    expect(overlay.get('[data-testid="music-immersive-pane-tabs"]').classes()).not.toContain('is-lyrics')
+    expect(overlay.find('.music-full__tab-indicator').exists()).toBe(true)
 
     await overlay.get('[data-testid="music-immersive-tab-lyrics"]').trigger('click')
     expect(overlay.find('.music-full__body').classes()).toContain('is-lyrics-pane')
+    expect(overlay.get('[data-testid="music-immersive-pane-tabs"]').classes()).toContain('is-lyrics')
 
     await overlay.get('[data-testid="music-immersive-lyrics-header"]').trigger('click')
     expect(overlay.find('.music-full__body').classes()).not.toContain('is-lyrics-pane')
+    expect(overlay.get('[data-testid="music-immersive-pane-tabs"]').classes()).not.toContain('is-lyrics')
     wrapper.unmount()
   })
 
@@ -104,11 +113,19 @@ describe('MusicImmersiveOverlay', () => {
 
     expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
     await setControl(wrapper.get('[data-testid="music-immersive-queue-toggle"]'), 'change', { selected: true })
+    // 展开歌单以独立侧边/底部浮层挂载，通过 .music-full__stage.is-queue-open 同步过渡右侧留白
+    expect(wrapper.get('.music-full__stage').classes()).toContain('is-queue-open')
     const queue = wrapper.get('[data-testid="music-immersive-queue"]')
     const items = queue.findAll('md-list-item')
     expect(items).toHaveLength(2)
     await items[1]!.trigger('click')
     expect(runtime.player.selectTrack).toHaveBeenCalledWith('b')
+
+    await wrapper.get('[data-testid="music-immersive-queue-close"]').trigger('click')
+    expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
+
+    await setControl(wrapper.get('[data-testid="music-immersive-queue-toggle"]'), 'change', { selected: true })
+    expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(true)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await wrapper.vm.$nextTick()

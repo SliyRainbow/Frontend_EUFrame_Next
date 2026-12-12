@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type BrowserContext, type Page, type Route, type Locator } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
@@ -18,7 +19,7 @@ function article(type: ArticleType, title = `${type} metadata example`) {
       : type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', images: [1, 2, 3].map(id => ({ id: String(id), position: id, title: '', caption: '', altText: 'Image', source: { ...source(id), mimeType: 'image/png' }, thumbnail: null })) }
         : type === 'LITERATURE' ? { kind: type, wordCount: 2400, readingMinutes: 8, chapters: [] }
           : { kind: type, developer: 'Studio', engine: 'Godot', releaseDate: null, releases: [{ id: '1', versionName: '1.5', position: 0, releaseDate: null, notes: '', links: [], packages: ['WINDOWS', 'ANDROID'].map((platform, i) => ({ id: String(i + 1), label: 'Game', fileName: 'game.zip', position: i, platform, architecture: 'ANY', source: { ...source(i + 1), mimeType: 'application/zip' } })) }] }
-  return { id: '678', authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: 'metadata', title, summary: '', bodyHtml: '<p>About this work.</p>',
+  return { id: '678', authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', title, summary: '', bodyHtml: '<p>About this work.</p>',
     version: 1, tags: [tag], taxonomy: [{ termId: '9', termKey: 'fan-work', termNameZh: '同人创作', termNameEn: 'Fan work', dimensionKey: 'genre', dimensionNameZh: '类型', dimensionNameEn: 'Genre' }], cover: null, publishedAt: '2026-11-08T00:00:00Z', updatedAt: '2026-11-08T00:00:00Z',
     author: { id: '42', displayName: profile.nickname, avatarUrl: null }, stats: { views: 120, likes: 8, comments: 0, favorites: 1 }, content }
 }
@@ -48,7 +49,7 @@ async function login(page: Page, context: BrowserContext, target: string) {
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(target)}`)
+  await gotoWithLoginDialog(page, target)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill('analytics-author')
   await page.getByTestId('auth-login-password').fill('Password1234')

@@ -59,7 +59,7 @@ test('gallery skeleton, exploration and search share responsive columns from nar
   const mobile = info.project.name.includes('mobile')
   const sizes = mobile ? [[320, 1], [412, 2]] : [[768, 2], [1024, 2], [1440, 3], [1920, 5]]
   try {
-    await page.goto('/auth/login')
+    await page.goto('/docs')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     const sidebar = page.getByTestId('desktop-sidebar-region')
     if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="gallery"]').click()

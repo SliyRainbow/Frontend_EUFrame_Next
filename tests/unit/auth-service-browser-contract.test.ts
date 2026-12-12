@@ -1,8 +1,8 @@
 import { apiProblem } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchCurrentSession, loginWithPassword, registerAccount } from '../../app/services/auth/auth-service'
+import { fetchCurrentSession, loginWithPassword, registerAccount } from '../../app/services/auth/authService'
 import { registerHttpErrorHook } from '../../app/services/http'
-import { dispatchHttpError } from '../../app/services/http-error-dispatch'
+import { dispatchHttpError } from '../../app/services/httpErrorDispatch'
 
 const userData = { id: 7, username: 'demo', nickname: 'Demo', avatar: null }
 
@@ -15,7 +15,7 @@ afterEach(() => { disposers.splice(0).forEach(dispose => dispose()) })
 function guestNotices() {
   const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
   disposers.push(registerHttpErrorHook(error => dispatchHttpError(error, {
-    feedback, isAuthenticated: { value: false }, logout: vi.fn(), goToAuthPage: vi.fn(), t: key => key
+    feedback, isAuthenticated: { value: false }, logout: vi.fn(), openAuthDialog: vi.fn(), t: key => key
   })))
   return feedback
 }

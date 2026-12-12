@@ -17,8 +17,8 @@ import {
   platformCanDecide,
   type AfterSale,
   type AfterSaleStatus
-} from '../../app/features/commerce/model/after-sale'
-import { mapAfterSaleDetail } from '../../app/features/commerce/api/after-sale-mapping'
+} from '../../app/features/commerce/model/afterSale'
+import { mapAfterSaleDetail } from '../../app/features/commerce/api/afterSaleMapping'
 import type { Order, OrderStatus } from '../../app/features/commerce/model/order'
 
 const NOW = new Date('2026-10-03T08:00:00Z')

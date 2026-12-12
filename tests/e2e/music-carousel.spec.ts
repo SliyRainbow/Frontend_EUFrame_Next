@@ -2,7 +2,7 @@ import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectCarouselControls, selectCarouselItem, swipeCarousel } from '../fixtures/carousel-controls'
 import { coverEdgeBrightnessExcess } from '../fixtures/cover-edge'
-import { CONTENT_CARD_COLUMNS } from '../../app/features/content/presentation/content-card-layout'
+import { CONTENT_CARD_COLUMNS } from '../../app/features/content/presentation/cardLayout'
 
 test.use({ locale: 'zh-CN' })
 const items = Array.from({ length: 12 }, (_, index) => ({
@@ -36,7 +36,7 @@ async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchPa
 }
 
 async function openMusic(page: Page) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="music"]').click()
@@ -469,8 +469,10 @@ test('latest music loads in place, retains cards after a failed page and retries
   await page.getByTestId('content-feed-order-latest').click()
   await expect(page.getByTestId('content-feed-order-latest')).toHaveAttribute('aria-current', 'true')
   await expect(grid.getByTestId('music-mini-card')).toHaveCount(12)
-  await page.getByTestId('content-discovery-sentinel').scrollIntoViewIfNeeded()
   const error = page.getByTestId('content-discovery-load-more-error')
+  if (!(await error.isVisible())) {
+    await page.getByTestId('content-discovery-sentinel').scrollIntoViewIfNeeded()
+  }
   await expect(error).toBeVisible()
   await expect(grid.getByTestId('music-mini-card')).toHaveCount(12)
   failNextPage = false

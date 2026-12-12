@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 import { sampleTransition } from '../fixtures/css-transition'
@@ -19,7 +20,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
     workRequests++
     return fulfill(route, {
       id: '1678', authorId: '42', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
-      slug: 'reader-example', title: '【小说】星光与长夜：一段关于友谊与归途的故事', summary: '', bodyHtml: '', version: 1,
+      title: '【小说】星光与长夜：一段关于友谊与归途的故事', summary: '', bodyHtml: '', version: 1,
       tags: [], taxonomy: [], cover: null, author: { id: '42', displayName: profile.nickname, avatarUrl: null },
       stats: { views: 10, likes: 3, comments: 0, favorites: 0 }, publishedAt: date, updatedAt: date,
       content: { kind: 'LITERATURE', wordCount: count * 1800, readingMinutes: count * 4, chapters }
@@ -44,7 +45,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.goto(`/auth/login?redirect=${encodeURIComponent(`/literature/1678/chapters/${current}`)}`)
+  await gotoWithLoginDialog(page, `/literature/1678/chapters/${current}`)
   await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
   await page.getByTestId('auth-login-account').fill(profile.username)
   await page.getByTestId('auth-login-password').fill('Password1234')

@@ -7,7 +7,7 @@ import { resetNuxtImportMocks } from '#imports'
 import MusicPlayer from '../../../app/components/content/music/MusicPlayer.vue'
 import MusicSeekBar from '../../../app/components/content/music/MusicSeekBar.vue'
 import { fakeAudioPlayer, isDisabled, musicTrack, setControl, type FakeAudioPlayer } from '../../fixtures/music-player'
-import type { MusicPlayableItem } from '../../../app/features/content/model/music-detail'
+import type { MusicPlayableItem } from '../../../app/features/content/model/musicDetail'
 
 // 放着的时候进度条逐帧画波浪：测试结束就卸载，别让动画在环境撤掉后还在跑
 
@@ -17,16 +17,16 @@ const global = {
     MusicLyricsPanel: {
       props: ['trackId', 'source', 'currentTime'],
       emits: ['seek'],
-      template: '<button data-testid="lyrics-stub" :data-track="trackId" :data-time="currentTime" @click="$emit(\'seek\', 12)" />'
+      template: '<button data-testid="lyrics-stub" :data-track="trackId" :data-has-source="Boolean(source)" :data-time="currentTime" @click="$emit(\'seek\', 12)" />'
     }
   }
 }
 
 const TRACKS = [musicTrack('a', '何为英雄？', '02:30'), musicTrack('b', '第二首'), musicTrack('c', '第三首')]
 
-function mountPlayer(player: FakeAudioPlayer, props: Partial<{ tracks: MusicPlayableItem[]; artist: string; album: string; lyricsSource: { format: 'lrc'; content: string } | null; loading: boolean; expandable: boolean }> = {}) {
+function mountPlayer(player: FakeAudioPlayer, props: Partial<{ tracks: MusicPlayableItem[]; artist: string; album: string; releaseDate: string; lyricsSource: { format: 'lrc'; content: string } | null; loading: boolean; expandable: boolean }> = {}) {
   return mount(MusicPlayer, {
-    props: { title: '【音乐/原创】何为英雄？', artist: '', album: '【音乐/原创】何为英雄？', coverUrl: '/api/uploads/cover.png', tracks: TRACKS.slice(0, 1), player, ...props },
+    props: { title: '【音乐/原创】何为英雄？', artist: '', album: '【音乐/原创】何为英雄？', releaseDate: '', coverUrl: '/api/uploads/cover.png', tracks: TRACKS.slice(0, 1), player, ...props },
     global
   })
 }
@@ -34,7 +34,7 @@ function mountPlayer(player: FakeAudioPlayer, props: Partial<{ tracks: MusicPlay
 describe('MusicPlayer', () => {
   beforeEach(() => resetNuxtImportMocks())
 
-  it('shows the cover and the track, and only the artist and album the work really has', () => {
+  it('shows the cover and the track, and only the artist, album and release date the work really has', () => {
     const wrapper = mountPlayer(fakeAudioPlayer(TRACKS.slice(0, 1)))
 
     expect(wrapper.get('[data-testid="music-current-title"]').text()).toBe('何为英雄？')
@@ -42,8 +42,28 @@ describe('MusicPlayer', () => {
     expect(wrapper.find('[data-testid="music-track-subtitle"]').exists()).toBe(false)
     expect(wrapper.findAll('img').map(image => image.attributes('src'))).toContain('/api/uploads/cover.png')
 
-    const credited = mountPlayer(fakeAudioPlayer(TRACKS.slice(0, 1)), { artist: '小马乐队', album: '友谊之歌' })
-    expect(credited.get('[data-testid="music-track-subtitle"]').text()).toBe('小马乐队 · 友谊之歌')
+    const credited = mountPlayer(fakeAudioPlayer(TRACKS.slice(0, 1)), { artist: '小马乐队', album: '友谊之歌', releaseDate: '2026-07-19' })
+    expect(credited.get('[data-testid="music-track-subtitle"]').text()).toBe('小马乐队 · 友谊之歌 · 2026-07-19')
+
+    const releaseOnly = mountPlayer(fakeAudioPlayer(TRACKS.slice(0, 1)), { releaseDate: '2026-07-19' })
+    expect(releaseOnly.get('[data-testid="music-track-subtitle"]').text()).toBe('发行于 2026-07-19')
+  })
+
+  it('switches to per-track cover and per-track artist when present and falls back to album defaults', async () => {
+    const customTracks: MusicPlayableItem[] = [
+      { ...musicTrack('a', '第一首'), artist: '独立歌手A', coverUrl: '/api/uploads/track-a.png' },
+      { ...musicTrack('b', '第二首') }
+    ]
+    const player = fakeAudioPlayer(customTracks)
+    const wrapper = mountPlayer(player, { tracks: customTracks, artist: '专辑群星', album: '合辑' })
+
+    expect(wrapper.get('[data-testid="music-track-subtitle"]').text()).toBe('独立歌手A · 合辑')
+    expect(wrapper.findAll('img').map(image => image.attributes('src'))).toContain('/api/uploads/track-a.png')
+
+    player.activeIndex.value = 1
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="music-track-subtitle"]').text()).toBe('专辑群星 · 合辑')
+    expect(wrapper.findAll('img').map(image => image.attributes('src'))).toContain('/api/uploads/cover.png')
   })
 
   it('leaves the global player alone while it plays another work, and follows it once this work plays', async () => {
@@ -144,11 +164,10 @@ describe('MusicPlayer', () => {
     const items = wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')
     expect(items).toHaveLength(3)
     expect(items[0]!.attributes('aria-current')).toBe('true')
-    // 还没在放：当前一首只高亮、保留序号；放起来才换成均衡器
-    expect(items[0]!.find('[data-icon="i-mdi-equalizer"]').exists()).toBe(false)
-    player.playing.value = true
-    await wrapper.vm.$nextTick()
-    expect(items[0]!.find('[data-icon="i-mdi-equalizer"]').exists()).toBe(true)
+    // 选中曲目即常驻显示四柱跳动波形（与视频选集一致，不依赖正在播放状态）
+    expect(items[0]!.find('[data-testid="music-queue-playing-wave"]').exists()).toBe(true)
+    expect(items[0]!.findAll('[data-testid="music-queue-playing-wave"] i')).toHaveLength(4)
+    expect(items[1]!.find('[data-testid="music-queue-playing-wave"]').exists()).toBe(false)
     await items[2]!.trigger('click')
     expect(player.selectTrack).toHaveBeenCalledWith('c')
 
@@ -156,13 +175,14 @@ describe('MusicPlayer', () => {
     expect(single.find('[data-testid="music-queue-toggle"]').exists()).toBe(false)
   })
 
-  it('shows lyrics only when the track has them, and seeks from a line only for its own track', async () => {
+  it('mounts the lyrics panel for instrumental fallback when a track has no lyrics, and seeks from a line only for its own track', async () => {
     const player = fakeAudioPlayer([musicTrack('x', '别的作品')])
     player.currentTime.value = 7
     const wrapper = mountPlayer(player, { lyricsSource: { format: 'lrc', content: '[00:05.00]晨光' } })
 
     const lyrics = wrapper.get('[data-testid="lyrics-stub"]')
     expect(lyrics.attributes('data-track')).toBe('a')
+    expect(lyrics.attributes('data-has-source')).toBe('true')
     expect(lyrics.attributes('data-time')).toBe('0')
     await lyrics.trigger('click')
     expect(player.seek).not.toHaveBeenCalled()
@@ -173,7 +193,9 @@ describe('MusicPlayer', () => {
     await lyrics.trigger('click')
     expect(player.seek).toHaveBeenCalledWith(12)
 
-    expect(mountPlayer(player).find('[data-testid="lyrics-stub"]').exists()).toBe(false)
+    const instrumental = mountPlayer(player)
+    expect(instrumental.get('[data-testid="lyrics-stub"]').attributes('data-has-source')).toBe('false')
+    expect(mountPlayer(player, { tracks: [] }).find('[data-testid="lyrics-stub"]').exists()).toBe(false)
   })
 
   it('says so when the work has no audio, and shows a skeleton while loading', () => {

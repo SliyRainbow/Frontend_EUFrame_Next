@@ -10,7 +10,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import AfterSalesPage from '../../app/pages/admin/commerce/after-sales.vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import type { AfterSale, AfterSaleDetail, Refund } from '../../app/features/commerce/model/after-sale'
+import type { AfterSale, AfterSaleDetail, Refund } from '../../app/features/commerce/model/afterSale'
 
 const api = vi.hoisted(() => ({
   fetchAdminAfterSales: vi.fn(),
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   denyAfterSale: vi.fn(),
   retryAfterSaleRefund: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/after-sale-admin', () => api)
+vi.mock('../../app/features/commerce/api/afterSaleAdmin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

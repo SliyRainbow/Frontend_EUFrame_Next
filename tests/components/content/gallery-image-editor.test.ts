@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GalleryImageEditor from '../../../app/components/content/editor/GalleryImageEditor.vue'
-import { createGalleryImage, type GalleryImageDraft } from '../../../app/features/content/model/content-draft'
+import { createGalleryImage, type GalleryImageDraft } from '../../../app/features/content/model/draft'
 import type { UseGalleryImageUploadsOptions } from '../../../app/composables/content/useGalleryImageUploads'
 
 const uploads = vi.hoisted(() => ({

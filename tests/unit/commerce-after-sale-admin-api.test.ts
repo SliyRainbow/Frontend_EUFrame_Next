@@ -11,7 +11,7 @@ import {
   fetchAdminAfterSales,
   retryAfterSaleRefund,
   upholdAfterSale
-} from '../../app/features/commerce/api/after-sale-admin'
+} from '../../app/features/commerce/api/afterSaleAdmin'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 /** 线上形状：id 与金额刻意写成 number，验证映射层会字符串化。 */

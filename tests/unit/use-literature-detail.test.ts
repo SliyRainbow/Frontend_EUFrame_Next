@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useLiteratureDetail } from '../../app/composables/content/useLiteratureDetail'
-import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../app/features/content/model/literature-detail'
+import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../app/features/content/model/literatureDetail'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

@@ -19,8 +19,8 @@ import {
 } from '../../../app/features/commerce/model/settlement'
 
 const api = vi.hoisted(() => ({ savePayoutAccount: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchant-finance', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchant-finance')>()),
+vi.mock('../../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))
 
@@ -71,7 +71,7 @@ describe('MerchantPayoutAccountForm', () => {
 
     expect(wrapper.get('[data-testid="merchant-payout-account-dialog"]').attributes('aria-label')).toBe('设置收款账户')
     expect(wrapper.get('[data-testid="merchant-payout-account-method-alipay"] md-radio').attributes('checked')).toBeDefined()
-    expect(wrapper.get('[data-testid="merchant-payout-account-holder"]').attributes('label')).toBe('支付宝实名')
+    expect(wrapper.get('[data-testid="merchant-payout-account-holder"]').attributes('aria-label')).toBe('支付宝实名')
     expect(wrapper.find('[data-testid="merchant-payout-account-bank"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="merchant-payout-account-reenter"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="merchant-payout-account-notice"]').text())
@@ -102,7 +102,7 @@ describe('MerchantPayoutAccountForm', () => {
 
     await choose(wrapper, 'bank_card')
     expect(wrapper.get('[data-testid="merchant-payout-account-method-hint"]').text()).toContain('开户行')
-    expect(wrapper.get('[data-testid="merchant-payout-account-no"]').attributes('label')).toBe('银行卡号')
+    expect(wrapper.get('[data-testid="merchant-payout-account-no"]').attributes('aria-label')).toBe('银行卡号')
     await fill(wrapper, 'holder', '张三')
     await fill(wrapper, 'no', '6225 8888 1234')
     expect(wrapper.get('[data-testid="merchant-payout-account-bank-required"]').text()).toBe('银行卡需要填写开户行。')

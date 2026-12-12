@@ -1,4 +1,4 @@
-import { fetchEditorRecommendation, saveEditorRecommendation } from '../../app/features/content/api/editor-recommendation'
+import { fetchEditorRecommendation, saveEditorRecommendation } from '../../app/features/content/api/editorRecommendation'
 import type { Fetcher } from '../../app/services/http'
 
 it('reads and saves editor-owned copy with a string article id and explicit version', async () => {

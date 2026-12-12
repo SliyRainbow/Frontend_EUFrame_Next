@@ -6,7 +6,7 @@ test.use({ locale: 'zh-CN' })
 test.skip(process.env.EUFRAME_E2E_FINANCE_PHASE !== '1', 'Runs after commerce acceptance and the isolated settlement hold is advanced')
 
 async function field(page: Page, id: string, value: string) {
-  await page.getByTestId(id).locator('input, textarea').fill(value)
+  await page.locator(`[data-testid="${id}"]:is(input, textarea), [data-testid="${id}"] :is(input, textarea)`).fill(value)
 }
 
 async function action(page: Page, method: string, path: string, click: () => Promise<void>) {

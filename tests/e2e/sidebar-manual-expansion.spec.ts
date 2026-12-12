@@ -12,7 +12,7 @@ test('sidebar navigation keeps submenus closed until their arrow is activated', 
     terms: [{ id: String(index + 10), dimensionId: String(index + 1), key: 'first', nameZh: '第一分类', nameEn: 'First', active: true, position: 0, description: null, parentId: null }]
   })) })))
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => route.fulfill(fulfill({ items: [], nextCursor: null, hasMore: false, size: 20 })))
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const mobile = info.project.name.includes('mobile')
   async function sidebar() {

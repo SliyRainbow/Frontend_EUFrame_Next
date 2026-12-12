@@ -1,5 +1,6 @@
 import { httpFailure } from '../fixtures/api-problem'
 import {
+  fetchExperienceLogs,
   fetchSignInCalendar,
   performSignIn,
   type SignInCalendarVO,
@@ -105,6 +106,36 @@ describe('growth service', () => {
     it('propagates business error message', async () => {
       const fetcher = vi.fn(async () => (Promise.reject(httpFailure(400, "api.invalid_request", '今日已签到')))) as unknown as Fetcher
       await expect(performSignIn({ fetcher, token: 'tok' })).rejects.toThrow('今日已签到')
+    })
+  })
+
+  describe('fetchExperienceLogs', () => {
+    it('forwards page and size to /api/v1/growth/experience-logs', async () => {
+      const calls: Array<{ url: string; options: unknown }> = []
+      const fetcher = vi.fn(async (url: string, options: unknown) => {
+        calls.push({ url, options })
+        return {
+          data: {
+            content: [{ description: '每日签到', changeExp: 5, createTime: '2026-12-08 09:00' }],
+            totalElements: 1,
+            totalPages: 1,
+            number: 0,
+            size: 10
+          }
+        }
+      }) as unknown as Fetcher
+
+      const page = await fetchExperienceLogs({ page: 2, size: 10 }, { fetcher, token: 'tok' })
+      expect(page.content).toHaveLength(1)
+      expect(calls[0]).toEqual({
+        url: '/api/v1/growth/experience-logs',
+        options: {
+          retry: false,
+          headers: { Authorization: 'Bearer tok' },
+          query: { page: 2, size: 10 },
+          credentials: 'omit'
+        }
+      })
     })
   })
 })

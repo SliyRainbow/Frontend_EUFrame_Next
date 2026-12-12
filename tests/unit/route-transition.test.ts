@@ -3,7 +3,7 @@ import {
   isCrossLayoutNavigation,
   resolveRouteLayout,
   setupCrossLayoutViewTransition
-} from '../../app/utils/route-transition'
+} from '../../app/utils/routeTransition'
 
 const gsapMocks = vi.hoisted(() => ({
   killTweensOf: vi.fn(),

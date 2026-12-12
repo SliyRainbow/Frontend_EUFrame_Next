@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createContentDraft, createVideoEpisode } from '../../../app/features/content/model/content-draft'
+import { createContentDraft, createVideoEpisode } from '../../../app/features/content/model/draft'
 import ContentEditorShell from '../../../app/components/content/editor/ContentEditorShell.vue'
 import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 

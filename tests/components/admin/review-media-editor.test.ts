@@ -1,11 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ReviewMediaEditor from '../../../app/components/admin/review/ReviewMediaEditor.vue'
-import type { ReviewMediaItem } from '../../../app/features/content/model/content-review'
+import type { ReviewMediaItem } from '../../../app/features/content/model/review'
 
 const createTask = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../app/composables/content/useMediaUpload', () => ({ useMediaUpload: () => ({ createTask }) }))
+vi.mock('../../../app/composables/media/useMediaUpload', () => ({ useMediaUpload: () => ({ createTask }) }))
 
 function image(): ReviewMediaItem {
   return {

@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import TopbarSearch from '../../../app/components/layout/TopbarSearch.vue'
-import { adminNavigationGroups, adminNavigationPages } from '../../../app/config/admin-navigation'
+import { adminNavigationGroups, adminNavigationPages } from '../../../app/config/adminNavigation'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const global = {
@@ -68,6 +68,8 @@ describe('TopbarSearch', () => {
 
     expect(contentSuggestMock).toHaveBeenCalledWith('rai', expect.anything())
     const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+    expect(input.classes()).toEqual(expect.arrayContaining(['rounded-t-[20px]', 'rounded-b-none']))
+    expect(wrapper.get('[data-testid="topbar-search-dock"]').classes()).toEqual(expect.arrayContaining(['top-full', 'rounded-b-[20px]']))
     // 第 0 项是输入词本身（"查看全部"行为），后面跟着 backend 返回的两条
     expect(panel.findAll('li')).toHaveLength(3)
     expect(wrapper.get('[data-testid="topbar-search-suggestion-1"]').text()).toContain('rain')

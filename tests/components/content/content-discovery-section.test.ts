@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import type { ContentFeedHandle } from '../../../app/composables/content/useContentFeed'
-import type { ContentFeedItem } from '../../../app/features/content/model/content-feed'
+import type { ContentFeedItem } from '../../../app/features/content/model/feed'
 import ContentDiscoverySection from '../../../app/components/content/common/ContentDiscoverySection.vue'
 
 function feed() {

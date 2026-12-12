@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchReadableLiteratureChapter } from '../../app/features/content/api/literature-chapters'
+import { fetchReadableLiteratureChapter } from '../../app/features/content/api/literatureChapters'
 import {
   deleteContentArticle,
   discardContentRevision,
   fetchEditableChapterBody
-} from '../../app/features/content/api/content-authoring'
+} from '../../app/features/content/api/authoring'
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(data: unknown) {

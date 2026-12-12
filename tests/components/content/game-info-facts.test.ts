@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import GameInfoFacts from '../../../app/components/content/detail/GameInfoFacts.vue'
-import type { GameInfoSummary } from '../../../app/features/content/presentation/content-game-info'
+import type { GameInfoSummary } from '../../../app/features/content/presentation/gameInfo'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
 const empty: GameInfoSummary = { platforms: [], versions: [], developer: '', engine: '', releaseDate: '' }

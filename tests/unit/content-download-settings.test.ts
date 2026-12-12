@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createContentDraft, createVideoEpisode, serializeContentDraft } from '../../app/features/content/model/content-draft'
-import { draftDownloadResources } from '../../app/features/content/model/content-download-settings'
-import { buildDownloadManifest } from '../../app/features/content/presentation/content-download-manifest'
-import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
+import { createContentDraft, createVideoEpisode, serializeContentDraft } from '../../app/features/content/model/draft'
+import {
+  draftDownloadResources,
+  extraDownloadAttachments,
+  resolveAssetDownloadPolicy,
+  updateAssetDownloadPolicy,
+  updateBatchAssetDownloadPolicies
+} from '../../app/features/content/model/downloadSettings'
+import { buildDownloadManifest } from '../../app/features/content/presentation/downloadManifest'
+import type { ContentArticleDetail } from '../../app/features/content/model/article'
 
 describe('resource download settings', () => {
   it('deduplicates repeated files and keeps conditions and independent attachments out of the body', () => {
@@ -41,5 +47,37 @@ describe('resource download settings', () => {
       downloads: { resources: [], ebookPolicy: 'DISABLED', ebookAllowed: false } } as unknown as ContentArticleDetail
     expect(buildDownloadManifest(article)[0]?.resources).toHaveLength(3)
     expect(buildDownloadManifest(article)[0]?.resources.every(resource => resource.allowed === false)).toBe(true)
+  })
+
+  it('defaults standalone work cover to ALLOW and updates inline / batch policies without losing extra attachments', () => {
+    const draft = createContentDraft('GALLERY')
+    draft.coverAssetId = 'cover-only'
+    draft.gallery.images = [
+      { assetId: 'img-1', title: 'A', caption: '', altText: '' },
+      { assetId: 'img-2', title: 'B', caption: '', altText: '' }
+    ]
+    draft.downloads = {
+      resources: [
+        { assetId: 'cover-only', policy: 'PASS' },
+        { assetId: 'extra-pdf', policy: 'SIGNIN', filename: 'guide.pdf' }
+      ],
+      ebookPolicy: 'ALLOW'
+    }
+
+    // 独立主封面固定收敛为允许下载（ALLOW），额外附件独立保留
+    const initial = draftDownloadResources(draft)
+    expect(initial.find(item => item.assetId === 'cover-only')?.policy).toBe('ALLOW')
+    expect(extraDownloadAttachments(draft)).toEqual([{ assetId: 'extra-pdf', policy: 'SIGNIN', filename: 'guide.pdf' }])
+
+    // 批量修改图集原图下载条件后，额外附件与独立封面不受影响
+    draft.downloads = updateBatchAssetDownloadPolicies(draft, ['img-1', 'img-2'], 'PASS')
+    expect(resolveAssetDownloadPolicy(draft.downloads, 'img-1')).toBe('PASS')
+    expect(resolveAssetDownloadPolicy(draft.downloads, 'img-2')).toBe('PASS')
+    expect(extraDownloadAttachments(draft)).toEqual([{ assetId: 'extra-pdf', policy: 'SIGNIN', filename: 'guide.pdf' }])
+
+    // 单图精细覆盖为禁止下载
+    draft.downloads = updateAssetDownloadPolicy(draft, 'img-2', 'DISABLED')
+    expect(resolveAssetDownloadPolicy(draft.downloads, 'img-1')).toBe('PASS')
+    expect(resolveAssetDownloadPolicy(draft.downloads, 'img-2')).toBe('DISABLED')
   })
 })

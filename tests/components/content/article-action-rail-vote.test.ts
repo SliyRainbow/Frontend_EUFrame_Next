@@ -1,7 +1,10 @@
 import { mount } from '@vue/test-utils'
+import { createSSRApp, defineComponent, h } from 'vue'
+import { renderToString, type SSRContext } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import ArticleActionRail from '../../../app/components/content/common/ArticleActionRail.vue'
-import type { ArticleActionView } from '../../../app/features/content/api/article-detail'
+import MentionPicker from '../../../app/components/content/editor/MentionPicker.vue'
+import type { ArticleActionView } from '../../../app/features/content/api/articleDetail'
 
 /**
  * 操作栏的投票组（论坛帖子评分：△ 顶 · 总分 · ▽ 踩）。
@@ -100,5 +103,36 @@ describe('ArticleActionRail vote group', () => {
 
     const keys = wrapper.findAll('[data-action-key]').map(el => el.attributes('data-action-key'))
     expect(keys).toEqual(['favorite', 'score', 'scoreDown'])
+  })
+
+  it('hydrates SSR output alongside MentionPicker without Teleport node mismatches', async () => {
+    const createTree = () => {
+      const app = createSSRApp({
+        render: () => [
+          h(ArticleActionRail, { actions: [plainAction], showReport: true }),
+          h(MentionPicker, { open: false, anchor: null })
+        ]
+      })
+      app.component('UIcon', defineComponent({
+        props: { name: { type: String, default: '' } },
+        setup: props => () => h('span', { name: props.name })
+      }))
+      return app
+    }
+
+    const ssrContext: SSRContext = {}
+    const ssrHtml = await renderToString(createTree(), ssrContext)
+    const originalBody = document.body.innerHTML
+    try {
+      document.body.innerHTML = `${ssrContext.teleports?.body ?? ''}<div id="ssr-root">${ssrHtml}</div>`
+      const warnings: string[] = []
+      const clientApp = createTree()
+      clientApp.config.warnHandler = (msg) => { warnings.push(msg) }
+      clientApp.mount(document.getElementById('ssr-root')!)
+      expect(warnings).toEqual([])
+      clientApp.unmount()
+    } finally {
+      document.body.innerHTML = originalBody
+    }
   })
 })

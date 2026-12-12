@@ -16,7 +16,7 @@ import {
   dispatchHttpError,
   type ErrorDispatchDeps,
   type FeedbackLike
-} from '../../app/services/http-error-dispatch'
+} from '../../app/services/httpErrorDispatch'
 
 interface ToastCall { variant: 'success' | 'error' | 'warning' | 'info'; input: unknown }
 
@@ -35,15 +35,15 @@ function makeDeps(authed: boolean) {
   const { feedback, calls } = makeFeedback()
   const isAuthenticated = ref(authed)
   const logout = vi.fn(() => { isAuthenticated.value = false })
-  const goToAuthPage = vi.fn()
+  const openAuthDialog = vi.fn()
   const deps: ErrorDispatchDeps = {
     feedback,
     isAuthenticated,
     logout,
-    goToAuthPage,
+    openAuthDialog,
     t: (key: string) => `i18n:${key}`
   }
-  return { deps, calls, logout, goToAuthPage, isAuthenticated }
+  return { deps, calls, logout, openAuthDialog, isAuthenticated }
 }
 
 function err(status: number, message = '', mutate?: (e: ApiError) => void, code = ''): ApiError {
@@ -55,38 +55,38 @@ function err(status: number, message = '', mutate?: (e: ApiError) => void, code 
 
 describe('dispatchHttpError', () => {
   it('401 while authed: logout + warn loginExpired + open login dialog', () => {
-    const { deps, calls, logout, goToAuthPage, isAuthenticated } = makeDeps(true)
+    const { deps, calls, logout, openAuthDialog, isAuthenticated } = makeDeps(true)
     dispatchHttpError(err(401, 'token expired'), deps)
     expect(logout).toHaveBeenCalledTimes(1)
     expect(isAuthenticated.value).toBe(false)
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(calls).toEqual([
       { variant: 'warning', input: { title: 'i18n:feedback.loginExpired' } }
     ])
   })
 
   it('401 while guest: warn loginRequired without opening dialog', () => {
-    const { deps, calls, logout, goToAuthPage } = makeDeps(false)
+    const { deps, calls, logout, openAuthDialog } = makeDeps(false)
     dispatchHttpError(err(401, 'unauthenticated'), deps)
     expect(logout).not.toHaveBeenCalled()
-    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(openAuthDialog).not.toHaveBeenCalled()
     expect(calls).toEqual([
       { variant: 'warning', input: { title: 'i18n:feedback.loginRequired' } }
     ])
   })
 
   it('does not revoke an existing user session when password login is rejected', () => {
-    const { deps, logout, goToAuthPage } = makeDeps(true)
+    const { deps, logout, openAuthDialog } = makeDeps(true)
     dispatchHttpError(err(401, '账号或密码错误', undefined, 'auth.invalid_credentials'), deps)
     expect(logout).not.toHaveBeenCalled()
-    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(openAuthDialog).not.toHaveBeenCalled()
   })
 
   it('401 silent while authed: still logs out but skips toast / dialog', () => {
-    const { deps, calls, logout, goToAuthPage } = makeDeps(true)
+    const { deps, calls, logout, openAuthDialog } = makeDeps(true)
     dispatchHttpError(err(401, 'token expired', (e) => { e.silent = true }), deps)
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(openAuthDialog).not.toHaveBeenCalled()
     expect(calls).toEqual([])
   })
 
@@ -98,11 +98,11 @@ describe('dispatchHttpError', () => {
 
   it('auth.refresh_rejected: leaves the ended session to the refresh coordinator, which already cleaned up and said so', () => {
     for (const authed of [true, false]) {
-      const { deps, calls, logout, goToAuthPage } = makeDeps(authed)
+      const { deps, calls, logout, openAuthDialog } = makeDeps(authed)
       dispatchHttpError(err(401, '登录状态已失效，请重新登录', undefined, 'auth.refresh_rejected'), deps)
       // 本地还登录着只可能是刷新途中换了人：不能替新会话登出
       expect(logout).not.toHaveBeenCalled()
-      expect(goToAuthPage).not.toHaveBeenCalled()
+      expect(openAuthDialog).not.toHaveBeenCalled()
       expect(calls).toEqual([])
     }
   })
@@ -122,10 +122,10 @@ describe('dispatchHttpError', () => {
   })
 
   it('announces an ended session once: clears it and says it expired', () => {
-    const { deps, calls, logout, goToAuthPage } = makeDeps(true)
+    const { deps, calls, logout, openAuthDialog } = makeDeps(true)
     announceSessionEnded(deps)
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(openAuthDialog).not.toHaveBeenCalled()
     expect(calls).toEqual([
       { variant: 'warning', input: { title: 'i18n:feedback.loginExpired' } }
     ])
@@ -140,10 +140,10 @@ describe('dispatchHttpError', () => {
   })
 
   it('content.rating_restricted: leaves the content rating gate to the detail page', () => {
-    const { deps, calls, goToAuthPage, logout } = makeDeps(false)
+    const { deps, calls, openAuthDialog, logout } = makeDeps(false)
     dispatchHttpError(err(403, 'content rating restricted', undefined, 'content.rating_restricted'), deps)
     expect(calls).toEqual([])
-    expect(goToAuthPage).not.toHaveBeenCalled()
+    expect(openAuthDialog).not.toHaveBeenCalled()
     expect(logout).not.toHaveBeenCalled()
   })
 

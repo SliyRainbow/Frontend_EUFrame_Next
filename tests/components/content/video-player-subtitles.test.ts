@@ -6,17 +6,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayerPanel.vue'
-import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../../app/features/content/api/media-files'
-import type { VideoPlayerDTO, VideoPlayerSubtitle } from '../../../app/features/content/model/video-detail'
+import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../../app/features/media/api/files'
+import type { VideoPlayerDTO, VideoPlayerSubtitle } from '../../../app/features/content/model/videoDetail'
 
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
-vi.mock('../../../app/features/content/api/media-files', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../app/features/content/api/media-files')>(),
+vi.mock('../../../app/features/media/api/files', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../app/features/media/api/files')>(),
   loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
 }))
 const grants = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: grants.get }))
+vi.mock('../../../app/features/media/api/assets', () => ({ getMediaAssetAccess: grants.get }))
 const session = { sessionKey: ref('guest:1') }
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 

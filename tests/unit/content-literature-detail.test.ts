@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mapContentArticleToLiteratureDetail } from '../../app/features/content/presentation/content-literature-detail'
-import type { ContentArticleDetail, LiteratureChapterEntry } from '../../app/features/content/model/content-article'
+import { mapContentArticleToLiteratureDetail } from '../../app/features/content/presentation/literatureDetail'
+import type { ContentArticleDetail, LiteratureChapterEntry } from '../../app/features/content/model/article'
 
 function article(chapters: LiteratureChapterEntry[] = []): ContentArticleDetail {
   return {
-    id: '91', authorId: '7', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'story',
+    id: '91', authorId: '7', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC',
     title: 'The Long Read', summary: 'A quiet summary', bodyHtml: '<p>An introduction</p>', rating: 'GENERAL',
     publishedAt: '2026-08-07T08:00:00Z', updatedAt: '2026-08-08T09:00:00Z', version: 3, tags: ['Story'], taxonomy: [],
     cover: { id: 'c', url: '/cover.jpg', mimeType: 'image/jpeg', byteSize: 10, durationMs: null, width: 600, height: 800 },

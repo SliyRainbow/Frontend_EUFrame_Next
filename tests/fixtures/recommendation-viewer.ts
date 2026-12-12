@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { apiProblem } from './api-problem'
 import { mockAuthenticatedBackground } from './authenticated-background'
+import { gotoWithLoginDialog } from './auth-dialog'
 
 /** Establish a browser-only viewer without creating accounts or writing to the live backend. */
 export async function signInRecommendationViewer(page: Page, redirect: string) {
@@ -18,8 +19,7 @@ export async function signInRecommendationViewer(page: Page, redirect: string) {
   await page.route('**/api/v1/messages/**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0,\"content\":[]}}" }))
   await page.route('**/api/v1/recommendations/interests', route => route.fulfill({ contentType: 'application/json',
     body: "{\"data\":{\"options\":[],\"declared\":[],\"onboardingPending\":false}}" }))
-  await page.goto('/auth/login?redirect=' + encodeURIComponent(redirect))
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await gotoWithLoginDialog(page, redirect)
   await page.getByTestId('auth-login-account').fill(user.username)
   await page.getByTestId('auth-login-password').fill('Password1234')
   await page.getByTestId('auth-login-submit').click()

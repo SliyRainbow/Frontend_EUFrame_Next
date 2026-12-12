@@ -5,10 +5,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import PassPlansPage from '../../app/pages/admin/content-pass-plans.vue'
-import type { PassPlan } from '../../app/features/content-pass/api/content-pass-admin'
+import type { PassPlan } from '../../app/features/content-pass/api/admin'
 
 const api = vi.hoisted(() => ({ fetchPassPlans: vi.fn(), deletePassPlan: vi.fn(), createPassPlan: vi.fn(), updatePassPlan: vi.fn() }))
-vi.mock('../../app/features/content-pass/api/content-pass-admin', () => api)
+vi.mock('../../app/features/content-pass/api/admin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

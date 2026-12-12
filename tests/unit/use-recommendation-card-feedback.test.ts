@@ -10,8 +10,8 @@ import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useRecommendationCardFeedback } from '../../app/composables/recommendation/useRecommendationCardFeedback'
 import { ApiError } from '../../app/services/http'
-import { fetchNotInterestedOptions } from '../../app/features/recommendation/api/recommendation-explanation'
-import { markNotInterested, undoNotInterested } from '../../app/features/recommendation/api/not-interested'
+import { fetchNotInterestedOptions } from '../../app/features/recommendation/api/explanation'
+import { markNotInterested, undoNotInterested } from '../../app/features/recommendation/api/notInterested'
 import { reportRecommendationExposure } from '../../app/features/recommendation/api/recommendations'
 import type { NotInterestedOptions } from '../../app/features/recommendation/model/recommendation'
 
@@ -20,10 +20,10 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
   const session = { isAuthenticated: ref(true), sessionKey: ref('1:7:USER') }
   return { useAuthSession: () => session }
 })
-vi.mock('../../app/features/recommendation/api/recommendation-explanation', () => ({
+vi.mock('../../app/features/recommendation/api/explanation', () => ({
   fetchNotInterestedOptions: vi.fn()
 }))
-vi.mock('../../app/features/recommendation/api/not-interested', () => ({
+vi.mock('../../app/features/recommendation/api/notInterested', () => ({
   markNotInterested: vi.fn(),
   undoNotInterested: vi.fn()
 }))

@@ -4,7 +4,7 @@ import StorefrontDiscovery from '../../../app/components/commerce/StorefrontDisc
 import type { StorefrontProduct } from '../../../app/features/commerce/model/storefront'
 
 const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path + \'?category=\' + to.query.category"><slot /></a>' } } }
-const product: StorefrontProduct = { id: '111', title: '溯光钥匙扣', coverUrl: null, minPriceAmount: null, minPricePoints: 499,
+const product: StorefrontProduct = { id: '111', title: '溯光钥匙扣', coverUrl: null, videoUrl: null, minPriceAmount: null, minPricePoints: 499,
   categoryId: '10', merchantId: '1', merchantName: '测试店', merchantAvatarUrl: null, subtitle: null, description: null,
   imageUrls: [], attributes: [], listedAt: null, originalAmount: null, originalPoints: 998, soldOut: false, skus: [],
   skuCount: 1, productDiscount: { name: '消费立减', rate: '0.50', endsAt: null } }

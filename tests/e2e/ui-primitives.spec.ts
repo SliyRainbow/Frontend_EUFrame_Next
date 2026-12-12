@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -37,7 +38,7 @@ test('shared confirmation keeps its theme, focus and pending action at all viewp
     await pending
     await fulfill(route, null)
   })
-  await page.goto('/auth/login?redirect=%2Fcreator%2Ftopics')
+  await gotoWithLoginDialog(page, '/creator/topics')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill(user.username)
   await page.getByTestId('auth-login-password').fill('Password1234')

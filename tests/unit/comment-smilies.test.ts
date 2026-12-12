@@ -1,4 +1,4 @@
-import { sanitizeRichText } from '../../app/features/content/presentation/rich-text-sanitizer'
+import { sanitizeRichText } from '../../app/features/content/presentation/richTextSanitizer'
 import { smileyFromUrl, smileyUrl } from '../../app/utils/smilies'
 
 describe('rich comment smilies', () => {

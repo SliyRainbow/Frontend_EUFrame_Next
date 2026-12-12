@@ -23,7 +23,7 @@ const Host = defineComponent({ components: { ChapterPage }, template: '<Suspense
 
 function article() {
   return {
-    id: 9, authorId: 7, type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', slug: 'night', title: '长夜', summary: '',
+    id: 9, authorId: 7, type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', title: '长夜', summary: '',
     bodyHtml: '', rating: 'GENERAL', publishedAt: '2026-08-01T00:00:00Z', updatedAt: '2026-08-02T00:00:00Z', version: 1,
     tags: [], taxonomy: [], cover: null, author: { id: 7, displayName: '星光作者', avatarUrl: null },
     stats: { views: 1, likes: 0, comments: 0, favorites: 0 },

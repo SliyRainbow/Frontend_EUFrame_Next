@@ -1,4 +1,4 @@
-import { fetchForumHighlights, fetchForumHighlightSlots, saveForumHighlightSlots } from '../../app/features/forum/api/forum-highlights'
+import { fetchForumHighlights, fetchForumHighlightSlots, saveForumHighlightSlots } from '../../app/features/forum/api/highlights'
 import type { Fetcher } from '../../app/services/http'
 
 it('preserves topic ids and rejects unsafe image URLs in public and management views', async () => {

@@ -11,13 +11,13 @@ import type {
   MediaSource,
   MusicTrack,
   VideoEpisode
-} from '../../../app/features/content/model/content-article'
+} from '../../../app/features/content/model/article'
 
 // 播放器是异步加载的：测试结束就卸载，晚到的加载见到已卸载会直接放弃，不会在桩件撤掉后去跑真的播放器
 
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
-vi.mock('../../../app/features/content/api/media-files', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../app/features/content/api/media-files')>(),
+vi.mock('../../../app/features/media/api/files', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../app/features/media/api/files')>(),
   loadSubtitleBlobUrl: vi.fn(async (url: string) => `blob:${url}`)
 }))
 
@@ -42,7 +42,7 @@ function media(id: string, url: string, mimeType = 'application/octet-stream'): 
 
 function article(content: ArticleTypedContent, overrides: Partial<ContentArticleDetail> = {}): ContentArticleDetail {
   return {
-    id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', slug: null, title: '送审作品', summary: '简介',
+    id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', title: '送审作品', summary: '简介',
     bodyHtml: '<p>正文</p>', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 1, tags: ['标签'], taxonomy: [],
     cover: media('cover', '/cover.jpg', 'image/jpeg'), author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
     content, ...overrides
@@ -120,8 +120,9 @@ describe('ReviewArticlePreview', () => {
     await queueToggle.trigger('change')
     await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
     await flushPromises()
-    // 第二首没有歌词：不拿第一首的顶上，也不留空的歌词区
-    expect(wrapper.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
+    // 第二首没有歌词：不拿第一首的顶上，而是回退展示无歌词纯音乐提示
+    expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).not.toContain('第一首的歌词')
+    expect(wrapper.find('[data-testid="music-lyrics-empty"]').exists()).toBe(true)
   })
 
   it('renders game and literature signature stages independently above the body card and shows download policies', () => {

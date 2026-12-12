@@ -62,7 +62,7 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
     const [width, height] = options.size ?? [1600, 900]
     await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#40545e"/><circle cx="75%" cy="25%" r="15%" fill="#eddaa7"/><path d="M0 ${height} L${width * .35} ${height * .4} L${width * .7} ${height} Z" fill="#9dbab0"/></svg>` })
   })
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator('a[href="/community"]').first().click()

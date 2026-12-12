@@ -22,6 +22,7 @@ function product(id: string): StorefrontProduct {
     subtitle: null,
     description: null,
     coverUrl: null,
+    videoUrl: null,
     imageUrls: [],
     attributes: [],
     listedAt: '2026-09-20T08:00:00Z',

@@ -25,7 +25,7 @@ async function openGallery(page: Page) {
     const cover = items[index]!.cover
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${cover.width}" height="${cover.height}" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><rect width="800" height="600" fill="#746186"/><circle cx="560" cy="160" r="100" fill="#eee0f6"/><path d="M0 500L230 240 420 470 610 310 800 540V600H0Z" fill="#b797ce"/></svg>` })
   })
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="gallery"]').click()

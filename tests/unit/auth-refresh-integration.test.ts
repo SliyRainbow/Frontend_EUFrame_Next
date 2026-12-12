@@ -2,8 +2,8 @@ import { httpFailure } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { ApiError, registerHttpErrorHook, registerRequestReplayer, unwrap } from '../../app/services/http'
-import { createRefreshCoordinator } from '../../app/services/auth/refresh-coordinator'
-import { announceSessionEnded, dispatchHttpError } from '../../app/services/http-error-dispatch'
+import { createRefreshCoordinator } from '../../app/services/auth/refreshCoordinator'
+import { announceSessionEnded, dispatchHttpError } from '../../app/services/httpErrorDispatch'
 
 /** 钩子在下一个宏任务才收到通知 */
 const flushErrorHooks = () => new Promise<void>(resolve => setTimeout(resolve, 0))
@@ -48,7 +48,7 @@ describe('HTTP and refresh coordinator together', () => {
     const feedback = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
     const isAuthenticated = ref(true)
     const deps = {
-      feedback, isAuthenticated, goToAuthPage: vi.fn(), t: (key: string) => key,
+      feedback, isAuthenticated, openAuthDialog: vi.fn(), t: (key: string) => key,
       logout: () => { isAuthenticated.value = false }
     }
     const coordinator = createRefreshCoordinator({}, {

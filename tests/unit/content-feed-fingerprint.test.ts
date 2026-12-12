@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFingerprint, sameFingerprint } from '../../app/composables/content/content-feed-runtime'
+import { buildFingerprint, sameFingerprint } from '../../app/composables/content/feedRuntime'
 
 // 分类必须并入指纹，否则切换子分类会复用上一个分类的分页/缓存槽（错误结果）。
 describe('content feed fingerprint category isolation', () => {

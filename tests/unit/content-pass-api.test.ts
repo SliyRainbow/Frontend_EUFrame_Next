@@ -9,13 +9,13 @@ import {
   fetchPassOverview,
   isStalePassOfferError,
   purchasePass
-} from '../../app/features/content-pass/api/content-pass'
+} from '../../app/features/content-pass/api/contentPass'
 import {
   createPassPlan,
   deletePassPlan,
   fetchPassPlans,
   updatePassPlan
-} from '../../app/features/content-pass/api/content-pass-admin'
+} from '../../app/features/content-pass/api/admin'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 interface RecordedOptions {

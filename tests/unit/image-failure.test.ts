@@ -1,6 +1,6 @@
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
-import { vImageFailure } from '../../app/utils/image-failure'
+import { vImageFailure } from '../../app/utils/imageFailure'
 
 const Harness = defineComponent({
   props: { src: { type: String, required: true }, onFailure: { type: Function, required: true } },

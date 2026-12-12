@@ -5,7 +5,7 @@
  * 什么时候该给表单、两个动作的忙碌标记会不会互相污染、失败后按钮能不能恢复。
  */
 import { useMerchantApplication } from '../../app/composables/commerce/useMerchantApplication'
-import type { MerchantApplication } from '../../app/features/commerce/model/merchant-application'
+import type { MerchantApplication } from '../../app/features/commerce/model/merchantApplication'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { effectScope } from 'vue'
 

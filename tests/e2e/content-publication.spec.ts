@@ -112,7 +112,7 @@ test('five content types preserve publication, review and revision boundaries th
         await reviewer.goto(`/admin/content?review=${id}`)
         await expect(reviewer.getByTestId('review-version-proposed')).toBeVisible()
         await reviewer.getByTestId('review-reject').click()
-        await reviewer.getByTestId('review-reason-text').locator('textarea').fill('请核对新标题。')
+        await reviewer.getByTestId('review-reason-text').fill('请核对新标题。')
         await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-reason-confirm').click())
         expect((await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data.title).toBe(title)
         await author.reload()

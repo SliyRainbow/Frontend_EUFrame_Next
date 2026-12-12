@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { loginLiveFixture } from '../fixtures/live-login'
 
 test.use({ locale: 'zh-CN' })
@@ -37,8 +38,8 @@ test('email registration, protected email change and password recovery revoke ol
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
 
-  await page.goto('/auth/register')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await gotoWithLoginDialog(page)
+  await page.getByTestId('auth-dialog').getByTestId('auth-link-register').click()
   await page.getByTestId('auth-register-username').fill(`identity-${device}`)
   await page.getByTestId('auth-register-nickname').fill(`邮箱验收 ${device}`)
   await page.getByTestId('auth-register-email').fill(email)
@@ -75,8 +76,8 @@ test('email registration, protected email change and password recovery revoke ol
     const recovery = await recoveryContext.newPage()
     recovery.setDefaultTimeout(15_000)
     recovery.on('pageerror', error => errors.push(error.message))
-    await recovery.goto('/auth/forgot-password')
-    await expect(recovery.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+    await gotoWithLoginDialog(recovery)
+    await recovery.getByTestId('auth-dialog').getByTestId('auth-link-forgot-password').click()
     await recovery.getByTestId('auth-reset-email').fill(changedEmail)
     await submit(recovery, '/api/v1/auth/password/reset/code', () => recovery.getByTestId('auth-reset-send').click(), 204)
     const resetCode = await emailCode(request, changedEmail, '找回密码验证码')

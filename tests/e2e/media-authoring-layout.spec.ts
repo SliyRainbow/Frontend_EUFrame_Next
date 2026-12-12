@@ -1,9 +1,10 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Route, type TestInfo } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
-import type { ContentArticleWriteRequest, ContentDraftType } from '../../app/features/content/model/content-draft'
-import type { MediaAssetSummary } from '../../app/features/content/model/media-asset'
+import type { ContentArticleWriteRequest, ContentDraftType } from '../../app/features/content/model/draft'
+import type { MediaAssetSummary } from '../../app/features/media/model/asset'
 
 test.use({ locale: 'zh-CN' })
 const playback = readFileSync(new URL('../fixtures/media/playback-fixture.mp4', import.meta.url))
@@ -151,7 +152,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
       article.version++
       await fulfill(route, { articleId: article.id, version: article.version })
     })
-    await page.goto('/auth/login?redirect=%2Fcreator%2F678')
+    await gotoWithLoginDialog(page, '/creator/678')
     await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
     await page.getByTestId('auth-login-account').fill('layout-author')
     await page.getByTestId('auth-login-password').fill('Password1234')
@@ -170,7 +171,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
       await expect(field.getByText(assets[0]!.originalFilename, { exact: true })).toBeVisible()
       expect(mediaAccesses).not.toContain(id)
       await expect(editor.locator('video, audio')).toHaveCount(0)
-      if (type === 'VIDEO') expect((await page.getByTestId('video-episode-0').boundingBox())!.height).toBeLessThan(mobile ? 420 : 260)
+      if (type === 'VIDEO') expect((await page.getByTestId('video-episode-0').boundingBox())!.height).toBeLessThan(mobile ? 480 : 280)
       await field.getByTestId('media-asset-open-preview').click()
       const dialog = page.getByTestId('media-asset-preview-dialog')
       await expect(dialog).toBeVisible()

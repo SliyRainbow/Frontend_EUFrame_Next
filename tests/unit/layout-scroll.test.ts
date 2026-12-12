@@ -1,5 +1,5 @@
-import { applyPendingLayoutScroll, findPendingLayoutScrollContainer } from '../../app/utils/layout-scroll'
-import { peekPendingScroll, setPendingScroll, takePendingScroll } from '../../app/utils/page-scroll-buffer'
+import { applyPendingLayoutScroll, findPendingLayoutScrollContainer } from '../../app/utils/layoutScroll'
+import { peekPendingScroll, setPendingScroll, takePendingScroll } from '../../app/utils/pageScrollBuffer'
 import routerOptions from '../../app/router.options'
 import type { RouteLocationNormalized } from 'vue-router'
 

@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import VideoPage from '../../app/pages/video/index.vue'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/taxonomy'
 
 const feeds = vi.hoisted(() => {
   function makeFeed() {
@@ -31,7 +31,7 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({
 }))
 
 const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
-vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 
 function catalog(): ContentTaxonomyCatalog {
   return {

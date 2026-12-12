@@ -1,10 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { createAudioPlayerController, useAudioPlayer, type AudioAdapter, type AudioPlayerController } from '../../app/composables/content/useAudioPlayer'
+import { createAudioPlayerController, useAudioPlayer, type AudioAdapter, type AudioPlayerController } from '../../app/composables/music/useAudioPlayer'
 
 const grants = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../../app/features/content/api/content-media-assets', () => ({ getMediaAssetAccess: grants.get }))
+vi.mock('../../app/features/media/api/assets', () => ({ getMediaAssetAccess: grants.get }))
 
 function deferredPlay() {
   let resolve!: () => void

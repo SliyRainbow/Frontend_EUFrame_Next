@@ -7,7 +7,7 @@
  */
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { CONTENT_CARD_FEEDBACK } from '../../../app/composables/recommendation/content-card-feedback-context'
+import { CONTENT_CARD_FEEDBACK } from '../../../app/composables/recommendation/cardFeedbackContext'
 import ContentFeedbackCard from '../../../app/components/recommendation/ContentFeedbackCard.vue'
 import type { RecommendationCardFeedback } from '../../../app/composables/recommendation/useRecommendationCardFeedback'
 import type {

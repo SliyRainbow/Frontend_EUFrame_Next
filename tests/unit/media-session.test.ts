@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { hasMediaSession, requestMediaSession } from '../../app/utils/media-session'
+import { hasMediaSession, requestMediaSession } from '../../app/utils/mediaSession'
 
 const SESSION = 'euframe_media=sZ0wJ8m2Qy3vX1tK7pL4nR9cF6hD5bG2aE8uW0iO3yT'
 

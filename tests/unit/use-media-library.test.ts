@@ -1,12 +1,12 @@
 import { defineComponent, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
-import { useMediaLibrary } from '../../app/composables/content/useMediaLibrary'
+import { useMediaLibrary } from '../../app/composables/media/useMediaLibrary'
 import { ApiError } from '../../app/services/http'
-import type { MediaAssetCatalogPage, MediaAssetSummary } from '../../app/features/content/model/media-asset'
+import type { MediaAssetCatalogPage, MediaAssetSummary } from '../../app/features/media/model/asset'
 
 const api = vi.hoisted(() => ({ listMediaAssets: vi.fn(), renameMediaAsset: vi.fn(), deleteMediaAsset: vi.fn() }))
-vi.mock('../../app/features/content/api/content-media-assets', () => api)
+vi.mock('../../app/features/media/api/assets', () => api)
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 const item = (id: string): MediaAssetSummary => ({ id, originalFilename: `${id}.png`, kind: 'IMAGE', mimeType: 'image/png', byteSize: 100,

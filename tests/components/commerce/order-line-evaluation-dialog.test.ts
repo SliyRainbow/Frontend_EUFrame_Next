@@ -12,7 +12,7 @@ import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { OrderLine } from '../../../app/features/commerce/model/order'
 
 const evaluationApi = vi.hoisted(() => ({ submitEvaluation: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/product-evaluation', () => evaluationApi)
+vi.mock('../../../app/features/commerce/api/productEvaluation', () => evaluationApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

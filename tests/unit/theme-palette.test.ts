@@ -4,8 +4,8 @@
  * 头衔徽章按同一套色调取前景与底色，也一样看得清。
  */
 import { toneOf } from '../../app/utils/color'
-import { themeColors } from '../../app/features/theme/model/theme-palette'
-import type { Contrast, ThemePalette } from '../../app/features/theme/model/theme-settings'
+import { themeColors } from '../../app/features/theme/model/palette'
+import type { Contrast, ThemePalette } from '../../app/features/theme/model/settings'
 
 /** 独立计算生成配色的 WCAG 对比度，避免以配色实现自身作为测试预期。 */
 function contrastRatio(foreground: string, background: string): number {

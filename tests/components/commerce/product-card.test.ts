@@ -17,6 +17,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     subtitle: '限定款',
     description: null,
     coverUrl: null,
+    videoUrl: null,
     imageUrls: [],
     attributes: [],
     originalPoints: null, originalAmount: null,

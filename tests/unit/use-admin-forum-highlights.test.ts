@@ -3,11 +3,11 @@ import { flushPromises } from '@vue/test-utils'
 import { resetNuxtAppMock } from '#imports'
 import { ApiError } from '../../app/services/http'
 import { useAdminForumHighlights } from '../../app/composables/forum/useAdminForumHighlights'
-import type { ForumHighlightSlot } from '../../app/features/forum/model/forum-highlight'
+import type { ForumHighlightSlot } from '../../app/features/forum/model/highlight'
 
 const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), search: vi.fn() }))
-vi.mock('../../app/features/forum/api/forum-highlights', () => ({ fetchForumHighlightSlots: api.load, saveForumHighlightSlots: api.save }))
-vi.mock('../../app/features/forum/api/forum-admin', () => ({ fetchAdminForumTopics: api.search }))
+vi.mock('../../app/features/forum/api/highlights', () => ({ fetchForumHighlightSlots: api.load, saveForumHighlightSlots: api.save }))
+vi.mock('../../app/features/forum/api/admin', () => ({ fetchAdminForumTopics: api.search }))
 const session = { sessionKey: ref('A'), isBackoffice: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 const slots = (): ForumHighlightSlot[] => Array.from({ length: 5 }, (_, index) => ({

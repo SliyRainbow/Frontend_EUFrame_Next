@@ -6,7 +6,7 @@ import {
   createBrowserPolicyPatcher,
   createStorageOrigins,
   exactStorageOrigins
-} from '../../server/utils/storage-origins'
+} from '../../server/utils/storageOrigins'
 
 const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown> }))
 
@@ -188,7 +188,7 @@ describe('createBrowserPolicyPatcher', () => {
 })
 
 describe('storage origins plugin', () => {
-  const storageOriginsPlugin = '../../server/plugins/storage-origins'
+  const storageOriginsPlugin = '../../server/plugins/storageOrigins'
   const backend = { origins: ['https://file.eqmemory.cn'] as unknown, paymentOrigins: ['https://pay.example.test'] }
   const fetchMock = vi.fn(async (_url: string, _options?: unknown) => ({ data: { origins: backend.origins, payments: { formOrigins: backend.paymentOrigins } } }))
 

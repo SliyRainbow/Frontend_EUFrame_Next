@@ -6,14 +6,14 @@
  * 同一个工具栏在视频页显示真实图标、在游戏/图集/文学/音乐页显示占位圆。
  */
 import { describe, expect, it } from 'vitest'
-import { createEmptyVideoDetail } from '../../app/features/content/model/video-detail'
-import { createEmptyMusicDetail } from '../../app/features/content/model/music-detail'
-import { createEmptyGalleryDetail } from '../../app/features/content/model/gallery-detail'
-import { createEmptyLiteratureDetail } from '../../app/features/content/model/literature-detail'
-import { createEmptyGameDetail } from '../../app/features/content/model/game-detail'
-import { CONTENT_ACTION_DESCRIPTORS } from '../../app/features/content/model/article-view'
-import { buildContentActions } from '../../app/features/content/presentation/content-detail-presentation'
-import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
+import { createEmptyVideoDetail } from '../../app/features/content/model/videoDetail'
+import { createEmptyMusicDetail } from '../../app/features/content/model/musicDetail'
+import { createEmptyGalleryDetail } from '../../app/features/content/model/galleryDetail'
+import { createEmptyLiteratureDetail } from '../../app/features/content/model/literatureDetail'
+import { createEmptyGameDetail } from '../../app/features/content/model/gameDetail'
+import { CONTENT_ACTION_DESCRIPTORS } from '../../app/features/content/model/articleView'
+import { buildContentActions } from '../../app/features/content/presentation/detailPresentation'
+import type { ContentArticleDetail } from '../../app/features/content/model/article'
 
 const EMPTY_DETAILS = {
   video: createEmptyVideoDetail('1'),

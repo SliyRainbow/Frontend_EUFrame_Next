@@ -7,7 +7,7 @@
  */
 import { mount } from '@vue/test-utils'
 import DynamicTopicBody from '../../../app/components/feed/DynamicTopicBody.vue'
-import type { FollowingTopicItem } from '../../../app/features/feed/model/following-timeline'
+import type { FollowingTopicItem } from '../../../app/features/feed/model/followingTimeline'
 
 const global = {
   stubs: {
@@ -60,7 +60,7 @@ describe('DynamicTopicBody', () => {
     expect(body({ excerpt: '', previewWithheld: true, viewAccess: 'REPLY' })
       .get('[data-testid="dynamic-topic-restricted"]').text()).toBe('正文回复后可见')
     expect(body({ excerpt: '', previewWithheld: true, viewAccess: 'VIP' })
-      .get('[data-testid="dynamic-topic-restricted"]').text()).toBe('正文仅 VIP 可见')
+      .get('[data-testid="dynamic-topic-restricted"]').text()).toBe('正文仅通行证持有者可见')
     // 登录可见的帖子：查看者已经登录，说「登录后可见」反而误导
     expect(body({ excerpt: '', previewWithheld: true, viewAccess: 'SIGNIN' })
       .get('[data-testid="dynamic-topic-restricted"]').text()).toBe('正文请进入帖子查看')

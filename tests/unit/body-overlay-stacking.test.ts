@@ -38,9 +38,9 @@ describe('full-screen overlays teleported to body', () => {
       }))
     })
 
-    // ReportDialog uses a body teleport and anchors this stacking check.
+    // TopbarSearch uses a body teleport on mobile and anchors this stacking check.
     expect(overlays.map(overlay => overlay.file)).toEqual(expect.arrayContaining([
-      'app/components/common/ReportDialog.vue'
+      'app/components/layout/TopbarSearch.vue'
     ]))
     expect(overlays.filter(overlay => overlay.z === null || overlay.z <= SHELL_SIDEBAR_Z)).toEqual([])
   })

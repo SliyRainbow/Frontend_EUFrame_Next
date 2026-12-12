@@ -5,11 +5,14 @@
  * 未知路径回落到我的资产；已经在这一项的某个标签页上时点左栏不跳走；两种语言的文案都齐。
  */
 import {
+  ACCOUNT_GRID_ITEMS,
+  ACCOUNT_LIST_ITEMS,
   ACCOUNT_MENU_ITEMS,
+  ACCOUNT_WALLET_ITEM,
   accountRouteSegment,
   isOnAccountMenuItem,
   resolveAccountMenuItem
-} from '../../app/config/account-navigation'
+} from '../../app/config/accountNavigation'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
 
@@ -28,6 +31,9 @@ describe('account navigation', () => {
     expect(ACCOUNT_MENU_ITEMS.map(entry => entry.key)).toEqual([
       'wallet', 'growth', 'content-pass', 'appearance', 'orders', 'browsing', 'settings', 'merchant'
     ])
+    expect(ACCOUNT_WALLET_ITEM.key).toBe('wallet')
+    expect(ACCOUNT_GRID_ITEMS.map(entry => entry.key)).toEqual(['growth', 'content-pass', 'appearance', 'orders'])
+    expect(ACCOUNT_LIST_ITEMS.map(entry => entry.key)).toEqual(['browsing', 'settings', 'merchant'])
     expect(item('content-pass').pages).toBeUndefined()
     // 自己的外观：装扮在这里穿戴、也在这里买（装扮商城不进站点侧栏），主题自己做
     expect(item('appearance').pages?.map(page => page.key)).toEqual(['decorations', 'theme', 'decoration-shop'])
@@ -75,8 +81,12 @@ describe('account navigation', () => {
     expect(isOnAccountMenuItem(item('orders'), '/account/after-sales/77')).toBe(false)
   })
 
-  it('has copy for every item and tab in both languages', () => {
-    const keys = ACCOUNT_MENU_ITEMS.flatMap(entry => [entry.labelKey, ...(entry.pages ?? []).map(page => page.labelKey)])
+  it('has copy for every item, short grid label and tab in both languages', () => {
+    const keys = ACCOUNT_MENU_ITEMS.flatMap(entry => [
+      entry.labelKey,
+      ...(entry.shortLabelKey ? [entry.shortLabelKey] : []),
+      ...(entry.pages ?? []).map(page => page.labelKey)
+    ])
     for (const locale of [zhCN, enUS]) {
       for (const key of keys) expect(typeof message(locale, key), key).toBe('string')
     }

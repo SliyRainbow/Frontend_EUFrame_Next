@@ -1,8 +1,8 @@
 import { apiProblem } from '../fixtures/api-problem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchContentFeed, type ContentFeedFetcher } from '../../app/features/content/api/content-feed'
+import { fetchContentFeed, type ContentFeedFetcher } from '../../app/features/content/api/feed'
 import { registerRequestReplayer } from '../../app/services/http'
-import { createRefreshCoordinator } from '../../app/services/auth/refresh-coordinator'
+import { createRefreshCoordinator } from '../../app/services/auth/refreshCoordinator'
 
 const cleanup: Array<() => void> = []
 afterEach(() => { cleanup.splice(0).reverse().forEach(dispose => dispose()) })

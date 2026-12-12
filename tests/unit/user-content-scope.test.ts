@@ -4,8 +4,8 @@ import { resetNuxtImportMocks } from '#imports'
 import { useUserContent } from '../../app/composables/user/useUserContent'
 
 const api = vi.hoisted(() => ({ favorites: vi.fn() }))
-vi.mock('../../app/features/content/api/user-content', async () => ({
-  ...await vi.importActual('../../app/features/content/api/user-content'), fetchUserFavorites: api.favorites
+vi.mock('../../app/features/content/api/userContent', async () => ({
+  ...await vi.importActual('../../app/features/content/api/userContent'), fetchUserFavorites: api.favorites
 }))
 
 it('keeps an old private favorites response out of a new viewer scope', async () => {

@@ -1,15 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
-import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/music-detail'
+import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/musicDetail'
 const state = { detail: ref<MusicDetailDTO | null>(null), loaded: ref(true), commentsPending: ref(false), recommendationsPending: ref(false), error: ref<unknown>(null), load: vi.fn(async () => {}), loadDeferred: vi.fn(async () => {}) }
 const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:1'), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const interactions = { fetchStatus: vi.fn(async () => ({ liked: false, collected: false })), toggleLike: vi.fn(async () => true), toggleCollect: vi.fn(async () => true), postComment: vi.fn() }
 const setAuthorFollowing = vi.fn(async () => ({ followed: true }))
 const pageFetch = vi.fn(async () => ({ data: {
-  id: '1', authorId: '2', type: 'MUSIC', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
+  id: '1', authorId: '2', type: 'MUSIC', status: 'PUBLISHED', visibility: 'PUBLIC',
   title: 'SSR', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null,
   updatedAt: '2026-07-19T00:00:00Z', version: 1, tags: [], cover: null, author: null,
   stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
@@ -35,12 +35,12 @@ const siteSettings = { settings: ref({ content: { allowComments: true } }), refr
 const useMusicDetailMock = vi.fn(() => ({ ...state, detail: state.detail }))
 vi.mock('../../app/composables/content/useMusicDetail', () => ({ useMusicDetail: useMusicDetailMock }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => auth }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: profileFetch }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: setAuthorFollowing }))
-vi.mock('../../app/features/content/api/article-actions', () => ({
+vi.mock('../../app/features/content/api/articleActions', () => ({
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleActionStatus: interactions.fetchStatus,
@@ -54,7 +54,7 @@ const source = { id: 'a', title: 'Track', sourceUrl: 'https://cdn/a.mp3', durati
 function detail(): MusicDetailDTO { const value = createEmptyMusicDetail('1'); return { ...value, title: 'Release', artist: 'Artist', album: 'Album', audioSources: [source, { ...source, id: 'b', title: 'Track B' }], actions: [{ key: 'download', label: '下载', icon: 'i-lucide-download' }], author: { ...value.author, id: 'author', nickname: 'Creator' }, recommendations: [{ id: '2', type: 'MUSIC', title: 'Next', coverUrl: '', author: 'Artist', duration: '', views: '12' }] } }
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, RichTextContent: { template: '<div />' }, CommentPanel: { props: ['allowCreation', 'submitting', 'loading'], emits: ['comment-submit'], template: '<div data-testid="comment-panel" :data-allow-creation="String(allowCreation)" :data-submitting="String(submitting)" :data-loading="String(loading)"><button data-testid="comment-submit-stub" @click="$emit(\'comment-submit\', { content: \'New comment\' })" /></div>' }, ArticleActionRail: { props: ['activeKeys'], emits: ['action'], template: '<div data-testid="article-action-rail" :data-active-keys="activeKeys?.join(\',\')"><button data-testid="like-action" @click="$emit(\'action\', { key: \'like\' })" /><button data-testid="favorite-action" @click="$emit(\'action\', { key: \'favorite\' })" /></div>' }, AuthorCompactBar: { props: ['loading', 'followBusy', 'isSelf'], emits: ['follow-toggle', 'direct-message', 'view-author'], template: '<div data-testid="author-compact-bar" :data-loading="String(loading)"><button data-testid="author-compact-follow-stub" @click="$emit(\'follow-toggle\')" /><button data-testid="author-compact-message-stub" @click="$emit(\'direct-message\')" /><button data-testid="author-compact-view-stub" @click="$emit(\'view-author\')" /></div>' }, AuthorProfileCard: { props: ['author', 'loading', 'followBusy', 'isSelf'], emits: ['follow-toggle', 'direct-message', 'view-author', 'view-user-center'], template: '<div data-testid="author-profile-card" :data-loading="String(loading)"><button data-testid="author-profile-follow-stub" @click="$emit(\'follow-toggle\')" /><button data-testid="author-profile-message-stub" @click="$emit(\'direct-message\')" /><button data-testid="author-profile-view-stub" @click="$emit(\'view-author\')" /></div>' }, ContentRecommendationList: { props: ['layout', 'loading'], template: '<div data-testid="content-recommendation-list" :data-loading="String(loading)"><div v-if="layout === \'horizontal\'" data-testid="horizontal-shelf" /></div>' } } }
 describe('MusicDetailPage', () => {
-  beforeEach(() => { resetNuxtImportMocks(); (globalThis as { $fetch?: unknown }).$fetch = pageFetch; pageFetch.mockClear(); profileFetch.mockClear(); setAuthorFollowing.mockClear(); setMockRoute({ params: { id: '1' } }); state.detail.value = detail(); state.loaded.value = true; state.commentsPending.value = false; state.recommendationsPending.value = false; state.error.value = null; state.load.mockClear(); state.loadDeferred.mockClear(); useMusicDetailMock.mockClear(); auth.authToken.value = null; auth.isAuthenticated.value = false; auth.currentUser.value = null; goToAuthPage.mockClear(); feedback.success.mockClear(); feedback.error.mockClear(); interactions.fetchStatus.mockClear(); interactions.toggleLike.mockClear(); interactions.toggleCollect.mockClear(); interactions.postComment.mockReset(); siteSettings.settings.value = { content: { allowComments: true } }; siteSettings.refresh.mockClear() })
+  beforeEach(() => { resetNuxtImportMocks(); (globalThis as { $fetch?: unknown }).$fetch = pageFetch; pageFetch.mockClear(); profileFetch.mockClear(); setAuthorFollowing.mockClear(); setMockRoute({ params: { id: '1' } }); state.detail.value = detail(); state.loaded.value = true; state.commentsPending.value = false; state.recommendationsPending.value = false; state.error.value = null; state.load.mockClear(); state.loadDeferred.mockClear(); useMusicDetailMock.mockClear(); auth.authToken.value = null; auth.isAuthenticated.value = false; auth.currentUser.value = null; openAuthDialog.mockClear(); feedback.success.mockClear(); feedback.error.mockClear(); interactions.fetchStatus.mockClear(); interactions.toggleLike.mockClear(); interactions.toggleCollect.mockClear(); interactions.postComment.mockReset(); siteSettings.settings.value = { content: { allowComments: true } }; siteSettings.refresh.mockClear() })
   it('uses the canonical recommendation fetcher instead of overriding it with an empty result', async () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     mount(MusicDetailPage, { global }); await flushPromises()
@@ -90,8 +90,8 @@ describe('MusicDetailPage', () => {
     expect(recommendationLists[0]?.classes()).not.toContain('lg:hidden')
     const player = wrapper.get('[data-testid="music-player"]')
     const description = player.element.nextElementSibling?.nextElementSibling
-    // 这部作品没有歌词：播放器里不留歌词区，也不写「纯音乐」占地方
-    expect(player.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
+    // 这部作品没有歌词：歌词区统一展示「纯音乐，请欣赏」保持版式平衡
+    expect(player.get('[data-testid="music-lyrics-empty"]').text()).toContain('纯音乐，请欣赏')
     expect(description?.tagName).toBe('SECTION')
   })
   it('connects the desktop author card to login gates and author navigation', async () => {
@@ -101,9 +101,9 @@ describe('MusicDetailPage', () => {
 
     await wrapper.get('[data-testid="author-profile-follow-stub"]').trigger('click')
     await wrapper.get('[data-testid="author-profile-message-stub"]').trigger('click')
-    expect(goToAuthPage).toHaveBeenCalledTimes(2)
-    expect(goToAuthPage).toHaveBeenNthCalledWith(1, 'login')
-    expect(goToAuthPage).toHaveBeenNthCalledWith(2, 'login')
+    expect(openAuthDialog).toHaveBeenCalledTimes(2)
+    expect(openAuthDialog).toHaveBeenNthCalledWith(1, 'login')
+    expect(openAuthDialog).toHaveBeenNthCalledWith(2, 'login')
     expect(setAuthorFollowing).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="author-profile-view-stub"]').trigger('click')
@@ -206,7 +206,7 @@ describe('MusicDetailPage', () => {
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     await wrapper.get('[data-testid="like-action"]').trigger('click')
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(interactions.toggleLike).not.toHaveBeenCalled()
 
     auth.isAuthenticated.value = true
@@ -229,7 +229,7 @@ describe('MusicDetailPage', () => {
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
 
     await wrapper.get('[data-testid="comment-submit-stub"]').trigger('click')
-    expect(goToAuthPage).toHaveBeenCalledWith('login')
+    expect(openAuthDialog).toHaveBeenCalledWith('login')
     expect(interactions.postComment).not.toHaveBeenCalled()
 
     auth.isAuthenticated.value = true
@@ -282,6 +282,7 @@ describe('MusicDetailPage', () => {
     await queueToggle.trigger('change')
     await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="music-lyrics-panel"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).not.toContain('第一首的歌词')
+    expect(wrapper.get('[data-testid="music-lyrics-empty"]').text()).toContain('纯音乐，请欣赏')
   })
 })

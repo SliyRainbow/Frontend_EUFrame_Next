@@ -10,14 +10,14 @@ import { navigateTo, resetNuxtImportMocks, setMockRoute, useRouter } from '#impo
 import OrdersPage from '../../app/pages/admin/commerce/orders/index.vue'
 import OrderDetailPage from '../../app/pages/admin/commerce/orders/[id].vue'
 import type { Order } from '../../app/features/commerce/model/order'
-import type { AdminOrderDetail } from '../../app/features/commerce/model/order-admin'
+import type { AdminOrderDetail } from '../../app/features/commerce/model/orderAdmin'
 
 const api = vi.hoisted(() => ({
   fetchAdminOrders: vi.fn(),
   fetchAdminOrder: vi.fn(),
   fetchRefundsDue: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/order-admin', () => api)
+vi.mock('../../app/features/commerce/api/orderAdmin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

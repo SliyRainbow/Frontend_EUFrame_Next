@@ -35,7 +35,7 @@ test('creator manages owned uploads and downloads published novels in reader for
   await item.getByTestId('media-rename').click()
   const dialog = page.getByTestId('media-manage-dialog')
   const filename = `媒体库重命名-${id}.png`
-  await page.getByTestId('media-filename').locator('input').fill(filename)
+  await page.getByTestId('media-filename').fill(filename)
   await page.getByTestId('media-manage-confirm').click()
   await expect(dialog).toHaveCount(0)
   await expect(item).toContainText(filename)

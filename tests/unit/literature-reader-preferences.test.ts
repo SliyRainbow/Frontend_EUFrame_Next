@@ -5,7 +5,7 @@ import {
   normalizeReadingProgressMap,
   recordWorkChapterProgress,
   resolveReaderTypographyVars
-} from '../../app/features/content/model/literature-reader-preferences'
+} from '../../app/features/content/model/literatureReaderPreferences'
 
 describe('literature reader preferences model', () => {
   it('normalizes partial or malformed preferences back to safe defaults', () => {

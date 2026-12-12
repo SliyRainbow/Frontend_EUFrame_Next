@@ -20,10 +20,10 @@ const api = vi.hoisted(() => ({
   editProductAsAdmin: vi.fn(),
   deleteProductAsAdmin: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/product-review', () => api)
+vi.mock('../../app/features/commerce/api/productReview', () => api)
 
 const categoryApi = vi.hoisted(() => ({ fetchAdminCategories: vi.fn() }))
-vi.mock('../../app/features/commerce/api/category-admin', () => categoryApi)
+vi.mock('../../app/features/commerce/api/categoryAdmin', () => categoryApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -40,6 +40,7 @@ function product(overrides: Partial<AdminProduct> = {}): AdminProduct {
     subtitle: null,
     description: null,
     coverUrl: null,
+    videoUrl: null,
     imageUrls: [],
     attributes: [],
     status: 'IN_REVIEW',

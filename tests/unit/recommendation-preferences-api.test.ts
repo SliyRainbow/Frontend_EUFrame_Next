@@ -14,7 +14,7 @@ import {
   markNotInterested,
   restoreAllDismissedArticles,
   undoNotInterested
-} from '../../app/features/recommendation/api/not-interested'
+} from '../../app/features/recommendation/api/notInterested'
 import {
   fetchInterests,
   removeInterest,
@@ -24,8 +24,8 @@ import {
 import {
   fetchInterestProfile,
   fetchNotInterestedOptions
-} from '../../app/features/recommendation/api/recommendation-explanation'
-import { fetchRelatedContent, fetchRelatedRecommendations } from '../../app/features/recommendation/api/related-content'
+} from '../../app/features/recommendation/api/explanation'
+import { fetchRelatedContent, fetchRelatedRecommendations } from '../../app/features/recommendation/api/relatedContent'
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {

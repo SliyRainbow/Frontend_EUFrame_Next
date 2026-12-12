@@ -10,12 +10,12 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ContentPassPurchaseDialog from '../../../app/components/content-pass/ContentPassPurchaseDialog.vue'
 import { ApiError } from '../../../app/services/http'
-import type { MyPass, PassPlanOffer } from '../../../app/features/content-pass/model/content-pass'
+import type { MyPass, PassPlanOffer } from '../../../app/features/content-pass/model/contentPass'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ purchasePass: vi.fn() }))
-vi.mock('../../../app/features/content-pass/api/content-pass', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../../app/features/content-pass/api/content-pass')>()),
+vi.mock('../../../app/features/content-pass/api/contentPass', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../app/features/content-pass/api/contentPass')>()),
   ...api
 }))
 

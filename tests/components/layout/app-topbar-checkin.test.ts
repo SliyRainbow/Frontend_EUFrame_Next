@@ -63,7 +63,7 @@ describe('AppTopbar', () => {
 
     expect(wrapper.get('[data-testid="app-topbar"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4', 'sm:px-5']))
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toContain('sm:max-w-2xl')
-    expect(wrapper.get('[data-testid="topbar-search"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-xl', 'pl-11', 'text-[0.9375rem]']))
+    expect(wrapper.get('[data-testid="topbar-search"]').classes()).toEqual(expect.arrayContaining(['h-10', 'rounded-full', 'pl-11', 'text-[0.9375rem]']))
     expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索资源、用户或内容...')
     expect(wrapper.get('[data-testid="checkin-trigger"]').element.tagName).toBe('MD-FILLED-TONAL-BUTTON')
     expect(wrapper.get('[data-testid="checkin-trigger"]').text()).toContain('签到')

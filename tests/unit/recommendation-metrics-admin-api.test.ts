@@ -1,7 +1,7 @@
 /**
  * 后台「推荐效果」的传输契约：按天数取；点击率在前端算，没有曝光时是 null 而不是 NaN；认不出的理由不列。
  */
-import { fetchRecommendationMetrics } from '../../app/features/recommendation/api/recommendation-metrics-admin'
+import { fetchRecommendationMetrics } from '../../app/features/recommendation/api/metricsAdmin'
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 describe('recommendation metrics admin api', () => {

@@ -8,7 +8,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import DynamicCard from '../../../app/components/feed/DynamicCard.vue'
-import type { FollowingEntry } from '../../../app/features/feed/model/following-timeline'
+import type { FollowingEntry } from '../../../app/features/feed/model/followingTimeline'
 
 /** 菜单桩：直接把条目渲染成按钮，点了就发 select——菜单自身的键盘/定位行为有它自己的测试 */
 const MenuStub = defineComponent({

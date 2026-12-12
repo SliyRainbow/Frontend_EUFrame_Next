@@ -9,11 +9,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ReportsPage from '../../app/pages/admin/reports/index.vue'
 import { ApiError } from '../../app/services/http'
-import type { AdminReportItem } from '../../app/features/moderation/api/report-admin'
+import type { AdminReportItem } from '../../app/features/moderation/api/reportAdmin'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const reports = vi.hoisted(() => ({ fetchAdminReports: vi.fn(), handleAdminReport: vi.fn() }))
-vi.mock('../../app/features/moderation/api/report-admin', () => reports)
+vi.mock('../../app/features/moderation/api/reportAdmin', () => reports)
 
 const targets = vi.hoisted(() => ({
   deleteModerationComment: vi.fn(),
@@ -21,13 +21,13 @@ const targets = vi.hoisted(() => ({
   deleteAdminForumReply: vi.fn(),
   muteUser: vi.fn()
 }))
-vi.mock('../../app/features/content/api/comment-moderation', () => ({ deleteModerationComment: targets.deleteModerationComment }))
-vi.mock('../../app/features/forum/api/forum-admin', () => ({
+vi.mock('../../app/features/content/api/commentModeration', () => ({ deleteModerationComment: targets.deleteModerationComment }))
+vi.mock('../../app/features/forum/api/admin', () => ({
   hideAdminForumTopic: targets.hideAdminForumTopic,
   deleteAdminForumReply: targets.deleteAdminForumReply
 }))
-vi.mock('../../app/features/moderation/api/sanction-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/moderation/api/sanction-admin')>()),
+vi.mock('../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/moderation/api/sanctionAdmin')>()),
   muteUser: targets.muteUser
 }))
 

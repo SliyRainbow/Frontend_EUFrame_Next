@@ -1,4 +1,4 @@
-import { fetchForumSubject, fetchForumSubjects } from '../../app/features/forum/api/forum-subjects'
+import { fetchForumSubject, fetchForumSubjects } from '../../app/features/forum/api/subjects'
 import { fetchForumTopics } from '../../app/features/forum/api/forum'
 import type { Fetcher } from '../../app/services/http'
 

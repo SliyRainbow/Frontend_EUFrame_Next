@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { extractSearchIntent, matchMascotKnowledge, queryMascotAssistant } from '../../app/features/mascot/model/mascot-assistant'
+import { extractSearchIntent, matchMascotKnowledge, queryMascotAssistant } from '../../app/features/mascot/model/assistant'
 import {
   isMascotWorkspaceExcluded,
   resolveMascotRouteContext,
   resolveMascotSign,
   resolveMascotTapDialogue
-} from '../../app/features/mascot/model/mascot-context'
+} from '../../app/features/mascot/model/context'
 
 describe('mascot context and sign derivation', () => {
   it('excludes private and workspace routes while allowing public, creator, and merchant browsing routes', () => {
     expect(isMascotWorkspaceExcluded('/admin/users')).toBe(true)
-    expect(isMascotWorkspaceExcluded('/auth/login')).toBe(true)
+    expect(isMascotWorkspaceExcluded('/auth/qq/complete')).toBe(true)
     expect(isMascotWorkspaceExcluded('/messages')).toBe(true)
     expect(isMascotWorkspaceExcluded('/creator/new')).toBe(true)
     expect(isMascotWorkspaceExcluded('/creator/42')).toBe(true)

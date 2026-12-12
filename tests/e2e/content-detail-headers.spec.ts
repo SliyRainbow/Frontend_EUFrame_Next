@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Route } from '@playwright/test'
-import type { ApiContentArticleDetail, ApiMediaSource } from '../../app/features/content/api/content-article'
-import type { ContentArticleType } from '../../app/features/content/model/content-article'
-import type { ContentFeedPreview } from '../../app/features/content/model/content-feed'
+import type { ApiContentArticleDetail, ApiMediaSource } from '../../app/features/content/api/article'
+import type { ContentArticleType } from '../../app/features/content/model/article'
+import type { ContentFeedPreview } from '../../app/features/content/model/feed'
 
 test.use({ locale: 'zh-CN' })
 
@@ -61,7 +61,7 @@ function content(type: ContentArticleType): ApiContentArticleDetail['content'] {
 
 function article(type: ContentArticleType): ApiContentArticleDetail {
   return {
-    id: articleId, authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null,
+    id: articleId, authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
     title: `【${type}】星光旅行：写给远方朋友的来信，记录一路同行的故事与温柔晨光`,
     summary: '一段关于友情与探索的旅程。', bodyHtml: '<p>与朋友一起寻找线索，探索沿途的风景。</p>',
     version: 1, publishedAt: date, updatedAt: date, tags: ['友情', '探索'], taxonomy: [], cover,
@@ -90,7 +90,7 @@ async function openDetail(page: Page, section: typeof sections[number]) {
   await page.route('**/detail-header-subtitles.vtt', route => route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n晨光照亮归途。\n' }))
   await page.route('**/ws/**', route => route.abort())
   await page.routeWebSocket('**/ws/**', socket => socket.close())
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${section.path}"]`).click()

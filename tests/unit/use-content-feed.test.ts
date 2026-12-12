@@ -1,8 +1,8 @@
 import { nextTick } from 'vue'
 import { useNuxtApp, useState, resetNuxtAppMock } from '#imports'
 import { useContentFeed, useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
-import { AUTO_LOAD_MAX_ITEMS, getRuntimeRegistry } from '../../app/composables/content/content-feed-runtime'
-import type { CursorPageDTO, ContentFeedRequest, ContentFeedItem } from '../../app/features/content/model/content-feed'
+import { AUTO_LOAD_MAX_ITEMS, getRuntimeRegistry } from '../../app/composables/content/feedRuntime'
+import type { CursorPageDTO, ContentFeedRequest, ContentFeedItem } from '../../app/features/content/model/feed'
 import { ApiError } from '../../app/services/http'
 
 function content(id: number): ContentFeedItem {
@@ -245,14 +245,27 @@ describe('useContentFeed', () => {
     expect(feed.items.value.map(item => item.id)).toEqual([4, 1, 2, 3, 5])
   })
 
-  it('replaces obsolete recommendation pages when the server rebuilds a batch', async () => {
-    const fetchFeed = vi.fn().mockResolvedValueOnce({ ...page([1, 2], 'old-next', true), batchId: 'old' })
-      .mockResolvedValueOnce({ ...page([3, 4], 'new-next', true), batchId: 'new' })
+  it('preserves rendered items, deduplicates overlap, and advances past seen slices when the server rebuilds a batch during loadMore', async () => {
+    const fetchFeed = vi.fn()
+      .mockResolvedValueOnce({ ...page([1, 2], 'old-next', true), batchId: 'old' })
+      .mockResolvedValueOnce({ ...page([2, 3, 4], 'new-next', true), batchId: 'new' })
     const feed = useContentFeed({ type: 'game', size: 2, immediate: false, fetchFeed })
     await feed.ensureLoaded()
     await feed.loadMore()
-    expect(feed.items.value.map(item => item.id)).toEqual([3, 4])
+    expect(feed.items.value.map(item => item.id)).toEqual([1, 2, 3, 4])
     expect(feed.nextCursor.value).toBe('new-next')
+
+    // 若重建后的新批次首片与当前已展示条目完全重合，自动推进一跳获取未见内容，绝不抹除已渲染列表
+    const overlapFetch = vi.fn()
+      .mockResolvedValueOnce({ ...page([10, 11], 'old-c1', true), batchId: 'b1' })
+      .mockResolvedValueOnce({ ...page([10, 11], 'new-c1', true), batchId: 'b2' })
+      .mockResolvedValueOnce({ ...page([12, 13], 'new-c2', false), batchId: 'b2' })
+    const overlapFeed = useContentFeed({ type: 'video', size: 2, immediate: false, fetchFeed: overlapFetch })
+    await overlapFeed.ensureLoaded()
+    await overlapFeed.loadMore()
+    expect(overlapFetch).toHaveBeenCalledTimes(3)
+    expect(overlapFeed.items.value.map(item => item.id)).toEqual([10, 11, 12, 13])
+    expect(overlapFeed.hasMore.value).toBe(false)
   })
 
   it('recovers a rejected pagination cursor once from the first page', async () => {
@@ -545,6 +558,47 @@ describe('useContentFeed', () => {
     })
   })
 
+  describe('静默续期门控（bootRefreshPending）', () => {
+    it('defers immediate anonymous fetch while boot refresh is pending and loads once when it settles', async () => {
+      const bootPending = useState<boolean>('auth-session-boot-refresh-pending', () => false)
+      bootPending.value = true
+      const fetchFeed = vi.fn().mockResolvedValue(page([42, 43], null, false))
+
+      const feed = useContentFeed({ sort: 'trending', cacheKey: 'boot:fallback', immediate: true, fetchFeed })
+      await settle()
+      expect(fetchFeed).not.toHaveBeenCalled()
+      expect(feed.loaded.value).toBe(false)
+      expect(feed.items.value).toEqual([])
+
+      // 续期未恢复身份（例如刷新令牌已失效）：bootRefreshPending 落定后自动兜底发起单次匿名加载
+      bootPending.value = false
+      await settle()
+      expect(fetchFeed).toHaveBeenCalledTimes(1)
+      expect(feed.items.value.map(item => item.id)).toEqual([42, 43])
+    })
+
+    it('does not issue a duplicate fallback request when session recovery triggers loadInitial concurrently', async () => {
+      const bootPending = useState<boolean>('auth-session-boot-refresh-pending', () => false)
+      bootPending.value = true
+      const personalized = deferred<CursorPageDTO<ContentFeedItem>>()
+      const fetchFeed = vi.fn(() => personalized.promise)
+
+      const feed = useContentFeed({ sort: 'trending', cacheKey: 'boot:restored', immediate: true, fetchFeed })
+      await settle()
+      expect(fetchFeed).not.toHaveBeenCalled()
+
+      // 模拟静默续期成功：bootRefreshPending 置 false 同时 sessionKey 监听触发 loadInitial
+      bootPending.value = false
+      const loading = feed.loadInitial()
+      await settle()
+      expect(fetchFeed).toHaveBeenCalledTimes(1)
+
+      personalized.resolve(page([88, 89], null, false))
+      await loading
+      expect(feed.items.value.map(item => item.id)).toEqual([88, 89])
+    })
+  })
+
   describe('换了查看者（useContentFeedInvalidation）', () => {
     it('invalidates every feed and drops answers that were still on their way', async () => {
       const inFlight = deferred<CursorPageDTO<ContentFeedItem>>()
@@ -564,6 +618,28 @@ describe('useContentFeed', () => {
       expect(loading.items.value).toEqual([])
       await loaded.ensureLoaded()
       expect(loaded.items.value.map(item => item.id)).toEqual([2])
+    })
+
+    it('supersedes an invalidated in-flight initial load when loadInitial runs for the new viewer', async () => {
+      const staleGuestRequest = deferred<CursorPageDTO<ContentFeedItem>>()
+      const freshMemberRequest = deferred<CursorPageDTO<ContentFeedItem>>()
+      const fetchFeed = vi.fn()
+        .mockImplementationOnce(() => staleGuestRequest.promise)
+        .mockImplementationOnce(() => freshMemberRequest.promise)
+
+      const feed = useContentFeed({ sort: 'trending', cacheKey: 'viewer:supersede', immediate: false, fetchFeed })
+      const guestPromise = feed.ensureLoaded()
+
+      useContentFeedInvalidation()()
+      const memberPromise = feed.loadInitial()
+      expect(fetchFeed).toHaveBeenCalledTimes(2)
+
+      staleGuestRequest.resolve(page([1]))
+      freshMemberRequest.resolve(page([99]))
+      await Promise.allSettled([guestPromise, memberPromise])
+
+      expect(feed.items.value.map(item => item.id)).toEqual([99])
+      expect(feed.loaded.value).toBe(true)
     })
   })
 

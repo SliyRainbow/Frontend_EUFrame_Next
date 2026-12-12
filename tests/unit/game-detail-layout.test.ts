@@ -41,7 +41,7 @@ describe('game detail recommendation layout', () => {
     const loaded = gamePage.slice(gamePage.indexOf('v-else-if="loaded'), gamePage.indexOf('data-testid="game-detail-skeleton"'))
     expect(loaded.indexOf('<GameDetailHero')).toBeLessThan(loaded.indexOf('data-testid="game-description-surface"'))
     expect(loaded.indexOf('<ContentDetailHeader')).toBeLessThan(loaded.indexOf('<GameDetailHero'))
-    expect(loaded).toContain('<GameDetailHero :url="detail.coverUrl" :title="detail.title" :info="gameInfo" />')
+    expect(loaded).toContain('<GameDetailHero :url="detail.coverUrl" :media="detail.media" :title="detail.title" :info="gameInfo" />')
     expect(gamePage).not.toContain('GameInfoFacts')
   })
 

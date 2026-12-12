@@ -543,6 +543,10 @@ describe('video detail visual density', () => {
     await toggle.trigger('click')
     expect(wrapper.findAll('[data-testid="video-episode-item"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="video-episode-item"]').attributes('aria-current')).toBe('true')
+    // 选中分集复用纯 HTML 四柱动态音频波形组件，不渲染遗留内联 SVG
+    const wave = wrapper.get('[data-testid="video-episode-playing-wave"]')
+    expect(wave.findAll('i')).toHaveLength(4)
+    expect(wrapper.get('[data-testid="video-episode-item"]').find('svg').exists()).toBe(false)
   })
 
   it('uses larger card affordances in the sidebar and comments', () => {

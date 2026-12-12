@@ -18,7 +18,7 @@ async function enterVideo(page: Page) {
   }))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route('**/hero-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator('[data-nav-key="video"]').click()
@@ -74,7 +74,7 @@ test('footer shortcuts and authentication notices open readable handbook pages',
     bodyHtml: Array.from({ length: 24 }, (_, section) => `<h2>使用说明 ${section + 1}</h2><p>如需帮助，请通过站内私信联系管理员。</p>`).join('') }))
   await page.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: documents, totalElements: 3, totalPages: 1, number: 0, size: 100 }))
   for (const document of documents) await page.route(`**/api/v1/content/documents/${document.slug}`, route => fulfill(route, document))
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const terms = page.getByTestId('auth-panel-terms')
   await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/user-agreement')
@@ -139,7 +139,7 @@ test('hero cover and title open the current video while indicators only change s
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/content/articles/*', route => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1)!
-    return fulfill(route, { id, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null,
+    return fulfill(route, { id, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
       title: titles[ids.indexOf(id)], summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
       publishedAt: '2026-11-09T00:00:00Z', updatedAt: '2026-11-09T00:00:00Z',
       author: { id: '42', displayName: 'Test author', avatarUrl: null }, stats: { views: 20, likes: 2, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes: [] } })

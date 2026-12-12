@@ -5,8 +5,8 @@ import GameFeatureShowcase from '../../../app/components/content/cards/GameFeatu
 import GalleryFeatureShowcase from '../../../app/components/content/cards/GalleryFeatureShowcase.vue'
 import LiteratureFeatureCarousel from '../../../app/components/content/cards/LiteratureFeatureCarousel.vue'
 import MusicFeatureCarousel from '../../../app/components/content/music/MusicFeatureCarousel.vue'
-import { mapContentToGameCard, mapContentToGalleryCard, mapContentToVideoCard, mapContentToLiteratureBook, mapContentToMusicTrack } from '../../../app/features/content/presentation/content-feed-mappers'
-import type { ContentFeedItem } from '../../../app/features/content/model/content-feed'
+import { mapContentToGameCard, mapContentToGalleryCard, mapContentToVideoCard, mapContentToLiteratureBook, mapContentToMusicTrack } from '../../../app/features/content/presentation/feedMappers'
+import type { ContentFeedItem } from '../../../app/features/content/model/feed'
 
 const source: ContentFeedItem = {
   id: '9', authorId: '7', type: 'VIDEO', title: '作品标题', summary: '作者填写的作品简介',

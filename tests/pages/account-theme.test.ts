@@ -6,8 +6,8 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks, useState } from '#imports'
 import ThemePage from '../../app/pages/account/theme.vue'
 import { useThemeEditor } from '../../app/composables/theme/useThemeEditor'
-import { normalizeThemeSettings } from '../../app/features/theme/model/theme-settings'
-import { themeFileOf } from '../../app/features/theme/model/theme-file'
+import { normalizeThemeSettings } from '../../app/features/theme/model/settings'
+import { themeFileOf } from '../../app/features/theme/model/file'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchMyTheme: vi.fn(), saveMyTheme: vi.fn(), resetMyTheme: vi.fn() }))

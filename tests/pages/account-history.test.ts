@@ -21,10 +21,10 @@ const historyApi = vi.hoisted(() => ({
   clearViewHistory: vi.fn(),
   recordArticleView: vi.fn()
 }))
-vi.mock('../../app/features/recommendation/api/view-history', () => historyApi)
+vi.mock('../../app/features/recommendation/api/viewHistory', () => historyApi)
 
 const privacyApi = vi.hoisted(() => ({ fetchPrivacySetting: vi.fn(), updatePrivacySetting: vi.fn() }))
-vi.mock('../../app/features/recommendation/api/privacy-setting', () => privacyApi)
+vi.mock('../../app/features/recommendation/api/privacySetting', () => privacyApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

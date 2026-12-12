@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../app/features/content/model/danmaku-text'
+import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../app/features/content/model/danmakuText'
 
 describe('sanitizeDanmaku', () => {
   it('returns null for non-string / empty / whitespace-only input', () => {

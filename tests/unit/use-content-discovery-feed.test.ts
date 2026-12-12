@@ -4,16 +4,18 @@ import { resetNuxtAppMock, setMockRoute } from '#imports'
 import { useContentDiscoveryFeed } from '../../app/composables/content/useContentDiscoveryFeed'
 import { useContentFeedInvalidation } from '../../app/composables/content/useContentFeed'
 import { fetchRecommendations } from '../../app/features/recommendation/api/recommendations'
-import { fetchContentFeed } from '../../app/features/content/api/content-feed'
-import type { ContentType } from '../../app/features/content/api/content-taxonomy'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
+import { fetchContentFeed } from '../../app/features/content/api/feed'
+import type { ContentType } from '../../app/features/content/api/taxonomy'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
 
 const auth = vi.hoisted(() => ({ sessionKey: null as ReturnType<typeof ref<string>> | null }))
-vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => auth }))
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => auth,
+  useBootRefreshPending: () => ref(false)
+}))
 vi.mock('../../app/composables/content/useContentCategory', () => ({ useContentCategory: () => ({}) }))
-vi.mock('../../app/composables/content/useFeedRevalidation', () => ({ useFeedRevalidation: vi.fn() }))
 vi.mock('../../app/features/recommendation/api/recommendations', () => ({ fetchRecommendations: vi.fn() }))
-vi.mock('../../app/features/content/api/content-feed', () => ({ fetchContentFeed: vi.fn() }))
+vi.mock('../../app/features/content/api/feed', () => ({ fetchContentFeed: vi.fn() }))
 
 function page(id: number, type: ContentType = 'VIDEO', nextCursor: string | null = null) {
   const item: ContentFeedItem = { id, type, authorId: '2', title: `Work ${id}`, coverUrl: null,

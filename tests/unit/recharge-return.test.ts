@@ -1,4 +1,4 @@
-import { rechargePayNoFromReturn } from '../../app/features/commerce/model/recharge-return'
+import { rechargePayNoFromReturn } from '../../app/features/commerce/model/rechargeReturn'
 
 describe('recharge return references', () => {
   it('accepts matching site and gateway references without trusting a paid flag', () => {

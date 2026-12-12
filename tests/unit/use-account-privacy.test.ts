@@ -4,8 +4,8 @@ import { resetNuxtImportMocks } from '#imports'
 import { useAccountPrivacy } from '../../app/composables/account/useAccountPrivacy'
 
 const api = vi.hoisted(() => ({ read: vi.fn(), update: vi.fn(), readCollection: vi.fn(), updateCollection: vi.fn() }))
-vi.mock('../../app/features/account/api/user-privacy', () => ({ fetchUserPrivacy: api.read, updateUserPrivacy: api.update }))
-vi.mock('../../app/features/collection/api/default-collection', () => ({ fetchDefaultCollectionSettings: api.readCollection, updateDefaultCollectionSettings: api.updateCollection }))
+vi.mock('../../app/features/account/api/userPrivacy', () => ({ fetchUserPrivacy: api.read, updateUserPrivacy: api.update }))
+vi.mock('../../app/features/collection/api/defaultCollection', () => ({ fetchDefaultCollectionSettings: api.readCollection, updateDefaultCollectionSettings: api.updateCollection }))
 const session = { sessionKey: ref('7'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 const initial = { followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'FRIENDS' }

@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it } from 'vitest'
-import { useMessageCenterStore } from '../../app/stores/message-center'
+import { useMessageCenterStore } from '../../app/stores/messageCenter'
 
 it('applies a read receipt only to confirmed messages before its exact boundary', () => {
   setActivePinia(createPinia())

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatFileSize } from '../../app/utils/file-size'
+import { formatFileSize } from '../../app/utils/fileSize'
 
 describe('formatFileSize', () => {
   it.each([

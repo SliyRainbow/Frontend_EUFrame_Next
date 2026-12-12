@@ -12,7 +12,7 @@ import MerchantOrdersPage from '../../app/pages/merchant/orders/index.vue'
 import MerchantOrderDetailPanel from '../../app/components/merchant/MerchantOrderDetailPanel.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import { ApiError } from '../../app/services/http'
-import type { AfterSale } from '../../app/features/commerce/model/after-sale'
+import type { AfterSale } from '../../app/features/commerce/model/afterSale'
 import type { Order } from '../../app/features/commerce/model/order'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
@@ -23,14 +23,14 @@ const merchantOrderApi = vi.hoisted(() => ({
   shipMerchantOrder: vi.fn()
 }))
 // 只替换发请求的函数；isAfterSalePendingError 这类判定用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/commerce/api/merchant-order', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchant-order')>()),
+vi.mock('../../app/features/commerce/api/merchantOrder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantOrder')>()),
   ...merchantOrderApi
 }))
 
 const afterSaleApi = vi.hoisted(() => ({ fetchMerchantOrderAfterSales: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchant-after-sale')>()),
+vi.mock('../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantAfterSale')>()),
   ...afterSaleApi
 }))
 

@@ -40,7 +40,7 @@ const orderApi = vi.hoisted(() => ({
 vi.mock('../../../app/features/commerce/api/order', () => orderApi)
 
 const addressApi = vi.hoisted(() => ({ fetchMyAddresses: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/shipping-address', () => addressApi)
+vi.mock('../../../app/features/commerce/api/shippingAddress', () => addressApi)
 
 const global = {
   stubs: {
@@ -53,7 +53,7 @@ const global = {
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
     id: '100', categoryId: null, title: '辐射小马国 小皮手办', subtitle: null, description: null,
-    coverUrl: 'https://cdn.example.com/cover.png', imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 2,
+    coverUrl: 'https://cdn.example.com/cover.png', videoUrl: null, imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 2,
     listedAt: null, merchantId: '41', merchantName: '夜流的小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: 300, soldOut: false,
     productDiscount: null,
     skus: [
@@ -238,7 +238,7 @@ describe('CheckoutDialog', () => {
     expect(wrapper.get('[data-testid="checkout-line-11"]').text()).toContain('× 2')
     expect(wrapper.get('[data-testid="checkout-payable"]').text()).toBe('¥79.80')
 
-    await wrapper.findAll('md-text-button').at(-1)!.trigger('click')
+    await wrapper.get('[data-testid="checkout-cancel"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 

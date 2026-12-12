@@ -12,7 +12,7 @@ import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchant
 import type { PublicEvaluation } from '../../app/features/commerce/model/evaluation'
 
 const api = vi.hoisted(() => ({ fetchMerchantEvaluations: vi.fn(), replyEvaluation: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-evaluation', () => api)
+vi.mock('../../app/features/commerce/api/merchantEvaluation', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

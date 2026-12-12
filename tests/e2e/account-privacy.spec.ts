@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -37,7 +38,7 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, account)
   })
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/account/profile'))
+  await gotoWithLoginDialog(page, '/account/profile')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('privacy-owner')
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -116,7 +117,7 @@ test('private social lists are explained without requesting their members', asyn
     listRequests++
     return route.fulfill({ status: 403, contentType: 'application/problem+json', json: apiProblem(403, "api.forbidden") })
   })
-  await page.goto('/auth/login?redirect=' + encodeURIComponent('/user/42?tab=following'))
+  await gotoWithLoginDialog(page, '/user/42?tab=following')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('privacy-visitor')
   await page.getByTestId('auth-login-password').fill('Password1234')

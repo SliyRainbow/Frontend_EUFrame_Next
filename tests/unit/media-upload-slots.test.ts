@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createUploadSlots } from '../../app/runtime/media-upload-slots.client'
+import { createUploadSlots } from '../../app/runtime/mediaUploadSlots.client'
 
 function deferred() {
   let resolve!: () => void

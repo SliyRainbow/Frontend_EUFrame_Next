@@ -6,7 +6,7 @@ import { useAdminContentList } from '../../app/composables/admin/useAdminContent
 
 const api = vi.hoisted(() => ({ fetchReviewDetail: vi.fn(), reviewContent: vi.fn(), reviseContentByModerator: vi.fn(),
   deleteContentByModerator: vi.fn(), takeDownContent: vi.fn(), fetchAdminContentList: vi.fn(), fetchReviewQueue: vi.fn() }))
-vi.mock('../../app/features/content/api/content-review', () => api)
+vi.mock('../../app/features/content/api/review', () => api)
 
 function deferred<T>() {
   let resolve!: (value: T) => void

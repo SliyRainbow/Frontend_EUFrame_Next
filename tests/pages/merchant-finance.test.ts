@@ -21,7 +21,7 @@ import type {
   Withdrawal,
   WithdrawalPolicy
 } from '../../app/features/commerce/model/settlement'
-import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
+import type { MerchantWorkspace } from '../../app/features/commerce/model/merchantWorkspace'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
@@ -35,8 +35,8 @@ const api = vi.hoisted(() => ({
   cancelWithdrawal: vi.fn()
 }))
 // 只替换发请求的函数；isWithdrawalStale 用真的，页面认「过时」的口径才算被测到
-vi.mock('../../app/features/commerce/api/merchant-finance', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchant-finance')>()),
+vi.mock('../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))
 

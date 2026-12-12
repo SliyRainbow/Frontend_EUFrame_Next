@@ -1,4 +1,4 @@
-import { parseCssDurationMs } from '../../app/utils/ui-motion'
+import { parseCssDurationMs } from '../../app/utils/uiMotion'
 
 describe('CSS duration parsing', () => {
   it.each([

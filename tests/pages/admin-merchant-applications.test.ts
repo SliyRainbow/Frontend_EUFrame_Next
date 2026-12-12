@@ -7,14 +7,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MerchantApplicationsPage from '../../app/pages/admin/commerce/merchant-applications.vue'
-import type { MerchantApplicationReviewItem } from '../../app/features/commerce/api/merchant-application-review'
+import type { MerchantApplicationReviewItem } from '../../app/features/commerce/api/merchantApplicationReview'
 
 const api = vi.hoisted(() => ({
   fetchMerchantApplications: vi.fn(),
   approveMerchantApplication: vi.fn(),
   rejectMerchantApplication: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchant-application-review', () => api)
+vi.mock('../../app/features/commerce/api/merchantApplicationReview', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

@@ -1,7 +1,7 @@
 import { apiProblem } from '../fixtures/api-problem'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../app/services/http'
-import { resolveErrorMessage } from '../../app/utils/error-message'
+import { resolveErrorMessage } from '../../app/utils/errorMessage'
 
 const t = (key: string) => ({ 'api.request': 'Request unavailable', 'fallback': 'Please try again' })[key] ?? key
 

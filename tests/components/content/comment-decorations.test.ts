@@ -5,7 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, useState } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
-import type { ArticleCommentView } from '../../../app/features/content/api/article-detail'
+import type { ArticleCommentView } from '../../../app/features/content/api/articleDetail'
 
 const api = vi.hoisted(() => ({ fetchAppearances: vi.fn() }))
 vi.mock('../../../app/features/decoration/api/decoration', async importOriginal => ({

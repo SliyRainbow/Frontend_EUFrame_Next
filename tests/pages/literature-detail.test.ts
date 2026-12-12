@@ -6,7 +6,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
-import { createEmptyLiteratureDetail, type LiteratureDetailChapter, type LiteratureDetailDTO } from '../../app/features/content/model/literature-detail'
+import { createEmptyLiteratureDetail, type LiteratureDetailChapter, type LiteratureDetailDTO } from '../../app/features/content/model/literatureDetail'
 
 const state = {
   detail: ref<LiteratureDetailDTO>(createEmptyLiteratureDetail('9')),
@@ -20,7 +20,7 @@ const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:0'), 
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true } }), refresh: vi.fn(async () => {}) }
 const pageFetch = vi.fn(async () => ({ data: {
-  id: '9', authorId: '2', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
+  id: '9', authorId: '2', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC',
   title: '长夜', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null,
   updatedAt: '2026-07-19T00:00:00Z', version: 1, tags: [], cover: null, author: null,
   stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
@@ -28,12 +28,12 @@ const pageFetch = vi.fn(async () => ({ data: {
 } }))
 vi.mock('../../app/composables/content/useLiteratureDetail', () => ({ useLiteratureDetail: () => state }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => auth }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage: vi.fn() }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog: vi.fn() }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: vi.fn(async () => null) }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: vi.fn() }))
-vi.mock('../../app/features/content/api/article-actions', () => ({
+vi.mock('../../app/features/content/api/articleActions', () => ({
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleActionStatus: vi.fn(async () => ({ liked: false, collected: false })),

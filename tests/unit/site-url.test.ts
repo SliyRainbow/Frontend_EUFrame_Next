@@ -1,4 +1,4 @@
-import { resolveSiteOrigin, resolveSiteUrl } from '../../app/utils/site-url'
+import { resolveSiteOrigin, resolveSiteUrl } from '../../app/utils/siteUrl'
 
 describe('site URL resolution', () => {
   it('prefers the configured trusted origin over the request Host', () => {

@@ -1,7 +1,7 @@
 import { computed, shallowRef, triggerRef } from 'vue'
-import type { MediaUploadTaskStatus } from '../../app/features/content/model/media-upload'
-import type { MediaUploadTaskView, UseMediaUploadHandle } from '../../app/composables/content/useMediaUpload'
-import type { UploadTask } from '../../app/runtime/media-upload.client'
+import type { MediaUploadTaskStatus } from '../../app/features/media/model/upload'
+import type { MediaUploadTaskView, UseMediaUploadHandle } from '../../app/composables/media/useMediaUpload'
+import type { UploadTask } from '../../app/runtime/mediaUpload.client'
 
 /**
  * useMediaUpload 的测试替身：每个任务的上传结果由测试逐个决定（complete / fail），

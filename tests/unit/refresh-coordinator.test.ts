@@ -2,7 +2,7 @@
  * B6 刷新协调器单测：单飞、auth.access_expired 重放一次、auth.refresh_rejected 会话失效回调、跨标签代次广播。
  */
 import { describe, expect, it, vi } from 'vitest'
-import { createRefreshCoordinator, type RefreshScope } from '../../app/services/auth/refresh-coordinator'
+import { createRefreshCoordinator, type RefreshScope } from '../../app/services/auth/refreshCoordinator'
 import { ApiError } from '../../app/services/http'
 
 function expiredError(): ApiError {
@@ -149,7 +149,7 @@ describe('createRefreshCoordinator', () => {
 
 describe('boot refresh decision (B6 session hint)', () => {
   it('attempts recovery only with a hint cookie and no current user', async () => {
-    const { shouldAttemptBootRefresh } = await import('../../app/services/auth/boot-refresh')
+    const { shouldAttemptBootRefresh } = await import('../../app/services/auth/bootRefresh')
     expect(shouldAttemptBootRefresh(true, null)).toBe(true)
     expect(shouldAttemptBootRefresh(true, undefined)).toBe(true)
     expect(shouldAttemptBootRefresh(false, null)).toBe(false)
@@ -157,7 +157,7 @@ describe('boot refresh decision (B6 session hint)', () => {
   })
 
   it('asks the backend for the session during server rendering only when the access cookie came along', async () => {
-    const { carriesAccessCookie } = await import('../../app/services/auth/boot-refresh')
+    const { carriesAccessCookie } = await import('../../app/services/auth/bootRefresh')
     expect(carriesAccessCookie(undefined)).toBe(false)
     // 游客也可能带着主题、语言之类的 cookie
     expect(carriesAccessCookie('euframe_theme=dark; i18n_redirected=zh-CN')).toBe(false)
@@ -166,10 +166,16 @@ describe('boot refresh decision (B6 session hint)', () => {
     expect(carriesAccessCookie('euframe_token=')).toBe(false)
     expect(carriesAccessCookie('euframe_theme=dark; euframe_token=abc.def.ghi')).toBe(true)
     expect(carriesAccessCookie('euframe_token=abc.def.ghi')).toBe(true)
+
+    const { carriesSessionHintCookie } = await import('../../app/services/auth/bootRefresh')
+    expect(carriesSessionHintCookie(undefined)).toBe(false)
+    expect(carriesSessionHintCookie('euframe_theme=dark')).toBe(false)
+    expect(carriesSessionHintCookie('euframe_session_hint=')).toBe(false)
+    expect(carriesSessionHintCookie('euframe_theme=dark; euframe_session_hint=1')).toBe(true)
   })
 
   it('checks the session after a tab switch only when there is a session to check', async () => {
-    const { shouldSynchronizeSession } = await import('../../app/services/auth/boot-refresh')
+    const { shouldSynchronizeSession } = await import('../../app/services/auth/bootRefresh')
     // 游客：没有用户、浏览器里也没有提示 cookie，不去问服务器
     expect(shouldSynchronizeSession(false, null)).toBe(false)
     expect(shouldSynchronizeSession(false, undefined)).toBe(false)

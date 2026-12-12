@@ -13,7 +13,7 @@ import {
   saveProductDiscount,
   saveShippingPolicy,
   saveSpendDiscount
-} from '../../app/features/commerce/api/merchant-promotion'
+} from '../../app/features/commerce/api/merchantPromotion'
 import { fetchShopOffers, mapStorefrontProduct } from '../../app/features/commerce/api/storefront'
 import type { Fetcher } from '../../app/services/http'
 

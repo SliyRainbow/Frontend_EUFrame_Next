@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMessageTime, parseMessageDate } from '../../app/utils/message-time'
+import { formatMessageTime, parseMessageDate } from '../../app/utils/messageTime'
 
 describe('message time formatting', () => {
   it('interprets backend LocalDateTime values in the business timezone', () => {

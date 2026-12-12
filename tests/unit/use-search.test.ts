@@ -5,7 +5,7 @@ import {
   useSearchSuggestions
 } from '../../app/composables/content/useSearch'
 import type { SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/search/api/search'
-import type { ContentSummary } from '../../app/features/content/model/content-summary'
+import type { ContentSummary } from '../../app/features/content/model/summary'
 
 function makeContentPage(items: ContentSummary[]): SearchPage<ContentSummary> {
   return {

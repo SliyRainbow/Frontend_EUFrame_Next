@@ -1,11 +1,11 @@
 import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { useMusicLyrics } from '../../app/composables/content/useMusicLyrics'
+import { useMusicLyrics } from '../../app/composables/music/useMusicLyrics'
 import type { MusicLyricsSource } from '../../app/types/music'
 
 const api = vi.hoisted(() => ({ fetchMusicLyrics: vi.fn() }))
-vi.mock('../../app/features/content/api/media-files', async original => ({
-  ...await original<typeof import('../../app/features/content/api/media-files')>(), ...api
+vi.mock('../../app/features/media/api/files', async original => ({
+  ...await original<typeof import('../../app/features/media/api/files')>(), ...api
 }))
 const session = { sessionKey: ref('A:1') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))

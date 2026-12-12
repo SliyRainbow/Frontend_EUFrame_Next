@@ -5,8 +5,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import ContentPage from '../../app/pages/admin/content/index.vue'
-import type { ContentArticleDetail } from '../../app/features/content/model/content-article'
-import type { ContentReviewDetail, ReviewQueueItem } from '../../app/features/content/model/content-review'
+import type { ContentArticleDetail } from '../../app/features/content/model/article'
+import type { ContentReviewDetail, ReviewQueueItem } from '../../app/features/content/model/review'
 
 const api = vi.hoisted(() => ({
   fetchAdminContentList: vi.fn(),
@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   deleteContentByModerator: vi.fn(),
   reviseContentByModerator: vi.fn()
 }))
-vi.mock('../../app/features/content/api/content-review', () => api)
+vi.mock('../../app/features/content/api/review', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -33,7 +33,7 @@ const global = {
 
 function article(id: string, title: string): ContentArticleDetail {
   return {
-    id, authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null, title, summary: '简介',
+    id, authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', title, summary: '简介',
     bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 3, tags: [], taxonomy: [],
     cover: null, author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes: [] }
   }

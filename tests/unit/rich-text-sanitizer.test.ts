@@ -1,6 +1,6 @@
 /** Rich-text allow-list, URL and SSR parity tests. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/rich-text-sanitizer'
+import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/richTextSanitizer'
 
 const LINK_REL = 'rel="noopener noreferrer nofollow ugc"'
 const LINK_TARGET = 'target="_blank"'

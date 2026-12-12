@@ -1,6 +1,6 @@
 import { apiProblem } from '../fixtures/api-problem'
-import { fetchLiteratureExport } from '../../app/features/content/api/literature-export'
-import { deleteMediaAsset, renameMediaAsset } from '../../app/features/content/api/content-media-assets'
+import { fetchLiteratureExport } from '../../app/features/content/api/literatureExport'
+import { deleteMediaAsset, renameMediaAsset } from '../../app/features/media/api/assets'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 describe('literature exports and media mutations', () => {

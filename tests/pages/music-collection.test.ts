@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import InfiniteScrollSentinel from '../../app/components/content/common/InfiniteScrollSentinel.vue'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
 
 const mocks = vi.hoisted(() => ({
   options: null as null | Record<string, unknown>,

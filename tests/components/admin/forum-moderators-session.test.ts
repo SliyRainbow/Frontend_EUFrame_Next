@@ -2,13 +2,13 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import Dialog from '../../../app/components/admin/forum/AdminForumModeratorsDialog.vue'
-import type { AdminForumBoard, AdminForumModerator } from '../../../app/features/forum/api/forum-admin'
+import type { AdminForumBoard, AdminForumModerator } from '../../../app/features/forum/api/admin'
 import type { SearchUser } from '../../../app/features/search/api/search'
 
 const api = vi.hoisted(() => ({ fetchAdminForumModerators: vi.fn(), grantAdminForumModerator: vi.fn(), revokeAdminForumModerator: vi.fn() }))
 const searchApi = vi.hoisted(() => ({ fetchSearchResult: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('../../../app/features/forum/api/forum-admin', () => api)
+vi.mock('../../../app/features/forum/api/admin', () => api)
 vi.mock('../../../app/features/search/api/search', () => searchApi)
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
@@ -76,7 +76,7 @@ it('does not reload another board or report success for an outdated revocation',
   api.revokeAdminForumModerator.mockReturnValueOnce(old.promise)
   const wrapper = mountDialog()
   await flushPromises()
-  await wrapper.get('[data-testid="admin-forum-moderator-list"] md-text-button').trigger('click')
+  await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
   await wrapper.setProps({ board: board('2') })
   old.resolve('removed')
   await flushPromises()

@@ -19,7 +19,7 @@ import {
   saveInterests,
   skipInterestOnboarding
 } from '../../app/features/recommendation/api/interests'
-import { fetchInterestProfile } from '../../app/features/recommendation/api/recommendation-explanation'
+import { fetchInterestProfile } from '../../app/features/recommendation/api/explanation'
 import {
   fetchDismissedArticles,
   fetchMutedAuthors,
@@ -27,7 +27,7 @@ import {
   markNotInterested,
   restoreAllDismissedArticles,
   undoNotInterested
-} from '../../app/features/recommendation/api/not-interested'
+} from '../../app/features/recommendation/api/notInterested'
 import type {
   DismissedArticlePage,
   InterestOverview,
@@ -49,10 +49,10 @@ vi.mock('../../app/features/recommendation/api/interests', () => ({
   skipInterestOnboarding: vi.fn(),
   removeInterest: vi.fn()
 }))
-vi.mock('../../app/features/recommendation/api/recommendation-explanation', () => ({
+vi.mock('../../app/features/recommendation/api/explanation', () => ({
   fetchInterestProfile: vi.fn()
 }))
-vi.mock('../../app/features/recommendation/api/not-interested', () => ({
+vi.mock('../../app/features/recommendation/api/notInterested', () => ({
   fetchDismissedArticles: vi.fn(),
   fetchMutedAuthors: vi.fn(),
   fetchMutedTags: vi.fn(),

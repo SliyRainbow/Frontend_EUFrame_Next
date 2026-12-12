@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useGameDetail } from '../../app/composables/content/useGameDetail'
-import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/game-detail'
+import { createEmptyGameDetail, type GameDetailView } from '../../app/features/content/model/gameDetail'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

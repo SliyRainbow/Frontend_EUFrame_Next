@@ -3,8 +3,8 @@ import {
   adminSettingsFor,
   fieldsForAdminSettingsEntry,
   resolveAdminSettingsEntry
-} from '../../app/config/admin-settings-catalog'
-import { systemSettingsSchema } from '../../app/config/system-settings-schema'
+} from '../../app/config/adminSettingsCatalog'
+import { systemSettingsSchema } from '../../app/config/systemSettingsSchema'
 
 describe('admin settings visibility', () => {
   it('编辑只能改公告，与后端 AdminSystemController 放行的一致', () => {

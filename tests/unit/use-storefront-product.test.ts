@@ -4,7 +4,7 @@ import type { StorefrontProduct } from '../../app/features/commerce/model/storef
 
 function product(id: string): StorefrontProduct {
   return {
-    id, categoryId: null, title: id, subtitle: null, description: null, coverUrl: null, imageUrls: [],
+    id, categoryId: null, title: id, subtitle: null, description: null, coverUrl: null, videoUrl: null, imageUrls: [],
     attributes: [], listedAt: null, merchantId: '1', merchantName: null, merchantAvatarUrl: null,
     minPriceAmount: null, minPricePoints: null, originalPoints: null, originalAmount: null, skuCount: 0, soldOut: true,
     productDiscount: null, skus: []

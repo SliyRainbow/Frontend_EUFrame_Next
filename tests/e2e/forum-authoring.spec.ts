@@ -35,7 +35,8 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await page.getByTestId('editor-poll-toggle').check()
   await page.getByPlaceholder('选项 1').fill('第一项')
   await page.getByPlaceholder('选项 2').fill('第二项')
-  await page.getByRole('combobox', { name: '有效期' }).selectOption('7')
+  await page.getByTestId('editor-poll-duration').getByRole('combobox').click()
+  await page.getByRole('option', { name: '7 天', exact: true }).click()
   const cover = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 64
@@ -65,7 +66,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await draft.getByTestId('creator-topic-edit').click()
   await expect(page.getByTestId('editor-title')).toHaveValue(title)
   await expect(page.getByTestId('editor-content')).toContainText('初始草稿正文。')
-  await expect(page.getByRole('combobox', { name: '有效期' })).toHaveValue('keep')
+  await expect(page.getByTestId('editor-poll-duration').getByRole('combobox')).toContainText('保留原截止时间')
   await expect(coverImage).toHaveAttribute('src', coverUrl!)
   const publishedTitle = `${title} 已修改`
   await page.getByTestId('editor-title').fill(publishedTitle)

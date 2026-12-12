@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { mount, type DOMWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GalleryImageCollection from '../../../app/components/content/detail/GalleryImageCollection.vue'
-import type { GalleryImageView } from '../../../app/features/content/model/gallery-detail'
+import type { GalleryImageView } from '../../../app/features/content/model/galleryDetail'
 
 const global = {
   stubs: {

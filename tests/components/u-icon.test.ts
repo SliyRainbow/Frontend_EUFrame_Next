@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
 const { default: UIcon } = await import('../../app/components/UIcon.vue')
-const { resolveLocalIconName } = await import('../../app/utils/icon-registry')
+const { resolveLocalIconName } = await import('../../app/utils/iconRegistry')
 
 const creatorIcons = [
   'save',

@@ -9,7 +9,7 @@ import {
   MERCHANT_PENDING_SHIPMENT_BADGE_KEY,
   merchantNavigationGroups,
   navigationGroupsForMerchant
-} from '../../app/config/merchant-navigation'
+} from '../../app/config/merchantNavigation'
 
 function flatRoutes(groups: ReturnType<typeof navigationGroupsForMerchant>) {
   return groups.flatMap(group => group.items.map(item => String(item.to)))

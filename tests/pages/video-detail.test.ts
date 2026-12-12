@@ -1,17 +1,17 @@
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
-import { createEmptyVideoDetail } from '../../app/features/content/model/video-detail'
+import { createEmptyVideoDetail } from '../../app/features/content/model/videoDetail'
 import { createVideoDetailFixture } from '../fixtures/video-detail'
 import { ApiError } from '../../app/services/http'
-import { ApiProblemCode } from '../../app/services/api-problem-code'
-import { defaultUploadRules } from '../../app/utils/upload-policy'
+import { ApiProblemCode } from '../../app/services/apiProblemCode'
+import { defaultUploadRules } from '../../app/utils/uploadPolicy'
 
 const authState = {
   authToken: ref<string | null>(null), sessionKey: ref('guest:0'), isAuthenticated: ref(false),
   currentUser: ref(null), ensureWebSocketTicket: vi.fn(async () => null)
 }
-const goToAuthPage = vi.fn()
+const openAuthDialog = vi.fn()
 const feedback = { success: vi.fn(), error: vi.fn() }
 const siteSettings = { settings: ref({ content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }), refresh: vi.fn(async () => {}) }
 const interactionMocks = {
@@ -20,13 +20,13 @@ const interactionMocks = {
 }
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => authState }))
-vi.mock('../../app/composables/auth/useAuthNavigation', () => ({ useAuthNavigation: () => ({ goToAuthPage }) }))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({ useAuthDialog: () => ({ openAuthDialog }) }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings: () => siteSettings }))
 vi.mock('../../app/features/user/api/follow', () => ({
   setFollowing: interactionMocks.setAuthorFollowing
 }))
-vi.mock('../../app/features/content/api/article-actions', () => ({
+vi.mock('../../app/features/content/api/articleActions', () => ({
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleComments: interactionMocks.fetchCommentsPage,
@@ -129,7 +129,7 @@ describe('VideoDetailPage', () => {
     authState.isAuthenticated.value = false
     authState.currentUser.value = null
     authState.ensureWebSocketTicket.mockClear()
-    goToAuthPage.mockClear()
+    openAuthDialog.mockClear()
     feedback.success.mockClear()
     feedback.error.mockClear()
     siteSettings.settings.value = { content: { allowComments: true, allowDanmaku: true }, registration: { allowRegistration: true }, upload: defaultUploadRules() }
@@ -225,17 +225,15 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="recommendation-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="comment-skeleton"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="comment-avatar-image"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="comment-avatar-fallback"]').exists()).toBe(false)
   })
 
-  it('hides empty side blocks when the backend payload omits episodes/recommendations/promotion', async () => {
+  it('hides empty side blocks when the backend payload omits episodes and recommendations', async () => {
     const lean = createVideoDetailFixture('lean')
     lean.episodes = []
     lean.recommendations = []
-    lean.promotionImageUrl = ''
     detailState.detail.value = lean
     detailState.loaded.value = true
 
@@ -247,7 +245,6 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="content-recommendation-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="video-detail-promotion"]').exists()).toBe(false)
   })
 
   it('switches the source, poster and subtitles together when another episode is picked', async () => {

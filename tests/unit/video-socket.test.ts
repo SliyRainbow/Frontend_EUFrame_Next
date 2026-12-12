@@ -3,8 +3,8 @@ import {
   normalizeBackendDanmaku,
   type RawStompClientLike,
   type VideoSocketDanmaku
-} from '../../app/features/content/realtime/video-socket'
-import * as stompTransport from '../../app/services/stomp-client'
+} from '../../app/features/content/realtime/videoSocket'
+import * as stompTransport from '../../app/services/stompClient'
 
 interface FakeSubscription {
   destination: string

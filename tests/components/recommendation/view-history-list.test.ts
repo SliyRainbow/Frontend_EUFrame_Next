@@ -5,7 +5,7 @@
 import { mount } from '@vue/test-utils'
 import ViewHistoryList from '../../../app/components/recommendation/ViewHistoryList.vue'
 import type { ViewHistoryEntry } from '../../../app/features/recommendation/model/recommendation'
-import type { ContentFeedItem } from '../../../app/features/content/model/content-feed'
+import type { ContentFeedItem } from '../../../app/features/content/model/feed'
 
 const global = {
   stubs: {

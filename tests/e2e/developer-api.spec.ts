@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires the disposable Spring integration stack')
 test.use({ locale: 'zh-CN' })
@@ -6,7 +7,7 @@ test.use({ locale: 'zh-CN' })
 test('an owner manages an application and signs into the official client with first-party credentials', async ({ page, request }, info) => {
   const username = `developer_${info.project.name.includes('mobile') ? 'mobile' : 'desktop'}`
   const password = 'FixturePassword1234'
-  await page.goto('/auth/login?redirect=%2Faccount%2Fapplications')
+  await gotoWithLoginDialog(page, '/account/applications')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill(username)
   await page.getByTestId('auth-login-password').fill(password)

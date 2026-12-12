@@ -142,4 +142,31 @@ describe('UMdMenu', () => {
     expect(document.activeElement).toBe(item)
     wrapper.unmount()
   })
+
+  it('expands a 7-item moderation menu to full viewport headroom without artificial 320px truncation', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 })
+    const sevenItems = Array.from({ length: 7 }, (_, i) => ({
+      key: `action-${i}`,
+      label: `Action ${i + 1}`,
+      icon: 'i-lucide-pin'
+    }))
+    const wrapper = mount(UMdMenu, {
+      attachTo: document.body,
+      props: { items: sevenItems, ariaLabel: 'Moderator actions', testId: 'mod-menu' },
+      slots: { trigger: '<span>More</span>' },
+      global: { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
+    })
+
+    const triggerEl = wrapper.get('[data-testid="mod-menu"]').element as HTMLElement
+    vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 300, top: 180, right: 328, bottom: 208, width: 28, height: 28, x: 300, y: 180, toJSON: () => ({})
+    } as DOMRect)
+
+    await wrapper.get('[data-testid="mod-menu"]').trigger('click')
+    await nextTick()
+    const surface = menu()!
+    expect(Number.parseInt(surface.style.maxHeight, 10)).toBeGreaterThan(600)
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
 })

@@ -13,7 +13,7 @@ import AfterSalesPage from '../../app/pages/account/after-sales/index.vue'
 import AfterSaleDetailPage from '../../app/pages/account/after-sales/[id].vue'
 import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../../app/features/commerce/model/after-sale'
+import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../../app/features/commerce/model/afterSale'
 
 const afterSaleApi = vi.hoisted(() => ({
   fetchMyAfterSales: vi.fn(),
@@ -23,8 +23,8 @@ const afterSaleApi = vi.hoisted(() => ({
   shipAfterSaleReturn: vi.fn()
 }))
 // 只替换发请求的函数；isAfterSaleConflict 用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/commerce/api/after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/after-sale')>()),
+vi.mock('../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
 

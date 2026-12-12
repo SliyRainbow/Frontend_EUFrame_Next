@@ -10,7 +10,7 @@ import {
   normalizeUploadRules,
   uploadCategoryOfMediaKind,
   uploadSizeLabel
-} from '../../app/utils/upload-policy'
+} from '../../app/utils/uploadPolicy'
 
 const MB = 1024 * 1024
 

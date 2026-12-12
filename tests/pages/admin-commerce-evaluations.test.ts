@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   hideEvaluation: vi.fn(),
   unhideEvaluation: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/evaluation-moderation', () => api)
+vi.mock('../../app/features/commerce/api/evaluationModeration', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

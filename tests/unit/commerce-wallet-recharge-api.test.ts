@@ -6,7 +6,7 @@ import { httpFailure } from '../fixtures/api-problem'
  * 钉住：create 的方法/路径/字符串金额原样上送（金额不过 number）、
  * sync 的路径、以及线上 amount 可能是 JSON number 时的归一化。
  */
-import { createWalletRecharge, syncWalletRecharge } from '../../app/features/commerce/api/wallet-recharge'
+import { createWalletRecharge, syncWalletRecharge } from '../../app/features/commerce/api/walletRecharge'
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {

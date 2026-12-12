@@ -10,8 +10,8 @@ import MerchantReturnAddressForm from '../../../app/components/merchant/Merchant
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchReturnAddress: vi.fn(), saveReturnAddress: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchant-after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchant-after-sale')>()),
+vi.mock('../../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantAfterSale')>()),
   ...api
 }))
 

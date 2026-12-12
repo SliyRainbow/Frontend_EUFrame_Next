@@ -14,10 +14,10 @@ import MerchantSettingsPage from '../../app/pages/merchant/settings.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import { useMerchantOrderSummary } from '../../app/composables/commerce/useMerchantOrderSummary'
 import { ApiError } from '../../app/services/http'
-import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
+import type { MerchantWorkspace } from '../../app/features/commerce/model/merchantWorkspace'
 
 const workspaceApi = vi.hoisted(() => ({ fetchMyShop: vi.fn(), updateShopProfile: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-workspace', () => workspaceApi)
+vi.mock('../../app/features/commerce/api/merchantWorkspace', () => workspaceApi)
 
 const merchantOrderApi = vi.hoisted(() => ({
   fetchMerchantOrders: vi.fn(),
@@ -25,17 +25,17 @@ const merchantOrderApi = vi.hoisted(() => ({
   fetchMerchantOrderSummary: vi.fn(),
   shipMerchantOrder: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchant-order', () => merchantOrderApi)
+vi.mock('../../app/features/commerce/api/merchantOrder', () => merchantOrderApi)
 
 const financeApi = vi.hoisted(() => ({ fetchSettlementSummary: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-finance', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchant-finance')>()),
+vi.mock('../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantFinance')>()),
   ...financeApi
 }))
 
 const returnAddressApi = vi.hoisted(() => ({ fetchReturnAddress: vi.fn(), saveReturnAddress: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchant-after-sale')>()),
+vi.mock('../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantAfterSale')>()),
   ...returnAddressApi
 }))
 

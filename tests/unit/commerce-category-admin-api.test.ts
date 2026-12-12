@@ -12,7 +12,7 @@ import {
   deleteCategory,
   fetchAdminCategories,
   updateCategory
-} from '../../app/features/commerce/api/category-admin'
+} from '../../app/features/commerce/api/categoryAdmin'
 import type { AdminProductCategory, CategoryFormInput } from '../../app/features/commerce/model/category'
 import { ApiError, type Fetcher } from '../../app/services/http'
 

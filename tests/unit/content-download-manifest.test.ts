@@ -1,5 +1,5 @@
-import { buildDownloadManifest } from '../../app/features/content/presentation/content-download-manifest'
-import type { ArticleTypedContent, ContentArticleDetail, MediaSource } from '../../app/features/content/model/content-article'
+import { buildDownloadManifest } from '../../app/features/content/presentation/downloadManifest'
+import type { ArticleTypedContent, ContentArticleDetail, MediaSource } from '../../app/features/content/model/article'
 
 function media(id: string, byteSize = 100): MediaSource {
   return { id, url: `https://cdn.test/${id}`, mimeType: 'application/octet-stream', byteSize, durationMs: null, width: null, height: null }
@@ -7,7 +7,7 @@ function media(id: string, byteSize = 100): MediaSource {
 
 function article(content: ArticleTypedContent, cover: MediaSource | null = null): ContentArticleDetail {
   return {
-    id: '1', authorId: '9', type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', slug: null,
+    id: '1', authorId: '9', type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC',
     title: 'T', summary: '', bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-01-01',
     version: 1, tags: [], taxonomy: [], cover, author: null,
     stats: { views: 0, likes: 0, comments: 0, favorites: 0 }, content

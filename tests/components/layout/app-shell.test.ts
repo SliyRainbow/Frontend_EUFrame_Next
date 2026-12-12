@@ -106,7 +106,7 @@ describe('AppShell', () => {
     expect(shell.classes()).not.toContain('lg:transition-[grid-template-columns]')
     expect(shell.classes()).not.toContain('lg:duration-200')
     expect(wrapper.get('[data-testid="app-frame"]').classes()).toEqual(
-      expect.arrayContaining(['flex', 'h-screen', 'min-w-0', 'flex-col'])
+      expect.arrayContaining(['flex', 'min-h-0', 'min-w-0', 'flex-1', 'flex-col', 'lg:h-full'])
     )
 
     await wrapper.get('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-toggle"]').trigger('click')

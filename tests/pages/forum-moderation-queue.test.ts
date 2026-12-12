@@ -5,7 +5,7 @@ import Page from '../../app/pages/community/moderation.vue'
 import type { ForumTopicPage } from '../../app/features/forum/api/forum'
 
 const api = vi.hoisted(() => ({ fetchModerationQueue: vi.fn() }))
-vi.mock('../../app/features/forum/api/forum-moderation', () => api)
+vi.mock('../../app/features/forum/api/moderation', () => api)
 const session = { sessionKey: ref('A') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 const moderation = { hasAnyAuthority: ref(true), load: vi.fn() }

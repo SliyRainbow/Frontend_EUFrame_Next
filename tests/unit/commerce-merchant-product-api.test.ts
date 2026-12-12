@@ -5,8 +5,8 @@
  * JSON number——类型谎言。storefront.ts 踩过这个坑（跨页 skuId 比较落空）之后，
  * 归一规则集中到 product-wire.ts，这里钉住两个接入方都过了这层映射。
  */
-import { fetchMyProducts, saveProductSku, updateProduct } from '../../app/features/commerce/api/merchant-product'
-import { approveProduct, fetchAdminProducts } from '../../app/features/commerce/api/product-review'
+import { fetchMyProducts, saveProductSku, updateProduct } from '../../app/features/commerce/api/merchantProduct'
+import { approveProduct, fetchAdminProducts } from '../../app/features/commerce/api/productReview'
 import type { Fetcher } from '../../app/services/http'
 
 /** 线上形状：id 与 BigDecimal 金额刻意写成 number。 */

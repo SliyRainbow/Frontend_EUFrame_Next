@@ -1,17 +1,17 @@
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { setMockRoute } from '#imports'
-import { useMessagesPage } from '../../app/composables/messaging/useMessagesPage'
+import { useMessagesPage } from '../../app/composables/message/useMessagesPage'
 import { httpFailure } from '../fixtures/api-problem'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import { useMessageCenter } from '../../app/composables/messaging/useMessageCenter'
+import { useMessageCenter } from '../../app/composables/message/useMessageCenter'
 import type {
   ConversationReadReceipt,
   MessageSocketClient,
   MessageSocketSendPayload,
   MessageSocketSubscriptionHandle
-} from '../../app/features/message/realtime/message-socket'
+} from '../../app/features/message/realtime/socket'
 import type {
   ChatMessageDTO,
   ConversationDTO,

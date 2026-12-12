@@ -56,7 +56,7 @@ async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '�
 }
 
 async function navigate(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${path}"]`).click()
@@ -79,17 +79,18 @@ for (const kind of types) {
     const requests = await mockFeeds(page)
     await navigate(page, kind.path)
     const header = page.getByTestId('content-feed-header')
+    const intro = page.getByTestId('content-feed-intro')
     await expect(header.getByTestId('content-feed-order-recommended')).toHaveAttribute('aria-current', 'true')
-    await expect(header.getByTestId('content-feed-heading')).toHaveText(kind.heading)
+    await expect(intro.getByTestId('content-feed-heading')).toHaveText(kind.heading)
     await expect(header.getByTestId(`content-feed-category-${kind.category}`)).toBeVisible()
     const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme })
       for (const width of widths) {
         await page.setViewportSize({ width, height: 1000 })
-        await header.scrollIntoViewIfNeeded()
-        await expect(header.getByTestId('content-feed-heading')).toHaveCSS('font-size', '18px')
-        await expect(header.locator('p')).toHaveCSS('font-size', '12px')
+        await intro.scrollIntoViewIfNeeded()
+        await expect(intro.getByTestId('content-feed-heading')).toHaveCSS('font-size', '18px')
+        await expect(intro.locator('p')).toHaveCSS('font-size', '12px')
         expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
         if (kind.type === 'VIDEO') {
           const hero = page.getByTestId('video-hero-carousel')
@@ -318,7 +319,7 @@ test('complete video hero preserves cover geometry, group controls and explorati
         expect((await summary.boundingBox())!.height).toBe(40)
         expect(await summary.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
       }
-      const exploration = (await page.getByTestId('content-discovery-feed').boundingBox())!
+      const exploration = (await page.getByTestId('content-feed-intro').boundingBox())!
       const main = (await page.getByTestId('app-content').boundingBox())!
       expect(block.x).toBeCloseTo(exploration.x, 0)
       expect(block.width).toBeCloseTo(exploration.width, 0)

@@ -1,7 +1,7 @@
 import { effectScope } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import { useNotifications } from '../../app/composables/messaging/useNotifications'
+import { useNotifications } from '../../app/composables/message/useNotifications'
 import type { NotificationItem, NotificationPage } from '../../app/features/message/api/notifications'
 
 const api = vi.hoisted(() => ({ fetchNotifications: vi.fn(), markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn() }))

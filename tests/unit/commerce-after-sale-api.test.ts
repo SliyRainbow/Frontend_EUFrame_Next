@@ -14,7 +14,7 @@ import {
   requestAfterSale,
   shipAfterSaleReturn,
   withdrawAfterSale
-} from '../../app/features/commerce/api/after-sale'
+} from '../../app/features/commerce/api/afterSale'
 import {
   approveAfterSale,
   fetchMerchantAfterSale,
@@ -25,8 +25,8 @@ import {
   receiveAfterSaleReturn,
   rejectAfterSale,
   saveReturnAddress
-} from '../../app/features/commerce/api/merchant-after-sale'
-import { isAfterSalePendingError } from '../../app/features/commerce/api/merchant-order'
+} from '../../app/features/commerce/api/merchantAfterSale'
+import { isAfterSalePendingError } from '../../app/features/commerce/api/merchantOrder'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 /** 线上形状：id 与金额刻意写成 number，验证映射层会字符串化。 */

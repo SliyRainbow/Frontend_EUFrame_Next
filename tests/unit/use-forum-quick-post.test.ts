@@ -4,7 +4,7 @@ import { resetNuxtAppMock, useState } from '#imports'
 import { ApiError } from '../../app/services/http'
 import { defaultPublicSettings } from '../../app/composables/system/useSiteSettings'
 import { useForumQuickPost } from '../../app/composables/forum/useForumQuickPost'
-import { canPostToForumBoard } from '../../app/features/forum/model/forum-topic-writing'
+import { canPostToForumBoard } from '../../app/features/forum/model/topicWriting'
 import type { ForumBoard, ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 const api = vi.hoisted(() => ({ createForumTopic: vi.fn(), upload: vi.fn() }))

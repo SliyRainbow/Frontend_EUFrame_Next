@@ -1,14 +1,14 @@
 import { ApiError } from '../../app/services/http'
 import {
   mapEditableArticle
-} from '../../app/features/content/api/content-authoring'
+} from '../../app/features/content/api/authoring'
 import {
   createContentDraft,
   createMusicTrack,
   createVideoEpisode,
   serializeContentDraft,
   validateContentDraft
-} from '../../app/features/content/model/content-draft'
+} from '../../app/features/content/model/draft'
 import { ContentEditorRefreshError, useContentEditor } from '../../app/composables/content/useContentEditor'
 
 describe('content authoring draft payloads', () => {

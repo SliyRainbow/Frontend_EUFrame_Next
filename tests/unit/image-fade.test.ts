@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IMAGE_PENDING_ATTR, observeImageFade, prepareImageFade } from '../../app/utils/image-fade'
+import { IMAGE_FADE_IGNORE_ATTR, IMAGE_PENDING_ATTR, observeImageFade, prepareImageFade } from '../../app/utils/imageFade'
 
 /** happy-dom 不会真的去拉网络，complete/naturalWidth 只能自己摆。 */
 function makeImage(loaded = false) {
@@ -104,5 +104,65 @@ describe('image fade', () => {
 
     // 第二次调用要是重新接管，这里会被改回 0
     expect(img.style.opacity).toBe('0.7')
+  })
+
+  it('skips images opted out via data-img-fade-ignore so secondary hover screenshot layers never trigger container pending shimmers', async () => {
+    stop = observeImageFade(document.body)
+
+    const ignored = document.createElement('img')
+    ignored.setAttribute(IMAGE_FADE_IGNORE_ATTR, '')
+    ignored.src = '/shot-2.webp'
+    Object.defineProperty(ignored, 'complete', { configurable: true, get: () => false })
+    document.body.append(ignored)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(ignored.hasAttribute(IMAGE_PENDING_ATTR)).toBe(false)
+    expect(ignored.style.opacity).toBe('')
+  })
+
+  it('pre-warms lazy images approaching the app-content scroll container', () => {
+    const observed: Array<{ target: Element; root: Element | Document | null | undefined; rootMargin: string | undefined }> = []
+    let triggerIntersect: ((target: Element) => void) | undefined
+    const disconnect = vi.fn()
+    const unobserve = vi.fn()
+
+    vi.stubGlobal('IntersectionObserver', class {
+      private cb: IntersectionObserverCallback
+      private options?: IntersectionObserverInit
+      constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        this.cb = cb
+        this.options = options
+        triggerIntersect = (target: Element) => this.cb(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver
+        )
+      }
+      observe(target: Element) {
+        observed.push({ target, root: this.options?.root, rootMargin: this.options?.rootMargin })
+      }
+      unobserve = unobserve
+      disconnect = disconnect
+    })
+
+    const scroller = document.createElement('main')
+    scroller.setAttribute('data-testid', 'app-content')
+    const img = makeImage(false)
+    img.setAttribute('loading', 'lazy')
+    scroller.append(img)
+    document.body.append(scroller)
+
+    stop = observeImageFade(document.body)
+
+    expect(observed).toHaveLength(1)
+    expect(observed[0]?.root).toBe(scroller)
+    expect(observed[0]?.rootMargin).toBe('1200px 0px')
+
+    triggerIntersect?.(img)
+    expect(img.loading).toBe('eager')
+    expect(unobserve).toHaveBeenCalledWith(img)
+
+    stop()
+    stop = null
+    expect(disconnect).toHaveBeenCalledTimes(1)
   })
 })

@@ -17,7 +17,7 @@ import {
   isAddressInputComplete,
   type ShippingAddress,
   type ShippingAddressInput
-} from '../../app/features/commerce/model/shipping-address'
+} from '../../app/features/commerce/model/shippingAddress'
 
 function shipment(overrides: Partial<OrderShipment> = {}): OrderShipment {
   return {

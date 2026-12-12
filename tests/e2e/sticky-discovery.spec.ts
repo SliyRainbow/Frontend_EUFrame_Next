@@ -58,7 +58,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
 }
 
 async function openSection(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator(`[data-nav-key="${path}"]`).click()
@@ -84,17 +84,16 @@ async function firstRecommendation(page: Page) {
 async function expectPinned(page: Page) {
   await expect.poll(() => page.getByTestId('content-feed-header').evaluate(header => {
     const main = header.closest<HTMLElement>('[data-testid="app-content"]')!
-    const topbar = document.querySelector<HTMLElement>('[data-testid="app-topbar"]')!
     const bounds = header.getBoundingClientRect()
     const mainBounds = main.getBoundingClientRect()
     const controls = header.querySelector('[data-testid="content-feed-ordering"]')!.getBoundingClientRect()
     const headerStyle = getComputedStyle(header)
-    const topbarStyle = getComputedStyle(topbar)
+    const mainStyle = getComputedStyle(main)
     return {
       gap: Math.round(bounds.top - mainBounds.top),
       controlsVisible: controls.top >= mainBounds.top && controls.bottom <= mainBounds.bottom,
-      surfaceMatch: headerStyle.backgroundColor === topbarStyle.backgroundColor,
-      sealed: headerStyle.boxShadow !== 'none'
+      surfaceMatch: headerStyle.backgroundColor === mainStyle.backgroundColor,
+      sealed: header.dataset.stuck === 'true' && headerStyle.borderBottomColor !== 'rgba(0, 0, 0, 0)'
     }
   })).toEqual({ gap: 0, controlsVisible: true, surfaceMatch: true, sealed: true })
 }

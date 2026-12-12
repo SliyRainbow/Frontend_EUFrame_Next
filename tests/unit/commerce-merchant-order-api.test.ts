@@ -10,7 +10,7 @@ import {
   fetchMerchantOrderSummary,
   fetchMerchantOrders,
   shipMerchantOrder
-} from '../../app/features/commerce/api/merchant-order'
+} from '../../app/features/commerce/api/merchantOrder'
 import type { Fetcher } from '../../app/services/http'
 
 /** 线上形状：id 与金额刻意写成 number，验证映射层会字符串化。 */

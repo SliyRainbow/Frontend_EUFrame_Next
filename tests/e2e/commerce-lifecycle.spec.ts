@@ -5,9 +5,9 @@ import { loginLiveFixture } from '../fixtures/live-login'
 test.use({ locale: 'zh-CN' })
 test.skip(process.env.EUFRAME_E2E_LIVE_BACKEND !== '1', 'Requires disposable commerce accounts and opening wallet funds')
 
-/** Material text fields expose their native controls through an open shadow root. */
+/** Supports both native dialog controls and Material Web shadow-DOM fields. */
 async function field(page: Page, id: string, value: string): Promise<void> {
-  const input = page.getByTestId(id).locator('input, textarea')
+  const input = page.locator(`[data-testid="${id}"]:is(input, textarea), [data-testid="${id}"] :is(input, textarea)`)
   await input.click()
   await input.fill(value)
   await expect(input).toHaveValue(value)
@@ -102,7 +102,7 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
         () => buyer.getByTestId('checkout-submit').click())
       expect(orders).toHaveLength(1)
       const id = String(orders[0].id)
-      await expect(buyer).toHaveURL(new RegExp(`/account/orders/${id}$`))
+      await expect(buyer).toHaveURL(new RegExp(`/account/orders\\?orderId=${id}$`))
       await expect(buyer.getByTestId('order-detail-payment-method')).toHaveText(method === 'points' ? '积分' : '余额')
       return id
     }

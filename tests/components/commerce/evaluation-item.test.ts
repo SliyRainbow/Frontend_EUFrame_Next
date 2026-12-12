@@ -84,7 +84,7 @@ describe('EvaluationItem', () => {
     expect(wrapper.find('[data-icon="i-lucide-badge-check"]').exists()).toBe(true)
   })
 
-  it('opens the photos in a viewer that pages both ways', async () => {
+  it('opens the photos in the unified ImageLightbox and pages both ways', async () => {
     const wrapper = mount(EvaluationItem, {
       props: {
         evaluation: evaluation({
@@ -98,16 +98,18 @@ describe('EvaluationItem', () => {
     expect(wrapper.findAll('[data-testid^="evaluation-photo-"]').filter((node) => node.element.tagName === 'BUTTON')).toHaveLength(2)
 
     await wrapper.get('[data-testid="evaluation-photo-1"]').trigger('click')
-    expect(wrapper.get('[data-testid="evaluation-photo-large"]').attributes('src')).toBe('https://cdn.example.com/b.png')
+    const viewer = wrapper.get('[data-testid="evaluation-photo-viewer"]')
+    expect(viewer.element.tagName).toBe('DIALOG')
+    expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/b.png')
 
-    await wrapper.get('[data-testid="evaluation-photo-next"]').trigger('click')
-    expect(wrapper.get('[data-testid="evaluation-photo-large"]').attributes('src')).toBe('https://cdn.example.com/a.png')
+    await viewer.get('button.image-lightbox__step.next').trigger('click')
+    expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/a.png')
 
-    await wrapper.get('[data-testid="evaluation-photo-previous"]').trigger('click')
-    expect(wrapper.get('[data-testid="evaluation-photo-large"]').attributes('src')).toBe('https://cdn.example.com/b.png')
+    await viewer.get('button.image-lightbox__step.previous').trigger('click')
+    expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/b.png')
   })
 
-  it('moves focus into the viewer so the arrow keys page, and gives it back on close', async () => {
+  it('pages with arrow keys and restores focus to the trigger thumbnail on close', async () => {
     const wrapper = mount(EvaluationItem, {
       props: { evaluation: evaluation({ imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'] }) },
       global,
@@ -117,14 +119,14 @@ describe('EvaluationItem', () => {
       const thumbnail = wrapper.get('[data-testid="evaluation-photo-0"]')
       await thumbnail.trigger('click')
       await nextTick()
-      const large = wrapper.get('[data-testid="evaluation-photo-large"]')
-      expect(document.activeElement?.contains(large.element)).toBe(true)
+      const viewer = wrapper.get('[data-testid="evaluation-photo-viewer"]')
+      expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/a.png')
 
-      await large.trigger('keydown', { key: 'ArrowRight' })
-      expect(wrapper.get('[data-testid="evaluation-photo-large"]').attributes('src')).toBe('https://cdn.example.com/b.png')
+      await viewer.trigger('keydown', { key: 'ArrowRight' })
+      expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/b.png')
 
-      await wrapper.get('[data-testid="evaluation-photo-viewer"]').trigger('keydown', { key: 'Escape' })
-      expect(wrapper.find('[data-testid="evaluation-photo-large"]').exists()).toBe(false)
+      await viewer.trigger('cancel')
+      expect(wrapper.find('[data-testid="evaluation-photo-viewer"]').exists()).toBe(false)
       expect(document.activeElement).toBe(thumbnail.element)
     } finally {
       wrapper.unmount()

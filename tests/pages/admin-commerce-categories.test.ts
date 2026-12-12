@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   deactivateCategory: vi.fn(),
   deleteCategory: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/category-admin', () => api)
+vi.mock('../../app/features/commerce/api/categoryAdmin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

@@ -43,14 +43,14 @@ const afterSaleApi = vi.hoisted(() => ({
   denyAfterSale: vi.fn(),
   retryAfterSaleRefund: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/after-sale-admin', () => afterSaleApi)
+vi.mock('../../app/features/commerce/api/afterSaleAdmin', () => afterSaleApi)
 
 const refundApi = vi.hoisted(() => ({
   fetchAdminRefunds: vi.fn(),
   resolveRefund: vi.fn(),
   returnUnappliedPayment: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/refund-admin', () => refundApi)
+vi.mock('../../app/features/commerce/api/refundAdmin', () => refundApi)
 
 const withdrawalApi = vi.hoisted(() => ({
   fetchAdminWithdrawals: vi.fn(),
@@ -59,7 +59,7 @@ const withdrawalApi = vi.hoisted(() => ({
   rejectWithdrawal: vi.fn(),
   isWithdrawalStale: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/withdrawal-admin', () => withdrawalApi)
+vi.mock('../../app/features/commerce/api/withdrawalAdmin', () => withdrawalApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

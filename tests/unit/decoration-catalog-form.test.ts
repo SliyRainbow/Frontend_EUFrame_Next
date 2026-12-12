@@ -8,7 +8,7 @@ import {
   catalogFormProblem,
   emptyCatalogForm,
   type CatalogForm
-} from '../../app/features/decoration/model/catalog-form'
+} from '../../app/features/decoration/model/catalogForm'
 
 function form(overrides: Partial<CatalogForm> = {}): CatalogForm {
   return { ...emptyCatalogForm(), name: '樱花', pricePoints: '500', ...overrides }

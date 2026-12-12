@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveArticleDetailRoute, resolveCreatorWorkRoute } from '../../app/features/content/presentation/article-detail-route'
+import { resolveArticleDetailRoute, resolveCreatorWorkRoute } from '../../app/features/content/presentation/articleDetailRoute'
 
 describe('content detail route resolver', () => {
   it('routes only implemented detail types', () => {

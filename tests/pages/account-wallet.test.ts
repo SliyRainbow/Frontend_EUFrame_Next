@@ -1,4 +1,4 @@
-import { submitPaymentForm } from '../../app/features/commerce/api/payment-submit'
+import { submitPaymentForm } from '../../app/features/commerce/api/paymentSubmit'
 import { paymentForm } from '../fixtures/payment-form'
 /**
  * 钱包页：余额充值。
@@ -10,7 +10,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
-vi.mock('../../app/features/commerce/api/payment-submit', () => ({ submitPaymentForm: vi.fn() }))
+import { WALLET_HISTORY_PAGE_SIZE } from '../../app/composables/user/useWalletHistory'
+vi.mock('../../app/features/commerce/api/paymentSubmit', () => ({ submitPaymentForm: vi.fn() }))
 
 const rechargeSettings = ref({ recharge: { presetAmounts: ['80', '0.01'], notice: 'First line\n<em>Second line</em>' } })
 vi.mock('../../app/composables/system/useSiteSettings', () => ({
@@ -20,12 +21,12 @@ vi.mock('../../app/composables/system/useSiteSettings', () => ({
 const walletApi = vi.hoisted(() => ({ fetchWalletHistory: vi.fn() }))
 vi.mock('../../app/features/user/api/wallet', () => walletApi)
 
-vi.mock('../../app/features/commerce/api/payment-channels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
+vi.mock('../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
 const rechargeApi = vi.hoisted(() => ({
   createWalletRecharge: vi.fn(),
   syncWalletRecharge: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/wallet-recharge', () => rechargeApi)
+vi.mock('../../app/features/commerce/api/walletRecharge', () => rechargeApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -45,7 +46,7 @@ vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }
 
 function emptyPage() {
-  return { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20, first: true, last: true, empty: true }
+  return { content: [], totalElements: 0, totalPages: 0, number: 0, size: WALLET_HISTORY_PAGE_SIZE, first: true, last: true, empty: true }
 }
 
 function setAmount(wrapper: ReturnType<typeof mount>, value: string) {
@@ -99,12 +100,12 @@ describe('AccountWalletPage', () => {
 
     expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
     expect(walletApi.fetchWalletHistory).toHaveBeenCalledOnce()
-    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'POINTS' }, expect.anything())
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: WALLET_HISTORY_PAGE_SIZE, type: 'POINTS' }, expect.anything())
 
     setMockRoute({ query: {} })
     await flushPromises()
     expect(wrapper.get('[data-testid="wallet-tab-balance"]').attributes('aria-pressed')).toBe('true')
-    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'BALANCE' }, expect.anything())
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: WALLET_HISTORY_PAGE_SIZE, type: 'BALANCE' }, expect.anything())
 
     setMockRoute({ query: { tab: 'points' } })
     await flushPromises()
@@ -123,7 +124,7 @@ describe('AccountWalletPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
-    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'POINTS' }, expect.anything())
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: WALLET_HISTORY_PAGE_SIZE, type: 'POINTS' }, expect.anything())
   })
 
   it('preserves the recharge reference when selecting a record tab', async () => {
@@ -156,7 +157,7 @@ describe('AccountWalletPage', () => {
     expect(useRouter().replace).toHaveBeenCalledWith({ query: { tab: 'points' } })
     expect(wrapper.get('[data-testid="wallet-tab-points"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-testid="recharge-receipt-amount"]').text()).toBe('+ ¥0.10')
-    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'BALANCE' }, expect.anything())
+    expect(walletApi.fetchWalletHistory).toHaveBeenLastCalledWith({ page: 1, size: WALLET_HISTORY_PAGE_SIZE, type: 'BALANCE' }, expect.anything())
   })
 
   it('renders the maximum balance and signed cent movements without numeric rounding', async () => {

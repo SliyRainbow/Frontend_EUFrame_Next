@@ -15,7 +15,7 @@ import type {
   AuthUserDTO,
   LoginRequestDTO,
   RegisterRequestDTO
-} from '../../app/services/auth/auth-service'
+} from '../../app/services/auth/authService'
 import { resetNuxtImportMocks } from '#imports'
 
 function makeUser(overrides: Partial<AuthUserDTO> = {}): AuthUserDTO {
@@ -50,7 +50,7 @@ function getStubs(): StubControl {
   return (globalThis as Record<symbol, unknown>)[stubKey] as StubControl
 }
 
-vi.mock('../../app/services/auth/auth-service', () => ({
+vi.mock('../../app/services/auth/authService', () => ({
   loginWithPassword: (payload: LoginRequestDTO) => getStubs().loginWithPassword(payload),
   registerAccount: (payload: RegisterRequestDTO) => getStubs().registerAccount(payload),
   fetchCurrentSession: () => getStubs().fetchCurrentSession(),
@@ -140,6 +140,43 @@ describe('useAuthSession', () => {
     await session.login({ account: 'admin', password: 'pw' })
 
     expect(session.currentUser.value?.role).toBe('ADMIN')
+  })
+
+  it('commits sessionKey atomically once after role resolution and never mutates sessionKey before login settles or on failure', async () => {
+    const { watch } = await import('vue')
+    let resolveLogin!: (value: AuthSessionDTO) => void
+    let resolveProfile!: (value: AuthUserDTO) => void
+    getStubs().loginWithPassword
+      .mockRejectedValueOnce(new Error('bad credentials'))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveLogin = resolve }))
+    getStubs().fetchCurrentSession
+      .mockImplementationOnce(() => new Promise(resolve => { resolveProfile = resolve }))
+
+    const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
+    const session = useAuthSession()
+    const observedKeys: string[] = []
+    const stop = watch(session.sessionKey, key => { observedKeys.push(key) }, { flush: 'sync' })
+
+    try {
+      // 登录失败不得改动 sessionKey，避免触发背景首页无效清空重拉
+      await expect(session.login({ account: 'x', password: 'bad' })).rejects.toThrow('bad credentials')
+      expect(observedKeys).toEqual([])
+
+      // 登录与资料角色补全在途期间保持 sessionKey 稳定，完成后一次性原子提交
+      const pendingLogin = session.login({ account: 'member', password: 'ok' })
+      expect(observedKeys).toEqual([])
+
+      resolveLogin(makeSession({ user: makeUser({ id: '42', role: '' }) }))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(observedKeys).toEqual([])
+
+      resolveProfile(makeUser({ id: '42', role: 'USER' }))
+      await pendingLogin
+      expect(observedKeys).toEqual(['1:42:USER'])
+    } finally {
+      stop()
+    }
   })
 
   it('does not modify state when login throws', async () => {

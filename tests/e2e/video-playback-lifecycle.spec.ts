@@ -35,7 +35,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, {
     id: articleId, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
-    slug: null, title, summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
+    title, summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
     publishedAt: '2026-11-13T00:00:00Z', updatedAt: '2026-11-13T00:00:00Z',
     author: { id: '42', displayName: 'Test author', avatarUrl: null },
     stats: { views: 1, likes: 0, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes }
@@ -62,7 +62,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
   await page.route('**/api/v1/collections/articles/*/status', route => fulfill(route, { collected: false }))
   await page.route('**/api/v1/interaction/articles/*/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
   await page.route('**/api/v1/recommendations/related/*?**', route => fulfill(route, []))
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await openVideoIndex(page)
   await page.getByTestId('video-hero-title').click()

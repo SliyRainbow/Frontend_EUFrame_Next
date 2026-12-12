@@ -2,13 +2,13 @@ import { createSSRApp, defineComponent, nextTick, ref } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
-import { useMessagesPage } from '../../app/composables/messaging/useMessagesPage'
+import { useMessagesPage } from '../../app/composables/message/useMessagesPage'
 
 const api = vi.hoisted(() => ({ profile: vi.fn(), contact: vi.fn(), auth: {} as Record<string, unknown>, center: {} as Record<string, unknown> }))
 vi.mock('../../app/features/commerce/api/shop', () => ({ fetchShopContact: api.contact }))
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: api.profile }))
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => api.auth }))
-vi.mock('../../app/composables/messaging/useMessageCenter', () => ({ useMessageCenter: () => api.center }))
+vi.mock('../../app/composables/message/useMessageCenter', () => ({ useMessageCenter: () => api.center }))
 
 const sessionKey = ref('account-a')
 const activeOtherUserId = ref<string | null>(null)

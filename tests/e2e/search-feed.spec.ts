@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { ContentSummary } from '../../app/features/content/model/content-summary'
+import type { ContentSummary } from '../../app/features/content/model/summary'
 
 test.use({ locale: 'zh-CN' })
 

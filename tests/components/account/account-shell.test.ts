@@ -23,7 +23,8 @@ const global = {
 }
 
 function menuButton(wrapper: ReturnType<typeof mount>, label: string) {
-  const button = wrapper.findAll('[data-testid="account-menu"] button').find(item => item.text() === label)
+  const button = wrapper.findAll('[data-testid="account-menu"] button')
+    .find(item => item.text() === label || item.attributes('aria-label') === label)
   if (!button) throw new Error(`no menu item ${label}`)
   return button
 }
@@ -37,7 +38,13 @@ describe('AccountShell navigation', () => {
     setMockRoute({ path: '/account/security' })
     const wrapper = mount(AccountShell, { global })
 
-    expect(menuButton(wrapper, '账号设置').classes()).toContain('bg-blue-50')
+    expect(menuButton(wrapper, '账号设置').attributes('aria-current')).toBe('page')
+    expect(wrapper.findAll('[data-testid="account-menu-grid"] button').map(btn => btn.text())).toEqual([
+      '我的等级', '内容权限', '个性装扮', '订单售后'
+    ])
+    expect(wrapper.findAll('[data-testid="account-menu-list"] button').map(btn => btn.text())).toEqual([
+      '浏览推荐', '账号设置', '商户入驻'
+    ])
     const tabs = wrapper.findAll('[data-testid="account-section-tabs"] a')
     expect(tabs.map(tab => [tab.text(), tab.attributes('href')])).toEqual([
       ['个人资料', '/account/profile'],
@@ -61,13 +68,14 @@ describe('AccountShell navigation', () => {
     setMockRoute({ path: '/account/wallet' })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="account-section-tabs"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="account-wallet-entry"]').attributes('aria-current')).toBe('page')
   })
 
   it('groups orders and after-sales under one item, marking the after-sale tab on a request detail', () => {
     setMockRoute({ path: '/account/after-sales/77' })
     const wrapper = mount(AccountShell, { global })
 
-    expect(menuButton(wrapper, '订单与售后').classes()).toContain('bg-blue-50')
+    expect(menuButton(wrapper, '订单与售后').attributes('aria-current')).toBe('page')
     expect(wrapper.findAll('[data-testid="account-section-tabs"] a').map(tab => [tab.text(), tab.attributes('href')])).toEqual([
       ['我的订单', '/account/orders'],
       ['退款售后', '/account/after-sales']
@@ -83,8 +91,11 @@ describe('AccountShell navigation', () => {
     await menuButton(wrapper, '账号设置').trigger('click')
     expect(router.push).not.toHaveBeenCalled()
 
-    await menuButton(wrapper, '浏览与推荐').trigger('click')
+    await menuButton(wrapper, '浏览推荐').trigger('click')
     expect(router.push).toHaveBeenCalledWith('/account/history')
+
+    await wrapper.get('[data-testid="account-wallet-entry"]').trigger('click')
+    expect(router.push).toHaveBeenLastCalledWith('/account/wallet')
   })
 
   it.each(['balance', 'points'])('opens %s records from another account page without carrying its filters', async (asset) => {

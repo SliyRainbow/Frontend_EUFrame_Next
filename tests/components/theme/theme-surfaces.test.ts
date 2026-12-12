@@ -12,7 +12,7 @@ import UserMenu from '../../../app/components/layout/UserMenu.vue'
 import DefaultLayout from '../../../app/layouts/default.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { useThemeEditor } from '../../../app/composables/theme/useThemeEditor'
-import { normalizeThemeSettings } from '../../../app/features/theme/model/theme-settings'
+import { normalizeThemeSettings } from '../../../app/features/theme/model/settings'
 import type { NavigationGroup } from '../../../app/types/layout'
 
 const api = vi.hoisted(() => ({ fetchMyTheme: vi.fn(), saveMyTheme: vi.fn(), resetMyTheme: vi.fn() }))

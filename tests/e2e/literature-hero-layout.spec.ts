@@ -86,7 +86,7 @@ for (const scenario of [
     const widths = info.project.name.includes('mobile') ? scenario.mobile : scenario.desktop
     const loading = new Map<number, Awaited<ReturnType<typeof geometry>>>()
     try {
-      await page.goto('/auth/login')
+      await page.goto('/docs')
       await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
       const desktop = page.getByTestId('desktop-sidebar-region')
       if (await desktop.isVisible()) await desktop.locator('[data-nav-key="literature"]').click()

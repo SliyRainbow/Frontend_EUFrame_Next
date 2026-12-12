@@ -10,7 +10,7 @@ import {
   shortcutIcon,
   showsTopbarAction,
   visibleFeeds
-} from '../../app/features/theme/model/theme-layout'
+} from '../../app/features/theme/model/layout'
 import type { NavigationGroup } from '../../app/types/layout'
 
 const GROUPS: NavigationGroup[] = [

@@ -1,11 +1,11 @@
 import { effectScope, ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import { useMediaAssetCatalog } from '../../app/composables/content/useMediaAssetCatalog'
-import type { MediaAssetKind } from '../../app/features/content/model/media-asset'
+import { useMediaAssetCatalog } from '../../app/composables/media/useMediaAssetCatalog'
+import type { MediaAssetKind } from '../../app/features/media/model/asset'
 
 const listMediaAssets = vi.hoisted(() => vi.fn())
-vi.mock('../../app/features/content/api/content-media-assets', () => ({ listMediaAssets }))
+vi.mock('../../app/features/media/api/assets', () => ({ listMediaAssets }))
 
 beforeEach(() => { resetNuxtImportMocks(); listMediaAssets.mockReset() })
 

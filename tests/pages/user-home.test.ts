@@ -54,6 +54,9 @@ const global = {
 let hits: Record<string, number>
 /** 作品栏目返回的内容（搜索视图的线上形态），默认空；需要渲染卡片的用例自己填 */
 let works: unknown[]
+let userTopics: unknown[]
+let userComments: unknown[]
+let favoriteTopics: unknown[]
 /** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
 let followRequests: string[]
 let failFollow: boolean
@@ -64,6 +67,12 @@ let socialListsVisible = true
 function stubFetch() {
   hits = {}
   works = []
+  userTopics = []
+  userComments = [
+    { id: '11', content: '写得好', articleType: 'VIDEO', articleId: '955', articleTitle: '某视频', articleCover: null, createTime: '2026-09-01T00:00:00Z' },
+    { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
+  ]
+  favoriteTopics = []
   followRequests = []
   failFollow = false
   standing = undefined
@@ -92,14 +101,11 @@ function stubFetch() {
     }
     if (url === '/api/v1/content/authors/7/articles') return { data: page(works) }
     if (url === '/api/v1/collections/users/7/articles') return { data: page([]) }
-    if (url === '/api/v1/forum/users/7/topics') return { data: { items: [], nextCursor: null, hasMore: false } }
-    if (url === '/api/v1/forum/topics/favorites') return { data: { items: [], nextCursor: null, hasMore: false } }
+    if (url === '/api/v1/forum/users/7/topics') return { data: { items: userTopics, nextCursor: null, hasMore: false } }
+    if (url === '/api/v1/forum/topics/favorites') return { data: { items: favoriteTopics, nextCursor: null, hasMore: false } }
     if (url === '/api/v1/commerce/favorites') return { data: page([]) }
     if (url === '/api/v1/interaction/users/7/comments') {
-      return { data: page([
-          { id: '11', content: '写得好', articleType: 'VIDEO', articleId: '955', articleTitle: '某视频', articleCover: null, createTime: '2026-09-01T00:00:00Z' },
-          { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
-        ]) }
+      return { data: page(userComments) }
     }
     if (url === '/api/v1/users/7/followers') return { data: page([]) }
     if (url === '/api/v1/users/7/following') return { data: page([{ id: '9', nickname: '关注的用户', avatar: null, level: 3, bio: '用户简介' }]) }
@@ -130,7 +136,7 @@ afterEach(() => {
 
 function activeTabLabel(wrapper: ReturnType<typeof mount>) {
   const active = wrapper.findAll('[data-testid^="user-home-tab-"]')
-    .find(btn => btn.classes().some(c => c.includes('border-blue-500')))
+    .find(btn => btn.attributes('aria-selected') === 'true')
   return active?.attributes('data-testid')
 }
 
@@ -241,7 +247,85 @@ describe('user home comments', () => {
     const links = wrapper.findAll('[data-testid="user-comment-link"]')
     expect(links).toHaveLength(1)
     expect(links[0]?.attributes('href')).toContain('/video/955')
+    expect(wrapper.get('[data-testid="user-comment-item"]').text()).toContain('视频')
+    expect(wrapper.get('[data-testid="user-comment-item"]').text()).toContain('某视频')
     expect(wrapper.text()).toContain('这条跳不了')
+  })
+
+  it('renders speaker context, reply target in header, comment likes and work metadata without extra quote block', async () => {
+    userComments = [
+      {
+        id: '21',
+        content: '你好',
+        articleType: 'GAME',
+        articleId: '401',
+        articleTitle: '【Minecraft存档】EQAD服务器创造世界存档',
+        articleCover: null,
+        articleSummary: '完整复刻小马谷与中心城主城区的创造模式世界存档。',
+        articleAuthorName: '红石工坊',
+        likeCount: 6,
+        replyToUser: '水银',
+        replyExcerpt: '欢迎来存档服参观，出生点在火车站旁边～',
+        createTime: '2026-02-07T00:00:00Z'
+      }
+    ]
+    const wrapper = await renderHome({ tab: 'comments' })
+    const cardText = wrapper.get('[data-testid="user-comment-item"]').text()
+
+    expect(cardText).toContain('阿绫')
+    expect(cardText).toContain('@水银')
+    expect(cardText).not.toContain('欢迎来存档服参观')
+    expect(cardText).toContain('@红石工坊')
+    expect(cardText).toContain('完整复刻小马谷与中心城主城区的创造模式世界存档')
+    expect(cardText).toContain('6')
+  })
+})
+
+describe('user home posts', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = { id: '7' }
+    stubFetch()
+  })
+
+  function topic(id: string, authorName: string) {
+    return {
+      id,
+      boardSlug: 'general',
+      boardName: '综合讨论',
+      type: 'DISCUSSION',
+      status: 'PUBLISHED',
+      solved: false,
+      title: '关于新专辑的混音笔记',
+      excerpt: '这次尝试把弦乐声部往后退了一点，给人声留出更自然的空间。',
+      coverImage: '',
+      author: { id: '99', displayName: authorName, avatarUrl: '' },
+      labels: [{ id: '1', kind: 'TAG', name: '幕后分享' }],
+      pinnedScope: 'NONE',
+      featured: true,
+      locked: false,
+      viewCount: 128,
+      replyCount: 14,
+      favoriteCount: 6,
+      scoreTotal: 5,
+      lastReplyAt: '2026-09-02T00:00:00Z',
+      createdAt: '2026-09-01T00:00:00Z'
+    }
+  }
+
+  it('renders post cards with excerpt and metrics without repeating own author on posts tab, while showing author on favorite topics', async () => {
+    userTopics = [topic('301', '阿绫')]
+    favoriteTopics = [topic('302', '星尘画师')]
+
+    const postsWrapper = await renderHome({ tab: 'posts' })
+    const postCard = postsWrapper.get('[data-testid="user-topic-card"]')
+    expect(postCard.text()).toContain('综合讨论')
+    expect(postCard.text()).toContain('关于新专辑的混音笔记')
+    expect(postCard.text()).toContain('这次尝试把弦乐声部往后退了一点')
+    expect(postCard.text()).not.toContain('阿绫')
+
+    const favWrapper = await renderHome({ tab: 'favorites', kind: 'topics' })
+    expect(favWrapper.get('[data-testid="user-topic-card"]').text()).toContain('星尘画师')
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import SmileyText from '../../../app/components/common/SmileyText.vue'
-import SmileyPicker from '../../../app/components/common/SmileyPicker.vue'
+import SmileyText from '../../../app/components/shared/SmileyText.vue'
+import SmileyPicker from '../../../app/components/shared/SmileyPicker.vue'
 
 const global = {
   stubs: {

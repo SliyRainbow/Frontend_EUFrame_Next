@@ -5,14 +5,14 @@
  * 进模型前必须过 normalizeId——精度坑不能留到页面里才炸（结算页曾因此
  * 把「立即购买」变成「没有可结算的商品」）。
  */
-import { fetchMyShop, updateShopProfile } from '../../app/features/commerce/api/merchant-workspace'
+import { fetchMyShop, updateShopProfile } from '../../app/features/commerce/api/merchantWorkspace'
 import {
   createAddress,
   deleteAddress,
   fetchMyAddresses,
   markAddressDefault,
   updateAddress
-} from '../../app/features/commerce/api/shipping-address'
+} from '../../app/features/commerce/api/shippingAddress'
 import type { Fetcher } from '../../app/services/http'
 
 /** 线上形状：merchantId 刻意写成 number，验证映射层会字符串化。 */

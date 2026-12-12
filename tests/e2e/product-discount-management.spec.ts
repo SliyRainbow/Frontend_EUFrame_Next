@@ -1,4 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 import { expect, test, type Route } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
@@ -43,7 +44,7 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { token: '', user: account })
   })
-  await page.goto('/auth/login?redirect=%2Fmerchant%2Fproducts')
+  await gotoWithLoginDialog(page, '/merchant/products')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('discount-owner')
   await page.getByTestId('auth-login-password').fill('Password1234')
@@ -53,7 +54,7 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
   const dialog = page.getByTestId('merchant-product-discount-dialog')
   const ongoing = page.getByTestId('merchant-product-discount-ongoing')
   await expect(ongoing).toHaveJSProperty('selected', true)
-  await expect(page.getByTestId('merchant-product-discount-name').locator('input')).toHaveValue('消费立减')
+  await expect(page.getByTestId('merchant-product-discount-name')).toHaveValue('消费立减')
   await expect(page.getByTestId('merchant-product-discount-ends-at')).toHaveCount(0)
   for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
     await page.setViewportSize({ width, height: 1000 })

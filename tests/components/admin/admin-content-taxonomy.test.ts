@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AdminContentTaxonomy from '../../../app/components/admin/content/AdminContentTaxonomy.vue'
-import type { ContentTaxonomyDimension } from '../../../app/features/content/api/content-taxonomy'
+import type { ContentTaxonomyDimension } from '../../../app/features/content/api/taxonomy'
 
 const taxonomyApi = vi.hoisted(() => ({
   fetchAdminTaxonomy: vi.fn(),
@@ -11,7 +11,7 @@ const taxonomyApi = vi.hoisted(() => ({
   createAdminTaxonomyTerm: vi.fn(),
   updateAdminTaxonomyTerm: vi.fn()
 }))
-vi.mock('../../../app/features/content/api/content-taxonomy-admin', () => taxonomyApi)
+vi.mock('../../../app/features/content/api/taxonomyAdmin', () => taxonomyApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -122,9 +122,7 @@ describe('AdminContentTaxonomy', () => {
     ;(zhField.element as HTMLInputElement).value = '视频形式'
     await zhField.trigger('input')
 
-    const dialog = wrapper.get('[data-testid="admin-taxonomy-dimension-dialog"]')
-    const textFields = dialog.findAll('md-outlined-text-field')
-    const enField = textFields[2]!
+    const enField = wrapper.get('[data-testid="admin-taxonomy-dimension-name-en"]')
     ;(enField.element as HTMLInputElement).value = 'Video Format'
     await enField.trigger('input')
 

@@ -13,7 +13,7 @@ import MediaAssetLibraryDialog from '../../app/components/content/editor/MediaAs
 import MerchantProductEditorForm from '../../app/components/merchant/MerchantProductEditorForm.vue'
 import MerchantProductsPage from '../../app/pages/merchant/products/index.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
-import type { ProductWorkspaceInput } from '../../app/features/commerce/api/merchant-product'
+import type { ProductWorkspaceInput } from '../../app/features/commerce/api/merchantProduct'
 import type { Product } from '../../app/features/commerce/model/product'
 
 const shop = vi.hoisted(() => ({
@@ -62,8 +62,8 @@ vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => 
 }))
 
 const mediaCatalogApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
-vi.mock('../../app/features/content/api/content-media-assets', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/content/api/content-media-assets')>()),
+vi.mock('../../app/features/media/api/assets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
   ...mediaCatalogApi
 }))
 
@@ -89,6 +89,7 @@ function product(overrides: Partial<Product> = {}): Product {
     subtitle: null,
     description: null,
     coverUrl: 'https://cdn.example.com/a.png',
+    videoUrl: null,
     imageUrls: ['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'],
     attributes: [{ name: '材质', value: '亚克力' }],
     status: 'DRAFT',

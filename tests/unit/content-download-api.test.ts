@@ -1,5 +1,5 @@
 import { apiProblem } from '../fixtures/api-problem'
-import { fetchDownloadUrl } from '../../app/features/content/api/content-download'
+import { fetchDownloadUrl } from '../../app/features/content/api/download'
 import { ApiError } from '../../app/services/http'
 
 describe('fetchDownloadUrl', () => {

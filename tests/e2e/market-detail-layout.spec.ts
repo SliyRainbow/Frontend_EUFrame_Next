@@ -12,7 +12,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
   return {
     id: productId, categoryId: '1', title: '【琴糖】光栅亚克力色纸', subtitle: '光影之间，收藏喜欢的瞬间。',
     description: '<p>光栅效果随观察角度变化。<br>请轻拿轻放，避免尖锐物品划伤表面。<br>商品颜色请以实物为准。</p>',
-    coverUrl: images[0]!, imageUrls: images,
+    coverUrl: images[0]!, videoUrl: null, imageUrls: images,
     attributes: [{ name: '材质', value: '亚克力色纸' }, { name: '工艺', value: '光栅' }, { name: '尺寸', value: '10×10cm' }],
     listedAt: '2026-11-19T00:00:00Z', merchantId: '994801', merchantName: '夜流的小铺', merchantAvatarUrl: null,
     minPriceAmount: '17.00', minPricePoints: null, originalPoints: null, originalAmount: null, skuCount: 3, soldOut: false, productDiscount: null,
@@ -163,7 +163,7 @@ test('product layout balances both columns and keeps mobile purchase actions rea
         const style = getComputedStyle(element)
         return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       })
-      expect(bounds.width).toBeCloseTo(availableWidth, 0)
+      expect(bounds.width).toBeCloseTo(Math.min(availableWidth, 84 * 16), 0)
       expect(await page.getByTestId('market-detail-page').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       if (width >= 1024) {
         expect(seller.y).toBeCloseTo(purchase.y, 0)

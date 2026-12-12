@@ -2,14 +2,14 @@
  * 后台通行证套餐表单：共用的上架规则（名称、标价、时长、排序）加上分级；草稿去掉首尾空白、永久的时长为 null。
  * 套餐卡片按买下的结果写按钮。
  */
-import { planActionOf, type PassPlanOffer } from '../../app/features/content-pass/model/content-pass'
+import { planActionOf, type PassPlanOffer } from '../../app/features/content-pass/model/contentPass'
 import {
   emptyPassPlanForm,
   passPlanDraftOf,
   passPlanFormOf,
   passPlanFormProblem,
   type PassPlanForm
-} from '../../app/features/content-pass/model/plan-form'
+} from '../../app/features/content-pass/model/planForm'
 
 function form(overrides: Partial<PassPlanForm> = {}): PassPlanForm {
   return { ...emptyPassPlanForm(), name: '成人月卡', pricePoints: '500', ...overrides }

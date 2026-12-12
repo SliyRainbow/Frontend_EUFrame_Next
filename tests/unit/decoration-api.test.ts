@@ -21,8 +21,8 @@ import {
   deleteCatalogItem,
   fetchCatalog,
   updateCatalogItem
-} from '../../app/features/decoration/api/decoration-admin'
-import { isInsufficientFundsError } from '../../app/features/system-shop/api/wallet-errors'
+} from '../../app/features/decoration/api/admin'
+import { isInsufficientFundsError } from '../../app/features/system-shop/api/walletErrors'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 interface RecordedOptions {

@@ -10,7 +10,7 @@ import { resetNuxtImportMocks } from '#imports'
 import MerchantProductDiscountDialog from '../../../app/components/merchant/MerchantProductDiscountDialog.vue'
 import MerchantShippingForm from '../../../app/components/merchant/MerchantShippingForm.vue'
 import MerchantSpendDiscountForm from '../../../app/components/merchant/MerchantSpendDiscountForm.vue'
-import { fromLocalDateTimeInput } from '../../../app/utils/local-date-time'
+import { fromLocalDateTimeInput } from '../../../app/utils/localDateTime'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({
@@ -23,8 +23,8 @@ const api = vi.hoisted(() => ({
   saveProductDiscount: vi.fn(),
   cancelProductDiscount: vi.fn()
 }))
-vi.mock('../../../app/features/commerce/api/merchant-promotion', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchant-promotion')>()),
+vi.mock('../../../app/features/commerce/api/merchantPromotion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantPromotion')>()),
   ...api
 }))
 
@@ -174,7 +174,7 @@ describe('MerchantProductDiscountDialog', () => {
     api.fetchProductDiscount.mockResolvedValue({ productId: '31', name: '消费立减', rate: '0.50', startsAt: '2025-10-01T00:00:00Z', endsAt: null })
     const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
-    expect(wrapper.get('[data-testid="merchant-product-discount-name"]').attributes('value')).toBe('消费立减')
+    expect((wrapper.get('[data-testid="merchant-product-discount-name"]').element as HTMLInputElement).value).toBe('消费立减')
     expect(wrapper.find('[data-testid="merchant-product-discount-ends-at"]').exists()).toBe(false)
     await wrapper.get('[data-testid="merchant-product-discount-save"]').trigger('click')
     await flushPromises()
@@ -225,7 +225,7 @@ describe('MerchantProductDiscountDialog', () => {
     api.fetchProductDiscount.mockResolvedValue({ productId: '31', rate: '0.80', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
     const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
-    expect(wrapper.get('[data-testid="merchant-product-discount-tenths"]').attributes('value')).toBe('8')
+    expect((wrapper.get('[data-testid="merchant-product-discount-tenths"]').element as HTMLInputElement).value).toBe('8')
 
     await type(wrapper, 'merchant-product-discount-starts-at', '2099-01-01T00:00')
     await type(wrapper, 'merchant-product-discount-ends-at', '2099-03-01T00:00')

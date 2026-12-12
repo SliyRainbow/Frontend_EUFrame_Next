@@ -10,7 +10,7 @@ import {
   fetchAdminRefunds,
   resolveRefund,
   returnUnappliedPayment
-} from '../../app/features/commerce/api/refund-admin'
+} from '../../app/features/commerce/api/refundAdmin'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 function refundWire(overrides: Record<string, unknown> = {}) {

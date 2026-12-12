@@ -2,7 +2,7 @@
  * 乐观更新失败时把一项放回列表的顺序：与服务端同一个（时间倒序、同一时刻 id 大的在前），
  * id 超过 2^53 也按数值比，已经重新出现在列表里的不重复放。
  */
-import { compareDecimalIds, newestFirst, reinsert } from '../../app/utils/list-order'
+import { compareDecimalIds, newestFirst, reinsert } from '../../app/utils/listOrder'
 
 describe('list order', () => {
   it('compares decimal ids by value, beyond safe integers too', () => {

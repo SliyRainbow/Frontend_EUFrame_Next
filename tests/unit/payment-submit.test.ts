@@ -1,4 +1,4 @@
-import { submitPaymentForm } from '../../app/features/commerce/api/payment-submit'
+import { submitPaymentForm } from '../../app/features/commerce/api/paymentSubmit'
 import { paymentForm } from '../fixtures/payment-form'
 
 describe('provider payment form submission', () => {

@@ -4,8 +4,8 @@
  */
 import { mount } from '@vue/test-utils'
 import ReviewInspector from '../../../app/components/admin/review/ReviewInspector.vue'
-import type { ArticleTypedContent, ContentArticleDetail, MediaSource, VideoEpisode } from '../../../app/features/content/model/content-article'
-import type { ContentReviewDetail } from '../../../app/features/content/model/content-review'
+import type { ArticleTypedContent, ContentArticleDetail, MediaSource, VideoEpisode } from '../../../app/features/content/model/article'
+import type { ContentReviewDetail } from '../../../app/features/content/model/review'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
 
@@ -19,7 +19,7 @@ function episode(index: number): VideoEpisode {
 
 function article(content: ArticleTypedContent, overrides: Partial<ContentArticleDetail> = {}): ContentArticleDetail {
   return {
-    id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', slug: null, title: '送审作品', summary: '',
+    id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', title: '送审作品', summary: '',
     bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 1, tags: ['小马'],
     taxonomy: [{
       dimensionKey: 'category', dimensionNameZh: '分类', dimensionNameEn: 'Category',

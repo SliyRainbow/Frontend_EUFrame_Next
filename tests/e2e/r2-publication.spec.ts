@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { openLoginDialog } from '../fixtures/auth-dialog'
 
 test.skip(!process.env.EUFRAME_E2E_R2_PUBLICATION, 'Requires the disposable LiveBrowserSmokeIT R2 fixture')
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -34,12 +35,13 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
       completedParts.add(address.searchParams.get('partNumber') || '')
     }
   })
-  const document = await page.goto('/auth/login')
+  const document = await page.goto('/')
   const originsResponse = await page.request.get('/api/v1/system/storage/origins')
   const origins = (await originsResponse.json()).data.origins as string[]
   expect(origins.some(origin => origin.endsWith('.r2.cloudflarestorage.com'))).toBe(true)
   for (const origin of origins) expect(document?.headers()['content-security-policy']).toContain(origin)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await openLoginDialog(page)
   await page.getByTestId('auth-login-account').fill('browser-fixture')
   await page.getByTestId('auth-login-password').fill('FixturePassword1234')
   await page.getByTestId('auth-login-submit').click()

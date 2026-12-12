@@ -2,6 +2,7 @@ import { paymentForm } from '../fixtures/payment-form'
 import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page } from '@playwright/test'
 import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
+import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
 
 test.use({ locale: 'zh-CN' })
 
@@ -25,8 +26,7 @@ test.beforeEach(async ({ context }) => {
 })
 
 async function loginAndReturn(page: Page, returnPath: string) {
-  await page.goto('/auth/login?redirect=' + encodeURIComponent(returnPath))
-  await page.waitForSelector('html[data-euframe-hydrated="true"]', { state: 'attached' })
+  await gotoWithLoginDialog(page, returnPath)
   await page.getByTestId('auth-login-account').fill('paymentprobe')
   await page.getByTestId('auth-login-password').fill('Password1234')
   await page.getByTestId('auth-login-submit').click()
@@ -130,6 +130,14 @@ for (const theme of ['dark', 'light']) {
   test(`paid order detail has a readable layout in ${theme} mode`, async ({ page, context, baseURL }, testInfo) => {
     if (!testInfo.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 1400 })
     await context.addCookies([{ name: 'euframe_color_mode_v2', value: theme, url: baseURL! }])
+    await page.route('**/api/v1/me/orders**', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 } })
+    }))
+    await page.route('**/api/v1/commerce/orders/42/claims**', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [] })
+    }))
     await page.route('**/api/v1/commerce/orders/42', route => route.fulfill({
       contentType: 'application/json', body: JSON.stringify({ data: {
         order: {
@@ -154,10 +162,13 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByTestId('order-detail-created-at')).not.toHaveText('—')
     await expect(detail.getByText('EUFrame 官方小店')).toBeVisible()
     const gatewayNote = page.getByText('渠道 EPAY 流水号 2026092122193554694', { exact: true })
-    await expect(gatewayNote).toBeHidden()
-    await detail.getByText('查看记录详情', { exact: true }).click()
-    await expect(gatewayNote).toBeVisible()
-    await detail.getByText('查看记录详情', { exact: true }).click()
+    await expect(gatewayNote).toHaveCount(0)
+    await expect(detail.getByTestId('order-tracking')).toContainText('付款已确认')
+    await expect(detail.getByTestId('order-tracking').getByText('订单已提交')).toBeVisible()
+    await detail.getByTestId('order-tracking-toggle').click()
+    await expect(detail.getByTestId('order-tracking').getByText('订单已提交')).toBeHidden()
+    await detail.getByTestId('order-tracking-toggle').click()
+    await expect(detail.getByTestId('order-tracking').getByText('订单已提交')).toBeVisible()
     expect(await detail.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await page.getByTestId('order-detail-status').scrollIntoViewIfNeeded()
     await page.screenshot({ path: testInfo.outputPath(`order-detail-${theme}.png`) })
@@ -168,7 +179,7 @@ for (const theme of ['dark', 'light']) {
 test('the buyer chooses WeChat on the site before posting the signed recharge form', async ({ page, context, baseURL, isMobile }, info) => {
   await context.addCookies([{ name: 'euframe_color_mode_v2', value: isMobile ? 'light' : 'dark', url: baseURL! }])
   // This suite mocks the backend, including its configured payment origin. Keep the fixture CSP exact.
-  await page.route(url => ['/account/wallet', '/auth/login'].includes(url.pathname), async route => {
+  await page.route(url => ['/', '/account/wallet'].includes(url.pathname), async route => {
     if (route.request().resourceType() !== 'document') { await route.fallback(); return }
     const response = await route.fetch()
     const headers = response.headers()
@@ -214,7 +225,7 @@ test('the buyer chooses WeChat on the site before posting the signed recharge fo
     expect(await dialog.evaluate(card => card.scrollWidth <= card.clientWidth + 1)).toBe(true)
     await dialog.screenshot({ path: info.outputPath(`recharge-dialog-${width}.png`) })
   }
-  await page.getByTestId('account-wallet-recharge-amount').locator('input').fill('0.10')
+  await page.getByTestId('account-wallet-recharge-amount').fill('0.10')
   await expect(preset).toHaveAttribute('aria-pressed', 'false')
   await page.getByTestId('payment-channel-wechat').check()
   await expect(page.getByTestId('payment-channel-alipay')).not.toBeChecked()

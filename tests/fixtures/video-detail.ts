@@ -1,4 +1,4 @@
-import type { VideoDetailDTO } from '../../app/features/content/model/video-detail'
+import type { VideoDetailDTO } from '../../app/features/content/model/videoDetail'
 
 export function createVideoDetailFixture(id: string): VideoDetailDTO {
   return {
@@ -36,7 +36,6 @@ export function createVideoDetailFixture(id: string): VideoDetailDTO {
       { id: 'rec-5', type: 'VIDEO', title: '20 Percent Cooler! 经典片段', author: '用户9', views: '308', duration: '01:56', coverUrl: '/test-fixtures/video-detail/recommendation-5.svg' }
     ],
     comments: [{ id: 'comment-1', userId: '', author: 'User_JessDoodaa', avatarUrl: '/test-fixtures/video-detail/comment-avatar.svg', content: '弓弓弓弓了 弓弓弓弓', postedAt: '03/19 18:25', likes: 0, isLiked: false, children: [] }],
-    danmaku: [{ text: '弓弓弓弓了 弓弓弓弓', time: 5, color: '#FFFFFF', mode: 0 }],
-    promotionImageUrl: '/test-fixtures/video-detail/promotion.svg'
+    danmaku: [{ text: '弓弓弓弓了 弓弓弓弓', time: 5, color: '#FFFFFF', mode: 0 }]
   }
 }

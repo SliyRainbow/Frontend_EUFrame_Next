@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import ContentDescription from '../../../app/components/content/detail/ContentDescription.vue'
-import RichTextContent from '../../../app/components/common/RichTextContent.vue'
+import RichTextContent from '../../../app/components/shared/RichTextContent.vue'
 
 const global = { stubs: { RichTextContent: true } }
 

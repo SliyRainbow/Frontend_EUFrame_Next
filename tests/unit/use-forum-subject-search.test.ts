@@ -2,10 +2,10 @@ import { effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { resetNuxtAppMock } from '#imports'
 import { useForumSubjectSearch } from '../../app/composables/forum/useForumSubjectSearch'
-import type { ForumSubject } from '../../app/features/forum/model/forum-subject'
+import type { ForumSubject } from '../../app/features/forum/model/subject'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock('../../app/features/forum/api/forum-subjects', () => ({ fetchForumSubjects: api.fetch }))
+vi.mock('../../app/features/forum/api/subjects', () => ({ fetchForumSubjects: api.fetch }))
 const sessionKey = ref('A')
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => ({ sessionKey }) }))
 let scope: ReturnType<typeof effectScope>

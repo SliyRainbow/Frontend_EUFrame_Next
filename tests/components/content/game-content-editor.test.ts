@@ -8,7 +8,7 @@ import {
   createGameRelease,
   type ContentDraftValidationIssue,
   type GameReleaseDraft
-} from '../../../app/features/content/model/content-draft'
+} from '../../../app/features/content/model/draft'
 import { GAME_LIMITS } from '../../../app/features/content/model/game'
 
 const MediaAssetFieldStub = {
@@ -119,6 +119,25 @@ describe('GameReleaseCard', () => {
     const wrapper = mountCard({ ...createGameRelease(), packages })
 
     expect(wrapper.get('[data-testid="game-add-package-0"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('renders inline download condition for game packages and emits updates', () => {
+    const release = { ...createGameRelease(), packages: [createGamePackage('pkg-88')] }
+    const wrapper = mount(GameReleaseCard, {
+      props: {
+        release,
+        index: 0,
+        count: 1,
+        issues: [],
+        downloadSettings: { resources: [{ assetId: 'pkg-88', policy: 'PASS' }], ebookPolicy: 'ALLOW' }
+      },
+      global
+    })
+
+    const policySelect = wrapper.findAllComponents(UMdSelectStub).find(item => item.props('testId') === 'game-package-policy-0-0')!
+    expect(policySelect.props('modelValue')).toBe('PASS')
+    policySelect.vm.$emit('update:modelValue', 'REPLY')
+    expect(wrapper.emitted('update:downloadPolicy')).toEqual([['pkg-88', 'REPLY']])
   })
 })
 

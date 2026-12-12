@@ -14,7 +14,7 @@ const fulfill = (route: Route, data: unknown) => route.fulfill({
 })
 
 async function enterSection(page: Page, path: string) {
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const desktop = page.getByTestId('desktop-sidebar-region')
   if (await desktop.isVisible()) await desktop.locator(`[data-nav-key="${path}"]`).click()

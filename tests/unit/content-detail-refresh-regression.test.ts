@@ -1,6 +1,6 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { useGalleryDetail } from '../../app/composables/content/useGalleryDetail'
-import { createEmptyGalleryDetail } from '../../app/features/content/model/gallery-detail'
+import { createEmptyGalleryDetail } from '../../app/features/content/model/galleryDetail'
 import { useContentDetail } from '../../app/composables/content/useContentDetail'
 
 describe('content detail section lifecycle', () => {

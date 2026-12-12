@@ -14,8 +14,8 @@ import { defineComponent, nextTick, ref } from 'vue'
 import { resetNuxtImportMocks, useState } from '#imports'
 import IndexPage from '../../app/pages/index.vue'
 import type { ContentFeedHandle, UseContentFeedOptions } from '../../app/composables/content/useContentFeed'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import { normalizeThemeSettings } from '../../app/features/theme/model/theme-settings'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
+import { normalizeThemeSettings } from '../../app/features/theme/model/settings'
 
 const mocks = vi.hoisted(() => ({
   useContentFeed: vi.fn(),
@@ -151,6 +151,67 @@ describe('IndexPage home channels', () => {
     expect(wrapper.get('[data-testid="home-feed-panel-latest"]').attributes('data-active')).toBe('false')
   })
 
+  it('plays channel-specific MD3 micro-FX on click without outer pulse waves on 最新 or startup animations on mount', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(IndexPage, { global })
+    try {
+      const recommendedBtn = wrapper.get('[data-testid="home-recommended-button"]')
+      const latestBtn = wrapper.get('[data-testid="home-latest-button"]')
+      const followingBtn = wrapper.get('[data-testid="home-following-button"]')
+
+      // 首屏挂载：推荐为静态实心三芒星，最新/关注为静态线框，均带水波纹且不自动播放动效或火花粒子
+      expect(recommendedBtn.find('md-ripple').exists()).toBe(true)
+      expect(latestBtn.find('md-ripple').exists()).toBe(true)
+      expect(followingBtn.find('md-ripple').exists()).toBe(true)
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('true')
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('false')
+      expect(recommendedBtn.findAll('[data-testid="home-tab-spark-particle"]')).toHaveLength(0)
+      expect(latestBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('false')
+      expect(followingBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('false')
+
+      // 点击「最新」：表盘与镂空分针播放快拨归位动效，不渲染外围光波环，旧频道平静退回线框
+      await latestBtn.trigger('click')
+      await nextTick()
+      expect(latestBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('true')
+      expect(latestBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('true')
+      expect(latestBtn.find('.clock-body').exists()).toBe(true)
+      expect(latestBtn.find('.clock-minute-hand').exists()).toBe(true)
+      expect(latestBtn.findAll('[data-testid="home-tab-spark-particle"]')).toHaveLength(0)
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('false')
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('false')
+
+      // 点击「关注」：前景主人物与左右伙伴分组渲染并播放错位聚拢动效
+      await followingBtn.trigger('click')
+      await nextTick()
+      expect(followingBtn.get('.home-tab-icon-slot').attributes('data-filled')).toBe('true')
+      expect(followingBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('true')
+      expect(followingBtn.find('.person-center').exists()).toBe(true)
+      expect(followingBtn.find('.person-left').exists()).toBe(true)
+      expect(followingBtn.find('.person-right').exists()).toBe(true)
+
+      // 点击「推荐」：三颗星错峰弹跳并迸出 3 颗微火花，播放结束后自动卸载粒子节点
+      await recommendedBtn.trigger('click')
+      await nextTick()
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('true')
+      expect(recommendedBtn.findAll('[data-testid="home-tab-spark-particle"]')).toHaveLength(3)
+
+      await vi.advanceTimersByTimeAsync(560)
+      await nextTick()
+      expect(recommendedBtn.get('.home-tab-icon-slot').attributes('data-animating')).toBe('false')
+      expect(recommendedBtn.findAll('[data-testid="home-tab-spark-particle"]')).toHaveLength(0)
+
+      // 重复点击当前已激活的「推荐」仍可重播一次微火花反馈，但不重复触发拉取
+      vi.mocked(recommendedFeed.ensureLoaded).mockClear()
+      await recommendedBtn.trigger('click')
+      await nextTick()
+      expect(recommendedBtn.findAll('[data-testid="home-tab-spark-particle"]')).toHaveLength(3)
+      expect(recommendedFeed.ensureLoaded).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('pages 推荐 through the recommendation api with the session seed and the abort signal', async () => {
     const page = { items: [], nextCursor: null, hasMore: false, size: 20, seed: 5 }
     mocks.fetchRecommendations.mockResolvedValue(page)
@@ -275,8 +336,8 @@ describe('IndexPage home channels', () => {
     try {
       scrollTop = 2000
       await switchTo('home-latest-button')
-      // 没去过的「最新」从头看，但吸顶的标签栏留在原位：300 − 16 + 1
-      expect(scrollTop).toBe(285)
+      // 没去过的「最新」从头看，吸顶栏贴合视口顶沿不留头图缝隙：300 + 1
+      expect(scrollTop).toBe(301)
 
       scrollTop = 900
       await switchTo('home-recommended-button')
@@ -342,7 +403,12 @@ describe('IndexPage home channels', () => {
     await wrapper.get('[data-testid="home-recommended-button"]').trigger('click')
     await nextTick()
 
-    // 以前切过去会紧接着再取一遍刚取回的第一页（重新验证只看自己上次验证的时间）
+    // 以前切过去会紧接着再取一遍刚取回的第一页；且即便快照已停留很久，切回窗口聚焦也绝不能静默换掉用户正在浏览的卡片
+    recommendedFeed.updatedAt.value = 1
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+
     expect(latestFeed.softRefresh).not.toHaveBeenCalled()
     expect(recommendedFeed.softRefresh).not.toHaveBeenCalled()
   })
@@ -394,6 +460,48 @@ describe('IndexPage home channels', () => {
     newer.resolve()
     await vi.waitFor(() => expect(wrapper.get('[data-testid="home-refresh-button"]').attributes('aria-busy')).toBe('false'))
   })
+
+  it('smoothly scrolls back to the flush sticky toolbar top (including mt-2 margin) before shuffling when deep in the feed', async () => {
+    const host = document.createElement('div')
+    host.dataset.testid = 'app-content'
+    document.body.appendChild(host)
+    let scrollTop = 120
+    Object.defineProperty(host, 'scrollTop', { configurable: true, get: () => scrollTop, set: (value: number) => { scrollTop = value } })
+    Object.defineProperty(host, 'scrollHeight', { configurable: true, get: () => 4000 })
+    Object.defineProperty(host, 'clientHeight', { configurable: true, get: () => 800 })
+    const scrollToSpy = vi.fn((options?: ScrollToOptions | number) => {
+      if (typeof options === 'object' && typeof options.top === 'number') {
+        scrollTop = options.top
+      }
+    })
+    host.scrollTo = scrollToSpy as unknown as typeof host.scrollTo
+
+    const wrapper = mount(IndexPage, { global, attachTo: host })
+    const sentinel = wrapper.get('[data-testid="home-channel-sentinel"]').element as HTMLElement
+    const panel = wrapper.get('[data-testid="home-channel-panel"]').element as HTMLElement
+    panel.style.marginTop = '8px'
+    vi.spyOn(sentinel, 'getBoundingClientRect').mockImplementation(() => ({ top: 300 - scrollTop }) as DOMRect)
+    Object.defineProperty(sentinel, 'offsetHeight', { configurable: true, get: () => 1 })
+
+    try {
+      // 未滚过吸顶线（120 <= 309）：原地换一换，不触发滚动
+      await wrapper.get('[data-testid="home-refresh-button"]').trigger('click')
+      await vi.waitFor(() => expect(wrapper.get('[data-testid="home-refresh-button"]').attributes('aria-busy')).toBe('false'))
+      expect(scrollToSpy).not.toHaveBeenCalled()
+      expect(scrollTop).toBe(120)
+
+      // 已深滚至多页下方（1800 > 309）：对齐分区页平滑上拉至精确吸顶位（300 + 1 + 8 = 309，零头图漏缝），并恢复滚动锚定
+      scrollTop = 1800
+      await wrapper.get('[data-testid="home-refresh-button"]').trigger('click')
+      await vi.waitFor(() => expect(wrapper.get('[data-testid="home-refresh-button"]').attributes('aria-busy')).toBe('false'))
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 309, behavior: 'smooth' })
+      expect(scrollTop).toBe(309)
+      expect(host.style.getPropertyValue('overflow-anchor')).toBe('')
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
 })
 
 describe('IndexPage follows the user theme', () => {
@@ -439,7 +547,7 @@ describe('IndexPage follows the user theme', () => {
   })
 
   it('orders and hides the channels and lays the feed out in the chosen columns', () => {
-    useTheme({ home: { feeds: { order: ['latest'], hidden: ['following'] }, columns: 6 } })
+    useTheme({ home: { feeds: { order: ['latest'], hidden: ['following'] }, columns: 5 } })
 
     const wrapper = mount(IndexPage, { global })
 

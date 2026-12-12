@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
-import type { GalleryDetailDTO } from '../../app/features/content/model/gallery-detail'
+import type { ApiContentArticleDetail } from '../../app/features/content/api/article'
+import type { GalleryDetailDTO } from '../../app/features/content/model/galleryDetail'
 
 test.use({ locale: 'zh-CN' })
 const articleId = '984950'
@@ -11,7 +11,7 @@ const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'a
 
 function article(layoutStyle: GalleryDetailDTO['layoutStyle'], count = 8): ApiContentArticleDetail {
   return {
-    id: articleId, authorId: '42', type: 'GALLERY', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', slug: null,
+    id: articleId, authorId: '42', type: 'GALLERY', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
     title: '晨光图集：旅途里的风景', summary: '记录清晨的天空与远方的山丘。', bodyHtml: '<p>与朋友一起发现沿途的风景。</p>',
     version: 1, publishedAt: date, updatedAt: date, tags: ['风景'], taxonomy: [],
     cover: { id: '984951', url: '/gallery-loading-cover.svg', mimeType: 'image/svg+xml', byteSize: 500, durationMs: null, width: 800, height: 600 },
@@ -52,7 +52,7 @@ async function openGallery(page: Page, detail: ApiContentArticleDetail, options:
     const [width, height] = route.request().url().includes('-thumb.svg') ? displayDimensions(index) : dimensions[index % dimensions.length]!
     await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${['#40545e', '#6f648c', '#486d59'][index % 3]}"/><circle cx="70%" cy="25%" r="15%" fill="#eddaa7"/></svg>` })
   })
-  await page.goto('/auth/login')
+  await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   const sidebar = page.getByTestId('desktop-sidebar-region')
   if (await sidebar.isVisible()) await sidebar.locator('[data-nav-key="gallery"]').click()

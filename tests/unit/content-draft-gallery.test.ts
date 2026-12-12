@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { mapEditableArticle } from '../../app/features/content/api/content-authoring'
+import { mapEditableArticle } from '../../app/features/content/api/authoring'
 import {
   GALLERY_MAX_IMAGES,
   createContentDraft,
   createGalleryImage,
   serializeContentDraft,
   validateContentDraft
-} from '../../app/features/content/model/content-draft'
+} from '../../app/features/content/model/draft'
 
 function galleryDraft() {
   const draft = createContentDraft('GALLERY')

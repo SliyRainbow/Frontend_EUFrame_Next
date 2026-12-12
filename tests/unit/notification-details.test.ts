@@ -5,7 +5,7 @@
  * 作品与帖子类通知一律不摆（它们的原因由页面原有逻辑展示，不重复）；以及每种订单事件都有文案。
  */
 import { useI18n } from '#imports'
-import { commerceNotificationDetails } from '../../app/features/message/presentation/notification-details'
+import { commerceNotificationDetails } from '../../app/features/message/presentation/notificationDetails'
 import type { NotificationItem } from '../../app/features/message/api/notifications'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'

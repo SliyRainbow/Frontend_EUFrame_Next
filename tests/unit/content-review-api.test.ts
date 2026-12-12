@@ -13,8 +13,8 @@ import {
   reviseContentByModerator,
   takeDownContent,
   type ApiReviewDetail
-} from '../../app/features/content/api/content-review'
-import type { ApiContentArticleDetail } from '../../app/features/content/api/content-article'
+} from '../../app/features/content/api/review'
+import type { ApiContentArticleDetail } from '../../app/features/content/api/article'
 import type { Fetcher } from '../../app/services/http'
 
 function fetcherReturning(data: unknown) {
@@ -23,7 +23,7 @@ function fetcherReturning(data: unknown) {
 
 function wireArticle(content: ApiContentArticleDetail['content'], title = '线上标题'): ApiContentArticleDetail {
   return {
-    id: 5, authorId: 9, type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', slug: null, title, summary: '',
+    id: 5, authorId: 9, type: content.kind, status: 'PUBLISHED', visibility: 'PUBLIC', title, summary: '',
     bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 3, tags: [], taxonomy: [],
     cover: null, author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 }, content
   }

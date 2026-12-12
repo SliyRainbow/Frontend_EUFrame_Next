@@ -1,4 +1,4 @@
-import { submitPaymentForm } from '../../app/features/commerce/api/payment-submit'
+import { submitPaymentForm } from '../../app/features/commerce/api/paymentSubmit'
 import { paymentForm } from '../fixtures/payment-form'
 import { apiProblem } from '../fixtures/api-problem'
 /**
@@ -15,14 +15,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import OrdersPage from '../../app/pages/account/orders/index.vue'
-import OrderDetailPage from '../../app/pages/account/orders/[id].vue'
+import OrderDetailDialog from '../../app/components/commerce/OrderDetailDialog.vue'
 import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
-import type { AfterSale } from '../../app/features/commerce/model/after-sale'
+import type { AfterSale } from '../../app/features/commerce/model/afterSale'
 import type { Order, OrderLine } from '../../app/features/commerce/model/order'
-vi.mock('../../app/features/commerce/api/payment-submit', () => ({ submitPaymentForm: vi.fn() }))
+vi.mock('../../app/features/commerce/api/paymentSubmit', () => ({ submitPaymentForm: vi.fn() }))
 
-vi.mock('../../app/features/commerce/api/payment-channels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
+vi.mock('../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
 const orderApi = vi.hoisted(() => ({
   checkoutOrders: vi.fn(),
   fetchOrders: vi.fn(),
@@ -32,7 +32,7 @@ const orderApi = vi.hoisted(() => ({
   cancelOrder: vi.fn()
 }))
 // 只替换发请求的函数；isOrderAlreadyPaidError 这类判定用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/account/api/account-orders', () => ({
+vi.mock('../../app/features/account/api/orders', () => ({
   fetchAccountOrders: async (...args: unknown[]) => {
     const page = await orderApi.fetchOrders(...args)
     return { ...page, content: page.content.map((order: Order) => ({ id: `SHOP:${order.id}`, kind: 'SHOP', order })) }
@@ -54,15 +54,15 @@ const evaluationApi = vi.hoisted(() => ({
   fetchMyOrderEvaluations: vi.fn(),
   submitEvaluation: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/product-evaluation', () => evaluationApi)
+vi.mock('../../app/features/commerce/api/productEvaluation', () => evaluationApi)
 vi.mock('../../app/composables/ui/useFileUpload', () => ({
   useFileUpload: () => ({ uploading: { value: false }, upload: vi.fn() })
 }))
 
 // 售后：默认这张单一次也没申请过
 const afterSaleApi = vi.hoisted(() => ({ fetchOrderAfterSales: vi.fn(), requestAfterSale: vi.fn() }))
-vi.mock('../../app/features/commerce/api/after-sale', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/commerce/api/after-sale')>()),
+vi.mock('../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
 
@@ -321,7 +321,26 @@ describe('AccountOrdersPage', () => {
     expect(orderApi.cancelOrder).toHaveBeenCalledWith('42', expect.anything())
     expect(wrapper.find('[data-testid="orders-cancel-dialog"]').exists()).toBe(false)
   })
+
+  it('opens the centered order detail modal inline without leaving the list page', async () => {
+    orderApi.fetchOrderDetail.mockResolvedValue({ order: order(), events: [] })
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="orders-detail-42"]').trigger('click')
+    await flushPromises()
+
+    expect(orderApi.fetchOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(wrapper.get('[data-testid="order-detail-status"]').text()).toBe('待支付')
+    await wrapper.get('[data-testid="order-detail-close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="order-detail-page"]').exists()).toBe(false)
+  })
 })
+
+function mountDetail(id = '42') {
+  return mount(OrderDetailDialog, { props: { open: true, orderId: id }, global })
+}
 
 describe('AccountOrderDetailPage', () => {
   beforeEach(() => {
@@ -344,7 +363,7 @@ describe('AccountOrderDetailPage', () => {
   })
 
   it('renders the line snapshot table and the event timeline', async () => {
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(orderApi.fetchOrderDetail).toHaveBeenCalledWith('42', expect.anything())
@@ -352,14 +371,16 @@ describe('AccountOrderDetailPage', () => {
     expect(wrapper.get('[data-testid="order-line-1001"]').text()).toContain('亚克力立牌')
     const events = wrapper.findAll('[data-testid="order-event"]')
     expect(events).toHaveLength(2)
-    // 创建事件没有 from，只显示目标状态；迁移事件显示 from → to
-    expect(events[1]!.text()).toContain('待支付 → 已取消')
-    expect(events[1]!.text()).toContain('系统')
+    // 订单追踪按时间倒序排列：最新节点置顶展示，历史节点按需展开
+    expect(events[0]!.text()).toContain('待支付 → 已取消')
+    expect(events[0]!.text()).toContain('超时未支付')
+    expect(events[0]!.text()).toContain('系统')
+    expect(events[1]!.text()).toContain('订单已提交')
   })
 
   it('pays from the detail page and reloads the detail', async () => {
     orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payment: null })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     await wrapper.get('[data-testid="order-detail-pay"]').trigger('click')
@@ -371,7 +392,7 @@ describe('AccountOrderDetailPage', () => {
 
   it('syncs the payment status on demand and reloads the detail', async () => {
     orderApi.syncPayment.mockResolvedValue(order({ status: 'PAID' }))
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     await wrapper.get('[data-testid="order-detail-sync"]').trigger('click')
@@ -393,7 +414,7 @@ describe('AccountOrderDetailPage', () => {
       events: []
     })
     orderApi.payOrder.mockResolvedValue({ order: order({ status: 'PAID' }), payment: null })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     await wrapper.get('[data-testid="order-detail-pay-balance"]').trigger('click')
@@ -412,7 +433,7 @@ describe('AccountOrderDetailPage', () => {
     profileState.profile.value = { balance: '100.00' }
     orderApi.fetchOrderDetail.mockResolvedValue({ order: cashOrder, events: [] })
     orderApi.payOrder.mockRejectedValue(alreadyPaid())
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     orderApi.fetchOrderDetail.mockResolvedValue({
       order: { ...cashOrder, status: 'PAID', paymentMethod: 'CASH', paidAt: '2026-09-20T09:30:00Z' }, events: []
@@ -432,12 +453,12 @@ describe('AccountOrderDetailPage', () => {
     orderApi.fetchOrderDetail.mockResolvedValue({
       order: order({ status: 'PAID', paymentMethod: 'BALANCE', paidAt: '2026-09-20T09:00:00Z' }), events: []
     })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     expect(wrapper.get('[data-testid="order-detail-payment-method"]').text()).toBe('余额')
 
     orderApi.fetchOrderDetail.mockResolvedValue({ order: order(), events: [] })
-    const pending = mount(OrderDetailPage, { global })
+    const pending = mountDetail()
     await flushPromises()
     expect(pending.find('[data-testid="order-detail-payment-method"]').exists()).toBe(false)
   })
@@ -448,7 +469,7 @@ describe('AccountOrderDetailPage', () => {
         lines: [line({ unitPriceAmount: '0.1', unitPricePoints: null, lineTotalAmount: '0.1', lineTotalPoints: 0, quantity: 1 })] }),
       events: [{ from: 'PENDING_PAYMENT', to: 'PAID', actor: 'SYSTEM', actorId: null, note: '渠道 EPAY 流水号 1234', refundProgress: null, createdAt: '2026-09-20T09:00:00Z' }]
     })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     expect(wrapper.text()).toContain('夜流的小铺')
     expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('¥0.10')
@@ -456,23 +477,26 @@ describe('AccountOrderDetailPage', () => {
     // 每张订单都要发货：进度条四段都在
     expect(wrapper.findAll('[data-testid="order-detail-progress"] li')).toHaveLength(4)
     expect(wrapper.get('[data-testid="order-detail-progress"] [aria-current="step"]').text()).toContain('付款已确认')
-    expect(wrapper.get('[data-testid="order-event"] details').attributes('open')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('渠道 EPAY 流水号 1234')
     expect(wrapper.find('[data-testid="order-detail-pay-cash"]').exists()).toBe(false)
   })
 
   it('does not add a zero cash price to a points-only order', async () => {
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
-    expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('600 积分')
+    expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('600')
+    expect(wrapper.find('[data-testid="order-detail-total"] [data-price-currency="points"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="order-line-1001"]').text()).not.toContain('¥')
   })
 
   it('renders alternative prices as alternatives and offers both supported payment methods', async () => {
     orderApi.fetchOrderDetail.mockResolvedValue({ order: order({ totalAmount: '20',
       lines: [line({ unitPriceAmount: '10', lineTotalAmount: '20' })] }), events: [] })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
-    expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('¥20.00 或 600 积分')
+    expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('¥20.00 或 600')
+    expect(wrapper.find('[data-testid="order-detail-total"] [data-price-currency="money"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="order-detail-total"] [data-price-currency="points"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="order-detail-pay"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="order-detail-pay-cash"]').exists()).toBe(true)
   })
@@ -483,7 +507,7 @@ describe('AccountOrderDetailPage', () => {
       totalAmount: '102.00', shippingAmount: '8.00', discountAmount: '10.00',
       lines: [line({ unitPriceAmount: '52.00', unitPricePoints: null, lineTotalAmount: '104.00', lineTotalPoints: 0, quantity: 2 })]
     }), events: [] })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     const summary = wrapper.get('[data-testid="order-amount-summary"]')
@@ -493,6 +517,22 @@ describe('AccountOrderDetailPage', () => {
     expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('¥102.00')
   })
 
+  it('shows the total once without repeating an identical items subtotal on a single-item free-shipping order', async () => {
+    orderApi.fetchOrderDetail.mockResolvedValue({ order: order({
+      status: 'PAID', paymentMethod: 'POINTS', paidAt: '2026-09-20T09:00:00Z',
+      totalPoints: 100,
+      lines: [line({ unitPricePoints: 100, lineTotalPoints: 100, quantity: 1 })]
+    }), events: [] })
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="order-amount-summary"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="order-line-1001"] [data-price-amount]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="order-detail-total"]').text()).toBe('100')
+    expect(wrapper.text()).toContain('包邮')
+    expect(wrapper.text()).toContain('实付款')
+  })
+
   it('links the tracking number to the parcel query page', async () => {
     orderApi.fetchOrderDetail.mockResolvedValue({ order: order({ status: 'SHIPPED', paidAt: '2026-09-20T09:00:00Z',
       shipment: {
@@ -500,7 +540,7 @@ describe('AccountOrderDetailPage', () => {
         detail: '文三路 100 号', postalCode: null, carrier: '顺丰速运', trackingNo: 'SF1234567890',
         shippedAt: '2026-09-21T09:00:00Z', merchantNote: null, confirmedAt: null
       } }), events: [] })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     const link = wrapper.get('[data-testid="order-detail-tracking"] [data-testid="tracking-link"]')
@@ -512,7 +552,7 @@ describe('AccountOrderDetailPage', () => {
 
   it('shows a retryable load failure instead of an endless skeleton', async () => {
     orderApi.fetchOrderDetail.mockRejectedValueOnce(new Error('network down'))
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     expect(wrapper.find('[data-testid="order-detail-error"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="order-detail-skeleton"]').exists()).toBe(false)
@@ -548,7 +588,7 @@ describe('AccountOrderDetailPage · reviews', () => {
   })
 
   it('offers a review button on each line of a fulfilled order whose product still exists', async () => {
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(evaluationApi.fetchMyOrderEvaluations).toHaveBeenCalledWith('42', expect.anything())
@@ -561,7 +601,7 @@ describe('AccountOrderDetailPage · reviews', () => {
     evaluationApi.fetchMyOrderEvaluations.mockResolvedValue([myEvaluation({
       hidden: true, hiddenReason: '含广告', reply: { content: '感谢支持', repliedAt: '2026-09-22T08:00:00Z' }
     })])
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     const cell = wrapper.get('[data-testid="order-line-evaluation-1001"]')
@@ -574,7 +614,7 @@ describe('AccountOrderDetailPage · reviews', () => {
 
   it('does not ask about reviews before the order is fulfilled', async () => {
     orderApi.fetchOrderDetail.mockResolvedValue({ order: order({ status: 'SHIPPED' }), events: [] })
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(evaluationApi.fetchMyOrderEvaluations).not.toHaveBeenCalled()
@@ -583,7 +623,7 @@ describe('AccountOrderDetailPage · reviews', () => {
 
   it('draws no review cells until my reviews are known, so the button never flashes', async () => {
     evaluationApi.fetchMyOrderEvaluations.mockReturnValue(new Promise(() => {}))
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="order-line-evaluate-1001"]').exists()).toBe(false)
@@ -592,7 +632,7 @@ describe('AccountOrderDetailPage · reviews', () => {
 
   it('turns the line into a reviewed one after submitting from the dialog', async () => {
     evaluationApi.submitEvaluation.mockResolvedValue(myEvaluation({ score: 5, content: null }))
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
 
     await wrapper.get('[data-testid="order-line-evaluate-1001"]').trigger('click')
@@ -632,7 +672,7 @@ describe('AccountOrderDetailPage · after-sales', () => {
   async function mountWith(target: Order, afterSales: AfterSale[] = []) {
     orderApi.fetchOrderDetail.mockResolvedValue({ order: target, events: [] })
     afterSaleApi.fetchOrderAfterSales.mockResolvedValue(afterSales)
-    const wrapper = mount(OrderDetailPage, { global })
+    const wrapper = mountDetail()
     await flushPromises()
     return wrapper
   }
@@ -661,6 +701,9 @@ describe('AccountOrderDetailPage · after-sales', () => {
     expect(afterSaleApi.fetchOrderAfterSales).toHaveBeenCalledWith('42', expect.anything())
     await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')
 
+    // 同一弹窗原地切换为售后填写视图，不额外叠加第二层 dialog
+    expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="order-detail-page"] [data-testid="after-sale-request-dialog"]').exists()).toBe(true)
     const dialog = wrapper.get('[data-testid="after-sale-request-dialog"]')
     // 没发货只能仅退款：不画一个点不了的「退货退款」，唯一的一种直接选上
     expect(dialog.find('[data-testid="after-sale-request-type-refund_only"]').exists()).toBe(true)
@@ -671,6 +714,11 @@ describe('AccountOrderDetailPage · after-sales', () => {
     expect(wrapper.get('[data-testid="after-sale-request-submit"]').attributes('disabled')).toBeDefined()
 
     await typeInto(wrapper, 'after-sale-request-reason', '  拍错了  ')
+    expect(wrapper.get('[data-testid="after-sale-request-reason-count"]').text()).toBe('3/500')
+    // 点顶栏返回回到订单详情，再点申请售后草稿仍在
+    await wrapper.get('[data-testid="order-detail-subview-back"]').trigger('click')
+    expect(wrapper.find('[data-testid="after-sale-request-dialog"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')
     expect(wrapper.get('[data-testid="after-sale-request-reason-count"]').text()).toBe('3/500')
     await wrapper.get('[data-testid="after-sale-request-submit"]').trigger('click')
     await flushPromises()

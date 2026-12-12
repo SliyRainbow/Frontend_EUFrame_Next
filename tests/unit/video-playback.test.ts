@@ -1,7 +1,7 @@
 import Artplayer from 'artplayer'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createVideoSourceSwitcher, isVideoPlaybackCancellation, resumeVideoPlayback, videoPlaybackPlugin } from '../../app/runtime/video-playback.client'
+import { createVideoSourceSwitcher, isVideoPlaybackCancellation, resumeVideoPlayback, videoPlaybackPlugin } from '../../app/runtime/videoPlayback.client'
 
 // Exercise the unchanged dependency through its public plugin and playback methods.
 vi.unmock('artplayer')

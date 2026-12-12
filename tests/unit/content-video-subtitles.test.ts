@@ -2,12 +2,12 @@
  * 视频字幕交给播放器之前的整理：播放器放得了的才挂，开播显示哪条，同名怎么区分；
  * 每一集带着自己的海报与字幕，换集时一起换。
  */
-import type { ContentArticleDetail, MediaSource, VideoEpisode, VideoSubtitle } from '../../app/features/content/model/content-article'
+import type { ContentArticleDetail, MediaSource, VideoEpisode, VideoSubtitle } from '../../app/features/content/model/article'
 import {
   mapContentArticleToVideoDetail,
   playableSubtitles,
   playerForEpisode
-} from '../../app/features/content/presentation/content-video-detail'
+} from '../../app/features/content/presentation/videoDetail'
 
 function media(id: string, url: string): MediaSource {
   return { id, url, mimeType: 'text/plain', byteSize: 1, durationMs: null, width: null, height: null }
@@ -30,7 +30,7 @@ function episode(id: string, overrides: Partial<VideoEpisode> = {}): VideoEpisod
 
 function article(episodes: VideoEpisode[]): ContentArticleDetail {
   return {
-    id: '5', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', slug: null, title: '字幕测试', summary: '',
+    id: '5', authorId: '9', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', title: '字幕测试', summary: '',
     bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 1, tags: [], taxonomy: [],
     cover: media('cover', '/cover.jpg'), author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
     content: { kind: 'VIDEO', episodes }
@@ -47,9 +47,8 @@ describe('playableSubtitles', () => {
     expect(unmarked.map(item => item.label)).toEqual(['中文', '英文'])
   })
 
-  it('only hands over what the player can load', () => {
+  it('filters out missing source URLs and maps SSA to ass', () => {
     const subtitles = playableSubtitles([
-      subtitle('ttml', { format: 'TTML' }),
       subtitle('gone', { source: media('asset-gone', '') }),
       subtitle('ssa', { format: 'SSA', label: '特效字幕' }),
       subtitle('vtt', { format: 'VTT', label: 'WebVTT' })

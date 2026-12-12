@@ -1,5 +1,5 @@
-import { readBoundedResponse, ResponseBodyTooLargeError } from '../../app/utils/response-body'
-import { fetchMusicLyrics, loadSubtitleBlobUrl, MAX_LYRIC_PREVIEW_BYTES } from '../../app/features/content/api/media-files'
+import { readBoundedResponse, ResponseBodyTooLargeError } from '../../app/utils/responseBody'
+import { fetchMusicLyrics, loadSubtitleBlobUrl, MAX_LYRIC_PREVIEW_BYTES } from '../../app/features/media/api/files'
 
 describe('bounded media response reading', () => {
   it.each([{}, { 'content-length': '1' }, { 'content-length': '1', 'content-encoding': 'gzip' }])(

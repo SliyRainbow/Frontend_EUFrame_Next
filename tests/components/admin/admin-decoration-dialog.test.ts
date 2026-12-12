@@ -7,10 +7,10 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import AdminDecorationDialog from '../../../app/components/admin/AdminDecorationDialog.vue'
-import type { CatalogItem } from '../../../app/features/decoration/api/decoration-admin'
+import type { CatalogItem } from '../../../app/features/decoration/api/admin'
 
 const api = vi.hoisted(() => ({ createCatalogItem: vi.fn(), updateCatalogItem: vi.fn() }))
-vi.mock('../../../app/features/decoration/api/decoration-admin', () => api)
+vi.mock('../../../app/features/decoration/api/admin', () => api)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -47,10 +47,10 @@ describe('AdminDecorationDialog', () => {
 
     expect(wrapper.find('[data-testid="admin-decoration-upload"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-decoration-color"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="admin-decoration-name"]').attributes('error')).toBeUndefined()
+    expect(wrapper.get('[data-testid="admin-decoration-name"]').attributes('aria-invalid')).toBeUndefined()
 
     await wrapper.get('[data-testid="admin-decoration-save"]').trigger('click')
-    expect(wrapper.get('[data-testid="admin-decoration-name"]').attributes('error')).toBeDefined()
+    expect(wrapper.get('[data-testid="admin-decoration-name"]').attributes('aria-invalid')).toBeDefined()
     expect(api.createCatalogItem).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="admin-decoration-kind-user_title"]').trigger('click')

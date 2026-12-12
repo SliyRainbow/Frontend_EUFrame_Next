@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/features/content/model/music-lyrics'
-import { fetchMusicLyrics } from '../../app/features/content/api/media-files'
+import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/features/content/model/musicLyrics'
+import { fetchMusicLyrics } from '../../app/features/media/api/files'
 
 describe('music lyrics utilities', () => {
   it('preserves plain text lines as text', () => {

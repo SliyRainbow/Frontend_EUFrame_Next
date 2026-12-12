@@ -17,7 +17,7 @@ import {
   isWithdrawalStale,
   requestWithdrawal,
   savePayoutAccount
-} from '../../app/features/commerce/api/merchant-finance'
+} from '../../app/features/commerce/api/merchantFinance'
 import { ApiError, type FetchOptions, type Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {

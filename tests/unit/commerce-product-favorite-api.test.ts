@@ -10,7 +10,7 @@ import {
   fetchFavoritedProductIds,
   fetchMyFavoriteProducts,
   unfavoriteProduct
-} from '../../app/features/commerce/api/product-favorite'
+} from '../../app/features/commerce/api/productFavorite'
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
-import type { ArticleCommentView } from '../../../app/features/content/api/article-detail'
+import type { ArticleCommentView } from '../../../app/features/content/api/articleDetail'
 
 /**
  * 封禁作者的评论与楼层：楼层照留（别人对它的回复还要有着落），正文换成屏蔽提示、不再提供操作；

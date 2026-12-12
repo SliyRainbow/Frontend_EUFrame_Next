@@ -5,7 +5,7 @@
  * （刚写完的回复一闪就没了，店主会以为没发出去）、回复中只锁那一条。
  */
 import { useMerchantEvaluations } from '../../app/composables/commerce/useMerchantEvaluations'
-import type { EvaluationPage } from '../../app/features/commerce/api/product-evaluation'
+import type { EvaluationPage } from '../../app/features/commerce/api/productEvaluation'
 import type { EvaluationReplyFilter, PublicEvaluation } from '../../app/features/commerce/model/evaluation'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { effectScope } from 'vue'

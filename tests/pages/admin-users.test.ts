@@ -7,7 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import UsersPage from '../../app/pages/admin/users/index.vue'
 import UserDetailPage from '../../app/pages/admin/users/[id].vue'
-import { ACCOUNT_STATUS, type AdminUserView } from '../../app/features/user/api/user-admin'
+import { ACCOUNT_STATUS, type AdminUserView } from '../../app/features/user/api/admin'
 
 const api = vi.hoisted(() => ({
   fetchAdminUsers: vi.fn(),
@@ -15,13 +15,13 @@ const api = vi.hoisted(() => ({
   updateAdminUser: vi.fn(),
   updateAdminUserWallet: vi.fn()
 }))
-vi.mock('../../app/features/user/api/user-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/user/api/user-admin')>()),
+vi.mock('../../app/features/user/api/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/user/api/admin')>()),
   ...api
 }))
 const sanctions = vi.hoisted(() => ({ fetchUserSanctions: vi.fn(async () => []) }))
-vi.mock('../../app/features/moderation/api/sanction-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/features/moderation/api/sanction-admin')>()),
+vi.mock('../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/moderation/api/sanctionAdmin')>()),
   ...sanctions
 }))
 

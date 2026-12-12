@@ -9,8 +9,8 @@ import { apiProblem } from '../fixtures/api-problem'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import RefundsPage from '../../app/pages/admin/commerce/refunds.vue'
-import type { Refund } from '../../app/features/commerce/model/after-sale'
-import type { CashPayment } from '../../app/features/commerce/model/order-admin'
+import type { Refund } from '../../app/features/commerce/model/afterSale'
+import type { CashPayment } from '../../app/features/commerce/model/orderAdmin'
 import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
@@ -19,14 +19,14 @@ const refundApi = vi.hoisted(() => ({
   resolveRefund: vi.fn(),
   returnUnappliedPayment: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/refund-admin', () => refundApi)
+vi.mock('../../app/features/commerce/api/refundAdmin', () => refundApi)
 
 const orderApi = vi.hoisted(() => ({
   fetchAdminOrders: vi.fn(),
   fetchAdminOrder: vi.fn(),
   fetchRefundsDue: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/order-admin', () => orderApi)
+vi.mock('../../app/features/commerce/api/orderAdmin', () => orderApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

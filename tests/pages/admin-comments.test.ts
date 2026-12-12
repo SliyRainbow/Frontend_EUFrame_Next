@@ -7,14 +7,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import CommentsPage from '../../app/pages/admin/comments/index.vue'
-import type { ModerationComment } from '../../app/features/content/model/comment-moderation'
+import type { ModerationComment } from '../../app/features/content/model/commentModeration'
 
 const api = vi.hoisted(() => ({
   fetchModerationComments: vi.fn(),
   deleteModerationComment: vi.fn(),
   approveModerationComment: vi.fn()
 }))
-vi.mock('../../app/features/content/api/comment-moderation', () => api)
+vi.mock('../../app/features/content/api/commentModeration', () => api)
 
 const navBadges = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('../../app/composables/admin/useAdminNavBadges', () => ({ useAdminNavBadges: () => navBadges }))
@@ -134,7 +134,7 @@ describe('AdminCommentsPage', () => {
     expect(wrapper.get('[data-testid="comment-delete-confirm"]').attributes('disabled')).toBeDefined()
 
     await wrapper.get('[data-preset="advertising"]').trigger('click')
-    expect(wrapper.get('[data-testid="comment-delete-reason"]').attributes('value')).toBe('广告或引流')
+    expect((wrapper.get('[data-testid="comment-delete-reason"]').element as HTMLTextAreaElement).value).toBe('广告或引流')
     await typeInto(wrapper, 'comment-delete-reason', '  广告引流到站外群  ')
     await wrapper.get('[data-testid="comment-delete-confirm"]').trigger('click')
     await flushPromises()

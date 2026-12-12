@@ -6,7 +6,7 @@
  * 用 pending 判会让首屏直接渲染成「还没有订单」）。
  */
 import { useMerchantOrders } from '../../app/composables/commerce/useMerchantOrders'
-import type { MerchantOrder, MerchantOrderPage } from '../../app/features/commerce/api/merchant-order'
+import type { MerchantOrder, MerchantOrderPage } from '../../app/features/commerce/api/merchantOrder'
 import type { Order, OrderStatus } from '../../app/features/commerce/model/order'
 import { effectScope } from 'vue'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'

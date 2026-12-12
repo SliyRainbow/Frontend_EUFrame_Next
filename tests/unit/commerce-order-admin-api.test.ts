@@ -9,7 +9,7 @@ import {
   fetchAdminOrder,
   fetchAdminOrders,
   fetchRefundsDue
-} from '../../app/features/commerce/api/order-admin'
+} from '../../app/features/commerce/api/orderAdmin'
 import type { Fetcher } from '../../app/services/http'
 
 function orderWire(overrides: Record<string, unknown> = {}) {

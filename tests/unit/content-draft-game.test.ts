@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { mapEditableArticle } from '../../app/features/content/api/content-authoring'
+import { mapEditableArticle } from '../../app/features/content/api/authoring'
 import {
   createContentDraft,
   createGameDownloadLink,
   createGamePackage,
   createGameRelease,
+  createGameShowcaseMedia,
   serializeContentDraft,
   validateContentDraft,
   type GameContentDraft,
   type GameReleaseDraft
-} from '../../app/features/content/model/content-draft'
+} from '../../app/features/content/model/draft'
 import { GAME_LIMITS } from '../../app/features/content/model/game'
 
 function gameDraft(): GameContentDraft {
@@ -155,6 +156,7 @@ describe('game drafts', () => {
     expect(payload.game).toEqual({
       developer: '小工作室',
       engine: '',
+      media: [],
       releases: [
         {
           releaseId: '9223372036854775801', versionName: '1.1', releaseDate: '2026-09-01', notes: '修复', position: 0,
@@ -169,6 +171,31 @@ describe('game drafts', () => {
       ]
     })
     expect(JSON.stringify(payload)).not.toContain('"key"')
+  })
+
+  it('validates and serializes game showcase trailers and screenshots in display order', () => {
+    const draft = gameDraft()
+    draft.game.media = [
+      createGameShowcaseMedia('501', 'VIDEO', ' 实机演示 '),
+      createGameShowcaseMedia('502', 'IMAGE', ' 主界面 ')
+    ]
+
+    expect(validateContentDraft(draft, 'draft').valid).toBe(true)
+    expect(serializeContentDraft(draft, 'DRAFT').game?.media).toEqual([
+      { assetId: '501', position: 0, label: '实机演示' },
+      { assetId: '502', position: 1, label: '主界面' }
+    ])
+
+    draft.game.media = [
+      createGameShowcaseMedia('501', 'VIDEO'),
+      createGameShowcaseMedia('501', 'IMAGE', '说明'.repeat(51))
+    ]
+    const issues = validateContentDraft(draft, 'draft').issues
+    expect(issues).toContainEqual({ path: 'game.media.1.assetId', code: 'duplicate' })
+    expect(issues).toContainEqual({ path: 'game.media.1.label', code: 'too_long' })
+
+    draft.game.media = Array.from({ length: GAME_LIMITS.videos + 1 }, (_, i) => createGameShowcaseMedia(String(600 + i), 'VIDEO'))
+    expect(validateContentDraft(draft, 'draft').issues).toContainEqual({ path: 'game.media', code: 'too_many_videos' })
   })
 })
 
@@ -188,6 +215,10 @@ describe('editable game articles', () => {
       ...base,
       content: {
         kind: 'GAME', developer: null, engine: 'Godot', releaseDate: '2026-08-01',
+        media: [
+          { position: 1, label: '战斗画面', source: { id: '702', mimeType: 'image/png' } },
+          { position: 0, label: null, source: { id: '701', mimeType: 'video/mp4' } }
+        ],
         releases: [
           { id: '12', versionName: '2.0', releaseDate: null, notes: null, position: 1, packages: [], links: [] },
           {
@@ -212,6 +243,10 @@ describe('editable game articles', () => {
     expect(draft.game.releases[0]!.packages).toEqual([
       { key: 'package:21', packageId: '21', assetId: '601', label: '本体', platform: 'WINDOWS', architecture: 'X64' },
       { key: 'package:22', packageId: '22', assetId: '602', label: '', platform: 'OTHER', architecture: 'ANY' }
+    ])
+    expect(draft.game.media).toEqual([
+      { key: 'media:701', assetId: '701', kind: 'VIDEO', label: '' },
+      { key: 'media:702', assetId: '702', kind: 'IMAGE', label: '战斗画面' }
     ])
     expect(draft.game.releases[0]!.links).toEqual([
       { key: 'link:31', linkId: '31', label: '夸克网盘', url: 'https://pan.quark.cn/s/1', downloadPolicy: 'ALLOW', extractionCode: '', platform: 'ANDROID' }

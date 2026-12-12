@@ -6,7 +6,7 @@ import {
   siteImageSrc,
   stripImagesFromHtml,
   transferFiles
-} from '../../app/features/content/editor/rich-text-image'
+} from '../../app/features/content/editor/richTextImage'
 
 let editor: Editor | null = null
 

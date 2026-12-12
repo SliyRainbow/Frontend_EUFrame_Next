@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { CollapsibleContent, HiddenContent, QuoteTone, Spoiler } from '../../app/features/content/editor/rich-text-blocks'
-import { RichTextImage } from '../../app/features/content/editor/rich-text-image'
-import { forumHiddenRuleLabels } from '../../app/features/forum/presentation/hidden-content'
-import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/rich-text-sanitizer'
+import { CollapsibleContent, HiddenContent, QuoteTone, Spoiler } from '../../app/features/content/editor/richTextBlocks'
+import { RichTextImage } from '../../app/features/content/editor/richTextImage'
+import { forumHiddenRuleLabels } from '../../app/features/forum/presentation/hiddenContent'
+import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/richTextSanitizer'
 
 let editor: Editor | undefined
 afterEach(() => editor?.destroy())

@@ -7,11 +7,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import AdminRecommendationMetrics from '../../../app/components/admin/recommendation/AdminRecommendationMetrics.vue'
-import { fetchRecommendationMetrics } from '../../../app/features/recommendation/api/recommendation-metrics-admin'
+import { fetchRecommendationMetrics } from '../../../app/features/recommendation/api/metricsAdmin'
 import { ApiError } from '../../../app/services/http'
 import type { HomeFeedMetrics } from '../../../app/features/recommendation/model/recommendation'
 
-vi.mock('../../../app/features/recommendation/api/recommendation-metrics-admin', () => ({
+vi.mock('../../../app/features/recommendation/api/metricsAdmin', () => ({
   fetchRecommendationMetrics: vi.fn()
 }))
 const feedback = vi.hoisted(() => ({ error: vi.fn() }))

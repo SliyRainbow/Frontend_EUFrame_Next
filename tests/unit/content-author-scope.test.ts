@@ -2,7 +2,7 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useContentAuthorActions } from '../../app/composables/content/useContentAuthorActions'
-import type { ArticleAuthorView } from '../../app/features/content/api/article-detail'
+import type { ArticleAuthorView } from '../../app/features/content/api/articleDetail'
 
 const api = vi.hoisted(() => ({ setFollowing: vi.fn(), fetchUserProfile: vi.fn(), success: vi.fn() }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: api.setFollowing }))

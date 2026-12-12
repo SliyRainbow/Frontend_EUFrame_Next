@@ -18,7 +18,7 @@ import { useCheckout, type CheckoutSource } from '../../app/composables/commerce
 import { ApiError } from '../../app/services/http'
 import type { CartItem } from '../../app/features/commerce/model/cart'
 import type { Order, OrderLine } from '../../app/features/commerce/model/order'
-import type { ShippingAddress } from '../../app/features/commerce/model/shipping-address'
+import type { ShippingAddress } from '../../app/features/commerce/model/shippingAddress'
 import type { StorefrontProduct } from '../../app/features/commerce/model/storefront'
 import type { OrderQuote } from '../../app/features/commerce/model/checkout'
 import type { QuoteInput } from '../../app/features/commerce/api/order'
@@ -38,7 +38,7 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct {
   return {
     id: '100', categoryId: null, title: '手办', subtitle: null, description: null,
-    coverUrl: null, imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 3, listedAt: null,
+    coverUrl: null, videoUrl: null, imageUrls: [], attributes: [], originalPoints: null, originalAmount: null, skuCount: 3, listedAt: null,
     merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, minPriceAmount: '30.00', minPricePoints: null, soldOut: false,
     productDiscount: null,
     skus: [
@@ -93,7 +93,7 @@ function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
   const deps = {
     checkout: vi.fn(async () => [order('9001')]),
     quote: vi.fn(async (): Promise<OrderQuote[]> => quotesForGroups(state!.groups.value)),
-    pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: null as import('../../app/features/commerce/model/payment-form').PaymentForm | null })),
+    pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: null as import('../../app/features/commerce/model/paymentForm').PaymentForm | null })),
     loadAddresses: vi.fn(async () => [address('a1'), address('a2', true)]),
     navigate: vi.fn(),
     submitPayment: vi.fn(),

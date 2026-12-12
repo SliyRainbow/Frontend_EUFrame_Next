@@ -15,11 +15,11 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
 })
 
 const privacyApi = vi.hoisted(() => ({ fetchPrivacySetting: vi.fn(), updatePrivacySetting: vi.fn() }))
-vi.mock('../../app/features/recommendation/api/privacy-setting', () => privacyApi)
+vi.mock('../../app/features/recommendation/api/privacySetting', () => privacyApi)
 const interestApi = vi.hoisted(() => ({ fetchInterests: vi.fn() }))
 vi.mock('../../app/features/recommendation/api/interests', () => interestApi)
 const notInterestedApi = vi.hoisted(() => ({ fetchMutedTags: vi.fn(), fetchMutedAuthors: vi.fn(), fetchDismissedArticles: vi.fn() }))
-vi.mock('../../app/features/recommendation/api/not-interested', () => notInterestedApi)
+vi.mock('../../app/features/recommendation/api/notInterested', () => notInterestedApi)
 
 const global = {
   stubs: {

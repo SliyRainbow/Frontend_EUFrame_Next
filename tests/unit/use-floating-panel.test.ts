@@ -44,20 +44,41 @@ describe('useFloatingPanel', () => {
     return { open, floating }
   }
 
-  it('opens below the trigger, aligned to its left edge', async () => {
-    panelSize(256, 200)
+  it('opens below the trigger using full available viewport height and suppresses redundant scrollbars when content fits', async () => {
+    panelSize(256, 344)
     const { floating } = await openAt(rect(50, 100))
 
     expect(floating.placement.value).toBe('bottom')
-    expect(floating.style.value).toEqual({ position: 'fixed', left: '50px', top: '146px', maxHeight: '320px' })
+    expect(floating.style.value).toEqual({
+      position: 'fixed',
+      left: '50px',
+      top: '146px',
+      maxHeight: '646px',
+      overflowY: 'hidden'
+    })
   })
 
-  it('flips above when the space below is short and the space above is larger', async () => {
-    panelSize(256, 200)
+  it('flips above when the space below cannot fit the content and space above is larger, and honors explicit maxHeight caps', async () => {
+    panelSize(256, 344)
     const { floating } = await openAt(rect(50, 600))
 
     expect(floating.placement.value).toBe('top')
-    expect(floating.style.value).toEqual({ position: 'fixed', left: '50px', bottom: '206px', maxHeight: '320px' })
+    expect(floating.style.value).toEqual({
+      position: 'fixed',
+      left: '50px',
+      bottom: '206px',
+      maxHeight: '586px',
+      overflowY: 'hidden'
+    })
+
+    const capped = await openAt(rect(50, 600), { maxHeight: 320 })
+    expect(capped.floating.placement.value).toBe('top')
+    expect(capped.floating.style.value).toEqual({
+      position: 'fixed',
+      left: '50px',
+      bottom: '206px',
+      maxHeight: '320px'
+    })
   })
 
   it('decides the side by the reserved height so growing results do not flip it later', async () => {

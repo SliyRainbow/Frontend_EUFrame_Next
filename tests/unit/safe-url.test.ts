@@ -5,7 +5,7 @@
  * 同时正常 URL（http/https/相对路径/data:image）仍然能正确通过。
  */
 import { describe, expect, it } from 'vitest'
-import { bgImage, safeImageUrl, safeInternalRoute, safeUrl } from '../../app/utils/safe-url'
+import { bgImage, safeImageUrl, safeInternalRoute, safeUrl } from '../../app/utils/safeUrl'
 
 describe('safeUrl', () => {
   it.each([

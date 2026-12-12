@@ -1,6 +1,6 @@
 import { computed, effectScope, nextTick, ref } from 'vue'
 import { useArticleComments } from '../../app/composables/content/useArticleComments'
-import type { ArticleCommentView } from '../../app/features/content/api/article-detail'
+import type { ArticleCommentView } from '../../app/features/content/api/articleDetail'
 
 function comment(id: string, overrides: Partial<ArticleCommentView> = {}): ArticleCommentView {
   return {

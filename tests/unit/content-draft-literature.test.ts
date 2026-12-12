@@ -13,8 +13,8 @@ import {
   withLoadedBody,
   type LiteratureChapterDraft,
   type LiteratureContent
-} from '../../app/features/content/model/content-draft-literature'
-import type { ContentDraftValidationIssue } from '../../app/features/content/model/content-draft'
+} from '../../app/features/content/model/literatureDraft'
+import type { ContentDraftValidationIssue } from '../../app/features/content/model/draft'
 
 /** 已保存、正文还没加载的一章 */
 function saved(chapterId: string, title: string, wordCount = 10): LiteratureChapterDraft {

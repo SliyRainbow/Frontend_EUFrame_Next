@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { useVideoSocket } from '../../app/composables/content/useVideoSocket'
-import type { RawStompClientLike } from '../../app/features/content/realtime/video-socket'
-import type { VideoEpisodeWatching } from '../../app/features/content/model/video-episode-stats'
+import type { RawStompClientLike } from '../../app/features/content/realtime/videoSocket'
+import type { VideoEpisodeWatching } from '../../app/features/content/model/videoEpisodeStats'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

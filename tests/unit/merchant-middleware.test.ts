@@ -13,8 +13,9 @@
 import { navigateTo, resetNuxtImportMocks, useNuxtApp } from '#imports'
 import { ref } from 'vue'
 import merchantMiddleware from '../../app/middleware/merchant'
+import { useAuthDialog } from '../../app/composables/auth/useAuthDialog'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
-import type { MerchantWorkspace } from '../../app/features/commerce/model/merchant-workspace'
+import type { MerchantWorkspace } from '../../app/features/commerce/model/merchantWorkspace'
 
 const authState = { isAuthenticated: ref(false), sessionKey: ref('A') }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
@@ -22,7 +23,7 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({
 }))
 
 const workspaceApi = vi.hoisted(() => ({ fetchMyShop: vi.fn(), updateShopProfile: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchant-workspace', () => workspaceApi)
+vi.mock('../../app/features/commerce/api/merchantWorkspace', () => workspaceApi)
 
 function workspace(): MerchantWorkspace {
   return {
@@ -38,8 +39,8 @@ function workspace(): MerchantWorkspace {
   }
 }
 
-const route = { fullPath: '/merchant/orders' } as Parameters<typeof merchantMiddleware>[0]
-const from = { fullPath: '/' } as Parameters<typeof merchantMiddleware>[1]
+const route = { path: '/merchant/orders', fullPath: '/merchant/orders' } as Parameters<typeof merchantMiddleware>[0]
+const from = { path: '/', fullPath: '/' } as Parameters<typeof merchantMiddleware>[1]
 
 function run() {
   return (merchantMiddleware as unknown as (to: typeof route, f: typeof from) => Promise<unknown>)(route, from)
@@ -55,6 +56,7 @@ function hydrating(serverRendered: boolean) {
 describe('merchant route middleware', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    useAuthDialog().closeAuthDialog()
     useMerchantWorkspace().reset()
     workspaceApi.fetchMyShop.mockReset()
     authState.isAuthenticated.value = false
@@ -66,11 +68,28 @@ describe('merchant route middleware', () => {
     nuxtApp.payload.serverRendered = true
   })
 
-  it('sends a guest to the login page with a redirect back', async () => {
-    await run()
+  it('opens the login dialog in place for an in-app guest navigation and skips workspace API probes', async () => {
+    const result = await run()
 
-    expect(navigateTo).toHaveBeenCalledWith({ path: '/auth/login', query: { redirect: '/merchant/orders' } })
+    expect(result).toBe(false)
+    expect(useAuthDialog().authDialog.value).toEqual({
+      open: true,
+      mode: 'login',
+      redirect: '/merchant/orders'
+    })
+    expect(navigateTo).not.toHaveBeenCalled()
     // 没登录就不该白问一次后端
+    expect(workspaceApi.fetchMyShop).not.toHaveBeenCalled()
+  })
+
+  it('redirects direct guest entry to the home landing route without exposing the merchant workspace shell', async () => {
+    hydrating(true)
+    await (merchantMiddleware as unknown as (to: typeof route, f: typeof route) => Promise<unknown>)(route, route)
+
+    expect(navigateTo).toHaveBeenCalledWith(
+      { path: '/', query: { auth: 'login', redirect: '/merchant/orders' } },
+      { replace: true }
+    )
     expect(workspaceApi.fetchMyShop).not.toHaveBeenCalled()
   })
 

@@ -6,10 +6,10 @@ import {
   getMediaAssetAccess,
   listMediaAssets,
   lookupMediaAssets
-} from '../../app/features/content/api/content-media-assets'
-import type { MediaAssetSummary } from '../../app/features/content/model/media-asset'
-import { useMediaAssetCatalog } from '../../app/composables/content/useMediaAssetCatalog'
-import { useMediaAssetAccess } from '../../app/composables/content/useMediaAssetAccess'
+} from '../../app/features/media/api/assets'
+import type { MediaAssetSummary } from '../../app/features/media/model/asset'
+import { useMediaAssetCatalog } from '../../app/composables/media/useMediaAssetCatalog'
+import { useMediaAssetAccess } from '../../app/composables/media/useMediaAssetAccess'
 
 function asset(id: string): MediaAssetSummary {
   return {

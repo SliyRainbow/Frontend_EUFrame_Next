@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import UserCard from '../../../app/components/user/UserCard.vue'
-import type { UserCardData } from '../../../app/features/user/model/user-card'
+import type { UserCardData } from '../../../app/features/user/model/card'
 
 const global = { stubs: {
   UIcon: { props: ['name'], template: '<span :data-icon="name" />' },

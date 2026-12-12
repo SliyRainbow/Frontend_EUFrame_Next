@@ -1,4 +1,4 @@
-import { scrollMainTo, suspendScrollAnchoring } from '../../app/utils/scroll-navigation'
+import { scrollMainTo, suspendScrollAnchoring } from '../../app/utils/scrollNavigation'
 
 describe('scroll anchoring during explicit content updates', () => {
   it('restores the original inline policy and priority without affecting a later owner', () => {

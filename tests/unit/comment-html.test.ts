@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commentHtmlToText, commentTextToHtml } from '../../app/utils/comment-html'
+import { commentHtmlToText, commentTextToHtml } from '../../app/utils/commentHtml'
 
 /**
  * 纯文本评论 → 富文本 HTML（论坛回复区与文章评论区共用）。

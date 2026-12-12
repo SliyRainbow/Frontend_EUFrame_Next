@@ -8,7 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import TagsPage from '../../app/pages/admin/content/tags.vue'
 import SearchField from '../../app/components/ui/SearchField.vue'
-import type { AdminContentTag, AdminContentTagPage } from '../../app/features/content/model/content-tag'
+import type { AdminContentTag, AdminContentTagPage } from '../../app/features/content/model/tag'
 
 const tagApi = vi.hoisted(() => ({
   fetchAdminContentTags: vi.fn(),
@@ -16,9 +16,9 @@ const tagApi = vi.hoisted(() => ({
   aliasContentTag: vi.fn(),
   removeContentTagAlias: vi.fn()
 }))
-vi.mock('../../app/features/content/api/content-tag-admin', () => tagApi)
+vi.mock('../../app/features/content/api/tagAdmin', () => tagApi)
 const optionApi = vi.hoisted(() => ({ fetchInterestOptions: vi.fn(), saveInterestOptions: vi.fn(), MAX_INTEREST_OPTIONS: 60 }))
-vi.mock('../../app/features/recommendation/api/interest-option-admin', () => optionApi)
+vi.mock('../../app/features/recommendation/api/interestOptionAdmin', () => optionApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))

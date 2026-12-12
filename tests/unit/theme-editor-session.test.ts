@@ -2,7 +2,7 @@ import { effectScope } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useThemeEditor } from '../../app/composables/theme/useThemeEditor'
-import { defaultThemeSettings } from '../../app/features/theme/model/theme-settings'
+import { defaultThemeSettings } from '../../app/features/theme/model/settings'
 
 const api = vi.hoisted(() => ({ fetchMyTheme: vi.fn(), saveMyTheme: vi.fn(), setTheme: vi.fn() }))
 vi.mock('../../app/features/theme/api/theme', () => api)

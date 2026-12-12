@@ -3,8 +3,8 @@ import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import MusicPage from '../../app/pages/music/index.vue'
 import InfiniteScrollSentinel from '../../app/components/content/common/InfiniteScrollSentinel.vue'
-import type { ContentFeedItem } from '../../app/features/content/model/content-feed'
-import type { ContentTaxonomyCatalog } from '../../app/features/content/api/content-taxonomy'
+import type { ContentFeedItem } from '../../app/features/content/model/feed'
+import type { ContentTaxonomyCatalog } from '../../app/features/content/api/taxonomy'
 
 function state(items: ContentFeedItem[]) {
   return {
@@ -29,7 +29,7 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({
     return feeds.latest
   }
 }))
-vi.mock('../../app/features/content/api/content-taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
+vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 
 function catalog(): ContentTaxonomyCatalog {
   return { dimensions: [{

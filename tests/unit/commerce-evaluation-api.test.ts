@@ -10,13 +10,13 @@ import {
   fetchMyOrderEvaluations,
   fetchProductEvaluations,
   submitEvaluation
-} from '../../app/features/commerce/api/product-evaluation'
-import { fetchMerchantEvaluations, replyEvaluation } from '../../app/features/commerce/api/merchant-evaluation'
+} from '../../app/features/commerce/api/productEvaluation'
+import { fetchMerchantEvaluations, replyEvaluation } from '../../app/features/commerce/api/merchantEvaluation'
 import {
   fetchAdminEvaluations,
   hideEvaluation,
   unhideEvaluation
-} from '../../app/features/commerce/api/evaluation-moderation'
+} from '../../app/features/commerce/api/evaluationModeration'
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {

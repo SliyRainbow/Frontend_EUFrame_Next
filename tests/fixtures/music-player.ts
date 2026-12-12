@@ -4,9 +4,9 @@
  */
 import { computed, ref, type Ref } from 'vue'
 import { vi } from 'vitest'
-import type { AudioPlayerController } from '../../app/composables/content/useAudioPlayer'
-import type { MusicPlayableItem } from '../../app/features/content/model/music-detail'
-import type { MusicPlayerQueueMeta, MusicPlayerRuntime } from '../../app/runtime/music-player.client'
+import type { AudioPlayerController } from '../../app/composables/music/useAudioPlayer'
+import type { MusicPlayableItem } from '../../app/features/content/model/musicDetail'
+import type { MusicPlayerQueueMeta, MusicPlayerRuntime } from '../../app/runtime/musicPlayer.client'
 
 export function musicTrack(id: string, title = `曲目 ${id}`, duration = ''): MusicPlayableItem {
   return { id, title, sourceUrl: `https://cdn.example.test/${id}.mp3`, duration, fileName: '', mimeType: 'audio/mpeg' }

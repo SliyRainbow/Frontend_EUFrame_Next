@@ -11,7 +11,7 @@ import { resetNuxtImportMocks } from '#imports'
 import { useMerchantAfterSaleSummary } from '../../app/composables/commerce/useMerchantAfterSaleSummary'
 import { useMerchantOrderSummary } from '../../app/composables/commerce/useMerchantOrderSummary'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
-import type { MerchantOrderSummary } from '../../app/features/commerce/api/merchant-order'
+import type { MerchantOrderSummary } from '../../app/features/commerce/api/merchantOrder'
 
 const nuxt = vi.hoisted(() => ({ app: {} as object, requestFetch: vi.fn() }))
 vi.mock('#imports', async (importOriginal) => ({

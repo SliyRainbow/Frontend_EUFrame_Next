@@ -1,6 +1,6 @@
 import { nextTick, ref } from 'vue'
 import { useVideoDetail } from '../../app/composables/content/useVideoDetail'
-import { createEmptyVideoDetail, type VideoDetailDTO } from '../../app/features/content/model/video-detail'
+import { createEmptyVideoDetail, type VideoDetailDTO } from '../../app/features/content/model/videoDetail'
 import { createVideoDetailFixture } from '../fixtures/video-detail'
 
 describe('useVideoDetail', () => {
@@ -13,7 +13,6 @@ describe('useVideoDetail', () => {
     expect(composable.detail.value.recommendations).toEqual([])
     expect(composable.detail.value.comments).toEqual([])
     expect(composable.detail.value.danmaku).toEqual([])
-    expect(composable.detail.value.promotionImageUrl).toBe('')
     expect(composable.detail.value.player.sourceUrl).toBe('')
     expect(composable.pending.value).toBe(false)
     expect(composable.loaded.value).toBe(false)

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import ContentDownloadDialog from '../../../app/components/content/detail/ContentDownloadDialog.vue'
-import type { DownloadResourceGroup } from '../../../app/features/content/model/content-download'
+import type { DownloadResourceGroup } from '../../../app/features/content/model/download'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }
 
