@@ -54,6 +54,9 @@ jobs:
         run: npm run lint
 
       - name: Typecheck app and tests
+        env:
+          # The app and test projects each use about 2.4 GiB during a clean check.
+          NODE_OPTIONS: --max-old-space-size=3072
         run: npm run typecheck
 
       - name: Unit tests
