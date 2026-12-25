@@ -88,6 +88,8 @@ jobs:
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
+        # The test step controls the quality gate. Upload quota only affects report retention.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: playwright-reports-${{ matrix.shard }}

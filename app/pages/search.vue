@@ -78,7 +78,7 @@ function gotoPage(page: number) {
   void router.push({ path: '/search', query: { q: keyword.value || undefined, tag: tag.value || undefined, tab: activeTab.value === 'all' ? undefined : activeTab.value, page: String(page) } })
 }
 function tabHitCount(key: SearchTabKey): number {
-  const counts = search.overview?.value
+  const counts = search.overview.value
   if (!counts || tag.value) return 0
   switch (key) {
     case 'video': return counts.videoCount
@@ -94,12 +94,12 @@ function tabHitCount(key: SearchTabKey): number {
 
 const crossDomainTopicCount = computed(() =>
   activeTab.value === 'all' && !tag.value && tabs.value.some(item => item.key === 'topic')
-    ? (search.overview?.value?.topicCount ?? 0)
+    ? (search.overview.value?.topicCount ?? 0)
     : 0
 )
 const crossDomainUserCount = computed(() =>
   activeTab.value === 'all' && !tag.value && tabs.value.some(item => item.key === 'user')
-    ? (search.overview?.value?.userCount ?? 0)
+    ? (search.overview.value?.userCount ?? 0)
     : 0
 )
 
@@ -119,13 +119,15 @@ watch(() => search.pending.value, pending => {
 onScopeDispose(() => { clearTimeout(loadingTimer) })
 
 watch(() => [keyword.value, tag.value, activeTab.value, currentPage.value, sessionKey.value], () => { void reload() }, { flush: 'sync' })
-watch(() => [keyword.value, tag.value, sessionKey.value], ([kw, tg]) => {
-  if (kw && !tg) void search.loadOverview?.(kw)
-}, { flush: 'sync' })
+function reloadOverview() {
+  return search.loadOverview(tag.value ? '' : keyword.value)
+}
+
+watch([keyword, tag, sessionKey], () => { void reloadOverview() }, { flush: 'sync' })
 if (siteSettings.loaded.value && !siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
 onMounted(() => {
   void reload()
-  if (keyword.value && !tag.value) void search.loadOverview?.(keyword.value)
+  void reloadOverview()
   void siteSettings.ensureLoaded().then(() => {
     if (!siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
   })

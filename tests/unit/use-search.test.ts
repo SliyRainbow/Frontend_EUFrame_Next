@@ -4,7 +4,7 @@ import {
   useSearchResults,
   useSearchSuggestions
 } from '../../app/composables/search/useSearch'
-import type { SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/discovery/api/search'
+import type { fetchSearchOverview, SearchOverviewCounts, SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 function makeContentPage(items: ContentSummary[]): SearchPage<ContentSummary> {
@@ -232,6 +232,35 @@ describe('useSearchResults', () => {
     await pending
     expect(search.loaded.value).toBe(false)
     expect(search.contentPage.value).toBeNull()
+  })
+
+  it('keeps keyword counts while paginating or switching categories', async () => {
+    const counts: SearchOverviewCounts = {
+      videoCount: 3, musicCount: 2, galleryCount: 0, literatureCount: 0, gameCount: 0, topicCount: 1, userCount: 0
+    }
+    let finishOverview!: (value: SearchOverviewCounts) => void
+    const fetchOverviewImpl = vi.fn<typeof fetchSearchOverview>()
+      .mockImplementation(() => new Promise(resolve => { finishOverview = resolve }))
+    const fetchResultImpl = vi.fn(async () => makeContentPage([]))
+    const search = useSearchResults({ fetchOverviewImpl, fetchResultImpl: fetchResultImpl as never })
+
+    const pendingOverview = search.loadOverview('rain')
+    await search.loadByType({ keyword: 'rain', type: 'ALL', page: 2 })
+    expect(fetchOverviewImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(false)
+    finishOverview(counts)
+    await pendingOverview
+    expect(search.overview.value).toEqual(counts)
+
+    await search.loadByType({ keyword: 'rain', type: 'MUSIC' })
+    expect(search.overview.value).toEqual(counts)
+    expect(fetchOverviewImpl).toHaveBeenCalledTimes(1)
+
+    const obsoleteOverview = search.loadOverview('another keyword')
+    await search.loadOverview('')
+    expect(fetchOverviewImpl.mock.calls[1]?.[1]?.signal?.aborted).toBe(true)
+    finishOverview(counts)
+    await obsoleteOverview
+    expect(search.overview.value).toBeNull()
   })
 
   it('loads mixed results and clears all pages on reset', async () => {

@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
-import type { SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/discovery/api/search'
+import type { SearchOverviewCounts, SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 const searchState = vi.hoisted(() => ({
@@ -13,7 +13,9 @@ const searchState = vi.hoisted(() => ({
   contentPageRef: { value: null as SearchPageDTO<ContentSummary> | null },
   userPageRef: { value: null as SearchPageDTO<SearchUser> | null },
   topicPageRef: { value: null as SearchPageDTO<SearchTopicItem> | null },
+  overviewRef: { value: null as SearchOverviewCounts | null },
   loadByType: vi.fn(async (_req: SearchResultRequest) => {}),
+  loadOverview: vi.fn(async (_keyword: string) => {}),
   reset: vi.fn()
 }))
 
@@ -25,10 +27,12 @@ vi.mock('../../app/composables/search/useSearch', async () => {
       contentPage: searchState.contentPageRef,
       userPage: searchState.userPageRef,
       topicPage: searchState.topicPageRef,
+      overview: searchState.overviewRef,
       pending: searchState.pending,
       loaded: searchState.loaded,
       error: searchState.error,
       loadByType: searchState.loadByType,
+      loadOverview: searchState.loadOverview,
       reset: searchState.reset
     })
   }
@@ -78,10 +82,12 @@ describe('SearchPage', () => {
     searchState.contentPageRef.value = null
     searchState.userPageRef.value = null
     searchState.topicPageRef.value = null
+    searchState.overviewRef.value = null
     searchState.pending.value = false
     searchState.error.value = null
     searchState.loaded.value = true
     searchState.loadByType.mockClear()
+    searchState.loadOverview.mockClear()
     searchState.reset.mockClear()
   })
 
@@ -99,6 +105,7 @@ describe('SearchPage', () => {
     const wrapper = mount(SearchPage, { global })
     await nextTick()
     expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: '', tag: 'C++ & MLP', type: 'ALL', page: 1, size: 20 })
+    expect(searchState.loadOverview).toHaveBeenCalledWith('')
     expect(wrapper.get('[data-testid="search-tag-filter"]').text()).toContain('C++ & MLP')
     expect(wrapper.find('[data-testid="search-tab-user"]').exists()).toBe(false)
     await wrapper.get('[data-testid="search-tab-music"]').trigger('click')
@@ -121,6 +128,7 @@ describe('SearchPage', () => {
     await nextTick()
 
     expect(searchState.loadByType).toHaveBeenCalledWith({ keyword: 'rain', type: 'ALL', page: 1, size: 20 })
+    expect(searchState.loadOverview).toHaveBeenCalledWith('rain')
     const feed = wrapper.get('[data-testid="search-content-feed"]')
     expect(feed.findAll('[data-testid="mixed-content-card"] a').map(card => card.attributes('href')))
       .toEqual(['/video/1', '/literature/2', '/music/3', '/games/4', '/gallery/5'])

@@ -23,6 +23,15 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
     ? route.fulfill({ json: { data: null } }) : route.fallback())
   await target.route('**/api/v1/recommendations/interests**', route => route.request().method() === 'GET'
     ? route.fulfill({ json: { data: { completed: true, selectedIds: [] } } }) : route.fallback())
+  // Navigation can prefetch the home feed. Category feeds remain the responsibility of each test.
+  await target.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => {
+    const request = route.request()
+    const query = new URL(request.url()).searchParams
+    if (request.method() !== 'GET' || query.has('type')) return route.fallback()
+    return route.fulfill({ json: { data: {
+      items: [], nextCursor: null, hasMore: false, size: Number(query.get('size') ?? 20), personalized: false, seed: null, reasons: []
+    } } })
+  })
   await target.route('**/api/v1/auth/refresh', route => {
     const cookie = route.request().headers()['cookie'] ?? ''
     if (cookie.includes('euframe_session_hint=1')) {

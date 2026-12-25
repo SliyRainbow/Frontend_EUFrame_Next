@@ -443,9 +443,8 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
   }
 }
 
-/* 两端实色封边伪元素（z-index: -1 位于宿主 backdrop-filter 之上、按钮内容之下）：
-   常态流式布局保持 inset: 0 避免撑大父容器 scrollWidth；进入视口固定态（position: fixed）后向外微扩 1.5px，
-   压住分数 DPR 下 backdrop-filter 高斯模糊在右边缘（透明滚动条轨道交界处）溢出的 1px 亮竖线。 */
+/* 两端实色封边位于毛玻璃之上、按钮之下。固定时用阴影向两侧延伸，
+   遮住分数 DPR 下的亮边，同时保持筛选栏原有的可滚动宽度。 */
 [data-testid="content-feed-header"]::before,
 [data-testid="home-channel-panel"]::before,
 [data-testid="market-filter-bar"]::before {
@@ -470,7 +469,8 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
 [data-testid="content-feed-header"][data-viewport-pinned="true"]::before,
 [data-testid="home-channel-panel"][data-viewport-pinned="true"]::before,
 [data-testid="market-filter-bar"][data-viewport-pinned="true"]::before {
-  inset: -1px -1.5px;
+  inset: -1px 0;
+  box-shadow: -1.5px 0 var(--ef-sticky-host-surface), 1.5px 0 var(--ef-sticky-host-surface);
 }
 
 [data-testid="content-feed-header"]::after,

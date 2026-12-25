@@ -265,14 +265,18 @@ test('forum topic editor settings, my works, my topics, and analytics methodolog
 
   // 2. 通过客户端导航进入「我的文件」，校验导航栏与标题统一为「我的文件」
   if (isMobile) {
-    await page.goto('/creator/media')
+    await page.getByTestId('topbar-mobile-menu').click()
+    await page.getByTestId('mobile-sidebar-drawer').getByRole('link', { name: '我的文件', exact: true }).click()
   } else {
-    await page.getByRole('link', { name: '我的文件' }).first().click()
+    await page.getByTestId('desktop-sidebar-region').getByRole('link', { name: '我的文件', exact: true }).click()
   }
+  await expect(page.getByTestId('unsaved-changes-dialog')).toBeVisible()
+  await page.getByTestId('unsaved-changes-leave').click()
+  await expect(page).toHaveURL(/\/creator\/media$/)
   await expect(page.getByTestId('creator-media-page').getByRole('heading', { level: 1 })).toHaveText('我的文件')
   await expect(page.locator('body')).not.toContainText('媒体库')
 
-  // 2. 通过客户端导航进入「我的作品」，校验命名、固定规格封面缩略图与卡片样式
+  // 3. 进入「我的作品」，校验命名、固定规格封面缩略图与卡片样式
   if (isMobile) {
     await page.goto('/creator/content')
   } else {
@@ -292,7 +296,7 @@ test('forum topic editor settings, my works, my topics, and analytics methodolog
     animations: 'disabled'
   })
 
-  // 3. 校验「我的帖子」封面展示、深浅双色按钮语义色与操作区对齐
+  // 4. 校验「我的帖子」封面展示、深浅双色按钮语义色与操作区对齐
   if (isMobile) {
     await page.goto('/creator/topics')
   } else {
@@ -324,7 +328,7 @@ test('forum topic editor settings, my works, my topics, and analytics methodolog
   })
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
 
-  // 4. 校验「数据概览 · 统计说明」新文案
+  // 5. 校验「数据概览 · 统计说明」新文案
   if (isMobile) {
     await page.goto('/creator/data')
   } else {

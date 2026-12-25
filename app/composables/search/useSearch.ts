@@ -98,24 +98,32 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   let overviewController: AbortController | undefined
   let disposed = false
 
-  function reset() {
+  function resetResults() {
     sequence += 1
-    overviewSequence += 1
     controller?.abort()
-    overviewController?.abort()
     controller = undefined
-    overviewController = undefined
     contentPage.value = null
     topicPage.value = null
     userPage.value = null
-    overview.value = null
     pending.value = false
     loaded.value = false
     error.value = null
   }
 
+  function resetOverview() {
+    overviewSequence += 1
+    overviewController?.abort()
+    overviewController = undefined
+    overview.value = null
+  }
+
+  function reset() {
+    resetResults()
+    resetOverview()
+  }
+
   async function load<T>(read: (signal: AbortSignal) => Promise<T>, commit: (result: T) => void) {
-    reset()
+    resetResults()
     if (disposed) return
     const expected = sequence
     const request = new AbortController()
@@ -151,14 +159,9 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   }
 
   async function loadOverview(keyword: string) {
-    overviewSequence += 1
-    overviewController?.abort()
-    overviewController = undefined
+    resetOverview()
     const trimmed = keyword.trim()
-    if (disposed || !trimmed) {
-      overview.value = null
-      return
-    }
+    if (disposed || !trimmed) return
     const expected = overviewSequence
     const req = new AbortController()
     overviewController = req

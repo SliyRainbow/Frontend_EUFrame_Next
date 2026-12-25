@@ -129,6 +129,8 @@ test('guest support preserves the shop and product after login, and product info
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/history?**', route => fulfill(route, { list: [], page: 0, size: 30, total: 0, hasMore: false }))
   await page.route('**/api/v1/messages/conversations/*/read', route => fulfill(route, { updated: 0 }))
+  await page.route('**/api/v1/me/blocks/994811', route => route.request().method() === 'GET'
+    ? fulfill(route, { blocked: false }) : route.fallback())
   await page.route(`**/api/v1/commerce/shops/${shopId}/contact?**`, route => {
     contactCalls++
     expect(new URL(route.request().url()).searchParams.get('productId')).toBe(productId)

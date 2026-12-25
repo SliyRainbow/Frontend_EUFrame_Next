@@ -23,8 +23,13 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/search-author.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#75678d"/><circle cx="20" cy="20" r="12" fill="#e9d8ac"/></svg>' }))
   const requests: Array<{ type: string, page: number }> = []
-  let overviewRequests = 0
-  page.on('request', request => { if (request.url().includes('/api/v1/search/overview')) overviewRequests++ })
+  const overviewKeywords: Array<string | null> = []
+  await page.route('**/api/v1/search/overview?**', async route => {
+    overviewKeywords.push(new URL(route.request().url()).searchParams.get('keyword'))
+    await route.fulfill({ json: { data: {
+      videoCount: 5, musicCount: 5, literatureCount: 5, galleryCount: 5, gameCount: 5, topicCount: 2, userCount: 1
+    } } })
+  })
   await page.route('**/api/v1/search/result?**', async route => {
     const params = new URL(route.request().url()).searchParams
     const type = params.get('type') ?? ''
@@ -54,7 +59,11 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   await expect(feed.getByTestId('music-mini-card').first()).not.toContainText('搜索歌手')
   await expect(feed.getByTestId('music-mini-card-duration').first()).toHaveText('03:05')
   await expect(feed.getByTestId('literature-book-card').first()).toContainText('4200字')
-  await expect(page.locator('[data-testid^="search-overview-"]')).toHaveCount(0)
+  const crossDomain = page.getByTestId('search-cross-domain-bar')
+  const musicTab = page.getByTestId('search-tab-music')
+  const musicTabLabel = /音乐\s*5$/
+  await expect(crossDomain.getByRole('button', { name: '社区帖子 (2)' })).toBeVisible()
+  await expect(musicTab).toHaveText(musicTabLabel)
 
   const layout = await feed.evaluate(node => {
     const cells = Array.from(node.querySelectorAll<HTMLElement>('[data-masonry-cell]'))
@@ -77,11 +86,15 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   expect(await feed.locator('[data-masonry-cell]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-masonry-cell'))))
     .toEqual(items.slice(20).map(item => item.id))
   await expect(page.getByTestId('search-pagination-next')).toBeDisabled()
+  await expect(crossDomain).toBeVisible()
+  await expect(musicTab).toHaveText(musicTabLabel)
 
-  await page.getByTestId('search-tab-music').click()
+  await musicTab.click()
   await expect(page).toHaveURL(url => url.searchParams.get('tab') === 'music' && !url.searchParams.has('page'))
   await expect(page.getByTestId('search-music-list').getByTestId('music-mini-card')).toHaveCount(5)
   await expect(feed).toHaveCount(0)
+  await expect(crossDomain).toHaveCount(0)
+  await expect(musicTab).toHaveText(musicTabLabel)
   expect(requests).toEqual([{ type: 'ALL', page: 1 }, { type: 'ALL', page: 2 }, { type: 'MUSIC', page: 1 }])
-  expect(overviewRequests).toBe(0)
+  expect(overviewKeywords).toEqual(['混合结果'])
 })

@@ -61,7 +61,11 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
     }
   }
   enabled = false
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('euframe-site-settings')
+    channel.postMessage({ type: 'site-settings-changed', id: 'footer-quotes-disabled', changedAt: Date.now() })
+    channel.close()
+  })
   await expect(footer.getByTestId('footer-quote')).toHaveCount(0)
   await expect(footer.getByTestId('footer-copyright')).toBeVisible()
 })
